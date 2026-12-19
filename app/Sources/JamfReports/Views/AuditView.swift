@@ -44,9 +44,12 @@ struct AuditFinding: Identifiable, Codable {
     ///
     /// OK findings legitimately carry `affected: 0` (the control passed)
     /// and are excluded from this substitution.
-    var affectedDisplay: String {
-        if affected == 0 && severity.uppercased() != "OK" { return "—" }
-        return "\(affected)"
+    var affectedDisplay: String { reportedAffected.map(String.init) ?? "—" }
+
+    /// The count, or nil where "0" means "not reported" (the rule above); the Affected column
+    /// sorts such a finding last, never as 0.
+    var reportedAffected: Int? {
+        affected == 0 && severity.uppercased() != "OK" ? nil : affected
     }
 
     enum CodingKeys: String, CodingKey {
@@ -187,8 +190,9 @@ struct AuditView: View {
 
     @State private var selectedTab = 0
     @State private var query = ""
-    @State private var sortOrderAudit = [KeyPathComparator(\AuditFinding.name)]
-    @State private var sortOrderHygiene = [KeyPathComparator(\UnusedGroup.name)]
+    /// Each table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is the default.
+    @AppStorage("tableSort.audit.findings") private var findingsSortRaw = ""
+    @AppStorage("tableSort.audit.hygiene") private var hygieneSortRaw = ""
     @State private var showExportError = false
     @State private var exportError: String? = nil
     @FocusState private var isSearchFocused: Bool
@@ -199,14 +203,41 @@ struct AuditView: View {
     // Config Doctor (EPIC #182) — third "Config" segment.
     @State private var doctorReport: DoctorReport?
 
+    /// `selectedTab` lets a preview open the Hygiene tab.
+    init(selectedTab: Int = 0) { _selectedTab = State(initialValue: selectedTab) }
+
+    private var findingsSort: Binding<[TableSort<AuditFinding>]> {
+        TableSort.binding(
+            raw: $findingsSortRaw,
+            default: TableSort(column: FindingColumn.finding.rawValue),
+            columns: Self.findingColumns)
+    }
+
+    /// The default is the order the table has always opened in; a source-ordered table has none.
+    private var hygieneSort: Binding<[TableSort<UnusedGroup>]> {
+        TableSort.binding(
+            raw: $hygieneSortRaw,
+            default: TableSort(column: HygieneColumn.name.rawValue),
+            columns: Self.hygieneColumns)
+    }
+
+    /// The findings that match the search, in the table's sort. The tables sort in `body`:
+    /// they hold tens of rows, and `table-sort` shows in Instruments if one ever grows.
     private var filteredFindings: [AuditFinding] {
-        findings.filter { finding in
+        let shown = findings.filter { finding in
             query.isEmpty || finding.label.lowercased().contains(query.lowercased()) || finding.category.lowercased().contains(query.lowercased())
-        }.sorted(using: sortOrderAudit)
+        }
+        return AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                shown, by: findingsSort.wrappedValue.first, value: Self.findingSortValue)
+        }
     }
 
     private var sortedHygiene: [UnusedGroup] {
-        unusedGroups.sorted(using: sortOrderHygiene)
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                unusedGroups, by: hygieneSort.wrappedValue.first, value: Self.hygieneSortValue)
+        }
     }
 
     private var maxAffected: Int {
@@ -649,8 +680,8 @@ struct AuditView: View {
                 aiInsightCard
                 let widths = Self.findingWidths(differentiate: differentiate)
                 Card(padding: 0) {
-                    Table(filteredFindings, sortOrder: $sortOrderAudit) {
-                        TableColumn("Finding", value: \.name) { f in
+                    Table(filteredFindings, sortOrder: findingsSort) {
+                        TableColumn("Finding", sortUsing: findingToken(.finding)) { f in
                             HStack(spacing: 8) {
                                 Rectangle()
                                     .fill(f.severity.uppercased() == "CRITICAL"
@@ -675,17 +706,19 @@ struct AuditView: View {
                         // ideal is what the others leave of the page's table width, so the ideals
                         // and their spacing (`columnsWidth`) fit the card.
                         .width(min: 110, ideal: widths.finding, max: 220)
-                        TableColumn("Severity", value: \.severity) { f in
+                        TableColumn("Severity", sortUsing: findingToken(.severity)) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
                         .width(min: widths.severity, ideal: widths.severity,
                                max: max(90, widths.severity))
-                        TableColumn("Category", value: \.category) { f in
+                        TableColumn("Category", sortUsing: findingToken(.category)) { f in
                             Text(LShown(f.category).capitalized).font(.footnote)
                         }
                         .width(min: widths.category, ideal: widths.category,
                                max: max(100, widths.category))
-                        TableColumn("Affected", value: \.affected) { f in
+                        TableColumn(
+                            "Affected", sortUsing: findingToken(.affected, order: .reverse)
+                        ) { f in
                             AffectedBar(
                                 value: f.affected,
                                 maxValue: maxAffected,
@@ -816,42 +849,10 @@ struct AuditView: View {
                     }
                     .padding(16)
                     Divider().background(Theme.Colors.hairline)
-                    Table(duplicateSerials.groups) {
-                        TableColumn("Serial") { group in
-                            Mono(text: group.serial)
-                        }
-                        .width(min: 110, ideal: 140)
-                        TableColumn("Record IDs") { group in
-                            Text(group.records.map(\.recordId).joined(separator: ", "))
-                                .font(.footnote)
-                                .foregroundStyle(Theme.Colors.fg)
-                        }
-                        .width(min: 90, ideal: 120)
-                        TableColumn("Names") { group in
-                            Text(group.records.map(\.name).joined(separator: ", "))
-                                .font(.footnote)
-                                .foregroundStyle(Theme.Colors.fg)
-                                .lineLimit(1)
-                        }
-                        TableColumn("Last Contact") { group in
-                            Text(duplicateLastContactDisplay(group))
-                                .font(.footnote)
-                                .foregroundStyle(Theme.Text.tertiary(contrast))
-                                .lineLimit(1)
-                        }
-                    }
-                    .pageTableHeight(
-                        rows: duplicateSerials.groups.count, rowHeight: PageTableMetrics.textRowHeight,
-                        columns: [140, 120, 160, 120])
+                    DuplicateSerialsTable(groups: duplicateSerials.groups)
                 }
             }
         }
-    }
-
-    private func duplicateLastContactDisplay(_ group: DuplicateSerialService.SerialGroup) -> String {
-        group.records
-            .map { $0.lastContact.isEmpty ? "—" : $0.lastContact }
-            .joined(separator: ", ")
     }
 
     /// Per-device MDM command health from the scan snapshot. Independent of
@@ -1134,20 +1135,22 @@ struct AuditView: View {
                         Divider().background(Theme.Colors.hairline)
 
                         let typeWidth = Self.groupTypeWidth(differentiate: differentiate)
-                        Table(sortedHygiene, sortOrder: $sortOrderHygiene) {
-                            TableColumn("Group Name", value: \.name) { g in
+                        Table(sortedHygiene, sortOrder: hygieneSort) {
+                            TableColumn("Group Name", sortUsing: hygieneToken(.name)) { g in
                                 Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
                             }
                             .width(min: 160, ideal: 260)
-                            TableColumn("Type", value: \.type) { g in
+                            TableColumn("Type", sortUsing: hygieneToken(.type)) { g in
                                 groupTypePill(g.type)
                             }
                             .width(min: typeWidth, ideal: typeWidth)
-                            TableColumn("ID", value: \.id) { g in
+                            TableColumn("ID", sortUsing: hygieneToken(.id)) { g in
                                 Mono(text: g.id)
                             }
                             .width(min: 44, ideal: 44)
-                            TableColumn("Members", value: \.memberCount) { g in
+                            TableColumn(
+                                "Members", sortUsing: hygieneToken(.members, order: .reverse)
+                            ) { g in
                                 groupMemberPill(g.memberCount)
                             }
                             .width(min: 64, ideal: 64)
@@ -1228,9 +1231,21 @@ struct AuditView: View {
     }
 
     private func groupTypePill(_ type: String) -> Pill {
-        type.lowercased() == "static"
-            ? Pill(text: L("Static"), tone: .gold)
-            : Pill(text: L("Smart"), tone: .teal)
+        Pill(text: Self.groupTypeLabel(type), tone: type.lowercased() == "static" ? .gold : .teal)
+    }
+
+    /// A column's token as the header declares it: the first click sorts in `order`, and a
+    /// count or a date opens newest or largest first.
+    private func findingToken(
+        _ column: FindingColumn, order: SortOrder = .forward
+    ) -> TableSort<AuditFinding> {
+        TableSort(column: column.rawValue, order: order)
+    }
+
+    private func hygieneToken(
+        _ column: HygieneColumn, order: SortOrder = .forward
+    ) -> TableSort<UnusedGroup> {
+        TableSort(column: column.rawValue, order: order)
     }
 
     private func groupMemberPill(_ count: Int) -> Pill {
@@ -2001,7 +2016,7 @@ extension FleetInsightInput {
 
 /// The severity buckets the insight speaks in. The snapshot's own severity text is free
 /// text, so it is mapped to one of these words and never sent itself.
-private enum AuditSeverity: Int, Comparable {
+enum AuditSeverity: Int, Comparable {
     case critical, warning, informational, passing
 
     init(_ raw: String) {
@@ -2233,6 +2248,8 @@ struct AccountNameReduceProgress: View {
 
 #if DEBUG
 #Preview("Instance Health Audit") { pagePreview(AuditView()) }
+
+#Preview("Group hygiene") { pagePreview(AuditView(selectedTab: 1)) }
 
 #Preview("Account-name removal running") {
     AccountNameReduceProgress(

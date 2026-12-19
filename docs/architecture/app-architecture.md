@@ -412,6 +412,17 @@ workspace), `GroupsView` (Groups & Searches, `GroupInventoryService`).
 
 Utilities: `DashboardChartExport`, `GenerateSheet`, `SecureSecretField`.
 
+Sortable tables sit on one seam, `Models/TableSort.swift`. `SortValue` (`text`, `number` or `date`)
+holds the one rule: a missing value sorts last in both directions, and `DeviceSort` calls it too.
+`TableSort<Row>` is the `SortComparator` a column declares with `TableColumn(_:sortUsing:)`; it
+carries a fixed English column id and an order, and its `compare` says "same", because the view
+sorts through `TableSort.sorted(_:by:value:)`, which keeps the table's own order for ties. A table
+reads its `sortOrder` through `TableSort.binding`, over one `@AppStorage("tableSort.<table>")`
+string (`<column>:asc|desc`) kept per Mac; an unreadable string or a column the table no longer
+draws falls back to the table's default order. A table gives each column a value function
+(`AuditView+Sort.swift` is the pattern: `nonisolated static`, so a test reaches it without a
+view) and reads absent as nil, never 0. Exports read the data, not the sorted array.
+
 A Jamf Pro Mac's device page has What to do (`DevicePageView+Guidance`: each risk factor with
 its remediation, the no-binary steps, management fields and steps), its failed patch titles and
 the device scan's DDM and MDM lines (`DevicePageView+Scan`). The store rates the Mac with
