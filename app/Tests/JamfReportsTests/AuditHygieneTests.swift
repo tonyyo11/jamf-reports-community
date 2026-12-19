@@ -134,6 +134,24 @@ final class AuditHygieneTests: XCTestCase {
         XCTAssertEqual(groups[1].reasonLabel, "Not referenced by any policy or profile.")
     }
 
+    /// The analyzer prints 0 for every group. The platform snapshot is the count; with no record
+    /// a 0 is unknown, not a count, and a non-zero analyzer count is kept.
+    func testMergingLeavesAnUncountedGroupUnknownNotZero() throws {
+        func group(_ id: String, _ count: Int) -> UnusedGroup {
+            UnusedGroup(id: id, name: id, memberCount: count, type: "smart", reason: nil)
+        }
+        let analyzed = [group("1", 0), group("2", 0), group("3", 4)]
+        let snapshot = Data(#"""
+        [{"groupJamfProId": "1", "membershipCount": 0}, {"groupJamfProId": "9", "membershipCount": 5}]
+        """#.utf8)
+        let merged = UnusedGroup.merging(analyzed, withGroupCounts: snapshot)
+        XCTAssertEqual(merged.map(\.memberCount), [0, nil, 4], "1 is a real empty group")
+        let none = UnusedGroup.merging(analyzed, withGroupCounts: nil)
+        XCTAssertEqual(none.map(\.memberCount), [nil, nil, 4])
+        let unreadable = UnusedGroup.merging(analyzed, withGroupCounts: Data("not json".utf8))
+        XCTAssertEqual(unreadable.map(\.memberCount), [nil, nil, 4])
+    }
+
     // MARK: - Take-action routing (#184 follow-on)
 
     private func finding(_ name: String, category: String = "Security") -> AuditFinding {

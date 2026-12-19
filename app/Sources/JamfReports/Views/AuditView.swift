@@ -75,9 +75,15 @@ struct AuditFinding: Identifiable, Codable {
 struct UnusedGroup: Identifiable, Codable {
     let id: String
     let name: String
-    let memberCount: Int
+    /// nil when no source reported it: jamf-cli's analyzer prints 0 for every group, so a 0 it
+    /// printed is no count and `merging` drops it.
+    let memberCount: Int?
     let type: String
     let reason: String?
+
+    fileprivate func withMemberCount(_ count: Int?) -> UnusedGroup {
+        UnusedGroup(id: id, name: name, memberCount: count, type: type, reason: reason)
+    }
 
     var reasonLabel: String {
         let trimmed = reason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -89,12 +95,12 @@ struct UnusedGroup: Identifiable, Codable {
     /// limitation). The platform-API `groups` snapshot has the correct value
     /// in `membershipCount`, keyed by `groupJamfProId`. This helper builds the
     /// id → count map from the supplied groups-list JSON and rewrites each
-    /// `UnusedGroup`'s `memberCount` to match. Falls back to the analyzer's
-    /// value (typically 0) when no platform record exists for that id.
+    /// `UnusedGroup`'s `memberCount` to match. With no platform record for an id the count
+    /// stays unknown (nil), unless the analyzer printed a non-zero one: its 0 means nothing.
     static func merging(_ unused: [UnusedGroup], withGroupCounts groupsJSON: Data?) -> [UnusedGroup] {
         guard let data = groupsJSON,
               let array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
-            return unused
+            return unused.map { $0.withMemberCount(analyzerCount($0)) }
         }
         var counts: [String: Int] = [:]
         for entry in array {
@@ -105,11 +111,12 @@ struct UnusedGroup: Identifiable, Codable {
                 counts[id] = n.intValue
             }
         }
-        return unused.map { g in
-            guard let real = counts[g.id], real != g.memberCount else { return g }
-            return UnusedGroup(id: g.id, name: g.name, memberCount: real,
-                               type: g.type, reason: g.reason)
-        }
+        return unused.map { $0.withMemberCount(counts[$0.id] ?? analyzerCount($0)) }
+    }
+
+    /// The analyzer's count when it is not its default 0.
+    private static func analyzerCount(_ group: UnusedGroup) -> Int? {
+        group.memberCount.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
@@ -1266,7 +1273,8 @@ struct AuditView: View {
         TableSort(column: column.rawValue, order: order)
     }
 
-    private func groupMemberPill(_ count: Int) -> Pill {
+    private func groupMemberPill(_ count: Int?) -> Pill {
+        guard let count else { return Pill(text: "—", tone: .muted) }
         if count == 0 { return Pill(text: "0", tone: .danger) }
         if count <= 5 { return Pill(text: "\(count)", tone: .warn) }
         return Pill(text: "\(count)", tone: .muted)

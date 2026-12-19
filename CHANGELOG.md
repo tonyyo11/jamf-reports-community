@@ -209,6 +209,7 @@ versions in this repository map to git tags.
 - A figure that covers more than the chosen platform stays on the Overview, labelled with what it covers.
 - The Overview's Security Agents tiles say where their count comes from: "47 of 100 Macs · connected, per Jamf Pro". Security › Security coverage names its rows "In Jamf Protect" and "In Jamf Security Cloud", since they count the Macs each product lists, so the two figures for Jamf Protect no longer look like a disagreement.
 - The Management Settings tab gains a Restricted software section: the number of restricted-software records the login can read.
+- Group hygiene shows a dash in Members for a group the app has no member count for, where it showed a red 0, and sorts it last. A group the platform inventory lists with 0 members still shows 0.
 
 ### Removed
 

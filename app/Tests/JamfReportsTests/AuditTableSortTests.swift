@@ -31,7 +31,7 @@ final class AuditTableSortTests: XCTestCase {
     }
 
     private func group(
-        _ id: String, name: String = "g", members: Int = 1, type: String = "smart"
+        _ id: String, name: String = "g", members: Int? = 1, type: String = "smart"
     ) -> UnusedGroup {
         UnusedGroup(id: id, name: name, memberCount: members, type: type, reason: nil)
     }
@@ -82,6 +82,13 @@ final class AuditTableSortTests: XCTestCase {
         let rows = [group("100"), group("9"), group("x"), group("10")]
         XCTAssertEqual(ids(rows, .id), ["9", "10", "100", "x"])
         XCTAssertEqual(ids(rows, .id, .reverse), ["100", "10", "9", "x"])
+    }
+
+    /// A group nobody counted is absent: it goes last in both directions, never as 0.
+    func testAnUncountedGroupSortsLastNotAsZero() {
+        let rows = [group("a", members: 0), group("b", members: nil), group("c", members: 7)]
+        XCTAssertEqual(ids(rows, .members), ["a", "c", "b"])
+        XCTAssertEqual(ids(rows, .members, .reverse), ["c", "a", "b"])
     }
 
     func testHygieneTypeAndMembersSort() {

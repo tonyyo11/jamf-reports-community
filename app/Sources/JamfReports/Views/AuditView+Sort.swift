@@ -38,7 +38,7 @@ extension AuditView {
         case .name: SortValue.nonEmpty(group.name)
         case .type: SortValue.nonEmpty(groupTypeLabel(group.type))
         case .id: Int(group.id).map { .number(Double($0)) }
-        case .members: .number(Double(group.memberCount))
+        case .members: group.memberCount.map { .number(Double($0)) }
         case nil: nil
         }
     }
