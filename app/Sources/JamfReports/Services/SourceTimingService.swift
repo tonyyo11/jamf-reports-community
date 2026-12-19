@@ -97,11 +97,13 @@ enum SourceTimingService {
     /// as the login the rebuilt plan names for it. Cancelling the task stops the command running
     /// and records the rest as `cancelled`.
     static func run(
-        profile: String, kinds: [String], executor: any CLIExecutor,
+        profile: String, kinds requested: [String], executor: any CLIExecutor,
         dependencies: Dependencies = .live, now: Date = Date(),
         onProgress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws -> Result {
-        guard kinds.count <= SourceTiming.commandCap else { throw Refusal.tooManyCommands }
+        guard requested.count <= SourceTiming.commandCap else { throw Refusal.tooManyCommands }
+        // One command per kind: a repeated kind would run twice and keep one of the two.
+        let kinds = requested.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         let version = await dependencies.installedVersion()
         guard JamfCLIInstaller.supports(SourceTiming.minimumJamfCLI, installed: version) else {
             throw Refusal.needsNewerJamfCLI(installed: version)
@@ -142,7 +144,11 @@ enum SourceTimingService {
         }
         let record = SourceTiming(
             startedAt: now, jamfCLIVersion: version, commands: commands)
-        let measured = record.commands.contains { $0.wallSeconds != nil }
+        // A command that read no call and was not stopped at its limit measured nothing, so it
+        // does not replace the last good result.
+        let measured = record.commands.contains {
+            $0.callsSeen > 0 || $0.outcome == .stoppedAtLimit
+        }
         let saved = measured ? save(record, profile: profile, dependencies: dependencies) : .notKept
         log(record, saved: saved)
         return Result(record: record, saved: saved, skipReasons: skipReasons)
@@ -171,7 +177,8 @@ enum SourceTimingService {
         let timedOut = capture.exitCode == CLIBridge.exitCodeTimedOut
         var entry = empty(source, outcome: Task.isCancelled ? .cancelled
                           : timedOut ? .stoppedAtLimit : .finished)
-        entry.exitCode = timedOut ? nil : Int(capture.exitCode)
+        // The code is jamf-cli's only when it finished by itself: a stop or a cancel is ours.
+        entry.exitCode = entry.outcome == .finished ? Int(capture.exitCode) : nil
         entry.wallSeconds = Double(wall.components.seconds)
             + Double(wall.components.attoseconds) / 1e18
         entry.callsSeen = parsed.callsSeen
