@@ -26,9 +26,10 @@ extension TrendsView {
         VStack(alignment: .leading, spacing: 8) {
             heroPageHeader
             ScopeFootnote(
-                note: workspaceStore.demoMode
-                    ? DemoData.scopeNote(
-                        for: workspaceStore.profile, scope: workspaceStore.demoFleetScope)
+                notes: workspaceStore.demoMode
+                    ? [DemoData.scopeNote(
+                        for: workspaceStore.profile, scope: workspaceStore.demoFleetScope)]
+                        .compactMap { $0 }
                     : FleetScopeNote.forSummary(
                         trendStore.filteredSummaries.last, saved: savedScope))
         }

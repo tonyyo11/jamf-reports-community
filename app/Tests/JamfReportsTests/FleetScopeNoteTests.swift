@@ -189,16 +189,16 @@ final class FleetScopeNoteTests: XCTestCase {
             macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 4, macsUnknown: 0))
         let whole = day(marker: nil)
         // Agreeing, or not read yet: the day's own note, or none.
-        XCTAssertNil(FleetScopeNote.forSummary(whole, saved: .whole))
-        XCTAssertNil(FleetScopeNote.forSummary(whole, saved: nil))
-        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: on), marked.scopeNote)
-        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: nil), marked.scopeNote)
+        XCTAssertEqual(FleetScopeNote.forSummary(whole, saved: .whole), [])
+        XCTAssertEqual(FleetScopeNote.forSummary(whole, saved: nil), [])
+        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: on), [try XCTUnwrap(marked.scopeNote)])
+        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: nil), [try XCTUnwrap(marked.scopeNote)])
         // Turned on before the next run: only the change is said, nothing about Macs counted.
         XCTAssertEqual(
-            try XCTUnwrap(FleetScopeNote.forSummary(whole, saved: on)).sentences,
+            try XCTUnwrap(FleetScopeNote.forSummary(whole, saved: on).first).sentences,
             ["Leave unmanaged devices out was turned on after this run, so its figures count every device until the next run."])
         // Turned off: the day's counts stay, and the change follows them.
-        let off = try XCTUnwrap(FleetScopeNote.forSummary(marked, saved: .whole)).sentences
+        let off = try XCTUnwrap(FleetScopeNote.forSummary(marked, saved: .whole).first).sentences
         XCTAssertEqual(off.first, "4 unmanaged Macs are left out of these figures.")
         XCTAssertEqual(
             off.last,
@@ -207,9 +207,27 @@ final class FleetScopeNoteTests: XCTestCase {
         var unreadable = FleetScope.whole
         unreadable.unreadable = true
         XCTAssertEqual(
-            FleetScopeNote.forSummary(whole, saved: unreadable)?.sentences,
-            ["Unmanaged Macs could not be counted this run."])
-        XCTAssertNil(FleetScopeNote.forSummary(nil, saved: on))
+            FleetScopeNote.forSummary(whole, saved: unreadable).map(\.sentences),
+            [["Unmanaged Macs could not be counted this run."]])
+        XCTAssertEqual(FleetScopeNote.forSummary(nil, saved: on), [])
+    }
+
+    /// A day's archived note describes that day's figures; it must not stand in for the warning
+    /// that the config the screen's live figures follow could not be read.
+    func testAnArchivedNoteDoesNotHideAnUnreadableConfig() throws {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let marked = day(marker: RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 4, macsUnknown: 0))
+        let notes = FleetScopeNote.forSummary(marked, saved: unreadable)
+        XCTAssertEqual(notes.map(\.sentences), [
+            ["4 unmanaged Macs are left out of these figures."],
+            ["Unmanaged Macs could not be counted this run."],
+        ], "the day's note, then the warning, and no comparison with a setting nobody could read")
+        XCTAssertEqual(
+            ScopeFootnote.text(notes),
+            "4 unmanaged Macs are left out of these figures. "
+                + "Unmanaged Macs could not be counted this run.")
     }
 
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {

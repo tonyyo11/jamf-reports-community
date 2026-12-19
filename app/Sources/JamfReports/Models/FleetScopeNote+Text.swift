@@ -32,21 +32,25 @@ extension FleetScopeNote {
         unmatched = run.macsUnmatched
     }
 
-    /// The note for a screen whose figures come from `summary`: that day's note, the saved
-    /// setting's disagreement with it (a flip before the next run), and the unreadable note
-    /// when config.yaml could not be read. `saved` is nil until the screen has read it, and
-    /// then nothing is compared. nil with the switch off on both sides.
-    static func forSummary(_ summary: DailySummary?, saved: FleetScope?) -> FleetScopeNote? {
+    /// The notes for a screen whose figures come from `summary`: that day's note with the saved
+    /// setting's disagreement with it (a flip before the next run), and beside it the
+    /// unreadable note when config.yaml could not be read, which an archived note never
+    /// replaces: the live figures follow the file, the day's note follows the run. `saved` is
+    /// nil until the screen has read it, and then nothing is compared. Empty with the switch
+    /// off on both sides.
+    static func forSummary(_ summary: DailySummary?, saved: FleetScope?) -> [FleetScopeNote] {
         var note = summary?.scopeNote
-        if let saved, saved.unreadable { return note ?? saved.unreadableNote }
-        guard let saved, let summary else { return note }
-        let counted = summary.fleetScope != nil
-        guard saved.excludesUnmanaged != counted else { return note }
-        // A day that counted the whole fleet has no note; only the change is said.
-        if note == nil { note = FleetScopeNote(macsAbsent: true) }
-        note?.switchedSinceRun = saved.excludesUnmanaged
-        return note
+        if let saved, !saved.unreadable, let summary {
+            let counted = summary.fleetScope != nil
+            if saved.excludesUnmanaged != counted {
+                // A day that counted the whole fleet has no note; only the change is said.
+                if note == nil { note = FleetScopeNote(macsAbsent: true) }
+                note?.switchedSinceRun = saved.excludesUnmanaged
+            }
+        }
+        return [note, saved?.unreadableNote].compactMap { $0 }
     }
+
 
     /// The note for a list of mobile devices the scope partitioned (the Audit's mobile
     /// findings): its left-out count, or that it could not be counted when no device reports a

@@ -178,8 +178,8 @@ final class FleetScopeDevicesTests: XCTestCase {
         XCTAssertFalse(made.excludeUnmanaged)
         XCTAssertTrue(made.scope.unreadable)
         XCTAssertEqual(
-            FleetScopeNote.forSummary(nil, saved: made.scope)?.sentences,
-            ["Unmanaged Macs could not be counted this run."])
+            FleetScopeNote.forSummary(nil, saved: made.scope).map(\.sentences),
+            [["Unmanaged Macs could not be counted this run."]])
     }
 
     /// A link that arrived carrying the kept-device predicate (a scoped count opened it) must

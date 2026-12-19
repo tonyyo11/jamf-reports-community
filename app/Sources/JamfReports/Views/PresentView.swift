@@ -76,7 +76,7 @@ struct PresentSessionView: View {
                 if let snapshot = session.snapshot {
                     Text(L("As of \(snapshot.asOf.formatted(date: .long, time: .omitted))"))
                         .foregroundStyle(Theme.Text.secondary)
-                    ScopeFootnote(note: snapshot.scopeNote)
+                    ScopeFootnote(notes: snapshot.scopeNotes)
                 }
                 if covered {
                     Text("Workspace switching and demo mode are off while presenting.")
