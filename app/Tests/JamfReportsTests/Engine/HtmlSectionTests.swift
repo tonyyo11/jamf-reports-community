@@ -473,7 +473,8 @@ final class HtmlSectionTests: XCTestCase {
     }
 
     func testPatchQueueIsLeftOutWhenEveryTitleIsCurrent() {
-        let patch: [[String: Any]] = [["title": "Zoom", "on_other": 0, "total": 50]]
+        let patch: [[String: Any]] = [
+            ["title": "Zoom", "on_latest": 50, "on_other": 0, "total": 50]]
         let block = makeReport().buildPatchQueue(patchStatus: patch)
         XCTAssertTrue(block.html.isEmpty)
         XCTAssertEqual(block.omission, "every tracked patch title is on its latest version")

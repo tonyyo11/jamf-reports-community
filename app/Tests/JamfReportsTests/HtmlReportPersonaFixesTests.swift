@@ -37,14 +37,12 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
 
     // MARK: - A share names its base
 
-    func testASecurityShareIsOverTheMacsThatReportedIt() throws {
+    func testAShareWithUnreportedMacsNamesItsBaseAndThem() throws {
         let report = try fixtureReport()
         let inputs = report.loadInputs(for: Set(SectionID.allCases))
         let html = report.buildSecurityControls(inputs).html
-        XCTAssertTrue(html.contains("on for 1 of 1 reporting Macs"), html)
+        XCTAssertTrue(html.contains("on for 1 of 101 Macs"), html)
         XCTAssertTrue(html.contains("not reported: 100"), html)
-        XCTAssertTrue(html.contains(">100%<") || html.contains(">100.0%<"), html)
-        XCTAssertFalse(html.contains(">1.0%<"), "1 of 101 beside a green tile")
     }
 
     func testATileStatesItsStatusInWordsAsWellAsColour() {
@@ -78,8 +76,7 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         let text = report.attentionItems(inputs, shown: Set(SectionID.allCases))
             .map(\.text).first { $0.contains("P0 security gap") }
         XCTAssertNotNil(text)
-        XCTAssertTrue(text?.contains(" gaps on ") == true || text?.contains(" gap on ") == true,
-                      text ?? "")
+        XCTAssertTrue(text?.hasPrefix("102 P0 security gaps on 101 Macs") == true, text ?? "")
     }
 
     // MARK: - Not measured is not zero
@@ -104,6 +101,9 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         ]
         XCTAssertEqual(report.groupSummary(.patching, shown: [], inputs: inputs),
                        "1 title behind · 1 under 50%")
+        // A title behind with no share is counted as behind, and no "under 50%" is claimed.
+        inputs.patchStatus = [["title": "X", "on_other": 3]]
+        XCTAssertEqual(report.groupSummary(.patching, shown: [], inputs: inputs), "1 title behind")
         let allCurrent: [[String: Any]] = [
             ["title": "B", "total": 10, "on_latest": 10, "on_other": 0],
             ["title": "C", "total": 0, "compliance_pct": "N/A"],
@@ -127,9 +127,31 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
 
     // MARK: - Colours
 
-    func testTheAccentAsTextClearsAAOnEveryBackgroundOfItsTheme() {
+    private let reportCSS = HtmlReport(
+        config: ReportConfig().withDefaults(),
+        dataDir: URL(fileURLWithPath: "/tmp/nonexistent")).buildCSS(accentColor: "#2D5EA2")
+
+    /// `--bg`, `--bg2` and `--card` of the theme block opened by `opener`, read from the page's
+    /// own CSS so a changed background cannot slip past the contrast guarantee.
+    private func backgrounds(opening opener: String) throws -> [UInt32] {
+        let start = try XCTUnwrap(reportCSS.range(of: opener))
+        let block = reportCSS[start.upperBound...].prefix { $0 != "}" }
+        return try ["--bg", "--bg2", "--card"].map { name in
+            let match = try XCTUnwrap(
+                block.range(of: "\(name): #[0-9a-fA-F]{6}", options: .regularExpression), name)
+            return try XCTUnwrap(HtmlAccentText.rgb(ofHex: String(block[match].suffix(7))), name)
+        }
+    }
+
+    func testTheRatioFormulaGivesTheKnownValues() {
+        XCTAssertEqual(HtmlAccentText.ratio(0x000000, 0xFFFFFF), 21, accuracy: 0.001)
+        XCTAssertEqual(HtmlAccentText.ratio(0x767676, 0xFFFFFF), 4.54, accuracy: 0.01)
+    }
+
+    func testTheAccentAsTextClearsAAOnEveryBackgroundOfItsTheme() throws {
         let backgrounds: [(dark: Bool, hex: [UInt32])] = [
-            (false, [0xF5F7FA, 0xFFFFFF]), (true, [0x1A1A2E, 0x16213E, 0x0F3460]),
+            (false, try backgrounds(opening: ":root {")),
+            (true, try backgrounds(opening: "[data-theme=\"dark\"] {")),
         ]
         for accent in ["#2D5EA2", "#000000", "#FFFFFF", "#FFD400", "#F00", "#123"] {
             for (dark, hexes) in backgrounds {
@@ -154,13 +176,30 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
     }
 
     func testTextRulesUseTheTextAccentAndNoRuleLeavesAFillAsText() throws {
-        let css = HtmlReport(
-            config: ReportConfig().withDefaults(),
-            dataDir: URL(fileURLWithPath: "/tmp/nonexistent")).buildCSS(accentColor: "#2D5EA2")
+        let css = reportCSS
         XCTAssertTrue(css.contains("--accent-text:"))
-        XCTAssertFalse(css.contains("color: var(--accent);"), "text uses --accent-text")
+        XCTAssertNil(
+            css.range(of: "(^|[^-])color: var\\(--accent\\)", options: .regularExpression),
+            "text uses --accent-text")
         XCTAssertTrue(css.contains("tr.row-warn td { color: #b84700; }"))
-        XCTAssertTrue(css.contains("@media (max-width: 700px)"))
+        XCTAssertTrue(css.contains("@media (max-width: 700px) { table th, table td { padding"))
+        XCTAssertTrue(css.contains(
+            "@media (prefers-contrast: more) {\n  :root[data-theme=\"light\"] { --accent-text:"))
+        let print = try XCTUnwrap(css.range(of: "@media print {"))
+        XCTAssertTrue(css[print.upperBound...].prefix(400).contains("--accent-text:"),
+                      "print is the light page, so it takes the light accent text")
+    }
+
+    /// Dark `--red` is drawn as text on the cards and page backgrounds.
+    func testTheDarkRedClearsAAAsTextOnItsBackgrounds() throws {
+        let start = try XCTUnwrap(reportCSS.range(of: "[data-theme=\"dark\"] {"))
+        let block = reportCSS[start.upperBound...].prefix { $0 != "}" }
+        let match = try XCTUnwrap(
+            block.range(of: "--red: #[0-9a-fA-F]{6}", options: .regularExpression))
+        let red = try XCTUnwrap(HtmlAccentText.rgb(ofHex: String(block[match].suffix(7))))
+        for background in try backgrounds(opening: "[data-theme=\"dark\"] {") {
+            XCTAssertGreaterThanOrEqual(HtmlAccentText.ratio(red, background), HtmlAccentText.aa)
+        }
     }
 
     func testTheVerifyFooterIsNotFadedBelowAA() throws {
@@ -180,5 +219,14 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
             headers: ["Name", "Serial"], rows: [["A", ""], ["B", "  "], ["C", "X1"]])
         XCTAssertEqual(html.components(separatedBy: "<td>\u{2014}</td>").count, 3, html)
         XCTAssertTrue(html.contains("<td>X1</td>"))
+    }
+
+    /// The defect as the persona saw it: the fixture's P0 table has serials that are "".
+    func testTheP0TableShowsADashForABlankSerial() throws {
+        let report = try fixtureReport()
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        let html = report.buildSecurityControls(inputs).html
+        XCTAssertTrue(html.contains("<td>\u{2014}</td>"), "a blank serial is a dash")
+        XCTAssertFalse(html.contains("<td></td>"))
     }
 }

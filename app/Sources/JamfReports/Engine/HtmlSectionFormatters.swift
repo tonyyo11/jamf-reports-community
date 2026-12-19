@@ -97,6 +97,11 @@ enum HtmlSectionFormatters {
     ///
     /// All header and cell values are escaped through `escapeHTML`. `rowClasses`, when given,
     /// holds one CSS class (or nil) per row.
+    /// A value with nothing in it, which a table draws as a dash.
+    nonisolated static func isBlank(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     nonisolated static func renderTable(
         headers: [String], rows: [[String]], rowClasses: [String?]? = nil
     ) -> String {
@@ -104,8 +109,7 @@ enum HtmlSectionFormatters {
         let bodyRows = rows.enumerated().map { index, cells -> String in
             // An empty cell is an unknown value, drawn as a dash as the report's lists do.
             let tds = cells.map { cell -> String in
-                let blank = cell.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                return "<td>\(blank ? "\u{2014}" : escapeHTMLLongWords(cell))</td>"
+                isBlank(cell) ? "<td>\u{2014}</td>" : "<td>\(escapeHTMLLongWords(cell))</td>"
             }.joined()
             let cls = rowClasses.flatMap { index < $0.count ? $0[index] : nil }
                 .map { " class=\"\(escapeHTML($0))\"" } ?? ""

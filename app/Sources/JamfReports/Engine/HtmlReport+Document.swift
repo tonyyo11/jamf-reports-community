@@ -175,13 +175,18 @@ extension HtmlReport {
     // MARK: CSS
 
     func buildCSS(accentColor: String) -> String {
-        """
+        let text = HtmlAccentText.self
+        let accentLight = text.text(accentHex: accentColor, dark: false, minimum: text.aa)
+        let accentDark = text.text(accentHex: accentColor, dark: true, minimum: text.aa)
+        let accentLightMore = text.text(accentHex: accentColor, dark: false, minimum: text.enhanced)
+        let accentDarkMore = text.text(accentHex: accentColor, dark: true, minimum: text.enhanced)
+        return """
         <style>
         /* Light mode is the default; dark mode is opt-in via data-theme="dark". */
         :root {
           --accent: \(accentColor);
           /* The accent as text: --accent itself fails AA on the dark theme's backgrounds. */
-          --accent-text: \(HtmlAccentText.text(accentHex: accentColor, dark: false, minimum: HtmlAccentText.aa));
+          --accent-text: \(accentLight);
           --bg: #f5f7fa;
           --bg2: #ffffff;
           --card: #ffffff;
@@ -193,7 +198,7 @@ extension HtmlReport {
           --red: #c62828;
         }
         [data-theme="dark"] {
-          --accent-text: \(HtmlAccentText.text(accentHex: accentColor, dark: true, minimum: HtmlAccentText.aa));
+          --accent-text: \(accentDark);
           --bg: #1a1a2e;
           --bg2: #16213e;
           --card: #0f3460;
@@ -202,7 +207,7 @@ extension HtmlReport {
           --border: #2a3a5e;
           --green: #4caf50;
           --yellow: #ff9800;
-          --red: #f44336;
+          --red: #ff7070;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -275,14 +280,11 @@ extension HtmlReport {
         .tile-value { font-size: 2rem; font-weight: 700; }
         .tile-label { font-size: 0.8rem; color: var(--subtext); margin-top: 0.3rem;
                       overflow-wrap: anywhere; }
+        .tile-status { font-size: 0.8rem; font-weight: 600; margin-top: 0.3rem; }
         table th, table td { padding: 0.6rem 1rem; text-align: left;
                              border-bottom: 1px solid var(--border); }
         table th { background: var(--bg2); font-weight: 600; }
         @media (max-width: 700px) { table th, table td { padding: 0.5rem 0.6rem; } }
-        @media (prefers-contrast: more) {
-          :root[data-theme="light"] { --accent-text: \(HtmlAccentText.text(accentHex: accentColor, dark: false, minimum: HtmlAccentText.enhanced)); }
-          :root[data-theme="dark"] { --accent-text: \(HtmlAccentText.text(accentHex: accentColor, dark: true, minimum: HtmlAccentText.enhanced)); }
-        }
         tr.row-error td { color: #c62828; }
         tr.row-warn td { color: #b84700; }
         [data-theme="dark"] tr.row-error td { color: #ff6b6b; }
@@ -333,6 +335,10 @@ extension HtmlReport {
         }
         .skip-link:focus { top: 0; }
         \(HtmlSectionFormatters.additionalCSS)
+        @media (prefers-contrast: more) {
+          :root[data-theme="light"] { --accent-text: \(accentLightMore); }
+          :root[data-theme="dark"] { --accent-text: \(accentDarkMore); }
+        }
         @media (prefers-reduced-motion: reduce) {
           :target { transition: none; }
         }
@@ -340,6 +346,7 @@ extension HtmlReport {
            before printing; the PDF export renders them open). */
         @media print {
           :root, [data-theme="dark"] {
+            --accent-text: \(accentLight) !important;
             --bg: #ffffff !important;
             --bg2: #ffffff !important;
             --card: #ffffff !important;

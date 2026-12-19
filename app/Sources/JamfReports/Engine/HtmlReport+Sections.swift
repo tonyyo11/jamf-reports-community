@@ -331,6 +331,7 @@ extension HtmlReport {
     /// Patch titles with devices on another version, largest gap first.
     func buildPatchQueue(patchStatus: [[String: Any]]) -> HtmlBlock {
         guard !patchStatus.isEmpty else { return .omitted("no patch-status snapshot") }
+        // A row without `on_other` is not behind; the Patching summary reads it the same way.
         let pending = patchStatus.filter { (asInt($0["on_other"]) ?? 0) > 0 }
             .sorted { (asInt($0["on_other"]) ?? 0) > (asInt($1["on_other"]) ?? 0) }
         guard !pending.isEmpty else {
@@ -521,10 +522,10 @@ extension HtmlReport {
             let rowClass = isExpired ? " class=\"exception-expired\"" : ""
             return """
             <tr\(rowClass)>
-              <td>\(f.escapeHTML(ex.id))</td>
-              <td>\(f.escapeHTML(ex.description))</td>
-              <td>\(f.escapeHTML(ex.signedOffBy))</td>
-              <td>\(f.escapeHTML(ex.signedOffDate))</td>
+              <td>\(f.escapeHTML(f.isBlank(ex.id) ? "\u{2014}" : ex.id))</td>
+              <td>\(f.escapeHTML(f.isBlank(ex.description) ? "\u{2014}" : ex.description))</td>
+              <td>\(f.escapeHTML(f.isBlank(ex.signedOffBy) ? "\u{2014}" : ex.signedOffBy))</td>
+              <td>\(f.escapeHTML(f.isBlank(ex.signedOffDate) ? "\u{2014}" : ex.signedOffDate))</td>
               \(expiresCell)
               <td>\(ex.linkedFinding.map { f.escapeHTML($0) } ?? "—")</td>
             </tr>
@@ -708,7 +709,7 @@ extension HtmlReport {
         }
         let rows = health.reportRows.map { line in
             "<tr><td>\(f.escapeHTML(line.finding))</td><td>\(f.escapeHTML(line.value))</td>"
-                + "<td>\(f.escapeHTML(line.detail))</td></tr>"
+                + "<td>\(f.escapeHTML(f.isBlank(line.detail) ? "\u{2014}" : line.detail))</td></tr>"
         }
         let notes = health.reportNotesWithHeldBack
             .map { "<p class=\"block-note\">\(f.escapeHTML($0))</p>" }
