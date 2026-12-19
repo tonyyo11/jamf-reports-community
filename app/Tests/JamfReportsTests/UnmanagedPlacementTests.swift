@@ -147,3 +147,39 @@ final class UnmanagedFinalizeKeysTests: XCTestCase {
         XCTAssertEqual(given.kept.count + given.leftOut.count, 30)
     }
 }
+
+/// An unmanaged Mac that shares its serial with another and has an ID of its own: the `computers`
+/// rows find it by that ID and drop it, while the `security` rows carry no ID and look it up by
+/// serial alone, which a shared serial never matches. The Mac total drops it; the control shares
+/// cannot be recounted without it, so they stay whole fleet and say so (Decision 5).
+final class UnmanagedSharedSerialTests: XCTestCase {
+
+    private nonisolated(unsafe) var fixture: FleetScopeWorkspace!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        fixture = try FleetScopeWorkspace(profile: "shared-serial", test: self)
+        try fixture.install()
+        // Mac 7 turns unmanaged; Mac 8 keeps its flag and the serial they share.
+        var computers = try fixture.fixtureRows("computers")
+        for index in computers.indices
+        where (computers[index]["general"] as? [String: Any])?["name"] as? String == "Fleet-Mac-07" {
+            var general = try XCTUnwrap(computers[index]["general"] as? [String: Any])
+            var remote = try XCTUnwrap(general["remoteManagement"] as? [String: Any])
+            remote["managed"] = false
+            general["remoteManagement"] = remote
+            computers[index]["general"] = general
+        }
+        try fixture.write("computers", rows: computers)
+    }
+
+    func testTheMacTotalDropsTheMacItsIDPlacesAndTheSharesStayWholeFleet() throws {
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        let scope = try XCTUnwrap(day.fleetScope)
+        XCTAssertEqual(scope.macsLeftOut, 5, "the four unmanaged Macs and Mac 7, found by its ID")
+        XCTAssertEqual(day.totalDevices, 25)
+        XCTAssertTrue(
+            scope.securityWholeFleet,
+            "a serial-only row cannot find Mac 7, so the shares are not recounted and say so")
+    }
+}
