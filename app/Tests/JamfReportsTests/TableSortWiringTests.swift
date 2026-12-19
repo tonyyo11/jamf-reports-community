@@ -479,8 +479,9 @@ final class TableSortWiringTests: XCTestCase {
         func text(_ seconds: Double?) -> String {
             SchedulesView.countdownString(now: now, next: seconds.map(now.addingTimeInterval))
         }
-        XCTAssertEqual(text(2 * 86_400 + 3 * 3_600 + 5 * 60), "2d 03h 05m")
-        XCTAssertEqual(text(3 * 3_600 + 5 * 60), "03h 05m")
+        let day: Double = 86_400, hour: Double = 3_600, minute: Double = 60
+        XCTAssertEqual(text(2 * day + 3 * hour + 5 * minute), "2d 03h 05m")
+        XCTAssertEqual(text(3 * hour + 5 * minute), "03h 05m")
         XCTAssertEqual(text(59), "00h 00m")
         XCTAssertEqual(text(0), "—", "due now is not ahead")
         XCTAssertEqual(text(-60), "—")
