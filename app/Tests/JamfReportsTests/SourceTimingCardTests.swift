@@ -38,18 +38,24 @@ final class SourceTimingCardTests: XCTestCase {
     func testALineCountAndTheToneOfANonZeroExitAreShown() {
         XCTAssertTrue(SourceTimingText.summary(
             command(seen: 0, nonSuccess: 0, retried: 0, dropped: 40), skipReason: nil)
-            .contains("40 other lines skipped"))
+            .contains("40 jamf-cli log lines not read"))
         XCTAssertTrue(SourceTimingText.summary(command(seen: 1, dropped: 1), skipReason: nil)
-            .contains("1 other line skipped"))
+            .contains("1 jamf-cli log line not read"))
         XCTAssertFalse(SourceTimingText.summary(command(seen: 1), skipReason: nil)
-            .contains("skipped"))
+            .contains("not read"))
         let none = SourceTimingText.summary(
             command(seen: 0, nonSuccess: 0, retried: 0), skipReason: nil)
-        XCTAssertTrue(none.contains("non-2xx —") && none.contains("retried —"),
+        XCTAssertTrue(none.contains("calls with an error response: —") && none.contains("calls retried: —"),
                       "nothing read is not none failed: \(none)")
         XCTAssertEqual(SourceTimingText.tone(command(exit: 0)), .teal)
         XCTAssertEqual(SourceTimingText.tone(command(exit: 4)), .warn)
         XCTAssertEqual(SourceTimingText.tone(command(outcome: .launchFailed, exit: nil)), .danger)
+    }
+
+    func testTheRunButtonSaysHowManyCommandsItWillTime() {
+        XCTAssertEqual(SourceTimingText.timeButton(ticked: 0), "Time selected")
+        XCTAssertEqual(SourceTimingText.timeButton(ticked: 1), "Time 1 command")
+        XCTAssertEqual(SourceTimingText.timeButton(ticked: 3), "Time 3 commands")
     }
 
     func testCallsAreSingularPluralAndNOfMWhenTheCapKeptFewer() {
@@ -57,7 +63,7 @@ final class SourceTimingCardTests: XCTestCase {
         XCTAssertEqual(SourceTimingText.calls(command(seen: 0)), "0 calls")
         let kept = Array(repeating: call("/a"), count: 3)
         XCTAssertEqual(SourceTimingText.calls(command(seen: 3, calls: kept)), "3 calls")
-        XCTAssertEqual(SourceTimingText.calls(command(seen: 1_400, calls: kept)), "3 of 1400 calls",
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 1_400, calls: kept)), "1400 calls, 3 kept",
                        "numbers format under POSIX: no separator")
     }
 
@@ -76,15 +82,15 @@ final class SourceTimingCardTests: XCTestCase {
     func testTheSummaryShowsADashForEveryValueNobodyMeasured() {
         let text = SourceTimingText.summary(command(seen: 0), skipReason: nil)
         XCTAssertTrue(text.contains("about —"), text)
-        XCTAssertTrue(text.contains("non-2xx —"), text)
-        XCTAssertTrue(text.contains("retried —"), text)
+        XCTAssertTrue(text.contains("calls with an error response: —"), text)
+        XCTAssertTrue(text.contains("calls retried: —"), text)
         XCTAssertFalse(text.contains("rate-limit"), "no wait was reported")
         let measured = SourceTimingText.summary(
             command(exit: 4, seen: 2, bytes: 3_400_000, nonSuccess: 1, retried: 0, waited: 1.5),
             skipReason: nil)
         XCTAssertTrue(measured.contains("exit code 4"), measured)
-        XCTAssertTrue(measured.contains("non-2xx 1"), measured)
-        XCTAssertTrue(measured.contains("retried 0"), "zero is shown as 0, not a dash")
+        XCTAssertTrue(measured.contains("calls with an error response: 1"), measured)
+        XCTAssertTrue(measured.contains("calls retried: 0"), "zero is shown as 0, not a dash")
         XCTAssertTrue(measured.contains("rate-limit wait 1.5 s"), measured)
         XCTAssertFalse(SourceTimingText.summary(command(exit: 0), skipReason: nil).contains("exit code"))
     }
