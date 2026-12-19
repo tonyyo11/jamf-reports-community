@@ -5,22 +5,67 @@ import SwiftUI
 struct SchoolADECard: View {
     let devices: [SchoolFleetService.DEPDevice]
 
+    /// The table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is unsorted.
+    @AppStorage("tableSort.school.ade") private var sortRaw = ""
+
+    private typealias Sort = TableSort<SchoolFleetService.DEPDevice>
+
+    enum Column: String, CaseIterable { case serial, name, model, status, profile }
+
+    static let sortColumns = Column.allCases.map(\.rawValue)
+
+    private var sort: Binding<[Sort]> {
+        TableSort.binding(raw: $sortRaw, default: nil, columns: Self.sortColumns)
+    }
+
+    private var sortedDevices: [SchoolFleetService.DEPDevice] {
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(devices, by: sort.wrappedValue.first, value: Self.sortValue)
+        }
+    }
+
+    private func token(_ column: Column) -> Sort { TableSort(column: column.rawValue) }
+
+    /// A blank School value is a dash in the cell, so it is absent here. Status sorts by the
+    /// words it shows, not Apple's raw lowercase value.
+    nonisolated static func sortValue(
+        _ device: SchoolFleetService.DEPDevice, _ column: String
+    ) -> SortValue? {
+        switch Column(rawValue: column) {
+        case .serial: SortValue.nonEmpty(device.serial)
+        case .name: SortValue.nonEmpty(device.name)
+        case .model: SortValue.nonEmpty(device.model)
+        case .status: device.status.isEmpty ? nil : SortValue.nonEmpty(statusText(device.status))
+        case .profile: SortValue.nonEmpty(device.profile)
+        case nil: nil
+        }
+    }
+
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Automated Device Enrollment"),
                               trailing: "\(devices.count)")
-                Table(devices) {
-                    TableColumn("Serial") { Text($0.serial).font(Theme.Fonts.mono(11)) }
-                        .width(min: 110, ideal: 110)
-                    TableColumn("Name") { Text(Self.cell($0.name)) }
+                // Headers keep room for the sort chevron beside their title.
+                let status = PageTableMetrics.headerFit(
+                    L("Status"), min: 80, ideal: 80, sortable: true)
+                Table(sortedDevices, sortOrder: sort) {
+                    TableColumn("Serial", sortUsing: token(.serial)) {
+                        Text($0.serial).font(Theme.Fonts.mono(11))
+                    }
+                    .width(min: 110, ideal: 110)
+                    TableColumn("Name", sortUsing: token(.name)) { Text(Self.cell($0.name)) }
                         .width(min: 120, ideal: 120)
-                    TableColumn("Model") { Text(Self.cell($0.model)) }
+                    TableColumn("Model", sortUsing: token(.model)) { Text(Self.cell($0.model)) }
                         .width(min: 90, ideal: 90)
-                    TableColumn("Status") { Text(Self.statusText($0.status)) }
-                        .width(min: 80, ideal: 80)
-                    TableColumn("Profile") { Text(Self.cell($0.profile)) }
-                        .width(min: 100, ideal: 100)
+                    TableColumn("Status", sortUsing: token(.status)) {
+                        Text(Self.statusText($0.status))
+                    }
+                    .width(min: status.min, ideal: status.ideal)
+                    TableColumn("Profile", sortUsing: token(.profile)) {
+                        Text(Self.cell($0.profile))
+                    }
+                    .width(min: 100, ideal: 100)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
                     if let device = devices.first(where: { $0.id == ids.first }) {
@@ -28,7 +73,7 @@ struct SchoolADECard: View {
                     }
                 }
                 .font(.callout)
-                .pageTableHeight(rows: devices.count, columns: [110, 120, 90, 80, 100])
+                .pageTableHeight(rows: devices.count, columns: [110, 120, 90, status.ideal, 100])
             }
         }
     }
