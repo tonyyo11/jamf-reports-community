@@ -563,6 +563,8 @@ enum DiagnosticBundleService {
         var refused: [ManifestEntry] = []
         /// This Mac's `legacy-cleanup.log`; nil stages none.
         var legacyCleanupLog: URL?
+        /// This Mac's last Source timing result for the profile; nil stages none.
+        var sourceTiming: URL?
         /// Every profile jamf-cli lists, with what to hide for it in that per-Mac log.
         var macProfiles: [String: ProfileSeeds] = [:]
     }
@@ -645,6 +647,7 @@ enum DiagnosticBundleService {
             refused: refused,
             legacyCleanupLog: LegacyResidueLog.logsDirectory()
                 .appendingPathComponent(LegacyResidueLog.fileName),
+            sourceTiming: try? SourceTimingService.fileURL(profile: profile),
             macProfiles: options.redact ? macProfileSeeds() : [:]
         )
     }
@@ -713,6 +716,29 @@ enum DiagnosticBundleService {
             // pattern misses.
             member.jamfProURL.map(hostForms(ofURL:)) ?? []
         } + timestampAuthorityHosts(profile: profile) + proxyHosts(proxy)
+    }
+
+    /// The path components of each URL `profile` reaches (its jamf-cli config entry and any
+    /// connection member's Jamf Pro URL), non-empty only: a self-hosted server under `/acmecorp`
+    /// puts `acmecorp` in front of every request jamf-cli logs.
+    static func serverBasePaths(
+        profile: String,
+        configURL: URL = ProfileService.jamfCLIConfigFileURL(),
+        connections: ConnectionStore = ConnectionStore()
+    ) -> [[String]] {
+        let configured = (ProfileService.readConfigFile(at: configURL) ?? [])
+            .filter { $0.name == profile }.compactMap(\.url)
+        let members = connections.load().flatMap(\.members)
+            .filter { $0.profile == profile }.compactMap(\.jamfProURL)
+        return (configured + members).map(basePathSegments(ofURL:)).filter { !$0.isEmpty }
+    }
+
+    /// Pure: the path components of a configured server URL, query and fragment removed.
+    static func basePathSegments(ofURL url: String) -> [String] {
+        var rest = Substring(url.trimmingCharacters(in: .whitespacesAndNewlines))
+        if let scheme = rest.range(of: "://") { rest = rest[scheme.upperBound...] }
+        rest = rest.prefix { !"?#".contains($0) }
+        return rest.drop { $0 != "/" }.split(separator: "/").map(String.init)
     }
 
     /// `host:port` and `host` of a proxy jamf-cli is given; a skipped one never reaches it.
@@ -904,7 +930,48 @@ enum DiagnosticBundleService {
         entries += collectDoctor(
             cliProfile: sources.cliProfile, into: staging, redactor: redactor)
         entries += collectLegacyCleanupLog(sources: sources, into: staging, redact: redactor != nil)
+        entries += collectSourceTiming(from: sources.sourceTiming, into: staging, redactor: redactor)
         return entries
+    }
+
+    /// The last Source timing result (`source-timing.json`), read through `BoundedFile` at its
+    /// 1 MB cap. The run already reduced it to templated paths and numbers; the bundle's redactor
+    /// runs again to add the workspace-literal seeds that pass lacks. No file is no entry, as with
+    /// `doctor.json`; a link, an oversize or an unreadable file is a skipped entry saying so.
+    static func collectSourceTiming(
+        from url: URL?, into staging: URL, redactor: DiagnosticRedactor?
+    ) -> [ManifestEntry] {
+        guard let url else { return [] }
+        let arcname = SourceTimingService.fileName
+        let data: Data
+        switch BoundedFile.readLoggedResult(url, limit: BoundedFile.documentLimit) {
+        case .failure(let failure):
+            switch failure {
+            case .unreadable(ENOENT): return []
+            // The read refuses a link (ELOOP) or anything but a regular file.
+            case .unreadable(ELOOP), .notRegular:
+                return [.skipped(path: arcname, reason: "symlink or not a regular file — skipped")]
+            default:
+                return [.skipped(path: arcname, reason: "\(failure.localizedDescription) — skipped")]
+            }
+        case .success(let bytes):
+            data = bytes
+        }
+        // Decoded and encoded again, so what is staged is the record's own fields and nothing
+        // else, redacted or not.
+        guard let record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
+              let obj = try? JSONSerialization.jsonObject(
+                with: SourceTiming.encoder().encode(record)) else {
+            return [.skipped(path: arcname, reason: "could not parse source timing")]
+        }
+        let redacted = redactor?.redactJSON(obj) ?? obj
+        guard let out = try? JSONSerialization.data(
+            withJSONObject: redacted,
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
+            (try? writeData(out, to: staging.appendingPathComponent(arcname))) != nil else {
+            return [.skipped(path: arcname, reason: "could not stage source timing")]
+        }
+        return [.file(path: arcname, size: out.count, redacted: redactor != nil)]
     }
 
     /// The per-Mac `legacy-cleanup.log`, when there is one, through the same chain as a shared

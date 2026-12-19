@@ -1,0 +1,114 @@
+import Foundation
+
+/// One Source timing run: per command, the HTTP calls jamf-cli's `-v` stderr reported, reduced
+/// to allow-listed fields (`SourceTimingParser`). English throughout: the file is read by the
+/// diagnostic bundle and a support reader, never shown through the string catalog. Every measured
+/// field is Optional until a line reports it, so an absent value is never read as zero.
+struct SourceTiming: Codable, Equatable, Sendable {
+    /// The release that added the `-v` lines the parser reads (`jamf-cli-versions.md`).
+    static let minimumJamfCLI = "1.38.0"
+    /// Calls kept per command; the rest are counted in `callsSeen`.
+    static let callCap = 1_000
+    /// Commands one run may time, so five at the longest limit stay under the hold's give-up.
+    static let commandCap = 5
+    static let schema = 1
+
+    var schema = SourceTiming.schema
+    var startedAt: Date
+    var jamfCLIVersion: String?
+    var commands: [Command]
+
+    enum Outcome: String, Codable, Sendable {
+        case finished
+        /// The command ran into its limit; the calls read before that are kept.
+        case stoppedAtLimit
+        case cancelled
+        case launchFailed
+        /// Not run: the plan rebuilt at run start no longer offers the row.
+        case skipped
+    }
+
+    struct Command: Codable, Equatable, Sendable {
+        var kind: String
+        var product: String
+        /// The command as Data Sources shows it (`CollectSourcesPlan.Source.command`).
+        var command: String
+        var outcome: Outcome
+        var exitCode: Int?
+        var wallSeconds: Double?
+        /// Calls the stderr described, before the cap; `calls.count` is at most `callCap`.
+        var callsSeen: Int
+        /// stderr lines that were not an allow-listed shape, counted and never stored.
+        var droppedLines: Int
+        /// Time spent in the gateway rate-limit waits (`--- waited` lines).
+        var throttleWaitSeconds: Double?
+        /// Sums over every call seen, computed before the cap so a capped run still totals.
+        var approxBytesTotal: Int?
+        var nonSuccessCalls: Int?
+        var retriedCalls: Int?
+        var calls: [Call]
+    }
+
+    struct Call: Codable, Equatable, Sendable {
+        var method: String?
+        /// Templated: `{id}` for every segment that is not a plain word or a version.
+        var path: String?
+        var page: Int?
+        var pageSize: Int?
+        /// Nil when no response line came (shown as "no response", never as 0).
+        var status: Int?
+        /// Time to the response headers, in milliseconds.
+        var headersMs: Int?
+        /// Time to the end of the body, from the `[resp body …]` line.
+        var totalMs: Int?
+        /// jamf-cli's rounded size text (`73.3 KB`); `approxBytes` is derived from it.
+        var size: String?
+        var approxBytes: Int?
+        /// False for a `read, not drained` body; nil when no body line named it.
+        var drained: Bool?
+        var retry: Int?
+
+        /// What the slowest-call choice and the card compare: the end of the body when known,
+        /// else the headers; nil is the least.
+        var elapsedMs: Int? { totalMs ?? headersMs }
+    }
+
+    /// The `count` slowest calls, in arrival order. The cut is made on elapsed time, so a long
+    /// run never drops the call a reader is looking for; a tie keeps the earlier call.
+    static func slowest(_ all: [Call], keeping count: Int) -> [Call] {
+        guard all.count > count else { return all }
+        let kept = all.indices.sorted {
+            let (a, b) = (all[$0].elapsedMs ?? -1, all[$1].elapsedMs ?? -1)
+            return a != b ? a > b : $0 < $1
+        }.prefix(count)
+        return kept.sorted().map { all[$0] }
+    }
+
+    /// The record cut to encode within `limit` bytes: every command's fastest calls go first, and
+    /// `callsSeen` still says how many there were. Five saturated commands pass the 1 MB read cap
+    /// otherwise, and the card and the bundle would refuse the file the run just saved.
+    func fitting(limit: Int) throws -> SourceTiming {
+        var record = self
+        while try Self.encoder().encode(record).count > limit,
+              record.commands.contains(where: { !$0.calls.isEmpty }) {
+            for index in record.commands.indices {
+                let calls = record.commands[index].calls
+                record.commands[index].calls = Self.slowest(calls, keeping: calls.count / 2)
+            }
+        }
+        return record
+    }
+
+    static func encoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+
+    static func decoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+}

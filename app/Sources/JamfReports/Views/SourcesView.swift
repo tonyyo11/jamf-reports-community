@@ -33,6 +33,8 @@ struct SourcesView: View {
     @State private var unassigned: [AddSheetPlan.UnassignedProfile] = []
     /// The source whose switch was turned off, waiting for the confirmation.
     @State private var pendingTurnOff: CollectSourcesPlan.Source?
+    /// Bumped when the source changes, so Source timing starts clean for the new workspace.
+    @State private var timingReset = 0
 
     private var isSchoolWorkspace: Bool {
         sourcesPlan?.sources.first?.product == .school
@@ -87,6 +89,7 @@ struct SourcesView: View {
                 if workspace.environmentProducts.has(.jamfPro) { eaCard }
             }
             doctorCard
+            SourceTimingCard(plan: sourcesPlan).id(timingReset)
             if isSchoolWorkspace { schoolPlatformCard }
             // A new identity per workspace, so one workspace's error or sheet does not stay.
             ConnectionCard().id(workspace.profile)
@@ -869,6 +872,7 @@ struct SourcesView: View {
         schoolPlatformCheck = nil
         doctorOutcome = nil
         doctorRunning = false
+        timingReset &+= 1
         reload()
         reloadCapabilities()
     }

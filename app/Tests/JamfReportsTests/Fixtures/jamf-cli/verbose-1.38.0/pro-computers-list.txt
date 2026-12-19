@@ -1,0 +1,4 @@
+--> GET https://example.jamfcloud.com/api/v4/computers-inventory?section=GENERAL&section=HARDWARE&section=OPERATING_SYSTEM&section=USER_AND_LOCATION&section=SECURITY&section=DISK_ENCRYPTION&section=PURCHASING&page=0&page-size=2000
+<-- HTTP/2.0 200 OK (184ms)
+    [resp body 73.3 KB, 228ms total]
+{"event":"page_fetch","fetched":5,"total":5}

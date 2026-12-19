@@ -1,0 +1,6 @@
+--> POST https://api.example.com/v1/login
+<-- HTTP/2.0 200 OK (365ms)
+    [resp body 325 B, 365ms total]
+--> GET https://api.example.com/risk/v2/devices?page=0&pageSize=100
+<-- HTTP/2.0 200 OK (113ms)
+    [resp body 5.6 KB, 114ms total]

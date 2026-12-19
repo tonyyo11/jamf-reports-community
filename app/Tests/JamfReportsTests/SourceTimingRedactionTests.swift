@@ -1,0 +1,151 @@
+import XCTest
+@testable import JamfReports
+
+/// What reaches the saved record from a `-v` URL. The parser keeps only a templated path and the
+/// integer page values; `redactedForSharing` is a second layer over each path. The jamf-cli
+/// output here is written by hand to hold the values that must never be stored.
+@MainActor
+final class SourceTimingRedactionTests: XCTestCase {
+
+    private nonisolated static let tenant = "a1b2c3d4-0000-4000-8000-1234567890ab"
+    private nonisolated static let udid = "ABCD1234-0000-4000-8000-ABCDEF123456"
+
+    /// Runs one `computers` command that prints `lines` and returns the saved file's text and
+    /// the stored paths.
+    private func runComputers(
+        _ lines: [String], dependencies: ((URL) -> SourceTimingService.Dependencies)? = nil
+    ) async throws -> (text: String, paths: [String?]) {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: ["computers"],
+            executor: StubTimingExecutor(captures: ["computers": timingCapture(lines)]),
+            dependencies: dependencies?(folder) ?? timingDependencies(
+                directory: folder, scopeIDs: { _ in [Self.tenant] },
+                serverHosts: { _ in ["tenant-host.example.com"] }))
+        guard case .file(let url) = result.saved else { throw XCTSkip("not saved: \(result.saved)") }
+        let text = try String(contentsOf: url, encoding: .utf8)
+        return (text, result.record.commands[0].calls.map(\.path))
+    }
+
+    func testAHostATenantAUDIDANumberAndAFilterNeverReachTheRecord() async throws {
+        let url = "/api/v1/\(Self.tenant)/computers-inventory/\(Self.udid)/42"
+        let lines = [
+            "--> GET https://tenant-host.example.com\(url)?page=2&page-size=100"
+                + "&filter=serialNumber==C02XYZ123&sort=general.name",
+            "<-- HTTP/2.0 200 OK (31ms)",
+        ]
+        let (text, paths) = try await runComputers(lines)
+        XCTAssertEqual(paths, ["/api/v1/{id}/computers-inventory/{id}/{id}"])
+        // "/42", not "42": the saved text also holds the run's clock time and measured seconds,
+        // which contain "42" in about one run in fifty.
+        for secret in ["tenant-host", Self.tenant, "a1b2c3d4", Self.udid, "ABCD1234", "C02XYZ123",
+                       "serialNumber", "filter", "general.name", "https", "/42"] {
+            XCTAssertFalse(text.contains(secret), "\(secret) reached the record")
+        }
+        let record = try SourceTiming.decoder().decode(SourceTiming.self, from: Data(text.utf8))
+        XCTAssertEqual(record.commands[0].calls[0].page, 2)
+        XCTAssertEqual(record.commands[0].calls[0].pageSize, 100)
+    }
+
+    func testDefaultDenyKeepsOnlyPlainWordsVersionsAndTheClassicRoot() async throws {
+        let paths = [
+            "/JSSResource/computers/name/lab-mac",
+            "/JSSResource/computers/serialnumber/C02XYZ",
+            "/JSSResource/users/email/a%40b.example",
+            "/JSSResource/computers/udid/\(Self.udid)",
+            "/JSSResource/computers/macaddress/aa-bb-cc",
+            "/JSSResource/users/username/jdoe",
+            "/JSSResource/computers/ID/lab-mac",
+            "/api/v1/Lab-Mac",
+            "/api/v2/computers-inventory",
+            "/api/v1/lab_mac.local",
+        ]
+        let (text, stored) = try await runComputers(paths.flatMap { timingCall($0) })
+        XCTAssertEqual(stored, [
+            "/JSSResource/computers/name/{id}",
+            "/JSSResource/computers/serialnumber/{id}",
+            "/JSSResource/users/email/{id}",
+            "/JSSResource/computers/udid/{id}",
+            "/JSSResource/computers/macaddress/{id}",
+            "/JSSResource/users/username/{id}",
+            "/JSSResource/computers/{id}/{id}",
+            "/api/v1/{id}",
+            "/api/v2/computers-inventory",
+            "/api/v1/{id}",
+        ])
+        for secret in ["lab-mac", "C02XYZ", "a%40b", "jdoe", "Lab-Mac", "aa-bb-cc", "lab_mac"] {
+            XCTAssertFalse(text.contains(secret), "\(secret) reached the record")
+        }
+    }
+
+    func testAQueryValueIsDroppedUnlessItIsAnIntegerPageValue() async throws {
+        let lines = [
+            "--> GET https://h.example/api/v1/scripts?page=abc&page-size=2000000000000&sort=id",
+            "<-- HTTP/2.0 200 OK (5ms)",
+            "--> GET https://h.example/api/v1/scripts?pageSize=50&token=hunter2#fragment",
+            "<-- HTTP/2.0 200 OK (5ms)",
+        ]
+        let (text, _) = try await runComputers(lines)
+        let record = try SourceTiming.decoder().decode(SourceTiming.self, from: Data(text.utf8))
+        let calls = record.commands[0].calls
+        XCTAssertEqual(calls.map(\.page), [nil, nil])
+        XCTAssertEqual(calls.map(\.pageSize), [nil, 50])
+        XCTAssertFalse(text.contains("hunter2"))
+        XCTAssertFalse(text.contains("fragment"))
+    }
+
+    /// A segment that is a plain word passes the templating; the redactor is what hides a name
+    /// the logins seeded.
+    func testASeededNameInAPlainWordSegmentIsHiddenBySecondLayer() async throws {
+        let lines = timingCall("/api/v1/acme-keyed-tenant/scripts")
+        let (text, paths) = try await runComputers(lines) { folder in
+            timingDependencies(
+                directory: folder, scopeIDs: { $0 == "lab" ? ["acme-keyed-tenant"] : [] })
+        }
+        XCTAssertFalse(text.contains("acme-keyed-tenant"))
+        XCTAssertEqual(paths.count, 1)
+    }
+
+    func testAProtectAndASecurityCloudLoginsSeedsApplyWhenOnlyThoseRowsRan() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let plan = timingPlan(protect: "lab-protect", securityCloud: "lab-security")
+        let executor = StubTimingExecutor(captures: [
+            "protect-overview": timingCapture(timingCall("/api/v1/protect-keyed-tenant/alerts")),
+            ReportEngine.securityRiskKind: timingCapture(
+                timingCall("/risk/v2/security-keyed-tenant/devices")),
+        ])
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: ["protect-overview", ReportEngine.securityRiskKind],
+            executor: executor,
+            dependencies: timingDependencies(
+                plan: plan, protect: "lab-protect", securityCloud: "lab-security",
+                directory: folder,
+                scopeIDs: {
+                    switch $0 {
+                    case "lab-protect": ["protect-keyed-tenant"]
+                    case "lab-security": ["security-keyed-tenant"]
+                    default: []
+                    }
+                }))
+        guard case .file(let url) = result.saved else { return XCTFail("not saved") }
+        let text = try String(contentsOf: url, encoding: .utf8)
+        XCTAssertFalse(text.contains("protect-keyed-tenant"))
+        XCTAssertFalse(text.contains("security-keyed-tenant"))
+        XCTAssertEqual(result.record.commands.map(\.outcome), [.finished, .finished])
+    }
+
+    func testTheRecordHoldsNoStderrTextAndNoStdout() async throws {
+        let lines = [
+            "Error: 401 Unauthorized for https://tenant-host.example.com/api/v1/x",
+            "[warn] Authorization: Bearer abc.def.ghi",
+        ] + timingCall("/api/v1/scripts")
+        let (text, _) = try await runComputers(lines)
+        XCTAssertFalse(text.contains("Bearer"))
+        XCTAssertFalse(text.contains("Unauthorized"))
+        XCTAssertFalse(text.contains("tenant-host"))
+        let record = try SourceTiming.decoder().decode(SourceTiming.self, from: Data(text.utf8))
+        XCTAssertEqual(record.commands[0].droppedLines, 2)
+    }
+}

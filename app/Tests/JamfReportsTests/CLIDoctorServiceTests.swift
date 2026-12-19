@@ -218,4 +218,9 @@ private final class CannedDoctorExecutor: CLIExecutor, @unchecked Sendable {
         case .failure(let err): throw err
         }
     }
+
+    func executeCapturingStderr(_ command: CLICommand, timeout: TimeInterval) async throws
+        -> CLICapture {
+        throw CLIExecutorError.binaryNotFound("jamf-cli")
+    }
 }

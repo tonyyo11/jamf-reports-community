@@ -245,6 +245,7 @@ final class CLIHelpContractTests: XCTestCase {
     /// new `CLICommand` case does not compile until it has a kind and a sample here.
     enum CommandKind: CaseIterable {
         case proAuthToken, configList, proHelp, proDoctor, schoolDepDevicesList, schoolIBeaconsList
+        case timing
 
         func make() -> CLICommand {
             switch self {
@@ -254,6 +255,7 @@ final class CLIHelpContractTests: XCTestCase {
             case .proDoctor: .proDoctor(profile: "p")
             case .schoolDepDevicesList: .schoolDepDevicesList(profile: "p")
             case .schoolIBeaconsList: .schoolIBeaconsList(profile: "p")
+            case .timing: .timing(kind: "computers", profile: "p", staleDays: 30)
             }
         }
 
@@ -265,6 +267,7 @@ final class CLIHelpContractTests: XCTestCase {
             case .proDoctor: .proDoctor
             case .schoolDepDevicesList: .schoolDepDevicesList
             case .schoolIBeaconsList: .schoolIBeaconsList
+            case .timing: .timing
             }
         }
     }

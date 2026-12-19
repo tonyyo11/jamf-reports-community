@@ -26,6 +26,9 @@ extension CLIBridge {
         /// The Config Doctor action removing account names from saved snapshots: it rewrites
         /// files other runs read, so nothing runs under it.
         case reduce
+        /// Data Sources timing each chosen collect command once with `-v`: it makes calls at the
+        /// server and writes nothing to a workspace, but no collect or report may run beside it.
+        case timing
 
         /// English: it is read only by log lines.
         var label: String {
@@ -36,6 +39,7 @@ extension CLIBridge {
             case .merge: "Workspace merge"
             case .retire: "Legacy plist retire"
             case .reduce: "Account-name removal"
+            case .timing: "Source timing"
             }
         }
     }
@@ -92,6 +96,7 @@ extension CLIBridge {
         case .merge: .mergeInProgress
         case .retire: .retireInProgress
         case .reduce: .reduceInProgress
+        case .timing: .timingInProgress
         case nil: nil
         }
     }

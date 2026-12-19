@@ -19,6 +19,67 @@ final class CollectSourcesPlanTests: XCTestCase {
             tenantLevel: tenantLevel, hasTenantID: hasTenantID, collectSkipList: skip.sorted()))
     }
 
+    // MARK: - Source timing
+
+    private func timeable(_ plan: Plan) -> Set<String> { Set(plan.timeableSources.map(\.kind)) }
+
+    func testTimeableSourcesAreTheMatrixRowsACollectRunsToday() {
+        let kinds = timeable(plan())
+        XCTAssertTrue(kinds.contains("computers"))
+        XCTAssertTrue(kinds.contains("patch-status"))
+        let leftOut = ReportEngine.platformOnlyKinds.union([
+            ReportEngine.dashboardKind, ReportEngine.adeDevicesKind,
+            ReportEngine.schoolBlueprintsKind,
+        ])
+        XCTAssertTrue(kinds.isDisjoint(with: leftOut), "Platform rows and non-matrix rows")
+        for source in plan().timeableSources {
+            XCTAssertNil(source.skipReason, source.kind)
+            XCTAssertNotEqual(source.product, .platformAPI, source.kind)
+        }
+    }
+
+    func testARowACollectSkipsIsNotTimeable() {
+        XCTAssertTrue(timeable(plan()).contains("scripts"))
+        XCTAssertFalse(timeable(plan(skip: ["scripts"])).contains("scripts"))
+    }
+
+    func testRowsThatAreNotMatrixRowsAreNeverTimeable() {
+        let all = plan().sources
+        let timeableKinds = timeable(plan())
+        let matrixKinds = Set(
+            ReportEngine.collectCommandMatrix(profile: "prod", staleDays: 30).map(\.kind)
+                + ReportEngine.schoolCommandMatrix(profile: "prod").map(\.kind)
+                + ReportEngine.protectCommandMatrix(profile: "prod").map(\.kind)
+                + ReportEngine.securityCommandMatrix(profile: "prod").map(\.kind))
+        XCTAssertTrue(timeableKinds.isSubset(of: matrixKinds))
+        XCTAssertTrue(all.contains { !matrixKinds.contains($0.kind) },
+                      "the plan lists rows (scans, SOFA, patch walk) the timing must not offer")
+    }
+
+    func testASchoolWorkspaceOffersItsOwnRowsAndNotTheBlueprints() {
+        let kinds = timeable(plan(.jamfSchool, auth: "apikey", hasTenantID: true))
+        XCTAssertTrue(kinds.contains("school-devices"))
+        XCTAssertFalse(kinds.contains(ReportEngine.schoolBlueprintsKind))
+        XCTAssertFalse(kinds.contains("computers"), "no Jamf Pro rows on a School workspace")
+    }
+
+    func testAProtectOnlyEnvironmentOffersOnlyProtectRows() {
+        var inputs = Plan.Inputs(product: .jamfPro, profile: "prod")
+        inputs.protectOnly = true
+        inputs.protectProfile = "prod"
+        inputs.installedVersion = "1.38.0"
+        let kinds = timeable(Plan.build(inputs))
+        XCTAssertTrue(kinds.contains("protect-overview"))
+        XCTAssertTrue(kinds.allSatisfy { $0.hasPrefix("protect-") }, "\(kinds)")
+    }
+
+    func testTheSecurityCloudRowIsTimeableWhenTheEnvironmentNamesALogin() {
+        var inputs = Plan.Inputs(product: .jamfPro, profile: "prod")
+        inputs.securityCloudProfile = "jsc"
+        inputs.installedVersion = "1.38.0"
+        XCTAssertTrue(timeable(Plan.build(inputs)).contains(ReportEngine.securityRiskKind))
+    }
+
     func testServerHealthKindsAreListedAndExplainedWhenRefusedOrUnsupported() {
         func reason(_ edit: (inout Plan.Inputs) -> Void) -> String?? {
             var inputs = Plan.Inputs(product: .jamfPro, profile: "prod")

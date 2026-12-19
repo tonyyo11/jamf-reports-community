@@ -755,6 +755,28 @@ group-hygiene run from its screen, backup diff (local only), the multi-profile c
 onboarding Validate and the two semaphore waits. The Health Audit's `pro audit` and its Platform
 checks (`CLIBridge.audit`) take `collectKindTimeout`, since the launch sweep runs them unattended.
 
+**Source timing (3.0).** Data Sources can time up to five of the rows that run as a plain jamf-cli
+command (`CollectSourcesPlan.timeableSources`: `CLICommand.isTimeable` leaves out the Platform API
+kinds, the dashboard, `ade-devices`, the School blueprints and the scans). `SourceTimingService.run`
+runs the ticked rows one at a time, each as `CLICommand.timing` (the row's collect command with
+`-v --no-hints --no-version-check`, the only place the app passes `-v`) through
+`CLIExecutor.executeCapturingStderr`, under `CLIBridge.holdingTickLock(purpose: .timing)`, so no
+collect, tick or second timing run overlaps it (`HoldPurpose.timing`,
+`CLIBridgeError.timingInProgress`). Each command gets the limit a collect gives its kind
+(`ReportEngine.callTimeout(for:kindTimeout:)`: `serverHealthTimeout` for server-health and
+deployment kinds and `jamf-pro-version`, `collectKindTimeout` for the rest); a timeout is the
+outcome `stoppedAtLimit` with the calls read until then, and Stop records the rest as `cancelled`.
+The gate is checked on the card and again at run start (jamf-cli 1.38.0 or later,
+`CollectRouter.runRefusal`, the plan rebuilt): a ticked kind the rebuilt plan no longer runs is
+stored as `skipped` and never run. stderr is reduced line by line to an allow-list
+(`SourceTimingParser`: method, templated path, integer `page` and `page-size`, status, times,
+sizes); no line is stored, the host and every path segment that is not a plain word or a version
+become `{id}`, and `LogRedactor.redactedForSharing` runs over each stored path. The record
+(`SourceTiming`) is `source-timing.json` under `WorkspacePaths.diagnosticsDir`: newest run only,
+0600 through `AtomicInstall.write`, per Mac and outside the workspace; a run that measured nothing
+leaves the last file. The run writes no snapshot, state file or run log, and the card is cleared by
+`sourceChanged()`.
+
 **Jamf Protect in backups (2.11).** A Jamf Pro workspace with `protect.enabled` and a
 `protect.profile` backs up Protect with every `CLIBridge.backup` (the Backups screen, the
 `backup` command and the scheduled `backup` mode): after `pro backup` (2.11: whether it succeeds, exit 0 or 7, or fails; a failed Pro part's files are removed first) and before the staging folder is renamed, `backupProtect` runs `-p <protect profile> --no-input
