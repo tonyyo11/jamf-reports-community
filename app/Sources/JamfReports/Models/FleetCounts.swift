@@ -108,16 +108,13 @@ struct FleetCounts: Sendable, Equatable {
         }
     }
 
-    /// The devices `scope` leaves out of the cards, by population; a population the store has
-    /// no device of says nothing. An unreadable config.yaml is the header's note.
+    /// The devices `scope` leaves out of the cards, by population, counted as the match shares
+    /// count them (`matchShare`: a group where no device reports a managed state is uncounted,
+    /// never 0); a population the store has no device of says nothing. An unreadable
+    /// config.yaml is the header's note.
     static func leftOutNote(_ all: [FleetDevice], scope: FleetScope) -> FleetScopeNote? {
-        guard scope.excludesUnmanaged else { return nil }
-        let macs = all.filter { $0.platform == .macOS }
-        let mobile = all.filter { DevicePlatform.mobile.contains($0.platform) }
-        return FleetScopeNote(
-            macsLeftOut: macs.isEmpty ? nil : macs.filter { !scope.keeps($0) }.count,
-            mobileLeftOut: mobile.isEmpty ? nil : mobile.filter { !scope.keeps($0) }.count,
-            macsAbsent: macs.isEmpty)
+        guard !scope.unreadable else { return nil }
+        return FleetScopeNote.matchShare(devices: all, scope: scope, macsOnly: false)
     }
 
     /// `counts` only while it was worked out for the store's current, loaded devices: a

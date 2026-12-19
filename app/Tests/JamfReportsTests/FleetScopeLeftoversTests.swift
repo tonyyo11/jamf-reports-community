@@ -153,6 +153,21 @@ final class FleetScopeLeftoversTests: XCTestCase {
         XCTAssertFalse(note.englishText.contains("0 unmanaged"))
     }
 
+    /// Fleet's cards count the left-out devices as the match shares do: a group where no device
+    /// reports a managed state is uncounted, never "0 unmanaged".
+    func testTheFleetCardsLeaveAGroupUncountedWhenNoDeviceReportsAManagedState() throws {
+        let none = [device("a", managed: nil), device("b", managed: nil)]
+        let note = try XCTUnwrap(FleetCounts.leftOutNote(none, scope: on))
+        XCTAssertNil(note.macsLeftOut)
+        XCTAssertEqual(note.macsUnknown, 2)
+        XCTAssertFalse(note.englishText.contains("0 unmanaged"))
+        let counted = try XCTUnwrap(FleetCounts.leftOutNote(
+            [device("a"), device("b", managed: false)], scope: on))
+        XCTAssertEqual(counted.macsLeftOut, 1)
+        XCTAssertNil(counted.mobileLeftOut, "no mobile device, nothing to say about them")
+        XCTAssertNil(FleetCounts.leftOutNote(none, scope: .whole))
+    }
+
     func testTheSecurityCloudPartCarriesTheNoteOnlyWithTheSwitchOn() {
         var kept = device("a")
         kept.layers[.securityCloud] = .record
