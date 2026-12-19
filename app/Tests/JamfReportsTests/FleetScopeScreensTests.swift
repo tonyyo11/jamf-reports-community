@@ -230,7 +230,7 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(
             onAudit.scopeNote?.sentences,
             ["2 unmanaged mobile devices are left out of these figures.",
-             "These figures count every device, unmanaged ones included: Not managed."])
+             "Figures that count every device, unmanaged ones included: Not managed."])
         var unreadable = FleetScope.whole
         unreadable.unreadable = true
         XCTAssertEqual(

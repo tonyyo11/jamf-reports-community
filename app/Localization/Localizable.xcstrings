@@ -75831,6 +75831,46 @@
         }
       }
     },
+    "Figures that count every device, unmanaged ones included: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen, die alle Geräte zählen, auch nicht verwaltete: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifras que cuentan todos los dispositivos, incluidos los no gestionados: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffres qui comptent tous les appareils, y compris les non gérés : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati che contano tutti i dispositivi, compresi quelli non gestiti: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外を含むすべてのデバイスを数える数値: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Números que contam todos os dispositivos, inclusive os não gerenciados: %@."
+          }
+        }
+      }
+    },
     "Figures, reports and alerts leave out devices that Jamf lists as unmanaged. A device with no managed state stays in, and so does one that is overdue or has no Jamf binary. Trends mark the day this changes, and every Mac that shares this workspace follows it." : {
       "localizations" : {
         "de" : {
@@ -161039,6 +161079,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este agendamento não pode ser editado aqui."
+          }
+        }
+      }
+    },
+    "This screen counts every device, unmanaged ones included." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Bildschirm zählt alle Geräte, auch nicht verwaltete."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pantalla cuenta todos los dispositivos, incluidos los no gestionados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet écran compte tous les appareils, y compris les non gérés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa schermata conta tutti i dispositivi, compresi quelli non gestiti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面は、管理対象外を含むすべてのデバイスを数えています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta tela conta todos os dispositivos, inclusive os não gerenciados."
           }
         }
       }

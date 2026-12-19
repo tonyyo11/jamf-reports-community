@@ -201,7 +201,7 @@ final class FleetScopeMatchScreensTests: XCTestCase {
             school: false, devices: [mac("a", managed: true)], scope: on)
         XCTAssertNil(made.match)
         XCTAssertTrue(try XCTUnwrap(made.note).englishText.contains(
-            "These figures count every device, unmanaged ones included: Protect match."))
+            "count every device, unmanaged ones included: Protect match."))
     }
 
     func testAnUnreadableConfigSaysTheMacsCouldNotBeCountedOnTheProtectScreen() throws {
@@ -243,6 +243,6 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         }
         XCTAssertFalse(try XCTUnwrap(note(scoped: true)).contains("count every device"))
         XCTAssertTrue(try XCTUnwrap(note(scoped: false)).contains(
-            "These figures count every device, unmanaged ones included: Security Cloud match."))
+            "count every device, unmanaged ones included: Security Cloud match."))
     }
 }

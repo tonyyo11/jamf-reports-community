@@ -81,6 +81,28 @@ final class FleetScopeNoteTests: XCTestCase {
             ["These figures count every device, unmanaged ones included: Compliance and Agents."])
     }
 
+    /// The eye is crossed out only where something was left out; a note that says only that every
+    /// device is counted draws it open, and one that leaves devices out draws it crossed out.
+    func testTheFootnoteIconFollowsWhatTheNoteSays() {
+        XCTAssertEqual(ScopeFootnote.symbol([.wholeFleet(["Compliance"])]), "eye")
+        XCTAssertEqual(ScopeFootnote.symbol([note(macs: 4, mobile: nil)]), "eye.slash")
+        XCTAssertEqual(ScopeFootnote.symbol([.wholeFleet(["Compliance"]), note(macs: 4, mobile: nil)]),
+                       "eye.slash")
+        XCTAssertEqual(ScopeFootnote.symbol([FleetScopeNote(macsLeftOut: nil)]), "eye.slash",
+                       "config.yaml could not be read")
+    }
+
+    /// A day whose Macs are all left out has a kept count of 0 and still has Macs: the day's note
+    /// says how many were left out, not that none could be counted.
+    func testADayWithEveryMacLeftOutStillSaysHowManyWereLeftOut() throws {
+        let json = #"{"date":"2026-12-01","totalDevices":0,"source":"jamf-cli","#
+            + #""fleetScope":{"key":"unmanaged-out","macsLeftOut":6}}"#
+        let summary = try JSONDecoder().decode(DailySummary.self, from: Data(json.utf8))
+        XCTAssertEqual(
+            try XCTUnwrap(summary.scopeNote).sentences,
+            ["6 unmanaged Macs are left out of these figures."])
+    }
+
     func testASurfaceNamesItsWholeFleetFiguresBesideTheCounts() throws {
         let marker = RecordedFleetScope(
             macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 5)
@@ -89,7 +111,7 @@ final class FleetScopeNoteTests: XCTestCase {
         XCTAssertEqual(built.sentences.count, 2)
         XCTAssertEqual(
             built.sentences.last,
-            "These figures count every device, unmanaged ones included: Action Items.")
+            "Figures that count every device, unmanaged ones included: Action Items.")
         // The shares count every device on a day whose rows could not recount them.
         var whole = marker
         whole.securityWholeFleet = true
@@ -304,7 +326,7 @@ final class FleetScopeNoteTests: XCTestCase {
         XCTAssertEqual(text(.stale), ["5 unmanaged Macs are left out of these figures."])
         XCTAssertEqual(text(.securityScore), [
             "5 unmanaged Macs are left out of these figures.",
-            "These figures count every device, unmanaged ones included: Compliance benchmark.",
+            "Figures that count every device, unmanaged ones included: Compliance benchmark.",
         ])
     }
 

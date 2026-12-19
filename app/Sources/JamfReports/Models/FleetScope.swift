@@ -340,4 +340,15 @@ struct FleetScopeNote: Sendable, Equatable {
     /// Jamf School devices of no known platform that were left out: neither the Macs' nor the
     /// mobile devices' count holds them. nil or 0 says nothing.
     var unplatformedLeftOut: Int?
+    /// The whole screen counts every device (a page of whole-fleet figures), so the note says
+    /// that of the screen and names no figure.
+    var coversWholeScreen = false
+
+    /// A note that only says devices are counted whole: nothing was left out, so nothing in it
+    /// is a count of devices the switch hid.
+    var countsEveryDevice: Bool {
+        (coversWholeScreen || !wholeFleetFigures.isEmpty) && macsAbsent && mobileLeftOut == nil
+            && !mobileUncounted && switchedSinceRun == nil && unreadableSources.isEmpty
+            && unplatformedLeftOut == nil
+    }
 }

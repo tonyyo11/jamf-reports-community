@@ -7,7 +7,6 @@ import SwiftUI
 /// first, so another workspace's is never shown.
 private struct WholeFleetCaption: ViewModifier {
     @Environment(WorkspaceStore.self) private var workspace
-    let figures: [String]
     @Binding var note: FleetScopeNote?
     /// Cmd-R posts only `.refreshActiveTab`, which moves no load key.
     @State private var refreshes = 0
@@ -24,13 +23,13 @@ private struct WholeFleetCaption: ViewModifier {
                 let source = dataSource
                 guard let scope = await ScreenLoad.scope(
                     of: workspace, stillCurrent: { source == dataSource }) else { return }
-                note = FleetScopeNote.wholeFleetScreen(figures, scope: scope)
+                note = FleetScopeNote.wholeFleetScreen(scope: scope)
             }
     }
 }
 
 extension View {
-    func wholeFleetCaption(_ figures: [String], note: Binding<FleetScopeNote?>) -> some View {
-        modifier(WholeFleetCaption(figures: figures, note: note))
+    func wholeFleetCaption(note: Binding<FleetScopeNote?>) -> some View {
+        modifier(WholeFleetCaption(note: note))
     }
 }

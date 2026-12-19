@@ -31,19 +31,21 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
 
     // MARK: The note a whole-fleet screen draws
 
-    func testAWholeFleetScreenSaysItsFiguresCountEveryDeviceOnlyWithTheSwitchOn() {
-        let note = FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: FleetScopeWorkspace.on)
+    func testAWholeFleetScreenSaysItsFiguresCountEveryDeviceOnlyWithTheSwitchOn() throws {
+        let note = FleetScopeNote.wholeFleetScreen(scope: FleetScopeWorkspace.on)
         XCTAssertEqual(
-            note?.sentences,
-            ["These figures count every device, unmanaged ones included: Patch Compliance."])
-        XCTAssertNil(FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: .whole))
+            note?.sentences, ["This screen counts every device, unmanaged ones included."],
+            "a screen of whole-fleet figures says so of the screen and names no figure")
+        XCTAssertEqual(try XCTUnwrap(note).countsEveryDevice, true)
+        XCTAssertEqual(ScopeFootnote.symbol([note]), "eye", "nothing was left out")
+        XCTAssertNil(FleetScopeNote.wholeFleetScreen(scope: .whole))
     }
 
     func testAWholeFleetScreenSaysTheMacsCouldNotBeCountedWhenConfigCouldNotBeRead() {
         var unreadable = FleetScope.whole
         unreadable.unreadable = true
         XCTAssertEqual(
-            FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: unreadable)?.sentences,
+            FleetScopeNote.wholeFleetScreen(scope: unreadable)?.sentences,
             ["Unmanaged Macs could not be counted this run."])
     }
 

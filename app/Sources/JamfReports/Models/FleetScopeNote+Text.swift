@@ -179,11 +179,13 @@ extension FleetScopeNote {
         FleetScopeNote(wholeFleetFigures: figures, macsAbsent: true)
     }
 
-    /// The note a screen draws whose figures count every device whatever the switch says: the
-    /// whole-fleet caption with the switch on, that the Macs could not be counted when
-    /// config.yaml could not be read, nil otherwise. One decision for every such screen.
-    static func wholeFleetScreen(_ figures: [String], scope: FleetScope) -> FleetScopeNote? {
-        scope.excludesUnmanaged ? wholeFleet(figures) : scope.unreadableNote
+    /// The note a screen draws whose figures all count every device whatever the switch says: it
+    /// says so of the screen, without naming a figure, with the switch on; that the Macs could
+    /// not be counted when config.yaml could not be read; nil otherwise. One decision for every
+    /// such screen.
+    static func wholeFleetScreen(scope: FleetScope) -> FleetScopeNote? {
+        scope.excludesUnmanaged
+            ? FleetScopeNote(macsAbsent: true, coversWholeScreen: true) : scope.unreadableNote
     }
 
     /// One whole sentence per fact, Macs first. A count that could not be read says so; a
@@ -197,8 +199,15 @@ extension FleetScopeNote {
                 ? L("\(other) unmanaged device of no known platform is left out of these figures.")
                 : L("\(other) unmanaged devices of no known platform are left out of these figures."))
         }
-        if !wholeFleetFigures.isEmpty {
-            lines.append(L("These figures count every device, unmanaged ones included: \(Localization.joined(wholeFleetFigures))."))
+        if coversWholeScreen {
+            lines.append(L("This screen counts every device, unmanaged ones included."))
+        } else if !wholeFleetFigures.isEmpty {
+            // Beside a count of what was left out the names say which figures are the exception;
+            // alone they say which figures these are.
+            let names = Localization.joined(wholeFleetFigures)
+            lines.append(lines.isEmpty
+                ? L("These figures count every device, unmanaged ones included: \(names).")
+                : L("Figures that count every device, unmanaged ones included: \(names)."))
         }
         switch switchedSinceRun {
         case true?:
@@ -298,7 +307,7 @@ extension DailySummary {
         if compliancePct != nil { figures.append(L("Compliance benchmark")) }
         if actionItemsP0 != nil || actionItemsP1 != nil { figures.append(L("Action Items")) }
         return FleetScopeNote(
-            recorded: fleetScope, hasMacs: totalDevices > 0,
+            recorded: fleetScope, hasMacs: EnvironmentComposition.hasMacs(self),
             hasMobile: mobile != nil || (mobileDeviceCount ?? 0) > 0, wholeFleet: figures)
     }
 }
