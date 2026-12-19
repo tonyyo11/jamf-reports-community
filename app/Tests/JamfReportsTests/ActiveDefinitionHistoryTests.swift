@@ -118,6 +118,16 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
                        [.notStale, .notStale, .notStale, .notStale])
     }
 
+    /// The loader off the profile ends the dated run even where it cannot recount: a profile
+    /// name that names no workspace folder.
+    func testTheProfileLoaderEndsTheDatedRunWhenItCannotRecount() {
+        let days = [day("2026-12-01", ages: .tenMacs), day("2026-12-02", ages: StaleAgeCounts.tenMacs.withoutActivity),
+                    day("2026-12-03", ages: .tenMacs)]
+        let loaded = TrendStore.resolvingStale(days, profile: "../not-a-profile")
+        XCTAssertEqual(loaded.map(\.activeDefinition), [.notStale, .notStale, .dated])
+        XCTAssertEqual(loaded.map(\.staleCount), days.map(\.staleCount))
+    }
+
     // MARK: The cache of measured ages
 
     private var roots: [URL] = []
@@ -173,5 +183,18 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         let kept = try XCTUnwrap(TrendStore.snapshotStaleAges(
             days: ["2026-12-01"], rule: rule, dataDir: dir, budget: 0)["2026-12-01"])
         XCTAssertEqual(kept, measured, "the new measurement replaced the old entry")
+    }
+
+    /// A re-measure whose read fails serves the entry it had: the recount does not stop at the
+    /// day, and nothing is recorded, so a later load tries again.
+    func testAFailedReMeasureServesTheOldEntry() throws {
+        let (dir, snapshot) = try dataDir()
+        try plantOldShapeEntry(for: snapshot, in: dir)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: snapshot.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: snapshot.path) }
+        let served = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"])
+        XCTAssertEqual(served.total, 1)
+        XCTAssertNil(served.future)
     }
 }
