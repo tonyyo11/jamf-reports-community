@@ -93,8 +93,23 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
     func testTheReasonForASecurityCloudStepNamesTheCountingChange() {
         let macsOnly = day("2026-12-01", scope: Self.macsOut)
         let both = day("2026-12-02", scope: Self.bothOut)
-        XCTAssertNotNil(
-            TrendStore.definitionChangeReason(of: .securityCloudMatched, in: [macsOnly, both]))
+        let whole = day("2026-12-01")
+        func reason(_ days: [DailySummary]) -> String? {
+            TrendStore.definitionChangeReason(of: .securityCloudMatched, in: days)
+        }
+        XCTAssertEqual(
+            reason([macsOnly, both]),
+            "Unmanaged devices could not be counted on one of these days, so it is not compared "
+                + "with the day beside it.",
+            "the mobile list was not scoped on one day: the joined basis names it")
+        XCTAssertEqual(
+            reason([whole, both]),
+            "Unmanaged devices are left out from this day. Before, every device counted, and "
+                + "those days could not be counted again.")
+        XCTAssertEqual(
+            reason([both, day("2026-12-03")]),
+            "Unmanaged devices count again from this day. Before, they were left out, and those "
+                + "days could not be counted again.")
     }
 
     // MARK: Mac presence is the whole fleet
@@ -240,6 +255,80 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(
             after.securityCloudMatched, .init(met: 1, of: 2),
             "the row on the left-out Mac is that Mac's, so it is not counted at all")
+    }
+
+    /// A computers snapshot newer than the day that names Mac 10 unmanaged: a rebuild of the keys
+    /// reads it and drops Mac 10's rows, the keys the day resolved still keep them.
+    private func flipMac10Unmanaged() throws {
+        var computers = try fixture.fixtureRows("computers")
+        for index in computers.indices
+        where (computers[index]["general"] as? [String: Any])?["name"] as? String == "Fleet-Mac-10" {
+            var general = try XCTUnwrap(computers[index]["general"] as? [String: Any])
+            var remote = try XCTUnwrap(general["remoteManagement"] as? [String: Any])
+            remote["managed"] = false
+            general["remoteManagement"] = remote
+            computers[index]["general"] = general
+        }
+        try fixture.write(
+            "computers", rows: computers, day: FleetScopeWorkspace.day.addingTimeInterval(86_400))
+    }
+
+    func testFinalizeCountsUnderTheKeysTheDayResolvedNotARebuildFromNewerFiles() throws {
+        try fixture.install()
+        try writeRiskRows()
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        try flipMac10Unmanaged()
+        let keys = try XCTUnwrap(landed.scopeKeys, "set up: the day built keys")
+        XCTAssertEqual(
+            try finalize(FleetScopeWorkspace.day, keys: keys).securityCloudMatched,
+            .init(met: 1, of: 2), "the keys the day resolved keep Mac 10's row")
+        XCTAssertEqual(
+            try finalize(FleetScopeWorkspace.day, keys: nil).securityCloudMatched,
+            .init(met: 0, of: 1), "set up: a rebuild reads the newer file and drops it too")
+    }
+
+    func testTheProtectMatchCountsUnderTheKeysTheDayResolved() throws {
+        try fixture.install()
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        try fixture.write("protect-computers", rows: [
+            ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
+            ["uuid": "00008101-FIXTURE0001", "hostname": "left-out-mac"],
+        ])
+        try flipMac10Unmanaged()
+        func share(_ keys: UnmanagedKeys?) throws -> MobileSummary.Share? {
+            ReportEngine.protectSummaryFigures(
+                dataDir: fixture.dataDir, workspace: try WorkspaceID(validating: fixture.profile),
+                landed: ["protect-computers"], scope: FleetScope(excludesUnmanaged: true),
+                keys: keys)?.computers?.matched
+        }
+        XCTAssertEqual(try share(try XCTUnwrap(landed.scopeKeys)), .init(met: 1, of: 1))
+        XCTAssertNotEqual(try share(nil), .init(met: 1, of: 1), "set up: a rebuild drops Mac 10")
+    }
+
+    func testADayKeptAsItWasLeavesNoKeysForTheFinalizeToCountUnder() throws {
+        try fixture.install()
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        XCTAssertNotNil(landed.scopeKeys, "set up: the first run built keys")
+        let summaries = fixture.workspace.appendingPathComponent(
+            "snapshots/summaries", isDirectory: true)
+        let engine = ReportEngine(
+            config: try ConfigLoader.loadFromString(FleetScopeWorkspace.configText),
+            dataDir: fixture.dataDir)
+        let outcome = ReportEngine.$landedSources.withValue(landed) {
+            engine.emitSummaryJSON(
+                summariesDir: summaries, liveKinds: [], day: FleetScopeWorkspace.day)
+        }
+        XCTAssertEqual(outcome, .keptExisting)
+        XCTAssertNil(landed.scopeKeys, "the day on disk was counted by an earlier run")
     }
 
     func testADayRecordedWholeFleetStaysWholeUnderTheSwitch() throws {

@@ -367,7 +367,7 @@ final class UnmanagedEmptyPopulationTests: XCTestCase {
 
     // MARK: 40: the workspace merge
 
-    func testAMergedDayTakesNoMobileFigureForAPopulationTheTargetMeasuredEmpty() {
+    func testAMergedDayTakesNoMobileFigureForAPopulationTheTargetMeasuredEmpty() throws {
         // `WorkspaceMergeExecutor` fills the target day from the source day through `filling`.
         let scope = RecordedFleetScope(
             macsKey: Self.out, mobileKey: Self.out, macsBase: "security", macsLeftOut: 4,
@@ -375,5 +375,12 @@ final class UnmanagedEmptyPopulationTests: XCTestCase {
         let merged = fresh(kept: 26, mobileCount: 0, scope).filling(from: older(keptBoth))
         XCTAssertNil(merged.mobile)
         XCTAssertNil(merged.mobileFormFactorCounts)
+        // The executor writes `filled` through this encoder and a later run decodes it.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let reread = try SummaryJSONParser.decode(try encoder.encode(merged))
+        XCTAssertNil(reread.mobile)
+        XCTAssertNil(reread.mobileFormFactorCounts)
+        XCTAssertEqual(reread.fleetScope?.mobileKey, Self.out)
     }
 }

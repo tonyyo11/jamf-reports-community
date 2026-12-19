@@ -610,7 +610,7 @@ enum CollectRouter {
         maxCacheAgeHours: Int,
         deploymentLevels: DeploymentHealth.Levels,
         thresholds: ThresholdsConfig,
-        scopeKeys: UnmanagedKeys? = nil,
+        scopeKeys: UnmanagedKeys?,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) {
         guard let dataDir = try? workspacePaths.dataDir(for: workspace.name),

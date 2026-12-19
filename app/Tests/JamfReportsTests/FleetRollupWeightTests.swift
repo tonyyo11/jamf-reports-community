@@ -114,7 +114,7 @@ final class FleetRollupWeightTests: XCTestCase {
     func testAMarkerWithNoLeftOutCountWeighsTheDayTotal() throws {
         let unscoped = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
         let summary = day("2026-12-02", devices: 40, scope: unscoped)
-        for reach in [ScopeReach.macs, .none, .security] {
+        for reach in [ScopeReach.macs, .mobile, .security, .macsAndMobile, .none] {
             XCTAssertEqual(summary.rollupWeight(reach), 40, "\(reach)")
         }
     }
