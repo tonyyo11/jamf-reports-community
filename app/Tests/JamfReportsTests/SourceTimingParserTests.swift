@@ -276,6 +276,81 @@ final class SourceTimingParserTests: XCTestCase {
         ])
     }
 
+    /// Classic URLs alternate a selector word and its value after the resource, so a value is
+    /// `{id}` whatever it reads like, selector known or not.
+    func testClassicValuesAreTemplatedByPositionNotByAWordList() {
+        let paths = [
+            "/JSSResource/policies/category/lab-wide",
+            "/JSSResource/policies/createdBy/jdoe",
+            "/JSSResource/computers/udid/abcdef",
+            "/JSSResource/somefuturething/anyselector/acme",
+            "/JSSResource/computers/id/12/subset/basic",
+            "/JSSResource/policies",
+        ].map { SourceTimingParser.target(of: "https://h.example\($0)"[...])?.path }
+        XCTAssertEqual(paths, [
+            "/JSSResource/policies/category/{id}",
+            "/JSSResource/policies/{id}/{id}",
+            "/JSSResource/computers/udid/{id}",
+            "/JSSResource/somefuturething/anyselector/{id}",
+            "/JSSResource/computers/id/{id}/subset/{id}",
+            "/JSSResource/policies",
+        ])
+    }
+
+    // MARK: - A request that got no reply
+
+    /// An SDK retry after a transport failure prints a new request with no reply to the first.
+    /// The first is unanswered; the reply belongs to the retry, and no path is blanked.
+    func testAnUnansweredRequestIsCountedAndDoesNotShiftTheLaterPairing() {
+        let result = parse(
+            "--> GET https://h.example/api/devices",
+            "--> GET https://h.example/api/devices (retry 1, waited 2s)",
+            "<-- HTTP/2.0 200 OK (60ms)",
+            "--> GET https://h.example/api/groups",
+            "<-- HTTP/2.0 200 OK (40ms)")
+        XCTAssertEqual(result.callsSeen, 3)
+        XCTAssertEqual(result.calls.map(\.status), [nil, 200, 200])
+        XCTAssertEqual(result.calls.map(\.path), ["/api/devices", "/api/devices", "/api/groups"])
+        XCTAssertEqual(result.calls.map(\.retry), [nil, 1, nil])
+        XCTAssertEqual(result.callsWithoutResponse, 1)
+        XCTAssertEqual(result.nonSuccessCalls, 0, "no reply is not a non-2xx reply")
+    }
+
+    func testARequestStillOpenWhenTheLogEndsIsUnanswered() {
+        let result = parse(
+            "--> GET https://h.example/api/devices",
+            "<-- HTTP/2.0 200 OK (60ms)",
+            "--> GET https://h.example/api/groups")
+        XCTAssertEqual(result.callsWithoutResponse, 1)
+    }
+
+    func testTheCapKeepsAnUnansweredCallBeforeTheSlowestAnsweredOne() {
+        let answered = SourceTiming.Call(path: "/api/a", status: 200, headersMs: 90_000)
+        let unanswered = SourceTiming.Call(path: "/api/b")
+        XCTAssertEqual(
+            SourceTiming.slowest([answered, unanswered, answered], keeping: 1), [unanswered])
+    }
+
+    /// Requests that never get a reply cannot pile up without bound: the oldest is given up on,
+    /// so pairing stays cheap and a path is blanked only for the few that can be in flight.
+    func testManyUnansweredRequestsAreGivenUpOnInsteadOfStayingOpen() {
+        var lines = (1...200).map { _ in "--> GET https://h.example/api/devices" }
+        lines.append("<-- HTTP/2.0 200 OK (60ms)")
+        let result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.callsSeen, 200)
+        XCTAssertEqual(result.callsWithoutResponse, 199)
+        XCTAssertLessThanOrEqual(result.calls.filter { $0.path == nil }.count, 64)
+    }
+
+    func testNoCallsMeansNoCountsRatherThanZeros() {
+        let result = parse("Error: something else", "<-- garbage")
+        XCTAssertEqual(result.callsSeen, 0)
+        XCTAssertNil(result.nonSuccessCalls)
+        XCTAssertNil(result.retriedCalls)
+        XCTAssertNil(result.callsWithoutResponse)
+        XCTAssertNil(result.approxBytesTotal)
+    }
+
     /// A lying size or retry value is a number a hostile server or proxy can print: the sums
     /// saturate and the retry number is bounded, so no input aborts the app.
     func testAnAbsurdRetryNumberIsBoundedInsteadOfTrappingOnTheNextRetry() {

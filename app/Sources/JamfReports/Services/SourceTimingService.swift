@@ -180,6 +180,7 @@ enum SourceTimingService {
         entry.approxBytesTotal = parsed.approxBytesTotal
         entry.nonSuccessCalls = parsed.nonSuccessCalls
         entry.retriedCalls = parsed.retriedCalls
+        entry.callsWithoutResponse = parsed.callsWithoutResponse
         entry.calls = parsed.calls.map { call in
             var call = call
             call.path = call.path.map(redact)
@@ -195,7 +196,8 @@ enum SourceTimingService {
             kind: source?.kind ?? kind ?? "", product: source?.product.rawValue ?? "",
             command: source?.command ?? kind ?? "", outcome: outcome, exitCode: nil,
             wallSeconds: nil, callsSeen: 0, droppedLines: 0, throttleWaitSeconds: nil,
-            approxBytesTotal: nil, nonSuccessCalls: nil, retriedCalls: nil, calls: [])
+            approxBytesTotal: nil, nonSuccessCalls: nil, retriedCalls: nil, callsWithoutResponse: nil,
+            calls: [])
     }
 
     // MARK: - Redaction

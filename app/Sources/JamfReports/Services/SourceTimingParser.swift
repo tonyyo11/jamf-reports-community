@@ -13,8 +13,11 @@ enum SourceTimingParser {
         var droppedLines: Int
         var throttleWaitSeconds: Double?
         var approxBytesTotal: Int?
-        var nonSuccessCalls: Int
-        var retriedCalls: Int
+        /// The three counts below are nil when no call was read: nothing read is not zero.
+        var nonSuccessCalls: Int?
+        var retriedCalls: Int?
+        /// Requests no response line answered, ranked slowest when the calls are capped.
+        var callsWithoutResponse: Int?
     }
 
     /// Pure: the lines in arrival order, as the bridge delivered them.

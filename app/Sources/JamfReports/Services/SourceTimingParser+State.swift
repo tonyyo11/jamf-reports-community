@@ -47,12 +47,17 @@ extension SourceTimingParser {
 
     /// Default-deny: a segment survives only as a lowercase word (hyphens between letters), a
     /// version (`v1`) or the Classic root; everything else, and the segment after a selector, is
-    /// `{id}`.
+    /// `{id}`. After the Classic root and its resource, every second segment is a value
+    /// (`/JSSResource/policies/category/<name>`), so the position decides there, whatever the
+    /// selector word is.
     static func templated(_ segments: [Substring]) -> String {
         var parts: [String] = []
         var previous = ""
-        for segment in segments.prefix(maxSegments) {
-            let keep = !selectorSegments.contains(previous) && segment.count <= maxWordLength
+        let root = segments.firstIndex { $0 == classicRoot }
+        for (index, segment) in segments.prefix(maxSegments).enumerated() {
+            let classicValue = root.map { index - $0 >= 3 && (index - $0) % 2 == 1 } ?? false
+            let keep = !classicValue && !selectorSegments.contains(previous)
+                && segment.count <= maxWordLength
                 && (isPlainWord(segment) || isVersion(segment) || segment == classicRoot)
             parts.append(keep ? String(segment) : "{id}")
             previous = segment.lowercased()
@@ -85,6 +90,9 @@ extension SourceTimingParser {
         /// The call the next `[resp body …]` line belongs to: set only by a response that came
         /// while it was the one request outstanding, and cleared by any other `-v` line.
         private var bodyTarget: Int?
+        /// Requests waiting for a response at once, at most: a log that never answers cannot make
+        /// each reply scan an ever longer list, and the oldest is given up on as unanswered.
+        private static let maxOpen = 64
         private var dropped = 0
         private var waited: Double?
         private var bytes: Int?
@@ -109,10 +117,20 @@ extension SourceTimingParser {
 
         private mutating func request(_ request: Request) {
             bodyTarget = nil
+            // A retry of a request still open means that request never got a reply: it stays
+            // unanswered, so the retry's reply is not paired with it.
+            if request.retry != nil, let stale = open.firstIndex(where: {
+                let call = calls[$0]
+                return call.method == request.method && call.path == request.path
+                    && call.page == request.page && call.pageSize == request.pageSize
+            }) {
+                open.remove(at: stale)
+            }
             calls.append(SourceTiming.Call(
                 method: request.method, path: request.path, page: request.page,
                 pageSize: request.pageSize, retry: request.retry))
             open.append(calls.count - 1)
+            if open.count > Self.maxOpen { open.removeFirst() }
         }
 
         /// A response line carries no URL, so it is paired with the oldest request only while
@@ -181,12 +199,15 @@ extension SourceTimingParser {
         }
 
         func finish() -> Result {
-            Result(
+            let seen = !calls.isEmpty
+            return Result(
                 calls: capped(calls), callsSeen: calls.count, droppedLines: dropped,
                 throttleWaitSeconds: waited, approxBytesTotal: bytes,
-                nonSuccessCalls: calls.filter { $0.status.map { !(200..<300).contains($0) } ?? false }
-                    .count,
-                retriedCalls: calls.filter { ($0.retry ?? 0) > 0 }.count)
+                nonSuccessCalls: seen ? calls.filter {
+                    $0.status.map { !(200..<300).contains($0) } ?? false
+                }.count : nil,
+                retriedCalls: seen ? calls.filter { ($0.retry ?? 0) > 0 }.count : nil,
+                callsWithoutResponse: seen ? calls.filter { $0.status == nil }.count : nil)
         }
 
         private func capped(_ all: [SourceTiming.Call]) -> [SourceTiming.Call] {
