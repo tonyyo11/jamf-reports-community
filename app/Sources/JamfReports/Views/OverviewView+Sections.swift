@@ -36,7 +36,12 @@ extension OverviewView {
                 spark: DemoData.totalDevicesTrend
             )
         } else if let latest = trendStore.filteredSummaries.last {
-            let sparkMetric = Self.sparkMetric(for: latest)
+            // A fleet with no Macs plots its mobile devices; the Mac series has no points there.
+            // The series also drops a day whose kept count is zero (`TrendStore.trendValue`), so
+            // a fleet whose Macs the scope left out has none either, until that reads the same
+            // Mac-presence rule (`EnvironmentComposition.hasMacs`).
+            let sparkMetric: TrendSeries.Metric = latest.totalDevices > 0
+                ? .managedDevices : .mobileManaged
             managedDevicesTile(
                 computers: latest.totalDevices,
                 mobile: latest.mobileDeviceCount,
@@ -45,12 +50,6 @@ extension OverviewView {
                 sparkMetric: sparkMetric
             )
         }
-    }
-
-    /// A fleet with no Macs plots its mobile devices; the Mac series has no points there. A fleet
-    /// whose Macs the scope left out has them, and its kept count of zero is measured.
-    static func sparkMetric(for latest: DailySummary) -> TrendSeries.Metric {
-        EnvironmentComposition.hasMacs(latest) ? .managedDevices : .mobileManaged
     }
 
     /// What the demo fleet counts under the setting in memory; every demo read below takes it.

@@ -41,13 +41,6 @@ final class FleetScopeMacPresenceTests: XCTestCase {
         XCTAssertFalse(EnvironmentComposition.hasMacs(noMacsAtAll()))
     }
 
-    // MARK: The Overview's sparkline
-
-    func testTheOverviewKeepsTheMacSparklineWhenTheScopeLeftEveryMacOut() throws {
-        XCTAssertEqual(OverviewView.sparkMetric(for: try allMacsLeftOut()), .managedDevices)
-        XCTAssertEqual(OverviewView.sparkMetric(for: noMacsAtAll()), .mobileManaged)
-    }
-
     // MARK: The Trends heading
 
     func testTheMacHeadingStaysWhenTheNewestDayLeftEveryMacOut() throws {
