@@ -136,6 +136,7 @@ versions in this repository map to git tags.
 - Config's Scoring tab shows the warning that `config.yaml` could not be read, as the other screens do, instead of showing nothing, and says the unmanaged Macs could not be counted when **Leave unmanaged devices out** is on but the shares behind the tab cannot be read.
 - The Overview reads the saved **Leave unmanaged devices out** setting again after a save in Config or the end of a collect, so its note follows the setting without a restart.
 - With every Mac left out of the count, Security Posture still shows Action Items, which count every Mac, below the notice that no Macs were counted, instead of hiding them.
+- Security Posture counts the Actively Exploited Vulnerabilities headline, and the footnote on the macOS Version Distribution export, against every Mac, since both come from figures that cover every Mac, so the headline can no longer read more exposed Macs than Macs.
 - On a day recorded before Active counted only the Macs in contact, the Active tile's detail line says it counted every Mac that was not stale, instead of saying Macs with no usable date were not counted.
 - Management health's second line under a row now starts under the row's title in the languages whose status labels are longer than English.
 - In the HTML report, a security control that no Mac reported, counted over zero Macs, now shows a dash instead of 0%, with the switch on or off.

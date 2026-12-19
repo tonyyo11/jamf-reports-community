@@ -116,6 +116,21 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(kept.securityScore), score.value, accuracy: 0.001)
     }
 
+    /// The exposure count and the version chart come from the `os_version` rows, an aggregate
+    /// over every Mac, so the headline and the export footnote count against every Mac too:
+    /// "28 of 26 Macs" is what the kept total says.
+    func testTheVersionRowsAreCountedAgainstTheMacsTheyCover() throws {
+        let scoped = SecurityPostureService.load(profile: profile, scope: Self.on)
+        XCTAssertEqual(scoped.totalDevices, 26, "set up: the shares count the kept Macs")
+        XCTAssertEqual(SecurityPostureView.versionRowsTotal(scoped), 30)
+        XCTAssertEqual(
+            SecurityPostureView.osChartFootnote(source: "pro report security", snapshot: scoped),
+            "Source: pro report security · 30 devices")
+        let off = SecurityPostureService.load(profile: profile, scope: .whole)
+        XCTAssertEqual(SecurityPostureView.versionRowsTotal(off), 30)
+        XCTAssertEqual(SecurityPostureView.versionRowsTotal(.empty), 0)
+    }
+
     func testSecurityPostureWithTheSwitchOffIsTheUnscopedRead() throws {
         let unscoped = SecurityPostureService.load(profile: profile)
         let off = SecurityPostureService.load(profile: profile, scope: .whole)
