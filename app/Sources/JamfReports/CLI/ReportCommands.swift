@@ -123,16 +123,22 @@ struct Collect: AsyncParsableCommand {
         "Collect even if the profile was collected today, and fetch every source whether or "
             + "not it is due (Jamf Pro and Jamf School alike).")) var force = false
 
-    static func refusal(profile: String, config: ReportConfig?) -> String? {
-        CollectRouter.runRefusal(profile: profile, operation: "Collect", config: config)
+    static func refusal(
+        profile: String, config: ReportConfig?, beforeWorkspaceSetup: Bool = false
+    ) -> String? {
+        CollectRouter.runRefusal(
+            profile: profile, operation: "Collect", config: config,
+            beforeWorkspaceSetup: beforeWorkspaceSetup)
     }
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
         let config = CLIRun.routingConfigOrFail(profile: profile)
         // Before the run record, the signals and the tick lock: nothing is created for a
-        // profile that belongs to another product.
-        if let refusal = Self.refusal(profile: profile, config: config) { CLIRun.fail(refusal) }
+        // profile that belongs to another product. A School login nobody has collected has no
+        // config.yaml yet, so it passes here and `prepared` below writes its School config.
+        if let refusal = Self.refusal(
+            profile: profile, config: config, beforeWorkspaceSetup: true) { CLIRun.fail(refusal) }
         let tiers = try CLIRun.parseTiers(tiers)
         let (stop, outcome) = try await CLIRun.exclusively(profile: profile) {
             () -> (String?, RunOutcome) in

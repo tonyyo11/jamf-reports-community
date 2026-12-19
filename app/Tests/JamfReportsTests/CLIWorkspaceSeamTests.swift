@@ -49,6 +49,43 @@ final class CLIWorkspaceSeamTests: XCTestCase {
         XCTAssertEqual(try mode(dir), 0o700)
     }
 
+    /// A School login nobody has collected has no config.yaml, so nothing local says it is not a
+    /// Jamf Pro one: the check before `prepared` must leave it to the check after, which reads
+    /// the School config `ensureWorkspace` writes.
+    func testAFirstCollectOfASchoolLoginPassesTheCheckBeforeItsWorkspaceExists() throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        XCTAssertNil(try routingConfig(profile: "fresh-school"), "no workspace yet")
+        XCTAssertNil(
+            Collect.refusal(profile: "fresh-school", config: nil, beforeWorkspaceSetup: true))
+        XCTAssertNotNil(
+            Collect.refusal(profile: "fresh-school", config: nil),
+            "the check after the workspace exists still refuses a School login read as Jamf Pro")
+    }
+
+    /// Only a School login is let through: another product's login still creates nothing.
+    func testAFirstCollectOfAnotherProductsLoginIsRefusedBeforeAnythingIsCreated() throws {
+        try ProductGuardSeed.seed(profile: "fresh-protect", product: "protect", in: root)
+        try ProductGuardSeed.seed(profile: "fresh-security", product: "security", in: root)
+        for profile in ["fresh-protect", "fresh-security"] {
+            XCTAssertNotNil(
+                Collect.refusal(profile: profile, config: nil, beforeWorkspaceSetup: true), profile)
+            XCTAssertNil(ProfileService.workspaceURL(for: profile).flatMap {
+                FileManager.default.fileExists(atPath: $0.path) ? $0 : nil
+            }, "\(profile) has no folder")
+        }
+    }
+
+    func testAFirstCollectOfASchoolLoginWithAJamfProConfigIsStillRefused() throws {
+        try ProductGuardSeed.seed(profile: "odd-school", product: "school", in: root)
+        let dir = try XCTUnwrap(ProfileService.workspaceURL(for: "odd-school"))
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try "jamf_cli:\n  profile: odd-school\n".write(
+            to: dir.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let config = try XCTUnwrap(try routingConfig(profile: "odd-school"))
+        XCTAssertNotNil(
+            Collect.refusal(profile: "odd-school", config: config, beforeWorkspaceSetup: true))
+    }
+
     func testScaffoldInsideTheRootUsesTheWorkspaceSeam() async throws {
         let dir = try XCTUnwrap(ProfileService.workspaceURL(for: "scaf-ws"))
         try await Scaffold.parse(["--out", dir.appendingPathComponent("config.yaml").path]).run()

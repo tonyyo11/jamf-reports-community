@@ -741,9 +741,13 @@ enum CollectRouter {
     /// any product; a Jamf School workspace is otherwise not a Pro run; a Protect-only
     /// environment is refused for an unconfirmed `profiles.protect` or a login of another
     /// product, the two refusals `collectProtectOnly` would throw after the run record opened.
-    /// `run` applies the same rules. Can spawn `jamf-cli config list`.
+    /// `run` applies the same rules. `beforeWorkspaceSetup` is for the caller that creates the
+    /// workspace itself (CLI `collect`): with no config.yaml it lets a Jamf School login through,
+    /// since the config that says so does not exist yet, and asks again once it does. Can spawn
+    /// `jamf-cli config list`.
     static func runRefusal(
         profile: String, operation: String, config: ReportConfig?,
+        beforeWorkspaceSetup: Bool = false,
         appSupport: URL = AppSupport.directory(),
         resolved: @Sendable (String) -> ProfileAuthMethod.Resolved? = { ProfileAuthMethod.resolve(profile: $0) }
     ) -> String? {
@@ -758,7 +762,11 @@ enum CollectRouter {
             return resolved(name)?.protectRefusal(profile: name)
         }
         guard !environment.isSchool, let jamfPro = environment.jamfPro else { return nil }
-        return ProfileAuthMethod.refusal(profile: jamfPro, operation: operation)
+        let login = resolved(jamfPro)
+        // A School login nobody has collected has no config.yaml to say so. The caller creates
+        // the workspace (and its School config) next and asks again, so it is not refused here.
+        if beforeWorkspaceSetup, config == nil, login?.product == .school { return nil }
+        return login?.proRefusal(profile: jamfPro, operation: operation)
     }
 
     static func protectNotConfirmedReason(_ environment: EnvironmentProfiles) -> String {

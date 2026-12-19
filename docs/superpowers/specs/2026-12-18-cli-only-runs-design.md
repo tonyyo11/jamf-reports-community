@@ -504,7 +504,11 @@ For CLI `collect` there are two options:
 **Recommend (b).** `ensureWorkspace` goes from `private` (`Services/CLIBridge.swift:2779`) to
 `internal`. CLI `collect` then runs in this order: validate the profile, the product refusal on the
 config as it stands, the tick lock, `ensureWorkspace`, re-read the routing config, the refusal
-again, route. Without the re-read, a first collect of a School profile would route nil as Jamf Pro
+again, route. With no config.yaml the first refusal lets a Jamf School login through
+(`beforeWorkspaceSetup`): nothing local says which product it is until `ensureWorkspace` writes
+its School config, and reading it as Jamf Pro refused every first School collect. A Protect or
+Security Cloud login with no config.yaml is still refused first, so no folder is created for it.
+The refusal after the re-read decides School. Without the re-read, a first collect of a School profile would route nil as Jamf Pro
 into a workspace `ensureWorkspace` has just written as School (class 4). `ensureWorkspace` runs
 jamf-cli `config list` to learn a new profile's kind, inside the lock. A collect that creates
 config.yaml for a new profile is new behaviour: a **Changed** bullet and a wiki 07 line in S5.
@@ -776,6 +780,7 @@ exists today (proven: `ls -R app/Tests/JamfReportsTests`) except `RunOutcomeTest
 | Run now text for 7 and 1 | `exit 7`, `exit 1` | `SchedulesViewExitCodeTests` |
 | skipped backup schedule stamped in `lastSucceeded` | `hasScheduledJamfProBackup` false (D5) | `BackupMaintenanceTests` |
 | first collect, no workspace, School profile | School config, School route, folders 0700 | `CLIProductGuardTests` |
+| first collect, no config.yaml, School login | the check before `prepared` passes; the check after still refuses a School login read as Jamf Pro; a Protect or Security Cloud login is refused before any folder exists | `CLIWorkspaceSeamTests` |
 | config missing / undecodable × `collect`, `schedules add`, `backup`, GUI collect | collects / 1 with a redacted message, 1, D10, fails | `CLIProductGuardTests` |
 | `scheduleRunRefusal` on an undecodable file | nil; the body fails the run | `ScheduledRunProductGuardTests` |
 | `scaffold` inside the root: case variant; new folder | refused; 0700 with the never-index marker, `confirmWrittenConfig` on the final text | `CLIScaffoldTests` |
