@@ -179,12 +179,17 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
     /// The stale-ages memory of `dir` with one entry for `snapshot` as a build before the
     /// active verdict wrote it: one Mac at 5 days, none of the three new keys.
     private func plantOldShapeEntry(for snapshot: URL, in dir: URL) throws {
-        try plantEntry(["days": ["5": 1], "older": 0, "flagged": 0], for: snapshot, in: dir)
+        try plantEntry(["days": ["5": 1], "older": 0, "flagged": 0], for: snapshot, in: dir,
+                       version: nil)
     }
 
-    private func plantEntry(_ entry: [String: Any], for snapshot: URL, in dir: URL) throws {
-        let size = try XCTUnwrap(snapshot.resourceValues(forKeys: [.fileSizeKey]).fileSize)
-        let key = "\(snapshot.lastPathComponent):\(size)||\(StaleBasis.checkIn.rawValue)"
+    /// `entry` under the key a load of `version` reads (the current one, or `nil` for the key
+    /// from before versions began).
+    private func plantEntry(
+        _ entry: [String: Any], for snapshot: URL, in dir: URL,
+        version: Int? = StaleAgesStore.version
+    ) throws {
+        let key = StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], version: version)
         let folder = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
@@ -207,6 +212,36 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         let kept = try XCTUnwrap(TrendStore.snapshotStaleAges(
             days: ["2026-12-01"], rule: rule, dataDir: dir, budget: 0)["2026-12-01"])
         XCTAssertEqual(kept, measured, "the new measurement replaced the old entry")
+    }
+
+    /// The version, not the shape, says whether an entry is current: one under the current key
+    /// is served as it is even where it lacks the overlays, and nothing is measured again.
+    func testAnEntryOfTheCurrentVersionIsNeverMeasuredAgain() throws {
+        let (dir, snapshot) = try dataDir()
+        try plantEntry(["days": ["5": 1], "older": 0, "flagged": 0], for: snapshot, in: dir)
+        let served = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"])
+        XCTAssertEqual(served.total, 1)
+        XCTAssertNil(served.future)
+    }
+
+    /// An entry under the key from before versions began is measured again whatever its shape,
+    /// recorded under the current key, and not kept beside it.
+    func testAnEntryFromBeforeVersionsIsMeasuredAgainAndReplaced() throws {
+        let (dir, snapshot) = try dataDir()
+        try plantEntry(["days": ["3": 1], "older": 0, "flagged": 0, "future": 0,
+                        "undated": 0, "binaryMissing": [String: Int]()],
+                       for: snapshot, in: dir, version: nil)
+        let measured = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"])
+        XCTAssertEqual(measured.total, 3)
+        let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
+            .appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
+        let held = try XCTUnwrap(try JSONSerialization.jsonObject(
+            with: Data(contentsOf: file)) as? [String: Any])
+        XCTAssertEqual(
+            Set(held.keys),
+            [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn])])
     }
 
     /// A remembered measurement with a count past the range is dropped when the memory is read,
