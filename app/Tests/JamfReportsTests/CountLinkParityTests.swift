@@ -615,13 +615,19 @@ final class CountLinkParityTests: XCTestCase {
         }
     }
 
-    private func derived(_ records: [DeviceInventoryRecord]) -> [FleetDevice] {
+    private func derived(
+        _ records: [DeviceInventoryRecord], rule custom: StaleRule? = nil
+    ) -> [FleetDevice] {
         let source = FleetDeviceStore.Source(
             workspace: "t", demoMode: true, school: false, protect: false)
         var facts = FleetDeviceStore.Facts(source: source, stamps: [:])
         facts.macRecords = records
         facts.judgedAt[.jamfProComputer] = now
-        return FleetDeviceStore.derive(facts, rules: rules)
+        let inForce = custom.map {
+            DeviceRules(staleRule: $0, contactGapDays: 7, securityPolicy: .default,
+                        certWarningDays: 30, diskLevels: .defaults, securityAgent: nil)
+        } ?? rules
+        return FleetDeviceStore.derive(facts, rules: inForce)
     }
 
     /// "View all" on Recent Activity lists every Mac, the newest contact first.
@@ -669,25 +675,52 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(destination.title, "Devices: In contact within 30 days")
     }
 
-    /// The Active tile counts every Mac that is not stale; the list leaves out Macs it cannot
-    /// age (no date, a date in the future, no Jamf binary), and its sentence says so.
-    func testActiveDifferenceNamesTheMacsWithNoUsableContactDate() throws {
-        var devices = derived(try contactRecords())
-        var future = try XCTUnwrap(devices.first)
-        future.key = "future"; future.staleAge = .days(-20_540)
-        var undated = future
-        undated.key = "undated"; undated.staleAge = nil
-        devices += [future, undated]
-        XCTAssertEqual(DeviceListComputed.undatedMacs(devices), 2)
-        let shown = ShownFigure(count: 5, figure: .activeMacs)
+    /// The Active count the summary records and the list the tile opens are one verdict
+    /// (`StaleRule.isActive`): a Mac at the threshold is in, and a stale Mac, a future date, no
+    /// date and no Jamf binary are out, so no sentence has to explain a gap between them.
+    func testTheSummaryActiveCountAndTheListTheTileOpensListTheSameMacs() throws {
+        let contact = StaleRule(days: 30, basis: [.contact])
+        var records = try contactRecords()
+        let base = try XCTUnwrap(records.first)
+        func add(_ id: String, daysAgo: Int?, _ change: (inout DeviceInventoryRecord) -> Void = { _ in }) {
+            var record = base
+            (record.id, record.jamfID, record.udid, record.serial) = (id, id, "UDID-\(id)", "S\(id)")
+            let date = daysAgo.map { now.addingTimeInterval(-Double($0) * 86_400) }
+            (record.checkInDate, record.inventoryDate, record.contactDate) = (date, date, date)
+            (record.daysSinceContact, record.stale) = (daysAgo, false)
+            change(&record)
+            records.append(record)
+        }
+        add("4", daysAgo: 30)
+        add("5", daysAgo: -3)
+        add("6", daysAgo: nil)
+        add("7", daysAgo: 2) {
+            ($0.managedState, $0.checkInDate, $0.daysSinceContact, $0.lastContact) = ("false", nil, nil, "")
+        }
+        let devices = derived(records, rule: contact)
+        let destination = try XCTUnwrap(
+            OverviewView.relatedDestinations(for: .activeDevices, shown: 3, staleDays: 30).first)
+        let query = try XCTUnwrap(destination.query)
+        let listed = query.apply(to: devices, resolved: .none).rows.compactMap(\.serial).sorted()
+        XCTAssertEqual(listed, ["S1", "S3", "S4"])
+
+        let ages = StaleAgeCounts(measured: records.map {
+            ($0.staleAge(contact, now: now), $0.stale, $0.isBinaryMissing)
+        })
+        XCTAssertEqual(ages.active(atDays: 30), listed.count)
+        XCTAssertEqual(ages.count(atDays: 30), 1, "the 40-day Mac")
+        XCTAssertEqual(ages.unaged(atDays: 30), 3, "a future date, no date, no Jamf binary")
+        let judged = records.filter {
+            contact.isActive($0.staleInputs, binaryMissing: $0.isBinaryMissing, now: now)
+        }
+        XCTAssertEqual(judged.compactMap(\.serial).sorted(), listed)
+
+        let shown = ShownFigure(count: listed.count, figure: .activeMacs)
+        XCTAssertNil(DeviceListText.difference(shown, listed: listed.count, noBinary: 0))
         XCTAssertEqual(
-            DeviceListText.difference(shown, listed: 2, noBinary: 0, undated: 2),
-            "The Overview counts 5 as active, every Mac that is not stale. This list shows 2 Macs "
-            + "with a contact date in that time. 2 more have no usable contact date: none, one in "
-            + "the future, or no Jamf binary.")
-        XCTAssertEqual(
-            DeviceListText.difference(shown, listed: 2, noBinary: 0, undated: 0),
-            "The Overview shows 5, counted when data was collected. This list shows 2 from the "
+            DeviceListText.difference(
+                ShownFigure(count: 5, figure: .activeMacs), listed: listed.count, noBinary: 0),
+            "The Overview shows 5, counted when data was collected. This list shows 3 from the "
             + "device inventory.")
     }
 
