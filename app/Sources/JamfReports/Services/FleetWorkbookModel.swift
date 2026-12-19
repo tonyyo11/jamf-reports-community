@@ -198,12 +198,18 @@ struct FleetWorkbookModel: Sendable, Equatable {
             (.fileVault, \.fileVaultPct), (.sip, \.sipPct), (.firewall, \.firewallPct),
             (.gatekeeper, \.gatekeeperPct), (.patch, \.patchPct), (.osCurrent, \.osCurrentPct),
             (.securityScore, \.securityScore)]
+        let sorted = Dictionary(
+            members.map { ($0.profile, $0.summaries.sorted { $0.date < $1.date }) },
+            uniquingKeysWith: { first, _ in first })
         var breaks: [ScopeBreak] = []
         for figure in trendFigures {
             let reach = figure.metric.scopeReach
             for entry in members {
-                let measured = entry.summaries.sorted { $0.date < $1.date }
-                    .filter { $0[keyPath: figure.value] != nil }
+                // A day the group line has no point for (no figure, or a weight of 0) is no
+                // "day before" and cannot carry a break.
+                let measured = sorted[entry.profile, default: []].filter {
+                    $0[keyPath: figure.value] != nil && $0.rollupWeight(reach) > 0
+                }
                 for (before, day) in zip(measured, measured.dropFirst()) {
                     let (from, to) = (before.scopeBasis(reach), day.scopeBasis(reach))
                     if from != to {

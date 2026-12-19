@@ -266,7 +266,7 @@ enum FleetWorkbookEmitter {
             ("Gatekeeper %", .gatekeeper, { $0.gatekeeperPct }),
             ("Patch %", .patch, { $0.patchPct }), ("OS Current %", .osCurrent, { $0.osCurrentPct }),
             ("Security Score", .securityScore, { $0.securityScore })]
-        return kpis.compactMap { kpi -> ChartSeries? in
+        var lines = kpis.compactMap { kpi -> ChartSeries? in
             let points = model.trend.compactMap { tp -> (date: Date, value: Double)? in
                 guard let date = SummaryJSONParser.dateFormatter.date(from: tp.date),
                       let value = kpi.value(tp) else { return nil }
@@ -276,19 +276,23 @@ enum FleetWorkbookEmitter {
             var series = ChartSeries(
                 label: kpi.label, color: ChartPalette.cgColor(forMetric: kpi.metric),
                 points: points)
-            // A break counts only on a day the line has a point. The latest names its reason; the
-            // chart is in English whatever the app's language.
-            let charted = Set(model.trend.filter { kpi.value($0) != nil }.map(\.date))
-            let breaks = model.scopeBreaks.filter { $0.metric == kpi.metric && charted.contains($0.date) }
-            series.definitionChanges = Set(breaks.map(\.date))
+            series.definitionChanges = Set(
+                model.scopeBreaks.filter { $0.metric == kpi.metric }.map(\.date))
                 .compactMap(SummaryJSONParser.dateFormatter.date(from:)).sorted()
-            if let latest = breaks.max(by: { $0.date < $1.date }) {
-                series.definitionChangeReason = Localization.english {
-                    FleetScope.changeReason(from: latest.from, to: latest.to)
-                }
-            }
             return series
         }
+        // The chart's one-line footnote names a clause per broken line, so the reason goes on the
+        // first of them (the latest break's), not on every line; it is English whatever the
+        // app's language.
+        if let first = lines.firstIndex(where: { !$0.definitionChanges.isEmpty }),
+           let metric = kpis.first(where: { $0.label == lines[first].label })?.metric,
+           let latest = model.scopeBreaks.filter({ $0.metric == metric })
+               .max(by: { $0.date < $1.date }) {
+            lines[first].definitionChangeReason = Localization.english {
+                FleetScope.changeReason(from: latest.from, to: latest.to)
+            }
+        }
+        return lines
     }
 
     // MARK: - Cell formatting

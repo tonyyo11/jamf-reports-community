@@ -11,13 +11,15 @@ final class FleetTrendBoundaryTests: XCTestCase {
     private static let keptShareWholeFleet = RecordedFleetScope(
         macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security",
         securityWholeFleet: true, macsLeftOut: 5)
-    private static let uncounted = RecordedFleetScope(key: nil)
+    /// What the writer records for Macs it could not scope: no key, shares over the aggregate.
+    private static let uncounted = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
 
     private func day(
-        _ date: String, scope: RecordedFleetScope? = nil, fileVault: Double? = 50
+        _ date: String, scope: RecordedFleetScope? = nil, fileVault: Double? = 50,
+        devices: Int = 10
     ) -> DailySummary {
         DailySummary(
-            date: date, totalDevices: 10, fileVaultPct: fileVault, compliancePct: nil,
+            date: date, totalDevices: devices, fileVaultPct: fileVault, compliancePct: nil,
             staleCount: nil, osCurrentPct: 50, crowdstrikePct: nil, patchPct: 50,
             source: "jamf-cli", sipPct: 50, firewallPct: 50, gatekeeperPct: 50,
             securityScore: 50, fleetScope: scope)
@@ -46,10 +48,12 @@ final class FleetTrendBoundaryTests: XCTestCase {
         for label in scopedLines {
             let line = try XCTUnwrap(lines[label], label)
             XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")], label)
-            XCTAssertEqual(
-                line.definitionChangeReason,
-                FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut), label)
         }
+        // The chart's one-line footnote has a clause per broken line: the reason rides on one.
+        XCTAssertEqual(
+            try XCTUnwrap(lines["FileVault %"]).definitionChangeReason,
+            FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut))
+        XCTAssertEqual(lines.values.filter { $0.definitionChangeReason != nil }.count, 1)
         XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [],
                        "patch counts the whole fleet either way")
     }
@@ -78,7 +82,9 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let scoped = [day("2026-12-01", scope: Self.kept), day("2026-12-02", scope: Self.kept)]
         let whole = [day("2026-12-01"), day("2026-12-02")]
         for members in [[("a", scoped), ("b", whole)], [("a", whole), ("b", whole)]] {
-            for (label, line) in try series(members) {
+            let lines = try series(members)
+            XCTAssertEqual(lines.count, 7, "every line is drawn, so the loop below checks them")
+            for (label, line) in lines {
                 XCTAssertEqual(line.definitionChanges, [], label)
                 XCTAssertNil(line.definitionChangeReason, label)
             }
@@ -98,12 +104,14 @@ final class FleetTrendBoundaryTests: XCTestCase {
                        [try date("2026-12-02")])
     }
 
-    func testADayThatCouldNotBeCountedBreaksTheLineWithItsOwnReason() throws {
+    func testADayThatCouldNotBeCountedBreaksTheMacLineWithItsOwnReason() throws {
         let lines = try series([("a", [day("2026-12-01"), day("2026-12-02", scope: Self.uncounted)])])
         let line = try XCTUnwrap(lines["OS Current %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")])
         XCTAssertEqual(line.definitionChangeReason,
                        FleetScope.changeReason(from: "", to: DailySummary.uncountedScope))
+        XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [],
+                       "the shares are over the aggregate on both days")
     }
 
     /// The break sits on a day the line has a point: a workspace's day with no figure is no
@@ -112,6 +120,17 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let lines = try series([("a", [
             day("2026-12-01"),
             day("2026-12-02", scope: Self.kept, fileVault: nil),
+            day("2026-12-03", scope: Self.kept)])])
+        let line = try XCTUnwrap(lines["FileVault %"])
+        XCTAssertEqual(line.points.count, 2)
+        XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+    }
+
+    /// A day whose weight is 0 (every Mac left out) has no point on the group line either.
+    func testADayWithNoWeightIsNoDayBeforeAndCarriesNoBreak() throws {
+        let lines = try series([("a", [
+            day("2026-12-01"),
+            day("2026-12-02", scope: Self.kept, devices: 0),
             day("2026-12-03", scope: Self.kept)])])
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.points.count, 2)
