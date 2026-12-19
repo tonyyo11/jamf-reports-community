@@ -185,6 +185,40 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: nil), 0)
     }
 
+    /// A day whose total was already managed-only: the whole fleet is the day's total plus the
+    /// overview's own unmanaged count, not the rows this login reads (`FleetScope.keptMacTotal`),
+    /// so the agent cards divide by what the summary's EDR figure divides by.
+    func testAgentSharesOfAManagedOnlyDayDivideByTheOverviewsWholeFleet() throws {
+        func day(base: String?) -> DailySummary {
+            DailySummary(
+                date: "2026-12-01", totalDevices: 26, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                fleetScope: RecordedFleetScope(
+                    macsKey: RecordedFleetScope.unmanagedOut, macsBase: base, macsLeftOut: 3))
+        }
+        let managedOnly = day(base: "security" + DailySummary.managedOnlyBaseSuffix)
+        XCTAssertEqual(
+            OverviewLiveDataLoader.wholeFleetMacs(of: managedOnly, overviewUnmanaged: 7), 33)
+        XCTAssertEqual(
+            OverviewLiveDataLoader.wholeFleetMacs(of: managedOnly), 29,
+            "no readable overview: the rows this login reads, the least the fleet holds")
+        XCTAssertEqual(
+            OverviewLiveDataLoader.wholeFleetMacs(of: day(base: "security"), overviewUnmanaged: 7),
+            29, "an aggregate that counted every Mac is the kept total plus the rows left out")
+    }
+
+    func testTheOverviewReadsItsUnmanagedMacCountOnlyWithTheSwitchOn() async throws {
+        // The fixture's own `overview` snapshot: the figure the summary writer reads.
+        let expected = try XCTUnwrap(SiteScope.fleetTotal(
+            SummaryScopeRun.overviewRows(dataDir: dataDir), resource: "Unmanaged Computers"))
+        let on = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.securityAgents], scope: Self.on)
+        XCTAssertEqual(on.overviewUnmanagedMacs, expected)
+        let off = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.securityAgents], scope: .whole)
+        XCTAssertNil(off.overviewUnmanagedMacs)
+    }
+
     /// The Overview's Devices tile is the summary's kept totals; the Devices list counts through
     /// the same scope, so the two give one number.
     func testTheOverviewDevicesTileAndTheDevicesListAgreeWithTheSwitchOn() async throws {
