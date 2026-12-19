@@ -454,6 +454,28 @@ Each decision gives the options, the recommendation first, and where the recomme
         nothing in place of the whole fleet's counts, and the coverage line, the mobile section and
         the stale screen still say how many were left out. Whether an environment has Macs is a
         whole-fleet fact, so a fleet whose Macs are all unmanaged is never read as mobile only.
+    *   **A measured-empty population is measured, so `filling(from:)` takes nothing of it from an
+        older day.** A population is measured empty when the fresh day's own marker names its key,
+        its kept count is 0 and its left-out count is above 0 (the run read the devices and left
+        every one out). No field is stored for it. A kept 0 with nothing left out, a nil key and
+        the switch off (no marker) are not measured empty, and fill as before. The same test, one
+        predicate on `DailySummary`, answers the same-day rewrite gate for the existing and the
+        fresh summary (`measuredMacs`: some Mac kept or every one left out) and the mobile gate
+        (the recorded mobile key, since the fresh run has a count of 0 and no figure).
+
+        | Figures | Taken from the older day when |
+        |---|---|
+        | OS-current, stale count with its rule, ages and source, Protect matched, model-family counts, the `macOS` keys of both OS maps, the computers last-seen buckets, the computers change part | the scopes agree and the Macs were not measured empty |
+        | the eight `security` shares, the security score and its basis | the same, for the security reach |
+        | `mobile`, `mobileDeviceCount`, form-factor counts, the other keys of both OS maps, the mobile last-seen buckets and platforms | the scopes agree and the mobile devices were not measured empty |
+        | Security Cloud matched share (it counts Macs and mobile devices) | neither population measured empty and neither scope differs |
+        | every whole-fleet figure (patch, agent coverage, mSCP bands and score, compliance, EDR, P0/P1/P2, deployment health, the Mac-named management counts, the benchmark and patch change parts) | as before: when this run did not measure it |
+
+        A platform map or last-seen block left with no key is nil, never `{}`. Whole-fleet figures
+        count no kept Mac, so a day whose Macs are all left out still measures patch coverage, agent
+        coverage and the mSCP results (the control-gap compliance proxy reads the Mac rows and has
+        none to read). The workspace merge calls the same `filling`, with the target's marker. With
+        the switch off nothing here applies.
 *   **B.** Show 0 or 100%. Fails "absent is not zero".
 
 ### Decision 7: collect planning and scans stay unfiltered

@@ -434,9 +434,11 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// A population figure is never taken across a change of scope: when the two days counted a
     /// population over different devices (`scopeDiffers`), nothing of that population comes from
     /// `older`, only whole-fleet aggregates fill, and `fleetScope` is always this run's (nil
-    /// included), so the figures and the marker that describes them stay one day's.
+    /// included), so the figures and the marker that describes them stay one day's. The same
+    /// for a population this run measured as empty (`withholds`): its nil figures say none is
+    /// kept, so the morning's would sit beside a count of zero.
     func filling(from older: DailySummary) -> DailySummary {
-        let differs = scopeDiffers(from: older)
+        let differs = withholds(from: older)
         let olderIsReal = older.complianceIsProxy == false && complianceIsProxy != false
         // Compliance counts whole fleet on both days (`ScopeReach.none`), so a flip never blocks it.
         let olderComplianceWins = older.compliancePct != nil
@@ -447,6 +449,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         let olderMacs = differs.macs ? nil : older
         let olderSecurity = differs.security ? nil : older
         let olderMobile = differs.mobile ? nil : older
+        // Only the Mac part counts Macs; the benchmark and patch parts stand on their own.
+        let olderChanges = differs.macs ? older.changes?.withoutComputers : older.changes
         // A breakdown comes with its total, never beside the other day's: the range check
         // rejects counts above the total. A `{met, of}` share stands alone.
         let protectAlertsFromOlder = protectOpenAlerts == nil && protectAlertCounts == nil
@@ -500,7 +504,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
             protectDisconnected: protectDisconnected ?? older.protectDisconnected,
             securityCloudDeviceCount: securityCloudFromOlder
                 ? older.securityCloudDeviceCount : securityCloudDeviceCount,
-            securityCloudMatched: securityCloudMatched ?? olderMacs?.securityCloudMatched,
+            // The share counts Macs and mobile devices both, so either population's scope or an
+            // empty measurement of it stops the older share.
+            securityCloudMatched: securityCloudMatched
+                ?? (differs.macs || differs.mobile ? nil : older.securityCloudMatched),
             securityCloudRiskCounts: securityCloudFromOlder
                 ? older.securityCloudRiskCounts : securityCloudRiskCounts,
             osMajorCounts: Self.mergedByPlatform(
@@ -519,7 +526,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             macsLowDiskCount: macsLowDiskCount ?? older.macsLowDiskCount,
             appInstallersHealth: appInstallersHealth ?? older.appInstallersHealth,
             patchPolicyHealth: patchPolicyHealth ?? older.patchPolicyHealth,
-            changes: changes.map { $0.filling(from: older.changes) } ?? older.changes,
+            changes: changes.map { $0.filling(from: olderChanges) } ?? olderChanges,
             // The rule and ages travel with the count they describe.
             staleRule: staleFromOlder ? older.staleRule : staleRule,
             staleAges: staleFromOlder ? older.staleAges : staleAges,
@@ -539,7 +546,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
     ) -> [String: Int]? {
         func isMac(_ key: String) -> Bool { key.hasPrefix("macOS") }
         let usable = macs && mobile ? older : older?.filter { isMac($0.key) ? macs : mobile }
-        guard let current else { return usable }
+        // No device of either kind to count is nil, never an empty object in the file.
+        guard let current else { return usable?.isEmpty == true ? nil : usable }
         var merged = current
         let hasMac = current.keys.contains(where: isMac)
         let hasMobile = current.keys.contains { !isMac($0) }

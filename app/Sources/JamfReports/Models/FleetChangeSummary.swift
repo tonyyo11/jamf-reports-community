@@ -35,6 +35,14 @@ struct FleetChangeSummary: Codable, Sendable, Equatable {
             patch: patch ?? older?.patch)
     }
 
+    /// Without the Mac part, for a day whose Macs were counted over other devices (a change of
+    /// scope, or every Mac left out); compliance rules and patch policies are not Macs. Nil when
+    /// no part is left.
+    var withoutComputers: FleetChangeSummary? {
+        let rest = FleetChangeSummary(benchmarks: benchmarks, patch: patch)
+        return rest.isEmpty ? nil : rest
+    }
+
     /// Drops a part whose numbers cannot be true (a hand edit, a peer's bad write); nil when
     /// no part is left.
     func validated() -> FleetChangeSummary? {

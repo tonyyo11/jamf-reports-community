@@ -160,6 +160,34 @@ extension DailySummary {
          scopeBasis(.mobile) != other.scopeBasis(.mobile),
          scopeBasis(.security) != other.scopeBasis(.security))
     }
+
+    /// Whether the day read the Macs at all: some kept, or every one left out. Presence is the
+    /// whole fleet, so a day whose kept count is zero still has Macs. The one test for the
+    /// existing and the fresh summary of the rewrite gate and for the trend offers.
+    var measuredMacs: Bool { totalDevices > 0 || (fleetScope?.macsLeftOut ?? 0) > 0 }
+
+    /// The day read the Macs and left every one out (Decision 6): it has a Mac key, no kept Mac
+    /// and a left-out count above 0. Read from the day's own marker, so no field is stored for it.
+    var macsMeasuredEmpty: Bool {
+        fleetScope?.macsKey != nil && totalDevices == 0 && (fleetScope?.macsLeftOut ?? 0) > 0
+    }
+
+    /// The day read the mobile devices and left every one out: a mobile key, a kept count of 0
+    /// and a left-out count above 0. The figures are nil, as a population with no kept row has
+    /// none, which `filling` must not read as "not measured".
+    var mobileMeasuredEmpty: Bool {
+        fleetScope?.mobileKey != nil && mobileDeviceCount == 0
+            && (fleetScope?.mobileLeftOut ?? 0) > 0
+    }
+
+    /// The populations `filling` takes nothing of from `other`: the two days counted them over
+    /// different devices (`scopeDiffers`), or this day measured the population as empty, so its
+    /// missing figures are the measurement and not a gap.
+    func withholds(from other: DailySummary) -> (macs: Bool, mobile: Bool, security: Bool) {
+        let differs = scopeDiffers(from: other)
+        return (differs.macs || macsMeasuredEmpty, differs.mobile || mobileMeasuredEmpty,
+                differs.security || macsMeasuredEmpty)
+    }
 }
 
 extension TrendSeries.Metric {

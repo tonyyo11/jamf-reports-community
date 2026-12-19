@@ -538,7 +538,8 @@ struct ReportEngine: Sendable {
             // Same-day summary is valid. A run that landed a source today rebuilds it from the
             // newest snapshots; a run that landed nothing, and had no upgrade to offer, keeps
             // the existing file. The rebuild keeps every value the existing summary had that
-            // this run cannot measure, so nothing goes from known to nil.
+            // this run cannot measure, so nothing goes from known to nil. A population this
+            // run measured as empty has no figures to keep (`filling`).
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
@@ -600,13 +601,16 @@ struct ReportEngine: Sendable {
     ///
     /// Never returns true when the fresh run would downgrade (real→proxy, bands dropped, or a
     /// measured value replaced by nil), preserving the PR-18 protection against a partial
-    /// collect clobbering a good summary.
+    /// collect clobbering a good summary. A population measured empty (every device left out)
+    /// is measured: its nil figures are the measurement, and a change of scope may rewrite the
+    /// day with them.
     static func freshSummaryIsBetter(existing: DailySummary, fresh: DailySummary) -> Bool {
         // A run that read no Macs (their sources absent or past max_cache_age_hours) must not
         // replace a day that counted them with a mobile-only point. A day whose Macs were all
-        // left out has none kept and measured them all (`macsLeftOut`), so it is not that run.
-        let freshMeasuredMacs = fresh.totalDevices > 0 || (fresh.fleetScope?.macsLeftOut ?? 0) > 0
-        if !freshMeasuredMacs, existing.totalDevices > 0 { return false }
+        // left out has none kept and measured them all (`macsLeftOut`), so it is not that run,
+        // and it is a day worth protecting: one test for the existing and the fresh summary.
+        let freshMeasuredMacs = fresh.measuredMacs
+        if !freshMeasuredMacs, existing.measuredMacs { return false }
         // A run that could not tell which Macs are unmanaged (`computers` unreadable) never
         // replaces a day that counted them, whatever else it landed: its figures are over a
         // population it could not name. Before the early returns below. A day that was itself
@@ -617,8 +621,11 @@ struct ReportEngine: Sendable {
         if let scope = fresh.fleetScope, scope.macsKey == nil, existingCountedMacs { return false }
         // The setting changed since the morning's run: that day's figures count other devices
         // than the setting now asks for, and a rewrite is the only way they agree with it.
+        // The mobile side is gated on the recorded mobile key: when every mobile device is left
+        // out the run has a key and a count of 0 but no figure, and still replaces the old count.
         let differs = fresh.scopeDiffers(from: existing)
-        if (differs.macs && freshMeasuredMacs) || (differs.mobile && fresh.mobile != nil) {
+        let freshMeasuredMobile = fresh.mobile != nil || fresh.fleetScope?.mobileKey != nil
+        if (differs.macs && freshMeasuredMacs) || (differs.mobile && freshMeasuredMobile) {
             return true
         }
         // A change part this run measured is newer than the morning's.
@@ -1011,6 +1018,14 @@ struct ReportEngine: Sendable {
                 && (mobileLeftOut ?? 0) > 0
             guard (mobileDeviceCount ?? 0) > 0 || mobileAllLeftOut || scopeRun.allMacsLeftOut
             else { return nil }
+            // Decision 4: patch coverage, the mSCP results and agent coverage count the whole
+            // fleet and need no kept Mac, so a day whose Macs are all left out still has them.
+            // The control-gap proxy reads the Mac rows and has no kept one to read.
+            let whole = scopeRun.allMacsLeftOut
+                ? wholeFleetFigures(
+                    cachedData: { cachedData(kind: $0) }, wholeMacs: wholeMacs,
+                    complianceProxyPct: nil)
+                : nil
             return Self.mobileOnlySummary(
                 date: date, mobileDeviceCount: mobileDeviceCount, mobile: mobile,
                 maps: SummaryDeviceMaps.jamfPro(
@@ -1018,7 +1033,7 @@ struct ReportEngine: Sendable {
                     rule: config.staleRule, now: now, scope: scope),
                 collectionSources: liveKinds != nil && !sourceStatus.isEmpty ? sourceStatus : nil,
                 collectedByHost: Self.collectingHostLabel(dataDir: dataDir),
-                fleetScope: scopeRun.recorded)
+                fleetScope: scopeRun.recorded, wholeFleet: whole)
         }
 
         // Stale count from device-compliance under the stale rule (`StaleRule`): the row's
@@ -1097,88 +1112,14 @@ struct ReportEngine: Sendable {
             osCurrentPct = osCurrent(counts: osCounts, of: totalDevices)
         }
 
-        // Patch % — device-weighted (`PatchStatusService.fleetCompliancePct`); nil when
-        // patch-status is absent or no title has devices (not the same as 0%).
-        var patchPct: Double? = nil
-        var patchRows: [PatchStatusRow]? = nil
-        if let patchData = cachedData(kind: "patch-status"),
-           let rows = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData) {
-            patchPct = PatchStatusService.fleetCompliancePct(rows)
-            patchRows = rows
-        }
-
-        // Real mSCP compliance from ea-results — overrides the proxy when the
-        // primary baseline resolves to at least one device with data.
-        // `devicesWithData == 0` → primary.compliancePct is nil → proxy kept.
-        var complianceFinalPct: Double? = complianceProxyPct
-        var complianceIsRealData = false
-        var mscpBandsSnapshot: [String: MSCPBandCounts]? = nil
-        // Parallel to mscpBandsSnapshot: baseline name -> failures_count_column.
-        // Stable identity that lets the trend chart bridge a later baseline rename.
-        var mscpBandColumnsSnapshot: [String: String]? = nil
-        // cachedData records the source automatically (live/cache/absent), so a single
-        // call here covers both the recordSource and the data load. Guarded on something
-        // needing it, so "absent" is not recorded for tenants that configured neither an
-        // EA baseline nor a security agent.
-        let eaBaselines = config.compliance?.resolvedBaselines ?? []
-        // The EDR score card is labelled with the first named security agent
-        // (`WorkspaceStore.edrAgentName`); its value comes from the same agent.
-        let edrAgent = SecurityScoreInputs.edrAgent(in: config)
-        var eaRows: [EAResultRow]? = nil
-        if !eaBaselines.isEmpty || edrAgent != nil, let eaData = cachedData(kind: "ea-results") {
-            let decoded = EAResultRow.decodeSnapshot(eaData)
-            eaRows = decoded.rows
-            if decoded.rows == nil {
-                // `.notice` (not `.debug`) so the shape surfaces without verbose logging;
-                // `reason` is keys-only (PII-safe).
-                AppLogger.platform.notice(
-                    "ReportEngine: ea-results undecodable — \(decoded.reason, privacy: .private)"
-                )
-            }
-        }
-        if !eaBaselines.isEmpty, let eaRows {
-            let results = MSCPComplianceService.evaluate(rows: eaRows, baselines: eaBaselines)
-            if let primary = results.first, let realPct = primary.compliancePct {
-                complianceFinalPct = realPct
-                complianceIsRealData = true
-            }
-            // Map all baseline results into the mscpBands summary field so the
-            // trend chart has per-date band data from the first collect onward.
-            let bandsMap = Self.mscpBandsMap(from: results)
-            if !bandsMap.isEmpty {
-                mscpBandsSnapshot = bandsMap
-                // Only the baselines that produced bands carry a column entry.
-                mscpBandColumnsSnapshot = Self.mscpBandColumnsMap(
-                    from: results, baselines: eaBaselines)
-            }
-        }
-        // EDR coverage, stored under the legacy `crowdstrikePct` key. Before this
-        // the jamf-cli writer always left it nil, so the EDR score card, its trend
-        // and the security score's EDR weight were empty on every jamf-cli
-        // profile. Over the whole fleet, so a Mac that reports no value counts as
-        // not connected; nil (unknown, not 0%) when no Mac reports the agent's
-        // extension attribute at all — usually a column name that doesn't match.
-        // Every named agent's coverage, one pass over the rows; the EDR agent's is the one
-        // `crowdstrikePct` and the score read.
-        let agentCoverages = eaRows.map {
-            SecurityAgentCoverage.compute(
-                rows: $0, agents: SecurityScoreInputs.namedAgents(in: config))
-        } ?? []
-        let edrCoverage = edrAgent.flatMap { edr in
-            agentCoverages.first { $0.name == edr.name && $0.column == edr.trimmedColumn }
-        }
-        var agentCoveragePct: [String: Double] = [:]
-        for coverage in agentCoverages where coverage.reporting > 0 {
-            if let pct = SecurityAgentCoverage.percent(
-                installed: coverage.installed, fleet: wholeMacs) {
-                agentCoveragePct[SecurityScoreInputs.agentKey(coverage.name)] = pct
-            }
-        }
-        let edrConnectedPct = edrCoverage.flatMap { coverage in
-            coverage.reporting > 0
-                ? SecurityAgentCoverage.percent(installed: coverage.installed, fleet: wholeMacs)
-                : nil
-        }
+        let whole = wholeFleetFigures(
+            cachedData: { cachedData(kind: $0) }, wholeMacs: wholeMacs,
+            complianceProxyPct: complianceProxyPct)
+        let patchRows = whole.patchRows
+        let eaRows = whole.eaRows
+        let complianceFinalPct = whole.complianceFinalPct
+        let complianceIsRealData = whole.complianceIsRealData
+        let edrConnectedPct = whole.edrConnectedPct
 
         // Derive per-control percentages and the weighted v3.5 security
         // score from the same counts the summary section provided. These are
@@ -1284,7 +1225,7 @@ struct ReportEngine: Sendable {
             staleCount: staleCount,
             osCurrentPct: osCurrentPct.map(round1),
             crowdstrikePct: edrConnectedPct,
-            patchPct: patchPct.map(round1),
+            patchPct: whole.patchPct.map(round1),
             source: "jamf-cli",
             sipPct: sipPct.map(round1),
             firewallPct: firewallPct.map(round1),
@@ -1298,8 +1239,8 @@ struct ReportEngine: Sendable {
             actionItemsP0: fleet.p0,
             actionItemsP1: fleet.p1,
             complianceIsProxy: complianceIsProxy,
-            mscpBands: mscpBandsSnapshot,
-            mscpBandColumns: mscpBandColumnsSnapshot,
+            mscpBands: whole.mscpBands,
+            mscpBandColumns: whole.mscpBandColumns,
             collectionSources: liveKinds != nil && !sourceStatus.isEmpty ? sourceStatus : nil,
             mobileDeviceCount: mobileDeviceCount,
             // Only on a shared workspace. On a single-Mac install the answer is
@@ -1308,7 +1249,7 @@ struct ReportEngine: Sendable {
             collectedByHost: Self.collectingHostLabel(dataDir: dataDir),
             patchPctBasis: DailySummary.deviceWeightedPatchBasis,
             securityScoreBasis: score.basis,
-            securityAgentCoverage: agentCoveragePct.isEmpty ? nil : agentCoveragePct,
+            securityAgentCoverage: whole.agentCoveragePct,
             mobile: mobile,
             osMajorCounts: maps.osMajor,
             modelFamilyCounts: maps.modelFamily,
@@ -1320,6 +1261,116 @@ struct ReportEngine: Sendable {
             osVersionCounts: maps.osVersion,
             fleetScope: scopeRun.recorded
         )
+    }
+
+    /// The figures that count the whole fleet whatever the scope (Decision 4): device-weighted
+    /// patch coverage, the mSCP and extension-attribute results, and security agent coverage
+    /// over every Mac. None needs a kept Mac, so a day whose Macs are all left out takes them
+    /// too. `complianceProxyPct` is the control-gap proxy, the fallback when no baseline resolves.
+    private func wholeFleetFigures(
+        cachedData: (String) -> Data?, wholeMacs: Int, complianceProxyPct: Double?
+    ) -> WholeFleetFigures {
+        // Patch % — device-weighted (`PatchStatusService.fleetCompliancePct`); nil when
+        // patch-status is absent or no title has devices (not the same as 0%).
+        var patchPct: Double? = nil
+        var patchRows: [PatchStatusRow]? = nil
+        if let patchData = cachedData("patch-status"),
+           let rows = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData) {
+            patchPct = PatchStatusService.fleetCompliancePct(rows)
+            patchRows = rows
+        }
+
+        // Real mSCP compliance from ea-results — overrides the proxy when the
+        // primary baseline resolves to at least one device with data.
+        // `devicesWithData == 0` → primary.compliancePct is nil → proxy kept.
+        var complianceFinalPct: Double? = complianceProxyPct
+        var complianceIsRealData = false
+        var mscpBandsSnapshot: [String: MSCPBandCounts]? = nil
+        // Parallel to mscpBandsSnapshot: baseline name -> failures_count_column.
+        // Stable identity that lets the trend chart bridge a later baseline rename.
+        var mscpBandColumnsSnapshot: [String: String]? = nil
+        // cachedData records the source automatically (live/cache/absent), so a single
+        // call here covers both the recordSource and the data load. Guarded on something
+        // needing it, so "absent" is not recorded for tenants that configured neither an
+        // EA baseline nor a security agent.
+        let eaBaselines = config.compliance?.resolvedBaselines ?? []
+        // The EDR score card is labelled with the first named security agent
+        // (`WorkspaceStore.edrAgentName`); its value comes from the same agent.
+        let edrAgent = SecurityScoreInputs.edrAgent(in: config)
+        var eaRows: [EAResultRow]? = nil
+        if !eaBaselines.isEmpty || edrAgent != nil, let eaData = cachedData("ea-results") {
+            let decoded = EAResultRow.decodeSnapshot(eaData)
+            eaRows = decoded.rows
+            if decoded.rows == nil {
+                // `.notice` (not `.debug`) so the shape surfaces without verbose logging;
+                // `reason` is keys-only (PII-safe).
+                AppLogger.platform.notice(
+                    "ReportEngine: ea-results undecodable — \(decoded.reason, privacy: .private)"
+                )
+            }
+        }
+        if !eaBaselines.isEmpty, let eaRows {
+            let results = MSCPComplianceService.evaluate(rows: eaRows, baselines: eaBaselines)
+            if let primary = results.first, let realPct = primary.compliancePct {
+                complianceFinalPct = realPct
+                complianceIsRealData = true
+            }
+            // Map all baseline results into the mscpBands summary field so the
+            // trend chart has per-date band data from the first collect onward.
+            let bandsMap = Self.mscpBandsMap(from: results)
+            if !bandsMap.isEmpty {
+                mscpBandsSnapshot = bandsMap
+                // Only the baselines that produced bands carry a column entry.
+                mscpBandColumnsSnapshot = Self.mscpBandColumnsMap(
+                    from: results, baselines: eaBaselines)
+            }
+        }
+        // EDR coverage, stored under the legacy `crowdstrikePct` key. Before this
+        // the jamf-cli writer always left it nil, so the EDR score card, its trend
+        // and the security score's EDR weight were empty on every jamf-cli
+        // profile. Over the whole fleet, so a Mac that reports no value counts as
+        // not connected; nil (unknown, not 0%) when no Mac reports the agent's
+        // extension attribute at all — usually a column name that doesn't match.
+        // Every named agent's coverage, one pass over the rows; the EDR agent's is the one
+        // `crowdstrikePct` and the score read.
+        let agentCoverages = eaRows.map {
+            SecurityAgentCoverage.compute(
+                rows: $0, agents: SecurityScoreInputs.namedAgents(in: config))
+        } ?? []
+        let edrCoverage = edrAgent.flatMap { edr in
+            agentCoverages.first { $0.name == edr.name && $0.column == edr.trimmedColumn }
+        }
+        var agentCoveragePct: [String: Double] = [:]
+        for coverage in agentCoverages where coverage.reporting > 0 {
+            if let pct = SecurityAgentCoverage.percent(
+                installed: coverage.installed, fleet: wholeMacs) {
+                agentCoveragePct[SecurityScoreInputs.agentKey(coverage.name)] = pct
+            }
+        }
+        let edrConnectedPct = edrCoverage.flatMap { coverage in
+            coverage.reporting > 0
+                ? SecurityAgentCoverage.percent(installed: coverage.installed, fleet: wholeMacs)
+                : nil
+        }
+
+        return WholeFleetFigures(
+            patchPct: patchPct, patchRows: patchRows, complianceFinalPct: complianceFinalPct,
+            complianceIsRealData: complianceIsRealData, mscpBands: mscpBandsSnapshot,
+            mscpBandColumns: mscpBandColumnsSnapshot, eaRows: eaRows,
+            agentCoveragePct: agentCoveragePct.isEmpty ? nil : agentCoveragePct,
+            edrConnectedPct: edrConnectedPct)
+    }
+
+    struct WholeFleetFigures {
+        var patchPct: Double?
+        var patchRows: [PatchStatusRow]?
+        var complianceFinalPct: Double?
+        var complianceIsRealData = false
+        var mscpBands: [String: MSCPBandCounts]?
+        var mscpBandColumns: [String: String]?
+        var eaRows: [EAResultRow]?
+        var agentCoveragePct: [String: Double]?
+        var edrConnectedPct: Double?
     }
 
     /// The summary's `mobile` object from a `mobile-devices-list` snapshot, judged now against
@@ -1357,13 +1408,21 @@ struct ReportEngine: Sendable {
         date: String, mobileDeviceCount: Int?, mobile: MobileSummary? = nil,
         maps: SummaryDeviceMaps.Fields = .init(),
         collectionSources: [String: String]?, collectedByHost: String?,
-        fleetScope: RecordedFleetScope? = nil
+        fleetScope: RecordedFleetScope? = nil, wholeFleet: WholeFleetFigures? = nil
     ) -> DailySummary {
-        DailySummary(
-            date: date, totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
-            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
-            source: "jamf-cli", collectionSources: collectionSources,
+        let real = wholeFleet?.complianceIsRealData == true
+        return DailySummary(
+            date: date, totalDevices: 0, fileVaultPct: nil,
+            compliancePct: real ? wholeFleet?.complianceFinalPct.map(Self.round1) : nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: wholeFleet?.edrConnectedPct,
+            patchPct: wholeFleet?.patchPct.map(Self.round1),
+            source: "jamf-cli", mscpScorePct: real ? wholeFleet?.complianceFinalPct.map(Self.round1) : nil,
+            complianceIsProxy: real ? false : nil, mscpBands: wholeFleet?.mscpBands,
+            mscpBandColumns: wholeFleet?.mscpBandColumns,
+            collectionSources: collectionSources,
             mobileDeviceCount: mobileDeviceCount, collectedByHost: collectedByHost,
+            patchPctBasis: wholeFleet?.patchPct == nil ? nil : DailySummary.deviceWeightedPatchBasis,
+            securityAgentCoverage: wholeFleet?.agentCoveragePct,
             mobile: mobile, osMajorCounts: maps.osMajor,
             mobileFormFactorCounts: maps.formFactor, lastSeenBuckets: maps.lastSeen,
             osVersionCounts: maps.osVersion, fleetScope: fleetScope)
@@ -1523,7 +1582,9 @@ struct ReportEngine: Sendable {
         return Double(trimmed)
     }
 
-    private func round1(_ value: Double) -> Double {
+    private func round1(_ value: Double) -> Double { Self.round1(value) }
+
+    private static func round1(_ value: Double) -> Double {
         (value * 10).rounded() / 10
     }
 
