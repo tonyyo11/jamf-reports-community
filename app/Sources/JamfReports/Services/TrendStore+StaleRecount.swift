@@ -326,6 +326,9 @@ final class StaleAgesStore: @unchecked Sendable {
     private var entries: [String: StaleAgeCounts?]
     private var changed = false
     private var keptNames: Set<String>?
+    /// Keys this load dropped: `save` removes them from what another load of the folder holds
+    /// too, as the merge never deletes.
+    private var forgotten = Set<String>()
 
     init(dataDir: URL) {
         let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
@@ -376,11 +379,13 @@ final class StaleAgesStore: @unchecked Sendable {
 
     func record(_ key: String, _ ages: StaleAgeCounts?) {
         entries[key] = .some(ages)
+        forgotten.remove(key)
         changed = true
     }
 
     /// Drops an entry a newer measurement replaced.
     func forget(_ key: String) {
+        forgotten.insert(key)
         guard entries.removeValue(forKey: key) != nil else { return }
         changed = true
     }
@@ -392,6 +397,7 @@ final class StaleAgesStore: @unchecked Sendable {
         let merged = Self.memory.withLock { held -> [String: StaleAgeCounts?] in
             var all = held[file.path] ?? [:]
             all.merge(entries) { _, mine in mine }
+            for key in forgotten { all.removeValue(forKey: key) }
             if let keptNames {
                 all = all.filter { key, _ in keptNames.contains(String(key.prefix { $0 != ":" })) }
             }

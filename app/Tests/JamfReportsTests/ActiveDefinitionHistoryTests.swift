@@ -197,6 +197,15 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         roots.append(file)
     }
 
+    /// The keys of the stale-ages memory file of `dir`.
+    private func storedKeys(for dir: URL) throws -> Set<String> {
+        let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
+            .appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
+        let held = try XCTUnwrap(try JSONSerialization.jsonObject(
+            with: Data(contentsOf: file)) as? [String: Any])
+        return Set(held.keys)
+    }
+
     func testACachedMeasurementWithoutTheSplitIsMeasuredAgainWhenThereIsTime() throws {
         let (dir, snapshot) = try dataDir()
         try plantOldShapeEntry(for: snapshot, in: dir)
@@ -212,6 +221,12 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         let kept = try XCTUnwrap(TrendStore.snapshotStaleAges(
             days: ["2026-12-01"], rule: rule, dataDir: dir, budget: 0)["2026-12-01"])
         XCTAssertEqual(kept, measured, "the new measurement replaced the old entry")
+        // The first load served the old entry and kept it in the process's memory; the second
+        // load's save merges over that memory, which never deletes, so the drop must reach it.
+        XCTAssertEqual(
+            try storedKeys(for: dir),
+            [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn])],
+            "one entry per snapshot and basis: the old key is gone from the file")
     }
 
     /// The version, not the shape, says whether an entry is current: one under the current key
@@ -235,12 +250,8 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         let measured = try XCTUnwrap(TrendStore.snapshotStaleAges(
             days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"])
         XCTAssertEqual(measured.total, 3)
-        let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
-            .appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
-        let held = try XCTUnwrap(try JSONSerialization.jsonObject(
-            with: Data(contentsOf: file)) as? [String: Any])
         XCTAssertEqual(
-            Set(held.keys),
+            try storedKeys(for: dir),
             [StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn])])
     }
 
