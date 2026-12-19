@@ -415,7 +415,7 @@ extension WorkspaceStore {
         typealias HealthPass = (
             status: TickerStatus, issues: [AutomationHealthIssue],
             lastRuns: [String: RunHistoryService.RunSummary], tickState: TickState,
-            nextRun: Date?, covered: Bool)
+            nextRun: Date?, nextFires: [String: Date], covered: Bool)
         let evaluated = await Task.detached(priority: .utility) { () -> HealthPass in
             let status = registrar.status
             // With nothing scheduled an unregistered ticker is not a fault.
@@ -434,6 +434,7 @@ extension WorkspaceStore {
                     lastRuns: RunHistoryService.newestFinishedRuns(profile: profile),
                     tickState: tickState,
                     nextRun: Self.nextScheduledRun(inputs),
+                    nextFires: Self.nextFires(inputs),
                     covered: scheduleCovered(
                         hasAgent: stored.map { $0.toSchedule() }
                             .contains { $0.profile == profile && $0.enabled },
@@ -446,7 +447,7 @@ extension WorkspaceStore {
         tickerStatus = evaluated.status
         self.schedules = Self.withLastRuns(
             self.schedules, evaluated.lastRuns, splitDay: evaluated.tickState.splitDay,
-            workspace: profile, now: now)
+            workspace: profile, now: now, nextFires: evaluated.nextFires)
         splitCollectRows = SplitCollectRow.rows(
             state: evaluated.tickState, schedules: self.schedules, workspace: profile, now: now)
         // While this process holds the tick lock, and until the wake it turned away has had
@@ -463,6 +464,17 @@ extension WorkspaceStore {
 
         await maybeNotifyOverdue(issues: issues, profile: profile)
         await refreshDataFreshness()
+    }
+
+    /// Each schedule's next fire by label: the enabled ones the product guard lets run, as
+    /// `nextScheduledRun` takes the earliest of.
+    nonisolated static func nextFires(
+        _ inputs: [LaunchAgentService.ScheduleHealthInput]
+    ) -> [String: Date] {
+        Dictionary(
+            inputs.filter { $0.enabled && $0.refusal == nil }
+                .compactMap { input in input.nextFire.map { (input.label, $0) } },
+            uniquingKeysWith: min)
     }
 
     /// The earliest next date over the enabled schedules the product guard lets run.
@@ -485,14 +497,20 @@ extension WorkspaceStore {
 
     /// Each schedule's placeholder last run and status replaced with its newest finished run in
     /// the active workspace's Run History, or In progress while `workspace` has an open split day
-    /// on it that a failure does not stand behind.
+    /// on it that a failure does not stand behind. A schedule in `nextFires` also gets its next
+    /// run, which a row built from the policy or the schedule file does not know.
     nonisolated static func withLastRuns(
         _ schedules: [Schedule], _ runs: [String: RunHistoryService.RunSummary],
-        splitDay: [String: SplitDay] = [:], workspace: String = "", now: Date = Date()
+        splitDay: [String: SplitDay] = [:], workspace: String = "", now: Date = Date(),
+        nextFires: [String: Date] = [:]
     ) -> [Schedule] {
         schedules.map { schedule in
             guard let label = schedule.launchAgentLabel else { return schedule }
             var updated = schedule
+            if let fire = nextFires[label] {
+                updated.next = FileDisplay.date(fire)
+                updated.nextDate = fire
+            }
             if let run = runs[label] {
                 updated.last = FileDisplay.date(run.date)
                 updated.lastDate = run.date
