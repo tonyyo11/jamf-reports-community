@@ -65,4 +65,36 @@ final class FleetScopedDayEmitterTests: XCTestCase {
         XCTAssertEqual(row[2], "65.0%")
         XCTAssertEqual(row[6], "66.7%")
     }
+
+    /// A workspace turns the switch on between the two days: patch counts the whole fleet on both,
+    /// so it keeps its previous value and change in the CSV and the sheet, while the shares over
+    /// the kept Macs show a dash with the reason beside them.
+    func testPatchKeepsItsChangeAcrossAFlipInTheCSVAndTheSheet() throws {
+        func summary(_ date: String, scope: RecordedFleetScope?, value: Double) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 10, fileVaultPct: value, compliancePct: nil,
+                staleCount: nil, osCurrentPct: 50, crowdstrikePct: nil, patchPct: value,
+                source: "jamf-cli", sipPct: 50, firewallPct: 50, gatekeeperPct: 50,
+                securityScore: 50, fleetScope: scope)
+        }
+        let days = [summary("2026-12-01", scope: nil, value: 60),
+                    summary("2026-12-02", scope: Self.kept, value: 80)]
+        let rollup = try XCTUnwrap(FleetReportEmitter.rollup(
+            for: ReportGroup(name: "g", workspaces: ["a"]), summariesByProfile: [days],
+            lookbackDays: 1))
+        let lines = FleetReportEmitter.csv(for: rollup).split(separator: "\n").map(String.init)
+        XCTAssertTrue(lines.contains("Patch %,80.0%,60.0%,+20.0pp"), "\(lines)")
+        XCTAssertTrue(lines.contains("FileVault %,80.0%,—,—"), "\(lines)")
+
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: [("a", days)], lookbackDays: 1, timestamp: "t"))
+        let summarySheet = try XCTUnwrap(
+            FleetWorkbookEmitter.workbook(for: model).sheet(named: "Fleet Summary"))
+        let rows = sheetRows(summarySheet)
+        let patch = try XCTUnwrap(rows.values.first { $0[0] == "Patch %" })
+        // A leading "+" gets a tab in front so a spreadsheet never reads the cell as a formula.
+        XCTAssertEqual([patch[1], patch[2], patch[3]], ["80.0%", "60.0%", "\t+20.0pp"])
+        let fileVault = try XCTUnwrap(rows.values.first { $0[0] == "FileVault %" })
+        XCTAssertEqual([fileVault[1], fileVault[2], fileVault[3]], ["80.0%", "—", "—"])
+    }
 }
