@@ -200,7 +200,6 @@ final class SourceTimingParserTests: XCTestCase {
 
     func testALineOfAnyOtherShapeIsCountedAndNeverStored() {
         let result = parse(
-            "[warn] timed out after 60s — stopped",
             "Error: 401 Unauthorized for https://secret.example/api/v1/x",
             "{\"event\":\"page_fetch\",\"fetched\":5,\"total\":5}",
             "--> GET not-a-url",
@@ -212,8 +211,14 @@ final class SourceTimingParserTests: XCTestCase {
             "",
             "   ")
         XCTAssertEqual(result.callsSeen, 0)
-        XCTAssertEqual(result.droppedLines, 9, "blank lines are not counted")
+        XCTAssertEqual(result.droppedLines, 8, "blank lines are not counted")
         XCTAssertTrue(result.calls.isEmpty)
+    }
+
+    func testTheAppsOwnTimeoutLineIsNotAJamfCLILineItMissed() {
+        let result = parse("\(CLIBridge.timedOutLinePrefix)60s — stopped", "--> GET https://h.example/api/v1/a")
+        XCTAssertEqual(result.droppedLines, 0)
+        XCTAssertEqual(result.callsSeen, 1)
     }
 
     func testAThousandAndOneCallsKeepTheThousandSlowestInArrivalOrder() {

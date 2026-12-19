@@ -99,7 +99,7 @@ extension SourceTimingParser {
 
         mutating func consume(_ raw: String) {
             let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)[...]
-            guard !line.isEmpty else { return }
+            guard !line.isEmpty, !line.hasPrefix(CLIBridge.timedOutLinePrefix) else { return }
             let understood: Bool
             if line.hasPrefix("--> ") {
                 understood = parseRequest(line.dropFirst(4)).map { request($0) } != nil
