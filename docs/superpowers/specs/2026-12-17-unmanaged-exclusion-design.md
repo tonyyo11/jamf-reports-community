@@ -1107,15 +1107,24 @@ of `ConfigView.swift:385-397`, `WorkspaceStore+Devices.swift`, `SchoolFleetServi
 `computers` and `device-compliance` kinds only, while the workbook and HTML readers take
 `CoreDashboard.computersKinds` and `complianceKinds` (with the older `computers-list` and
 `computers_list` folders). Widening the summary's keys alone would match the scope against a
-snapshot that none of the summary's own figures read: its total, stale count, contact gap and
-security shares all read `cachedData(kind: "computers")` (`ReportEngine.swift`, the summary
-section), and `cachedData` records each kind it reads as a collection source. A workspace with only
-an older folder therefore has no Mac list in the summary, and the figures that need one are not
-scoped: the stale count and the contact gap read `computers`. The security-derived total and
-shares read `security`: they stay whole fleet, the marker records `macsKey` nil and
-`securityWholeFleet` true, and the screens say so (`ReportEngine.securityShareBasis`). So no
-figure is scoped against a snapshot it did not read, and the app is safe; an earlier version of
-this paragraph said legacy inventory leaves no Mac figures at all, which was wrong. The gap
+snapshot that none of the summary's own figures read: the keys, the scoped OS-current share and
+the score's computer-based factors read `cachedData(kind: "computers")` (`ReportEngine.swift`, the
+summary section), and `cachedData` records each kind it reads as a collection source. A workspace
+with only an older folder therefore has no `computers` rows in the summary, and what that costs
+depends on the other source. The stale count reads `device-compliance` (and `computers` only for
+an inventory or contact stale basis, where it falls back to the check-in alone). The keys are built
+from either source (`FleetScope.unmanagedKeys` needs one of the two, and the marker names the other
+under `unreadableSources`), so with `device-compliance` readable the Mac total and the stale count
+are scoped by its flags, and `macsKey` is recorded whenever the kept total can be made
+(`FleetScope.keptMacTotal`: an aggregate, and a readable overview when any Mac is left out). Only
+the figures that read `computers` alone are not scoped: the OS-current share shows no share and
+the score's computer-based factors have no rows. With neither source readable there are no keys,
+`macsKey` is nil and every Mac figure is whole fleet. The security-derived shares read `security`:
+when their rows cannot be recounted they stay whole fleet, the marker records `securityWholeFleet`
+true, and the screens say so (`ReportEngine.securityShareBasis`). So no figure is scoped against a
+snapshot it did not read, and the app is safe; an earlier version of this paragraph said legacy
+inventory leaves no Mac figures at all, and a later one that the total, the stale count and the
+contact gap read `computers`; neither was right (the summary builds no contact gap). The gap
 closes only by moving every summary reader to the alias list at once, which is its own change
 (`SourcesView.legacyCacheNames` names those folders as older builds' names). Read,
 not run: `rg -n 'cachedData\(kind: "computers' app/Sources/JamfReports/Engine`.
