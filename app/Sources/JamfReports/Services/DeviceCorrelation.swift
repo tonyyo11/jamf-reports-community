@@ -83,6 +83,10 @@ struct ProtectProCorrelation: Sendable {
     var protectCount = 0
     /// How many inventory records the match ran against.
     var inventorySize = 0
+    /// Records the scope left out that could have matched (a UDID or serial). With
+    /// `inventorySize` 0 and this above 0 the inventory is not missing: the setting left every
+    /// Mac out, and collecting it again would change nothing.
+    var leftOutSize = 0
     var matched = 0
     var ambiguous = 0
     var noIdentifier = 0
@@ -152,6 +156,9 @@ struct ProtectProCorrelation: Sendable {
             .filter { $0 < pro.count }
         // A record with no UDID or serial can never match, so it is not inventory to match against.
         result.inventorySize = pro.filter {
+            $0.identifier(.udid) != nil || $0.identifier(.serial) != nil
+        }.count
+        result.leftOutSize = leftOut.filter {
             $0.identifier(.udid) != nil || $0.identifier(.serial) != nil
         }.count
         result.proWithoutProtect = pro.enumerated()

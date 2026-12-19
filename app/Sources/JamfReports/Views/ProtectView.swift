@@ -1023,7 +1023,9 @@ struct ProtectView: View {
         }
     }
 
-    private func fixedMatchCard(title: String, text: String?) -> some View {
+    private func fixedMatchCard(
+        title: String, text: String?, note: FleetScopeNote? = nil
+    ) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(title: title)
@@ -1032,6 +1034,7 @@ struct ProtectView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
+                ScopeFootnote(note: note)
             }
         }
     }
@@ -1042,7 +1045,9 @@ struct ProtectView: View {
         // No inventory record to match against: a workspace with Jamf Pro whose computers have
         // not been collected. The figures would all read 0.
         if match.inventorySize == 0 {
-            fixedMatchCard(title: L("\(product) match"), text: Self.noInventoryText(match.inventory))
+            fixedMatchCard(
+                title: L("\(product) match"), text: Self.emptyInventoryText(match),
+                note: matchScopeNote)
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
@@ -1151,6 +1156,13 @@ struct ProtectView: View {
         _ inventory: ProtectProCorrelation.Inventory
     ) -> String {
         L("Collect \(inventory.product) inventory to match Protect computers to \(inventory.product).")
+    }
+    /// The line for a match with nothing to match against: the inventory was never collected,
+    /// or the Unmanaged setting left every Mac out of it, which collecting does not change.
+    nonisolated static func emptyInventoryText(_ match: ProtectProCorrelation) -> String {
+        match.leftOutSize > 0
+            ? L("Every \(match.inventory.product) Mac was left out because unmanaged devices are left out, so there is nothing to match Protect computers to.")
+            : noInventoryText(match.inventory)
     }
     nonisolated static var matchFootnote: String {
         L("Matched by hardware UUID or serial number, never by name.")

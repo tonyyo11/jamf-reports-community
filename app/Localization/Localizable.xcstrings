@@ -71426,6 +71426,46 @@
         }
       }
     },
+    "Every %@ Mac was left out because unmanaged devices are left out, so there is nothing to match Protect computers to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %@-Macs wurden ausgelassen, weil nicht verwaltete Geräte ausgelassen werden. Es gibt daher nichts, womit Protect-Computer abgeglichen werden könnten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los Mac de %@ se dejaron fuera porque los dispositivos no gestionados se dejan fuera, así que no hay nada con lo que relacionar los ordenadores de Protect."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les Mac de %@ ont été exclus, car les appareils non gérés sont exclus : il n’y a rien à quoi faire correspondre les ordinateurs Protect."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i Mac di %@ sono stati esclusi perché i dispositivi non gestiti vengono esclusi, quindi non c’è nulla con cui confrontare i computer Protect."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のデバイスを除外しているため、%@のMacはすべて除外されました。Protectのコンピュータと照合する対象がありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os Macs do %@ foram deixados de fora porque os dispositivos não gerenciados são deixados de fora, então não há nada com o que comparar os computadores do Protect."
+          }
+        }
+      }
+    },
     "Every %lld minute" : {
       "localizations" : {
         "de" : {
