@@ -30,6 +30,7 @@ enum EnvironmentComposition: Equatable, Sendable {
         }
         let macs = Self.hasMacs(summary)
         let mobile = summary.mobile != nil || (summary.mobileDeviceCount ?? 0) > 0
+            || (summary.fleetScope?.mobileLeftOut ?? 0) > 0
         switch (macs, mobile) {
         case (true, true): self = .mixed
         case (true, false): self = .macsOnly

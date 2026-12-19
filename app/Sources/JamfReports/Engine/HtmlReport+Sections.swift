@@ -1087,7 +1087,7 @@ extension HtmlReport {
             let fvStr = config.percentFormat.text(s.fileVaultPct)
             let sipStr = config.percentFormat.text(s.sipPct)
             let compStr = config.percentFormat.text(s.compliancePct)
-            let macs = s.totalDevices > 0 ? "\(s.totalDevices)" : "—"
+            let macs = s.hasMacs ? "\(s.totalDevices)" : "—"
             return [s.date, macs, fvStr, sipStr, compStr]
         }
         let daily = f.disclosure(
@@ -1124,6 +1124,11 @@ extension HtmlReport {
         let fileVaultPct: Double?
         let sipPct: Double?
         let compliancePct: Double?
+        /// The Macs the day's scope left out (its marker); nil for a whole-fleet day.
+        var macsLeftOut: Int?
+
+        /// A day whose kept count is zero still has the Macs it left out, and counts them as 0.
+        var hasMacs: Bool { totalDevices > 0 || (macsLeftOut ?? 0) > 0 }
     }
 
     /// Load and parse `summary_*.json` files from `<dataDir>/../snapshots/summaries/`.
@@ -1181,7 +1186,8 @@ extension HtmlReport {
                 totalDevices: total,
                 fileVaultPct: dblVal("fileVaultPct", "filevault_pct"),
                 sipPct:       dblVal("sipPct",       "sip_pct"),
-                compliancePct: dblVal("compliancePct", "compliance_pct")
+                compliancePct: dblVal("compliancePct", "compliance_pct"),
+                macsLeftOut: (dict["fleetScope"] as? [String: Any])?["macsLeftOut"] as? Int
             ))
         }
 

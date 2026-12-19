@@ -91,6 +91,26 @@ final class FleetScopeCaptionTests: XCTestCase {
         XCTAssertEqual(Set(figures).count, figures.count, "each figure once: \(figures)")
     }
 
+    /// The fixture's score has no baseline, so the benchmark line is tested over the helper.
+    func testThePostureNoteNamesTheBenchmarkOnlyWhenTheScoreHasABenchmarkFactor() {
+        let with = SecurityPostureService.wholeFleetFigures(
+            [], factors: [SecurityScoreFactor(.mscp, weight: 10)], hasVersions: false)
+        XCTAssertEqual(with, ["Compliance benchmark"])
+        let without = SecurityPostureService.wholeFleetFigures(
+            [], factors: [SecurityScoreFactor(.fileVault, weight: 15)], hasVersions: false)
+        XCTAssertEqual(without, [])
+    }
+
+    func testTheHtmlNoteNamesTheVersionDistributionItsChartDraws() throws {
+        try fixture.install()
+        let (report, inputs) = try fixture.inputs()
+        XCTAssertTrue(
+            inputs.security.contains { $0["section"] as? String == "os_version" },
+            "set up: the security report holds the version rows the OS chart draws")
+        let figures = try XCTUnwrap(report.scopeNote(inputs)).wholeFleetFigures
+        XCTAssertTrue(figures.contains("macOS Version Distribution"), "\(figures)")
+    }
+
     func testThePostureNoteStaysOffWithTheSwitchOff() throws {
         try fixture.install()
         XCTAssertNil(SecurityPostureService.load(profile: profile, scope: .whole).scopeNote)

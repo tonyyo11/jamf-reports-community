@@ -165,6 +165,17 @@ final class FleetScopeKeptZeroTests: XCTestCase {
         XCTAssertEqual(SecurityFleetCounts.empty.onCount(.fileVault, reported: 25), 25)
     }
 
+    /// With no kept Mac the screen's empty state must not ask for a collect the workspace has.
+    func testThePostureEmptyStateSaysEveryMacIsLeftOutNotThatThereIsNoSnapshot() throws {
+        try fixture.install(allMacsOut: true)
+        let posture = SecurityPostureService.load(profile: profile, scope: FleetScopeWorkspace.on)
+        XCTAssertEqual(posture.totalDevices, 0, "set up: no Mac is kept")
+        let line = try XCTUnwrap(SecurityPostureService.allMacsLeftOutLine(posture.scopeNote))
+        XCTAssertTrue(line.contains("unmanaged and left out"), line)
+        let whole = SecurityPostureService.load(profile: profile, scope: .whole)
+        XCTAssertNil(SecurityPostureService.allMacsLeftOutLine(whole.scopeNote))
+    }
+
     func testTheWholeFleetCountsStillReadWhenTheSwitchIsOff() throws {
         try fixture.install(allMacsOut: true)
         let posture = SecurityPostureService.load(profile: profile, scope: .whole)
@@ -199,6 +210,27 @@ final class FleetScopeKeptZeroTests: XCTestCase {
         XCTAssertNil(snapshot.dataCollectedDate)
     }
 
+    func testNoCollectionDateAndNoRecordsDrawsNoZeroNoteWithTheSwitchOn() {
+        let snapshot = StaleDeviceService.snapshot(
+            from: [], dataCollectedDate: nil, scope: FleetScopeWorkspace.on)
+        XCTAssertNil(snapshot.scopeNote, "nothing was read: there is no \"0 left out\" to say")
+    }
+
+    // MARK: the HTML tiles that print the Mac count
+
+    func testTheComputersTileAndTheDailyValuesCountAMeasuredZero() throws {
+        try fixture.install(allMacsOut: true)
+        _ = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        let (report, scoped) = try fixture.inputs()
+        XCTAssertEqual(scoped.scopeRun?.keptMacs, 0, "set up: every Mac is left out")
+        let tiles = report.buildSecurityControls(scoped).html
+        XCTAssertTrue(
+            tiles.contains("<div class=\"tile-value\">0</div>\n  <div class=\"tile-label\">Computers"),
+            tiles)
+        let timeline = report.buildTimelineSection().html
+        XCTAssertTrue(timeline.contains("<td>0</td>"), timeline)
+    }
+
     // MARK: A3: whether the environment has Macs
 
     private func summary(macs: Int, mobile: Int?, scope: RecordedFleetScope?) -> DailySummary {
@@ -217,6 +249,19 @@ final class FleetScopeKeptZeroTests: XCTestCase {
             EnvironmentComposition(summary: today, previous: today), .mixed,
             "Macs left out are Macs: the Overview must not say there are none")
         XCTAssertTrue(EnvironmentComposition(summary: today, previous: today).allowsMacs)
+    }
+
+    func testAFleetWhoseMobileDevicesAreAllLeftOutStillHasMobileDevices() {
+        let out = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, mobileKey: RecordedFleetScope.unmanagedOut,
+            macsLeftOut: 0, mobileLeftOut: 8)
+        XCTAssertEqual(EnvironmentComposition(summary: summary(macs: 30, mobile: 0, scope: out)),
+                       .mixed, "mobile devices left out are mobile devices")
+        let none = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, mobileKey: RecordedFleetScope.unmanagedOut,
+            macsLeftOut: 0, mobileLeftOut: 0)
+        XCTAssertEqual(EnvironmentComposition(summary: summary(macs: 30, mobile: 0, scope: none)),
+                       .macsOnly)
     }
 
     func testAFleetWithNoMacsAtAllIsStillMobileOnly() {

@@ -153,8 +153,9 @@ struct StaleDeviceService: Sendable {
         let records = split.kept
         guard !records.isEmpty else {
             // Preserve dataCollectedDate so cacheSource reflects collection time even when no
-            // devices have been inventoried yet. The left-out Macs, the note and the binary-missing
-            // count are measured with or without a date (Decision 6).
+            // devices have been inventoried yet. With no date and no Mac left out nothing was
+            // read; a left-out count is a measured zero kept (Decision 6), date or not.
+            if dataCollectedDate == nil, split.leftOut == 0 { return .empty }
             let base = Snapshot.empty
             return Snapshot(
                 totalDevices: base.totalDevices,

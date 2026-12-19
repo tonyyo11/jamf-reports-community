@@ -100,7 +100,9 @@ extension HtmlReport {
         var note = FleetScopeNote(
             run: run, hasMobile: hasMobile,
             wholeFleet: FleetScopeNote.proWholeFleetFigures()
-                + (inputs.totalIsWholeFleet ? [L("Total Computers")] : []))
+                + (inputs.totalIsWholeFleet ? [L("Total Computers")] : [])
+                + (inputs.security.contains { $0["section"] as? String == "os_version" }
+                    ? [L("macOS Version Distribution")] : []))
         note?.mobileLeftOut = inputs.mobileLeftOut
         note?.mobileUnknown = hasMobile ? inputs.mobileUnknown : nil
         note?.mobileUncounted = hasMobile && inputs.mobileLeftOut == nil

@@ -194,8 +194,9 @@ struct SecurityPostureView: View {
 
     @ViewBuilder
     private var emptyState: some View {
-        if let line = SecurityPostureService.mobileOnlyLine(
-            composition: workspace.environmentComposition) {
+        let line = SecurityPostureService.allMacsLeftOutLine(snapshot.scopeNote)
+            ?? SecurityPostureService.mobileOnlyLine(composition: workspace.environmentComposition)
+        if let line {
             Card(padding: 24) {
                 Text(line)
                     .font(.body)
