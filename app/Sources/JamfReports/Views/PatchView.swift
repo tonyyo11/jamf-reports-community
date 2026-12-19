@@ -13,6 +13,8 @@ struct PatchView: View {
     @State private var snapshot: PatchStatusService.Snapshot = .empty
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     @State private var reloads = 0
     /// title_id → release_date from the patch-release-dates snapshot.
     /// Empty when the snapshot hasn't been collected yet — table column shows "—".
@@ -40,7 +42,7 @@ struct PatchView: View {
                 // The demo dataset is frozen on purpose; an age warning on it is noise.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
-            WholeFleetFootnote(figures: [L("Patch Compliance")])
+            ScopeFootnote(note: wholeFleetNote)
             // Shared StaleDataBanner surfaces snapshot freshness above the main content.
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("patch compliance"))
@@ -78,6 +80,12 @@ struct PatchView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: "\(dataSource)|\(reloads)") {
+            let source = dataSource
+            guard let scope = await ScreenLoad.scope(
+                of: workspace, stillCurrent: { source == dataSource }) else { return }
+            wholeFleetNote = FleetScopeNote.wholeFleetScreen([L("Patch Compliance")], scope: scope)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -887,4 +895,10 @@ struct PatchTitlesTableExport: View {
 
 #if DEBUG
 #Preview("Patch") { pagePreview(PatchView()) }
+
+#Preview("Patch: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(PatchView(), workspace: workspace)
+}
 #endif

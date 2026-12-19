@@ -12,6 +12,8 @@ struct ExtensionAttributesView: View {
     @State private var snapshot: ExtensionAttributeService.Snapshot = .empty
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     @State private var reloads = 0
     @State private var selectedEA: String?
     @State private var sortOrder: SortOrder = .devices
@@ -59,7 +61,7 @@ struct ExtensionAttributesView: View {
                       ? DemoData.liveOnlyHelp
                       : L("Pick collected Extension Attributes to track in config.yaml."))
             }
-            WholeFleetFootnote(figures: [L("Extension Attributes")])
+            ScopeFootnote(note: wholeFleetNote)
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("extension attributes"))
             } else {
@@ -90,6 +92,12 @@ struct ExtensionAttributesView: View {
             CSVEAWalkthroughSheet(profile: workspace.profile)
         }
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: "\(dataSource)|\(reloads)") {
+            let source = dataSource
+            guard let scope = await ScreenLoad.scope(
+                of: workspace, stillCurrent: { source == dataSource }) else { return }
+            wholeFleetNote = FleetScopeNote.wholeFleetScreen([L("Extension Attributes")], scope: scope)
+        }
         .onChange(of: dataSource) { _, _ in
             // The picked attribute belongs to the old source; the load picks the new default.
             selectedEA = nil

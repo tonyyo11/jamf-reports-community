@@ -11,6 +11,8 @@ struct ComplianceBenchmarksView: View {
     @State private var snapshot: ComplianceBenchmarksService.Snapshot = .empty
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     @State private var reloads = 0
     /// A Platform API profile, as profile discovery read it from jamf-cli.
     private var platformAvailable: Bool {
@@ -43,7 +45,7 @@ struct ComplianceBenchmarksView: View {
     var body: some View {
         PageScaffold {
             ComplianceBenchmarksView.header()
-            WholeFleetFootnote(figures: [L("Compliance Benchmarks")])
+            ScopeFootnote(note: wholeFleetNote)
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("compliance benchmarks"))
             } else {
@@ -55,6 +57,12 @@ struct ComplianceBenchmarksView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: "\(dataSource)|\(reloads)") {
+            let source = dataSource
+            guard let scope = await ScreenLoad.scope(
+                of: workspace, stillCurrent: { source == dataSource }) else { return }
+            wholeFleetNote = FleetScopeNote.wholeFleetScreen([L("Compliance Benchmarks")], scope: scope)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
