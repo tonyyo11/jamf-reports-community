@@ -363,14 +363,46 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
                        "a Mac with no flag is unknown, so kept; Mac 2's own flag leaves it out")
     }
 
-    func testAComplianceFileThatWillNotReadIsTheSameAsNoFile() throws {
+    /// A file that is there but will not read keys the day by the `computers` rows alone, as a
+    /// day with no file does, and says so in the log, naming the file and what was being read.
+    func testAComplianceFileThatWillNotReadKeysTheDayAloneAndIsLogged() throws {
         let folder = dataDir.appendingPathComponent("device-compliance", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data("not json".utf8).write(to: folder.appendingPathComponent(
-            "device-compliance_\(GoldenFleetClock.stamp(at(0))).json"))
+        let name = "device-compliance_\(GoldenFleetClock.stamp(at(0))).json"
+        try Data("not json".utf8).write(to: folder.appendingPathComponent(name))
+        let before = loggedCount(name)
         let snapshot = try decodeAt(0, [mac("Mac-1", id: "1", serial: "S1")])
         XCTAssertEqual(snapshot.keys?.unreadable, [.compliance])
         XCTAssertEqual(SnapshotFleetDrift.kept(snapshot, on).count, 1)
+        XCTAssertGreaterThan(loggedCount(name), before, "the unreadable file is named in the log")
+    }
+
+    func testADayWithNoComplianceFileLogsNothingAboutOne() throws {
+        let name = "device-compliance_\(GoldenFleetClock.stamp(at(0))).json"
+        let before = loggedCount(name)  // the buffer is shared with the tests above
+        _ = try decodeAt(0, [mac("Mac-1", id: "1", serial: "S1")])
+        XCTAssertEqual(loggedCount(name), before)
+    }
+
+    /// The Protect match reads the same two files; a compliance file it cannot read leaves the
+    /// Macs placed by the `computers` rows alone, and the log names the file.
+    func testAComplianceFileTheProtectMatchCannotReadIsLogged() throws {
+        try install("computers", [mac("Mac-1", id: "1", serial: "S1")])
+        let folder = dataDir.appendingPathComponent("device-compliance", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "device-compliance_20261217T061500.json"
+        try Data("not json".utf8).write(to: folder.appendingPathComponent(name))
+        let before = loggedCount(name)
+        let split = try XCTUnwrap(DeviceInventoryService.cachedComputerRecordsSplit(
+            profile: profile, scope: on))
+        XCTAssertEqual(split.kept.count, 1)
+        XCTAssertGreaterThan(loggedCount(name), before, "the unreadable file is named in the log")
+    }
+
+    private func loggedCount(_ file: String) -> Int {
+        LogBuffer.shared.snapshot(minLevel: .debug, limit: 2000).filter {
+            $0.message.contains(file) && $0.message.contains("could not read")
+        }.count
     }
 
     func testTheNewestComplianceFileOfTheDayDecidesTheKeys() throws {
