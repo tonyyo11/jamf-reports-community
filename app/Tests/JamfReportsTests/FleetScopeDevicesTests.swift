@@ -182,6 +182,24 @@ final class FleetScopeDevicesTests: XCTestCase {
             [["Unmanaged Macs could not be counted this run."]])
     }
 
+    /// Fleet's live cards count the store's devices under the live scope, so they say what that
+    /// scope left out, whatever the saved summary's note says about its own run.
+    func testTheFleetCardsSayWhatTheLiveScopeLeftOut() async {
+        let store = await loaded(exclude: false)
+        let on = FleetScope(excludesUnmanaged: true)
+        let counts = FleetCounts(devices: store.devices, isSchool: false, scope: on)
+        XCTAssertEqual(counts.scopeNote?.macsLeftOut, 4)
+        XCTAssertEqual(counts.scopeNote?.mobileLeftOut, 2)
+        XCTAssertNil(FleetCounts(devices: store.devices, isSchool: false, scope: .whole).scopeNote)
+        XCTAssertNil(
+            FleetCounts(devices: store.devices, isSchool: true, scope: on).scopeNote,
+            "the School tiles stay whole fleet and carry their own caption")
+        let macsOnly = FleetCounts(
+            devices: store.devices.filter { $0.platform == .macOS }, isSchool: false, scope: on)
+        XCTAssertEqual(macsOnly.scopeNote?.macsLeftOut, 4)
+        XCTAssertNil(macsOnly.scopeNote?.mobileLeftOut, "no mobile device, nothing to say about them")
+    }
+
     /// A link that arrived carrying the kept-device predicate (a scoped count opened it) must
     /// not keep excluding once the admin asks for unmanaged devices too.
     func testIncludingUnmanagedStripsAKeptPredicateALinkBrought() {

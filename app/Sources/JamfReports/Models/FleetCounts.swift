@@ -52,6 +52,10 @@ struct FleetCounts: Sendable, Equatable {
     /// would empty (a kept device is managed or unknown), so they stay whole fleet and the
     /// screen says so.
     var schoolWholeFleet = false
+    /// What the live scope left out of these cards' counts, counted over the store's devices: the
+    /// header's note describes the summary's figures, which another run may have counted
+    /// differently. nil with the switch off, and for School, whose tiles stay whole fleet.
+    var scopeNote: FleetScopeNote?
     /// "<source> could not be read: <why>" for each source whose snapshot the store could not
     /// read, as the Devices list says it: its rows are missing from every card.
     var unreadable: [String] = []
@@ -87,6 +91,7 @@ struct FleetCounts: Sendable, Equatable {
             school = Self.school(all)
             schoolWholeFleet = scope.excludesUnmanaged
         } else {
+            scopeNote = Self.leftOutNote(all, scope: scope)
             fileVault = Self.card(.fileVault, platforms: [.macOS], devices) {
                 Self.onOffRows(.fileVault, platforms: [.macOS], devices, scope: scope)
             }
@@ -101,6 +106,18 @@ struct FleetCounts: Sendable, Equatable {
             enrollment = mobile.isEmpty
                 ? nil : .rows(Self.enrollmentRows(devices, scope: scope), total: mobile.count)
         }
+    }
+
+    /// The devices `scope` leaves out of the cards, by population; a population the store has
+    /// no device of says nothing. An unreadable config.yaml is the header's note.
+    static func leftOutNote(_ all: [FleetDevice], scope: FleetScope) -> FleetScopeNote? {
+        guard scope.excludesUnmanaged else { return nil }
+        let macs = all.filter { $0.platform == .macOS }
+        let mobile = all.filter { DevicePlatform.mobile.contains($0.platform) }
+        return FleetScopeNote(
+            macsLeftOut: macs.isEmpty ? nil : macs.filter { !scope.keeps($0) }.count,
+            mobileLeftOut: mobile.isEmpty ? nil : mobile.filter { !scope.keeps($0) }.count,
+            macsAbsent: macs.isEmpty)
     }
 
     /// `counts` only while it was worked out for the store's current, loaded devices: a
