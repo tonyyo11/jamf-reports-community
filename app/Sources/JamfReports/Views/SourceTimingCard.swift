@@ -82,7 +82,9 @@ enum SourceTimingText {
     }
 
     static func duration(seconds: Double?) -> String {
-        guard let seconds, seconds >= 0 else { return dash }
+        // The bound keeps `Int(...)` from trapping on a value no run could have measured.
+        guard let seconds, seconds.isFinite, (0...SourceTiming.maxSeconds).contains(seconds)
+        else { return dash }
         return duration(milliseconds: Int((seconds * 1_000).rounded()))
     }
 
@@ -174,13 +176,19 @@ final class SourceTimingCardModel {
     private var task: Task<Void, Never>?
     private let executor: any CLIExecutor
     private let dependencies: SourceTimingService.Dependencies
+    /// Who holds the lock now, read off the main actor; a test supplies its own.
+    private let holdReader: @Sendable () async -> String?
 
     init(
         executor: any CLIExecutor = DefaultCLIExecutor(bridge: CLIBridge()),
-        dependencies: SourceTimingService.Dependencies = .live
+        dependencies: SourceTimingService.Dependencies = .live,
+        holdReader: @escaping @Sendable () async -> String? = {
+            await CLIBridge.collectRefusalOffMain()?.errorDescription
+        }
     ) {
         self.executor = executor
         self.dependencies = dependencies
+        self.holdReader = holdReader
     }
 
 #if DEBUG
@@ -220,7 +228,19 @@ final class SourceTimingCardModel {
     }
 
     func refreshHold() async {
-        holdRefusal = await CLIBridge.collectRefusalOffMain()?.errorDescription
+        holdRefusal = await holdReader()
+    }
+
+    /// Asks again every `interval` while a hold shows, until it clears. A tick in another
+    /// process holds the lock without changing anything the card watches, so the note and the
+    /// disabled button would otherwise stay until the screen is reopened. Ends when the task is
+    /// cancelled (the card going away).
+    func watchHold(every interval: Duration = .seconds(5)) async {
+        await refreshHold()
+        while holdRefusal != nil, !running {
+            do { try await Task.sleep(for: interval) } catch { return }
+            await refreshHold()
+        }
     }
 
     func start(profile: String, kinds: [String]) {
@@ -343,7 +363,7 @@ struct SourceTimingCard: View {
                 if !workspace.demoMode { await model.loadSaved(profile: workspace.profile) }
             }
             .task(id: "\(workspace.isAnyCollectInFlight)|\(model.running)") {
-                if !workspace.demoMode { await model.refreshHold() }
+                if !workspace.demoMode { await model.watchHold() }
             }
             .onDisappear { model.stop() }
         }

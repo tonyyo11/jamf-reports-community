@@ -21,7 +21,12 @@ extension SourceTimingParser {
 
     /// The templated path and the integer page values of `http(s)://host/path?query`; nil for
     /// anything else. The host, the scheme, the fragment and every other query value are dropped.
-    static func target(of url: Substring) -> (path: String, page: Int?, pageSize: Int?)? {
+    /// The longest of `basePaths` that leads the path is taken off before templating, at a whole
+    /// segment, so a context named like a selector word (`/group`) does not mask the root after
+    /// it.
+    static func target(
+        of url: Substring, basePaths: [[String]] = []
+    ) -> (path: String, page: Int?, pageSize: Int?)? {
         guard let scheme = url.range(of: "://"),
               ["http", "https"].contains(url[..<scheme.lowerBound]) else { return nil }
         let withoutFragment = url[scheme.upperBound...].split(
@@ -31,8 +36,12 @@ extension SourceTimingParser {
         let hostAndPath = halves[0]
         let host = hostAndPath.prefix { $0 != "/" }
         guard !host.isEmpty else { return nil }
-        let segments = hostAndPath.dropFirst(host.count).split(
+        var segments = hostAndPath.dropFirst(host.count).split(
             separator: "/", omittingEmptySubsequences: true)
+        let base = basePaths
+            .filter { !$0.isEmpty && segments.starts(with: $0.map { Substring($0) }) }
+            .max { $0.count < $1.count }
+        segments.removeFirst(base?.count ?? 0)
         var page: Int?
         var pageSize: Int?
         for pair in (halves.count > 1 ? halves[1] : "").split(separator: "&") {
@@ -96,13 +105,22 @@ extension SourceTimingParser {
         private var dropped = 0
         private var waited: Double?
         private var bytes: Int?
+        /// Chunked responses whose `[resp body …]` line has not come. Every one gets a body line
+        /// (the captures), so a header answered while another body is owed cannot say which body
+        /// is its own.
+        private var bodiesOwed = 0
+        /// The configured server URL's own path segments, taken off every request path.
+        private let basePaths: [[String]]
+
+        init(basePaths: [[String]] = []) { self.basePaths = basePaths }
 
         mutating func consume(_ raw: String) {
             let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)[...]
             guard !line.isEmpty, !line.hasPrefix(CLIBridge.timedOutLinePrefix) else { return }
             let understood: Bool
             if line.hasPrefix("--> ") {
-                understood = parseRequest(line.dropFirst(4)).map { request($0) } != nil
+                understood = parseRequest(line.dropFirst(4), basePaths: basePaths)
+                    .map { request($0) } != nil
             } else if line.hasPrefix("<-- ") {
                 understood = parseResponse(line.dropFirst(4)).map { response($0) } != nil
             } else if line.hasPrefix("[resp body ") {
@@ -172,8 +190,9 @@ extension SourceTimingParser {
                 calls[index].size = size.text
                 calls[index].approxBytes = size.bytes
                 add(bytes: size.bytes)
-            } else if alone {
-                bodyTarget = index
+            } else {
+                if alone, bodiesOwed == 0 { bodyTarget = index }
+                bodiesOwed += 1
             }
         }
 
@@ -185,6 +204,7 @@ extension SourceTimingParser {
 
         private mutating func body(_ body: Body) {
             add(bytes: body.bytes)
+            bodiesOwed = max(0, bodiesOwed - 1)
             guard let index = bodyTarget else { return }
             bodyTarget = nil
             calls[index].size = body.size

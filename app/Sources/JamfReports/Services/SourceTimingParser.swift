@@ -20,9 +20,11 @@ enum SourceTimingParser {
         var callsWithoutResponse: Int?
     }
 
-    /// Pure: the lines in arrival order, as the bridge delivered them.
-    static func parse(lines: [String]) -> Result {
-        var state = State()
+    /// Pure: the lines in arrival order, as the bridge delivered them. `basePaths` are the
+    /// segments of the configured server URL's own path (a self-hosted `/acmecorp`), which
+    /// jamf-cli puts in front of every request path and which name the server.
+    static func parse(lines: [String], basePaths: [[String]] = []) -> Result {
+        var state = State(basePaths: basePaths)
         for line in lines { state.consume(line) }
         return state.finish()
     }
@@ -70,13 +72,14 @@ enum SourceTimingParser {
 
     /// `METHOD URL` plus any of the notes jamf-cli appends: `(req SIZE)`, `(retry N, waited D)`,
     /// `(N bytes|chunked[, attempt N/M])`. A note of another shape drops the line.
-    static func parseRequest(_ text: Substring) -> Request? {
+    static func parseRequest(_ text: Substring, basePaths: [[String]] = []) -> Request? {
         guard let space = text.firstIndex(of: " ") else { return nil }
         let method = text[..<space]
         guard methods.contains(method) else { return nil }
         let afterMethod = text[text.index(after: space)...]
         let urlEnd = afterMethod.firstIndex(of: " ") ?? afterMethod.endIndex
-        guard let target = target(of: afterMethod[..<urlEnd]) else { return nil }
+        guard let target = target(of: afterMethod[..<urlEnd], basePaths: basePaths)
+        else { return nil }
         guard let notes = parseRequestNotes(afterMethod[urlEnd...]) else { return nil }
         return Request(method: String(method), path: target.path, page: target.page,
                        pageSize: target.pageSize, retry: notes.retry)

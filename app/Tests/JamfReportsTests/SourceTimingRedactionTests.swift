@@ -23,7 +23,10 @@ final class SourceTimingRedactionTests: XCTestCase {
             dependencies: dependencies?(folder) ?? timingDependencies(
                 directory: folder, scopeIDs: { _ in [Self.tenant] },
                 serverHosts: { _ in ["tenant-host.example.com"] }))
-        guard case .file(let url) = result.saved else { throw XCTSkip("not saved: \(result.saved)") }
+        guard case .file(let url) = result.saved else {
+            XCTFail("the run did not save its result: \(result.saved)")
+            throw CocoaError(.fileWriteUnknown)
+        }
         let text = try String(contentsOf: url, encoding: .utf8)
         return (text, result.record.commands[0].calls.map(\.path))
     }

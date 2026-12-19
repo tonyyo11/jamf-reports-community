@@ -78,7 +78,10 @@ func timingDependencies(
     protect: String? = nil, securityCloud: String? = nil, directory: URL,
     scopeIDs: @escaping @Sendable (String) -> [String] = { _ in [] },
     serverHosts: @escaping @Sendable (String) -> [String] = { _ in [] },
-    basePaths: @escaping @Sendable (String) -> [[String]] = { _ in [] }
+    basePaths: @escaping @Sendable (String) -> [[String]] = { _ in [] },
+    loginAllowed: @escaping @Sendable (String, CollectSourcesPlan.Product, String) -> Bool = {
+        _, _, _ in true
+    }
 ) -> SourceTimingService.Dependencies {
     let current = SourceTimingService.Current(
         plan: plan, protectLogin: protect, securityCloudLogin: securityCloud, staleDays: 30)
@@ -87,7 +90,7 @@ func timingDependencies(
         current: { _, _ in (refusal, current) },
         directory: { _ in directory },
         scopeIDs: scopeIDs, serverHosts: serverHosts, basePaths: basePaths,
-        localWorkspaces: { [] })
+        localWorkspaces: { [] }, loginAllowed: loginAllowed)
 }
 
 extension XCTestCase {

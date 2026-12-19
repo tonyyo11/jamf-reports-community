@@ -59,10 +59,10 @@ final class SourceTimingServiceTests: XCTestCase {
         let collect = Task { @MainActor in
             try await CLIBridge.holdingTickLock {
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
             }
         }
-        while !started.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        try await started.wait()
         let executor = StubTimingExecutor()
         do {
             _ = try await run(
@@ -255,14 +255,14 @@ final class SourceTimingServiceTests: XCTestCase {
             captures: ["computers": timingCapture(timingCall("/api/v4/computers-inventory"))],
             beforeAnswer: { _ in
                 entered.set()
-                while !release.isSet { try? await Task.sleep(for: .milliseconds(10)) }
+                try? await release.wait()
             })
         let dependencies = timingDependencies(directory: try timingTempFolder())
         let task = Task { @MainActor in
             try await self.run(
                 kinds: ["computers", "scripts"], executor: executor, dependencies: dependencies)
         }
-        while !entered.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        try await entered.wait()
         task.cancel()
         release.set()
         let result = try await task.value
@@ -521,6 +521,18 @@ final class SourceTimingFlag: @unchecked Sendable {
     private var raised = false
     var isSet: Bool { lock.withLock { raised } }
     func set() { lock.withLock { raised = true } }
+
+    struct TimedOut: Error {}
+
+    /// Waits for the flag, and throws at `limit` instead of polling for ever: a child that ended
+    /// before it raised the flag fails the test rather than hanging it.
+    func wait(limit: Duration = .seconds(60)) async throws {
+        let end = ContinuousClock.now + limit
+        while !isSet {
+            guard ContinuousClock.now < end else { throw TimedOut() }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
 }
 
 final class SourceTimingLog: @unchecked Sendable {

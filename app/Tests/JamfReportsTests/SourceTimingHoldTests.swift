@@ -16,15 +16,15 @@ final class SourceTimingHoldTests: XCTestCase {
 
     func testATimingHoldRefusesACollectAndASecondTiming() async throws {
         _ = useTemporaryTickLock()
-        let started = HoldFlag(), finish = HoldFlag()
+        let started = SourceTimingFlag(), finish = SourceTimingFlag()
         defer { finish.set() }
         let timing = Task { @MainActor in
             try await CLIBridge.holdingTickLock(purpose: .timing) {
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
             }
         }
-        while !started.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        try await started.wait()
         XCTAssertEqual(CLIBridge.collectRefusal(), .timingInProgress)
         for purpose in [CLIBridge.HoldPurpose.collect, .timing] {
             do {
@@ -41,15 +41,15 @@ final class SourceTimingHoldTests: XCTestCase {
 
     func testACollectHoldRefusesATimingRun() async throws {
         _ = useTemporaryTickLock()
-        let started = HoldFlag(), finish = HoldFlag()
+        let started = SourceTimingFlag(), finish = SourceTimingFlag()
         defer { finish.set() }
         let collect = Task { @MainActor in
             try await CLIBridge.holdingTickLock {
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
             }
         }
-        while !started.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        try await started.wait()
         do {
             try await CLIBridge.holdingTickLock(purpose: .timing) { }
             XCTFail("timing must be refused while a collect runs")
@@ -59,11 +59,4 @@ final class SourceTimingHoldTests: XCTestCase {
         finish.set()
         try await collect.value
     }
-}
-
-private final class HoldFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }
