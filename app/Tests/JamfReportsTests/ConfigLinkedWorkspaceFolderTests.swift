@@ -64,16 +64,19 @@ final class ConfigLinkedWorkspaceFolderTests: XCTestCase {
             plain.appendingPathComponent("config.yaml"), isSharedStorage: { _ in true }))
     }
 
-    func testTheBundleLeavesOutAConfigReachedThroughALinkOnSharedStorage() throws {
+    func testNoBundleIsBuiltThroughALinkedWorkspaceFolderOnSharedStorage() throws {
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
         let (_, real) = try linkedWorkspace("bundle-test")
         let options = DiagnosticBundleOptions()
 
-        let shared = try DiagnosticBundleService.makeSources(
+        XCTAssertThrowsError(try DiagnosticBundleService.makeSources(
             profile: "bundle-test", options: options, isSharedStorage: { _ in true })
-        XCTAssertFalse(FileManager.default.fileExists(atPath: shared.configURL.path))
-        XCTAssertTrue(shared.refused.contains { $0.path == "config.yaml" && $0.skipped == true })
+        ) {
+            guard case DiagnosticBundleError.linkedWorkspaceFolder = $0 else {
+                return XCTFail("expected linkedWorkspaceFolder, got \($0)")
+            }
+        }
 
         let local = try DiagnosticBundleService.makeSources(
             profile: "bundle-test", options: options, isSharedStorage: { _ in false })

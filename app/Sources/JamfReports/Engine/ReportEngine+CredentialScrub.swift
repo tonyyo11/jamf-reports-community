@@ -50,10 +50,20 @@ extension ReportEngine {
         workspace: URL, dataDir: URL, now: Date = Date(),
         agentsDir: URL = credentialScrubAgentsDir,
         stillHolds: @escaping @Sendable () -> Bool = { TickLock.bodyHoldsLock },
+        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
-        // A workspace folder that is a link (a synced or moved root) is used where it leads;
-        // below it no link is followed.
+        // A workspace folder that is a link (a moved root) is used where it leads, except on
+        // shared storage, where a peer can plant the link: that pass is skipped. Below the
+        // folder no link is followed.
+        do {
+            try ConfigService.rejectLinkedWorkspaceFolder(
+                workspace.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)
+        } catch {
+            onLine(.init(timestamp: Date(), level: .warn, text: "[warn] credential scrub: "
+                + "the workspace folder is a link on shared storage, so it was not read through"))
+            return
+        }
         let workspace = workspace.resolvingSymlinksInPath().standardizedFileURL
         guard let stateDir = WorkspacePaths.confinedFolderOrWarn(
             ["state"], under: dataDir, onLine: onLine) else { return }

@@ -19,11 +19,16 @@ struct DiagnosticBundleOptions: Sendable {
 enum DiagnosticBundleError: Error, LocalizedError {
     case invalidProfile(String)
     case archiveFailed(String)
+    /// The workspace folder is a link under shared storage: every folder the bundle reads would
+    /// be read where the link leads.
+    case linkedWorkspaceFolder(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidProfile(let p): ProfileName.invalidMessage(p)
         case .archiveFailed(let msg): "Could not create diagnostic archive: \(msg)"
+        case .linkedWorkspaceFolder(let p):
+            "The workspace folder for \(ConfigSchema.displayText(p)) is a link on shared storage, so no diagnostic bundle was made from it."
         }
     }
 }
@@ -623,20 +628,16 @@ enum DiagnosticBundleService {
         guard let named = ProfileService.workspaceURL(for: profile) else {
             throw DiagnosticBundleError.invalidProfile(profile)
         }
+        // Every folder below is read where a workspace link leads; on shared storage a peer can
+        // plant that link, so no part of the bundle is built through one.
+        do {
+            try ConfigService.rejectLinkedWorkspaceFolder(
+                named.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)
+        } catch {
+            throw DiagnosticBundleError.linkedWorkspaceFolder(profile)
+        }
         let workspace = named.resolvingSymlinksInPath().standardizedFileURL
         var refused: [ManifestEntry] = []
-        // The workspace link is followed for the folders below, but on shared storage it would
-        // stage another folder's config.yaml; the config is the one file read at that level.
-        let configURL: URL
-        if (try? ConfigService.rejectLinkedWorkspaceFolder(
-            named.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)) == nil {
-            refused.append(.skipped(
-                path: "config.yaml", reason: "workspace folder is a link on shared storage"))
-            // A nominal path that `collectConfig` finds nothing at.
-            configURL = URL(fileURLWithPath: "/dev/null/config.yaml")
-        } else {
-            configURL = workspace.appendingPathComponent("config.yaml")
-        }
         func folder(_ name: String, _ resolve: () throws -> URL) -> URL? {
             do { return try resolve() } catch {
                 let reason = WorkspacePaths.refusal(of: error)
@@ -658,7 +659,7 @@ enum DiagnosticBundleService {
             workspaceRoot: workspace,
             logsDir: logsDir ?? workspace.appendingPathComponent("automation/logs"),
             summariesDir: summariesDir ?? workspace.appendingPathComponent("summaries"),
-            configURL: configURL,
+            configURL: workspace.appendingPathComponent("config.yaml"),
             dataDir: try WorkspacePaths.dataDir(for: profile),
             cliProfile: profile,
             scopeIDs: options.redact ? scopeIDs(profile: profile) : [],

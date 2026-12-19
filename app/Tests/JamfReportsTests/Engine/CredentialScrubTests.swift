@@ -457,6 +457,26 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertNotEqual(try text(log), Self.dirtyLog)
     }
 
+    /// Under shared storage a peer can plant that link, so nothing is rewritten through it.
+    func testAWorkspaceLinkOnSharedStorageIsNotScrubbedThrough() throws {
+        let bak = try write(Self.configText, backup())
+        let log = try write(Self.dirtyLog, logs.appendingPathComponent("a.20250101-120000.log"))
+        let linked = outside.appendingPathComponent("linked-ws")
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: workspace)
+        let lines = Lines()
+
+        ReportEngine.scrubCredentials(
+            workspace: linked, dataDir: linked.appendingPathComponent("jamf-cli-data"),
+            now: Self.day1, agentsDir: agents, stillHolds: { true },
+            isSharedStorage: { _ in true }, onLine: lines.add)
+
+        XCTAssertEqual(try text(bak), Self.configText)
+        XCTAssertEqual(try text(log), Self.dirtyLog)
+        XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
+        XCTAssertTrue(lines.all.first?.contains("link on shared storage") == true, "\(lines.all)")
+        XCTAssertFalse(lines.all.joined().contains(outside.path), "\(lines.all)")
+    }
+
     func testALinkedAutomationFolderIsRefusedAndSaidSo() throws {
         let automation = workspace.appendingPathComponent("automation")
         try FileManager.default.removeItem(at: automation)
