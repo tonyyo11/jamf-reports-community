@@ -159,7 +159,7 @@ final class FleetScopeScreensTests: XCTestCase {
 
     // MARK: - Mobile findings
 
-    func testMobileFindingsRunOverTheKeptDevicesAndDropNotManaged() throws {
+    func testMobileFindingsRunOverTheKeptDevicesAndCountNotManagedOverTheLeftOutOnes() throws {
         let unscoped = mobileDevicesFindings(profile: profile, staleDays: 30, now: Self.day).findings
         let offAudit = mobileDevicesFindings(
             profile: profile, staleDays: 30, now: Self.day, scope: .whole)
@@ -173,10 +173,15 @@ final class FleetScopeScreensTests: XCTestCase {
         let onAudit = mobileDevicesFindings(
             profile: profile, staleDays: 30, now: Self.day, scope: Self.on)
         let on = onAudit.findings
-        XCTAssertNil(on.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
+        // The Audit lists what is wrong with the fleet, the left-out devices included: the kept
+        // devices hold no unmanaged one, so this finding counts the ones the scope left out.
+        let leftOut = try XCTUnwrap(on.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
+        XCTAssertEqual(leftOut.affected, 2)
+        XCTAssertNil(leftOut.change, "the earlier day counted kept devices, so it holds no figure to compare")
         XCTAssertEqual(
             onAudit.scopeNote?.sentences,
-            ["2 unmanaged mobile devices are left out of these figures."])
+            ["2 unmanaged mobile devices are left out of these figures.",
+             "These figures count every device, unmanaged ones included: Not managed."])
         var unreadable = FleetScope.whole
         unreadable.unreadable = true
         XCTAssertEqual(

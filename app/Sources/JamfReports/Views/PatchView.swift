@@ -13,6 +13,8 @@ struct PatchView: View {
     @State private var snapshot: PatchStatusService.Snapshot = .empty
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     @State private var reloads = 0
     /// title_id → release_date from the patch-release-dates snapshot.
     /// Empty when the snapshot hasn't been collected yet — table column shows "—".
@@ -40,6 +42,7 @@ struct PatchView: View {
                 // The demo dataset is frozen on purpose; an age warning on it is noise.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: wholeFleetNote)
             // Shared StaleDataBanner surfaces snapshot freshness above the main content.
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("patch compliance"))
@@ -77,6 +80,7 @@ struct PatchView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .wholeFleetCaption([L("Patch Compliance")], note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -224,10 +228,11 @@ struct PatchView: View {
         }
     }
 
-    /// The Macs with a failed patch, carrying the count the tile shows.
+    /// The Macs with a failed patch, carrying the count the tile shows. The tile counts every
+    /// Mac whatever the switch says, so the list opens with unmanaged ones included.
     nonisolated static func failuresQuery(_ count: Int) -> DeviceQuery {
         DeviceQuery(platforms: [.macOS], predicates: [.reading(.patchFailures, .some)],
-                    shown: ShownFigure(count: count, figure: .other))
+                    shown: ShownFigure(count: count, figure: .other), listsWholeFleet: true)
     }
 
     /// Rows in the PNG export, which draws every row it is given into a fixed-height image.
@@ -885,4 +890,10 @@ struct PatchTitlesTableExport: View {
 
 #if DEBUG
 #Preview("Patch") { pagePreview(PatchView()) }
+
+#Preview("Patch: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(PatchView(), workspace: workspace)
+}
 #endif

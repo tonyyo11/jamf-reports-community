@@ -10,6 +10,9 @@ struct SchoolOverviewView: View {
     @State private var snapshot: SchoolFleetService.Snapshot = .empty
     /// The fleet scope the device tiles count under, read with the snapshot.
     @State private var scope: FleetScope = .whole
+    /// The caption under the header, built once per load: what the scope left out of the device
+    /// tiles, or that they could not be counted when config.yaml could not be read.
+    @State private var scopeNote: FleetScopeNote?
     @State private var scanTurnedOff = false
     @State private var checklist: GettingStartedChecklist?
     /// From the School daily summaries, which the snapshot does not hold.
@@ -36,9 +39,7 @@ struct SchoolOverviewView: View {
                 lastModified: workspace.demoMode ? nil : snapshot.collectedAt
             )
             if workspace.showsPlatformLens { PlatformLensControl() }
-            if loadedSource == dataSource, scope.excludesUnmanaged {
-                ScopeFootnote(note: snapshot.scoped(by: scope).scopeNote)
-            }
+            if loadedSource == dataSource { ScopeFootnote(note: scopeNote) }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("overview"))
             } else {
@@ -138,13 +139,16 @@ struct SchoolOverviewView: View {
         let source = dataSource
         if loadedSource != source {
             loadedSource = nil; snapshot = .empty; checklist = nil; platforms = .empty; changes = nil
+            scopeNote = nil
         }
         let profile = workspace.profile
-        let scope = await workspace.fleetScopeForDevices()
+        guard let scope = await ScreenLoad.scope(
+            of: workspace, stillCurrent: { source == dataSource }) else { return }
         if workspace.demoMode {
             // The demo district, never this Mac's workspace; its checklist is done.
             self.scope = scope
             snapshot = DemoData.schoolSnapshot
+            scopeNote = Self.scopeNote(snapshot: snapshot, scope: scope)
             platforms = DemoData.platformOverview(for: profile, scope: scope)
             workspace.revalidateLens(
                 platforms: TrendPlatforms.lensChoices(
@@ -184,6 +188,7 @@ struct SchoolOverviewView: View {
         ) else { return }
         snapshot = loaded
         self.scope = scope
+        scopeNote = Self.scopeNote(snapshot: loaded, scope: scope)
         scanTurnedOff = scanOff
         platforms = built
         changes = changed
@@ -192,6 +197,16 @@ struct SchoolOverviewView: View {
             connected: connected, collected: loaded.isDetected,
             scheduled: scheduled, reported: reported)
         loadedSource = source
+    }
+
+    /// The caption: what the scope left out of the device tiles with the switch on, that neither
+    /// Macs nor mobile devices could be counted when config.yaml could not be read, nil with the
+    /// switch off.
+    static func scopeNote(
+        snapshot: SchoolFleetService.Snapshot, scope: FleetScope
+    ) -> FleetScopeNote? {
+        if scope.unreadable { return FleetScopeNote(macsLeftOut: nil, mobileUncounted: true) }
+        return scope.excludesUnmanaged ? snapshot.scoped(by: scope).scopeNote : nil
     }
 
     private func navigate(to tab: Tab) {

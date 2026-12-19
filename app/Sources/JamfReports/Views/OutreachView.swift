@@ -33,8 +33,8 @@ struct OutreachView: View {
             }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("outreach"))
-            } else if snapshot.totalDevices == 0 && snapshot.binaryMissingCount == 0 {
-                emptyState
+            } else if let kind = Self.emptyKind(snapshot) {
+                emptyState(kind)
             } else {
                 tierKPIGrid
                 tierSelector
@@ -148,18 +148,28 @@ struct OutreachView: View {
 
     // MARK: - Sections
 
-    private var emptyState: some View {
-        Card(padding: 24) {
-            EmptyStateView(
-                systemImage: "envelope",
-                title: L("No computer inventory yet"),
-                message: L("Collect data for this screen — use the Collect now banner when shown, or run a scheduled collect — and it will populate."),
-                primaryAction: workspace.demoMode ? nil : EmptyStateAction(
-                    label: isCollecting ? L("Collecting…") : L("Collect now"),
-                    icon: "arrow.down.circle"
-                ) { collectInventory() }
-            )
-        }
+    /// Why the screen has no table: no inventory read, or every Mac in it is left out by the
+    /// unmanaged scope (a Mac left out is still a Mac, so collecting again would change nothing).
+    enum EmptyKind: Equatable { case noInventory, everyMacLeftOut }
+
+    static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
+        guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0 else { return nil }
+        return EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut)
+            ? .everyMacLeftOut : .noInventory
+    }
+
+    @ViewBuilder
+    private func emptyState(_ kind: EmptyKind) -> some View {
+        OutreachEmptyState(
+            kind: kind, demoMode: workspace.demoMode, isCollecting: isCollecting,
+            opensDeviceList: workspace.opensDeviceList, macsLeftOut: snapshot.macsLeftOut,
+            collect: collectInventory)
+    }
+
+    /// Every Mac, unmanaged ones included: the figure is the count the screen left out.
+    static func everyMacQuery(_ count: Int) -> DeviceQuery {
+        DeviceQuery(platforms: [.macOS],
+                    shown: ShownFigure(count: count, figure: .other), listsWholeFleet: true)
     }
 
     private var tierKPIGrid: some View {
@@ -486,6 +496,54 @@ struct OutreachView: View {
 
 }
 
+/// What Outreach draws in place of its table. Its own view so a preview can draw each state
+/// without the screen's disk read.
+struct OutreachEmptyState: View {
+    let kind: OutreachView.EmptyKind
+    let demoMode: Bool
+    let isCollecting: Bool
+    let opensDeviceList: Bool
+    let macsLeftOut: Int
+    let collect: @MainActor () -> Void
+
+    var body: some View {
+        Card(padding: 24) {
+            switch kind {
+            case .noInventory:
+                EmptyStateView(
+                    systemImage: "envelope",
+                    title: L("No computer inventory yet"),
+                    message: L("Collect data for this screen — use the Collect now banner when shown, or run a scheduled collect — and it will populate."),
+                    primaryAction: demoMode ? nil : EmptyStateAction(
+                        label: isCollecting ? L("Collecting…") : L("Collect now"),
+                        icon: "arrow.down.circle", action: collect)
+                )
+            case .everyMacLeftOut:
+                EmptyStateView(
+                    systemImage: "envelope",
+                    title: L("Every Mac is left out"),
+                    message: L("Every Mac in the inventory is unmanaged, and unmanaged devices are left out of this screen. The Devices list can show them."),
+                    primaryAction: opensDeviceList ? EmptyStateAction(
+                        label: L("Open Devices"), icon: "desktopcomputer"
+                    ) { OutreachView.everyMacQuery(macsLeftOut).open() } : nil
+                )
+            }
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Outreach") { pagePreview(OutreachView()) }
+
+#Preview("Outreach: every Mac left out") {
+    pagePreview(OutreachEmptyState(
+        kind: .everyMacLeftOut, demoMode: true, isCollecting: false, opensDeviceList: true,
+        macsLeftOut: 4, collect: {}).padding(24))
+}
+
+#Preview("Outreach: no inventory") {
+    pagePreview(OutreachEmptyState(
+        kind: .noInventory, demoMode: false, isCollecting: false, opensDeviceList: true,
+        macsLeftOut: 0, collect: {}).padding(24))
+}
 #endif

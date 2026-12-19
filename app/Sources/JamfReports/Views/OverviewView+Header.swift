@@ -32,21 +32,25 @@ extension OverviewView {
     }
 
     /// What the newest day left out, and a flip of the saved setting since; the demo's own
-    /// summary says the same in demo mode.
-    private var scopeNote: FleetScopeNote? {
-        var note = workspace.demoMode
-            ? DemoData.scopeNote(for: workspace.profile, scope: workspace.demoFleetScope)
+    /// summary says the same in demo mode. The unreadable-config warning, when there is one,
+    /// follows the day's note.
+    private var scopeNotes: [FleetScopeNote] {
+        var notes = workspace.demoMode
+            ? [DemoData.scopeNote(for: workspace.profile, scope: workspace.demoFleetScope)]
+                .compactMap { $0 }
             : FleetScopeNote.forSummary(trendStore.filteredSummaries.last, saved: savedScope)
         // The live sections below the cards read every device's rows (the figures the scope
         // never touches): the OS distribution and the failing rules.
-        note?.wholeFleetFigures += [L("macOS Distribution"), L("Top Failing Rules")]
-        return note
+        if !notes.isEmpty {
+            notes[0].wholeFleetFigures += [L("macOS Distribution"), L("Top Failing Rules")]
+        }
+        return notes
     }
 
     var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             pageHeader
-            ScopeFootnote(note: scopeNote)
+            ScopeFootnote(notes: scopeNotes)
             if workspace.showsPlatformLens { PlatformLensControl() }
         }
     }

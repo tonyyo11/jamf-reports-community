@@ -4,13 +4,27 @@ import SwiftUI
 /// figures below: how many, which could not be counted, and which figures count every device.
 /// It draws nothing with the switch off (no note) or when the note has nothing to say.
 struct ScopeFootnote: View {
-    let note: FleetScopeNote?
+    let notes: [FleetScopeNote?]
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    init(note: FleetScopeNote?) { notes = [note] }
+
+    /// Several notes for one page, in order, as one line of text.
+    init(notes: [FleetScopeNote?]) { self.notes = notes }
+
+    /// The sentences of every note that has any, in order, as the line the page draws.
+    static func text(_ notes: [FleetScopeNote?]) -> String {
+        var seen = Set<String>()
+        return notes.compactMap { $0 }.flatMap(\.sentences)
+            .filter { seen.insert($0).inserted }.joined(separator: " ")
+    }
 
     var body: some View {
-        if let note, !note.sentences.isEmpty {
-            Label(note.text, systemImage: "eye.slash")
+        let text = Self.text(notes)
+        if !text.isEmpty {
+            Label(text, systemImage: "eye.slash")
                 .font(.caption)
-                .foregroundStyle(Theme.Colors.fgMuted)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
         }

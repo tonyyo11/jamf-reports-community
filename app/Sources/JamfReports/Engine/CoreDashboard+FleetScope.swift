@@ -97,6 +97,25 @@ extension CoreDashboard {
         return note
     }
 
+    /// The note for a sheet whose figures count every device whatever the switch says (design
+    /// Decision 4); nil with the switch off. The names are the sheet's own, in English.
+    func wholeFleetSheetNote(_ figures: [String]) -> String? {
+        scopeRun == nil ? nil : FleetScopeNote.wholeFleet(figures).englishText
+    }
+
+    /// OS Currency counts its mobile rows under the scope and its macOS row over every Mac, so
+    /// the note says what it left out of the first and names the second as the exception.
+    var osCurrencyScopeNote: String? {
+        guard var note = scopeNote else { return nil }
+        note.macsAbsent = true
+        // The run's whole-fleet figures (agent coverage, patch compliance) are not this sheet's.
+        note.wholeFleetFigures = []
+        let mobile = note.englishText
+        let macRow = "the macOS row, which counts every Mac, unmanaged ones included."
+        return mobile.isEmpty ? "The macOS row counts every Mac, unmanaged ones included."
+            : "\(mobile) The exception is \(macRow)"
+    }
+
     typealias SecurityBasis = ReportEngine.SecurityBasis
 
     func securityBasis(items: [SecurityReportItem]) -> SecurityBasis? {

@@ -11,6 +11,8 @@ struct ComplianceBenchmarksView: View {
     @State private var snapshot: ComplianceBenchmarksService.Snapshot = .empty
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     @State private var reloads = 0
     /// A Platform API profile, as profile discovery read it from jamf-cli.
     private var platformAvailable: Bool {
@@ -43,6 +45,7 @@ struct ComplianceBenchmarksView: View {
     var body: some View {
         PageScaffold {
             ComplianceBenchmarksView.header()
+            ScopeFootnote(note: wholeFleetNote)
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("compliance benchmarks"))
             } else {
@@ -54,6 +57,7 @@ struct ComplianceBenchmarksView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .wholeFleetCaption([L("Compliance Benchmarks")], note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -501,6 +505,11 @@ struct ComplianceBenchmarksView: View {
 
 #if DEBUG
 #Preview("Compliance Benchmarks") { pagePreview(ComplianceBenchmarksView()) }
+#Preview("Compliance Benchmarks: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(ComplianceBenchmarksView(), workspace: workspace)
+}
 #Preview("Compliance Benchmarks: no device has reported") {
     let rules = (1...3).map {
         ComplianceBenchmarksService.Snapshot.Rule(

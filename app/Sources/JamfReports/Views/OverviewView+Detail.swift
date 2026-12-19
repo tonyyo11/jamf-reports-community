@@ -179,11 +179,13 @@ extension OverviewView {
 
     /// A macOS Distribution row's Devices link: the Macs on that release, carrying the row's
     /// count. The row counts the inventory summary, the list the device store, so a gap gets
-    /// the list's usual sentence. Nil for a pooled row or with no device list.
+    /// the list's usual sentence. Nil for a pooled row or with no device list. The distribution
+    /// counts every Mac whatever the switch says, so the list opens with unmanaged ones included.
     static func osReleaseQuery(_ row: OSDistribution, opensDeviceList: Bool) -> DeviceQuery? {
         guard opensDeviceList, let release = row.release else { return nil }
         return DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, release)],
-                           shown: ShownFigure(count: row.count, figure: .other))
+                           shown: ShownFigure(count: row.count, figure: .other),
+                           listsWholeFleet: true)
     }
 
     private var failingRulesDetail: some View {
@@ -448,7 +450,10 @@ extension OverviewView {
         ) -> RelatedDestination {
             RelatedDestination(.devices, query: DeviceQuery(
                 platforms: platforms, predicates: predicate.map { [$0] } ?? [],
-                shown: figure.flatMap { kind in shown.map { ShownFigure(count: $0, figure: kind) } }))
+                shown: figure.flatMap { kind in shown.map { ShownFigure(count: $0, figure: kind) } },
+                // A figure that counts every device whatever the switch says opens a list that
+                // does too (`scopeReach` is the one place that says which).
+                listsWholeFleet: metric.scopeReach == .none))
         }
         let off: (DeviceFact) -> DevicePredicate = { .reading($0, .off) }
         switch metric {

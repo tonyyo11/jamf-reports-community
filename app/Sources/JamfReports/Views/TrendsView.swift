@@ -23,6 +23,11 @@ struct TrendsView: View {
     @State var opening = OpeningFigureState()
     /// Bumped to re-run the keyed load task (refresh, archive).
     @State var reloadCount = 0
+
+    /// The saved scope is read again after a config save and after Refresh (Cmd-R).
+    nonisolated static func savedScopeKey(_ loadKey: String, reloads: Int) -> String {
+        "\(loadKey)|\(reloads)"
+    }
     /// The saved fleet scope, for the footnote's flip-since-the-run sentence; nil until read.
     @State var savedScope: FleetScope?
     @State var range: TrendRange = .w4
@@ -408,8 +413,18 @@ struct TrendsView: View {
             }
         }
         // A config save raises the key, so a flip of the switch before the next run is said.
-        .task(id: workspaceStore.overviewHealthLoadKey) {
-            savedScope = workspaceStore.demoMode ? nil : await workspaceStore.fleetScopeForDevices()
+        .task(id: Self.savedScopeKey(workspaceStore.overviewHealthLoadKey, reloads: reloadCount)) {
+            guard !workspaceStore.demoMode else {
+                savedScope = nil
+                return
+            }
+            let profile = workspaceStore.profile
+            // A read that outlived its profile must not become another workspace's flip note.
+            if let scope = await ScreenLoad.scope(
+                of: workspaceStore,
+                stillCurrent: { workspaceStore.profile == profile && !workspaceStore.demoMode }) {
+                savedScope = scope
+            }
         }
         // Off-main scan so entering Trends never freezes the UI. One keyed task: a profile or
         // demo flip (a flip under one profile name still needs its scan) or a reload request
@@ -519,14 +534,23 @@ struct TrendsView: View {
 #if DEBUG
 /// The demo Trends screen with `metric` as the hero, dark, at the minimum page width. Its
 /// sections read the screen's own state, so a preview shows the whole page, not one section.
+/// `unmanagedLeftOut` turns the device-scope switch on, so the header's note shows.
 @MainActor
-func trendsPreview(_ metric: TrendSeries.Metric = .stability) -> some View {
-    TrendsView(metric: metric, opening: OpeningFigureState(done: true))
-        .environment(WorkspaceStore(demoMode: true))
+func trendsPreview(
+    _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false
+) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = unmanagedLeftOut
+    return TrendsView(metric: metric, opening: OpeningFigureState(done: true))
+        .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Trends: Stability hero") { trendsPreview() }
+#Preview("Trends: Macs left out") { trendsPreview(unmanagedLeftOut: true) }
+#Preview("Trends: a product's own count") {
+    trendsPreview(.securityCloudDevices, unmanagedLeftOut: true)
+}
 #endif

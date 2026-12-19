@@ -1128,7 +1128,7 @@ extension HtmlReport {
         var macsLeftOut: Int?
 
         /// A day whose kept count is zero still has the Macs it left out, and counts them as 0.
-        var hasMacs: Bool { totalDevices > 0 || (macsLeftOut ?? 0) > 0 }
+        var hasMacs: Bool { EnvironmentComposition.hasMacs(kept: totalDevices, leftOut: macsLeftOut) }
     }
 
     /// Load and parse `summary_*.json` files from `<dataDir>/../snapshots/summaries/`.

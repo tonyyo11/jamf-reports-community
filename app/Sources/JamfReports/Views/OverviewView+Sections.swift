@@ -37,6 +37,9 @@ extension OverviewView {
             )
         } else if let latest = trendStore.filteredSummaries.last {
             // A fleet with no Macs plots its mobile devices; the Mac series has no points there.
+            // The series also drops a day whose kept count is zero (`TrendStore.trendValue`), so
+            // a fleet whose Macs the scope left out has none either, until that reads the same
+            // Mac-presence rule (`EnvironmentComposition.hasMacs`).
             let sparkMetric: TrendSeries.Metric = latest.totalDevices > 0
                 ? .managedDevices : .mobileManaged
             managedDevicesTile(
@@ -103,7 +106,8 @@ extension OverviewView {
     }
 
     static func allMacsQuery(opensDeviceList: Bool) -> DeviceQuery? {
-        opensDeviceList ? DeviceQuery(platforms: [.macOS]) : nil
+        // The distribution above counts every Mac whatever the switch says, as its rows do.
+        opensDeviceList ? DeviceQuery(platforms: [.macOS], listsWholeFleet: true) : nil
     }
 
     var mobileDevicesSection: some View {

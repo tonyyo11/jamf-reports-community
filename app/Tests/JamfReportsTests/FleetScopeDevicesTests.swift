@@ -178,7 +178,48 @@ final class FleetScopeDevicesTests: XCTestCase {
         XCTAssertFalse(made.excludeUnmanaged)
         XCTAssertTrue(made.scope.unreadable)
         XCTAssertEqual(
-            FleetScopeNote.forSummary(nil, saved: made.scope)?.sentences,
-            ["Unmanaged Macs could not be counted this run."])
+            FleetScopeNote.forSummary(nil, saved: made.scope).map(\.sentences),
+            [["Unmanaged Macs could not be counted this run."]])
+    }
+
+    /// Fleet's live cards count the store's devices under the live scope, so they say what that
+    /// scope left out, whatever the saved summary's note says about its own run.
+    func testTheFleetCardsSayWhatTheLiveScopeLeftOut() async {
+        let store = await loaded(exclude: false)
+        let on = FleetScope(excludesUnmanaged: true)
+        let counts = FleetCounts(devices: store.devices, isSchool: false, scope: on)
+        XCTAssertEqual(counts.scopeNote?.macsLeftOut, 4)
+        XCTAssertEqual(counts.scopeNote?.mobileLeftOut, 2)
+        XCTAssertNil(FleetCounts(devices: store.devices, isSchool: false, scope: .whole).scopeNote)
+        XCTAssertNil(
+            FleetCounts(devices: store.devices, isSchool: true, scope: on).scopeNote,
+            "the School tiles stay whole fleet and carry their own caption")
+        let macsOnly = FleetCounts(
+            devices: store.devices.filter { $0.platform == .macOS }, isSchool: false, scope: on)
+        XCTAssertEqual(macsOnly.scopeNote?.macsLeftOut, 4)
+        XCTAssertNil(macsOnly.scopeNote?.mobileLeftOut, "no mobile device, nothing to say about them")
+    }
+
+    /// A link that arrived carrying the kept-device predicate (a scoped count opened it) must
+    /// not keep excluding once the admin asks for unmanaged devices too.
+    func testIncludingUnmanagedStripsAKeptPredicateALinkBrought() {
+        let on = FleetScope(excludesUnmanaged: true)
+        let arrived = on.queryScope(DeviceQuery(platforms: [.macOS]))
+        XCTAssertTrue(arrived.predicates.contains(FleetScope.keptPredicate))
+        let included = DeviceListView.effectiveQuery(arrived, includesUnmanaged: true, scope: on)
+        XCTAssertFalse(included.predicates.contains(FleetScope.keptPredicate))
+        XCTAssertEqual(included.platforms, [.macOS])
+        // Leaving them out again adds the predicate once, whether or not the link carried it.
+        XCTAssertEqual(
+            DeviceListView.effectiveQuery(arrived, includesUnmanaged: false, scope: on), arrived)
+        XCTAssertEqual(
+            DeviceListView.effectiveQuery(
+                DeviceQuery(platforms: [.macOS]), includesUnmanaged: false, scope: on),
+            arrived)
+        // With the switch off nothing is added or removed.
+        XCTAssertEqual(
+            DeviceListView.effectiveQuery(
+                DeviceQuery(platforms: [.macOS]), includesUnmanaged: false, scope: .whole),
+            DeviceQuery(platforms: [.macOS]))
     }
 }

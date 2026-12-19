@@ -324,6 +324,18 @@ final class MacSectionFindingsTests: XCTestCase {
         XCTAssertEqual(card?.inventoryNote?.hasSuffix("certificates"), true)
     }
 
+    /// Management health reads every Mac's record, so its rows open the list with unmanaged
+    /// Macs included.
+    func testAManagementFindingOpensTheListWithUnmanagedMacsIncluded() throws {
+        var sections = MacSectionFacts()
+        sections.bootPercentUsed = ["1": 89.6]
+        let card = try XCTUnwrap(ManagementCard.build(
+            health: health([record("1")], sections), tokens: .unreadable))
+        let links = (card.gaps + card.warnings).compactMap(\.opens)
+        XCTAssertFalse(links.isEmpty)
+        XCTAssertTrue(links.allSatisfy(\.listsWholeFleet))
+    }
+
     func testABootVolumeBesideItsLevelNeverRoundsUpToIt() {
         var sections = MacSectionFacts()
         sections.bootPercentUsed = ["1": 89.6]

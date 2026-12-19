@@ -1,0 +1,190 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The screens' side of the scope (unmanaged-exclusion design, Decisions 4 and 6): the one read a
+/// screen makes of the saved setting, the note a whole-fleet screen draws from it, and a screen
+/// walked across a flip of the switch, a profile change and an unreadable config.yaml.
+@MainActor
+final class FleetScopeScreenBoundaryTests: XCTestCase {
+
+    private nonisolated(unsafe) var fixture: FleetScopeWorkspace!
+    private let profile = "fleetscopeboundary"
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        fixture = try FleetScopeWorkspace(profile: profile, test: self)
+    }
+
+    private func liveStore() -> WorkspaceStore {
+        let store = WorkspaceStore()
+        store.profile = profile
+        store.demoMode = false
+        return store
+    }
+
+    private func setConfig(_ text: String) throws {
+        try text.write(
+            to: fixture.workspace.appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+    }
+
+    // MARK: The note a whole-fleet screen draws
+
+    func testAWholeFleetScreenSaysItsFiguresCountEveryDeviceOnlyWithTheSwitchOn() {
+        let note = FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: FleetScopeWorkspace.on)
+        XCTAssertEqual(
+            note?.sentences,
+            ["These figures count every device, unmanaged ones included: Patch Compliance."])
+        XCTAssertNil(FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: .whole))
+    }
+
+    func testAWholeFleetScreenSaysTheMacsCouldNotBeCountedWhenConfigCouldNotBeRead() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        XCTAssertEqual(
+            FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: unreadable)?.sentences,
+            ["Unmanaged Macs could not be counted this run."])
+    }
+
+    // MARK: The one read a screen makes
+
+    func testTheScopeAScreenReadsIsTheSavedSetting() async throws {
+        let store = liveStore()
+        let on = await ScreenLoad.scope(of: store, stillCurrent: { true })
+        XCTAssertEqual(on?.excludesUnmanaged, true)
+        try setConfig("")
+        let off = await ScreenLoad.scope(of: store, stillCurrent: { true })
+        XCTAssertEqual(off?.excludesUnmanaged, false)
+    }
+
+    func testAnUnreadableConfigIsReadAsTheWholeFleetWithTheFlagSet() async throws {
+        // A config.yaml the loader refuses (bigger than it reads) is unreadable, never "off".
+        try setConfig(
+            "devices:\n  exclude_unmanaged: true\n#"
+                + String(repeating: "x", count: ConfigLoader.maxConfigBytes))
+        let scope = await ScreenLoad.scope(of: liveStore(), stillCurrent: { true })
+        XCTAssertEqual(scope?.unreadable, true)
+        XCTAssertEqual(scope?.excludesUnmanaged, false)
+    }
+
+    func testAReadThatOutlivedItsScreenIsDropped() async {
+        let store = liveStore()
+        let result = await ScreenLoad.scope(of: store, stillCurrent: { false })
+        XCTAssertNil(result, "the profile moved on while the file was read")
+    }
+
+    // MARK: Every screen goes through that read
+
+    private static let paintedReaders: Set<String> = [
+        "OutreachView.swift", "AuditView.swift", "SecurityPostureView.swift",
+        "ConfigScoreFactorsCard.swift",
+    ]
+
+    /// The class guard: a screen that read the scope itself would assign it after the await with
+    /// no check that its profile is still the one it asked for.
+    func testNoScreenReadsTheScopeOutsideTheOneStaleCheckedRead() throws {
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views")
+        var offenders: [String] = []
+        for case let url as URL in try XCTUnwrap(FileManager.default.enumerator(
+            at: views, includingPropertiesForKeys: nil)) where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            if text.contains(".fleetScopeForDevices()") { offenders.append(url.lastPathComponent) }
+            // A screen that loads the file itself skips the check; these read it inside a
+            // `ScreenLoad.paint` read that checks its own key, or are a loader.
+            if text.contains("FleetScope.load("), !Self.paintedReaders.contains(url.lastPathComponent) {
+                offenders.append(url.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(offenders, [], "read the scope through ScreenLoad.scope(of:stillCurrent:)")
+    }
+
+    // MARK: Links from whole-fleet figures
+
+    /// A figure that counts every device opens a list that does too: the list's own switch
+    /// ("Include unmanaged devices") starts on, so the list shows the figure's devices.
+    func testALinkFromAWholeFleetFigureOpensTheListWithUnmanagedDevicesIncluded() throws {
+        let row = OSDistribution(version: "macOS 15.4", count: 3, pct: 60, colorHex: 0,
+                                 current: true, release: "15.4")
+        let osRow = try XCTUnwrap(OverviewView.osReleaseQuery(row, opensDeviceList: true))
+        XCTAssertTrue(osRow.listsWholeFleet)
+        XCTAssertTrue(PatchView.failuresQuery(4).listsWholeFleet)
+    }
+
+    /// A figure the scope already narrowed keeps the list scoped, as before.
+    func testALinkFromAScopedFigureKeepsTheListScoped() {
+        XCTAssertFalse(DeviceQuery().listsWholeFleet)
+        XCTAssertFalse(DeviceQuery(shown: ShownFigure(count: 2, figure: .fleet)).listsWholeFleet)
+    }
+
+    /// The Open Devices row follows the P0 and P1 counts, which the Security Posture note names as
+    /// whole fleet; those count failures, not Macs, so the link carries no figure to compare.
+    func testTheSecurityGapLinkOpensTheListWithUnmanagedDevicesIncluded() {
+        let query = SecurityPostureView.securityGapQuery
+        XCTAssertTrue(query.listsWholeFleet)
+        XCTAssertNil(query.shown)
+    }
+
+    /// The exposure rows count the `os_version` rows of `security`, which the Security Posture
+    /// note names as whole fleet.
+    func testAnExposureRowLinkOpensTheListWithUnmanagedDevicesIncluded() {
+        let row = ExploitedExposure.Version(
+            version: "15.3", macs: 4, cves: ["CVE-2026-0001"], fixedIn: "15.7")
+        let query = SecurityPostureView.exposureQuery(row)
+        XCTAssertTrue(query.listsWholeFleet)
+        XCTAssertEqual(query.shown?.count, 4)
+    }
+
+    /// Every figure on these links counts every device (or every Mac a product reports) whatever
+    /// the switch says, so each opens the list with unmanaged devices in, and the list takes that
+    /// from the link. A link from a figure the scope narrowed does not.
+    func testEveryLinkFromAWholeFleetFigureOpensTheListWithUnmanagedDevicesIncluded() throws {
+        XCTAssertEqual(OverviewView.allMacsQuery(opensDeviceList: true)?.listsWholeFleet, true)
+        let finding = ProtectAgentHealth.Finding(
+            share: MobileSummary.Share(met: 2, of: 9), baseline: nil, notEvaluated: nil)
+        let protect = try XCTUnwrap(
+            ProtectAgentsCard.query(finding, .agentDisconnected, opensDeviceList: true))
+        XCTAssertTrue(protect.listsWholeFleet)
+        // The Trends cards: a Devices link is whole fleet exactly where the figure counts every
+        // device, and `scopeReach` is where that is said.
+        var devicesLinks = 0
+        for metric in TrendSeries.Metric.allCases {
+            for link in OverviewView.relatedDestinations(for: metric, shown: 3) where link.tab == .devices {
+                let query = try XCTUnwrap(link.query, "\(metric)")
+                XCTAssertEqual(query.listsWholeFleet, metric.scopeReach == .none, "\(metric)")
+                devicesLinks += 1
+            }
+        }
+        XCTAssertGreaterThanOrEqual(devicesLinks, 10)
+        // The Security Posture tiles count every Mac unless the scope recounted their shares.
+        XCTAssertTrue(SecurityPostureView.tileQuery(recounted: false).listsWholeFleet)
+        XCTAssertFalse(SecurityPostureView.tileQuery(
+            .reading(.fileVault, .off), recounted: true).listsWholeFleet)
+        XCTAssertTrue(DeviceListView.includesUnmanaged(opening: protect))
+        XCTAssertFalse(DeviceListView.includesUnmanaged(opening: DeviceQuery(platforms: [.macOS])))
+    }
+
+    // MARK: The School Overview's note
+
+    func testTheSchoolOverviewNoteFollowsTheSwitchAndSaysWhenConfigCouldNotBeRead() {
+        let snapshot = DemoData.schoolSnapshot
+        XCTAssertNil(SchoolOverviewView.scopeNote(snapshot: snapshot, scope: .whole))
+        XCTAssertNotNil(SchoolOverviewView.scopeNote(snapshot: snapshot, scope: FleetScopeWorkspace.on))
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let note = SchoolOverviewView.scopeNote(snapshot: snapshot, scope: unreadable)
+        XCTAssertEqual(
+            note?.sentences,
+            ["Unmanaged Macs could not be counted this run.",
+             "Unmanaged mobile devices could not be counted this run."])
+    }
+
+    func testTheDemoReadsTheLiveSettingNotAFile() async {
+        let store = WorkspaceStore(demoMode: true)
+        store.configState.excludeUnmanaged = true
+        let scope = await ScreenLoad.scope(of: store, stillCurrent: { true })
+        XCTAssertEqual(scope?.excludesUnmanaged, true)
+    }
+}

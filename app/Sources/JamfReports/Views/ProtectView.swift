@@ -18,12 +18,17 @@ struct ProtectView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// Rises when `snapshot` lands, so the counts built from its rows start again.
+    @State private var snapshotRevision = 0
     @State private var environment = EnvironmentProfiles.none
     @State private var showingConnect = false
     /// The "no Protect record" counts, built off the main actor from the store's devices.
     @State private var noRecord: ProtectPartModel.NoRecordLines?
-    /// What the scope leaves out of the counts beside the match share; the share counts every Mac.
+    /// What the scope leaves out of the match share and the counts beside it.
     @State private var matchScopeNote: FleetScopeNote?
+    /// The match over the Macs the scope keeps, as the summary records it; nil where the store's
+    /// own match is the figure (`ProtectPartModel.matchUnderScope`).
+    @State private var scopedMatch: ProtectProCorrelation?
     @State private var health: OverviewHealth?
     @State private var collecting = CollectingSignals()
     @State private var isCollecting = false
@@ -206,24 +211,30 @@ struct ProtectView: View {
             alertViews = loaded.2
         }
         loadedSource = source
+        snapshotRevision += 1
     }
 
-    /// Changes when the workspace does and when the store lands different devices or a
-    /// different withheld verdict, so the counts follow each input they are made from.
+    /// Changes when the workspace does, when the store lands different devices or a different
+    /// withheld verdict, and when the Protect snapshot lands, so the counts follow each input
+    /// they are made from.
     private var noRecordKey: String {
         let store = workspace.fleetDevices
-        return "\(dataSource)|\(store.revision)|\(store.state == .loaded)"
-            + "|\(store.layerWithheld[.protect].map(String.init) ?? "")|\(hasInventory)"
-            + "|\(workspace.environmentProducts.isSchool)|\(workspace.opensDeviceList)"
+        return ProtectPartModel.noRecordKey(
+            source: dataSource, storeRevision: store.revision, storeLoaded: store.state == .loaded,
+            withheld: store.layerWithheld[.protect], hasInventory: hasInventory,
+            school: workspace.environmentProducts.isSchool,
+            opensDeviceList: workspace.opensDeviceList, snapshotRevision: snapshotRevision)
     }
 
     /// Counts the Macs off the main actor: the store holds every device in the workspace. Until
     /// the store has loaded there are no counts, since 0 would read as "none are missing".
     private func loadNoRecord() async {
         let store = workspace.fleetDevices
-        guard hasInventory, store.state == .loaded else {
+        // Counts made before the snapshot landed would copy its empty rows.
+        guard hasInventory, store.state == .loaded, loadedSource == dataSource else {
             noRecord = nil
             matchScopeNote = nil
+            scopedMatch = nil
             return
         }
         let inputs = (
@@ -231,7 +242,8 @@ struct ProtectView: View {
             inventory: workspace.environmentProducts.isSchool
                 ? ProtectProCorrelation.Inventory.jamfSchool : .jamfPro,
             withheld: store.layerWithheld[.protect], opens: workspace.opensDeviceList,
-            scope: store.fleetScope)
+            scope: store.fleetScope, protect: snapshot.computers, profile: workspace.profile,
+            demoMode: workspace.demoMode)
         let key = noRecordKey
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == noRecordKey },
@@ -240,13 +252,15 @@ struct ProtectView: View {
                     devices: inputs.devices, inventory: inputs.inventory,
                     withheldHours: inputs.withheld, opensDeviceList: inputs.opens,
                     hasInventory: true, scope: inputs.scope),
-                 FleetScopeNote.matchShare(
-                    devices: inputs.devices, scope: inputs.scope,
-                    figure: L("Protect match"), macsOnly: true))
+                 ProtectPartModel.matchUnderScope(
+                    protect: inputs.protect, profile: inputs.profile, demoMode: inputs.demoMode,
+                    school: inputs.inventory == .jamfSchool, devices: inputs.devices,
+                    scope: inputs.scope))
             }
         ) else { return }
         noRecord = made.0
-        matchScopeNote = made.1
+        scopedMatch = made.1.match
+        matchScopeNote = made.1.note
     }
 
     // MARK: - Sections
@@ -965,7 +979,8 @@ struct ProtectView: View {
 
     private static let proMatchRowLimit = 50
 
-    /// The match the store holds, which the coverage row's Protect figure is too. A workspace with
+    /// The match the store holds, or with the unmanaged switch on the one over the kept Macs that
+    /// the summary records; the coverage row above counts the same one. A workspace with
     /// no inventory, or a list newer than its inventory by too much, draws a fixed line and reads
     /// nothing from the store.
     @ViewBuilder
@@ -981,7 +996,7 @@ struct ProtectView: View {
         case .withheld:
             fixedMatchCard(title: L("\(inventory.product) match"), text: card.text)
         case .fromStore:
-            if store.state == .loaded, let match = store.protectCorrelation {
+            if store.state == .loaded, let match = scopedMatch ?? store.protectCorrelation {
                 storeMatchCard(match)
             }
         }
@@ -1406,13 +1421,16 @@ private struct ProtectAlertsSeverityExport: View {
 
 /// The demo part under the Security host, dark, at the minimum page width.
 @MainActor
-func protectPartPreview() -> some View {
-    PartHostView(selection: .constant(.protectDashboard))
-        .environment(WorkspaceStore(demoMode: true))
+func protectPartPreview(unmanagedLeftOut: Bool = false) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = unmanagedLeftOut
+    return PartHostView(selection: .constant(.protectDashboard))
+        .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Jamf Protect") { protectPartPreview() }
+#Preview("Jamf Protect: unmanaged left out") { protectPartPreview(unmanagedLeftOut: true) }
 #endif

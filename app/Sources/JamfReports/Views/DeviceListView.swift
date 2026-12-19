@@ -76,9 +76,14 @@ struct DeviceListView: View {
             workspace.pendingDeviceQuery = nil
             query = pending
             linked = pending
-            includesUnmanaged = false
+            includesUnmanaged = Self.includesUnmanaged(opening: pending)
             page = nil
         }
+    }
+
+    /// A link opens with unmanaged devices in when its figure counts them whatever the switch says.
+    nonisolated static func includesUnmanaged(opening link: DeviceQuery) -> Bool {
+        link.listsWholeFleet
     }
 
     nonisolated static func pageID(_ page: DevicePageInput) -> String {
@@ -98,6 +103,8 @@ struct DeviceListView: View {
                 }
             }
             unreadableBanners
+            // An unreadable config.yaml lists every device; say the Macs could not be counted.
+            ScopeFootnote(note: store.fleetScope.unreadableNote)
             content
         }
     }
@@ -213,6 +220,14 @@ struct DeviceListView: View {
         return query
     }
 
+    /// The query the list runs. It leaves out what the count that opens it leaves out (the same
+    /// call), or with unmanaged devices included, drops the scope a scoped link brought along.
+    nonisolated static func effectiveQuery(
+        _ chosen: DeviceQuery, includesUnmanaged: Bool, scope: FleetScope
+    ) -> DeviceQuery {
+        includesUnmanaged ? withoutScope(chosen) : scope.queryScope(chosen)
+    }
+
     nonisolated static func changeFilters(in query: DeviceQuery) -> [ChangeFilter] {
         query.predicates.compactMap { if case .change(let filter) = $0 { filter } else { nil } }
     }
@@ -261,8 +276,8 @@ struct DeviceListView: View {
     private func compute() async {
         guard store.state == .loaded else { return }
         let chosen = query
-        // The list leaves out what the count that opens it leaves out (the same call).
-        let query = includesUnmanaged ? chosen : store.fleetScope.queryScope(chosen)
+        let query = Self.effectiveQuery(
+            chosen, includesUnmanaged: includesUnmanaged, scope: store.fleetScope)
         // Typing waits for a pause: a detached pass, once started, runs to its end.
         if let previous = computed, previous.query.search != query.search {
             try? await Task.sleep(for: .milliseconds(150))

@@ -12,6 +12,10 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     var group: DeviceGroupField?
     var sort = DeviceSort(column: DeviceSort.name, ascending: true)
     var shown: ShownFigure?
+    /// The figure behind the link counts every device whatever `devices.exclude_unmanaged` says,
+    /// so the list opens with unmanaged devices included and shows the figure's devices. Kept
+    /// on the link, not the figure: a link from counts of failures has no count to carry.
+    var listsWholeFleet = false
 
     static let userInfoKey = "deviceQuery"
 
@@ -108,10 +112,12 @@ struct DeviceQuery: Codable, Sendable, Equatable {
         search: String = "",
         group: DeviceGroupField? = nil,
         sort: DeviceSort = DeviceSort(column: DeviceSort.name, ascending: true),
-        shown: ShownFigure? = nil
+        shown: ShownFigure? = nil,
+        listsWholeFleet: Bool = false
     ) {
         (self.platforms, self.predicates, self.search) = (platforms, predicates, search)
         (self.group, self.sort, self.shown) = (group, sort, shown)
+        self.listsWholeFleet = listsWholeFleet
     }
 }
 

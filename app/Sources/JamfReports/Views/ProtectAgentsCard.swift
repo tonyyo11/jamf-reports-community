@@ -30,8 +30,9 @@ struct ProtectAgentsCard: View {
         _ finding: ProtectAgentHealth.Finding, _ reason: AttentionReason, opensDeviceList: Bool
     ) -> DeviceQuery? {
         guard opensDeviceList, let met = finding.share?.met, met > 0 else { return nil }
+        // Protect's counts cover every computer it reports, scope or not.
         return DeviceQuery(platforms: [.macOS], predicates: [.reason(reason)],
-                           shown: ShownFigure(count: met, figure: .other))
+                           shown: ShownFigure(count: met, figure: .other), listsWholeFleet: true)
     }
 
     @ViewBuilder

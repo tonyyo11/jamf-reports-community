@@ -29,6 +29,7 @@ struct FleetStoreCards: View {
                     Text(line).font(.footnote).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            ScopeFootnote(note: counts.scopeNote)
             if let school = counts.school {
                 FleetSchoolTiles(counts: school)
                 if counts.schoolWholeFleet {

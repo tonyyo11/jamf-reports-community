@@ -32,40 +32,95 @@ extension FleetScopeNote {
         unmatched = run.macsUnmatched
     }
 
-    /// The note for a screen whose figures come from `summary`: that day's note, the saved
-    /// setting's disagreement with it (a flip before the next run), and the unreadable note
-    /// when config.yaml could not be read. `saved` is nil until the screen has read it, and
-    /// then nothing is compared. nil with the switch off on both sides.
-    static func forSummary(_ summary: DailySummary?, saved: FleetScope?) -> FleetScopeNote? {
+    /// The notes for a screen whose figures come from `summary`: that day's note with the saved
+    /// setting's disagreement with it (a flip before the next run), and beside it the
+    /// unreadable note when config.yaml could not be read, which an archived note never
+    /// replaces: the live figures follow the file, the day's note follows the run. `saved` is
+    /// nil until the screen has read it, and then nothing is compared. Empty with the switch
+    /// off on both sides.
+    /// `reach` narrows both notes to one population (see `forMetric`); nil keeps every one.
+    /// `keepsWholeFleetFigures` leaves the day's list of figures that count every device in
+    /// (the security score mixes both kinds of input, so its note names them).
+    static func forSummary(
+        _ summary: DailySummary?, saved: FleetScope?, reach: ScopeReach? = nil,
+        keepsWholeFleetFigures: Bool = false
+    ) -> [FleetScopeNote] {
         var note = summary?.scopeNote
-        if let saved, saved.unreadable { return note ?? saved.unreadableNote }
-        guard let saved, let summary else { return note }
-        let counted = summary.fleetScope != nil
-        guard saved.excludesUnmanaged != counted else { return note }
-        // A day that counted the whole fleet has no note; only the change is said.
-        if note == nil { note = FleetScopeNote(macsAbsent: true) }
-        note?.switchedSinceRun = saved.excludesUnmanaged
+        if let saved, !saved.unreadable, let summary {
+            let counted = summary.fleetScope != nil
+            if saved.excludesUnmanaged != counted {
+                // A day that counted the whole fleet has no note; only the change is said.
+                if note == nil { note = FleetScopeNote(macsAbsent: true) }
+                note?.switchedSinceRun = saved.excludesUnmanaged
+            }
+        }
+        var unreadable = saved?.unreadableNote
+        if let reach {
+            note = note.map { $0.narrowed(to: reach, keepsWholeFleetFigures: keepsWholeFleetFigures) }
+            if reach == .mobile, unreadable != nil {
+                unreadable = FleetScopeNote(macsAbsent: true, mobileUncounted: true)
+            }
+        }
+        return [note, unreadable].compactMap { $0 }
+    }
+
+    /// The notes for one Trends metric: the page's, narrowed to the population the metric counts
+    /// (`TrendSeries.Metric.scopeReach`), so a Mac figure says the Macs left out and a mobile
+    /// figure the mobile devices. A figure that counts every device whatever the switch says (a
+    /// product's own count, an aggregate, a security share the day could not recount) says that
+    /// instead, and only while the switch is or was on.
+    static func forMetric(
+        _ metric: TrendSeries.Metric, label: String, summary: DailySummary?, saved: FleetScope?
+    ) -> [FleetScopeNote] {
+        guard metric.countsDevices else { return [] }
+        let reach = metric.scopeReach
+        let dayCountedWhole = reach == .security
+            && summary?.fleetScope != nil && summary?.scopeBasis(.security) == ""
+        if reach == .none || dayCountedWhole {
+            let on = summary?.fleetScope != nil || saved?.excludesUnmanaged == true
+            return on ? [wholeFleet([label])] : []
+        }
+        return forSummary(
+            summary, saved: saved, reach: reach, keepsWholeFleetFigures: metric == .securityScore)
+    }
+
+    /// The note for one population: the Macs' or the mobile devices' sentences only, and none of
+    /// the figure names the day's note lists for other screens.
+    func narrowed(to reach: ScopeReach, keepsWholeFleetFigures: Bool = false) -> FleetScopeNote {
+        var note = self
+        if !keepsWholeFleetFigures { note.wholeFleetFigures = [] }
+        switch reach {
+        case .mobile:
+            note.macsAbsent = true
+            note.unmatched = nil
+        case .macs, .security, .none:
+            note.mobileLeftOut = nil
+            note.mobileUnknown = nil
+            note.mobileUncounted = false
+        }
         return note
     }
 
     /// The note for a list of mobile devices the scope partitioned (the Audit's mobile
     /// findings): its left-out count, or that it could not be counted when no device reports a
-    /// managed state or config.yaml could not be read. nil with the switch off.
+    /// managed state or config.yaml could not be read, and that the Not managed finding counts the
+    /// devices the scope left out (it is the finding about them). nil with the switch off.
     static func mobileList(leftOut: Int?, unknown: Int, scope: FleetScope) -> FleetScopeNote? {
         if scope.unreadable { return FleetScopeNote(macsAbsent: true, mobileUncounted: true) }
         guard scope.excludesUnmanaged else { return nil }
         return FleetScopeNote(
-            mobileLeftOut: leftOut, mobileUnknown: unknown, macsAbsent: true,
+            mobileLeftOut: leftOut, mobileUnknown: unknown,
+            wholeFleetFigures: [MobileFinding.unmanaged.name(staleDays: 0)], macsAbsent: true,
             mobileUncounted: leftOut == nil)
     }
 
-    /// The note for a match share (Protect's, Security Cloud's): the share counts every device in
-    /// the inventory, unmanaged ones included, since the match is built over the whole
-    /// inventory, while the counts beside it follow the scope. It names `figure` as the whole-fleet
-    /// one and how many unmanaged Macs (and, unless `macsOnly`, mobile devices) the scoped counts
-    /// leave out. nil with the switch off.
+    /// The note for a match share (Protect's, Security Cloud's) built over the kept devices on
+    /// both sides, as the summary builds it: how many unmanaged Macs (and, unless `macsOnly`,
+    /// mobile devices) the share and the counts beside it leave out. nil with the switch off.
+    /// `wholeFleetFigure` names a share that is the store's own match, which counts every device
+    /// whatever the scope: it is added as the whole-fleet caption.
     static func matchShare(
-        devices: [FleetDevice], scope: FleetScope, figure: String, macsOnly: Bool
+        devices: [FleetDevice], scope: FleetScope, macsOnly: Bool, wholeFleetFigure: String? = nil
     ) -> FleetScopeNote? {
         if scope.unreadable { return scope.unreadableNote }
         guard scope.excludesUnmanaged else { return nil }
@@ -87,7 +142,7 @@ extension FleetScopeNote {
             macsLeftOut: macs.count, mobileLeftOut: mobile.present ? mobile.count : nil,
             macsUnknown: macs.present ? macs.unknown : nil,
             mobileUnknown: mobile.present ? mobile.unknown : nil,
-            wholeFleetFigures: [figure], macsAbsent: !macs.present,
+            wholeFleetFigures: wholeFleetFigure.map { [$0] } ?? [], macsAbsent: !macs.present,
             mobileUncounted: mobile.present && mobile.count == nil)
     }
 
@@ -102,6 +157,13 @@ extension FleetScopeNote {
     /// scope, where "left out of these figures" would be false.
     static func wholeFleet(_ figures: [String]) -> FleetScopeNote {
         FleetScopeNote(wholeFleetFigures: figures, macsAbsent: true)
+    }
+
+    /// The note a screen draws whose figures count every device whatever the switch says: the
+    /// whole-fleet caption with the switch on, that the Macs could not be counted when
+    /// config.yaml could not be read, nil otherwise. One decision for every such screen.
+    static func wholeFleetScreen(_ figures: [String], scope: FleetScope) -> FleetScopeNote? {
+        scope.excludesUnmanaged ? wholeFleet(figures) : scope.unreadableNote
     }
 
     /// One whole sentence per fact, Macs first. A count that could not be read says so; a
@@ -218,5 +280,18 @@ extension DailySummary {
         return FleetScopeNote(
             recorded: fleetScope, hasMacs: totalDevices > 0,
             hasMobile: mobile != nil || (mobileDeviceCount ?? 0) > 0, wholeFleet: figures)
+    }
+}
+
+extension TrendSeries.Metric {
+    /// False for a figure that counts nothing about devices (server credentials, notifications,
+    /// open alerts, installer titles, patch policies, ADE sync): no scope note applies to it. A
+    /// figure not listed here is taken to count devices, so it shows a note, not none.
+    var countsDevices: Bool {
+        switch self {
+        case .serverCredentialSoonestDays, .jamfProNotifications, .protectOpenAlerts,
+             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing: false
+        default: true
+        }
     }
 }

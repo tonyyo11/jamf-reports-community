@@ -13,6 +13,8 @@ struct DDMBlueprintView: View {
     @State private var snapshot: DDMBlueprintService.Snapshot = .empty
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     @State private var reloads = 0
     @State private var deviceSnapshot: DDMDeviceStatusService.Snapshot = .empty
     @State private var fleetCounts: (enabled: Int, total: Int)? = (0, 0)
@@ -34,6 +36,7 @@ struct DDMBlueprintView: View {
         PageScaffold {
             DDMBlueprintView.header(kicker: showsPlatformSections
                 ? "Platform API" : "Declarative Device Management")
+            ScopeFootnote(note: wholeFleetNote)
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("declarative device management data"))
             } else {
@@ -49,6 +52,7 @@ struct DDMBlueprintView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .wholeFleetCaption([L("DDM Blueprints")], note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -744,3 +748,11 @@ enum DeviceScanCoverage {
             : L("Scan in progress: \(n) of \(m) Macs scanned this round")
     }
 }
+
+#if DEBUG
+#Preview("DDM Blueprints: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(DDMBlueprintView(), workspace: workspace)
+}
+#endif

@@ -197,10 +197,19 @@ final class FleetScopeWorkbookTests: XCTestCase {
     // MARK: Unfiltered
 
     func testWhatTheScopeDoesNotCountIsTheSameWithTheSwitchOnAndOff() throws {
+        // The caption the switch puts under a title says these figures count every device; it is
+        // the page's one line about the setting, so it is not a figure that differs.
+        // The caption takes the place of a blank row (a cell wider), so it reads as that row.
+        func figures(_ rows: [[String]]?) -> [[String]]? {
+            rows?.map {
+                $0.first?.hasPrefix("\"These figures count every device") == true
+                    || $0.allSatisfy(\.isEmpty) ? [""] : $0
+            }
+        }
         for name in ["Management Health", "EA Coverage", "Fleet Overview", "Cover"] {
-            let off = try tab(name)
+            let off = figures(try tab(name))
             // The Cover alone carries the scope note row.
-            let on = try tab(name, config: on)?.filter { $0.first != "Unmanaged Devices" }
+            let on = figures(try tab(name, config: on))?.filter { $0.first != "Unmanaged Devices" }
             XCTAssertNotNil(off, name)
             XCTAssertEqual(on, off, name)
         }

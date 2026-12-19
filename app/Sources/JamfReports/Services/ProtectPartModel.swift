@@ -85,6 +85,36 @@ enum ProtectPartModel {
         L("No identifier or ambiguous: \(count.n)")
     }
 
+    /// What the screen's no-record counts and scoped match are made from. `snapshotRevision`
+    /// rises each time the Protect snapshot lands: the counts copy its rows when they start, so
+    /// a snapshot that lands after the store has loaded must start them again.
+    static func noRecordKey(
+        source: String, storeRevision: Int, storeLoaded: Bool, withheld: Int?, hasInventory: Bool,
+        school: Bool, opensDeviceList: Bool, snapshotRevision: Int
+    ) -> String {
+        "\(source)|\(storeRevision)|\(storeLoaded)|\(withheld.map(String.init) ?? "")"
+            + "|\(hasInventory)|\(school)|\(opensDeviceList)|\(snapshotRevision)"
+    }
+
+    // MARK: - Match under the scope
+
+    /// The match the screen shows and the note under it. With the switch on the match is built
+    /// by the entry point the summary writes its share with, over the kept Macs on both sides, so
+    /// the screen and the day show one figure and the note names only what was left out. nil match
+    /// means the store's own (whole-fleet) match stands: the switch is off, or no inventory could
+    /// be read to rebuild it; the note then says that match counts every device.
+    static func matchUnderScope(
+        protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool,
+        devices: [FleetDevice], scope: FleetScope
+    ) -> (match: ProtectProCorrelation?, note: FleetScopeNote?) {
+        let match = scope.excludesUnmanaged ? ProtectProCorrelation.load(
+            protect: protect, profile: profile, demoMode: demoMode, school: school,
+            scope: scope) : nil
+        return (match, FleetScopeNote.matchShare(
+            devices: devices, scope: scope, macsOnly: true,
+            wholeFleetFigure: match == nil ? L("Protect match") : nil))
+    }
+
     // MARK: - Agent versions
 
     struct AgentVersionRow: Sendable, Equatable {

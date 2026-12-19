@@ -30,11 +30,17 @@ extension DemoData {
         return scope.excludesUnmanaged ? keptSecurityCloudFigures : largestSecurityCloudFigures
     }
 
-    private static let largestSecurityCloudFigures = makeSecurityCloudFigures(.whole)
-    private static let keptSecurityCloudFigures =
-        makeSecurityCloudFigures(FleetScope(excludesUnmanaged: true))
+    /// The match the Security Cloud screen shows with the switch on: the one the summary's
+    /// figures are made from.
+    static let keptSecurityCloudCorrelation =
+        makeSecurityCloudCorrelation(FleetScope(excludesUnmanaged: true))
 
-    private static func makeSecurityCloudFigures(_ scope: FleetScope) -> SecurityCloudSummaryFigures {
+    private static let largestSecurityCloudFigures = SecurityCloudSummaryFigures(
+        rows: securityRiskRows, correlation: makeSecurityCloudCorrelation(.whole))
+    private static let keptSecurityCloudFigures = SecurityCloudSummaryFigures(
+        rows: securityRiskRows, correlation: keptSecurityCloudCorrelation)
+
+    private static func makeSecurityCloudCorrelation(_ scope: FleetScope) -> SecurityCloudCorrelation {
         let fleet = scoped(scope)
         func udid(_ device: MobileDeviceInventoryItem) -> DeviceInventoryRecord {
             SecurityCloudCorrelation.udidRecord(device.general?.udid, source: "mobile")
@@ -44,10 +50,8 @@ extension DemoData {
             !scope.keeps(managed: MobileSummary.managedFlag(of: $0))
         }
         let kept = fleet.macRecords + fleet.mobile.richDevices.map(udid)
-        return SecurityCloudSummaryFigures(
-            rows: securityRiskRows,
-            correlation: SecurityCloudCorrelation.build(
-                rows: securityRiskRows, inventory: kept, leftOut: leftOut.map(udid)))
+        return SecurityCloudCorrelation.build(
+            rows: securityRiskRows, inventory: kept, leftOut: leftOut.map(udid))
     }
 
     /// One in twenty devices is HIGH; the first Mac is, and the first eight Macs show all four.

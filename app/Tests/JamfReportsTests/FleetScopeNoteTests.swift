@@ -5,6 +5,7 @@ import XCTest
 /// What a surface says about the devices a scope left out (spec Design 7): a count, "could not
 /// be counted" for a number that was never read (never 0), the sources it could not read and the
 /// devices kept with no managed state, from one place.
+@MainActor
 final class FleetScopeNoteTests: XCTestCase {
 
     private func note(
@@ -189,16 +190,16 @@ final class FleetScopeNoteTests: XCTestCase {
             macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 4, macsUnknown: 0))
         let whole = day(marker: nil)
         // Agreeing, or not read yet: the day's own note, or none.
-        XCTAssertNil(FleetScopeNote.forSummary(whole, saved: .whole))
-        XCTAssertNil(FleetScopeNote.forSummary(whole, saved: nil))
-        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: on), marked.scopeNote)
-        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: nil), marked.scopeNote)
+        XCTAssertEqual(FleetScopeNote.forSummary(whole, saved: .whole), [])
+        XCTAssertEqual(FleetScopeNote.forSummary(whole, saved: nil), [])
+        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: on), [try XCTUnwrap(marked.scopeNote)])
+        XCTAssertEqual(FleetScopeNote.forSummary(marked, saved: nil), [try XCTUnwrap(marked.scopeNote)])
         // Turned on before the next run: only the change is said, nothing about Macs counted.
         XCTAssertEqual(
-            try XCTUnwrap(FleetScopeNote.forSummary(whole, saved: on)).sentences,
+            try XCTUnwrap(FleetScopeNote.forSummary(whole, saved: on).first).sentences,
             ["Leave unmanaged devices out was turned on after this run, so its figures count every device until the next run."])
         // Turned off: the day's counts stay, and the change follows them.
-        let off = try XCTUnwrap(FleetScopeNote.forSummary(marked, saved: .whole)).sentences
+        let off = try XCTUnwrap(FleetScopeNote.forSummary(marked, saved: .whole).first).sentences
         XCTAssertEqual(off.first, "4 unmanaged Macs are left out of these figures.")
         XCTAssertEqual(
             off.last,
@@ -207,9 +208,117 @@ final class FleetScopeNoteTests: XCTestCase {
         var unreadable = FleetScope.whole
         unreadable.unreadable = true
         XCTAssertEqual(
-            FleetScopeNote.forSummary(whole, saved: unreadable)?.sentences,
-            ["Unmanaged Macs could not be counted this run."])
-        XCTAssertNil(FleetScopeNote.forSummary(nil, saved: on))
+            FleetScopeNote.forSummary(whole, saved: unreadable).map(\.sentences),
+            [["Unmanaged Macs could not be counted this run."]])
+        XCTAssertEqual(FleetScopeNote.forSummary(nil, saved: on), [])
+    }
+
+    /// A day's archived note describes that day's figures; it must not stand in for the warning
+    /// that the config the screen's live figures follow could not be read.
+    func testAnArchivedNoteDoesNotHideAnUnreadableConfig() throws {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let marked = day(marker: RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 4, macsUnknown: 0))
+        let notes = FleetScopeNote.forSummary(marked, saved: unreadable)
+        XCTAssertEqual(notes.map(\.sentences), [
+            ["4 unmanaged Macs are left out of these figures."],
+            ["Unmanaged Macs could not be counted this run."],
+        ], "the day's note, then the warning, and no comparison with a setting nobody could read")
+        XCTAssertEqual(
+            ScopeFootnote.text(notes),
+            "4 unmanaged Macs are left out of these figures. "
+                + "Unmanaged Macs could not be counted this run.")
+    }
+
+    /// Trends draws one note over whichever metric is shown: it follows that metric's population.
+    func testTheTrendsNoteFollowsThePopulationOfTheMetricShown() throws {
+        let on = FleetScope(excludesUnmanaged: true)
+        let marked = day(marker: RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, mobileKey: RecordedFleetScope.unmanagedOut,
+            macsLeftOut: 4, mobileLeftOut: 2, macsUnknown: 0, mobileUnknown: 0))
+        func text(_ metric: TrendSeries.Metric, _ summary: DailySummary?, _ saved: FleetScope?)
+            -> [String] {
+            FleetScopeNote.forMetric(metric, label: "Label", summary: summary, saved: saved)
+                .flatMap(\.sentences)
+        }
+        XCTAssertEqual(text(.stale, marked, on), ["4 unmanaged Macs are left out of these figures."])
+        XCTAssertEqual(
+            text(.mobileManaged, marked, on), ["2 unmanaged mobile devices are left out of these figures."])
+        // A product's own count is not recounted: no left-out claim, the whole-fleet caption.
+        XCTAssertEqual(
+            text(.securityCloudDevices, marked, on),
+            ["These figures count every device, unmanaged ones included: Label."])
+        // The switch off on both sides says nothing about any metric.
+        XCTAssertEqual(text(.securityCloudDevices, day(marker: nil), .whole), [])
+        XCTAssertEqual(text(.stale, day(marker: nil), .whole), [])
+        // A security share the day could not recount is whole fleet; one it recounted is not.
+        let wholeSecurity = day(marker: RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, securityWholeFleet: true,
+            macsLeftOut: 4, macsUnknown: 0))
+        XCTAssertEqual(
+            text(.fileVault, wholeSecurity, on),
+            ["These figures count every device, unmanaged ones included: Label."])
+        XCTAssertEqual(text(.fileVault, marked, on), ["4 unmanaged Macs are left out of these figures."])
+        // An unreadable config follows the population too.
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        XCTAssertEqual(
+            text(.mobileManaged, day(marker: nil), unreadable),
+            ["Unmanaged mobile devices could not be counted this run."])
+        XCTAssertEqual(text(.securityCloudDevices, day(marker: nil), unreadable), [])
+    }
+
+    /// A figure that counts no device has no scope note, and the security score, which mixes both
+    /// kinds of input, still names the ones that count every device.
+    func testTheTrendsNoteIsForDeviceFiguresAndTheScoreNamesItsWholeFleetInputs() throws {
+        let on = FleetScope(excludesUnmanaged: true)
+        let json = #"{"date":"2026-12-01","totalDevices":3,"source":"jamf-cli","compliancePct":80,"#
+            + #""fleetScope":{"key":"unmanaged-out","macsKey":"unmanaged-out","macsLeftOut":5,"#
+            + #""macsUnknown":0}}"#
+        let marked = try SummaryJSONParser.decode(Data(json.utf8))
+        for metric in [TrendSeries.Metric.serverCredentialSoonestDays, .jamfProNotifications,
+                       .protectOpenAlerts, .appInstallersAtLevel, .patchPoliciesAtLevel,
+                       .adeSyncFailing] {
+            XCTAssertEqual(
+                FleetScopeNote.forMetric(metric, label: "L", summary: marked, saved: on), [],
+                "\(metric)")
+        }
+        func text(_ metric: TrendSeries.Metric) -> [String] {
+            FleetScopeNote.forMetric(metric, label: "L", summary: marked, saved: on)
+                .flatMap(\.sentences)
+        }
+        XCTAssertEqual(text(.stale), ["5 unmanaged Macs are left out of these figures."])
+        XCTAssertEqual(text(.securityScore), [
+            "5 unmanaged Macs are left out of these figures.",
+            "These figures count every device, unmanaged ones included: Compliance benchmark.",
+        ])
+    }
+
+    /// A day that could not count the Macs and a live config that could not be read both say so;
+    /// the page says it once.
+    func testAFootnoteSaysEachSentenceOnce() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let uncounted = day(marker: RecordedFleetScope(macsKey: RecordedFleetScope.unmanagedOut))
+        let notes = FleetScopeNote.forSummary(uncounted, saved: unreadable)
+        XCTAssertEqual(
+            notes.flatMap(\.sentences),
+            ["Unmanaged Macs could not be counted this run.",
+             "Unmanaged Macs could not be counted this run."])
+        XCTAssertEqual(
+            ScopeFootnote.text(notes), "Unmanaged Macs could not be counted this run.")
+    }
+
+    func testTheTrendsSavedScopeIsReadAgainAfterARefresh() throws {
+        XCTAssertNotEqual(
+            TrendsView.savedScopeKey("k", reloads: 0), TrendsView.savedScopeKey("k", reloads: 1))
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/TrendsView.swift"),
+            encoding: .utf8)
+        XCTAssertTrue(source.contains(".task(id: Self.savedScopeKey("))
     }
 
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {

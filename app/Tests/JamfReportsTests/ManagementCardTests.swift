@@ -52,7 +52,7 @@ final class ManagementCardTests: XCTestCase {
         XCTAssertEqual(approved?.tone, .gap)
         XCTAssertEqual(approved?.opens, DeviceQuery(
             platforms: [.macOS], predicates: [.reason(.management(.notUserApproved))],
-            shown: ShownFigure(count: 1, figure: .other)))
+            shown: ShownFigure(count: 1, figure: .other), listsWholeFleet: true))
         XCTAssertEqual(card?.gaps.map(\.id), ["finding.notUserApproved"])
     }
 

@@ -119,23 +119,23 @@ final class FleetScopeLeftoversTests: XCTestCase {
         return device
     }
 
-    func testTheMatchNoteCountsUnmanagedMacsAndNamesTheWholeFleetShare() throws {
+    func testTheMatchNoteCountsTheUnmanagedDevicesLeftOutOfTheShare() throws {
         let devices = [
             device("a"), device("b", managed: false), device("c", managed: false),
             device("i", platform: .iPadOS, managed: false), device("j", platform: .iPadOS),
         ]
         let both = try XCTUnwrap(FleetScopeNote.matchShare(
-            devices: devices, scope: on, figure: "Security Cloud match", macsOnly: false))
+            devices: devices, scope: on, macsOnly: false))
         XCTAssertEqual(both.macsLeftOut, 2)
         XCTAssertEqual(both.mobileLeftOut, 1)
         XCTAssertTrue(both.englishText.contains("2 unmanaged Macs are left out of these figures."))
-        XCTAssertTrue(both.englishText.contains(
-            "These figures count every device, unmanaged ones included: Security Cloud match."))
+        XCTAssertFalse(both.englishText.contains("count every device"),
+                       "the share counts the kept devices, as the summary does")
         let macs = try XCTUnwrap(FleetScopeNote.matchShare(
-            devices: devices, scope: on, figure: "Protect match", macsOnly: true))
+            devices: devices, scope: on, macsOnly: true))
         XCTAssertNil(macs.mobileLeftOut, "Protect runs on Macs only")
         XCTAssertNil(FleetScopeNote.matchShare(
-            devices: devices, scope: .whole, figure: "Protect match", macsOnly: true))
+            devices: devices, scope: .whole, macsOnly: true))
     }
 
     func testTheMatchNoteLeavesAGroupUncountedWhenNoDeviceReportsAManagedState() throws {
@@ -144,13 +144,28 @@ final class FleetScopeLeftoversTests: XCTestCase {
             device("i", platform: .iPadOS, managed: nil),
         ]
         let note = try XCTUnwrap(FleetScopeNote.matchShare(
-            devices: devices, scope: on, figure: "Protect match", macsOnly: false))
+            devices: devices, scope: on, macsOnly: false))
         XCTAssertNil(note.macsLeftOut, "uncounted, never 0")
         XCTAssertNil(note.mobileLeftOut)
         XCTAssertEqual(note.macsUnknown, 2)
         XCTAssertEqual(note.mobileUnknown, 1)
         XCTAssertTrue(note.englishText.contains("Unmanaged Macs could not be counted this run."))
         XCTAssertFalse(note.englishText.contains("0 unmanaged"))
+    }
+
+    /// Fleet's cards count the left-out devices as the match shares do: a group where no device
+    /// reports a managed state is uncounted, never "0 unmanaged".
+    func testTheFleetCardsLeaveAGroupUncountedWhenNoDeviceReportsAManagedState() throws {
+        let none = [device("a", managed: nil), device("b", managed: nil)]
+        let note = try XCTUnwrap(FleetCounts.leftOutNote(none, scope: on))
+        XCTAssertNil(note.macsLeftOut)
+        XCTAssertEqual(note.macsUnknown, 2)
+        XCTAssertFalse(note.englishText.contains("0 unmanaged"))
+        let counted = try XCTUnwrap(FleetCounts.leftOutNote(
+            [device("a"), device("b", managed: false)], scope: on))
+        XCTAssertEqual(counted.macsLeftOut, 1)
+        XCTAssertNil(counted.mobileLeftOut, "no mobile device, nothing to say about them")
+        XCTAssertNil(FleetCounts.leftOutNote(none, scope: .whole))
     }
 
     func testTheSecurityCloudPartCarriesTheNoteOnlyWithTheSwitchOn() {
