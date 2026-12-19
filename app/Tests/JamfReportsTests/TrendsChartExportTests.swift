@@ -38,6 +38,13 @@ final class TrendsChartExportTests: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["JRC_CHART_PREVIEW_DIR"], !dir.isEmpty {
             let url = URL(fileURLWithPath: dir).appendingPathComponent("trends-export-marked.png")
             try marked.representation(using: .png, properties: [:])?.write(to: url)
+            // The same export at Guided, where the end name shares the room with the marker.
+            let guided = try render(
+                changes: [points[6].date],
+                levels: [AlertLevel(metric: .stale, threshold: 2, isBelow: false)],
+                labelsLineEnd: true)
+            try guided.representation(using: .png, properties: [:])?.write(
+                to: URL(fileURLWithPath: dir).appendingPathComponent("trends-export-guided.png"))
         }
     }
 
@@ -57,7 +64,7 @@ final class TrendsChartExportTests: XCTestCase {
         let short = TrendLineEndLabel.padding(for: "Stale")
         let long = TrendLineEndLabel.padding(for: String(repeating: "Management ", count: 12))
         XCTAssertLessThan(short, long)
-        XCTAssertEqual(long, TrendLineEndLabel.maxWidth + 6)
+        XCTAssertEqual(long, TrendLineEndLabel.maxWidth + TrendLineEndLabel.gap)
     }
 
     /// The exported image's title and subtitle, the takeaway's day included, are English while

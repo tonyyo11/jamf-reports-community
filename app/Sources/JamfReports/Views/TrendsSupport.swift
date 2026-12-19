@@ -234,7 +234,9 @@ struct TrendLineEndLabel: ChartContent {
 
     /// The longest the name runs before it is cut with an ellipsis.
     static let maxWidth: CGFloat = 140
-    static let gap: CGFloat = 6
+    /// From the point's centre, not the dot's edge: the mark is zero-size, so this clears the
+    /// dot (radius 3 to 6 pt) and the high marker with air to spare.
+    static let gap: CGFloat = 12
 
     /// How wide the name draws: `caption2` is 10 pt, and Helvetica measures a little narrower
     /// than the system font, so the estimate is padded.

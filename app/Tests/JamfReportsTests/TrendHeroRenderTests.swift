@@ -16,12 +16,12 @@ final class TrendHeroRenderTests: XCTestCase {
 
     private func model(
         _ summaries: [DailySummary], _ metric: TrendSeries.Metric, story: ChartStory = .annotated,
-        labels: MetricLabelInputs? = nil
+        labels: MetricLabelInputs? = nil, demoProfile: String? = nil, range: TrendRange = .all
     ) -> TrendsHeroModel {
         TrendsHeroModel.make(
-            store: TrendStore(summaries: summaries, range: .all), metric: metric, range: .all,
-            story: story, labels: labels ?? self.labels, alertLevels: [], demoProfile: nil,
-            demoScope: .whole, percentFormat: .standard)
+            store: TrendStore(summaries: summaries, range: range), metric: metric, range: range,
+            story: story, labels: labels ?? self.labels, alertLevels: [],
+            demoProfile: demoProfile, demoScope: .whole, percentFormat: .standard)
     }
 
     /// The fixture plus a newest day that records no Protect, Security Cloud or mobile figure.
@@ -135,6 +135,17 @@ final class TrendHeroRenderTests: XCTestCase {
                          selection: nil, width: width, to: out
                     .appendingPathComponent("hero-\(story.rawValue)-\(name)-\(Int(width)).png"))
             }
+        }
+        // A School workspace's demo series: the same hero over a different set of figures.
+        for story in [ChartStory.plain, .guided] {
+            let school = DemoData.schoolWorkspace
+            let metric = WorkspaceStore(demoMode: true).availableMetrics.first {
+                !TrendDemoSeries.points(for: $0, range: .w26, workspace: school, scope: .whole)
+                    .isEmpty
+            } ?? .stability
+            try save(model([], metric, story: story, demoProfile: school, range: .w26),
+                     selection: nil, width: width, to: out
+                .appendingPathComponent("hero-\(story.rawValue)-school-demo-\(Int(width)).png"))
         }
     }
 }
