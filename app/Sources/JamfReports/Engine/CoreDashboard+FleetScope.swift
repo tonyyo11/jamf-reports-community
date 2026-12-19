@@ -104,12 +104,16 @@ extension CoreDashboard {
     }
 
     /// OS Currency counts its mobile rows under the scope and its macOS row over every Mac, so
-    /// the note says what it left out of the first and that the second left nothing out.
+    /// the note says what it left out of the first and names the second as the exception.
     var osCurrencyScopeNote: String? {
         guard var note = scopeNote else { return nil }
         note.macsAbsent = true
-        note.wholeFleetFigures = ["macOS row"]
-        return note.englishText
+        // The run's whole-fleet figures (agent coverage, patch compliance) are not this sheet's.
+        note.wholeFleetFigures = []
+        let mobile = note.englishText
+        let macRow = "the macOS row, which counts every Mac, unmanaged ones included."
+        return mobile.isEmpty ? "The macOS row counts every Mac, unmanaged ones included."
+            : "\(mobile) The exception is \(macRow)"
     }
 
     typealias SecurityBasis = ReportEngine.SecurityBasis

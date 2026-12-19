@@ -52,7 +52,10 @@ final class FleetScopeSheetNoteTests: XCTestCase {
         let text = try XCTUnwrap(try note(on: "OS Currency"), "OS Currency has no scope note")
         XCTAssertTrue(text.contains("2 unmanaged mobile devices are left out of these figures."), text)
         XCTAssertTrue(
-            text.contains("These figures count every device, unmanaged ones included"), text)
+            text.contains("The exception is the macOS row, which counts every Mac, unmanaged ones included."),
+            text)
+        XCTAssertFalse(text.contains("These figures count every device"),
+                       "one sheet, one 'these figures': the second sentence names the exception: \(text)")
         XCTAssertFalse(text.contains("unmanaged Macs are left out"), "the Mac row leaves none out")
     }
 
