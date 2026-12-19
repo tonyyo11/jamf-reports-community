@@ -279,4 +279,51 @@ final class PresentControllerTests: XCTestCase {
         XCTAssertEqual(session.step, steps.last)
         XCTAssertFalse(session.canGoForward)
     }
+
+    // MARK: - The saved scope is read off the main actor, with the summaries
+
+    /// A workspace folder whose config.yaml has the switch `on`, as the saved file.
+    private func workspaceWithScope(on: Bool) throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-PresentScope-\(UUID().uuidString)", isDirectory: true)
+        let folder = root.appendingPathComponent("Jamf-Reports/present-test", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "devices:\n  exclude_unmanaged: \(on)\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.appendingPathComponent("Jamf-Reports").path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    func testOpeningReadsNoConfigOnTheMainActorAndTheLoadReadsTheSavedScope() throws {
+        try workspaceWithScope(on: true)
+        XCTAssertEqual(PresentSettings.capture(liveWorkspace()).scope, .whole,
+                       "capture reads no file: the scope arrives with the load")
+        XCTAssertEqual(
+            PresentController.load(profile: "present-test", isSchool: false).scope?
+                .excludesUnmanaged, true)
+    }
+
+    func testTheLoadsScopeReplacesTheOpeningOneBeforeTheSnapshotIsMade() async throws {
+        var withScope: PresentLoad = Self.load()
+        withScope.scope = FleetScope(excludesUnmanaged: true)
+        let controller = PresentController(
+            registry: FakeRegistry(), summaryCheck: { _ in true },
+            loader: { [withScope] _, _ in withScope })
+        controller.open(workspace: liveWorkspace())
+        XCTAssertFalse(try XCTUnwrap(controller.session).settings.scope.excludesUnmanaged)
+        await controller.startTask?.value
+        let session = try XCTUnwrap(controller.session)
+        XCTAssertTrue(session.settings.scope.excludesUnmanaged)
+        XCTAssertNotNil(session.snapshot)
+
+        let plain = PresentController(
+            registry: FakeRegistry(), summaryCheck: { _ in true }, loader: { _, _ in Self.load() })
+        plain.open(workspace: liveWorkspace())
+        await plain.startTask?.value
+        XCTAssertFalse(try XCTUnwrap(plain.session).settings.scope.excludesUnmanaged,
+                       "a load with no scope leaves the opening one")
+    }
 }

@@ -138,6 +138,9 @@ struct PresentLoad: Sendable {
     var inventoryDate: Date?
     var sofaRows: [SOFAFeedService.OSFamilyRow]
     var school: SchoolFleetService.Snapshot?
+    /// The saved fleet scope, read in the same off-main step just after the summaries, so the
+    /// note that compares the two reads files from the same moment. Nil where a caller has none.
+    var scope: FleetScope?
 }
 
 /// The settings read on the main actor when Present opens.
@@ -159,7 +162,8 @@ struct PresentSettings {
     /// The demo workspace's profile in demo mode, else nil.
     var demoProfile: String?
     var now: Date
-    /// The fleet scope the device counts follow; the loaded setting, the in-memory one in demo.
+    /// The fleet scope the device counts follow: the in-memory one in demo, else `.whole` until
+    /// `PresentController.start` sets the saved one that `PresentLoad.scope` read off the main actor.
     var scope: FleetScope = .whole
 }
 
