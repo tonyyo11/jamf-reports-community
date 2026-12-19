@@ -142,13 +142,13 @@ struct SecurityPostureService: Sendable {
     }
 
     /// The figures the screen shows that count every Mac whatever the switch says: the note's own
-    /// (Action Items, Agent coverage), the version distribution (its `os_version` rows are an
+    /// (Action Items, Agent coverage), the version distribution card (its `os_version` rows are an
     /// aggregate) and the score's patch and benchmark factors. Each once, in that order.
     private static func wholeFleetFigures(
         _ named: [String], factors: [SecurityScoreFactor], hasVersions: Bool
     ) -> [String] {
         let kinds = Set(factors.map(\.kind))
-        let more = (hasVersions ? [L("macOS version distribution")] : [])
+        let more = (hasVersions ? [L("macOS Version Distribution")] : [])
             + (kinds.contains(.patchCompliance) ? [L("Patch compliance")] : [])
             + (kinds.contains(.mscp) ? [L("Compliance benchmark")] : [])
         return named + more.filter { !named.contains($0) }

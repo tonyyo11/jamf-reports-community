@@ -55,7 +55,7 @@ enum SecurityCoverage {
         let everyLayer: Figure?
         let missing: Figure?
         /// Set exactly when `everyLayer` and `missing` are nil, but for a line with no kept
-        /// device, which has nothing to combine and carries no reason.
+        /// device, which has no layer figures and carries no reason.
         let notCombined: NotCombined?
         let noIdentifierOrAmbiguous: Figure
     }
@@ -268,7 +268,8 @@ enum SecurityCoverage {
             kind: kind, devices: total, managed: counter.figure([managedOn], of: [managedKnown]),
             leftOut: leftOut,
             managedNotReported: counter.figure([.reading(.managed, .notReported)]).count,
-            layers: results, everyLayer: every, missing: missing, notCombined: reason,
+            layers: noneKept ? [] : results, everyLayer: every, missing: missing,
+            notCombined: noneKept ? nil : reason,
             noIdentifierOrAmbiguous: counter.figure([.anyOf(layers.flatMap {
                 [.layerState($0, .noIdentifier), .layerState($0, .ambiguous)]
             })]))
@@ -370,6 +371,12 @@ enum SecurityCoverageText {
     /// The lead sentence of a line: Every layer over what it is read against, or the dash and
     /// why the two figures are not combined.
     static func leadText(_ line: SecurityCoverage.Line) -> String {
+        if line.devices.count == 0 {
+            switch line.kind {
+            case .macs: return L("No Macs counted: every Mac is unmanaged and left out")
+            case .mobile: return L("No mobile devices counted: every one is unmanaged and left out")
+            }
+        }
         guard let every = line.everyLayer, let of = every.of else {
             return line.notCombined.map(notCombinedText) ?? "—"
         }

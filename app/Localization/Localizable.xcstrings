@@ -102997,6 +102997,46 @@
         }
       }
     },
+    "No Macs counted: every Mac is unmanaged and left out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Macs gezählt: Alle Macs sind nicht verwaltet und ausgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún Mac contado: todos los Mac son no gestionados y están excluidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun Mac comptabilisé : tous les Mac sont non gérés et exclus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun Mac conteggiato: tutti i Mac non sono gestiti e sono esclusi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カウントされた Mac はありません: すべての Mac が管理対象外のため除外されています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum Mac contado: todos os Macs não são gerenciados e foram excluídos"
+          }
+        }
+      }
+    },
     "No Macs in this environment." : {
       "localizations" : {
         "de" : {
@@ -106697,6 +106737,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum grupo de dispositivos móveis encontrado."
+          }
+        }
+      }
+    },
+    "No mobile devices counted: every one is unmanaged and left out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Mobilgeräte gezählt: Alle sind nicht verwaltet und ausgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún dispositivo móvil contado: todos son no gestionados y están excluidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun appareil mobile comptabilisé : tous sont non gérés et exclus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun dispositivo mobile conteggiato: tutti non sono gestiti e sono esclusi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カウントされたモバイルデバイスはありません: すべて管理対象外のため除外されています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dispositivo móvel contado: todos não são gerenciados e foram excluídos"
           }
         }
       }
@@ -181707,46 +181787,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Versão do macOS alterada desde %@"
-          }
-        }
-      }
-    },
-    "macOS version distribution" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS-Versionsverteilung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribución de versiones de macOS"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Répartition des versions de macOS"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribuzione delle versioni di macOS"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOSバージョン分布"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distribuição de versões do macOS"
           }
         }
       }

@@ -74,6 +74,22 @@ final class FleetScopeKeptZeroTests: XCTestCase {
         XCTAssertEqual(report.groupSummary(.mobile, shown: [.mobileFleet], inputs: scoped), "")
     }
 
+    /// The glance names why it has no tile; a day that left every Mac out has Macs.
+    func testTheGlanceSaysEveryMacWasLeftOutNotThatTheFleetHasNone() throws {
+        func omission(_ scope: RecordedFleetScope?) throws -> String {
+            let summary = DailySummary(
+                date: "2026-12-17", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                fleetScope: scope)
+            var inputs = HtmlReport.Inputs()
+            inputs.summaries = [summary]
+            return try XCTUnwrap(try fixture.report().buildAtAGlance(inputs).omission)
+        }
+        let allOut = RecordedFleetScope(macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 12)
+        XCTAssertTrue(try omission(allOut).contains("unmanaged and left out"))
+        XCTAssertTrue(try omission(nil).contains("the fleet has no Macs"))
+    }
+
     // MARK: 36: the coverage line
 
     private func device(_ key: String, _ platform: DevicePlatform, managed: Bool?) -> FleetDevice {
@@ -104,6 +120,18 @@ final class FleetScopeKeptZeroTests: XCTestCase {
         let mobile = try XCTUnwrap(result.mobile)
         XCTAssertEqual(mobile.devices.count, 0)
         XCTAssertEqual(mobile.leftOut?.count, 1)
+    }
+
+    func testACoverageLineWithNoKeptDeviceHasNoLayerFiguresAndSaysSo() throws {
+        let devices = [device("m1", .macOS, managed: false), device("i1", .iOS, managed: false)]
+        for line in [try XCTUnwrap(coverage(devices).macs), try XCTUnwrap(coverage(devices).mobile)] {
+            XCTAssertTrue(line.layers.isEmpty, "nothing to count a layer over")
+            XCTAssertNil(line.everyLayer)
+            XCTAssertNil(line.missing)
+            XCTAssertNil(line.notCombined, "no reason to word over zero devices")
+            let lead = SecurityCoverageText.leadText(line)
+            XCTAssertTrue(lead.contains("unmanaged and left out"), lead)
+        }
     }
 
     func testACoverageLineWithNoDeviceAtAllIsStillNothing() {

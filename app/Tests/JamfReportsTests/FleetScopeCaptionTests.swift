@@ -85,7 +85,7 @@ final class FleetScopeCaptionTests: XCTestCase {
         XCTAssertFalse(posture.osVersions.isEmpty, "set up: the screen shows the version rows")
         XCTAssertTrue(figures.contains("Action Items"), "\(figures)")
         XCTAssertTrue(figures.contains("Agent coverage"), "\(figures)")
-        XCTAssertTrue(figures.contains("macOS version distribution"), "\(figures)")
+        XCTAssertTrue(figures.contains("macOS Version Distribution"), "\(figures)")
         XCTAssertTrue(figures.contains("Patch compliance"), "\(figures)")
         XCTAssertEqual(figures.contains("Compliance benchmark"), kinds.contains(.mscp), "\(figures)")
         XCTAssertEqual(Set(figures).count, figures.count, "each figure once: \(figures)")

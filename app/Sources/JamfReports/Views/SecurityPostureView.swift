@@ -812,7 +812,7 @@ struct ScoreBreakdownList: View {
     ScopeFootnote(note: FleetScopeNote(
         macsLeftOut: 4, macsUnknown: 2,
         wholeFleetFigures: [
-            L("Action Items"), L("Agent coverage"), L("macOS version distribution"),
+            L("Action Items"), L("Agent coverage"), L("macOS Version Distribution"),
             L("Patch compliance"), L("Compliance benchmark"),
         ]))
         .padding()
