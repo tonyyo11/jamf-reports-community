@@ -287,18 +287,15 @@ struct SchedulesView: View {
     /// next run parses, as on a live Mac, whose schedules list "—".
     private var nextUpSchedule: Schedule? {
         let enabled = filteredSchedules.filter(\.enabled)
-        let dated = enabled.compactMap { schedule in
-            Self.parseScheduleDate(schedule.next, reference: clockNow).map { (schedule, $0) }
-        }
+        let dated = enabled.compactMap { schedule in schedule.nextDate.map { (schedule, $0) } }
         return dated.min { $0.1 < $1.1 }?.0 ?? enabled.first ?? filteredSchedules.first
     }
 
     private var nextUpCallout: some View {
         let now = clockNow
         let next = nextUpSchedule
-        let nextDate = next.flatMap { Self.parseScheduleDate($0.next, reference: now) }
-        let lastDate = next.flatMap { Self.parseScheduleDate($0.last, reference: now) }
-        let progress = Self.intervalProgress(now: now, next: nextDate, last: lastDate)
+        let nextDate = next?.nextDate
+        let progress = Self.intervalProgress(now: now, next: nextDate, last: next?.lastDate)
         return GlassPane(borderColor: Theme.Colors.gold.opacity(0.4)) {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
@@ -366,32 +363,6 @@ struct SchedulesView: View {
         .sheet(isPresented: $showRunLog) {
             runLogSheet
         }
-    }
-
-    /// Parses schedule strings such as "Apr 27, 07:00" into the next future `Date`.
-    /// Falls back to nil if the format is unrecognized (e.g. "—").
-    nonisolated static func parseScheduleDate(_ raw: String, reference: Date) -> Date? {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, trimmed != "—" else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        let calendar = Calendar.current
-        let year = calendar.component(.year, from: reference)
-        for fmt in ["MMM d, HH:mm", "MMM d yyyy, HH:mm", "MMM d, h:mm a"] {
-            formatter.dateFormat = fmt
-            if let parsed = formatter.date(from: trimmed) {
-                var comps = calendar.dateComponents([.month, .day, .hour, .minute], from: parsed)
-                comps.year = year
-                if let candidate = calendar.date(from: comps) {
-                    if candidate < reference.addingTimeInterval(-86_400 * 7) {
-                        comps.year = year + 1
-                        return calendar.date(from: comps)
-                    }
-                    return candidate
-                }
-            }
-        }
-        return nil
     }
 
     private static func countdownString(now: Date, next: Date?) -> String {
