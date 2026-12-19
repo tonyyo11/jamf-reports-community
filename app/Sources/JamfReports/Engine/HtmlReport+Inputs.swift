@@ -63,6 +63,8 @@ extension HtmlReport {
         /// `devices.exclude_unmanaged` on, the kept Macs when the `security` rows could recount
         /// them (`scopeRun`).
         var totalDevices: Int = 0
+        /// The report `totalDevices` comes from, named where another source counts differently.
+        var totalDevicesSource = "security report"
         /// Macs in `computers` that are stale under the stale rule, over the kept Macs.
         var staleMacCount: Int = 0
         /// Macs in `computers` that are unmanaged and have never checked in (`BinaryMissing`),
@@ -109,6 +111,12 @@ extension HtmlReport {
         /// The Macs the header names. With the switch on and a count this run, the kept total, a
         /// measured zero included (Decision 6); else the first positive source, the stored
         /// summary's total last.
+        /// True when the header's count (the `computers` rows) and the fleet total differ, which
+        /// the header and the Computers tile then name by source (Decision 2026-12-14).
+        var macCountsDiffer: Bool {
+            scopeRun?.keptMacs == nil && !macRows.isEmpty && totalDevices > 0
+                && macRows.count != totalDevices
+        }
         var macCount: Int? {
             if let kept = scopeRun?.keptMacs { return kept }
             return [macRows.count, totalDevices, summaries.last?.totalDevices ?? 0]
@@ -228,8 +236,12 @@ extension HtmlReport {
 
         let secSummary = inputs.security.first { $0["section"] as? String == "summary" }
         let secData = secSummary?["data"] as? [String: Any] ?? [:]
-        inputs.totalDevices = asInt(secData["total_devices"])
-            ?? overviewDeviceCount(inputs.overview)
+        if let total = asInt(secData["total_devices"]) {
+            inputs.totalDevices = total
+        } else {
+            inputs.totalDevices = overviewDeviceCount(inputs.overview)
+            inputs.totalDevicesSource = "overview"
+        }
         let run = makeScopeRun(inputs)
         inputs.scopeRun = run
         let security = scopedSecurityCounts(run: run)
