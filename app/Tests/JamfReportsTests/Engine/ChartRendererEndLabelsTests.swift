@@ -1,5 +1,6 @@
 import XCTest
 import CoreGraphics
+import ImageIO
 @testable import JamfReports
 
 /// Slide-image extras of `ChartRenderer`: line-end labels and the footer's facts line. Both are
@@ -61,14 +62,73 @@ final class ChartRendererEndLabelsTests: XCTestCase {
 
     func testLabelsAndFactsChangeTheImage() throws {
         let lines = [series("Patch %", [60, 70, 80])]
-        let plain = ChartRenderer.lineChart(series: lines, yAxis: .percent, asOf: day("2026-12-03"))
-        let labelled = ChartRenderer.lineChart(series: lines, yAxis: .percent,
-                                               asOf: day("2026-12-03"), lineEndLabels: true)
-        let withFacts = ChartRenderer.lineChart(series: lines, yAxis: .percent,
-                                                asOf: day("2026-12-03"), facts: facts)
-        XCTAssertNotNil(plain)
+        let plain = try XCTUnwrap(ChartRenderer.lineChart(
+            series: lines, yAxis: .percent, asOf: day("2026-12-03")))
+        let labelled = try XCTUnwrap(ChartRenderer.lineChart(
+            series: lines, yAxis: .percent, asOf: day("2026-12-03"), lineEndLabels: true))
+        let withFacts = try XCTUnwrap(ChartRenderer.lineChart(
+            series: lines, yAxis: .percent, asOf: day("2026-12-03"), facts: facts))
         XCTAssertNotEqual(plain, labelled)
         XCTAssertNotEqual(plain, withFacts)
+    }
+
+    /// RGBA pixels of a PNG, top row first, at the PNG's own (2x) size.
+    private func pixels(_ png: Data) throws -> (bytes: [UInt8], width: Int, height: Int) {
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let (w, h) = (image.width, image.height)
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = try XCTUnwrap(CGContext(
+            data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return (bytes, w, h)
+    }
+
+    /// The labelled image holds a swatch in the line's colour and the name in ink, right of the
+    /// last plotted point, where the line itself no longer reaches.
+    func testAnEndLabelDrawsItsSwatchAndNameRightOfTheLastPoint() throws {
+        let size = ChartRenderer.defaultSize
+        let lines = [series("Patch %", [60, 70, 80], colour: 3)]
+        let asOf = day("2026-12-03")
+        let labelled = try XCTUnwrap(ChartRenderer.lineChart(
+            series: lines, yAxis: .percent, size: size, asOf: asOf, lineEndLabels: true))
+        // The plot's right edge does not depend on the tick labels or the footer; the last day
+        // sits a little inside it.
+        let plot = ChartRenderer.layout(
+            size: size, title: nil, legend: [], yLabel: nil, yTickLabels: ["100%"],
+            xLabelRowCount: 1, footnote: nil,
+            trailingInset: ChartRenderer.endLabelInset(["Patch %"], size: size)).plot
+        let lastX = ChartRenderer.xPosition(
+            day("2026-12-03"), first: day("2026-12-01"), last: day("2026-12-03"), plot: plot)
+        let swatchX = lastX + 8
+        let textX = swatchX + ChartRenderer.Style.swatch + ChartRenderer.Style.swatchGap
+        // Below the plot sit the date labels and the footer; the swatch is inside the plot's rows.
+        let band = (min: Int(size.height * 0.05 * 2), max: Int(size.height * 0.8 * 2))
+
+        func count(_ png: Data, from x0: CGFloat, to x1: CGFloat,
+                   where match: (Int, Int, Int) -> Bool) throws -> Int {
+            let (bytes, w, _) = try pixels(png)
+            var total = 0
+            for y in band.min..<band.max {
+                for x in Int(x0 * 2)..<min(w, Int(x1 * 2)) {
+                    let i = (y * w + x) * 4
+                    if match(Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2])) { total += 1 }
+                }
+            }
+            return total
+        }
+        let coloured = { (r: Int, g: Int, b: Int) in max(r, g, b) - min(r, g, b) > 40 }
+        let dark = { (r: Int, g: Int, b: Int) in max(r, g, b) < 90 }
+        let swatchEnd = swatchX + ChartRenderer.Style.swatch
+        // The swatch is a filled square: most of its pixels are the line's colour.
+        let swatchPixels = Int(ChartRenderer.Style.swatch * ChartRenderer.Style.swatch * 4)
+        XCTAssertGreaterThan(try count(labelled, from: swatchX, to: swatchEnd, where: coloured),
+                             swatchPixels / 2)
+        XCTAssertGreaterThan(
+            try count(labelled, from: textX, to: size.width - ChartRenderer.Style.pad,
+                      where: dark), 20, "the name is drawn in ink")
     }
 
     // MARK: - Line-end labels
