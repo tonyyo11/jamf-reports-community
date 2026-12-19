@@ -79,8 +79,9 @@ history entry. A value of an unexpected type is left out, never shown as off or 
 
 `restricted-software` saves `{total}`, the number of restricted-software records the login can
 read, and nothing else: the names, process names, ids and messages are not saved. A server with
-none saves 0, which shows as "0 records"; an answer that is not a list saves nothing, so the line
-reads "Could not be read", never 0.
+none saves 0, which shows as "0 records". An answer that is not a list of records saves nothing
+and the collect is recorded as failed, so the line reads "Could not be collected", never 0; an
+earlier count stays on the line with its date.
 
 `patch-title-configurations` saves each patch title's ID and name, whether its patch source is
 on, and the version of each package it holds, so a patch policy's target version can be checked

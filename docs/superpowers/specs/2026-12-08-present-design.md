@@ -576,11 +576,21 @@ name, tenant URL, token ID, or anything that opens a device list.
     them, so the workbook, HTML report and PDF are drawn as before. The facts
     row and hover stay out. D7 stands, and the footer gains range and source
     without a workspace name: a first line "As of <date>  ·  <first> → <last>
-    · N snapshots  ·  Source: jamf-cli snapshots" (the adoption chart is one
+    · N snapshots  ·  Source: <source>" (the adoption chart is one
     snapshot, so no range), then the definition-change note, takeaway and
     one-day note on a second line. The two lines did not fit one: with range
     and source the first line alone is about 440 pt, and the notes line
     about 740 pt, in a footnote band about 1120 pt wide.
+
+    **Note, 2026-12-19 (CodeRabbit on the layer 5 review; the footer's source).**
+    `<source>` is not always "jamf-cli snapshots". `FigureSource` names it from
+    the summaries of the days the chart draws (a band chart: of its range): "jamf-cli
+    snapshots", "CSV export" or "demo data", joined with " + " in that order when the
+    days differ, and "saved summaries" for a stored value it does not know (never
+    copied into the image). A demo workspace always says "demo data". The adoption
+    chart names its source the same way, from the figures' demo flag. The image
+    exports of Trends, Compliance Posture, Protect, Security Posture, Updates,
+    Patch and Extension Attributes use the same names.
 *   Save image for slide and Copy description (D8) sit under each chart in
     the Present window. The save panel opens on the Present window, which is
     on the shared screen, starting in the user's Desktop folder; its default
