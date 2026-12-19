@@ -1260,7 +1260,7 @@ struct OnboardingErrorBanner: View {
 #Preview("Onboarding: config.yaml cannot be read") {
     OnboardingErrorBanner(
         text: OnboardingFlow.FlowError.configUnreadable(
-            workspace: "production-east",
+            workspace: "lab-east",
             detail: "thresholds must be a mapping").localizedDescription)
         .padding(60)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
