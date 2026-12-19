@@ -71,7 +71,7 @@ struct SnapshotFleetDrift {
         // Each day's rows by their own managed flag: a Mac that went unmanaged since the
         // baseline has left the counted fleet, and one that came back has joined it.
         let (current, prior) = (
-            Self.kept(currentSnapshot.rows, scope), Self.kept(priorSnapshot.rows, scope))
+            Self.kept(currentSnapshot, scope), Self.kept(priorSnapshot, scope))
         func identified(_ macs: [ComputerDates]) -> [ComputerDates] {
             macs.filter { $0.jamfID != nil || $0.serial != nil }
         }
@@ -157,6 +157,41 @@ struct SnapshotFleetDrift {
         rows.filter { scope.keeps(managedText: $0.managedFlag.text) }
     }
 
+    /// The rows a scope counts of a snapshot read under it (`decode`): the summary's membership,
+    /// so the drift, the drill-down and the summary count the same Macs. Without keys, by flag.
+    static func kept(_ snapshot: ComputerSnapshot, _ scope: FleetScope) -> [ComputerDates] {
+        guard let keys = snapshot.keys else { return kept(snapshot.rows, scope) }
+        return snapshot.rows.filter {
+            scope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: keys).isKept
+        }
+    }
+
+    /// A `computers` file read for the drift. With the switch on it carries the keys the summary
+    /// counts under, built from this file's rows and the newest `device-compliance` file stamped
+    /// on the same local day: a collect saves each kind seconds apart, so the day pairs them.
+    /// A day with no such file (or one that will not read) is keyed by the `computers` rows
+    /// alone, the same on every day. Every read of a file for the drift goes through here.
+    static func decode(
+        _ data: Data, at date: Date, dataDir: URL, scope: FleetScope
+    ) -> ComputerSnapshot? {
+        guard let plain = ComputerDates.decodeComputerSnapshot(data) else { return nil }
+        guard scope.excludesUnmanaged else { return plain }
+        let compliance = CoreDashboard.complianceKinds
+            .flatMap { TrendStore.datedSnapshots(of: $0, in: dataDir) }
+            .filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
+            .max { $0.date < $1.date }
+            .flatMap { file -> [[String: Any]]? in
+                guard case .success(let bytes) = SnapshotPair.read(
+                    file.url, limit: BoundedFile.limit(forKind: "device-compliance"),
+                    dataDir: dataDir) else { return nil }
+                return ReportEngine.snapshotRows(bytes)
+            }
+        let keys = scope.unmanagedKeys(
+            computers: ReportEngine.snapshotRows(data), compliance: compliance)
+        return ComputerSnapshot(
+            rows: plain.rows, fileVaultReported: plain.fileVaultReported, keys: keys)
+    }
+
     enum FileVaultChange: Equatable { case turnedOff, stoppedReporting }
 
     /// The spec's transition table: on or warning to a gap is turned off; a reported value
@@ -201,10 +236,11 @@ extension CoreDashboard {
         }
         // Read inside the data folder like every other change read; a file that is there but
         // cannot be read says so, never "not collected".
-        func read(_ url: URL) throws -> ComputerSnapshot {
+        func read(_ url: URL, at date: Date) throws -> ComputerSnapshot {
             let result = SnapshotPair.read(url, limit: BoundedFile.inventoryLimit, dataDir: dataDir)
                 .flatMap { data in
-                    ComputerDates.decodeComputerSnapshot(data).map { .success($0) }
+                    SnapshotFleetDrift.decode(data, at: date, dataDir: dataDir, scope: fleetScope)
+                        .map { .success($0) }
                         ?? .failure(SnapshotReadFailure(.undecodable, file: url))
                 }
             switch result {
@@ -214,8 +250,8 @@ extension CoreDashboard {
                     "\(failure.file ?? "a computers snapshot") could not be read (\(failure.text))")
             }
         }
-        let current = try read(pair.current.url)
-        let prior = try read(pair.prior.url)
+        let current = try read(pair.current.url, at: pair.current.date)
+        let prior = try read(pair.prior.url, at: pair.prior.date)
         let rule = config.staleRule
         let drift = SnapshotFleetDrift(
             current: current, currentAt: pair.current.date,

@@ -387,6 +387,11 @@ Each decision gives the options, the recommendation first, and where the recomme
     row that matches one of them by a unique identifier is that device's row and is not counted,
     and a row that matches none or more than one stays. The list rows of a mobile snapshot, which
     carry no flag, leave with the inventory device they join to; a list row nothing joins stays.
+*   **Fleet Drift keys each day by the summary's rule.** The drift, its drill-down and the change
+    counts read each `computers` file with that file's own rows and the `device-compliance` file
+    stamped on the same local day, since a collect saves the two kinds seconds apart; a day with
+    no such file is keyed by its `computers` rows alone. Limits: a second collect on one day or a
+    pruned file can move a Mac with no flag of its own between Left Scope and Back in Scope.
 *   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
     identifier several of its records share is counted as ambiguous, not as moved by the scope,
     as the counted list already treats it.

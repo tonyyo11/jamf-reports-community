@@ -267,4 +267,58 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         XCTAssertEqual(result.ambiguous, 1)
     }
 
+    // MARK: - Finding 27: Fleet Drift counts the Macs the summary counts
+
+    private let anchor = GoldenFleetClock.anchorNoon()
+    private func at(_ day: Int) -> Date {
+        GoldenFleetClock.timestamp(dayOffset: day, hour: 6, minute: 0, relativeTo: anchor)
+    }
+
+    @discardableResult
+    private func installDay(_ kind: String, _ day: Int, _ rows: [[String: Any]]) throws -> URL {
+        try install(kind, rows, stamp: GoldenFleetClock.stamp(at(day)))
+    }
+
+    /// Mac 1 has no flag of its own: managed by compliance yesterday, unmanaged today. Mac 3 is
+    /// new today and unmanaged by compliance.
+    private func seedDrift() throws -> (today: [[String: Any]], compliance: [[String: Any]], url: URL) {
+        let one = mac("Mac-1", id: "1", serial: "S1")
+        let two = mac("Mac-2", id: "2", serial: "S2", managed: true)
+        let three = mac("Mac-3", id: "3", serial: "S3")
+        try installDay("computers", -1, [one, two])
+        try installDay("device-compliance", -1, [complianceRow("S1", managed: true)])
+        let today = [one, two, three]
+        let compliance = [complianceRow("S1", managed: false), complianceRow("S3", managed: false)]
+        let url = try installDay("computers", 0, today)
+        try installDay("device-compliance", 0, compliance)
+        return (today, compliance, url)
+    }
+
+    func testTheChangeCountsLeaveOutAMacTheComplianceFlagLeavesOut() throws {
+        let (today, compliance, url) = try seedDrift()
+        let landed = LandedSources()
+        landed.computerFile = .init(
+            stamp: GoldenFleetClock.stamp(at(0)), date: at(0), url: url)
+        let config = try ConfigLoader.loadFromString("devices:\n  exclude_unmanaged: true\n")
+        let part = try XCTUnwrap(ReportEngine.fleetChanges(
+            landed: landed, dataDir: dataDir, config: config, scope: on)?.computers)
+        let keys = on.unmanagedKeys(computers: today, compliance: compliance)
+        XCTAssertEqual(part.currentCount, on.keptComputers(today, keys: keys).count,
+                       "the drift counts what the summary's membership counts")
+        XCTAssertEqual(part.currentCount, 1)
+        XCTAssertEqual(part.priorCount, 2)
+        XCTAssertEqual(part.joined, 0, "Mac 3 is unmanaged by compliance: never counted, so not enrolled")
+        XCTAssertEqual(part.leftScope, 1, "Mac 1 is still enrolled and left the counted set")
+    }
+
+    func testTheDrillDownListsTheSameMacsAsTheCount() throws {
+        _ = try seedDrift()
+        let filter = ChangeFilter(
+            kind: .joined, currentStamp: GoldenFleetClock.stamp(at(0)),
+            baselineStamp: GoldenFleetClock.stamp(at(-1)), scope: RecordedFleetScope.unmanagedOut)
+        let all = ChangeFilterResolver.resolveAll(
+            filter, dataDir: dataDir, rule: StaleRule(days: 30), policy: SecurityControlPolicy())
+        XCTAssertEqual(all[.joined]?.outcome, .macs([]))
+        XCTAssertEqual(all[.left]?.outcome, .left([]))
+    }
 }

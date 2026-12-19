@@ -11,7 +11,8 @@ extension ReportEngine {
         landed: LandedSources, dataDir: URL, config: ReportConfig, scope: FleetScope? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> FleetChangeSummary? {
-        let computers = landed.computerFile.map { loadLanded($0, dataDir: dataDir) }
+        let scope = scope ?? FleetScope(config: config)
+        let computers = landed.computerFile.map { loadLanded($0, dataDir: dataDir, scope: scope) }
         let summary = FleetChangeSummary(
             computers: landed.computerFile.flatMap { file in
                 switch computers {
@@ -19,8 +20,7 @@ extension ReportEngine {
                     return computerChanges(
                         landed: snapshot, dataDir: dataDir, rule: config.staleRule,
                         policy: config.resolvedSecurityPolicy,
-                        scope: scope ?? FleetScope(config: config),
-                        onLine: onLine)
+                        scope: scope, onLine: onLine)
                 case .failure(let failure)?:
                     warn(failure, part: "Mac", onLine: onLine)
                     guard let baseline = SnapshotFleetDrift.baseline(
@@ -45,11 +45,11 @@ extension ReportEngine {
 
     /// The landed `computers` snapshot, read once here rather than on the collect's hot path.
     static func loadLanded(
-        _ file: LandedSources.LandedFile, dataDir: URL
+        _ file: LandedSources.LandedFile, dataDir: URL, scope: FleetScope = .whole
     ) -> Result<LandedSources.LandedComputers, SnapshotReadFailure> {
         SnapshotPair.read(file.url, limit: BoundedFile.inventoryLimit, dataDir: dataDir)
             .flatMap { data in
-                ComputerDates.decodeComputerSnapshot(data).map {
+                SnapshotFleetDrift.decode(data, at: file.date, dataDir: dataDir, scope: scope).map {
                     .success(.init(stamp: file.stamp, date: file.date, snapshot: $0))
                 } ?? .failure(SnapshotReadFailure(.undecodable, file: file.url))
             }
@@ -76,13 +76,14 @@ extension ReportEngine {
         var changes = ComputerChanges(
             currentStamp: landed.stamp,
             baselineStamp: PatchReleaseDateService.snapshotStamp(of: baseline.url),
-            currentCount: SnapshotFleetDrift.kept(landed.snapshot.rows, scope).count,
+            currentCount: SnapshotFleetDrift.kept(landed.snapshot, scope).count,
             staleDays: rule.days, staleBasis: rule.basis.map(\.rawValue),
             fileVaultRule: policy.fileVaultFingerprint,
             scope: scope.excludesUnmanaged ? RecordedFleetScope.unmanagedOut : nil)
         let read = SnapshotPair.read(baseline.url, limit: readLimit, dataDir: dataDir)
             .flatMap { data in
-                ComputerDates.decodeComputerSnapshot(data).map { .success($0) }
+                SnapshotFleetDrift.decode(
+                    data, at: baseline.date, dataDir: dataDir, scope: scope).map { .success($0) }
                     ?? .failure(SnapshotReadFailure(.undecodable, file: baseline.url))
             }
         let prior: ComputerSnapshot
