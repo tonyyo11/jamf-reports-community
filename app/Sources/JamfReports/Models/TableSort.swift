@@ -94,3 +94,33 @@ struct TableSort<Row>: SortComparator, Sendable {
         }.map(\.row)
     }
 }
+
+extension TableSort where Row: Sendable {
+    /// `sorted` off the main actor, for a table too large to sort in `body`.
+    static func sortedOffMain(
+        _ rows: [Row], by sort: TableSort?, value: @escaping @Sendable (Row, String) -> SortValue?
+    ) async -> [Row] {
+        await Task.detached(priority: .userInitiated) {
+            AppLogger.signpost("table-sort") { sorted(rows, by: sort, value: value) }
+        }.value
+    }
+}
+
+/// Rows sorted off the main actor and what they were sorted from. A table shows them only while
+/// they still match the rows and sort now wanted, and the rows as they come until then, so a
+/// frame is never stale and never empty.
+struct SortedRows<Row: Equatable & Sendable>: Equatable, Sendable {
+    private var source: [Row] = []
+    private var sort = ""
+    private var rows: [Row] = []
+
+    init() {}
+
+    init(source: [Row], sort: String, rows: [Row]) {
+        (self.source, self.sort, self.rows) = (source, sort, rows)
+    }
+
+    func shown(for source: [Row], sort: String) -> [Row] {
+        self.source == source && self.sort == sort ? rows : source
+    }
+}
