@@ -41,6 +41,11 @@ enum ChartRenderer {
 
     /// A line chart over days. `yAxis` is required so a percentage never lands on a count
     /// axis. One day of history is drawn as points in the middle with a note saying so.
+    ///
+    /// `facts` and `lineEndLabels` are for slide images only and default to off, so a report's
+    /// chart is drawn exactly as before. `facts` is a second footer line, above the notes, that
+    /// carries the as-of date followed by the text given; `lineEndLabels` names each line at
+    /// its end in place of the legend.
     static func lineChart(
         series: [ChartSeries],
         yAxis: ChartYAxis,
@@ -48,32 +53,37 @@ enum ChartRenderer {
         title: String? = nil,
         yLabel: String? = nil,
         footnote: String? = nil,
-        asOf: Date? = nil
+        asOf: Date? = nil,
+        facts: String? = nil,
+        lineEndLabels: Bool = false
     ) -> Data? {
         guard series.contains(where: { !$0.points.isEmpty }) else { return nil }
         return renderToPNG(size: size) { ctx in
             drawLineChart(ctx: ctx, series: series, yAxis: yAxis, size: size, title: title,
-                          yLabel: yLabel, footnote: footnote, asOf: asOf)
+                          yLabel: yLabel, footnote: footnote, asOf: asOf, facts: facts,
+                          lineEndLabels: lineEndLabels)
         }
     }
 
     /// A stacked area chart of Mac counts over days. One day is drawn as a stacked column.
+    /// `facts` as in `lineChart`.
     static func stackedAreaChart(
         series: [ChartSeries],
         size: CGSize = defaultSize,
         title: String? = nil,
         yLabel: String? = nil,
         footnote: String? = nil,
-        asOf: Date? = nil
+        asOf: Date? = nil,
+        facts: String? = nil
     ) -> Data? {
         guard series.contains(where: { !$0.points.isEmpty }) else { return nil }
         return renderToPNG(size: size) { ctx in
             drawStackedAreaChart(ctx: ctx, series: series, size: size, title: title,
-                                 yLabel: yLabel, footnote: footnote, asOf: asOf)
+                                 yLabel: yLabel, footnote: footnote, asOf: asOf, facts: facts)
         }
     }
 
-    /// A vertical bar chart for one snapshot.
+    /// A vertical bar chart for one snapshot. `facts` as in `lineChart`.
     static func barChart(
         data: BarChartData,
         yAxis: ChartYAxis,
@@ -81,12 +91,13 @@ enum ChartRenderer {
         title: String? = nil,
         yLabel: String? = nil,
         footnote: String? = nil,
-        asOf: Date? = nil
+        asOf: Date? = nil,
+        facts: String? = nil
     ) -> Data? {
         guard !data.categories.isEmpty else { return nil }
         return renderToPNG(size: size) { ctx in
             drawBarChart(ctx: ctx, data: data, yAxis: yAxis, size: size, title: title,
-                         yLabel: yLabel, footnote: footnote, asOf: asOf)
+                         yLabel: yLabel, footnote: footnote, asOf: asOf, facts: facts)
         }
     }
 
@@ -133,7 +144,8 @@ enum ChartRenderer {
 
     private static func drawLineChart(
         ctx: CGContext, series: [ChartSeries], yAxis: ChartYAxis, size: CGSize,
-        title: String?, yLabel: String?, footnote: String?, asOf: Date?
+        title: String?, yLabel: String?, footnote: String?, asOf: Date?, facts: String?,
+        lineEndLabels: Bool
     ) {
         let calendar = chartCalendar()
         let byDay = series.map { dailyValues($0, calendar: calendar) }
@@ -145,42 +157,66 @@ enum ChartRenderer {
         let strokeBreaks = zip(series, changes).map { s, changed in
             changed.union(s.gapBreaks.map(calendar.startOfDay))
         }
-        let note = lineNotes(series: series, footnote: footnote, asOf: asOf, calendar: calendar,
-                             first: first, last: last)
-        let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
-                         yTickLabels: ticks, xLabelRowCount: 1, footnote: note)
+        let footer = footerLines(asOf: asOf, facts: facts)
+        let note = lineNotes(series: series, footnote: footnote, asOf: footer.notesAsOf,
+                             calendar: calendar, first: first, last: last)
+        // Named at their ends, the lines need no legend, and the plot leaves room for the names.
+        let names = lineEndLabels ? series.map(\.label) : []
+        let lay = layout(size: size, title: title, legend: lineEndLabels ? [] : series.map(\.label),
+                         yLabel: yLabel, yTickLabels: ticks, xLabelRowCount: 1, footnote: note,
+                         facts: footer.facts, trailingInset: endLabelInset(names, size: size))
 
         drawYAxis(ctx: ctx, plot: lay.plot, scale: scale, labels: ticks)
         drawDateLabels(ctx: ctx, lay: lay, first: first, last: last, calendar: calendar)
         drawDefinitionMarkers(ctx: ctx, days: changes.reduce(into: Set<Date>()) { $0.formUnion($1) },
                               first: first, last: last, plot: lay.plot)
+        var ends: [(index: Int, point: CGPoint)] = []
         for (index, (s, values)) in zip(series, byDay).enumerated() {
-            let days = values.keys.sorted()
-            let pts = days.map { d in
-                CGPoint(x: xPosition(d, first: first, last: last, plot: lay.plot),
-                        y: yPosition(values[d] ?? 0, scale: scale, plot: lay.plot))
-            }
-            guard let start = pts.first else { continue }
-            ctx.setStrokeColor(s.color)
-            ctx.setLineWidth(2.5)
-            if pts.count > 1 {
-                ctx.move(to: start)
-                // A day whose definition changed, or that follows a run without the figure,
-                // starts a new stroke, not a join.
-                for (day, pt) in zip(days, pts).dropFirst() {
-                    if strokeBreaks[index].contains(day) { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
-                }
-                ctx.strokePath()
-            }
-            ctx.setFillColor(s.color)
-            let r: CGFloat = pts.count > 1 ? 3.5 : 6
-            for pt in pts {
-                ctx.fillEllipse(in: CGRect(x: pt.x - r, y: pt.y - r, width: 2 * r, height: 2 * r))
+            if let end = strokeSeries(ctx: ctx, series: s, values: values,
+                                      breaks: strokeBreaks[index], first: first, last: last,
+                                      scale: scale, plot: lay.plot) {
+                ends.append((index, end))
             }
         }
+        if lineEndLabels {
+            drawEndLabels(ctx: ctx, labels: endLabels(series: series, ends: ends, plot: lay.plot,
+                                                      size: size))
+        }
         drawChrome(ctx: ctx, lay: lay, title: title,
-                   legend: series.map { ChartLegendEntry(label: $0.label, color: $0.color) },
-                   yLabel: yLabel, footnote: note)
+                   legend: lineEndLabels ? [] : series.map {
+                       ChartLegendEntry(label: $0.label, color: $0.color)
+                   },
+                   yLabel: yLabel, footnote: note, facts: footer.facts)
+    }
+
+    /// One series' line and point markers; its newest point, or nil when it has none.
+    private static func strokeSeries(
+        ctx: CGContext, series s: ChartSeries, values: [Date: Double], breaks: Set<Date>,
+        first: Date, last: Date, scale: AxisScale, plot: CGRect
+    ) -> CGPoint? {
+        let days = values.keys.sorted()
+        let pts = days.map { d in
+            CGPoint(x: xPosition(d, first: first, last: last, plot: plot),
+                    y: yPosition(values[d] ?? 0, scale: scale, plot: plot))
+        }
+        guard let start = pts.first else { return nil }
+        ctx.setStrokeColor(s.color)
+        ctx.setLineWidth(2.5)
+        if pts.count > 1 {
+            ctx.move(to: start)
+            // A day whose definition changed, or that follows a run without the figure,
+            // starts a new stroke, not a join.
+            for (day, pt) in zip(days, pts).dropFirst() {
+                if breaks.contains(day) { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
+            }
+            ctx.strokePath()
+        }
+        ctx.setFillColor(s.color)
+        let r: CGFloat = pts.count > 1 ? 3.5 : 6
+        for pt in pts {
+            ctx.fillEllipse(in: CGRect(x: pt.x - r, y: pt.y - r, width: 2 * r, height: 2 * r))
+        }
+        return pts.last
     }
 
     /// A dashed vertical line, labelled at the top of the plot, on each day a definition changed.
@@ -306,7 +342,7 @@ enum ChartRenderer {
 
     private static func drawStackedAreaChart(
         ctx: CGContext, series: [ChartSeries], size: CGSize,
-        title: String?, yLabel: String?, footnote: String?, asOf: Date?
+        title: String?, yLabel: String?, footnote: String?, asOf: Date?, facts: String?
     ) {
         let calendar = chartCalendar()
         let byDay = series.map { dailyValues($0, calendar: calendar) }
@@ -315,10 +351,12 @@ enum ChartRenderer {
         let totals = days.map { d in byDay.reduce(0) { $0 + ($1[d] ?? 0) } }
         let scale = axisScale(maxValue: totals.max() ?? 0, kind: .count)
         let ticks = scale.ticks.map { tickLabel($0, kind: .count) }
-        let note = stackedNotes(footnote: footnote, first: first, last: last, asOf: asOf,
-                                calendar: calendar)
+        let footer = footerLines(asOf: asOf, facts: facts)
+        let note = stackedNotes(footnote: footnote, first: first, last: last,
+                                asOf: footer.notesAsOf, calendar: calendar)
         let lay = layout(size: size, title: title, legend: series.map(\.label), yLabel: yLabel,
-                         yTickLabels: ticks, xLabelRowCount: 1, footnote: note)
+                         yTickLabels: ticks, xLabelRowCount: 1, footnote: note,
+                         facts: footer.facts)
 
         drawYAxis(ctx: ctx, plot: lay.plot, scale: scale, labels: ticks)
         drawDateLabels(ctx: ctx, lay: lay, first: first, last: last, calendar: calendar)
@@ -348,21 +386,22 @@ enum ChartRenderer {
         }
         drawChrome(ctx: ctx, lay: lay, title: title,
                    legend: series.map { ChartLegendEntry(label: $0.label, color: $0.color) },
-                   yLabel: yLabel, footnote: note)
+                   yLabel: yLabel, footnote: note, facts: footer.facts)
     }
 
     // MARK: - Bar chart drawing
 
     private static func drawBarChart(
         ctx: CGContext, data: BarChartData, yAxis: ChartYAxis, size: CGSize,
-        title: String?, yLabel: String?, footnote: String?, asOf: Date?
+        title: String?, yLabel: String?, footnote: String?, asOf: Date?, facts: String?
     ) {
-        let note = barNotes(footnote: footnote, asOf: asOf)
+        let footer = footerLines(asOf: asOf, facts: facts)
+        let note = barNotes(footnote: footnote, asOf: footer.notesAsOf)
         let scale = axisScale(maxValue: data.values.max() ?? 0, kind: yAxis)
         let ticks = scale.ticks.map { tickLabel($0, kind: yAxis) }
         let lay = layout(size: size, title: title, legend: [], yLabel: yLabel,
                          yTickLabels: ticks, xLabelRowCount: data.subLabels == nil ? 1 : 2,
-                         footnote: note)
+                         footnote: note, facts: footer.facts)
         drawYAxis(ctx: ctx, plot: lay.plot, scale: scale, labels: ticks)
 
         let slot = lay.plot.width / CGFloat(data.categories.count)
@@ -396,7 +435,7 @@ enum ChartRenderer {
             }
         }
         drawChrome(ctx: ctx, lay: lay, title: title, legend: [], yLabel: yLabel,
-                   footnote: note)
+                   footnote: note, facts: footer.facts)
     }
 
     // MARK: - Donut drawing
@@ -492,7 +531,7 @@ enum ChartRenderer {
     /// Title, legend, y-axis title and footnote, each in its own `Layout` band.
     private static func drawChrome(
         ctx: CGContext, lay: Layout, title: String?, legend: [ChartLegendEntry],
-        yLabel: String?, footnote: String?
+        yLabel: String?, footnote: String?, facts: String? = nil
     ) {
         if let title, let rect = lay.title {
             drawText(ctx: ctx, text: fitted(title, fontSize: Style.titleFont,
@@ -514,8 +553,9 @@ enum ChartRenderer {
             drawText(ctx: ctx, text: yLabel, at: CGPoint(x: rect.minX, y: rect.midY),
                      fontSize: Style.axisFont, color: muted, alignment: .left)
         }
-        if let footnote, let rect = lay.footnote {
-            drawText(ctx: ctx, text: fitted(footnote, fontSize: Style.noteFont,
+        for (text, rect) in [(footnote, lay.footnote), (facts, lay.facts)] {
+            guard let text, let rect else { continue }
+            drawText(ctx: ctx, text: fitted(text, fontSize: Style.noteFont,
                                             maxWidth: rect.width + 1),
                      at: CGPoint(x: rect.minX, y: rect.midY), fontSize: Style.noteFont,
                      color: muted, alignment: .left)
@@ -599,6 +639,14 @@ enum ChartRenderer {
                    singleDayNote(first: first, last: last, calendar: calendar))
     }
 
+    /// A slide image's footer: with `facts`, the as-of date moves into that first line and the
+    /// notes line drops it, so each part is said once. Without it, the notes carry the date
+    /// as they always have.
+    static func footerLines(asOf: Date?, facts: String?) -> (facts: String?, notesAsOf: Date?) {
+        guard let facts else { return (nil, asOf) }
+        return (joinedNote(asOfLine(asOf), facts), nil)
+    }
+
     /// The newest point any series draws: the date a trend chart is "as of".
     static func newestPointDate(_ series: [ChartSeries]) -> Date? {
         series.flatMap(\.points).map(\.date).max()
@@ -613,7 +661,7 @@ enum ChartRenderer {
         asOfLine(asOf).map { joinedNote($0, footer) } ?? footer
     }
 
-    private static func joinedNote(_ a: String?, _ b: String?) -> String? {
+    static func joinedNote(_ a: String?, _ b: String?) -> String? {
         let parts = [a, b].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
     }

@@ -18,6 +18,9 @@ struct TrendSlide {
     let takeaway: String?
     /// The newest point the chart draws.
     let asOf: Date
+    /// `charts.story` as Present read it when it opened: Guided and above name each line at
+    /// its end, as the screen does.
+    let story: ChartStory
 }
 
 /// The workbook's macOS adoption chart.
@@ -43,8 +46,9 @@ enum SlideImage {
     @MainActor
     static func chart(from session: PresentSession) -> SlideChart? {
         Localization.english {
-            guard let model = session.heroModel, let store = session.snapshot?.store
+            guard let model = session.heroModel, let snapshot = session.snapshot
             else { return nil }
+            let store = snapshot.store
             let metric = model.metric
             let reason = model.definitionChanges.isEmpty
                 ? nil : store.definitionChangeReason(metric: metric)
@@ -58,7 +62,7 @@ enum SlideImage {
                 metric: metric, title: model.label, series: series,
                 yAxis: metric.unit == "%" ? .percent : .count,
                 definitionChangeDays: model.definitionChanges, definitionChangeReason: reason,
-                takeaway: model.takeawayText, asOf: asOf))
+                takeaway: model.takeawayText, asOf: asOf, story: snapshot.story))
         }
     }
 
@@ -69,40 +73,68 @@ enum SlideImage {
             case .trend(let slide) where slide.metric == .mscpBandTrend:
                 ChartRenderer.stackedAreaChart(
                     series: slide.series, title: slide.title, footnote: slide.takeaway,
-                    asOf: slide.asOf)
+                    asOf: slide.asOf, facts: facts(chart))
             case .trend(let slide):
                 ChartRenderer.lineChart(
                     series: slide.series, yAxis: slide.yAxis, title: slide.title,
-                    footnote: slide.takeaway, asOf: slide.asOf)
+                    footnote: slide.takeaway, asOf: slide.asOf, facts: facts(chart),
+                    lineEndLabels: slide.story.tellsTakeaway)
             case .adoption(let slide):
                 ChartRenderer.barChart(
                     data: slide.data, yAxis: .percent, title: OSAdoptionChart.title,
-                    yLabel: OSAdoptionChart.yLabel, footnote: slide.footnote, asOf: slide.asOf)
+                    yLabel: OSAdoptionChart.yLabel, footnote: slide.footnote, asOf: slide.asOf,
+                    facts: facts(chart))
             }
         }
     }
 
-    /// The note line `render` draws under the chart, through the renderer's own note builders:
-    /// one entry, its parts joined as the image shows them, the as-of line first.
+    /// The footer lines `render` draws under the chart, through the renderer's own builders, in
+    /// the order the image shows them: the as-of date with the range and source, then the
+    /// definition-change note, takeaway and one-day note when there are any.
     static func notes(for chart: SlideChart) -> [String] {
-        let note: String? = Localization.english {
+        Localization.english { () -> [String] in
+            let footer = ChartRenderer.footerLines(asOf: asOf(chart), facts: facts(chart))
+            let note: String?
             switch chart {
             case .trend(let slide):
                 let calendar = ChartRenderer.chartCalendar()
                 let days = slide.series.flatMap(\.points).map { calendar.startOfDay(for: $0.date) }
-                guard let first = days.min(), let last = days.max() else { return nil }
-                return slide.metric == .mscpBandTrend
+                guard let first = days.min(), let last = days.max() else { return [] }
+                note = slide.metric == .mscpBandTrend
                     ? ChartRenderer.stackedNotes(
-                        footnote: slide.takeaway, first: first, last: last, asOf: slide.asOf,
-                        calendar: calendar)
+                        footnote: slide.takeaway, first: first, last: last,
+                        asOf: footer.notesAsOf, calendar: calendar)
                     : ChartRenderer.lineNotes(
-                        series: slide.series, footnote: slide.takeaway, asOf: slide.asOf,
+                        series: slide.series, footnote: slide.takeaway, asOf: footer.notesAsOf,
                         calendar: calendar, first: first, last: last)
             case .adoption(let slide):
-                return ChartRenderer.barNotes(footnote: slide.footnote, asOf: slide.asOf)
+                note = ChartRenderer.barNotes(footnote: slide.footnote, asOf: footer.notesAsOf)
             }
+            return [footer.facts, note].compactMap { $0 }
         }
-        return note.map { [$0] } ?? []
+    }
+
+    /// What follows the as-of date in the footer's first line (D7): the range the chart covers,
+    /// worded as the Trends export's subtitle words it, and where the figures come from. Never
+    /// the workspace. The adoption chart is one snapshot, so it has no range.
+    private static func facts(_ chart: SlideChart) -> String {
+        var parts = ["Source: jamf-cli snapshots"]
+        if case .trend(let slide) = chart, let range = rangeText(slide.series) {
+            parts.insert(range, at: 0)
+        }
+        return parts.joined(separator: "  ·  ")
+    }
+
+    /// "2026-11-06 → 2026-12-05 · 30 snapshots", or "2026-12-05 · 1 snapshot": the first and
+    /// last day any series has a point, and how many days that is.
+    static func rangeText(_ series: [ChartSeries]) -> String? {
+        let calendar = ChartRenderer.chartCalendar()
+        let days = Set(series.flatMap(\.points).map { calendar.startOfDay(for: $0.date) }).sorted()
+        guard let first = days.first, let last = days.last else { return nil }
+        let day = SummaryJSONParser.dateFormatter
+        return first == last
+            ? "\(day.string(from: first)) · 1 snapshot"
+            : "\(day.string(from: first)) → \(day.string(from: last)) · \(days.count) snapshots"
     }
 
     /// Copy description (D8): the title, the takeaway when the story level shows one, and the
