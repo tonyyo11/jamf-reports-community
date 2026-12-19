@@ -105,11 +105,10 @@ struct ManagementHealthSection: View {
     }
 
     private func rowContent(_ row: ManagementCard.Row) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                // One gutter for every row, as wide as its widest pill (French "AVERTISSEMENT").
-                let gutter = PageTableMetrics.pillColumn(
-                    [.gap, .warning].map(Self.pillText), floor: 86, glyph: differentiate)
+        let pills = [ManagementCard.Tone.gap, .warning].map(Self.pillText)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: Self.rowSpacing) {
+                let gutter = Self.gutter(pills: pills, glyph: differentiate)
                 if row.tone == .neutral {
                     Color.clear.frame(width: gutter, height: 1)
                 } else {
@@ -132,13 +131,26 @@ struct ManagementHealthSection: View {
                 Text(breakdown)
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
-                    .padding(.leading, 96)
+                    .padding(.leading, Self.breakdownIndent(pills: pills, glyph: differentiate))
                     .textSelection(.enabled)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private static let rowSpacing: CGFloat = 10
+
+    /// One gutter for every row, as wide as its widest pill (French "AVERTISSEMENT"); 86 pt holds
+    /// the English ones.
+    static func gutter(pills: [String], glyph: Bool) -> CGFloat {
+        PageTableMetrics.pillColumn(pills, floor: 86, glyph: glyph)
+    }
+
+    /// Where a row's breakdown line starts: under the title, one row spacing past the gutter.
+    static func breakdownIndent(pills: [String], glyph: Bool) -> CGFloat {
+        gutter(pills: pills, glyph: glyph) + rowSpacing
     }
 
     static func pillText(_ tone: ManagementCard.Tone) -> String {
@@ -157,3 +169,13 @@ struct ManagementHealthSection: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Management health, breakdown lines") {
+    ManagementHealthSection(card: DemoData.managementCard)
+        .padding(16)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif
