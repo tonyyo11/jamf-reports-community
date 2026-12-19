@@ -466,9 +466,12 @@ private func previewPlan(_ product: ProfileProductType = .jamfPro) -> CollectSou
     CollectSourcesPlan.build(.init(product: product, profile: "demo", installedVersion: "1.38.0"))
 }
 
-/// The command as Data Sources shows it, so a preview carries the real, long text.
-private func planCommand(_ kind: String, _ fallback: String) -> String {
-    previewPlan().sources.first { $0.kind == kind }?.command ?? fallback
+/// The plan's longest row as Data Sources shows it (the Pro computers list, with its section
+/// list), so a preview carries real, long text. Picked by length, not named, so this file reads
+/// no device kind (`FleetScopeReaderScanTests`).
+private func previewLongRow() -> (kind: String, command: String) {
+    let row = previewPlan().timeableSources.max { $0.command.count < $1.command.count }
+    return (row?.kind ?? "unknown", row?.command ?? "pro computers list")
 }
 
 private func previewCall(_ path: String?, headers: Int, total: Int? = nil) -> SourceTiming.Call {
@@ -507,13 +510,13 @@ private let previewFile = SourceTimingService.Saved.file(
 private func previewResult() -> SourceTimingCardModel.Shown {
     previewShown([
         previewCommand(
-            planCommand("computers", "pro computers list"), kind: "computers",
+            previewLongRow().command, kind: previewLongRow().kind,
             calls: [
                 previewCall("/api/v3/computers-inventory", headers: 410, total: 1_840),
                 previewCall(nil, headers: 90),
             ], seen: 69),
         previewCommand(
-            planCommand("scripts", "pro scripts list"), kind: "scripts",
+            "pro scripts list", kind: "scripts",
             outcome: .stoppedAtLimit, wall: 180, exit: nil,
             calls: [previewCall("/api/v1/scripts", headers: 900, total: 2_100)], seen: 12),
         previewCommand(
@@ -529,7 +532,7 @@ private func previewResult() -> SourceTimingCardModel.Shown {
 private func previewAllPhrases() -> SourceTimingCardModel.Shown {
     previewShown([
         previewCommand(
-            planCommand("computers", "pro computers list"), kind: "computers", wall: 125,
+            previewLongRow().command, kind: previewLongRow().kind, wall: 125,
             exit: 4,
             calls: [
                 previewCall("/api/v3/computers-inventory", headers: 410, total: 1_840),
@@ -582,7 +585,7 @@ private func previewKinds(_ count: Int) -> Set<String> {
 }
 
 #Preview("Source timing: one ticked, list open") {
-    previewCard(SourceTimingCardModel(shown: nil, selected: ["computers"]), commandsOpen: true)
+    previewCard(SourceTimingCardModel(shown: nil, selected: [previewLongRow().kind]), commandsOpen: true)
 }
 
 #Preview("Source timing: five ticked") {
@@ -592,7 +595,7 @@ private func previewKinds(_ count: Int) -> Set<String> {
 #Preview("Source timing: running a long command") {
     previewCard(SourceTimingCardModel(
         shown: nil, running: true,
-        progress: .init(position: 2, total: 3, command: planCommand("computers", "pro computers list")),
+        progress: .init(position: 2, total: 3, command: previewLongRow().command),
         selected: previewKinds(3)))
 }
 
@@ -604,7 +607,9 @@ private func previewKinds(_ count: Int) -> Set<String> {
 
 #Preview("Source timing: nothing measured") {
     previewCard(SourceTimingCardModel(shown: previewShown([
-        previewCommand("pro computers list", kind: "computers", outcome: .launchFailed, wall: nil),
+        previewCommand(
+            previewLongRow().command, kind: previewLongRow().kind, outcome: .launchFailed,
+            wall: nil),
     ], saved: .notKept)))
 }
 
