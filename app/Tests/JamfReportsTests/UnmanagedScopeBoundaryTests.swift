@@ -332,11 +332,13 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             ["uuid": "00008101-FIXTURE0001", "hostname": "left-out-mac"],
         ])
         try flipMac10Unmanaged()
+        // The fixture is dated December 2026; the real clock would age its computers file out of
+        // the 168-hour limit a week later and the share would read nil.
         func share(_ keys: UnmanagedKeys?) throws -> MobileSummary.Share? {
             ReportEngine.protectSummaryFigures(
                 dataDir: fixture.dataDir, workspace: try WorkspaceID(validating: fixture.profile),
-                landed: ["protect-computers"], scope: FleetScope(excludesUnmanaged: true),
-                keys: keys)?.computers?.matched
+                landed: ["protect-computers"], now: FleetScopeWorkspace.day,
+                scope: FleetScope(excludesUnmanaged: true), keys: keys)?.computers?.matched
         }
         XCTAssertEqual(try share(try XCTUnwrap(landed.scopeKeys)), .init(met: 1, of: 1))
         XCTAssertNotEqual(try share(nil), .init(met: 1, of: 1), "set up: a rebuild drops Mac 10")
