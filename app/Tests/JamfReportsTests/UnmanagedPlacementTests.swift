@@ -149,18 +149,17 @@ final class UnmanagedFinalizeKeysTests: XCTestCase {
 }
 
 /// An unmanaged Mac that shares its serial with another and has an ID of its own: the `computers`
-/// rows find it by that ID and drop it, while the `security` rows carry no ID and look it up by
-/// serial alone, which a shared serial never matches. The Mac total drops it; the control shares
-/// cannot be recounted without it, so they stay whole fleet and say so (Decision 5).
+/// rows find it by that ID and drop it, while the `security` and `device-compliance` rows carry no
+/// ID and look it up by serial alone, which a shared serial never matches. The Mac total drops
+/// it; the control shares cannot be recounted without it, so they stay whole fleet and say so,
+/// and a stale row of its own is still counted (Decision 5).
 final class UnmanagedSharedSerialTests: XCTestCase {
 
-    private nonisolated(unsafe) var fixture: FleetScopeWorkspace!
-
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        fixture = try FleetScopeWorkspace(profile: "shared-serial", test: self)
+    /// Mac 7 turns unmanaged; Mac 8 keeps its flag and the serial they share. `mac7Stale` marks
+    /// Mac 7's `device-compliance` row stale.
+    private func workspace(_ profile: String, mac7Stale: Bool = false) throws -> FleetScopeWorkspace {
+        let fixture = try FleetScopeWorkspace(profile: profile, test: self)
         try fixture.install()
-        // Mac 7 turns unmanaged; Mac 8 keeps its flag and the serial they share.
         var computers = try fixture.fixtureRows("computers")
         for index in computers.indices
         where (computers[index]["general"] as? [String: Any])?["name"] as? String == "Fleet-Mac-07" {
@@ -171,15 +170,36 @@ final class UnmanagedSharedSerialTests: XCTestCase {
             computers[index]["general"] = general
         }
         try fixture.write("computers", rows: computers)
+        if mac7Stale {
+            var compliance = try fixture.fixtureRows("device-compliance")
+            for index in compliance.indices
+            where compliance[index]["name"] as? String == "Fleet-Mac-07" {
+                compliance[index]["stale"] = true
+                compliance[index]["days_since_contact"] = "90"
+            }
+            try fixture.write("device-compliance", rows: compliance)
+        }
+        return fixture
     }
 
     func testTheMacTotalDropsTheMacItsIDPlacesAndTheSharesStayWholeFleet() throws {
-        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        let day = try workspace("shared-serial").writeSummary(config: FleetScopeWorkspace.configText)
         let scope = try XCTUnwrap(day.fleetScope)
         XCTAssertEqual(scope.macsLeftOut, 5, "the four unmanaged Macs and Mac 7, found by its ID")
         XCTAssertEqual(day.totalDevices, 25)
         XCTAssertTrue(
             scope.securityWholeFleet,
             "a serial-only row cannot find Mac 7, so the shares are not recounted and say so")
+    }
+
+    func testTheStaleCountOverRowsWithNoIDStillHoldsTheDroppedMac() throws {
+        let fresh = try workspace("shared-serial-fresh")
+            .writeSummary(config: FleetScopeWorkspace.configText)
+        let stale = try workspace("shared-serial-stale", mac7Stale: true)
+            .writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(stale.totalDevices, 25, "set up: Mac 7 is out of the total")
+        XCTAssertEqual(
+            try XCTUnwrap(stale.staleCount), try XCTUnwrap(fresh.staleCount) + 1,
+            "its compliance row has no ID, so the dropped Mac's stale row is still counted")
     }
 }

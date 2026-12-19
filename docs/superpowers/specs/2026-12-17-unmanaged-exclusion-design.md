@@ -441,6 +441,14 @@ Each decision gives the options, the recommendation first, and where the recomme
     compliance file the summary ignored for its age cannot leave a different Mac out. A collect
     run on its own, or a day the run kept as it was, has no keys to hand over and rebuilds them as
     before.
+*   **A left-out Mac that only an ID can find.** A Mac whose serial another shares but whose ID is
+    its own is left out of the Mac total, because the `computers` rows carry its ID. The `security`
+    rows carry no ID and look it up by serial alone, which a shared serial never matches, so they
+    keep its row. The control shares are then not recounted over the kept Macs (their on-counts
+    would still hold that Mac): they stay whole fleet and the marker says so
+    (`securityWholeFleet`), and the stale count over `device-compliance` rows, which also have
+    no ID there, still holds it. The alternative, a second count of the left-out Macs a
+    serial-only row can find, would let the shares pass their own kept total. A test pins it.
 *   A mobile snapshot with no inventory rows carrying the flag (an old flat snapshot) excludes
     nothing, and the surface says "mobile management state was not collected" (class 16), not zero.
 
@@ -541,7 +549,10 @@ Each decision gives the options, the recommendation first, and where the recomme
     the Macs and of the mobile devices, so it reads as a different figure when either
     population's key changes; Protect matches Macs only. Whether the workspace has Macs is the
     whole fleet (`measuredMacs`), so a history of days that left every Mac out still offers the
-    Mac metrics.
+    Mac metrics. The Mac lines carry a mark only where a day carries the marker, so a workspace
+    with the switch off draws the sheet as before, whatever its stale rule did; Patch keeps its own
+    basis mark. An alert on a figure over two populations says how many it left out from the
+    populations the day scoped (`leftOutCounts`), not from comparing a joined basis with one key.
 
 ### Decision 9: default off, and what "unchanged" covers
 

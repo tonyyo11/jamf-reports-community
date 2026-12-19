@@ -222,8 +222,8 @@ struct UnmanagedKeys: Sendable {
     /// binary (`BinaryMissing.isMissing(computer:)`), which stay under Outreach whatever the scope
     /// says. A Mac only `device-compliance` lists has no dates and is not counted.
     let unmanagedNoBinaryCount: Int
-    /// Macs the join cannot place (no identifier, or one another Mac shares): kept whatever
-    /// their flag says, so a note names them.
+    /// Macs the join cannot place (no identifier of their own that no other Mac shares): kept
+    /// whatever their flag says, so a note names them.
     var unplacedCount: Int { macCount - placedCount }
     /// A source the caller could not read: the counts come from the other one alone, and the
     /// screen says they could not be fully counted.
