@@ -86,6 +86,51 @@ final class PDFExporterTests: XCTestCase {
                       "File should exist after creating intermediate directories")
     }
 
+    // MARK: - Content check
+
+    /// A print WebKit calls done but that left no bytes must fail, not become a report.
+    func testRequirePDFRefusesAnEmptyFile() {
+        XCTAssertThrowsError(try PDFExporter.requirePDF(Data())) { error in
+            XCTAssertEqual(
+                error.localizedDescription,
+                "PDF export failed during render: the print operation wrote an empty file")
+        }
+    }
+
+    /// Bytes that are not a PDF (a stalled print's leftovers, an HTML error page, a header cut
+    /// short) fail with the same error.
+    func testRequirePDFRefusesBytesWithoutAPDFHeader() {
+        for bytes in ["<html>stalled</html>", "%PDF", " %PDF-1.4", "PDF-1.7"] {
+            XCTAssertThrowsError(try PDFExporter.requirePDF(Data(bytes.utf8)), bytes) { error in
+                XCTAssertEqual(
+                    error.localizedDescription,
+                    "PDF export failed during render: "
+                        + "the print operation wrote a file that is not a PDF")
+            }
+        }
+    }
+
+    func testRequirePDFAcceptsAPDFHeader() throws {
+        try PDFExporter.requirePDF(Data("%PDF-1.7\n%%EOF\n".utf8))
+        try PDFExporter.requirePDF(Data("%PDF-".utf8))
+    }
+
+    /// The write step is where the check bites: bad bytes create no file, not even the folder,
+    /// and leave a report already at the path as it was.
+    func testWritePDFKeepsOutBadBytesAndLeavesAnExistingFileAlone() throws {
+        let fresh = outputDir.appendingPathComponent("new-folder/report.pdf")
+        XCTAssertThrowsError(try PDFExporter.writePDF(data: Data(), to: fresh))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fresh.path))
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: fresh.deletingLastPathComponent().path))
+
+        let existing = outputDir.appendingPathComponent("report.pdf")
+        let good = Data("%PDF-1.7\nold report".utf8)
+        try PDFExporter.writePDF(data: good, to: existing)
+        XCTAssertThrowsError(try PDFExporter.writePDF(data: Data("<html>".utf8), to: existing))
+        XCTAssertEqual(try Data(contentsOf: existing), good)
+    }
+
     // MARK: - Pagination
 
     private func exportedDocument(_ html: String, name: String) async throws -> PDFDocument {
