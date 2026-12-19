@@ -181,10 +181,7 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
                         encoding: .utf8)
         let before = store.overviewHealthLoadKey
 
-        let load = Task { await store.loadFleetDevices() }
-        await Task.yield()
-        store.profile = "typed-other"
-        await load.value
+        await store.loadFleetDevices(afterStart: { store.profile = "typed-other" })
 
         XCTAssertNotEqual(store.overviewHealthLoadKey, before, "a profile switch reloads Devices")
         XCTAssertEqual(
@@ -199,10 +196,7 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         let (store, _) = try await makeStore()
         let before = store.overviewHealthLoadKey
 
-        let load = Task { await store.loadFleetDevices() }
-        await Task.yield()
-        store.demoMode = true
-        await load.value
+        await store.loadFleetDevices(afterStart: { store.demoMode = true })
 
         XCTAssertNotEqual(store.overviewHealthLoadKey, before, "the demo flip reloads Devices")
         XCTAssertEqual(
