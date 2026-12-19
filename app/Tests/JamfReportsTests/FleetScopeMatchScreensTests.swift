@@ -59,6 +59,56 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         return device
     }
 
+    // MARK: The coverage row above both screens
+
+    func testTheCoverageRowCountsTheSameMatchAsTheProtectScreenWithTheSwitchOn() throws {
+        try installComputers()
+        let protect = [try protectRow(uuid: "udid-left", serial: "SER301"),
+                       try protectRow(uuid: "udid-kept", serial: "SER302"),
+                       try protectRow(uuid: "udid-stranger", serial: "SER999")]
+        let whole = ProtectProCorrelation.load(
+            protect: protect, profile: profile, demoMode: false)
+        let matches = PartHostView.coverageMatches(
+            stored: (protect: whole, securityCloud: nil), counted: [.protect],
+            inventory: .jamfPro, profile: profile, demoMode: false, scope: on,
+            protectRows: { protect }, securityCloudRead: nil)
+        XCTAssertEqual(whole?.matchedShare, MobileSummary.Share(met: 2, of: 3))
+        XCTAssertEqual(matches.protect?.matchedShare, MobileSummary.Share(met: 1, of: 2),
+                       "the row of the left-out Mac leaves both sides, as on the screen below")
+    }
+
+    func testTheCoverageRowKeepsTheStoresMatchWithTheSwitchOffAndReadsNoRows() throws {
+        let stored = ProtectProCorrelation.load(protect: [], profile: profile, demoMode: true)
+        var read = false
+        let matches = PartHostView.coverageMatches(
+            stored: (protect: stored, securityCloud: nil), counted: [.protect],
+            inventory: .jamfPro, profile: profile, demoMode: false, scope: .whole,
+            protectRows: { read = true; return [] }, securityCloudRead: nil)
+        XCTAssertEqual(matches.protect?.matchedShare, stored?.matchedShare)
+        XCTAssertFalse(read, "no scope, nothing to rebuild")
+    }
+
+    // MARK: What the Protect screen rebuilds the match from
+
+    func testTheProtectScreenRebuildsItsCountsWhenTheSnapshotLands() {
+        func key(_ revision: Int) -> String {
+            ProtectPartModel.noRecordKey(
+                source: "false|p", storeRevision: 3, storeLoaded: true, withheld: nil,
+                hasInventory: true, school: false, opensDeviceList: true, snapshotRevision: revision)
+        }
+        XCTAssertNotEqual(key(0), key(1),
+                          "the counts copy the snapshot's rows when they start, so a later one restarts them")
+        XCTAssertEqual(key(1), key(1))
+    }
+
+    /// The demo Protect match is built from every demo Mac, scope or not; it is the kept share
+    /// only while no demo Mac is unmanaged. If one ever is, the demo match must be rebuilt.
+    func testNoDemoMacIsLeftOutSoTheDemoProtectMatchIsTheKeptShare() {
+        let split = on.partition(DemoData.outreachRecords) { BinaryMissing.managed($0.managedState) }
+        XCTAssertEqual(split.leftOut, 0)
+        XCTAssertFalse(DemoData.outreachRecords.isEmpty)
+    }
+
     // MARK: Protect
 
     func testTheProtectScreenCountsTheKeptMacsOnBothSidesUnderTheScope() throws {

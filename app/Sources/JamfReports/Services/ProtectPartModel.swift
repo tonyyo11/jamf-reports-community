@@ -85,6 +85,17 @@ enum ProtectPartModel {
         L("No identifier or ambiguous: \(count.n)")
     }
 
+    /// What the screen's no-record counts and scoped match are made from. `snapshotRevision`
+    /// rises each time the Protect snapshot lands: the counts copy its rows when they start, so
+    /// a snapshot that lands after the store has loaded must start them again.
+    static func noRecordKey(
+        source: String, storeRevision: Int, storeLoaded: Bool, withheld: Int?, hasInventory: Bool,
+        school: Bool, opensDeviceList: Bool, snapshotRevision: Int
+    ) -> String {
+        "\(source)|\(storeRevision)|\(storeLoaded)|\(withheld.map(String.init) ?? "")"
+            + "|\(hasInventory)|\(school)|\(opensDeviceList)|\(snapshotRevision)"
+    }
+
     // MARK: - Match under the scope
 
     /// The match the screen shows and the note under it. With the switch on the match is built

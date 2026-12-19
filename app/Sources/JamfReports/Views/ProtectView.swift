@@ -18,6 +18,8 @@ struct ProtectView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// Rises when `snapshot` lands, so the counts built from its rows start again.
+    @State private var snapshotRevision = 0
     @State private var environment = EnvironmentProfiles.none
     @State private var showingConnect = false
     /// The "no Protect record" counts, built off the main actor from the store's devices.
@@ -209,15 +211,19 @@ struct ProtectView: View {
             alertViews = loaded.2
         }
         loadedSource = source
+        snapshotRevision += 1
     }
 
-    /// Changes when the workspace does and when the store lands different devices or a
-    /// different withheld verdict, so the counts follow each input they are made from.
+    /// Changes when the workspace does, when the store lands different devices or a different
+    /// withheld verdict, and when the Protect snapshot lands, so the counts follow each input
+    /// they are made from.
     private var noRecordKey: String {
         let store = workspace.fleetDevices
-        return "\(dataSource)|\(store.revision)|\(store.state == .loaded)"
-            + "|\(store.layerWithheld[.protect].map(String.init) ?? "")|\(hasInventory)"
-            + "|\(workspace.environmentProducts.isSchool)|\(workspace.opensDeviceList)"
+        return ProtectPartModel.noRecordKey(
+            source: dataSource, storeRevision: store.revision, storeLoaded: store.state == .loaded,
+            withheld: store.layerWithheld[.protect], hasInventory: hasInventory,
+            school: workspace.environmentProducts.isSchool,
+            opensDeviceList: workspace.opensDeviceList, snapshotRevision: snapshotRevision)
     }
 
     /// Counts the Macs off the main actor: the store holds every device in the workspace. Until
@@ -972,8 +978,8 @@ struct ProtectView: View {
 
     private static let proMatchRowLimit = 50
 
-    /// The match the store holds, which the coverage row's Protect figure is too, or with the
-    /// unmanaged switch on the one over the kept Macs that the summary records. A workspace with
+    /// The match the store holds, or with the unmanaged switch on the one over the kept Macs that
+    /// the summary records; the coverage row above counts the same one. A workspace with
     /// no inventory, or a list newer than its inventory by too much, draws a fixed line and reads
     /// nothing from the store.
     @ViewBuilder

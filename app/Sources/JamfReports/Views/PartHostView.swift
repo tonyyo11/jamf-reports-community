@@ -139,6 +139,8 @@ struct PartHostView: View {
             inventory: products.isSchool
                 ? ProtectProCorrelation.Inventory.jamfSchool : .jamfPro,
             protect: store.protectCorrelation, securityCloud: store.securityCloudCorrelation,
+            securityCloudRead: store.securityCloudRead, profile: workspace.profile,
+            demoMode: workspace.demoMode,
             withheld: store.layerWithheld, scope: store.fleetScope,
             dates: SecurityCoverage.Dates(
                 inventory: store.collected[products.isSchool ? .jamfSchool : .jamfProComputer],
@@ -148,9 +150,18 @@ struct PartHostView: View {
         let fresh = await ScreenLoad.paint(
             stillCurrent: { key == coverageKey },
             read: {
-                SecurityCoverage.compute(
+                let matches = Self.coverageMatches(
+                    stored: (inputs.protect, inputs.securityCloud), counted: inputs.counted,
+                    inventory: inputs.inventory, profile: inputs.profile,
+                    demoMode: inputs.demoMode, scope: inputs.scope,
+                    protectRows: {
+                        inputs.demoMode ? DemoData.protectSnapshot.computers
+                            : ProtectDashboardService.load(profile: inputs.profile).computers
+                    },
+                    securityCloudRead: inputs.securityCloudRead)
+                return SecurityCoverage.compute(
                     devices: inputs.devices, counted: inputs.counted, inventory: inputs.inventory,
-                    protect: inputs.protect, securityCloud: inputs.securityCloud,
+                    protect: matches.protect, securityCloud: matches.securityCloud,
                     withheld: inputs.withheld, dates: inputs.dates,
                     // The change log keeps no layer history yet, so the caption says so.
                     layerHistory: [], scope: inputs.scope)
@@ -161,6 +172,27 @@ struct PartHostView: View {
     }
 
     // MARK: - Pure decisions
+
+    /// The matches the row counts. With the switch on they are the ones the Protect and Security
+    /// Cloud screens below it show and the summary records, over the kept devices on both
+    /// sides; the store's own count every device. A match that cannot be rebuilt (no inventory
+    /// to read) stays the store's. `protectRows` is read only when a Protect match is rebuilt.
+    nonisolated static func coverageMatches(
+        stored: (protect: ProtectProCorrelation?, securityCloud: SecurityCloudCorrelation?),
+        counted: Set<SecurityLayer>, inventory: ProtectProCorrelation.Inventory, profile: String,
+        demoMode: Bool, scope: FleetScope, protectRows: () -> [ProtectComputerRow],
+        securityCloudRead: SecurityRiskRead?
+    ) -> (protect: ProtectProCorrelation?, securityCloud: SecurityCloudCorrelation?) {
+        guard scope.excludesUnmanaged else { return stored }
+        let protect = counted.contains(.protect) ? ProtectProCorrelation.load(
+            protect: protectRows(), profile: profile, demoMode: demoMode,
+            school: inventory == .jamfSchool, scope: scope) : nil
+        let securityCloud = counted.contains(.securityCloud)
+            ? SecurityCloudPartModel.correlationUnderScope(
+                read: securityCloudRead, profile: profile, demoMode: demoMode, scope: scope)
+            : nil
+        return (protect ?? stored.protect, securityCloud ?? stored.securityCloud)
+    }
 
     /// What the header above the selected part draws.
     struct HeaderChoice: Equatable {
