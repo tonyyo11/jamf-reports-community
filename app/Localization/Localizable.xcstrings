@@ -35487,13 +35487,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Activo» ahora cuenta los Mac con una fecha de hace menos de %lld día. Antes contaba todos los Mac que no estaban obsoletos, así que un Mac sin fecha, con una fecha futura o sin binario de Jamf contaba como activo."
+            "value" : "«Activo» ahora cuenta los Mac con una fecha de hace %lld día o menos. Antes contaba todos los Mac que no estaban obsoletos, así que un Mac sin fecha, con una fecha futura o sin binario de Jamf contaba como activo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Actif » compte désormais les Mac dont la date remonte à moins de %lld jour. Avant, il comptait chaque Mac non obsolète : un Mac sans date, avec une date dans le futur ou sans binaire Jamf comptait donc comme actif."
+            "value" : "« Actif » compte désormais les Mac dont la date remonte à %lld jour ou moins. Avant, il comptait chaque Mac non obsolète : un Mac sans date, avec une date dans le futur ou sans binaire Jamf comptait donc comme actif."
           }
         },
         "it" : {
@@ -35527,13 +35527,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Activo» ahora cuenta los Mac con una fecha de hace menos de %lld días. Antes contaba todos los Mac que no estaban obsoletos, así que un Mac sin fecha, con una fecha futura o sin binario de Jamf contaba como activo."
+            "value" : "«Activo» ahora cuenta los Mac con una fecha de hace %lld días o menos. Antes contaba todos los Mac que no estaban obsoletos, así que un Mac sin fecha, con una fecha futura o sin binario de Jamf contaba como activo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Actif » compte désormais les Mac dont la date remonte à moins de %lld jours. Avant, il comptait chaque Mac non obsolète : un Mac sans date, avec une date dans le futur ou sans binaire Jamf comptait donc comme actif."
+            "value" : "« Actif » compte désormais les Mac dont la date remonte à %lld jours ou moins. Avant, il comptait chaque Mac non obsolète : un Mac sans date, avec une date dans le futur ou sans binaire Jamf comptait donc comme actif."
           }
         },
         "it" : {
