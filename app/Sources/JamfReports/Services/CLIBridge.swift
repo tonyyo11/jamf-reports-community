@@ -426,8 +426,9 @@ final class CLIBridge {
             AppLogger.cli.warning(
                 "CLIBridge.runAndCapture: terminated after \(timeout, privacy: .public)s timeout"
             )
+            let limit = Int(timeout.rounded(.up))
             onLine(.init(timestamp: Date(), level: .warn,
-                         text: "\(Self.timedOutLinePrefix)\(Int(timeout.rounded(.up)))s — stopped"))
+                         text: "\(Self.timedOutLinePrefix)\(limit)s — stopped"))
             return (Self.exitCodeTimedOut, box.snapshot())
         }
         return (code, box.snapshot())

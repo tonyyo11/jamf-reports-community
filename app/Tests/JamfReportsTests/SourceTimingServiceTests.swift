@@ -452,7 +452,12 @@ final class SourceTimingServiceTests: XCTestCase {
         XCTAssertEqual(forgotten, ["gone", "trashed"])
         XCTAssertFalse(try ProfileService.removeLocalWorkspace(
             profile: "gone", forgetTiming: { forgotten.append($0) }), "already gone")
-        XCTAssertEqual(forgotten, ["gone", "trashed"], "nothing removed, nothing forgotten")
+        XCTAssertFalse(try ProfileService.trashLocalWorkspace(
+            profile: "trashed", trash: { try FileManager.default.removeItem(at: $0) },
+            forgetTiming: { forgotten.append($0) }), "already gone")
+        XCTAssertEqual(
+            forgotten, ["gone", "trashed", "gone", "trashed"],
+            "a result left behind by an earlier removal goes too")
     }
 
     // MARK: - The real executor

@@ -469,6 +469,8 @@ enum ProfileService {
         do {
             try FileManager.default.removeItem(at: url)
         } catch let error as NSError where error.code == NSFileNoSuchFileError {
+            // The folder is gone already; its saved Source timing result may not be.
+            forgetTiming(profile)
             return false
         }
         removeChangeLog(dataDir: logKey, profile: profile)
@@ -487,7 +489,10 @@ enum ProfileService {
         forgetTiming: (String) -> Void = { SourceTimingService.forget(profile: $0) }
     ) throws -> Bool {
         let url = try confinedWorkspaceFolder(profile: profile)
-        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            forgetTiming(profile)
+            return false
+        }
         let logKey = WorkspacePaths.dataDirOrLog(for: profile, category: .collect)
         try trash(url)
         removeChangeLog(dataDir: logKey, profile: profile)

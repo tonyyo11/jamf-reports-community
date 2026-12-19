@@ -223,10 +223,6 @@ enum SourceTimingService {
         private let serverHosts: [String: [String]]
         /// Per login, the templated form of its server URL's path, longest first.
         private let basePrefixes: [String: [String]]
-        /// Logins whose configured server URL was read. For any other the path in front of the
-        /// API is unknown, and a self-hosted context such as `/acmecorp` would pass for a word,
-        /// so only what follows a known API root is kept.
-        private let urlRead: Set<String>
         private let localWorkspaces: [String]
         private let cache = NSLock()
         private var seen: [String: String] = [:]
@@ -245,22 +241,13 @@ enum SourceTimingService {
                 uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
             serverHosts = Dictionary(
                 uniqueKeysWithValues: names.map { ($0, dependencies.serverHosts($0)) })
-            let basePaths = Dictionary(
-                uniqueKeysWithValues: names.map { ($0, dependencies.basePaths($0)) })
-            urlRead = Set(basePaths.filter { !$0.value.isEmpty }.keys)
-            basePrefixes = basePaths.mapValues { paths in
-                let prefixes = Set(paths.filter { !$0.isEmpty }.map {
+            basePrefixes = Dictionary(uniqueKeysWithValues: names.map { name in
+                let prefixes = Set(dependencies.basePaths(name).filter { !$0.isEmpty }.map {
                     SourceTimingParser.templated($0.map { Substring($0) })
                 })
-                return prefixes.sorted { $0.count > $1.count }
-            }
+                return (name, prefixes.sorted { $0.count > $1.count })
+            })
             localWorkspaces = dependencies.localWorkspaces()
-            if urlRead.count < names.count {
-                AppLogger.event(
-                    .collect, .info,
-                    "Source timing: a server URL was not read, so its stored paths keep only "
-                        + "what follows a known API root")
-            }
         }
 
         func redact(_ text: String, login: String) -> String {
@@ -268,7 +255,7 @@ enum SourceTimingService {
             if let known = cache.withLock({ seen[key] }) { return known }
             let stripped = Self.strippingBase(text, prefixes: basePrefixes[login] ?? [])
             let value = LogRedactor.redactedForSharing(
-                urlRead.contains(login) ? stripped : Self.fromKnownRoot(stripped),
+                Self.fromKnownRoot(stripped),
                 profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
                 localWorkspaces: { localWorkspaces })
