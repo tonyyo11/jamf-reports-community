@@ -1,0 +1,245 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// One Mac total, its source and its whole-fleet count, chosen in one place (unmanaged-exclusion
+/// design, Decision 4): the summary, the workbook, the HTML report and the screens read the
+/// same aggregate, label the same base, divide an agent's installed count by the same whole
+/// fleet, and recount the `security` rows only when they are what the aggregate came from.
+final class UnmanagedMacTotalTests: XCTestCase {
+
+    private var fixture: FleetScopeWorkspace!
+    private static let on = FleetScopeWorkspace.on
+
+    private static let agentsYAML = FleetScopeWorkspace.configText + """
+        security_agents:
+          - name: Falcon
+            column: Falcon State
+            connected_value: connected
+        """
+
+    /// The same, scored by the agent factor alone, so the score is the agent share.
+    private static let agentScoreYAML = agentsYAML + """
+
+        security_policy:
+          score_factors:
+            - factor: agent
+              agent: Falcon
+              weight: 100
+        """
+
+    override func setUpWithError() throws {
+        fixture = try FleetScopeWorkspace(profile: "mac-total", test: self)
+        try fixture.install()
+    }
+
+    /// The fixture's `security` rows with `total_devices` set, and `devices` in place of its
+    /// per-Mac rows when given.
+    private func setSecurityTotal(_ total: Int, devices: [[String: Any]]? = nil) throws {
+        var rows = try fixture.fixtureRows("security")
+        var data = try XCTUnwrap(rows[0]["data"] as? [String: Any])
+        data["total_devices"] = total
+        rows[0]["data"] = data
+        if let devices {
+            rows = rows.filter { $0["section"] as? String != "device" } + devices
+        }
+        try fixture.write("security", rows: rows)
+    }
+
+    private func setOverview(managed: Int, unmanaged: Int) throws {
+        var rows = try fixture.fixtureRows("overview")
+        for index in rows.indices {
+            switch rows[index]["resource"] as? String {
+            case "Managed Computers": rows[index]["value"] = String(managed)
+            case "Unmanaged Computers": rows[index]["value"] = String(unmanaged)
+            default: break
+            }
+        }
+        try fixture.write("overview", rows: rows)
+    }
+
+    private func writeInventory(_ count: Int) throws {
+        try fixture.write("inventory-summary", rows: [["os_version": "26.1", "count": count]])
+    }
+
+    /// `reporting` Macs report Falcon connected.
+    private func writeAgents(reporting: Int) throws {
+        try fixture.write("ea-results", rows: (1...reporting).map {
+            GoldenFleetWorkspace.eaRow(
+                device: String(format: "Fleet-Mac-%02d", $0), ea: "Falcon State",
+                value: "connected")
+        })
+    }
+
+    private func overview(managed: String, unmanaged: String) -> [Any] {
+        [["section": "Fleet", "resource": "Managed Computers", "value": managed],
+         ["section": "Fleet", "resource": "Unmanaged Computers", "value": unmanaged]]
+    }
+
+    // MARK: 2: the aggregate and its source
+
+    func testASecurityTotalOfZeroIsNotTheBaseWhenTheInventoryCountsTheMacs() throws {
+        try setSecurityTotal(0)
+        try writeInventory(30)
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        let scope = try XCTUnwrap(day.fleetScope)
+        XCTAssertEqual(day.totalDevices, 26, "30 from the inventory less the 4 left out")
+        XCTAssertEqual(scope.macsBase, "inventory-summary", "the total came from the inventory")
+        XCTAssertTrue(
+            scope.securityWholeFleet,
+            "the security rows are not what the aggregate counted: they stay whole fleet")
+    }
+
+    /// The workbook's and the HTML report's `makeScopeRun` still pair the two by hand
+    /// (`fromSecurity ?? inventory`, which keeps a zero); they adopt `SummaryScopeRun`'s
+    /// `securityTotal:inventory:` init in the sessions that own those files.
+    func testTheSummaryAndTheScreenChooseOneAggregateAndBase() throws {
+        try setSecurityTotal(0)
+        try writeInventory(30)
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        let screen = SummaryScopeRun.screen(
+            scope: Self.on, dataDir: fixture.dataDir, securityTotal: 0)
+        XCTAssertEqual(day.fleetScope?.macsBase, "inventory-summary")
+        XCTAssertEqual(screen?.aggregate, 30)
+        XCTAssertEqual(screen?.base, "inventory-summary")
+        XCTAssertEqual(screen?.keptMacs, 26)
+        XCTAssertEqual(screen?.keptMacs, day.totalDevices)
+    }
+
+    func testAPositiveSecurityTotalStaysTheBaseWhateverTheInventorySays() throws {
+        try writeInventory(40)
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(day.totalDevices, 26)
+        XCTAssertEqual(day.fleetScope?.macsBase, "security")
+        let screen = SummaryScopeRun.screen(
+            scope: Self.on, dataDir: fixture.dataDir, securityTotal: 30)
+        XCTAssertEqual(screen?.aggregate, 30)
+        XCTAssertEqual(screen?.base, "security")
+    }
+
+    func testASecurityTotalOfZeroWithNoInventoryCountsNoMacs() throws {
+        try setSecurityTotal(0)
+        let screen = SummaryScopeRun.screen(
+            scope: Self.on, dataDir: fixture.dataDir, securityTotal: 0)
+        XCTAssertEqual(screen?.aggregate, 0)
+        XCTAssertEqual(screen?.macsScoped, false, "nothing to count the Macs over")
+    }
+
+    func testTheSecurityRowsAreRecountedOnlyWhenTheSecurityTotalWasTheBase() throws {
+        try setSecurityTotal(0)
+        try writeInventory(30)
+        let screen = try XCTUnwrap(SummaryScopeRun.screen(
+            scope: Self.on, dataDir: fixture.dataDir, securityTotal: 0))
+        let items = try JSONDecoder().decode(
+            [SecurityReportItem].self,
+            from: JSONSerialization.data(withJSONObject: fixture.fixtureRows("security")
+                .enumerated().map { index, row in
+                    var row = row
+                    if index == 0 {
+                        var data = row["data"] as? [String: Any] ?? [:]
+                        data["total_devices"] = 0
+                        row["data"] = data
+                    }
+                    return row
+                }))
+        let basis = ReportEngine.securityBasis(
+            items: items, run: screen, hardware: [:], policy: .default)
+        XCTAssertEqual(basis?.recounted, false, "the aggregate came from the inventory")
+    }
+
+    // MARK: 8: the whole fleet from the overview
+
+    func testAManagedOnlyAggregateTakesTheWholeFleetFromTheOverviewNotTheVisibleRows() {
+        // A site-limited login reads 4 of the 40 unmanaged Macs the overview counts.
+        let totals = FleetScope.keptMacTotal(
+            aggregate: 26, macsLeftOut: 4, overview: overview(managed: "26", unmanaged: "40"))
+        XCTAssertEqual(totals.kept, 26)
+        XCTAssertEqual(totals.wholeFleet, 66, "managed plus unmanaged, not plus the rows seen")
+        XCTAssertTrue(totals.aggregateAlreadyExcluded)
+    }
+
+    func testAgentCoverageDividesByTheOverviewsWholeFleetWhenTheAggregateIsManagedOnly() throws {
+        try setSecurityTotal(26)
+        try setOverview(managed: 26, unmanaged: 40)
+        try writeAgents(reporting: 3)
+        let day = try fixture.writeSummary(config: Self.agentsYAML)
+        XCTAssertEqual(day.fleetScope?.macsBase, "security:managed-only")
+        XCTAssertEqual(day.securityAgentCoverage?["Falcon"], 4.5, "3 of the 66 Macs")
+    }
+
+    // MARK: 28: one agent denominator
+
+    func testTheScoreAndTheStandaloneAgentShareDivideByTheSameWholeFleet() throws {
+        try setSecurityTotal(26)
+        try setOverview(managed: 26, unmanaged: 40)
+        try writeAgents(reporting: 3)
+        let day = try fixture.writeSummary(config: Self.agentScoreYAML)
+        let standalone = try XCTUnwrap(day.securityAgentCoverage?["Falcon"])
+        XCTAssertEqual(standalone, 4.5)
+        XCTAssertEqual(day.securityScore, standalone, "the agent factor is the only factor")
+    }
+
+    func testTheScoreAndTheStandaloneAgentShareAgreeWhenTheAggregateIsWholeFleet() throws {
+        try writeAgents(reporting: 3)
+        let day = try fixture.writeSummary(config: Self.agentScoreYAML)
+        XCTAssertEqual(day.securityAgentCoverage?["Falcon"], 10, "3 of the 30 Macs")
+        XCTAssertEqual(day.securityScore, 10)
+    }
+
+    func testTheAgentFactorDividesByTheWholeFleetMacsItIsGiven() throws {
+        let fleet = SecurityFleetCounts.build(
+            totalDevices: 26, onCounts: [:], devices: [], hardware: [:], policy: .default)
+        let factor = SecurityScoreFactor(.agent, weight: 100, target: "Falcon")
+        let config = try ConfigLoader.loadFromString(Self.agentsYAML)
+        let rows = try JSONDecoder().decode([EAResultRow].self, from: Data("""
+            [{"computer_id": "1", "computer_name": "m1", "ea_name": "Falcon State", "value": "connected"},
+             {"computer_id": "2", "computer_name": "m2", "ea_name": "Falcon State", "value": "connected"},
+             {"computer_id": "3", "computer_name": "m3", "ea_name": "Falcon State", "value": "connected"}]
+            """.utf8))
+        var sources = SecurityScoreInputs.Sources()
+        sources.eaRows = rows
+        func measure(_ macs: Int?) -> SecurityScoreMeasure? {
+            SecurityScoreInputs.measures(
+                for: [factor], fleet: fleet, wholeFleet: fleet, wholeFleetMacs: macs,
+                sources: sources, config: config, now: FleetScopeWorkspace.day)[factor.key]
+        }
+        XCTAssertEqual(measure(66)?.evaluated, 66)
+        XCTAssertEqual(measure(66)?.passing, 3)
+        XCTAssertEqual(measure(nil)?.evaluated, 26, "no count given: the fleet's own total")
+        XCTAssertEqual(measure(0)?.evaluated, 26, "a zero count is no count")
+    }
+
+    // MARK: 29: a recount needs rows for every kept Mac
+
+    private func securityDevice(named index: Int) throws -> [String: Any] {
+        let name = String(format: "Fleet-Mac-%02d", index)
+        return try XCTUnwrap(fixture.fixtureRows("security").first { $0["name"] as? String == name })
+    }
+
+    func testAManagedOnlyAggregateWithOnlyAnUnmanagedMacsRowIsNotRecounted() throws {
+        try setSecurityTotal(26, devices: [securityDevice(named: 1)])
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(day.fleetScope?.macsBase, "security:managed-only")
+        XCTAssertEqual(day.fleetScope?.securityWholeFleet, true, "no row to count the kept Macs on")
+    }
+
+    func testAManagedOnlyAggregateWithAPartialListOfKeptMacsIsNotRecounted() throws {
+        try setSecurityTotal(26, devices: (5...14).map { try securityDevice(named: $0) })
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(day.fleetScope?.securityWholeFleet, true, "10 rows for 26 kept Macs")
+    }
+
+    func testRepeatedRowsOfOneMacDoNotMakeAListComplete() throws {
+        let one = try securityDevice(named: 5)
+        try setSecurityTotal(26, devices: Array(repeating: one, count: 30))
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(day.fleetScope?.securityWholeFleet, true, "one Mac, thirty rows")
+    }
+
+    func testAManagedOnlyAggregateWithEveryKeptMacsRowIsRecounted() throws {
+        try setSecurityTotal(26)
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertEqual(day.fleetScope?.macsBase, "security:managed-only")
+        XCTAssertEqual(day.fleetScope?.securityWholeFleet, false)
+    }
+}

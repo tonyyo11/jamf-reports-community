@@ -116,15 +116,18 @@ enum SecurityScoreInputs {
     }
 
     /// What each factor measured, keyed by `SecurityScoreFactor.key`; a factor without data is
-    /// absent. `fleet` is nil when the security report was not collected.
+    /// absent. `fleet` is nil when the security report was not collected. `agentFleetMacs` is
+    /// every Mac the fleet holds, the count an agent's installed share divides by (its numerator
+    /// counts every Mac that reports, whatever the scope); nil takes the fleet's own total.
     static func measures(
-        for factors: [SecurityScoreFactor], fleet: SecurityFleetCounts?, sources: Sources,
-        config: ReportConfig?, now: Date = Date()
+        for factors: [SecurityScoreFactor], fleet: SecurityFleetCounts?,
+        agentFleetMacs: Int? = nil, sources: Sources, config: ReportConfig?, now: Date = Date()
     ) -> [String: SecurityScoreMeasure] {
         var measured: [String: SecurityScoreMeasure] = [:]
         for factor in factors {
             if let measure = measure(
-                factor, fleet: fleet, sources: sources, config: config, now: now) {
+                factor, fleet: fleet, agentFleetMacs: agentFleetMacs, sources: sources,
+                config: config, now: now) {
                 measured[factor.key] = measure
             }
         }
@@ -132,25 +135,30 @@ enum SecurityScoreInputs {
     }
 
     /// `measures` under a fleet scope: the factors count `fleet` (the kept Macs), except the agent
-    /// factor, whose numerator counts every Mac that reports and so divides by `wholeFleet`.
-    /// Nil `wholeFleet` is no scope.
+    /// factor, whose numerator counts every Mac that reports and so divides by `wholeFleetMacs`
+    /// (the standalone agent coverage's denominator), over `wholeFleet`'s counts. Nil
+    /// `wholeFleet` is no recount; nil `wholeFleetMacs` takes the fleet's own total.
     static func measures(
         for factors: [SecurityScoreFactor], fleet: SecurityFleetCounts?,
-        wholeFleet: SecurityFleetCounts?, sources: Sources, config: ReportConfig?, now: Date
+        wholeFleet: SecurityFleetCounts?, wholeFleetMacs: Int? = nil, sources: Sources,
+        config: ReportConfig?, now: Date
     ) -> [String: SecurityScoreMeasure] {
-        var measured = measures(for: factors, fleet: fleet, sources: sources, config: config, now: now)
+        var measured = measures(
+            for: factors, fleet: fleet, agentFleetMacs: wholeFleetMacs, sources: sources,
+            config: config, now: now)
         if let wholeFleet {
             measured.merge(
                 measures(
                     for: factors.filter { $0.kind == .agent }, fleet: wholeFleet,
-                    sources: sources, config: config, now: now)) { _, whole in whole }
+                    agentFleetMacs: wholeFleetMacs, sources: sources, config: config,
+                    now: now)) { _, whole in whole }
         }
         return measured
     }
 
     private static func measure(
-        _ factor: SecurityScoreFactor, fleet: SecurityFleetCounts?, sources: Sources,
-        config: ReportConfig?, now: Date
+        _ factor: SecurityScoreFactor, fleet: SecurityFleetCounts?, agentFleetMacs: Int?,
+        sources: Sources, config: ReportConfig?, now: Date
     ) -> SecurityScoreMeasure? {
         let grace = factor.resolvedGraceDays
         switch factor.kind {
@@ -189,7 +197,9 @@ enum SecurityScoreInputs {
         case .mscp:
             return mscpMeasure(factor, rows: sources.eaRows, config: config)
         case .agent:
-            return agentMeasure(factor, rows: sources.eaRows, config: config, fleet: fleet)
+            return agentMeasure(
+                factor, rows: sources.eaRows, config: config, fleet: fleet,
+                fleetMacs: agentFleetMacs)
         }
     }
 
@@ -222,7 +232,7 @@ enum SecurityScoreInputs {
     /// Mac reports the agent's extension attribute at all.
     private static func agentMeasure(
         _ factor: SecurityScoreFactor, rows: [EAResultRow]?, config: ReportConfig?,
-        fleet: SecurityFleetCounts?
+        fleet: SecurityFleetCounts?, fleetMacs: Int?
     ) -> SecurityScoreMeasure? {
         let agents = namedAgents(in: config)
         guard let rows, let name = factor.target,
@@ -232,7 +242,8 @@ enum SecurityScoreInputs {
               let coverage = SecurityAgentCoverage.compute(rows: rows, agents: [agent]).first,
               coverage.reporting > 0
         else { return nil }
-        let fleetSize = fleet.map(\.totalDevices).flatMap { $0 > 0 ? $0 : nil }
+        let fleetSize = fleetMacs.flatMap { $0 > 0 ? $0 : nil }
+            ?? fleet.map(\.totalDevices).flatMap { $0 > 0 ? $0 : nil }
             ?? coverage.reporting
         return SecurityScoreMeasure(
             passing: min(coverage.installed, fleetSize), evaluated: fleetSize)

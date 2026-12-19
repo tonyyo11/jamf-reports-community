@@ -139,9 +139,11 @@ struct FleetScope: Sendable, Equatable {
             return MacTotals(kept: nil, wholeFleet: aggregate, aggregateAlreadyExcluded: false)
         }
         let alreadyExcluded = unmanaged.map { $0 > 0 } == true && managed == aggregate
-        if alreadyExcluded {
+        if let unmanaged, alreadyExcluded {
+            // Managed plus unmanaged, both the overview's own counts: a login that sees only some
+            // of the unmanaged Macs would otherwise undercount the fleet its agents report over.
             return MacTotals(
-                kept: aggregate, wholeFleet: aggregate + macsLeftOut, aggregateAlreadyExcluded: true)
+                kept: aggregate, wholeFleet: aggregate + unmanaged, aggregateAlreadyExcluded: true)
         }
         return MacTotals(
             kept: macsLeftOut > aggregate ? nil : aggregate - macsLeftOut,
@@ -152,8 +154,10 @@ struct FleetScope: Sendable, Equatable {
     struct MacTotals: Sendable, Equatable {
         /// What a Mac figure counts; nil when the rows left out outnumber the aggregate.
         let kept: Int?
-        /// Kept plus left out. The denominator of a figure whose numerator counts every Mac
-        /// (agent coverage), never `kept`.
+        /// Every Mac the fleet holds: the aggregate when it counts them all, else (managed-only)
+        /// the overview's managed plus unmanaged. The denominator of a figure whose numerator
+        /// counts every Mac (agent coverage), never `kept`. With Macs left out and no readable
+        /// overview the base is unknown and it is the aggregate, the count the switch off uses.
         let wholeFleet: Int
         /// Display only: the aggregate was Managed Computers, so the scope subtracted nothing.
         let aggregateAlreadyExcluded: Bool

@@ -363,6 +363,16 @@ Each decision gives the options, the recommendation first, and where the recomme
     Step 1 adds a branch: if `total_devices` already excludes unmanaged Macs (it equals Managed
     Computers), the function subtracts nothing, the left-out count is still shown, and the caption
     says the aggregate was already managed-only; subtracting would remove them twice.
+    The aggregate and the name of its base are chosen together by `SummaryScopeRun.macAggregate`,
+    for the summary and every reader after it: a `security` total of zero beside an inventory
+    that counts Macs is no total, and the base is then `inventory-summary`, so the `security`
+    rows are recounted only when `security` is the base. When the aggregate is managed-only the
+    whole-fleet Mac count is the overview's managed plus unmanaged, not the aggregate plus the
+    rows this login sees; with the overview unreadable and Macs left out it is the aggregate,
+    the count the switch off uses. An agent's installed share, standalone and in the score, divides
+    by that one whole-fleet count. The `security` rows recount only when they hold a distinct row
+    (serial and name) for every kept Mac the run counts; a list that is partial or repeats one Mac
+    goes to the whole-fleet fallback.
 *   **Security on-counts (FileVault, SIP, firewall, Gatekeeper, and the other `security` shares:
     secure boot, bootstrap, XProtect, CVE).** Conditional on Step 1. If the `security` `device`
     rows list every Mac lacking a control and join to the keys, `SecurityFleetCounts.build(items:,

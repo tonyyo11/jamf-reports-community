@@ -94,11 +94,38 @@ extension SummaryScopeRun {
             .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
             .compactMap { try? JSONDecoder().decode([InventorySummaryRow].self, from: $0) }.first
         return SummaryScopeRun(
-            scope: scope, keys: keys(scope: scope, dataDir: dataDir),
-            aggregate: securityTotal ?? inventory?.reduce(0) { $0 + $1.count } ?? 0,
-            base: securityTotal != nil ? "security" : "inventory-summary",
-            overview: overviewRows(dataDir: dataDir))
+            scope: scope, keys: keys(scope: scope, dataDir: dataDir), securityTotal: securityTotal,
+            inventory: inventory, overview: overviewRows(dataDir: dataDir))
     }
+
+    /// The Mac aggregate a run counts over and the snapshot it came from, chosen here for every
+    /// reader (the summary, the workbook, the HTML report, the screens). The `security` total is
+    /// the base when it counts any Mac. A total of zero beside an inventory that counts some is
+    /// no total, as the summary has always read it, and the base names the inventory then, so
+    /// the `security` rows are recounted only when they are what the aggregate counted.
+    static func macAggregate(
+        securityTotal: Int?, inventory: [InventorySummaryRow]?
+    ) -> (total: Int, base: String) {
+        if let securityTotal, securityTotal > 0 { return (securityTotal, "security") }
+        let inventoryTotal = inventory?.reduce(0) { $0 + $1.count } ?? 0
+        if inventoryTotal > 0 { return (inventoryTotal, "inventory-summary") }
+        return (0, securityTotal != nil ? "security" : "inventory-summary")
+    }
+
+    /// A run whose aggregate and base come from `macAggregate`, so no reader can pair one
+    /// snapshot's total with the other's name.
+    init(
+        scope: FleetScope, keys: UnmanagedKeys?, securityTotal: Int?,
+        inventory: [InventorySummaryRow]?, overview: [Any]?
+    ) {
+        let chosen = Self.macAggregate(securityTotal: securityTotal, inventory: inventory)
+        self.init(
+            scope: scope, keys: keys, aggregate: chosen.total, base: chosen.base,
+            overview: overview)
+    }
+
+    /// The `security` summary's total is the aggregate, so its per-Mac rows can recount it.
+    var aggregateFromSecurity: Bool { base == "security" }
 
     /// The newest `pro overview` rows of any age, past the digest's source record: the overview
     /// is not one of its inputs, and the scope reads it only to learn what the aggregate
@@ -167,14 +194,14 @@ extension ReportEngine {
             case .osVersion, .unknown: continue
             }
         }
-        guard let summary, let aggregate = summary.totalDevices else { return nil }
+        guard let summary, summary.totalDevices != nil else { return nil }
         let onCounts = SecurityFleetCounts.onCounts(summary)
         let whole = SecurityFleetCounts.build(
             totalDevices: run.aggregate, onCounts: onCounts, devices: devices, hardware: hardware,
             policy: policy)
         let basis = securityShareBasis(
-            run: run, whole: whole, onCounts: onCounts, devices: devices, aggregate: aggregate,
-            fromSecurity: true, hardware: hardware, policy: policy)
+            run: run, whole: whole, onCounts: onCounts, devices: devices, hardware: hardware,
+            policy: policy)
         return SecurityBasis(
             shares: basis.fleet, whole: whole, total: basis.total, recounted: basis.recounted)
     }
@@ -198,16 +225,14 @@ extension ReportEngine {
     /// it, being a product's own counts). With the switch off it is returned unchanged.
     static func securityShareBasis(
         run: SummaryScopeRun, whole: SecurityFleetCounts, onCounts: [SecurityControl: Int],
-        devices: [SecurityDevice], aggregate: Int, fromSecurity: Bool,
-        hardware: [String: Bool], policy: SecurityControlPolicy
+        devices: [SecurityDevice], hardware: [String: Bool], policy: SecurityControlPolicy
     ) -> SecurityShareBasis {
         let unchanged = SecurityShareBasis(
             fleet: whole, total: run.aggregate, onCounts: onCounts, recounted: false,
             wholeFleet: run.scope.excludesUnmanaged)
-        guard run.macsScoped, fromSecurity, let kept = run.keptMacs,
+        guard run.macsScoped, run.aggregateFromSecurity, let kept = run.keptMacs,
               let scoped = scopedSecurity(
-                run: run, onCounts: onCounts, devices: devices, aggregate: aggregate,
-                policy: policy)
+                run: run, onCounts: onCounts, devices: devices, policy: policy)
         else { return unchanged }
         return SecurityShareBasis(
             fleet: SecurityFleetCounts.build(
@@ -220,14 +245,14 @@ extension ReportEngine {
     /// scope leaves out removed. A left-out Mac that reads a control on lowers that control's
     /// count; one that reads neither on nor off (not reported, never inventoried) lowers
     /// nothing. When the aggregate already counted managed Macs alone nothing is lowered.
-    /// nil when the rows cannot recount: no per-Mac rows, or fewer rows than Macs.
+    /// nil when the rows cannot recount: no per-Mac rows, or rows for fewer distinct kept Macs
+    /// than the run keeps (a list that is partial, or holds one Mac twice, is not the fleet).
     static func scopedSecurity(
         run: SummaryScopeRun, onCounts: [SecurityControl: Int], devices: [SecurityDevice],
-        aggregate: Int, policy: SecurityControlPolicy
+        policy: SecurityControlPolicy
     ) -> (onCounts: [SecurityControl: Int], devices: [SecurityDevice])? {
         guard let keys = run.keys, run.macsScoped, let totals = run.totals,
-              !devices.isEmpty,
-              totals.aggregateAlreadyExcluded || devices.count >= aggregate else { return nil }
+              let keptMacs = run.keptMacs, !devices.isEmpty else { return nil }
         var kept: [SecurityDevice] = []
         var leftOut: [SecurityDevice] = []
         for device in devices {
@@ -237,6 +262,15 @@ extension ReportEngine {
                 kept.append(device)
             }
         }
+        // Rows for every kept Mac, or the shares would read a partial list as the fleet. A Mac is
+        // its serial and name together: two Macs can share a serial, one Mac listed twice is
+        // one Mac.
+        let distinctKept = Set(kept.enumerated().map { index, device -> String in
+            let serial = device.serial?.trimmingCharacters(in: .whitespaces).uppercased() ?? ""
+            let name = device.name?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+            return serial.isEmpty && name.isEmpty ? "row:\(index)" : "\(serial)|\(name)"
+        })
+        guard distinctKept.count >= keptMacs else { return nil }
         // Every Mac the scope leaves out must be a row here, or a left-out Mac that reads a
         // control on would stay in its on-count and the share could pass its own kept total.
         guard totals.aggregateAlreadyExcluded || leftOut.count == keys.unmanagedCount

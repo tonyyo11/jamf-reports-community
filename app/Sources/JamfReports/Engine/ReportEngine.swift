@@ -896,7 +896,8 @@ struct ReportEngine: Sendable {
             : nil
         // The matched shares finalize adds count the Macs this summary did (`LandedSources`).
         Self.landedSources?.scopeKeys = scopeKeys
-        var totalFromSecurity = false
+        // nil = no `security` summary, or one that carried no `total_devices`.
+        var securityTotal: Int?
         // nil = source data absent or failed to decode; not the same as 0%.
         var fileVaultPct: Double? = nil
         // v3.5 fleet-health expansion (all optional — populated only when
@@ -928,7 +929,7 @@ struct ReportEngine: Sendable {
                 switch item {
                 case .summary(let s):
                     totalDevices = s.data.totalDevices ?? 0
-                    totalFromSecurity = s.data.totalDevices != nil
+                    securityTotal = s.data.totalDevices
                     securityOnCounts = SecurityFleetCounts.onCounts(s.data)
                     sipCount = s.data.sipEnabled
                     firewallCount = s.data.firewallEnabled
@@ -958,12 +959,17 @@ struct ReportEngine: Sendable {
             }
         }
 
-        // Fallback: inventory-summary for total device count
-        if totalDevices == 0,
-           let invData = cachedData(kind: "inventory-summary"),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: invData) {
-            totalDevices = rows.reduce(0) { $0 + $1.count }
-        }
+        // Fallback: inventory-summary for total device count, read only when the `security`
+        // total counts no Mac (reading it records it as a source). The total and the name of the
+        // snapshot it came from are chosen together, as every other reader of the aggregate does.
+        let inventory: [InventorySummaryRow]? = totalDevices == 0
+            ? cachedData(kind: "inventory-summary").flatMap {
+                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0)
+            }
+            : nil
+        let macAggregate = SummaryScopeRun.macAggregate(
+            securityTotal: securityTotal, inventory: inventory)
+        totalDevices = macAggregate.total
 
         // Mobile device count for the Overview's "Devices" tile — nil (not
         // 0) when the mobile-devices-list snapshot is absent or undecodable;
@@ -1000,8 +1006,7 @@ struct ReportEngine: Sendable {
         // The Mac counts under the scope, from the aggregate above and this run's overview. The
         // overview is read only with the switch on, past `cachedData`.
         var scopeRun = SummaryScopeRun(
-            scope: scope, keys: scopeKeys, aggregate: totalDevices,
-            base: totalFromSecurity ? "security" : "inventory-summary",
+            scope: scope, keys: scopeKeys, aggregate: macAggregate.total, base: macAggregate.base,
             overview: scope.excludesUnmanaged ? SummaryScopeRun.overviewRows(dataDir: dataDir) : nil)
         scopeRun.mobileKey = mobileKey
         scopeRun.mobileLeftOut = mobileLeftOut
@@ -1144,8 +1149,7 @@ struct ReportEngine: Sendable {
         // share over a kept total and whole-fleet on-counts would read past the truth.
         let shares = Self.securityShareBasis(
             run: scopeRun, whole: fleet, onCounts: securityOnCounts, devices: securityDevices,
-            aggregate: aggregateMacs, fromSecurity: totalFromSecurity, hardware: hardware,
-            policy: securityPolicy)
+            hardware: hardware, policy: securityPolicy)
         let shareFleet = shares.fleet
         let shareTotal = shares.total
         let shareOn = shares.onCounts
@@ -1189,7 +1193,7 @@ struct ReportEngine: Sendable {
         // The agent factor stays over the whole fleet (its numerator counts every Mac that reports).
         let scoreMeasures = SecurityScoreInputs.measures(
             for: scoreFactors, fleet: shareFleet, wholeFleet: securityScoped ? fleet : nil,
-            sources: scoreSources, config: config, now: now)
+            wholeFleetMacs: wholeMacs, sources: scoreSources, config: config, now: now)
         let score = SecurityScoreCalculator.score(factors: scoreFactors, measures: scoreMeasures)
         // Score is only meaningful when at least one factor contributed. Its value is
         // already rounded to a tenth by `SecurityScoreCalculator`.
