@@ -227,6 +227,7 @@ struct SecurityCloudPartView: View {
         let store = workspace.fleetDevices
         let inputs = (
             read: store.securityCloudRead, correlation: store.securityCloudCorrelation,
+            profile: workspace.profile, demoMode: workspace.demoMode,
             devices: store.devices, withheld: store.layerWithheld[.securityCloud],
             skip: gate?.skipReason, confirmed: gate?.confirmed ?? true, collected: collected,
             // Only a Jamf Pro inventory matches: a School inventory exists and cannot.
@@ -236,12 +237,17 @@ struct SecurityCloudPartView: View {
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == modelKey },
             read: {
-                SecurityCloudPartModel.make(
-                    read: inputs.read, correlation: inputs.correlation, devices: inputs.devices,
-                    withheldHours: inputs.withheld, skipReason: inputs.skip,
-                    confirmed: inputs.confirmed, collected: inputs.collected,
-                    matchable: inputs.matchable, opensDeviceList: inputs.opens,
+                // With the switch on, the match the summary records, over the kept devices.
+                let scoped = SecurityCloudPartModel.correlationUnderScope(
+                    read: inputs.read, profile: inputs.profile, demoMode: inputs.demoMode,
                     scope: inputs.scope)
+                return SecurityCloudPartModel.make(
+                    read: inputs.read, correlation: scoped ?? inputs.correlation,
+                    devices: inputs.devices, withheldHours: inputs.withheld,
+                    skipReason: inputs.skip, confirmed: inputs.confirmed,
+                    collected: inputs.collected, matchable: inputs.matchable,
+                    opensDeviceList: inputs.opens, scope: inputs.scope,
+                    matchIsScoped: scoped != nil)
             }
         ) else { return }
         model = made

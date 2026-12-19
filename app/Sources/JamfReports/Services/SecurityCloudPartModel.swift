@@ -66,8 +66,9 @@ struct SecurityCloudPartModel: Sendable, Equatable {
     let otherFields: [FieldRow]
     let match: Match
     let overTime: OverTime?
-    /// Under the fleet scope: what the matched-device counts leave out, and that the match share
-    /// beside them counts every device. nil with the switch off or without a risk list.
+    /// Under the fleet scope: what the matched-device counts and the match share leave out (the
+    /// share counts every device only where the store's own match stands). nil with the switch
+    /// off or without a risk list.
     var scopeNote: FleetScopeNote?
 
     /// Known categories first in this order, others after in alphabetical order. The one order
@@ -84,10 +85,26 @@ struct SecurityCloudPartModel: Sendable, Equatable {
         demoMode ? Gate(confirmed: true, skipReason: nil) : read()
     }
 
+    /// The match the screen shows under the scope: the entry point the summary writes its share
+    /// with, over the kept devices on both sides. nil with the switch off or no risk list (the
+    /// store's whole-fleet match stands), or when no inventory could be read to rebuild it.
+    static func correlationUnderScope(
+        read: SecurityRiskRead?, profile: String, demoMode: Bool, scope: FleetScope
+    ) -> SecurityCloudCorrelation? {
+        guard scope.excludesUnmanaged, case .rows(let rows)? = read else { return nil }
+        if demoMode { return DemoData.keptSecurityCloudCorrelation }
+        return SecurityCloudCorrelation.load(
+            rows: rows, profile: profile, mobile: MobileFleetService.load(profile: profile),
+            scope: scope, mobileScope: scope)
+    }
+
+    /// `matchIsScoped`: `correlation` is `correlationUnderScope`'s, so the share counts the kept
+    /// devices; false means it is the store's, which counts every device.
     static func make(
         read: SecurityRiskRead?, correlation: SecurityCloudCorrelation?, devices: [FleetDevice],
         withheldHours: Int?, skipReason: String?, confirmed: Bool, collected: Date?,
-        matchable: Bool, opensDeviceList: Bool, scope: FleetScope = .whole
+        matchable: Bool, opensDeviceList: Bool, scope: FleetScope = .whole,
+        matchIsScoped: Bool = false
     ) -> SecurityCloudPartModel {
         let state = state(
             read: read, skipReason: skipReason, confirmed: confirmed, collected: collected)
@@ -122,8 +139,8 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             overTime: overTime(rows, collected: collected),
             scopeNote: carriesDevices
                 ? FleetScopeNote.matchShare(
-                    devices: devices, scope: scope, figure: L("Security Cloud match"),
-                    macsOnly: false)
+                    devices: devices, scope: scope, macsOnly: false,
+                    wholeFleetFigure: matchIsScoped ? nil : L("Security Cloud match"))
                 : nil)
     }
 

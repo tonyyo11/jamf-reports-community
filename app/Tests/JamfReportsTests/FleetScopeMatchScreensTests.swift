@@ -1,0 +1,144 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The Protect and Security Cloud screens show the match share the summary records
+/// (unmanaged-exclusion design, Decision 4 and the rule "one figure, one source"): both read
+/// the scoped entry points in `DeviceCorrelation`, so with the switch on the share counts the
+/// kept devices on both sides and its note says only what was left out.
+@MainActor
+final class FleetScopeMatchScreensTests: XCTestCase {
+    private let profile = "matchscreens"
+    private let on = FleetScope(excludesUnmanaged: true)
+    private nonisolated(unsafe) var dataDir: URL!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-MatchScreens-\(UUID().uuidString)", isDirectory: true)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let workspace = workspaces.appendingPathComponent(profile, isDirectory: true)
+        dataDir = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        try "jamf_cli:\n  data_dir: \"jamf-cli-data\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    // MARK: Fixtures
+
+    private func installComputers() throws {
+        func mac(_ name: String, id: String, serial: String, managed: Bool) -> [String: Any] {
+            ["id": id, "general": ["name": name, "remoteManagement": ["managed": managed]],
+             "udid": "UDID-\(name)", "hardware": ["serialNumber": serial]]
+        }
+        let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let rows = [mac("Left", id: "301", serial: "SER301", managed: false),
+                    mac("Kept", id: "302", serial: "SER302", managed: true)]
+        try JSONSerialization.data(withJSONObject: rows)
+            .write(to: folder.appendingPathComponent("computers_20261217T060000.json"))
+    }
+
+    private func protectRow(uuid: String, serial: String? = nil) throws -> ProtectComputerRow {
+        var object: [String: Any] = ["hostname": "host", "uuid": uuid]
+        object["serial"] = serial
+        let data = try JSONSerialization.data(withJSONObject: [object])
+        return try XCTUnwrap(JSONDecoder().decode([ProtectComputerRow].self, from: data).first)
+    }
+
+    private func mac(_ key: String, managed: Bool) -> FleetDevice {
+        var device = FleetDevice(
+            key: key, source: .jamfProComputer, platform: .macOS, name: key, sourceID: key,
+            collected: Date(timeIntervalSince1970: 1_790_000_000))
+        device.readings[.managed] = FleetDevice.onOff(managed)
+        return device
+    }
+
+    // MARK: Protect
+
+    func testTheProtectScreenCountsTheKeptMacsOnBothSidesUnderTheScope() throws {
+        try installComputers()
+        let protect = [try protectRow(uuid: "udid-left", serial: "SER301"),
+                       try protectRow(uuid: "udid-kept", serial: "SER302"),
+                       try protectRow(uuid: "udid-stranger", serial: "SER999")]
+        let devices = [mac("a", managed: true), mac("b", managed: false)]
+        let made = ProtectPartModel.matchUnderScope(
+            protect: protect, profile: profile, demoMode: false, school: false,
+            devices: devices, scope: on)
+        let match = try XCTUnwrap(made.match)
+        XCTAssertEqual(match.matchedShare, .init(met: 1, of: 2),
+                       "the row of the left-out Mac is not counted, as the summary counts it")
+        let note = try XCTUnwrap(made.note)
+        XCTAssertEqual(note.macsLeftOut, 1)
+        XCTAssertFalse(note.englishText.contains("count every device"),
+                       "the share no longer counts the whole fleet")
+        XCTAssertTrue(note.englishText.contains("1 unmanaged Mac is left out of these figures."))
+    }
+
+    func testTheProtectScreenKeepsTheStoresMatchWithTheSwitchOff() throws {
+        try installComputers()
+        let made = ProtectPartModel.matchUnderScope(
+            protect: [try protectRow(uuid: "udid-kept", serial: "SER302")], profile: profile,
+            demoMode: false, school: false, devices: [], scope: .whole)
+        XCTAssertNil(made.match, "the store's whole-fleet match is the figure")
+        XCTAssertNil(made.note)
+    }
+
+    func testTheProtectScreenSaysItCountsEveryMacWhenTheScopedMatchCannotBeRead() throws {
+        // No computers snapshot: the scoped entry point returns nil, the store's match stays,
+        // and the note says that match counts every device.
+        let made = ProtectPartModel.matchUnderScope(
+            protect: [try protectRow(uuid: "udid-kept")], profile: profile, demoMode: false,
+            school: false, devices: [mac("a", managed: true)], scope: on)
+        XCTAssertNil(made.match)
+        XCTAssertTrue(try XCTUnwrap(made.note).englishText.contains(
+            "These figures count every device, unmanaged ones included: Protect match."))
+    }
+
+    func testAnUnreadableConfigSaysTheMacsCouldNotBeCountedOnTheProtectScreen() throws {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let made = ProtectPartModel.matchUnderScope(
+            protect: [], profile: profile, demoMode: false, school: false, devices: [],
+            scope: unreadable)
+        XCTAssertNil(made.match)
+        XCTAssertEqual(made.note?.sentences, ["Unmanaged Macs could not be counted this run."])
+    }
+
+    // MARK: Security Cloud
+
+    func testTheSecurityCloudScreenReadsTheScopedMatchTheSummaryReads() throws {
+        try installComputers()
+        let rows = ["udid-left", "udid-kept", "stranger"].map {
+            SecurityRiskRow(externalId: $0, osType: "macOS")
+        }
+        let match = try XCTUnwrap(SecurityCloudPartModel.correlationUnderScope(
+            read: .rows(rows), profile: profile, demoMode: false, scope: on))
+        XCTAssertEqual(match.securityCount, 2, "the row of the left-out Mac is not counted")
+        XCTAssertNil(SecurityCloudPartModel.correlationUnderScope(
+            read: .rows(rows), profile: profile, demoMode: false, scope: .whole),
+                     "the switch off keeps the store's match")
+    }
+
+    func testTheSecurityCloudNoteNamesTheWholeFleetShareOnlyWhenTheShareIsWholeFleet() {
+        var kept = mac("a", managed: true)
+        kept.layers[.securityCloud] = .record
+        var left = mac("b", managed: false)
+        left.layers[.securityCloud] = .record
+        func note(scoped: Bool) -> String? {
+            SecurityCloudPartModel.make(
+                read: .rows([SecurityRiskRow(externalId: "a", osType: "macOS")]),
+                correlation: nil, devices: [kept, left], withheldHours: nil, skipReason: nil,
+                confirmed: true, collected: nil, matchable: true, opensDeviceList: false,
+                scope: on, matchIsScoped: scoped).scopeNote?.englishText
+        }
+        XCTAssertFalse(try XCTUnwrap(note(scoped: true)).contains("count every device"))
+        XCTAssertTrue(try XCTUnwrap(note(scoped: false)).contains(
+            "These figures count every device, unmanaged ones included: Security Cloud match."))
+    }
+}

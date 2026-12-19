@@ -119,23 +119,23 @@ final class FleetScopeLeftoversTests: XCTestCase {
         return device
     }
 
-    func testTheMatchNoteCountsUnmanagedMacsAndNamesTheWholeFleetShare() throws {
+    func testTheMatchNoteCountsTheUnmanagedDevicesLeftOutOfTheShare() throws {
         let devices = [
             device("a"), device("b", managed: false), device("c", managed: false),
             device("i", platform: .iPadOS, managed: false), device("j", platform: .iPadOS),
         ]
         let both = try XCTUnwrap(FleetScopeNote.matchShare(
-            devices: devices, scope: on, figure: "Security Cloud match", macsOnly: false))
+            devices: devices, scope: on, macsOnly: false))
         XCTAssertEqual(both.macsLeftOut, 2)
         XCTAssertEqual(both.mobileLeftOut, 1)
         XCTAssertTrue(both.englishText.contains("2 unmanaged Macs are left out of these figures."))
-        XCTAssertTrue(both.englishText.contains(
-            "These figures count every device, unmanaged ones included: Security Cloud match."))
+        XCTAssertFalse(both.englishText.contains("count every device"),
+                       "the share counts the kept devices, as the summary does")
         let macs = try XCTUnwrap(FleetScopeNote.matchShare(
-            devices: devices, scope: on, figure: "Protect match", macsOnly: true))
+            devices: devices, scope: on, macsOnly: true))
         XCTAssertNil(macs.mobileLeftOut, "Protect runs on Macs only")
         XCTAssertNil(FleetScopeNote.matchShare(
-            devices: devices, scope: .whole, figure: "Protect match", macsOnly: true))
+            devices: devices, scope: .whole, macsOnly: true))
     }
 
     func testTheMatchNoteLeavesAGroupUncountedWhenNoDeviceReportsAManagedState() throws {
@@ -144,7 +144,7 @@ final class FleetScopeLeftoversTests: XCTestCase {
             device("i", platform: .iPadOS, managed: nil),
         ]
         let note = try XCTUnwrap(FleetScopeNote.matchShare(
-            devices: devices, scope: on, figure: "Protect match", macsOnly: false))
+            devices: devices, scope: on, macsOnly: false))
         XCTAssertNil(note.macsLeftOut, "uncounted, never 0")
         XCTAssertNil(note.mobileLeftOut)
         XCTAssertEqual(note.macsUnknown, 2)

@@ -59,13 +59,13 @@ extension FleetScopeNote {
             mobileUncounted: leftOut == nil)
     }
 
-    /// The note for a match share (Protect's, Security Cloud's): the share counts every device in
-    /// the inventory, unmanaged ones included, since the match is built over the whole
-    /// inventory, while the counts beside it follow the scope. It names `figure` as the whole-fleet
-    /// one and how many unmanaged Macs (and, unless `macsOnly`, mobile devices) the scoped counts
-    /// leave out. nil with the switch off.
+    /// The note for a match share (Protect's, Security Cloud's) built over the kept devices on
+    /// both sides, as the summary builds it: how many unmanaged Macs (and, unless `macsOnly`,
+    /// mobile devices) the share and the counts beside it leave out. nil with the switch off.
+    /// `wholeFleetFigure` names a share that is the store's own match, which counts every device
+    /// whatever the scope: it is added as the whole-fleet caption.
     static func matchShare(
-        devices: [FleetDevice], scope: FleetScope, figure: String, macsOnly: Bool
+        devices: [FleetDevice], scope: FleetScope, macsOnly: Bool, wholeFleetFigure: String? = nil
     ) -> FleetScopeNote? {
         if scope.unreadable { return scope.unreadableNote }
         guard scope.excludesUnmanaged else { return nil }
@@ -87,7 +87,7 @@ extension FleetScopeNote {
             macsLeftOut: macs.count, mobileLeftOut: mobile.present ? mobile.count : nil,
             macsUnknown: macs.present ? macs.unknown : nil,
             mobileUnknown: mobile.present ? mobile.unknown : nil,
-            wholeFleetFigures: [figure], macsAbsent: !macs.present,
+            wholeFleetFigures: wholeFleetFigure.map { [$0] } ?? [], macsAbsent: !macs.present,
             mobileUncounted: mobile.present && mobile.count == nil)
     }
 

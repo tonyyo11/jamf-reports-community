@@ -22,8 +22,11 @@ struct ProtectView: View {
     @State private var showingConnect = false
     /// The "no Protect record" counts, built off the main actor from the store's devices.
     @State private var noRecord: ProtectPartModel.NoRecordLines?
-    /// What the scope leaves out of the counts beside the match share; the share counts every Mac.
+    /// What the scope leaves out of the match share and the counts beside it.
     @State private var matchScopeNote: FleetScopeNote?
+    /// The match over the Macs the scope keeps, as the summary records it; nil where the store's
+    /// own match is the figure (`ProtectPartModel.matchUnderScope`).
+    @State private var scopedMatch: ProtectProCorrelation?
     @State private var health: OverviewHealth?
     @State private var collecting = CollectingSignals()
     @State private var isCollecting = false
@@ -224,6 +227,7 @@ struct ProtectView: View {
         guard hasInventory, store.state == .loaded else {
             noRecord = nil
             matchScopeNote = nil
+            scopedMatch = nil
             return
         }
         let inputs = (
@@ -231,7 +235,8 @@ struct ProtectView: View {
             inventory: workspace.environmentProducts.isSchool
                 ? ProtectProCorrelation.Inventory.jamfSchool : .jamfPro,
             withheld: store.layerWithheld[.protect], opens: workspace.opensDeviceList,
-            scope: store.fleetScope)
+            scope: store.fleetScope, protect: snapshot.computers, profile: workspace.profile,
+            demoMode: workspace.demoMode)
         let key = noRecordKey
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == noRecordKey },
@@ -240,13 +245,15 @@ struct ProtectView: View {
                     devices: inputs.devices, inventory: inputs.inventory,
                     withheldHours: inputs.withheld, opensDeviceList: inputs.opens,
                     hasInventory: true, scope: inputs.scope),
-                 FleetScopeNote.matchShare(
-                    devices: inputs.devices, scope: inputs.scope,
-                    figure: L("Protect match"), macsOnly: true))
+                 ProtectPartModel.matchUnderScope(
+                    protect: inputs.protect, profile: inputs.profile, demoMode: inputs.demoMode,
+                    school: inputs.inventory == .jamfSchool, devices: inputs.devices,
+                    scope: inputs.scope))
             }
         ) else { return }
         noRecord = made.0
-        matchScopeNote = made.1
+        scopedMatch = made.1.match
+        matchScopeNote = made.1.note
     }
 
     // MARK: - Sections
@@ -965,7 +972,8 @@ struct ProtectView: View {
 
     private static let proMatchRowLimit = 50
 
-    /// The match the store holds, which the coverage row's Protect figure is too. A workspace with
+    /// The match the store holds, which the coverage row's Protect figure is too, or with the
+    /// unmanaged switch on the one over the kept Macs that the summary records. A workspace with
     /// no inventory, or a list newer than its inventory by too much, draws a fixed line and reads
     /// nothing from the store.
     @ViewBuilder
@@ -981,7 +989,7 @@ struct ProtectView: View {
         case .withheld:
             fixedMatchCard(title: L("\(inventory.product) match"), text: card.text)
         case .fromStore:
-            if store.state == .loaded, let match = store.protectCorrelation {
+            if store.state == .loaded, let match = scopedMatch ?? store.protectCorrelation {
                 storeMatchCard(match)
             }
         }
