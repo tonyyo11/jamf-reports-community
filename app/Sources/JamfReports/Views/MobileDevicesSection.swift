@@ -6,21 +6,29 @@ import SwiftUI
 /// the field for is left out (never "0 affected"), and the list is empty when the snapshot has
 /// no mobile devices. OK when no device shows the condition. `previous` is the newest daily
 /// summary before the snapshot's day that carries mobile figures; its count gives the change.
-/// `snapshot` is the devices the scope counts (`Snapshot.scoped(by:)`); under a scope the "Not
-/// managed" finding is not drawn, since the kept devices hold none and a zero would read as an
-/// improvement. Internal for tests.
+/// `snapshot` is the devices the scope counts (`Snapshot.scoped(by:)`). The Audit lists what is
+/// wrong with the fleet, the left-out devices included, and the kept devices hold no unmanaged
+/// one (a zero would read as an improvement), so under a scope the "Not managed" finding counts
+/// over `whole`, the snapshot before the scope; it has no change figure, since the earlier day
+/// counted kept devices. With every mobile device left out that finding is the whole list.
+/// Internal for tests.
 func mobileDevicesFindings(
     _ snapshot: MobileFleetService.Snapshot, context: MobileFinding.Context,
     previous: (date: String, mobile: MobileSummary)? = nil,
-    deviceCap: Int = mobileFindingDeviceCap, scope: FleetScope = .whole
+    deviceCap: Int = mobileFindingDeviceCap, scope: FleetScope = .whole,
+    whole: MobileFleetService.Snapshot? = nil
 ) -> [AuditFinding] {
-    guard snapshot.totalDevices > 0 else { return [] }
-    let members = snapshot.findingMembers(context)
+    let leftOutSource = scope.excludesUnmanaged ? whole : nil
+    guard snapshot.totalDevices > 0 || (leftOutSource?.totalDevices ?? 0) > 0 else { return [] }
+    let members = snapshot.totalDevices > 0 ? snapshot.findingMembers(context) : [:]
+    let leftOutMembers = leftOutSource?.findingMembers(context)
     return MobileFinding.allCases.compactMap { finding -> AuditFinding? in
-        guard let positions = members[finding],
-              !(scope.excludesUnmanaged && finding == .unmanaged) else { return nil }
+        let countsLeftOut = scope.excludesUnmanaged && finding == .unmanaged
+        guard let source = countsLeftOut ? leftOutSource : snapshot,
+              let positions = (countsLeftOut ? leftOutMembers : members)?[finding]
+        else { return nil }
         let count = positions.count
-        let names = deviceNames(snapshot, at: positions)
+        let names = deviceNames(source, at: positions)
         let shown = Array(names.prefix(deviceCap))
         let more = names.count - shown.count
         return AuditFinding(
@@ -33,7 +41,7 @@ func mobileDevicesFindings(
             moreDevices: more,
             deviceNoun: L("Devices"),
             mobileFilter: finding.rawValue,
-            change: previous.flatMap { earlier in
+            change: countsLeftOut ? nil : previous.flatMap { earlier in
                 finding.count(in: earlier.mobile).map {
                     MobileFinding.changeText(current: count, previous: $0, since: IssuesBlockText.day(earlier.date))
                 }
@@ -76,7 +84,8 @@ func mobileDevicesFindings(
     let (snapshot, leftOut) = loaded.scoped(by: scope)
     let note = FleetScopeNote.mobileList(
         leftOut: leftOut, unknown: loaded.unknownManagedState(by: scope), scope: scope)
-    guard snapshot.totalDevices > 0 else { return ([], note) }
+    guard snapshot.totalDevices > 0 || (scope.excludesUnmanaged && loaded.totalDevices > 0)
+    else { return ([], note) }
     let day = SummaryJSONParser.dateFormatter.string(from: snapshot.snapshotDate ?? now)
     // The change is read against a day counted over the same devices: the summaries' mobile
     // basis is "" for the whole fleet, the marker's key for kept devices, and "uncounted" when
@@ -87,7 +96,7 @@ func mobileDevicesFindings(
         snapshot, context: snapshot.findingContext(staleDays: staleDays, now: now),
         previous: MobileFinding.previous(
             in: TrendStore.readSummaries(profile: profile), before: day, basis: basis),
-        scope: scope), note)
+        scope: scope, whole: loaded), note)
 }
 
 /// The "Mobile Devices" card on the Audit screen: one row per finding with its device count

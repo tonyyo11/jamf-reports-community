@@ -544,7 +544,8 @@ extension DemoData {
     /// The same over the devices `scope` counts, as the live Audit card passes the scope.
     static func mobileAuditFindings(scope: FleetScope) -> [AuditFinding] {
         mobileDevicesFindings(
-            scoped(scope).mobile, context: mobileFindingContext, scope: scope)
+            scoped(scope).mobile, context: mobileFindingContext, scope: scope,
+            whole: scoped(.whole).mobile)
     }
 
     /// What the demo's Mobile Devices filters and Audit findings judge devices against.

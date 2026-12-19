@@ -128,12 +128,15 @@ final class FleetScopeDemoTests: XCTestCase {
             DemoData.securityCloudFigures(for: prod, scope: .whole)?.count)
     }
 
-    func testTheAuditCardDropsTheUnmanagedFindingAndCountsKeptDevices() {
+    func testTheAuditCardKeepsTheUnmanagedFindingAndCountsTheDevicesLeftOut() {
         let whole = DemoData.mobileAuditFindings(scope: .whole)
         let kept = DemoData.mobileAuditFindings(scope: Self.on)
         XCTAssertEqual(whole.map(\.name), DemoData.mobileAuditFindings.map(\.name))
-        XCTAssertTrue(whole.contains { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
-        XCTAssertFalse(kept.contains { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
+        let wholeFinding = whole.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue }
+        let keptFinding = kept.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue }
+        XCTAssertEqual(
+            keptFinding?.affected, wholeFinding?.affected,
+            "the finding lists the unmanaged devices the scope leaves out, so its count is the same")
     }
 
     // MARK: The screens' source

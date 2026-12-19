@@ -424,8 +424,11 @@ Each decision gives the options, the recommendation first, and where the recomme
         better, so a zero would read as an improvement). Each says "N unmanaged left out".
         `MobileSummary.unmanaged` is built over kept devices and so stores 0; every reader of it
         reads the day's marker first (grep in the PR body).
-    *   The attention reason `.unmanaged` and the `MobileFinding.unmanaged` card are not shown for
-        left-out devices (Pro and School).
+    *   The attention reason `.unmanaged` is not shown for left-out devices (Pro and School). The
+        Audit's `MobileFinding.unmanaged` finding is kept and counts the mobile devices the scope
+        left out: the Audit lists what is wrong with the fleet, and a zero over the kept devices
+        would read as an improvement. It carries no change figure, since the earlier day counted
+        kept devices, and with every mobile device left out it is the card's only finding.
     *   Binary missing is computed before the partition and keeps its own line, Outreach count and
         Needs attention sentence; the left-out note adds "N of them have no Jamf binary and stay
         under Outreach".
