@@ -231,7 +231,8 @@ struct UpdatesView: View {
         let result = DashboardChartExport.run(
             title: "Plan State Distribution",
             subtitle: "OS Updates",
-            footnote: "Source: pro report update-status · \(planTotal) plans tracked",
+            footnote: "Source: \(FigureSource.named("pro report update-status", demo: workspace.demoMode))"
+                + " · \(planTotal) plans tracked",
             suggestedFilename: DashboardChartExport.filename(for: "update-plan-states", profile: workspace.profile),
             percentFormat: percentFormat
         ) {

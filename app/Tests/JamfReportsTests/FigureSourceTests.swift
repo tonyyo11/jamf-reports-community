@@ -32,4 +32,12 @@ final class FigureSourceTests: XCTestCase {
         XCTAssertEqual(FigureSource.name(of: [day("jamf-cli")], demo: true), "demo data")
         XCTAssertEqual(FigureSource.name(of: [], demo: true), "demo data")
     }
+
+    /// A chart footnote that names a report command says demo data in the demo workspace, where
+    /// no command ran.
+    func testAFootnoteNamesItsCommandOnlyOutsideDemoMode() {
+        XCTAssertEqual(
+            FigureSource.named("pro report security", demo: false), "pro report security")
+        XCTAssertEqual(FigureSource.named("pro report security", demo: true), "demo data")
+    }
 }

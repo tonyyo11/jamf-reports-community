@@ -9,6 +9,10 @@ enum FigureSource {
     static let csv = "CSV export"
     static let saved = "saved summaries"
 
+    /// The source a chart footnote names: the report command it reads, or demo data in the demo
+    /// workspace, whose figures no command produced.
+    static func named(_ live: String, demo isDemo: Bool) -> String { isDemo ? demo : live }
+
     /// The sources of `summaries`, each named once and joined by " + ": jamf-cli first, then the
     /// CSV export, demo data and any unknown value. Demo mode says demo data whatever the days
     /// carry, since a demo chart is drawn from demo series. No summaries name nothing known.

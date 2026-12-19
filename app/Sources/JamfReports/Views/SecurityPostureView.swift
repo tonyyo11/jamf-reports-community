@@ -603,11 +603,12 @@ struct SecurityPostureView: View {
     private func exportOSChart() {
         let rows = osChartRows
         let total = snapshot.totalDevices
+        let source = FigureSource.named("pro report security", demo: workspace.demoMode)
         let result = DashboardChartExport.run(
             title: "macOS Version Distribution",
             subtitle: "Security Posture",
-            footnote: snapshot.hasTotal ? "Source: pro report security · \(total) devices"
-                : "Source: pro report security",
+            footnote: snapshot.hasTotal ? "Source: \(source) · \(total) devices"
+                : "Source: \(source)",
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {

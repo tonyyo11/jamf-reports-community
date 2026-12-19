@@ -227,11 +227,12 @@ struct CompliancePostureView: View {
     private func exportBandsDonut() {
         let bands = snapshot.bands
         let total = snapshot.totalDevices
+        let source = FigureSource.named("pro report security", demo: workspace.demoMode)
         let result = DashboardChartExport.run(
             title: "Compliance Bands",
             subtitle: "Compliance Posture",
-            footnote: total == 1 ? "Source: pro report security · 1 device banded by control-gap count"
-                : "Source: pro report security · \(total) devices banded by control-gap count",
+            footnote: total == 1 ? "Source: \(source) · 1 device banded by control-gap count"
+                : "Source: \(source) · \(total) devices banded by control-gap count",
             suggestedFilename: DashboardChartExport.filename(for: "compliance-bands", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
@@ -389,7 +390,8 @@ struct CompliancePostureView: View {
         let exportResult = DashboardChartExport.run(
             title: "\(result.name) Compliance Bands",
             subtitle: "Compliance Posture",
-            footnote: "Source: mSCP Extension Attribute · \(result.devicesWithData) of "
+            footnote: "Source: \(FigureSource.named("mSCP Extension Attribute", demo: workspace.demoMode))"
+                + " · \(result.devicesWithData) of "
                 + (result.totalDevices == 1 ? "1 device evaluated" : "\(result.totalDevices) devices evaluated"),
             suggestedFilename: filename,
             percentFormat: percentFormat
