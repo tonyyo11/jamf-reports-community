@@ -56,7 +56,7 @@ final class SecurityScoreCalculatorTests: XCTestCase {
         XCTAssertEqual(result.basis,
                        "filevault=15,sip=10,firewall=10,gatekeeper=5,secure_boot=5,"
                        + "bootstrap_token=5,os_current=15,xprotect_current=5,"
-                       + "patch_compliance=10,checked_in=5")
+                       + "patch_compliance=10,checked_in@2=5")
     }
 
     // MARK: - Missing data

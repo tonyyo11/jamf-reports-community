@@ -1600,15 +1600,46 @@ extension DailySummary {
         )
     }
 
-    /// `totalDevices` minus `staleCount` — devices that checked in within the
-    /// configured stale threshold. Nil when staleness is unmeasured
-    /// (device-compliance never collected); never falls back to `totalDevices`,
-    /// which would overstate. Clamped at zero to guard against mixed-day
-    /// snapshots where `staleCount` briefly exceeds `totalDevices`.
+    /// The Macs in contact within the day's recorded `stale_device_days` and with a Jamf binary
+    /// (`StaleRule.isActive`), from its `staleAges`. A day with no such ages (written before the
+    /// active verdict, or damaged) has only `totalDevices` minus `staleCount`: every Mac that
+    /// was not stale, which also counts a Mac with no date, a date in the future or no Jamf
+    /// binary. `activeDefinition` says which. Nil when staleness is unmeasured (device-compliance
+    /// never collected); never falls back to `totalDevices`, which would overstate. The
+    /// fallback is clamped at zero to guard against mixed-day snapshots where `staleCount`
+    /// briefly exceeds `totalDevices`.
     var activeDeviceCount: Int? {
         guard let staleCount else { return nil }
-        return max(totalDevices - staleCount, 0)
+        return datedActive ?? max(totalDevices - staleCount, 0)
     }
+
+    /// Which count `activeDeviceCount` is for this day.
+    var activeDefinition: ActiveDefinition {
+        datedActive == nil ? .notStale : .dated
+    }
+
+    /// The Macs counted neither active nor stale: no usable date, a date in the future, or no
+    /// Jamf binary. Nil on a day that cannot say, which shows nothing rather than "0".
+    var unagedMacs: Int? {
+        guard activeDefinition == .dated, let days = staleRule?.days else { return nil }
+        return staleAges?.unaged(atDays: days)
+    }
+
+    /// `staleAges`' active count at the recorded threshold, when it can answer, agrees with
+    /// the recorded stale count (a damaged bucket would read as an empty fleet otherwise). It
+    /// may exceed `totalDevices`: the two come from different sources.
+    private var datedActive: Int? {
+        guard let staleCount, let days = staleRule?.days, let ages = staleAges,
+              ages.count(atDays: days) == staleCount else { return nil }
+        return ages.active(atDays: days)
+    }
+}
+
+/// What a day's Active count was measured as: `dated` counts the Macs with a date within the
+/// stale days and a Jamf binary; `notStale` counts every Mac that was not stale.
+enum ActiveDefinition: String, Sendable {
+    case dated
+    case notStale
 }
 
 // MARK: - Trend range

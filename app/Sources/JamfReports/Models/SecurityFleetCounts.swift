@@ -105,9 +105,11 @@ struct SecurityFleetCounts: Sendable, Equatable {
     }
 
     /// The count of Macs with `control` on, for every screen and sheet that shows jamf-cli's
-    /// summary counts: `reported` capped as `build` caps it, nil when no Mac reported it.
+    /// summary counts: `reported` capped as `build` caps it, nil when no Mac reported it. Counts
+    /// built over zero Macs (every Mac left out by the scope) report nothing: `reported` is the
+    /// whole fleet's figure and is read only where there are no counts at all.
     func onCount(_ control: SecurityControl, reported: Int?) -> Int? {
-        guard let counts = controls[control], totalDevices > 0 else { return reported }
+        guard let counts = controls[control] else { return reported }
         return counts.notReported < totalDevices ? counts.on : nil
     }
 

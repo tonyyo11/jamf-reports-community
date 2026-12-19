@@ -162,6 +162,39 @@ final class ScoreCardFiguresTests: XCTestCase {
         XCTAssertEqual(fixtureFigure(.securityCloudMatched).valueText, "56%")
     }
 
+    // MARK: - The Macs the Active card does not count
+
+    private func activeCard(
+        unaged: Int?, metric: TrendSeries.Metric = .activeDevices, withValue: Bool = true
+    ) -> ScoreCardFigure {
+        ScoreCardFigures.make(
+            metric: metric, points: withValue ? store.currentPoints(metric: metric) : [],
+            demoValues: nil, comparable: true, labels: labels, format: .standard,
+            staleRule: rule, unaged: unaged)
+    }
+
+    func testTheActiveCardNamesTheMacsItDoesNotCount() throws {
+        let date = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-10-01"))
+        let label = rule.checkedInLabel(shortUnit: true)
+        let day = IssuesBlockText.day(date)
+        XCTAssertEqual(
+            activeCard(unaged: 3).subText,
+            "\(label) · 3 Macs not counted: no usable date or no Jamf binary · vs \(day)")
+        XCTAssertEqual(
+            activeCard(unaged: 1).subText,
+            "\(label) · 1 Mac not counted: no usable date or no Jamf binary · vs \(day)")
+    }
+
+    func testTheActiveCardSaysNothingExtraWithNoMacsToName() throws {
+        let date = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-10-01"))
+        let plain = "\(rule.checkedInLabel(shortUnit: true)) · vs \(IssuesBlockText.day(date))"
+        XCTAssertEqual(activeCard(unaged: 0).subText, plain)
+        XCTAssertEqual(activeCard(unaged: nil).subText, plain, "a legacy day cannot say")
+        XCTAssertEqual(activeCard(unaged: 3, metric: .stale).subText?.contains("not counted"), false)
+        XCTAssertEqual(activeCard(unaged: 3, withValue: false).subText,
+                       "Not reported by this profile")
+    }
+
     func testDemoPathIsUnchanged() {
         let demo = ScoreCardFigures.make(
             metric: .protectMatched, points: [], demoValues: [91, 92.6], comparable: true,

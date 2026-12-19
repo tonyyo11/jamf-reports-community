@@ -260,7 +260,8 @@ final class PatchComplianceDefinitionTests: XCTestCase {
     ) throws -> CoreDashboard {
         let dash = try dashboard(patchRows: patchRows, config: config)
         let devices: [[String: Any]] = (1...3).map {
-            ["name": "Mac-\($0)", "serial": "S\($0)", "managed": true, "stale": false]
+            ["name": "Mac-\($0)", "serial": "S\($0)", "managed": true, "stale": false,
+             "days_since_contact": "1"]
         }
         try GoldenFleetWorkspace.writeJSON(
             devices,

@@ -87,18 +87,22 @@ extension HtmlReport {
             return SecurityCounts(fleet: plain, whole: plain, p0Gaps: p0Gaps)
         }
         return SecurityCounts(
-            fleet: basis.shares, whole: basis.whole, p0Gaps: p0Gaps, total: basis.total)
+            fleet: basis.shares, whole: basis.whole, p0Gaps: p0Gaps, total: basis.total,
+            recounted: basis.recounted)
     }
 
     /// What the scope left out of this report, from the run that decided its figures; nil with
     /// the switch off. Mobile devices are named only when the mobile section loaded some.
     func scopeNote(_ inputs: Inputs) -> FleetScopeNote? {
-        guard let run = inputs.scopeRun else { return nil }
+        guard var run = inputs.scopeRun else { return nil }
+        if let recounted = inputs.securityRecounted { run.securityWholeFleet = !recounted }
         let hasMobile = (inputs.mobile?.totalDevices ?? 0) > 0 || inputs.mobileLeftOut != nil
         var note = FleetScopeNote(
             run: run, hasMobile: hasMobile,
             wholeFleet: FleetScopeNote.proWholeFleetFigures()
-                + (inputs.totalIsWholeFleet ? [L("Total Computers")] : []))
+                + (inputs.totalIsWholeFleet ? [L("Total Computers")] : [])
+                + (inputs.security.contains { $0["section"] as? String == "os_version" }
+                    ? [L("macOS Version Distribution")] : []))
         note?.mobileLeftOut = inputs.mobileLeftOut
         note?.mobileUnknown = hasMobile ? inputs.mobileUnknown : nil
         note?.mobileUncounted = hasMobile && inputs.mobileLeftOut == nil
@@ -121,5 +125,7 @@ extension HtmlReport {
         let p0Gaps: P0Gaps
         /// The Mac total the shares divide by; nil when the report has no scope to apply.
         var total: Int?
+        /// Whether the rows recounted the shares over the kept Macs; nil with no basis to say.
+        var recounted: Bool?
     }
 }

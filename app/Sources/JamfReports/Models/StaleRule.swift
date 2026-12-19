@@ -175,6 +175,29 @@ struct StaleRule: Sendable, Equatable {
         !binaryMissing && isStale(inputs, now: now)
     }
 
+    /// Whether an age is a day count from 0 through `days`: a Mac at exactly `days` is. No counted
+    /// date, `never` and a date in the future (a negative count) are not, and they are not stale
+    /// either, which is why "active" is its own verdict and not "not stale".
+    func isActive(_ age: StaleAge?) -> Bool {
+        guard case .days(let count)? = age else { return false }
+        return count >= 0 && count <= days
+    }
+
+    /// The Mac verdict the Overview card, Trends, the workbook, the score's `checked_in` factor
+    /// and the Devices link share: in contact within `days`, and not a Mac whose Jamf binary is
+    /// missing, whose recent date is not a check-in.
+    func isActive(_ inputs: StaleInputs, binaryMissing: Bool, now: Date) -> Bool {
+        !binaryMissing && isActive(age(of: inputs, now: now))
+    }
+
+    /// The rule a count can apply: this one, or check-in alone when it reads dates only
+    /// `computers` has and there is no `computers` snapshot. The summary's ages, the workbook and
+    /// the score's `checked_in` factor all judge under it, so they agree where the snapshot is
+    /// missing.
+    func applied(computers: ComputerDateIndex?) -> StaleRule {
+        needsComputers && computers == nil ? StaleRule(days: days, basis: [.checkIn]) : self
+    }
+
     // MARK: - Age bands
 
     /// The band of a day count: recent up to 1x `days`, stale over 1x up to 3x, older over 3x
@@ -198,7 +221,7 @@ struct StaleRule: Sendable, Equatable {
     /// The band's day range: over `over`, up to `upTo` (nil: no upper end).
     func bounds(of band: StaleBand) -> (over: Int, upTo: Int?) {
         switch band {
-        case .recent: (-1, days)  // a day count is never negative
+        case .recent: (-1, days)  // 0 through days: a future date's negative age is outside it
         case .stale: (days, 3 * days)
         case .older: (3 * days, 6 * days)
         case .oldest: (6 * days, nil)

@@ -227,6 +227,24 @@ final class FleetScopeWorkbookTests: XCTestCase {
         XCTAssertEqual(try listed("Left Scope (now unmanaged)", on), ["Fleet-Mac-15"])
     }
 
+    /// A Mac returns to the count when its flag turns managed or goes unreadable, so the section
+    /// says only that it is back in scope, not why.
+    func testFleetDriftTitlesTheReturnedMacsSectionBackInScope() throws {
+        var yesterday = try XCTUnwrap(fixture("computers") as? [[String: Any]])
+        var general = yesterday[14]["general"] as? [String: Any] ?? [:]
+        general["remoteManagement"] = ["managed": false]
+        yesterday[14]["general"] = general
+        try install("computers", object: yesterday, hoursAgo: 30)
+        try install("computers", object: try fixture("computers"), hoursAgo: 1)
+        let rows = try XCTUnwrap(tab("Fleet Drift", config: on))
+        func listed(_ title: String) -> [String]? {
+            guard let at = rows.firstIndex(where: { $0.first == title }) else { return nil }
+            return rows[(at + 2)...].prefix { $0.first?.isEmpty == false }.compactMap(\.first)
+        }
+        XCTAssertEqual(listed("Back in Scope"), ["Fleet-Mac-15"])
+        XCTAssertNil(listed("Back in Scope (managed again)"), "the old title is gone")
+    }
+
     // MARK: Edges
 
     func testEveryMacLeftOutIsAMeasuredEmptyTabNotASkippedOne() throws {

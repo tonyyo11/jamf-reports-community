@@ -108,10 +108,19 @@ extension HtmlReport {
         """
         return Glance(
             html: tiles.isEmpty ? "" : html,
-            omission: tiles.isEmpty ? (current.totalDevices == 0
-                ? "the fleet has no Macs, and the six figures are Mac figures"
-                : "the daily summary has none of the six figures") : nil,
+            omission: tiles.isEmpty ? Self.noTilesReason(current) : nil,
             asOf: current.date, since: prior?.date, missing: missing)
+    }
+
+    /// Why the glance has no tile. A day whose Macs were all left out by the scope has Macs: a
+    /// kept count of zero is measured (Decision 6).
+    private static func noTilesReason(_ current: DailySummary) -> String {
+        guard current.totalDevices == 0 else {
+            return "the daily summary has none of the six figures"
+        }
+        return (current.fleetScope?.macsLeftOut ?? 0) > 0
+            ? "every Mac is unmanaged and left out, and the six figures are Mac figures"
+            : "the fleet has no Macs, and the six figures are Mac figures"
     }
 
     /// "includes 2 without the Jamf binary, listed apart": the daily summary's stale count

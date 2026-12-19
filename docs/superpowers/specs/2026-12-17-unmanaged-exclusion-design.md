@@ -382,6 +382,26 @@ Each decision gives the options, the recommendation first, and where the recomme
     is the one place raw rows get the rule. Mobile and School use `general.managed` / `isManaged`.
     Step 1 only measures how often the two sources differ.
 *   **B. Either says false.** A re-enrolled Mac would stay out on a stale row.
+*   **The rule reaches the readers that match or compare rows (review of the engine layer).**
+    The Protect and Security Cloud matches take the left-out devices as well as the kept ones: a
+    row that matches one of them by a unique identifier is that device's row and is not counted,
+    and a row that matches none or more than one stays. The list rows of a mobile snapshot, which
+    carry no flag, leave with the inventory device they join to; a list row nothing joins stays.
+    The match reads the newest `device-compliance` file of any age, as the score's sources do;
+    the summary reads it within `max_cache_age_hours` and treats a skipped kind as absent, so a
+    run whose compliance file is stale or skipped keys the summary by `computers` alone while
+    the match still uses the old file. The two agree whenever the compliance file is fresh.
+*   **Fleet Drift keys each day by the summary's rule.** The drift, its drill-down and the change
+    counts read each `computers` file with that file's own rows and the `device-compliance` file
+    stamped on the same local day, since a collect saves the two kinds seconds apart; a day with
+    no such file is keyed by its `computers` rows alone. Limits: a second collect on one day or a
+    pruned file can move a Mac with no flag of its own between Left Scope and Back in Scope, and a
+    day whose compliance collect failed is keyed by `computers` alone where the summary may have
+    used an older compliance file within the cache age. The drift says nothing when a day's
+    compliance file will not read; the keys carry it as `unreadable` and no surface shows it yet.
+*   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
+    identifier several of its records share is counted as ambiguous, not as moved by the scope,
+    as the counted list already treats it.
 *   A mobile snapshot with no inventory rows carrying the flag (an old flat snapshot) excludes
     nothing, and the surface says "mobile management state was not collected" (class 16), not zero.
 
@@ -402,8 +422,17 @@ Each decision gives the options, the recommendation first, and where the recomme
     *   Binary missing is computed before the partition and keeps its own line, Outreach count and
         Needs attention sentence; the left-out note adds "N of them have no Jamf binary and stay
         under Outreach".
+        The HTML report's stale note counts the Macs without the binary by the scope of the summary
+        that holds the stale figure: a whole-fleet day names every one, a scoped day the kept Macs'
+        when this run is scoped too, and none when it is not, since the run cannot say which Macs
+        that day left out.
     *   A kept count of zero is measured, not unmeasured: "all N Macs are unmanaged and left out"
         (Mac figures nil, marker and left-out count written), and likewise for mobile.
+        Every reader keeps that zero: the HTML header names the kept Mac total (an older summary's
+        total is read only when this run has no count), counts built over zero kept Macs report
+        nothing in place of the whole fleet's counts, and the coverage line, the mobile section and
+        the stale screen still say how many were left out. Whether an environment has Macs is a
+        whole-fleet fact, so a fleet whose Macs are all unmanaged is never read as mobile only.
 *   **B.** Show 0 or 100%. Fails "absent is not zero".
 
 ### Decision 7: collect planning and scans stay unfiltered

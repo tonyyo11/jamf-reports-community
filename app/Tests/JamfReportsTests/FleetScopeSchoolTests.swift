@@ -315,7 +315,8 @@ final class FleetScopeSchoolTests: XCTestCase {
         XCTAssertEqual(whole.matched, 2)
         XCTAssertEqual(whole.inventorySize, 13)
         XCTAssertEqual(kept.matched, 1, "the unmanaged Mac is no longer inventory")
-        XCTAssertEqual(kept.notInPro.count, 1)
+        XCTAssertEqual(kept.notInPro.count, 0, "its Protect row is its own, not one no Mac owns")
+        XCTAssertEqual(kept.protectCount, 1, "and it is not counted as a Protect Mac here")
         XCTAssertEqual(kept.inventorySize, 11, "two unmanaged Macs out; the unmanaged iPad stays")
     }
 

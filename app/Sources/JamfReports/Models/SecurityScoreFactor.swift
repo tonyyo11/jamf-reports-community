@@ -114,9 +114,38 @@ struct SecurityScoreFactor: Sendable, Hashable {
 
     /// The summary's `securityScoreBasis` for the scored factors: `id=weight` each, in list
     /// order, so a changed weight is a changed definition. `,`, `=` and `%` in a name are
-    /// percent-encoded.
+    /// percent-encoded. The checked-in factor's id carries `@2`: it left out the Macs with no
+    /// usable date, a date in the future or no Jamf binary from then on, so a score from before
+    /// is on another basis, once. Only the basis carries it: `id` and `key` name the factor.
     static func basis(_ factors: [SecurityScoreFactor]) -> String {
-        factors.map { "\(escaped($0.id))=\(weightText($0.weight))" }.joined(separator: ",")
+        factors.map {
+            let word = $0.kind == .checkedIn ? "\($0.id)@2" : $0.id
+            return "\(escaped(word))=\(weightText($0.weight))"
+        }.joined(separator: ",")
+    }
+
+    /// `basis` with the `@<digits>` mark off each factor's kind word (a name after `:` is
+    /// untouched), so two bases that differ only by a mark can be told from two that differ in
+    /// their factors or weights.
+    static func withoutDefinitionMarks(_ basis: String) -> String {
+        basis.split(separator: ",", omittingEmptySubsequences: false).map { entry in
+            let pieces = entry.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            let (word, target) = idParts(unescaped(String(pieces[0])))
+            let id = target.map { "\(word):\($0)" } ?? word
+            return ([escaped(id)] + pieces.dropFirst().map(String.init)).joined(separator: "=")
+        }.joined(separator: ",")
+    }
+
+    /// An id as the basis writes it: the kind word without its `@<digits>` mark, and the name.
+    /// Only the checked-in word carries a mark; any other `@` is part of what was written.
+    private static func idParts(_ id: String) -> (word: String, target: String?) {
+        let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
+        var word = parts.first ?? ""
+        if let mark = word.range(of: "@[0-9]+$", options: .regularExpression),
+           word[..<mark.lowerBound] == Kind.checkedIn.rawValue {
+            word.removeSubrange(mark)
+        }
+        return (word, parts.count > 1 ? parts[1] : nil)
     }
 
     /// The factor labels a basis names, in order: this format's ids, or an earlier build's
@@ -132,9 +161,9 @@ struct SecurityScoreFactor: Sendable, Hashable {
                 return L("\(name) connected")
             }
             if let label = legacyBasisLabels[id] { return label }
-            let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
-            guard let kind = parts.first.flatMap(Kind.init(rawValue:)) else { return nil }
-            return SecurityScoreFactor(kind, weight: 0, target: parts.count > 1 ? parts[1] : nil)
+            let (word, target) = idParts(id)
+            guard let kind = Kind(rawValue: word) else { return nil }
+            return SecurityScoreFactor(kind, weight: 0, target: target)
                 .label(staleDays: staleDays, staleBasis: staleBasis)
         }
     }

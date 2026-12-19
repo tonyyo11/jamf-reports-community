@@ -81,7 +81,12 @@ extension CoreDashboard {
     /// What the scope left out of this report's figures: the Mac counts the summary records,
     /// and the mobile rows split as the mobile tabs split them. nil with the switch off.
     func makeScopeNote() -> FleetScopeNote? {
-        guard let run = scopeRun else { return nil }
+        guard var run = scopeRun else { return nil }
+        // The shares are whole fleet when the rows could not recount them, as the summary marks.
+        if let items = loadLatestTyped(names: ["security"], as: [SecurityReportItem].self),
+           let basis = securityBasis(items: items) {
+            run.securityWholeFleet = !basis.recounted
+        }
         let rows = normalizeMobileInventory()
         var note = FleetScopeNote(
             run: run, hasMobile: !rows.isEmpty, wholeFleet: FleetScopeNote.proWholeFleetFigures())

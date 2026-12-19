@@ -49,6 +49,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "MobileSummary.staleDays", "MobileSummary.staleAges", "MobileSummary.jailbroken",
         "MobileSummary.updateErrors", "MobileSummary.devices", "MobileSummary.platforms",
         "StaleAgeCounts.days", "StaleAgeCounts.flagged", "StaleAgeCounts.older",
+        "StaleAgeCounts.future", "StaleAgeCounts.binaryMissing", "StaleAgeCounts.undated",
         "RecordedStaleRule.days", "RecordedStaleRule.basis",
         "LastSeenBuckets.computers", "LastSeenBuckets.mobile", "LastSeenBuckets.mobilePlatforms",
         "Counts.underOneDay", "Counts.underSevenDays", "Counts.sevenDaysOrMore", "Counts.never",
@@ -108,7 +109,9 @@ final class DailySummaryPresentingTests: XCTestCase {
     ]
     /// Text the fixture cannot plant: the summary's own date is parsed, and stale-age keys are
     /// made from day counts.
-    static let unplanted: Set<String> = ["DailySummary.date", "StaleAgeCounts.days"]
+    static let unplanted: Set<String> = [
+        "DailySummary.date", "StaleAgeCounts.days", "StaleAgeCounts.binaryMissing",
+    ]
 
     private static let mark = "PLANTED"
     private static let fixed = Date(timeIntervalSince1970: 1_796_000_000)
@@ -214,7 +217,12 @@ final class DailySummaryPresentingTests: XCTestCase {
             appInstallersHealth: group, patchPolicyHealth: group,
             changes: changes(),
             staleRule: RecordedStaleRule(key: "30d:\(plant("basis"))"),
-            staleAges: StaleAgeCounts([(age: .days(40), flag: false)]),
+            staleAges: StaleAgeCounts(measured: [
+                (age: .days(40), flag: false, binaryMissing: false),
+                (age: .days(3), flag: false, binaryMissing: true),
+                (age: .days(-1), flag: false, binaryMissing: false),
+                (age: nil, flag: false, binaryMissing: false),
+            ]),
             staleSource: StaleSource(snapshot: plant("snapshot"), measuredAt: Self.fixed),
             osVersionCounts: [plant("version"): 9],
             fleetScope: RecordedFleetScope(

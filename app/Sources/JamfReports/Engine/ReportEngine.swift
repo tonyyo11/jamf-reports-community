@@ -1053,7 +1053,8 @@ struct ReportEngine: Sendable {
                 }
             }
             // The ages are what a changed threshold later recounts the day from
-            // (`TrendStore.resolvingStale`); the count is read from them so the two agree.
+            // (`TrendStore.resolvingStale`); the count is read from them so the two agree. They
+            // also hold the Active split (`DailySummary.activeDeviceCount`).
             let measure = StaleAgeCounts.measure(
                 rows, rule: staleRule, computers: computerDates, now: now)
             staleMeasure = measure
