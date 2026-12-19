@@ -119,11 +119,11 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
     }
 
     /// The loader off the profile ends the dated run even where it cannot recount: a profile
-    /// name that names no workspace folder.
+    /// name `ProfileService.isValid` refuses (edge whitespace), so there is no workspace folder.
     func testTheProfileLoaderEndsTheDatedRunWhenItCannotRecount() {
         let days = [day("2026-12-01", ages: .tenMacs), day("2026-12-02", ages: StaleAgeCounts.tenMacs.withoutActivity),
                     day("2026-12-03", ages: .tenMacs)]
-        let loaded = TrendStore.resolvingStale(days, profile: "../not-a-profile")
+        let loaded = TrendStore.resolvingStale(days, profile: " not-a-profile")
         XCTAssertEqual(loaded.map(\.activeDefinition), [.notStale, .notStale, .dated])
         XCTAssertEqual(loaded.map(\.staleCount), days.map(\.staleCount))
     }
