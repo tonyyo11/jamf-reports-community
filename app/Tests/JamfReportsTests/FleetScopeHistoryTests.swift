@@ -659,8 +659,8 @@ final class FleetScopeHistoryTests: XCTestCase {
             FleetRollup.deviceWeighted([low, high], \.fileVaultPct, reach: .security))
         XCTAssertEqual(mixed, (50.0 * 94 + 100.0 * 6) / 100, accuracy: 0.0001)
         XCTAssertEqual(
-            try XCTUnwrap(FleetRollup.deviceWeighted([low, high], \.fileVaultPct)),
-            (50.0 * 90 + 100.0 * 6) / 96, accuracy: 0.0001, "the default weight is unchanged")
+            try XCTUnwrap(FleetRollup.deviceWeighted([low, high], \.fileVaultPct, reach: .macs)),
+            (50.0 * 90 + 100.0 * 6) / 96, accuracy: 0.0001, "the weight is the Macs, as the reach says")
     }
 
     // MARK: Present

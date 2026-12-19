@@ -16,13 +16,14 @@ final class FleetTrendBoundaryTests: XCTestCase {
 
     private func day(
         _ date: String, scope: RecordedFleetScope? = nil, fileVault: Double? = 50,
-        devices: Int = 10
+        devices: Int = 10, patchBasis: String? = nil, scoreBasis: String? = nil
     ) -> DailySummary {
         DailySummary(
             date: date, totalDevices: devices, fileVaultPct: fileVault, compliancePct: nil,
             staleCount: nil, osCurrentPct: 50, crowdstrikePct: nil, patchPct: 50,
             source: "jamf-cli", sipPct: 50, firewallPct: 50, gatekeeperPct: 50,
-            securityScore: 50, fleetScope: scope)
+            securityScore: 50, patchPctBasis: patchBasis, securityScoreBasis: scoreBasis,
+            fleetScope: scope)
     }
 
     private func date(_ text: String) throws -> Date {
@@ -40,6 +41,14 @@ final class FleetTrendBoundaryTests: XCTestCase {
         })
     }
 
+    /// The chart's footnote reason: the sentence `FleetScope.changeReason` gives, English, with
+    /// the full stop the footnote's "; " join would otherwise follow.
+    private func reasonWithoutItsFullStop(from: String, to: String) -> String {
+        let reason = Localization.english { FleetScope.changeReason(from: from, to: to) }
+        XCTAssertTrue(reason.hasSuffix("."), reason)
+        return String(reason.dropLast())
+    }
+
     private let scopedLines = ["FileVault %", "SIP %", "Firewall %", "Gatekeeper %",
                                "OS Current %", "Security Score"]
 
@@ -52,7 +61,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         // The chart's one-line footnote has a clause per broken line: the reason rides on one.
         XCTAssertEqual(
             try XCTUnwrap(lines["FileVault %"]).definitionChangeReason,
-            FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut))
+            reasonWithoutItsFullStop(from: "", to: RecordedFleetScope.unmanagedOut))
         XCTAssertEqual(lines.values.filter { $0.definitionChangeReason != nil }.count, 1)
         XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [],
                        "patch counts the whole fleet either way")
@@ -65,7 +74,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
         XCTAssertEqual(line.definitionChangeReason,
-                       FleetScope.changeReason(from: RecordedFleetScope.unmanagedOut, to: ""))
+                       reasonWithoutItsFullStop(from: RecordedFleetScope.unmanagedOut, to: ""))
     }
 
     func testOneWorkspacesFlipBreaksTheGroupLineOnlyOnItsOwnDay() throws {
@@ -109,7 +118,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["OS Current %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")])
         XCTAssertEqual(line.definitionChangeReason,
-                       FleetScope.changeReason(from: "", to: DailySummary.uncountedScope))
+                       reasonWithoutItsFullStop(from: "", to: DailySummary.uncountedScope))
         XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [],
                        "the shares are over the aggregate on both days")
     }
@@ -135,5 +144,156 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.points.count, 2)
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+    }
+
+    // MARK: Breaks that are not a scope change
+
+    /// The breaks come from the calculator the Trends screen and the Charts sheet use, so a
+    /// basis change a workspace records breaks its line here too, with or without the switch.
+    func testAPatchBasisChangeBreaksThePatchLineAndSaysWhy() throws {
+        let lines = try series([("a", [
+            day("2026-12-01"),
+            day("2026-12-02", patchBasis: DailySummary.deviceWeightedPatchBasis)])])
+        let patch = try XCTUnwrap(lines["Patch %"])
+        XCTAssertEqual(patch.definitionChanges, [try date("2026-12-02")])
+        let reason = try XCTUnwrap(patch.definitionChangeReason)
+        XCTAssertTrue(reason.hasPrefix("Patch compliance is now weighted by device"), reason)
+        XCTAssertFalse(reason.hasSuffix("."), reason)
+        for label in scopedLines {
+            XCTAssertEqual(try XCTUnwrap(lines[label]).definitionChanges, [], label)
+        }
+    }
+
+    func testASecurityScoreBasisChangeBreaksTheScoreLineWithNoReasonOfItsOwn() throws {
+        let members = [("a", [day("2026-12-01", scoreBasis: "fileVault"),
+                              day("2026-12-02", scoreBasis: "fileVault,sip")])]
+        let lines = try series(members)
+        let score = try XCTUnwrap(lines["Security Score"])
+        XCTAssertEqual(score.definitionChanges, [try date("2026-12-02")])
+        XCTAssertNil(score.definitionChangeReason, "the score's inputs are named beside it")
+        XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [])
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        XCTAssertEqual(FleetWorkbookEmitter.trendBreakNote(model),
+                       "Security Score measured differently from Dec 2, 2026.")
+    }
+
+    // MARK: What the reader sees of a break
+
+    /// The flip of a workspace the group's lines break on: six lines break the same day.
+    private func flipped() throws -> FleetWorkbookModel {
+        try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g",
+            summariesByProfile: [("a", [day("2026-12-01"), day("2026-12-02", scope: Self.kept)])],
+            lookbackDays: 1, timestamp: "t"))
+    }
+
+    private static let flipReason =
+        "Unmanaged devices are left out from this day. Before, every device counted, and those "
+        + "days could not be counted again."
+
+    /// The chart's footnote joins one clause per broken line with "; ", so a reason that ends in
+    /// a full stop read ".;" (review of the Fleet Trend footnote).
+    func testTheFootnoteJoinsItsClausesWithNoStrayFullStop() throws {
+        let series = FleetWorkbookEmitter.trendSeries(try flipped())
+        let note = try XCTUnwrap(
+            ChartRenderer.definitionChangeNote(series, calendar: ChartRenderer.chartCalendar()))
+        XCTAssertFalse(note.contains(".;"), note)
+        XCTAssertTrue(note.hasPrefix("FileVault % measured differently from Dec 2, 2026: "), note)
+        XCTAssertTrue(note.contains("could not be counted again; SIP % measured differently"), note)
+    }
+
+    /// The same sentence is the picture's alt text and a cell under the table, so a reader of the
+    /// cells learns the lines broke, and no line is cut from it as the one-line footnote cuts them.
+    func testTheBreakIsInTheAltTextAndInACellUnderTheTable() throws {
+        let model = try flipped()
+        let sentence = "FileVault %, SIP %, Firewall %, Gatekeeper %, OS Current %, Security Score "
+            + "measured differently from Dec 2, 2026. \(Self.flipReason)"
+        XCTAssertEqual(FleetWorkbookEmitter.trendBreakNote(model), sentence)
+        let workbook = FleetWorkbookEmitter.workbook(for: model)
+        let sheet = try XCTUnwrap(workbook.sheet(named: "Fleet Trend"))
+        let cells = sheet.cells.compactMap { cell -> (Int, String)? in
+            if case .string(let text) = cell.value { return (cell.row, text) }
+            return nil
+        }
+        let row = try XCTUnwrap(cells.first { $0.1 == "Note: " + sentence }?.0, "\(cells)")
+        XCTAssertGreaterThan(row, model.trend.count, "under the table")
+        let image = try XCTUnwrap(sheet.imageEmbeds.first)
+        XCTAssertGreaterThan(image.row, row, "the note is not under the picture")
+        XCTAssertEqual(image.description,
+                       "Line chart of fleet security controls over time. \(sentence)")
+    }
+
+    func testNoBreakMeansNoNoteAndTheFixedAltText() throws {
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g",
+            summariesByProfile: [("a", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")])],
+            lookbackDays: 1, timestamp: "t"))
+        XCTAssertNil(FleetWorkbookEmitter.trendBreakNote(model))
+        let workbook = FleetWorkbookEmitter.workbook(for: model)
+        let sheet = try XCTUnwrap(workbook.sheet(named: "Fleet Trend"))
+        XCTAssertEqual(sheet.imageEmbeds.first?.description,
+                       "Line chart of fleet security controls over time.")
+    }
+
+    /// The reason is report text, so it stays English whatever the app's language. Under test
+    /// the catalog is absent, so only the pseudo-localization marks a wrapper that is missing,
+    /// and the model is built inside it: the reason is made there.
+    func testTheReasonStaysEnglishUnderPseudoLocalization() throws {
+        try Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut)
+                .contains("\u{27E6}"), "the control: unwrapped text is marked")
+            let model = try flipped()
+            let made = model.definitionBreaks.compactMap(\.reason)
+            XCTAssertFalse(made.isEmpty)
+            XCTAssertFalse(made.joined().contains("\u{27E6}"), "\(made)")
+            let reasons = FleetWorkbookEmitter.trendSeries(model)
+                .compactMap(\.definitionChangeReason)
+            XCTAssertEqual(reasons.count, 1)
+            XCTAssertFalse(reasons.joined().contains("\u{27E6}"), "\(reasons)")
+            let sentence = FleetWorkbookEmitter.trendBreakNote(model) ?? ""
+            XCTAssertFalse(sentence.isEmpty)
+            XCTAssertFalse(sentence.contains("\u{27E6}"), sentence)
+        }
+    }
+
+    // MARK: A break on a day the group line has no point for
+
+    /// Patch has no group point on a day whose workspaces mix definitions, so a workspace's own
+    /// switch to the device-weighted figure on that day would break a line that is not drawn
+    /// there. The break moves to the next drawn day, so the line is still cut across it.
+    func testAPatchBreakOnADayWithNoGroupPointMovesToTheNextDrawnDay() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02", patchBasis: device),
+                   day("2026-12-03", patchBasis: device)]),
+            ("b", [day("2026-12-02")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let patch = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
+        XCTAssertEqual(patch.points.map(\.date), [try date("2026-12-01"), try date("2026-12-03")],
+                       "no point on the mixed day")
+        XCTAssertEqual(patch.definitionChanges, [try date("2026-12-03")])
+        XCTAssertTrue(try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+            .hasPrefix("Patch % measured differently from Dec 3, 2026."))
+    }
+
+    /// A workspace that records a different definition on the group's last drawn day has no
+    /// later day to break, so nothing is marked there.
+    func testABreakAfterTheLastDrawnDayIsDropped() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02")]),
+            ("b", [day("2026-12-01"), day("2026-12-02", patchBasis: device)]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let patch = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
+        XCTAssertEqual(patch.points.map(\.date), [try date("2026-12-01")])
+        XCTAssertEqual(patch.definitionChanges, [])
+        XCTAssertNil(FleetWorkbookEmitter.trendBreakNote(model))
     }
 }

@@ -781,8 +781,8 @@ A = unaffected.
 | Metric (`TrendSeries.Metric` / `AlertMetric`) | |
 |---|---|
 | stability, activeDevices, stale, managedDevices (`totalDevices`), osCurrent | S |
-| compliance, fileVault, sip, firewall, gatekeeper, secureBootPct, bootstrapPct, xprotectPct, cvePct | C |
-| edrAgent, `agent(_)`, mscpBandTrend, mscpScorePct, compliance proxy | A (whole fleet: `ea-results` has no ID or serial, Decision 4) |
+| fileVault, sip, firewall, gatekeeper, secureBootPct, bootstrapPct, xprotectPct, cvePct | C |
+| compliance (the proxy), edrAgent, `agent(_)`, mscpBandTrend, mscpScorePct | A (whole fleet: `ea-results` has no ID or serial, Decision 4) |
 | securityScore | C (basis pair plus its own basis) |
 | mobileManaged, mobileOSCurrent, mobilePasscode, mobileSupervised, mobileDataProtection, mobileStale, mobileJailbroken, `mobilePlatform` | S |
 | protectMatched, securityCloudMatched | S |
@@ -806,7 +806,11 @@ A = unaffected.
 *   `IssueRules.swift:164,329`; `FleetInsight` `comparable:` closures; `HtmlReport+Glance`
     `comparable:` closures; `PeriodReportModel.definitionChanged` and `PeriodReportEmitter`;
     `OverviewChanges`; `TrendsHeroModel`, `TrendsView+Charts`, `TrendsSupport`, `SlideImage`,
-    `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`, `FleetWorkbookModel`.
+    `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`; `FleetWorkbookModel`, which asks
+    `TrendStore.definitionChangeDates` and `definitionChangeReason` per workspace (a security
+    score or patch basis change breaks the Fleet Trend line too); the Charts sheet
+    (`ReportEngine.renderChartSheet`) and the HTML report's trend lines
+    (`HtmlReport.renderTimelineSVG`, whose `SummarySnapshot` carries no basis yet).
 *   `FleetRollup`: a rollup over workspaces that do not all leave unmanaged devices out adds
     "mixed basis: N of M workspaces leave unmanaged devices out" (a marker that confirms exclusion
     counts; one that does not is said apart, ", K could not say", and "scope unknown: K of M

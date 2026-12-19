@@ -47,8 +47,9 @@ enum FleetWorkbookEmitter {
 
     private static func buildWorkbook(for model: FleetWorkbookModel, notes: [String]) -> Workbook {
         let wb = Workbook()
-        let scopeNote = model.mixedScope.map { ["Note: " + $0] } ?? []
-        fleetSummarySheet(wb.addSheet("Fleet Summary"), model, notes: notes + scopeNote)
+        let scopeNotes = ((model.mixedScope.map { [$0] } ?? []) + model.withheld)
+            .map { "Note: " + $0 }
+        fleetSummarySheet(wb.addSheet("Fleet Summary"), model, notes: notes + scopeNotes)
         perProfileSheet(wb.addSheet("Per-Profile Breakdown"), model)
         securityPostureSheet(wb.addSheet("Security Posture"), model)
         complianceSheet(wb.addSheet("Compliance"), model)
@@ -243,10 +244,62 @@ enum FleetWorkbookEmitter {
             ws.write(pct(t.osCurrentPct), row: r, col: 7, format: .cell)
             ws.write(pct(t.securityScore), row: r, col: 8, format: .cell)
         }
+        // The chart's footnote is one line and cuts a long reason, so the sentence is in the
+        // picture's alt text and in a cell under the table as well.
+        let breakNote = trendBreakNote(model)
+        if let breakNote {
+            ws.write("Note: " + breakNote, row: model.trend.count + 2, col: 0, format: .yellow)
+        }
         if model.trend.count >= 2, let png = trendLine(model) {
             ws.insertImage(
                 row: model.trend.count + 3, col: 0, data: png, filename: "fleet-trend.png",
-                description: "Line chart of fleet security controls over time.")
+                description: (["Line chart of fleet security controls over time."]
+                              + (breakNote.map { [$0] } ?? [])).joined(separator: " "))
+        }
+    }
+
+    /// Which lines changed definition on which day and why: one sentence per day and reason,
+    /// oldest day first, naming the lines in the chart's order; nil when none did. English
+    /// whatever the app's language.
+    static func trendBreakNote(_ model: FleetWorkbookModel) -> String? {
+        var groups: [(day: String, reason: String, labels: [String])] = []
+        for kpi in trendKPIs() {
+            for change in drawnBreaks(model, kpi) {
+                let reason = change.reason ?? ""
+                let same = groups.firstIndex { $0.day == change.date && $0.reason == reason }
+                if let i = same {
+                    if !groups[i].labels.contains(kpi.label) { groups[i].labels.append(kpi.label) }
+                } else {
+                    groups.append((day: change.date, reason: reason, labels: [kpi.label]))
+                }
+            }
+        }
+        let calendar = ChartRenderer.chartCalendar()
+        let sentences = groups.sorted { ($0.day, $0.reason) < ($1.day, $1.reason) }
+            .compactMap { group -> String? in
+                guard let date = SummaryJSONParser.dateFormatter.date(from: group.day) else {
+                    return nil
+                }
+                let day = ChartRenderer.dayLabel(date, calendar: calendar, withYear: true)
+                return "\(group.labels.joined(separator: ", ")) measured differently from \(day)."
+                    + (group.reason.isEmpty ? "" : " " + group.reason)
+            }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+
+    /// The breaks of one line, each on a day the line is drawn. A break on a day the group has no
+    /// point for (patch, where the workspaces on that day mix definitions) moves to the next
+    /// drawn day, so the line still breaks across it; one after the last drawn day has no line
+    /// to break.
+    private static func drawnBreaks(
+        _ model: FleetWorkbookModel, _ kpi: TrendKPI
+    ) -> [FleetWorkbookModel.DefinitionBreak] {
+        let drawnDays = model.trend.filter { kpi.value($0) != nil }.map(\.date)
+        return model.definitionBreaks.filter { $0.metric == kpi.metric }.compactMap { change in
+            drawnDays.first { $0 >= change.date }.map {
+                FleetWorkbookModel.DefinitionBreak(
+                    metric: change.metric, date: $0, reason: change.reason)
+            }
         }
     }
 
@@ -256,16 +309,20 @@ enum FleetWorkbookEmitter {
                                                                title: "Fleet Trend", yLabel: "Percent, or score out of 100")
     }
 
+    private typealias TrendKPI = (label: String, metric: TrendSeries.Metric,
+                                  value: (FleetWorkbookModel.TrendPoint) -> Double?)
+
+    private static func trendKPIs() -> [TrendKPI] {
+        [("FileVault %", .fileVault, { $0.fileVaultPct }), ("SIP %", .sip, { $0.sipPct }),
+         ("Firewall %", .firewall, { $0.firewallPct }),
+         ("Gatekeeper %", .gatekeeper, { $0.gatekeeperPct }),
+         ("Patch %", .patch, { $0.patchPct }), ("OS Current %", .osCurrent, { $0.osCurrentPct }),
+         ("Security Score", .securityScore, { $0.securityScore })]
+    }
+
     /// The Fleet Trend chart's lines, one per KPI with a figure on some day.
     static func trendSeries(_ model: FleetWorkbookModel) -> [ChartSeries] {
-        typealias KPI = (label: String, metric: TrendSeries.Metric,
-                         value: (FleetWorkbookModel.TrendPoint) -> Double?)
-        let kpis: [KPI] = [
-            ("FileVault %", .fileVault, { $0.fileVaultPct }), ("SIP %", .sip, { $0.sipPct }),
-            ("Firewall %", .firewall, { $0.firewallPct }),
-            ("Gatekeeper %", .gatekeeper, { $0.gatekeeperPct }),
-            ("Patch %", .patch, { $0.patchPct }), ("OS Current %", .osCurrent, { $0.osCurrentPct }),
-            ("Security Score", .securityScore, { $0.securityScore })]
+        let kpis = trendKPIs()
         var lines = kpis.compactMap { kpi -> ChartSeries? in
             let points = model.trend.compactMap { tp -> (date: Date, value: Double)? in
                 guard let date = SummaryJSONParser.dateFormatter.date(from: tp.date),
@@ -276,8 +333,7 @@ enum FleetWorkbookEmitter {
             var series = ChartSeries(
                 label: kpi.label, color: ChartPalette.cgColor(forMetric: kpi.metric),
                 points: points)
-            series.definitionChanges = Set(
-                model.scopeBreaks.filter { $0.metric == kpi.metric }.map(\.date))
+            series.definitionChanges = Set(drawnBreaks(model, kpi).map(\.date))
                 .compactMap(SummaryJSONParser.dateFormatter.date(from:)).sorted()
             return series
         }
@@ -285,11 +341,11 @@ enum FleetWorkbookEmitter {
         // first of them (the latest break's), not on every line; it is English whatever the
         // app's language.
         if let first = lines.firstIndex(where: { !$0.definitionChanges.isEmpty }),
-           let metric = kpis.first(where: { $0.label == lines[first].label })?.metric,
-           let latest = model.scopeBreaks.filter({ $0.metric == metric })
-               .max(by: { $0.date < $1.date }) {
-            lines[first].definitionChangeReason = Localization.english {
-                FleetScope.changeReason(from: latest.from, to: latest.to)
+           let kpi = kpis.first(where: { $0.label == lines[first].label }),
+           let latest = drawnBreaks(model, kpi).max(by: { $0.date < $1.date }) {
+            // The footnote joins its clauses with "; ", so the reason goes in without its stop.
+            lines[first].definitionChangeReason = latest.reason.map {
+                $0.hasSuffix(".") ? String($0.dropLast()) : $0
             }
         }
         return lines

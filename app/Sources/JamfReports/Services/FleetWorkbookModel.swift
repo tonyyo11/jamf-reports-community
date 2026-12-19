@@ -24,9 +24,11 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// The rollup's "mixed basis" note, when some workspaces leave unmanaged devices out; its
     /// "scope unknown" note when some could not say.
     var mixedScope: String? = nil
-    /// The days a workspace's trend figure was counted over other devices than on its day
-    /// before; the Fleet Trend line breaks there.
-    var scopeBreaks: [ScopeBreak] = []
+    /// `FleetRollup.withheld`: why a figure shows no Previous.
+    var withheld: [String] = []
+    /// The days a workspace's trend figure was defined differently than on its day before
+    /// (`TrendStore.definitionChangeDates`); the Fleet Trend line breaks there.
+    var definitionBreaks: [DefinitionBreak] = []
 
     struct ProfileRow: Sendable, Equatable {
         let profile: String
@@ -60,13 +62,13 @@ struct FleetWorkbookModel: Sendable, Equatable {
         let bands: MSCPBandCounts
     }
 
-    /// A day `date` on which one workspace's `metric` changed from the scope basis `from` to `to`
-    /// (`DailySummary.scopeBasis` values).
-    struct ScopeBreak: Sendable, Equatable {
+    /// A day `date` on which one workspace's `metric` was defined differently than on its day
+    /// before, and what changed (`TrendStore.definitionChangeReason`, English; nil where the
+    /// metric's own note names it, as the security score's does).
+    struct DefinitionBreak: Sendable, Equatable {
         let metric: TrendSeries.Metric
         let date: String
-        let from: String
-        let to: String
+        let reason: String?
     }
 
     struct TrendPoint: Sendable, Equatable {
@@ -105,7 +107,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
         let rollup = FleetRollup.compute(
             groupName: groupName, current: current, previous: previous,
             staleComparable: FleetRollup.staleComparable(pairs),
-            macsComparable: scope.macs, securityComparable: scope.security)
+            macsComparable: scope.macs, securityComparable: scope.security,
+            scopeChanged: scope.changed, scopeUnknown: scope.unknown)
         let universal = rollup.metrics
 
         return FleetWorkbookModel(
@@ -116,7 +119,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
             bandGroups: bandGroups(members),
             trend: trend(members),
             mixedScope: rollup.mixedScope,
-            scopeBreaks: scopeBreaks(members)
+            withheld: rollup.withheld,
+            definitionBreaks: definitionBreaks(members)
         )
     }
 
@@ -164,7 +168,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 bands: summed,
                 // The benchmark's own figure counts every Mac, scope or not.
                 compliancePct: FleetRollup.deviceWeighted(
-                    group.map(\.latest), \.compliancePct, reach: ScopeReach.none),
+                    group.map(\.latest), \.compliancePct,
+                    reach: TrendSeries.Metric.compliance.scopeReach),
                 series: bandSeries(baseline: baseline, members: members)
             )
         }
@@ -188,35 +193,32 @@ struct FleetWorkbookModel: Sendable, Equatable {
 
     // MARK: - Trend
 
-    /// Each measured day of a workspace whose figure was counted over other devices than its
-    /// measured day before, as `TrendStore.definitionChangeDates` compares one workspace's days.
-    /// A figure that counts the whole fleet either way has the one basis and never breaks.
-    private static func scopeBreaks(
+    /// Each measured day of a workspace whose figure was defined differently than on its day
+    /// before, by the one calculator the Trends screen, the Charts sheet and the slides use.
+    /// A figure that counts the whole fleet either way has the one scope and breaks only on its
+    /// own basis (patch, security score).
+    private static func definitionBreaks(
         _ members: [(profile: String, summaries: [DailySummary])]
-    ) -> [ScopeBreak] {
-        // Each trend figure with the `TrendSeries.Metric` whose scope reach decides its basis.
-        let trendFigures: [(metric: TrendSeries.Metric, value: KeyPath<DailySummary, Double?>)] = [
-            (.fileVault, \.fileVaultPct), (.sip, \.sipPct), (.firewall, \.firewallPct),
-            (.gatekeeper, \.gatekeeperPct), (.patch, \.patchPct), (.osCurrent, \.osCurrentPct),
-            (.securityScore, \.securityScore)]
-        let sorted = Dictionary(
-            members.map { ($0.profile, $0.summaries.sorted { $0.date < $1.date }) },
-            uniquingKeysWith: { first, _ in first })
-        var breaks: [ScopeBreak] = []
-        for figure in trendFigures {
-            let reach = figure.metric.scopeReach
+    ) -> [DefinitionBreak] {
+        let metrics: [TrendSeries.Metric] = [
+            .fileVault, .sip, .firewall, .gatekeeper, .patch, .osCurrent, .securityScore]
+        var breaks: [DefinitionBreak] = []
+        for metric in metrics {
+            let reach = metric.scopeReach
             for entry in members {
-                // A day the group line has no point for (no figure, or a weight of 0) is no
-                // "day before" and cannot carry a break.
-                let measured = sorted[entry.profile, default: []].filter {
-                    $0[keyPath: figure.value] != nil && $0.rollupWeight(reach) > 0
-                }
-                for (before, day) in zip(measured, measured.dropFirst()) {
-                    let (from, to) = (before.scopeBasis(reach), day.scopeBasis(reach))
-                    if from != to {
-                        breaks.append(ScopeBreak(
-                            metric: figure.metric, date: day.date, from: from, to: to))
-                    }
+                // A day the group line has no point for (a weight of 0) is no "day before" and
+                // cannot carry a break.
+                let weighed = entry.summaries.filter { $0.rollupWeight(reach) > 0 }
+                for changed in TrendStore.definitionChangeDates(of: metric, in: weighed) {
+                    guard let day = weighed.first(where: { $0.parsedDate == changed })?.date
+                    else { continue }
+                    // The reason names the latest change, so it reads the days up to this one.
+                    let upToDay = weighed.filter { $0.date <= day }
+                    breaks.append(DefinitionBreak(
+                        metric: metric, date: day,
+                        reason: Localization.english {
+                            TrendStore.definitionChangeReason(of: metric, in: upToDay)
+                        }))
                 }
             }
         }
@@ -237,15 +239,22 @@ struct FleetWorkbookModel: Sendable, Equatable {
             return TrendPoint(
                 date: date,
                 devices: onDate.reduce(0) { $0 + $1.totalDevices },
-                fileVaultPct: FleetRollup.deviceWeighted(onDate, \.fileVaultPct, reach: .security),
-                sipPct: FleetRollup.deviceWeighted(onDate, \.sipPct, reach: .security),
-                firewallPct: FleetRollup.deviceWeighted(onDate, \.firewallPct, reach: .security),
-                gatekeeperPct: FleetRollup.deviceWeighted(onDate, \.gatekeeperPct, reach: .security),
+                fileVaultPct: FleetRollup.deviceWeighted(
+                    onDate, \.fileVaultPct, reach: TrendSeries.Metric.fileVault.scopeReach),
+                sipPct: FleetRollup.deviceWeighted(
+                    onDate, \.sipPct, reach: TrendSeries.Metric.sip.scopeReach),
+                firewallPct: FleetRollup.deviceWeighted(
+                    onDate, \.firewallPct, reach: TrendSeries.Metric.firewall.scopeReach),
+                gatekeeperPct: FleetRollup.deviceWeighted(
+                    onDate, \.gatekeeperPct, reach: TrendSeries.Metric.gatekeeper.scopeReach),
                 patchPct: FleetRollup.samePatchBasis(onDate)
-                    ? FleetRollup.deviceWeighted(onDate, \.patchPct, reach: ScopeReach.none) : nil,
-                osCurrentPct: FleetRollup.deviceWeighted(onDate, \.osCurrentPct),
+                    ? FleetRollup.deviceWeighted(
+                        onDate, \.patchPct, reach: TrendSeries.Metric.patch.scopeReach) : nil,
+                osCurrentPct: FleetRollup.deviceWeighted(
+                    onDate, \.osCurrentPct, reach: TrendSeries.Metric.osCurrent.scopeReach),
                 // The rollup's score row weighs it the same way (see `rollupWeight`).
-                securityScore: FleetRollup.deviceWeighted(onDate, \.securityScore, reach: .security)
+                securityScore: FleetRollup.deviceWeighted(
+                    onDate, \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)
             )
         }
     }

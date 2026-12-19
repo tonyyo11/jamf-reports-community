@@ -99,7 +99,10 @@ final class PeriodReportScopeReasonTests: XCTestCase {
         let built = model(start: nil, end: Self.uncounted)
         let patch = try row(built, "patchPct")
         XCTAssertFalse(patch.scopeChanged, "patch counts the whole fleet either way")
-        XCTAssertNotNil(patch.change)
+        // 70 at both ends: the change is computed (zero), not withheld.
+        XCTAssertEqual(try XCTUnwrap(patch.change), 0, accuracy: 0.0001)
+        XCTAssertEqual(patch.startValue, 70)
+        XCTAssertEqual(patch.endValue, 70)
     }
 
     func testTheSameBasisAtBothEndsCarriesNoNote() throws {

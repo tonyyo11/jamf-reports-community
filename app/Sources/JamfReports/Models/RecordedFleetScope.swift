@@ -16,8 +16,10 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
     var macsKey: String?
     /// The mobile population's key; nil where the mobile devices could not be scoped.
     var mobileKey: String?
-    /// Which total the Mac count was made from (Decision 4); never a basis. A `securityWholeFleet`
-    /// day's rollup weight reads its `:managed-only` suffix (`DailySummary.rollupWeight`).
+    /// Which total the Mac count was made from (Decision 4); never a basis.
+    /// `DailySummary.rollupWeight` reads its `:managed-only` suffix
+    /// (`DailySummary.managedOnlyBaseSuffix`, which the writer appends) to weigh a whole-fleet
+    /// figure.
     var macsBase: String?
     /// True when the `security` shares are whole fleet on this day because the rows could not be
     /// recounted, so a security figure compares with an unmarked day.
