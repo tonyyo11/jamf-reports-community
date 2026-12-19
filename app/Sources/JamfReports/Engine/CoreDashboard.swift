@@ -898,6 +898,14 @@ struct CoreDashboard: Sendable {
         row.isStale(rule, computers: computerDates(for: rule), now: now)
     }
 
+    /// Whether a Mac is in contact within `stale_device_days` and has a Jamf binary: the
+    /// verdict the Active card and the `checked_in` score factor give (`StaleRule.isActive`).
+    /// A Mac with no usable date, a date in the future or no Jamf binary is neither active nor
+    /// stale.
+    private func isActiveDevice(_ row: DeviceComplianceRow) -> Bool {
+        row.isActive(config.staleRule, computers: computerDates(for: config.staleRule), now: now)
+    }
+
     /// The dates of each Mac in `computers`, only when `rule` counts a date the
     /// device-compliance rows lack.
     private func computerDates(for rule: StaleRule) -> ComputerDateIndex? {
@@ -1711,7 +1719,7 @@ struct CoreDashboard: Sendable {
     }
 
     // MARK: - Active Devices
-    // Source: device-compliance rows; counts non-stale devices.
+    // Source: device-compliance rows; counts the Macs in contact, the stale ones, and the rest.
 
     func writeActiveDevices() throws {
         let all = try loadAllDeviceComplianceRows()
@@ -1722,7 +1730,7 @@ struct CoreDashboard: Sendable {
 
         let total = items.count
         let stale = items.filter(isStaleDevice).count
-        let active = total - stale
+        let active = items.filter(isActiveDevice).count
         let managed = items.filter { $0.managed == true }.count
 
         let ws = workbook.addSheet("Active Devices")
@@ -1736,8 +1744,9 @@ struct CoreDashboard: Sendable {
 
         var pairs: [(String, Int)] = [
             ("Total Computers", total),
-            ("Active (non-stale)", active),
+            ("Active (in contact)", active),
             ("Stale Devices", stale),
+            ("Not counted (no usable date)", total - active - stale),
         ]
         // With the fleet scope on, the managed share has no meaning: every counted Mac is
         // managed or unknown, so the two rows would print a measured 0 unmanaged.
@@ -2656,7 +2665,7 @@ struct CoreDashboard: Sendable {
         }
 
         let totalEnrolled = dcList.count
-        let activeCount = dcList.filter { !isStaleDevice($0) }.count
+        let activeCount = dcList.filter(isActiveDevice).count
         let inactiveCount = totalEnrolled - activeCount
         let activeRatio = totalEnrolled > 0 ? Double(activeCount) / Double(totalEnrolled) : 0.0
 

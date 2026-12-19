@@ -286,8 +286,9 @@ Active Devices,
 Stale threshold: 30 days | Generated: <run>,
 ,
 Total Computers,30
-Active (non-stale),26
+Active (in contact),25
 Stale Devices,4
+Not counted (no usable date),1
 Managed,24
 Unmanaged,6
 == Patch Velocity

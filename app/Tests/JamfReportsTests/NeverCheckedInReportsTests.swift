@@ -53,7 +53,9 @@ final class NeverCheckedInReportsTests: XCTestCase {
         let dash = try dashboard()
         try dash.writeActiveDevices()
         XCTAssertEqual(try value(dash, "Active Devices", "Stale Devices"), "1")
-        XCTAssertEqual(try value(dash, "Active Devices", "Active (non-stale)"), "1")
+        XCTAssertEqual(try value(dash, "Active Devices", "Active (in contact)"), "1")
+        XCTAssertEqual(try value(dash, "Active Devices", "Not counted (no usable date)"), "0",
+                       "the Mac that never checked in is stale, not uncounted")
     }
 
     func testCheckInHealth() throws {

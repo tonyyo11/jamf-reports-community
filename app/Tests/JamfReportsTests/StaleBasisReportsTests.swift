@@ -120,7 +120,7 @@ final class StaleBasisReportsTests: XCTestCase {
         try dash.writeActiveDevices()
         XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "1",
                        "M3: checked in, but inventoried 40 days ago")
-        XCTAssertEqual(try row(dash, "Active Devices", "Active (non-stale)")[1], "3")
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "3")
     }
 
     func testTheSubtitleNamesTheCountedDates() throws {

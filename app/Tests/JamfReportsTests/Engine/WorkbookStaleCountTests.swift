@@ -84,8 +84,29 @@ final class WorkbookStaleCountTests: XCTestCase {
         try dash.writeActiveDevices()
 
         XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "3")
-        XCTAssertEqual(try row(dash, "Active Devices", "Active (non-stale)")[1], "7")
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "7")
+        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "0")
         XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "10")
+    }
+
+    /// A Mac with no usable date and one dated in the future are neither active nor stale: the
+    /// Active Devices sheet names them, and the Patch Summary Dashboard counts them inactive.
+    func testAMacWithNoUsableDateIsNotCountedActiveOrStale() throws {
+        let extra: [[String: Any]] = [
+            ["name": "Undated", "serial": "SU", "managed": true, "stale": false],
+            ["name": "Future", "serial": "SF", "managed": true, "stale": false,
+             "days_since_contact": "-3"],
+        ]
+        let dash = try dashboard(rows: deviceRows(extra: extra), patch: true)
+        try dash.writeActiveDevices()
+        try dash.writePatchSummaryDashboard()
+
+        XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "12")
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "7")
+        XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "3")
+        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "2")
+        XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Active Computers")[1], "7")
+        XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Inactive Computers")[1], "5")
     }
 
     func testActiveDevicesFollowsAChangedThreshold() throws {

@@ -158,12 +158,17 @@
   "sipPct" : 83.299999999999997,
   "source" : "jamf-cli",
   "staleAges" : {
+    "binaryMissing" : {
+
+    },
     "days" : {
       "3" : 25,
       "100" : 3
     },
     "flagged" : 0,
-    "older" : 1
+    "future" : 0,
+    "older" : 1,
+    "undated" : 1
   },
   "staleCount" : 4,
   "staleRule" : {
