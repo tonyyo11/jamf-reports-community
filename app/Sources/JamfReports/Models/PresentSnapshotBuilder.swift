@@ -296,7 +296,7 @@ struct PresentSnapshotBuilder {
                 InventorySummaryRow(
                     osVersion: String($0.version.drop(while: { !$0.isNumber })), count: $0.count)
             }
-            return figures(rows: rows, sofaRows: [], date: DemoData.referenceDate)
+            return figures(rows: rows, sofaRows: [], date: DemoData.referenceDate, demo: true)
         }
         guard let load, let rows = load.inventoryRows else { return nil }
         return figures(
@@ -305,12 +305,13 @@ struct PresentSnapshotBuilder {
     }
 
     private func figures(
-        rows: [InventorySummaryRow], sofaRows: [SOFAFeedService.OSFamilyRow], date: Date
+        rows: [InventorySummaryRow], sofaRows: [SOFAFeedService.OSFamilyRow], date: Date,
+        demo: Bool = false
     ) -> AdoptionFigures? {
         guard let (bars, hasFeed) = OSAdoptionChart.figures(rows: rows, sofaRows: sofaRows) else {
             return nil
         }
-        return AdoptionFigures(bars: bars, hasFeed: hasFeed, asOf: date)
+        return AdoptionFigures(bars: bars, hasFeed: hasFeed, asOf: date, demo: demo)
     }
 
     private func schoolValues(_ kind: PresentKind) -> SchoolTileValues? {

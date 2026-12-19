@@ -16,6 +16,8 @@ struct TrendSlide {
     let definitionChangeDays: [Date]
     let definitionChangeReason: String?
     let takeaway: String?
+    /// Where the days the chart draws came from, as the footer names it (`FigureSource`).
+    let source: String
     /// The newest point the chart draws.
     let asOf: Date
     /// `charts.story` as Present read it when it opened: Guided and above name each line at
@@ -27,6 +29,7 @@ struct TrendSlide {
 struct AdoptionSlide {
     let data: BarChartData
     let footnote: String
+    let source: String
     let asOf: Date
 }
 
@@ -36,6 +39,8 @@ enum SlideImage {
             .adoption(AdoptionSlide(
                 data: OSAdoptionChart.chartData(figures.bars),
                 footnote: OSAdoptionChart.footnote(figures.bars, hasFeed: figures.hasFeed),
+                // The inventory summary is a jamf-cli snapshot; only demo data is anything else.
+                source: figures.demo ? FigureSource.demo : FigureSource.jamfCLI,
                 asOf: figures.asOf))
         }
     }
@@ -62,7 +67,9 @@ enum SlideImage {
                 metric: metric, title: model.label, series: series,
                 yAxis: metric.unit == "%" ? .percent : .count,
                 definitionChangeDays: model.definitionChanges, definitionChangeReason: reason,
-                takeaway: model.takeawayText, asOf: asOf, story: snapshot.story))
+                takeaway: model.takeawayText,
+                source: FigureSource.name(of: store.filteredSummaries, demo: session.demoMode),
+                asOf: asOf, story: snapshot.story))
         }
     }
 
@@ -118,7 +125,7 @@ enum SlideImage {
     /// worded as the Trends export's subtitle words it, and where the figures come from. Never
     /// the workspace. The adoption chart is one snapshot, so it has no range.
     private static func facts(_ chart: SlideChart) -> String {
-        var parts = ["Source: jamf-cli snapshots"]
+        var parts = ["Source: \(source(chart))"]
         if case .trend(let slide) = chart, let range = rangeText(slide.series) {
             parts.insert(range, at: 0)
         }
@@ -160,6 +167,13 @@ enum SlideImage {
 
     private static func takeaway(_ chart: SlideChart) -> String? {
         if case .trend(let slide) = chart { slide.takeaway } else { nil }
+    }
+
+    private static func source(_ chart: SlideChart) -> String {
+        switch chart {
+        case .trend(let slide): slide.source
+        case .adoption(let slide): slide.source
+        }
     }
 
     private static func asOf(_ chart: SlideChart) -> Date {

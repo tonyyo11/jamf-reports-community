@@ -45,6 +45,7 @@ enum DashboardChartExport {
         title: String,
         subtitle: String? = nil,
         footnote: String? = nil,
+        source: String = FigureSource.jamfCLI,
         suggestedFilename: String,
         percentFormat: PercentFormat,
         @ViewBuilder content: @escaping () -> Content
@@ -59,6 +60,7 @@ enum DashboardChartExport {
             title: title,
             subtitle: subtitle,
             footnote: footnote,
+            source: source,
             content: content
         )
         // An image renders outside the window, so it gets the workspace's format here.
@@ -204,6 +206,8 @@ struct DashboardExportCanvas<Content: View>: View {
     let title: String
     let subtitle: String?
     let footnote: String?
+    /// What the default footer names as the figures' source; a `footnote` replaces the footer.
+    var source = FigureSource.jamfCLI
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -214,7 +218,7 @@ struct DashboardExportCanvas<Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             HStack {
-                Text(footnote ?? L("Source: jamf-cli snapshots · Generated \(Self.timestamp())"))
+                Text(footnote ?? Self.footer(source: source))
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(Color(hex: 0x64748B))
                 Spacer()
@@ -227,11 +231,16 @@ struct DashboardExportCanvas<Content: View>: View {
         .environment(\.dynamicTypeSize, .large) // pin DynamicTypeSize so PNG exports stay deterministic regardless of OS accessibility settings
     }
 
-    private static func timestamp() -> String {
+    /// English, like the rest of the image (`png` renders in the English scope).
+    static func footer(source: String, now: Date = Date()) -> String {
+        "Source: \(source) · Generated \(timestamp(now))"
+    }
+
+    private static func timestamp(_ now: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH:mm 'UTC'"
         formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter.string(from: Date())
+        return formatter.string(from: now)
     }
 }

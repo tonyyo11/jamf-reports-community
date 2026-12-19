@@ -9,14 +9,16 @@ final class SlideImageTests: XCTestCase {
     private let marker = "\u{27E6}"
 
     /// Five stale counts; the stale rule changes from 30 to 60 days on the third.
-    private func staleDay(_ date: String, count: Int, days: Int) -> DailySummary {
+    private func staleDay(
+        _ date: String, count: Int, days: Int, source: String = "jamf-cli"
+    ) -> DailySummary {
         DailySummary(
             date: date, totalDevices: 100, fileVaultPct: nil, compliancePct: nil,
             staleCount: count, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
-            source: "jamf-cli", staleRule: RecordedStaleRule(StaleRule(days: days)))
+            source: source, staleRule: RecordedStaleRule(StaleRule(days: days)))
     }
 
-    private func settings(story: ChartStory = .guided) -> PresentSettings {
+    private func settings(story: ChartStory = .guided, demo: Bool = false) -> PresentSettings {
         PresentSettings(
             layout: .standard, products: EnvironmentProducts(
                 products: [.jamfPro], composition: .macsOnly),
@@ -26,24 +28,24 @@ final class SlideImageTests: XCTestCase {
                 benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 60),
             story: story, staleRule: StaleRule(days: 60), percentFormat: .standard,
             aiSupported: false, alertLevels: [], openingRange: .all,
-            metricCandidates: [.stale, .protectMatched], demoProfile: nil,
+            metricCandidates: [.stale, .protectMatched], demoProfile: demo ? "demo" : nil,
             now: Date(timeIntervalSince1970: 1_800_000_000))
     }
 
-    private func staleDays() -> [DailySummary] {
+    private func staleDays(source: String = "jamf-cli") -> [DailySummary] {
         [
-            staleDay("2026-12-01", count: 9, days: 30),
-            staleDay("2026-12-02", count: 8, days: 30),
-            staleDay("2026-12-03", count: 4, days: 60),
-            staleDay("2026-12-04", count: 5, days: 60),
-            staleDay("2026-12-05", count: 3, days: 60),
+            staleDay("2026-12-01", count: 9, days: 30, source: source),
+            staleDay("2026-12-02", count: 8, days: 30, source: source),
+            staleDay("2026-12-03", count: 4, days: 60, source: source),
+            staleDay("2026-12-04", count: 5, days: 60, source: source),
+            staleDay("2026-12-05", count: 3, days: 60, source: source),
         ]
     }
 
     /// A ready session on the stale trend, built as the controller builds it.
     private func session(
         metric: TrendSeries.Metric = .stale, days: [DailySummary]? = nil,
-        story: ChartStory = .guided
+        story: ChartStory = .guided, demo: Bool = false
     ) -> PresentSession {
         let summaries = (days ?? staleDays()).map { $0.forPresenting() }
         let load = PresentLoad(
@@ -54,8 +56,8 @@ final class SlideImageTests: XCTestCase {
         let store = TrendStore()
         store.apply(
             load.trendSnapshot, profile: "present", range: .all, generation: store.beginLoading())
-        let settings = settings(story: story)
-        let session = PresentSession(settings: settings, profile: Self.workspace, demoMode: false)
+        let settings = settings(story: story, demo: demo)
+        let session = PresentSession(settings: settings, profile: Self.workspace, demoMode: demo)
         session.state = .ready(PresentSnapshot.make(load: load, store: store, settings: settings))
         session.metric = metric
         return session
@@ -161,7 +163,7 @@ final class SlideImageTests: XCTestCase {
                 metric: base.metric, title: base.title, series: base.series, yAxis: base.yAxis,
                 definitionChangeDays: base.definitionChangeDays,
                 definitionChangeReason: base.definitionChangeReason, takeaway: base.takeaway,
-                asOf: base.asOf, story: story)
+                source: base.source, asOf: base.asOf, story: story)
         }
         let plain = try XCTUnwrap(SlideImage.render(.trend(slide(.plain))))
         let guided = try XCTUnwrap(SlideImage.render(.trend(slide(.guided))))
@@ -191,6 +193,26 @@ final class SlideImageTests: XCTestCase {
         for text in SlideImage.notes(for: chart) + [SlideImage.describe(chart)] {
             XCTAssertFalse(text.contains(Self.workspace), text)
         }
+    }
+
+    /// The footer names where the days came from; a stored value this app does not know is not
+    /// echoed onto an image that leaves the machine.
+    func testTheFooterNamesTheSourceTheDaysCarry() throws {
+        for (stored, shown) in [("jamf-cli", "jamf-cli snapshots"), ("csv", "CSV export"),
+                                ("odd-private-value", "saved summaries")] {
+            let chart = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(source: stored))))
+            let first = try XCTUnwrap(SlideImage.notes(for: chart).first)
+            XCTAssertTrue(first.hasSuffix("Source: \(shown)"), first)
+            XCTAssertFalse(first.contains(stored == "odd-private-value" ? stored : "\u{0}"), first)
+        }
+    }
+
+    func testADemoImageSaysItIsDemoData() throws {
+        let chart = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(), demo: true)))
+        XCTAssertTrue(try XCTUnwrap(SlideImage.notes(for: chart).first).hasSuffix("Source: demo data"))
+        let adoption = SlideImage.chart(from: AdoptionFigures(
+            bars: [], hasFeed: false, asOf: Date(timeIntervalSince1970: 1_700_000_000), demo: true))
+        XCTAssertTrue(try XCTUnwrap(SlideImage.notes(for: adoption).first).hasSuffix("Source: demo data"))
     }
 
     func testTheAdoptionImageLeadsWithItsInventoryDate() throws {
@@ -247,5 +269,18 @@ final class SlideImageTests: XCTestCase {
             hasFeed: false, asOf: asOf))
         try XCTUnwrap(SlideImage.render(adoption))
             .write(to: out.appendingPathComponent("slide-adoption.png"))
+        // The footer's source: a CSV-fed workspace, and demo data on both slides.
+        let csv = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(source: "csv"))))
+        try XCTUnwrap(SlideImage.render(csv))
+            .write(to: out.appendingPathComponent("slide-trend-csv.png"))
+        let demo = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(), demo: true)))
+        try XCTUnwrap(SlideImage.render(demo))
+            .write(to: out.appendingPathComponent("slide-trend-demo.png"))
+        let demoAdoption = SlideImage.chart(from: AdoptionFigures(
+            bars: OSAdoptionChart.bars(
+                rows: [InventorySummaryRow(osVersion: "15.4", count: 8)], sofaRows: []),
+            hasFeed: false, asOf: asOf, demo: true))
+        try XCTUnwrap(SlideImage.render(demoAdoption))
+            .write(to: out.appendingPathComponent("slide-adoption-demo.png"))
     }
 }

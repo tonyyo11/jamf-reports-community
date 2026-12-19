@@ -104,6 +104,32 @@ final class DashboardChartExportTests: XCTestCase {
         XCTAssert(result.hasSuffix(".png"))
     }
 
+    func testTheDefaultFooterNamesTheSourceItIsGiven() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(
+            DashboardExportCanvas<EmptyView>.footer(source: "CSV export", now: now),
+            "Source: CSV export · Generated 2027-01-15 08:00 UTC")
+        XCTAssertEqual(
+            DashboardExportCanvas<EmptyView>.footer(source: FigureSource.jamfCLI, now: now),
+            "Source: jamf-cli snapshots · Generated 2027-01-15 08:00 UTC")
+    }
+
+    /// Writes the export canvas with a CSV source to `JRC_CHART_PREVIEW_DIR` for a person to look
+    /// at. Skipped unless that names a folder.
+    func testWriteTheExportCanvasWhenAsked() throws {
+        guard let dir = ProcessInfo.processInfo.environment["JRC_CHART_PREVIEW_DIR"], !dir.isEmpty
+        else { throw XCTSkip("set JRC_CHART_PREVIEW_DIR to write the export canvas") }
+        let out = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        for (name, source) in [("csv", "CSV export"), ("jamf-cli", FigureSource.jamfCLI)] {
+            let png = DashboardChartExport.png(
+                DashboardExportCanvas(
+                    title: "Stale devices", subtitle: "2026-12-01 → 2026-12-05", footnote: nil,
+                    source: source) { Color.clear })
+            try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
+        }
+    }
+
     // MARK: - An exported image is output, so it is English
 
     /// `L` text and the locale `Text` literals read, as the export renders them, and on screen.

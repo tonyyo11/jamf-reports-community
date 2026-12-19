@@ -39,6 +39,8 @@ struct AdoptionFigures: Equatable, Sendable {
     let hasFeed: Bool
     /// The inventory file's date.
     let asOf: Date
+    /// Drawn from the demo workspace's rows, so its image says demo data.
+    var demo = false
 }
 
 /// The School device counts, from a snapshot read once: no device list is kept.

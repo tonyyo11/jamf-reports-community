@@ -749,6 +749,7 @@ struct PatchView: View {
         let result = DashboardChartExport.run(
             title: "Patch Titles",
             subtitle: "Fleet patch compliance summary",
+            source: workspace.demoMode ? FigureSource.demo : FigureSource.jamfCLI,
             suggestedFilename: DashboardChartExport.filename(for: "patch-titles-table", profile: workspace.profile),
             percentFormat: percentFormat
         ) {

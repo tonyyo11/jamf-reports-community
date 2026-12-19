@@ -149288,46 +149288,6 @@
         }
       }
     },
-    "Source: jamf-cli snapshots · Generated %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quelle: jamf-cli-Snapshots · Erstellt %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fuente: instantáneas de jamf-cli · Generado %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Source : instantanés jamf-cli · Généré %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Origine: snapshot di jamf-cli · Generato %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ソース: jamf-cliスナップショット · 生成日時: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fonte: snapshots do jamf-cli · Gerado em %@"
-          }
-        }
-      }
-    },
     "Sources" : {
       "localizations" : {
         "de" : {
