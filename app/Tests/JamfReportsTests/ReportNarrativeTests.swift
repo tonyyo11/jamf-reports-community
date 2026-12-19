@@ -87,6 +87,43 @@ final class ReportNarrativeTests: XCTestCase {
         }
     }
 
+    /// The prompt is model input, so the scope note's whole-fleet figure names are English
+    /// whatever language the app shows (`⟦` marks translated text under pseudo-localization). The
+    /// first half shows the marker reaches the note when nothing wraps the build.
+    func testThePromptsScopeNoteNamesItsFiguresInEnglishInALocalizedApp() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("JRC-NarrativeScope-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dataDir = root.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-3600))
+        for kind in ["computers", "device-compliance", "security", "ea-results", "overview",
+                     "mobile-devices-list"] {
+            let target = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(
+                at: TestFixtures.dir("fleet-scope/\(kind)/\(kind).json"),
+                to: target.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        let configURL = root.appendingPathComponent("config.yaml")
+        try "devices:\n  exclude_unmanaged: true\n".write(
+            to: configURL, atomically: true, encoding: .utf8)
+        let mark = "\u{27E6}"
+
+        let config = try ConfigLoader.load(from: configURL)
+        let bare = Localization.$isPseudo.withValue(true) {
+            CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
+        }
+        XCTAssertTrue(bare.scopeNote?.contains(mark) == true, "a build with no scope is translated")
+
+        let input = try XCTUnwrap(Localization.$isPseudo.withValue(true) {
+            ReportNarrative.input(configURL: configURL, dataDir: dataDir)
+        })
+        let note = try XCTUnwrap(input.metrics.scopeNote)
+        XCTAssertFalse(note.contains(mark), note)
+        XCTAssertTrue(note.contains("Agent coverage"), note)
+        XCTAssertFalse(input.promptContext().contains(mark))
+    }
+
     /// Model output is untrusted; the HTML narrative section must escape it.
     func testNarrativeSectionEscapesModelOutput() {
         let escaped = HtmlSectionFormatters.escapeHTML("<script>x</script> & \"q\"")

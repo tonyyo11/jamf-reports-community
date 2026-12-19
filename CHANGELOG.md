@@ -465,6 +465,8 @@ versions in this repository map to git tags.
 - `jamf-reports schedules add --tiers ,` (a list that names no tier) now stores no tiers, so the schedule's mode picks them, as the background item's own `--tiers` reads such a list. It used to store every tier, which ran a snapshot-only schedule's inventory and scan tiers.
 - The first scheduled run of a Jamf School login nobody has collected now creates its workspace and collects School data, as `jamf-reports collect` does, and keeps that workspace out of Spotlight like any new one. It used to fail with exit code 1 at every wake, saying the login was a Jamf School profile.
 - A list from jamf-cli that holds an entry that is not a record (a bare string or number) is not saved, and the source now records why: output this app cannot read. Notifications, volume purchasing, log retention and ADE devices used to keep an empty record for such an entry, and several refusals recorded no cause.
+- With Leave unmanaged devices out on, the Fleet Drift tab says when a day had no readable device compliance list: the note on New Enrollments names that day and says its left-out Macs were placed by the computers rows alone, so a Mac under Left Scope or Back in Scope for that reason alone is not a surprise.
+- The scope line in the AI report summary names its whole-fleet figures in English in a localized app, as the rest of what the model is given is.
 
 ## [2.12.0] - 2026-11-23
 

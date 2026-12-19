@@ -254,6 +254,41 @@ final class FleetScopeWorkbookTests: XCTestCase {
         XCTAssertNil(listed("Back in Scope (managed again)"), "the old title is gone")
     }
 
+    /// Mac 5 has no flag in `computers`, so only the compliance file can leave it out: the tab
+    /// counts it by the summary's membership, as the change counts and the drill-down do.
+    func testFleetDriftLeavesOutAMacOnlyTheComplianceFlagLeavesOut() throws {
+        try install("computers", object: try fixture("computers"), hoursAgo: 30)
+        try install("device-compliance", object: try fixture("device-compliance"), hoursAgo: 30)
+        var compliance = try XCTUnwrap(fixture("device-compliance") as? [[String: Any]])
+        XCTAssertEqual(compliance[4]["serial"] as? String, "FXTR0205FS")
+        compliance[4]["managed"] = false
+        try install("device-compliance", object: compliance, hoursAgo: 1)
+        let rows = try XCTUnwrap(tab("Fleet Drift", config: on))
+        func listed(_ title: String) -> [String]? {
+            guard let at = rows.firstIndex(where: { $0.first == title }) else { return nil }
+            return rows[(at + 2)...].prefix { $0.first?.isEmpty == false }.compactMap(\.first)
+        }
+        XCTAssertEqual(listed("Left Scope (now unmanaged)"), ["Fleet-Mac-05"])
+        XCTAssertFalse(try XCTUnwrap(listed("Departed Devices")).contains("Fleet-Mac-05"),
+                       "the Mac is still enrolled: the compliance flag moved it out of the count")
+    }
+
+    /// A day with no compliance file is keyed by its `computers` rows alone: the tab says which
+    /// day, so a Mac that shows under Left Scope for that reason alone is not a surprise.
+    func testFleetDriftSaysWhichDayHadNoComplianceFileToKeyIt() throws {
+        try install("computers", object: try fixture("computers"), hoursAgo: 30)
+        func note(_ yaml: String?) throws -> String? {
+            try XCTUnwrap(tab("Fleet Drift", config: yaml)).joined()
+                .first { $0.contains("device-compliance file for that day") }
+        }
+        let missing = try XCTUnwrap(note(on))
+        XCTAssertTrue(missing.contains("2026-12-16"), "the prior day has no compliance file")
+        XCTAssertFalse(missing.contains("2026-12-17"), "the current day has one")
+        XCTAssertNil(try note(nil), "no note with the switch off")
+        try install("device-compliance", object: try fixture("device-compliance"), hoursAgo: 30)
+        XCTAssertNil(try note(on), "both days keyed by the summary's membership")
+    }
+
     // MARK: Edges
 
     func testEveryMacLeftOutIsAMeasuredEmptyTabNotASkippedOne() throws {

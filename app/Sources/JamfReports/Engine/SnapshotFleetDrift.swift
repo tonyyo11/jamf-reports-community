@@ -68,8 +68,10 @@ struct SnapshotFleetDrift {
         prior priorSnapshot: ComputerSnapshot, priorAt: Date,
         rule: StaleRule, policy: SecurityControlPolicy, scope: FleetScope = .whole
     ) {
-        // Each day's rows by their own managed flag: a Mac that went unmanaged since the
-        // baseline has left the counted fleet, and one that came back has joined it.
+        // Each day's rows by the summary's membership when the snapshot carries its keys
+        // (`decode` with the switch on), else by their own managed flag: a Mac that went
+        // unmanaged since the baseline has left the counted fleet, and one that came back has
+        // joined it.
         let (current, prior) = (
             Self.kept(currentSnapshot, scope), Self.kept(priorSnapshot, scope))
         func identified(_ macs: [ComputerDates]) -> [ComputerDates] {
@@ -170,11 +172,14 @@ struct SnapshotFleetDrift {
     /// counts under, built from this file's rows and the newest `device-compliance` file stamped
     /// on the same local day: a collect saves each kind seconds apart, so the day pairs them.
     /// A day with no such file (or one that will not read) is keyed by the `computers` rows
-    /// alone, the same on every day. Every read of a file for the drift goes through here.
+    /// alone, the same on every day. A collect that crosses midnight leaves its two kinds on two
+    /// days, so the day short of its compliance file is such a day; the Fleet Drift tab says so.
+    /// Every read of a file for the drift goes through here, and parses the file once.
     static func decode(
         _ data: Data, at date: Date, dataDir: URL, scope: FleetScope
     ) -> ComputerSnapshot? {
-        guard let plain = ComputerDates.decodeComputerSnapshot(data) else { return nil }
+        guard let rows = ReportEngine.snapshotRows(data) else { return nil }
+        let plain = ComputerSnapshot(rows: ComputerDates.decodeSnapshot(rows: rows, security: true))
         guard scope.excludesUnmanaged else { return plain }
         let compliance = CoreDashboard.complianceKinds
             .flatMap { TrendStore.datedSnapshots(of: $0, in: dataDir) }
@@ -192,8 +197,7 @@ struct SnapshotFleetDrift {
                 }
                 return nil
             }
-        let keys = scope.unmanagedKeys(
-            computers: ReportEngine.snapshotRows(data), compliance: compliance)
+        let keys = scope.unmanagedKeys(computers: rows, compliance: compliance)
         return ComputerSnapshot(
             rows: plain.rows, fileVaultReported: plain.fileVaultReported, keys: keys)
     }
@@ -284,10 +288,10 @@ extension CoreDashboard {
             ncols: 6)
         ws.setColumnWidth(0, 0, 34)
         ws.setColumnWidth(1, 5, 22)
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
         if let percent = drift.largeChangePercent {
-            let day = DateFormatter()
-            day.locale = Locale(identifier: "en_US_POSIX")
-            day.dateFormat = "yyyy-MM-dd"
             let warning = "Large change: \(drift.joined.count) joined and \(drift.left.count) left "
                 + "since \(day.string(from: pair.prior.date)) (\(percent)% of the fleet). If this "
                 + "was not a planned enrollment or retirement, check that the last collect "
@@ -328,7 +332,18 @@ extension CoreDashboard {
         }
         let listHeaders = ["Name", "Serial", "OS", "Last Check-in"]
         let staleHeaders = ["Name", "Serial", "Prior Days Stale", "Current Days Stale"]
+        // A day keyed by its `computers` rows alone can place a Mac with no flag of its own
+        // differently from the summary, so a Mac may show under Left Scope or Back in Scope
+        // for that reason only.
+        let unkeyed = [(pair.current.date, current), (pair.prior.date, prior)]
+            .filter {
+                fleetScope.excludesUnmanaged && $0.1.keys?.unreadable.contains(.compliance) == true
+            }
+            .map { day.string(from: $0.0) }
         let notes = [
+            unkeyed.isEmpty ? nil
+                : "Left-out Macs on \(unkeyed.joined(separator: " and ")) were placed by the "
+                    + "computers rows alone: no readable device-compliance file for that day",
             drift.unidentified > 0
                 ? "\(drift.unidentified) Macs with no Jamf ID or serial left out" : nil,
             drift.ambiguous > 0

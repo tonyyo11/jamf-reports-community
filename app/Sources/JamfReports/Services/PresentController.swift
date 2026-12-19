@@ -48,7 +48,8 @@ final class PresentSession {
     var range: TrendRange {
         didSet { snapshot?.store.setRange(range) }
     }
-    let settings: PresentSettings
+    /// Set on open; `scope` is replaced once when the load has read the saved one.
+    var settings: PresentSettings
     @ObservationIgnored let profile: String
     @ObservationIgnored let demoMode: Bool
 
@@ -180,6 +181,7 @@ final class PresentController {
             session.state = .unreadable
             return
         }
+        if let scope = load?.scope { session.settings.scope = scope }
         let store = TrendStore()
         if let load {
             let generation = store.beginLoading()
@@ -243,7 +245,9 @@ final class PresentController {
             return PresentLoad(
                 trendSnapshot: trend, inventoryRows: rows, inventoryDate: inventory?.date,
                 sofaRows: dataDir.map { SOFAFeedService.load(dataDir: $0).rows } ?? [],
-                school: isSchool ? SchoolFleetService.load(profile: profile) : nil)
+                school: isSchool ? SchoolFleetService.load(profile: profile) : nil,
+                // Read the saved file, never an unsaved toggle, and after the summaries.
+                scope: FleetScope.load(profile: profile))
         }
     }
 }
@@ -270,8 +274,8 @@ extension PresentSettings {
                 .flatMap(TrendRange.init(rawValue:)) ?? .w4,
             metricCandidates: workspace.availableMetrics,
             demoProfile: workspace.demoMode ? workspace.profile : nil, now: now,
-            // Live counts read the saved file, never an unsaved toggle (as every other reader).
-            scope: workspace.demoMode
-                ? workspace.demoFleetScope : FleetScope.load(profile: workspace.profile))
+            // A live workspace's saved scope is read off the main actor with the summaries
+            // (`PresentController.load`); `capture` reads no file.
+            scope: workspace.demoMode ? workspace.demoFleetScope : .whole)
     }
 }
