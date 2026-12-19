@@ -540,19 +540,24 @@ struct TrendsView: View {
 /// `unmanagedLeftOut` turns the device-scope switch on, so the header's note shows.
 @MainActor
 func trendsPreview(
-    _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false
+    _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false,
+    height: CGFloat = 1400
 ) -> some View {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = unmanagedLeftOut
     return TrendsView(metric: metric, opening: OpeningFigureState(done: true))
         .environment(workspace)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Trends: Stability hero") { trendsPreview() }
 #Preview("Trends: Macs left out") { trendsPreview(unmanagedLeftOut: true) }
+/// Tall enough to show the note and the chart under the metric picker at the narrowest width.
+#Preview("Trends: Macs left out, note above the chart") {
+    trendsPreview(unmanagedLeftOut: true, height: 2_600)
+}
 #Preview("Trends: a product's own count") {
     trendsPreview(.securityCloudDevices, unmanagedLeftOut: true)
 }
