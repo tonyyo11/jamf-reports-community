@@ -134,6 +134,28 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
         XCTAssertTrue(store.offers(.stale))
     }
 
+    /// The Mac count is the kept Macs: a day that left every one out measured none, so each reader
+    /// that gates on it reads a gap and not 0 (a 0 would draw a line, and fire a `below` alert).
+    private static let allOut = RecordedFleetScope(macsKey: out, macsLeftOut: 30)
+
+    func testTheTrendSeriesReadsNoMacCountOnADayThatLeftEveryMacOut() {
+        let empty = day("2026-12-01", scope: Self.allOut, devices: 0)
+        XCTAssertNil(TrendStore.trendValue(.managedDevices, in: empty))
+        XCTAssertEqual(TrendStore.trendValue(.managedDevices, in: day("2026-12-01")), 100)
+    }
+
+    func testThePeriodReportReadsNoMacCountOnADayThatLeftEveryMacOut() {
+        let empty = day("2026-12-01", scope: Self.allOut, devices: 0)
+        XCTAssertNil(PeriodReportModel.fleetValue("totalDevices", empty))
+        XCTAssertEqual(PeriodReportModel.fleetValue("totalDevices", day("2026-12-01")), 100)
+    }
+
+    func testAnAlertReadsNoMacCountOnADayThatLeftEveryMacOut() {
+        let empty = day("2026-12-01", scope: Self.allOut, devices: 0)
+        XCTAssertNil(AlertMetric.totalDevices.value(in: empty))
+        XCTAssertEqual(AlertMetric.totalDevices.value(in: day("2026-12-01")), 100)
+    }
+
     @MainActor
     func testAMobileOnlyHistoryStillOffersNoMacMetric() {
         let store = TrendStore(summaries: [day("2026-12-01", devices: 0)])

@@ -64,6 +64,19 @@ final class ReportNarrativeTests: XCTestCase {
         XCTAssertTrue(ReportNarrativeInput.hasAnyData(m))
     }
 
+    /// The tiers count Macs with a usable date; the model is told how many the tiers leave out.
+    func testThePromptNamesTheMacsWithNoUsableDateOnlyWhenThereAreSome() {
+        var m = CoreDashboard.ExecutiveSummaryMetrics()
+        m.totalDevices = 10
+        m.recentCount = 8
+        m.unagedCount = 2
+        XCTAssertTrue(ReportNarrativeInput(metrics: m).promptContext()
+            .contains("- Devices with no usable date: 2"))
+        m.unagedCount = 0
+        XCTAssertFalse(ReportNarrativeInput(metrics: m).promptContext()
+            .contains("no usable date"))
+    }
+
     /// The stub throws so stub output can never land inside a generated report.
     func testStubThrowsSoSectionIsOmitted() async {
         do {

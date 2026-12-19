@@ -85,7 +85,7 @@ final class WorkbookStaleCountTests: XCTestCase {
 
         XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "3")
         XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "7")
-        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "0")
+        XCTAssertEqual(try row(dash, "Active Devices", CoreDashboard.notCountedLabel)[1], "0")
         XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "10")
     }
 
@@ -104,7 +104,7 @@ final class WorkbookStaleCountTests: XCTestCase {
         XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "12")
         XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "7")
         XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "3")
-        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "2")
+        XCTAssertEqual(try row(dash, "Active Devices", CoreDashboard.notCountedLabel)[1], "2")
         XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Active Computers")[1], "7")
         XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Inactive Computers")[1], "5")
     }

@@ -907,9 +907,17 @@ struct CoreDashboard: Sendable {
     /// A Mac with no usable date, a date in the future or no Jamf binary is neither active nor
     /// stale.
     private func isActiveDevice(_ row: DeviceComplianceRow) -> Bool {
-        let index = computerDates(for: config.staleRule)
-        return row.isActive(config.staleRule.applied(computers: index), computers: index, now: now)
+        isActive(row, rule: config.staleRule)
     }
+
+    private func isActive(_ row: DeviceComplianceRow, rule: StaleRule) -> Bool {
+        let index = computerDates(for: rule)
+        return row.isActive(rule.applied(computers: index), computers: index, now: now)
+    }
+
+    /// The row for the Macs a count leaves out because they are in neither the stale nor the
+    /// active group: no usable date, a date in the future or no Jamf binary.
+    static let notCountedLabel = "Not counted (no usable date or no Jamf binary)"
 
     /// The configured stale rule as the counts above apply it: the check-in alone when the
     /// basis reads dates only `computers` has and the snapshot is missing. A subtitle names this,
@@ -1502,11 +1510,12 @@ struct CoreDashboard: Sendable {
         let threshold = config.thresholds?.resolvedCheckinOverdueDays ?? 7
         // The overdue window is its own threshold, counted over the dates `stale_basis` lists.
         let overdueRule = config.staleRule.with(days: threshold)
+        let appliedOverdueRule = overdueRule.applied(computers: computerDates(for: overdueRule))
         let ws = workbook.addSheet("Check-in Health")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Check-in Health"),
-            subtitle: "\(ruleSubtitle(overdueRule, window: "Threshold")) | Generated: \(ts)",
+            subtitle: "\(ruleSubtitle(appliedOverdueRule, window: "Threshold")) | Generated: \(ts)",
             ncols: 6, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 18)
@@ -1520,7 +1529,9 @@ struct CoreDashboard: Sendable {
         // falls back to jamf-cli's own `stale` flag, as this sheet did for every row
         // before `checkin_overdue_days` was read.
         let overdue = items.filter { isStale($0, rule: overdueRule) }.count
-        let current = total - overdue
+        // In contact, not "not overdue": a Mac with no usable date is neither.
+        let current = items.filter { isActive($0, rule: overdueRule) }.count
+        let uncounted = total - current - overdue
         let pctCurrent = total > 0 ? Double(current) / Double(total) * 100 : 0.0
         let pctOverdue = total > 0 ? Double(overdue) / Double(total) * 100 : 0.0
 
@@ -1540,6 +1551,13 @@ struct CoreDashboard: Sendable {
         ws.write("Overdue (>\(threshold) days)", row: row, col: 0, format: overdueFmt)
         ws.write(overdue, row: row, col: 1, format: overdueFmt)
         ws.write(config.percentFormat.text(pctOverdue), row: row, col: 2, format: overdueFmt)
+        if uncounted > 0 {
+            row += 1
+            ws.write(Self.notCountedLabel, row: row, col: 0, format: .cell)
+            ws.write(uncounted, row: row, col: 1, format: .cell)
+            let share = total > 0 ? Double(uncounted) / Double(total) * 100 : 0.0
+            ws.write(config.percentFormat.text(share), row: row, col: 2, format: .cell)
+        }
         row += 2
         writeContactDetail(ws: ws, row: row, overdueRule: overdueRule)
     }
@@ -1759,7 +1777,7 @@ struct CoreDashboard: Sendable {
             ("Total Computers", total),
             ("Active (in contact)", active),
             ("Stale Devices", stale),
-            ("Not counted (no usable date)", total - active - stale),
+            (Self.notCountedLabel, total - active - stale),
         ]
         // With the fleet scope on, the managed share has no meaning: every counted Mac is
         // managed or unknown, so the two rows would print a measured 0 unmanaged.
@@ -2744,7 +2762,15 @@ struct CoreDashboard: Sendable {
         let activeRatioPct = config.percentFormat.text(activeRatio * 100)
         ws.write("Active Device Ratio", row: row, col: 0, format: .cell)
         ws.write(activeRatioPct, row: row, col: 1, format: .cell)
-        row += 2
+        row += 1
+        // The ratio rescales every title's totals, so with no Mac in contact they all read 0.
+        if activeCount == 0 {
+            let days = appliedStaleRule.days
+            ws.write("No Mac is in contact within \(days) days, so each title's adjusted totals "
+                     + "read 0.", row: row, col: 0, format: .subtitle)
+            row += 1
+        }
+        row += 1
 
         // Patch Statistics section
         ws.write("PATCH STATISTICS", row: row, col: 0, format: .header)
@@ -3164,6 +3190,8 @@ struct CoreDashboard: Sendable {
         var offlineCount: Int?
         var inactiveCount: Int?
         var dormantCount: Int?
+        /// Macs in no tier: no usable date or a date in the future.
+        var unagedCount: Int?
         var actionItemsP0: Int?
         var actionItemsP1: Int?
         /// FileVault-off Macs the hardware rule counts apart (warning or not counted).
@@ -3249,7 +3277,7 @@ struct CoreDashboard: Sendable {
         let score = SecurityScore(
             value: m.securityScore ?? 0, grade: m.securityGrade ?? .f,
             parts: m.securityScoreParts, missing: [])
-        let rule = config.staleRule
+        let rule = appliedStaleRule
         return m.securityScoreParts.map { part in
             ("Score — \(part.factor.label(staleDays: rule.days, staleBasis: rule.basis))",
              "\(config.percentFormat.text(part.share)) · "
@@ -3316,13 +3344,19 @@ struct CoreDashboard: Sendable {
         m.managedCount = macsLeftOut == nil ? items.filter { $0.managed == true }.count : nil
         let rule = config.staleRule
         let computers = computerDates(for: rule)
+        let applied = rule.applied(computers: computers)
         var tierCounts: [StaleDeviceService.Tier: Int] = [:]
         for tier in StaleDeviceService.Tier.allCases { tierCounts[tier] = 0 }
+        var unaged = 0
         for item in items {
-            let tier = StaleDeviceService.Tier.tier(
-                forAge: item.staleAge(rule, computers: computers, now: now), staleDays: rule.days)
+            let age = item.staleAge(applied, computers: computers, now: now)
+            let tier = StaleDeviceService.Tier.tier(forAge: age, staleDays: rule.days)
+            // "Recent" is the Macs in contact, the verdict Active Devices gives: no usable date,
+            // a future date or no Jamf binary is in no tier.
+            if tier == .recent, !isActive(item, rule: rule) { unaged += 1; continue }
             tierCounts[tier, default: 0] += 1
         }
+        m.unagedCount = unaged
         m.recentCount = tierCounts[.recent]
         m.offlineCount = tierCounts[.offline]
         m.inactiveCount = tierCounts[.inactive]
@@ -3388,6 +3422,11 @@ struct CoreDashboard: Sendable {
         if let n = m.fileVaultOffHardwareEncrypted, n > 0,
            let at = metricRows.firstIndex(where: { $0.0 == "FileVault Coverage" }) {
             metricRows.insert((SecurityFleetCounts.hardwareEncryptedRowLabel, "\(n)"), at: at + 1)
+        }
+        // The tiers hold the Macs in contact and the stale ones; say how many have no usable date.
+        if let n = m.unagedCount, n > 0,
+           let at = metricRows.firstIndex(where: { $0.0 == "Stale — Dormant (180d+)" }) {
+            metricRows.insert((Self.notCountedLabel, "\(n)"), at: at + 1)
         }
         // A Mac whose value Jamf did not report is in neither P0 nor P1; say how many.
         for (after, label, count) in [

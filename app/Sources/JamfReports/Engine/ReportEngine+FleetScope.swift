@@ -55,8 +55,16 @@ struct SummaryScopeRun {
     var macsLeftOutNoBinary: Int? {
         macsScoped ? keys.flatMap { $0.unmanagedNoBinaryCount > 0 ? $0.unmanagedNoBinaryCount : nil } : nil
     }
+    /// The Macs a `security` row names that the join cannot tie to a flag
+    /// (`unmatchedSecurityMacs`): kept, and not in `unplacedCount`. Set by the screen that
+    /// recounted the shares from them.
+    var securityUnmatchedMacs = 0
     /// Not in the marker: a display count for the surfaces that build their note from the run.
-    var macsUnmatched: Int? { macsScoped ? keys?.unplacedCount : nil }
+    /// The Macs the join cannot place and the Macs the rows a figure used cannot be tied to a
+    /// flag, each once.
+    var macsUnmatched: Int? {
+        macsScoped ? keys.map { $0.unplacedCount + securityUnmatchedMacs } : nil
+    }
 
     /// The unreadable sources as the marker names them; nil when both read.
     private static func names(of sources: Set<UnmanagedKeys.Source>) -> [String]? {
@@ -242,6 +250,43 @@ extension ReportEngine {
             total: kept, onCounts: scoped.onCounts, recounted: true, wholeFleet: false)
     }
 
+    /// One Mac of a `security` list: its serial and name together (two Macs can share a serial,
+    /// one Mac listed twice is one Mac), or its row when it has neither.
+    private static func identity(of device: SecurityDevice, at index: Int) -> String {
+        let serial = device.serial?.trimmingCharacters(in: .whitespaces).uppercased() ?? ""
+        let name = device.name?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
+        return serial.isEmpty && name.isEmpty ? "row:\(index)" : "\(serial)|\(name)"
+    }
+
+    /// The Macs the `security` rows name that the join cannot tie to a flag, each once: a serial
+    /// no source lists, a serial two Macs share (a row carries no Jamf ID) or no serial. The join
+    /// keeps them (`.unmatched`), and the figures counted over these rows hold them. The Macs
+    /// `unplacedCount` holds for a serial are not counted again, so a serial's rows add only the
+    /// Macs beyond them. A row with no serial cannot be tied to a Mac the join holds, so it is
+    /// counted beside them. Zero without keys, and when the rows did not recount the shares.
+    static func unmatchedSecurityMacs(
+        run: SummaryScopeRun, items: [SecurityReportItem], recounted: Bool
+    ) -> Int {
+        guard recounted, let keys = run.keys else { return 0 }
+        var devices: [SecurityDevice] = []
+        for case .device(let device) in items { devices.append(device) }
+        var perSerial: [String: Set<String>] = [:]
+        var serialless = Set<String>()
+        for (index, device) in devices.enumerated()
+        where run.scope.keeps(jamfID: nil, serial: device.serial, keys: keys) == .unmatched {
+            let identity = identity(of: device, at: index)
+            guard let serial = UnmanagedKeys.key(device.serial) else {
+                serialless.insert(identity)
+                continue
+            }
+            perSerial[serial, default: []].insert(identity)
+        }
+        let listed = perSerial.reduce(0) { total, entry in
+            total + max(0, entry.value.count - keys.unplaced(serial: entry.key))
+        }
+        return listed + serialless.count
+    }
+
     /// The `security` on-counts and device rows the shares are counted over, with the Macs the
     /// scope leaves out removed. A left-out Mac that reads a control on lowers that control's
     /// count; one that reads neither on nor off (not reported, never inventoried) lowers
@@ -263,14 +308,8 @@ extension ReportEngine {
                 kept.append(device)
             }
         }
-        // Rows for every kept Mac, or the shares would read a partial list as the fleet. A Mac is
-        // its serial and name together: two Macs can share a serial, one Mac listed twice is
-        // one Mac.
-        let distinctKept = Set(kept.enumerated().map { index, device -> String in
-            let serial = device.serial?.trimmingCharacters(in: .whitespaces).uppercased() ?? ""
-            let name = device.name?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
-            return serial.isEmpty && name.isEmpty ? "row:\(index)" : "\(serial)|\(name)"
-        })
+        // Rows for every kept Mac, or the shares would read a partial list as the fleet.
+        let distinctKept = Set(kept.enumerated().map { identity(of: $1, at: $0) })
         guard distinctKept.count >= keptMacs else { return nil }
         // Every Mac the scope leaves out must be a row here, or a left-out Mac that reads a
         // control on would stay in its on-count and the share could pass its own kept total.

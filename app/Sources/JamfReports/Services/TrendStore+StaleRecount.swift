@@ -196,15 +196,19 @@ extension TrendStore {
                     && within(computersMaxAgeHours, from: $0.date, to: instant) }
                 : nil
             if rule.needsComputers, computersFile == nil { return nil }
-            let key = StaleAgesStore.key(
-                snapshot.url, computers: computersFile?.url, basis: rule.basis,
-                at: instant == snapshot.date ? nil : instant)
+            func keyed(_ version: Int?) -> String {
+                StaleAgesStore.key(
+                    snapshot.url, computers: computersFile?.url, basis: rule.basis,
+                    at: instant == snapshot.date ? nil : instant, version: version)
+            }
+            let key = keyed(StaleAgesStore.version)
+            if let hit = store.entry(key) { return hit }
             var servedIfUnread: StaleAgeCounts? = nil
-            if let hit = store.entry(key) {
-                // An entry from before the active verdict lacks `future`: it is measured again
-                // while there is time, so a cached development-build measurement never pins a
-                // day to `notStale`; with none left, or when the read fails, it serves as it is.
-                guard let old = hit, old.future == nil else { return hit }
+            // An entry under the key from before versions began is measured again while there is
+            // time, so a cached measurement of an older shape never pins a day to `notStale`;
+            // with none left, or when the read fails, it serves as it is.
+            if let older = store.entry(keyed(nil)) {
+                guard let old = older else { return older }
                 servedIfUnread = old
                 if shouldStop() {
                     outOfTime = true
@@ -221,6 +225,7 @@ extension TrendStore {
             // nil: a read failed, which a later load may not; record nothing so it retries.
             guard let outcome = measured else { return servedIfUnread }
             store.record(key, outcome)
+            store.forget(keyed(nil))
             return outcome
         }
         var measured: [String: StaleAgeCounts] = [:]
@@ -309,12 +314,21 @@ extension TrendStore {
 /// written, so an entry keyed by its name and size stays right; `nil` records a file that
 /// can never be used (undecodable or over the read limit), which is not retried. A read that
 /// failed is not recorded. Counts only, never a device.
-private final class StaleAgesStore: @unchecked Sendable {
+final class StaleAgesStore: @unchecked Sendable {
+    /// What a measurement holds: 2 added the active overlays. An entry under another version
+    /// is not read as current; a change to `StaleAgeCounts` that old entries cannot answer
+    /// bumps it. The unversioned key (`version: nil`) is the one before versions began and is
+    /// the only older key a load still reads, so the next bump names its own predecessor.
+    static let version = 2
+
     private static let memory = Mutex<[String: [String: StaleAgeCounts?]]>([:])
     private let file: URL
     private var entries: [String: StaleAgeCounts?]
     private var changed = false
     private var keptNames: Set<String>?
+    /// Keys this load dropped: `save` removes them from what another load of the folder holds
+    /// too, as the merge never deletes.
+    private var forgotten = Set<String>()
 
     init(dataDir: URL) {
         let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
@@ -332,8 +346,10 @@ private final class StaleAgesStore: @unchecked Sendable {
         }
     }
 
-    static func key(_ snapshot: URL, computers: URL?, basis: [StaleBasis], at instant: Date? = nil)
-        -> String {
+    static func key(
+        _ snapshot: URL, computers: URL?, basis: [StaleBasis], at instant: Date? = nil,
+        version: Int? = StaleAgesStore.version
+    ) -> String {
         func part(_ url: URL?) -> String {
             guard let url else { return "" }
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
@@ -341,8 +357,9 @@ private final class StaleAgesStore: @unchecked Sendable {
         }
         // A measurement at another instant than the snapshot's stamp is its own entry.
         let when = instant.map { "|@\(Int($0.timeIntervalSince1970))" } ?? ""
+        let tag = version.map { "|v\($0)" } ?? ""
         return [part(snapshot), part(computers), basis.map(\.rawValue).joined(separator: ",")]
-            .joined(separator: "|") + when
+            .joined(separator: "|") + tag + when
     }
 
     func entry(_ key: String) -> StaleAgeCounts?? { entries[key] }
@@ -362,6 +379,14 @@ private final class StaleAgesStore: @unchecked Sendable {
 
     func record(_ key: String, _ ages: StaleAgeCounts?) {
         entries[key] = .some(ages)
+        forgotten.remove(key)
+        changed = true
+    }
+
+    /// Drops an entry a newer measurement replaced.
+    func forget(_ key: String) {
+        forgotten.insert(key)
+        guard entries.removeValue(forKey: key) != nil else { return }
         changed = true
     }
 
@@ -372,6 +397,7 @@ private final class StaleAgesStore: @unchecked Sendable {
         let merged = Self.memory.withLock { held -> [String: StaleAgeCounts?] in
             var all = held[file.path] ?? [:]
             all.merge(entries) { _, mine in mine }
+            for key in forgotten { all.removeValue(forKey: key) }
             if let keptNames {
                 all = all.filter { key, _ in keptNames.contains(String(key.prefix { $0 != ":" })) }
             }

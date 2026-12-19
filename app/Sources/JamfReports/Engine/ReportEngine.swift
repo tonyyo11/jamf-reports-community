@@ -1087,7 +1087,9 @@ struct ReportEngine: Sendable {
                 kind: "device-compliance", dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours,
                 now: now)).map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
             staleCount = measure.ages.count(atDays: measure.rule.days)
-                ?? rows.filter { $0.isStale(staleRule, computers: computerDates, now: now) }.count
+                ?? rows.filter {
+                    $0.isStale(measure.rule, computers: computerDates, now: now)
+                }.count
             complianceRows = rows
         }
 

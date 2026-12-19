@@ -823,8 +823,8 @@ thresholds:
 
   # A Mac is stale when any date listed in stale_basis (below) is MORE than this many
   # whole days old: a Mac at exactly this many days is not stale. A stale Mac is counted
-  # as stale and subtracted from the active-device count; compliance and security agent
-  # counts still run over every Mac.
+  # as stale and left out of the active-device count, which holds the Macs in contact within
+  # this many days; compliance and security agent counts still run over every Mac.
   stale_device_days: 30
 
   # Which of the three dates Jamf Pro keeps for a Mac count toward stale. A list of:

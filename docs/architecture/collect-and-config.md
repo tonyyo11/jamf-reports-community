@@ -191,7 +191,7 @@ thread (only ages already measured), and a config.yaml that does not load leaves
 recorded. Days are recounted from the newest back; the first that cannot be keeps every older
 day, so the series changes definition once. A day written before 2.13 counts as measured under
 the first rule a later day records (`TrendStore.upgradeStaleRule`), so the upgrade moves no
-history, and a mobile count from before 2.13 keeps that day's threshold
+stale count, and a mobile count from before 2.13 keeps that day's threshold
 (`assumingMobileStaleDays`); a day that cannot be counted again keeps its count and reads as
 "Measured differently" (`DailySummary.staleComparable` for the alerts, period report, HTML glance
 and fleet rollups). Once per Jamf Pro workspace, after a collect (the workspace passes in
@@ -219,7 +219,11 @@ kept rows), the recount (`TrendStore.measureStaleDays`: a per-Mac cache entry wi
 measured again, or served as it is when the load has no budget left), the workbook's Active Devices
 and Patch Summary Dashboard (`CoreDashboard.isActiveDevice`) and the `checked_in` score factor
 (`SecurityScoreInputs`: active passes, stale fails, unaged is left out; its basis word is
-`checked_in@2`, which `SecurityScoreFactor.labels(inBasis:)` reads as the same factor). History
+`checked_in@2`, which `SecurityScoreFactor.labels(inBasis:)` reads as the same factor). The stale backfill
+measures every day from before 2.13 through `StaleAgeCounts.measure`, so each day it can measure again
+reads `dated` (the new Active definition) while the snapshot is kept; a day whose snapshot is gone,
+or that a development build already backfilled in the old shape, keeps `total - stale` and reads
+`notStale`. History
 marks the Active definition once: `TrendStore.MetricBasis.definition` (`dated` or `notStale`) for
 that metric only, and `TrendStore.endingTheDatedRun` clears the activity fields of every day older
 than the first not-stale one. The Devices list already gave a binary-missing Mac no stale age

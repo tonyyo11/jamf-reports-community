@@ -46,6 +46,10 @@ struct ReportNarrativeInput: Sendable {
         appendInt(&lines, "Stale devices offline (31-90d)", metrics.offlineCount)
         appendInt(&lines, "Stale devices inactive (91-180d)", metrics.inactiveCount)
         appendInt(&lines, "Stale devices dormant (180d+)", metrics.dormantCount)
+        // The tiers leave these out: the model must not read them as seen recently.
+        if let n = metrics.unagedCount, n > 0 {
+            appendInt(&lines, "Devices with no usable date", n)
+        }
         appendInt(&lines, SecurityFleetCounts.p0PromptLabel, metrics.actionItemsP0)
         appendInt(&lines, SecurityFleetCounts.p1PromptLabel, metrics.actionItemsP1)
         return FleetInsightInput.budget(lines, maxApproxTokens: maxApproxTokens)

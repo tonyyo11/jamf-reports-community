@@ -84,6 +84,8 @@ extension CoreDashboard {
         if let items = loadLatestTyped(names: ["security"], as: [SecurityReportItem].self),
            let basis = securityBasis(items: items) {
             run.securityWholeFleet = !basis.recounted
+            run.securityUnmatchedMacs = ReportEngine.unmatchedSecurityMacs(
+                run: run, items: items, recounted: basis.recounted)
         }
         let rows = normalizeMobileInventory()
         var note = FleetScopeNote(

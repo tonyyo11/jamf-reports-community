@@ -86,7 +86,9 @@ extension HtmlReport {
         }
         return SecurityCounts(
             fleet: basis.shares, whole: basis.whole, p0Gaps: p0Gaps, total: basis.total,
-            recounted: basis.recounted)
+            recounted: basis.recounted,
+            unmatchedMacs: ReportEngine.unmatchedSecurityMacs(
+                run: run, items: items, recounted: basis.recounted))
     }
 
     /// What the scope left out of this report, from the run that decided its figures; nil with
@@ -94,6 +96,7 @@ extension HtmlReport {
     func scopeNote(_ inputs: Inputs) -> FleetScopeNote? {
         guard var run = inputs.scopeRun else { return nil }
         if let recounted = inputs.securityRecounted { run.securityWholeFleet = !recounted }
+        run.securityUnmatchedMacs = inputs.securityUnmatchedMacs
         let hasMobile = (inputs.mobile?.totalDevices ?? 0) > 0 || inputs.mobileLeftOut != nil
         var note = FleetScopeNote(
             run: run, hasMobile: hasMobile,
@@ -125,5 +128,7 @@ extension HtmlReport {
         var total: Int?
         /// Whether the rows recounted the shares over the kept Macs; nil with no basis to say.
         var recounted: Bool?
+        /// The Macs those rows cannot tie to a flag, which the note counts.
+        var unmatchedMacs = 0
     }
 }

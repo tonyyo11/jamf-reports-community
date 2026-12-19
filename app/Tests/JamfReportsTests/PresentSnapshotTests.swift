@@ -20,10 +20,11 @@ final class PresentSnapshotTests: XCTestCase {
 
     private func summary(
         _ day: String, macs: Int = 100, mobile: Int? = nil, protect: Bool = false,
-        changes: FleetChangeSummary? = nil
+        changes: FleetChangeSummary? = nil, ages: StaleAgeCounts? = nil
     ) -> DailySummary {
         DailySummary(
-            date: day, totalDevices: macs, fileVaultPct: 90, compliancePct: 80, staleCount: 3,
+            date: day, totalDevices: macs, fileVaultPct: 90, compliancePct: 80,
+            staleCount: ages?.count(atDays: 30) ?? 3,
             osCurrentPct: 70, crowdstrikePct: nil, patchPct: 60, source: "jamf-cli",
             provenance: provenance(), mobileDeviceCount: mobile,
             collectedByHost: "ops-mac-07.example.invalid",
@@ -34,7 +35,8 @@ final class PresentSnapshotTests: XCTestCase {
             protectAlertCounts: protect ? ["low": 1, "high": 2] : nil,
             serverCredentialExpiries: ["ade:token-private-id": CredentialExpiryEntry(
                 expires: "2027-01-01", asOf: day)],
-            changes: changes)
+            changes: changes,
+            staleRule: ages.map { _ in RecordedStaleRule(StaleRule(days: 30)) }, staleAges: ages)
     }
 
     private func settings(
@@ -108,6 +110,18 @@ final class PresentSnapshotTests: XCTestCase {
             XCTAssertNil(OverviewChangesCard.navigation(for: row), row.label)
         }
         XCTAssertEqual(snap.asOf, SummaryJSONParser.dateFormatter.date(from: "2026-12-03"))
+    }
+
+    /// The Active card on Present names the Macs the count leaves out, as the Overview's does:
+    /// the builder reads them from the newest day.
+    func testTheActiveCardNamesTheMacsItDoesNotCount() throws {
+        let snap = make(
+            days.map { summary($0, ages: .tenMacs) }, products: pro(.macsOnly),
+            selected: [.activeDevices])
+        let card = try XCTUnwrap(snap.scoreCards.first { $0.figure.metric == .activeDevices })
+        XCTAssertTrue(
+            card.figure.subText?.contains("3 Macs not counted: no usable date or no Jamf binary")
+                == true, card.figure.subText ?? "no caption")
     }
 
     func testMobileOnlyDropsChangesAndGetsTheMobileRow() {
