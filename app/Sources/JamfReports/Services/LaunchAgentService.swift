@@ -426,6 +426,10 @@ enum LaunchAgentService {
         /// When the schedule is next due after the probe; nil with no calendar entries.
         let nextFire: Date?
 
+        /// Whether the schedule will run: enabled and not refused by the product guard. The
+        /// next-run readers share it, so a row and the Overview's next date cannot disagree.
+        var runs: Bool { enabled && refusal == nil }
+
         init(
             label: String,
             displayName: String,
