@@ -456,8 +456,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         switch metric {
         case .mscpBandTrend: return nil
         case .stability:     return summary.stabilityIndex
-        // Redefined 2.6: active = totalDevices - staleCount, not totalDevices
-        // (was redundant with .managedDevices). Nil when staleness is
+        // Active is the Macs with a date within the stale days (`DailySummary.activeDeviceCount`);
+        // a day recorded before that read the fleet less its stale Macs. Nil when staleness is
         // unmeasured — the point is skipped, never overstated as the total.
         case .activeDevices: return summary.activeDeviceCount.map(Double.init)
         case .compliance:    return summary.compliancePct
@@ -748,7 +748,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
                change.0.basis.definition == ActiveDefinition.dated.rawValue,
                change.1.basis.definition != change.0.basis.definition {
                 guard let days = now.flatMap(RecordedStaleRule.init(key:))?.days else { return nil }
-                return L("Active now counts the Macs with a date within \(days) days. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active.")
+                return days == 1
+                    ? L("Active now counts the Macs with a date within \(days) day. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active.")
+                    : L("Active now counts the Macs with a date within \(days) days. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active.")
             }
             return staleRuleChangeReason(
                 from: change.1.basis.metric.flatMap(RecordedStaleRule.init(key:))?.rule,

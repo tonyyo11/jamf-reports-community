@@ -199,11 +199,13 @@ extension TrendStore {
             let key = StaleAgesStore.key(
                 snapshot.url, computers: computersFile?.url, basis: rule.basis,
                 at: instant == snapshot.date ? nil : instant)
+            var servedIfUnread: StaleAgeCounts? = nil
             if let hit = store.entry(key) {
                 // An entry from before the active verdict lacks `future`: it is measured again
                 // while there is time, so a cached development-build measurement never pins a
-                // day to `notStale`; with none left it serves as it is.
+                // day to `notStale`; with none left, or when the read fails, it serves as it is.
                 guard let old = hit, old.future == nil else { return hit }
+                servedIfUnread = old
                 if shouldStop() {
                     outOfTime = true
                     return nil
@@ -217,8 +219,9 @@ extension TrendStore {
             let measured = measure(
                 snapshot, computers: computersFile?.url, rule: rule, at: instant, dataDir: dataDir)
             // nil: a read failed, which a later load may not; record nothing so it retries.
-            if let outcome = measured { store.record(key, outcome) }
-            return measured.flatMap { $0 }
+            guard let outcome = measured else { return servedIfUnread }
+            store.record(key, outcome)
+            return outcome
         }
         var measured: [String: StaleAgeCounts] = [:]
         // Newest days first, so a load that runs out of time has the recent history.

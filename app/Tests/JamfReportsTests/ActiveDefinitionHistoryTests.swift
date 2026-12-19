@@ -62,6 +62,26 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         let days = [day("2026-12-01", ages: nil), day("2026-12-02", ages: .tenMacs, scope: scoped)]
         let reason = try XCTUnwrap(TrendStore.definitionChangeReason(of: .activeDevices, in: days))
         XCTAssertFalse(reason.contains("Active now counts"), reason)
+        XCTAssertTrue(reason.contains("left out"), reason)
+    }
+
+    func testTheDefinitionNoteReadsOneDayAtAOneDayThreshold() throws {
+        let one = StaleRule(days: 1)
+        let days = [day("2026-12-01", ages: nil, rule: one), day("2026-12-02", ages: .tenMacs, rule: one)]
+        let reason = try XCTUnwrap(TrendStore.definitionChangeReason(of: .activeDevices, in: days))
+        XCTAssertTrue(reason.contains("within 1 day."), reason)
+    }
+
+    /// The loader runs the walk and a recount on the days it is given.
+    func testTheLoaderEndsTheDatedRunOnceAndRecountsTheActiveFigure() {
+        let days = [day("2026-12-01", ages: .tenMacs), day("2026-12-02", ages: StaleAgeCounts.tenMacs.withoutActivity),
+                    day("2026-12-03", ages: .tenMacs)]
+        let loaded = TrendStore.resolvingStale(days, rule: thirty, dataDir: nil)
+        XCTAssertEqual(loaded.map(\.activeDefinition), [.notStale, .notStale, .dated])
+        let wider = TrendStore.resolvingStale(
+            [day("2026-12-03", ages: .tenMacs)], rule: StaleRule(days: 45), dataDir: nil)
+        XCTAssertEqual(wider.first?.activeDefinition, .dated)
+        XCTAssertEqual(wider.first?.activeDeviceCount, StaleAgeCounts.tenMacs.active(atDays: 45))
     }
 
     func testTheWalkChangesTheDefinitionOnceAndMovesNoStaleFigure() {

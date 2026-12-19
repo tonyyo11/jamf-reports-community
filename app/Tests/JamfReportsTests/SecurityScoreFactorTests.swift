@@ -180,6 +180,17 @@ final class SecurityScoreFactorTests: XCTestCase {
                        "filevault=15,checked_in=5,agent:Falcon@2=5")
     }
 
+    /// A name with `,`, `=`, `%` and an `@2` of its own survives the mark's removal untouched.
+    func testMarkRemovalLeavesAnAgentNameAlone() {
+        let factors = [Factor(.agent, weight: 5, target: "a,b=c%d@2"), Factor(.checkedIn, weight: 5)]
+        let basis = Factor.basis(factors)
+        XCTAssertEqual(basis, "agent:a%2Cb%3Dc%25d@2=5,checked_in@2=5")
+        XCTAssertEqual(Factor.withoutDefinitionMarks(basis), "agent:a%2Cb%3Dc%25d@2=5,checked_in=5")
+        let labels = Factor.labels(inBasis: basis, staleDays: 30)
+        XCTAssertEqual(labels.count, 2)
+        XCTAssertTrue(labels[0].contains("a,b=c%d@2"), labels[0])
+    }
+
     /// An earlier build wrote metric names, whose `crowdstrike` was the EDR agent. Given the
     /// agent's name it reads as that agent; otherwise as a generic EDR agent. An unknown word
     /// is dropped.
