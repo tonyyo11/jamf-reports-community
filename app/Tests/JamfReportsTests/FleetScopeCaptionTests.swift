@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class FleetScopeCaptionTests: XCTestCase {
 
-    private var fixture: FleetScopeWorkspace!
+    private nonisolated(unsafe) var fixture: FleetScopeWorkspace!
     private let profile = "fleetscopecaptions"
 
     override func setUpWithError() throws {

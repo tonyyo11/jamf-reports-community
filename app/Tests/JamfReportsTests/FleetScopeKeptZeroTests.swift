@@ -9,7 +9,7 @@ import XCTest
 @MainActor
 final class FleetScopeKeptZeroTests: XCTestCase {
 
-    private var fixture: FleetScopeWorkspace!
+    private nonisolated(unsafe) var fixture: FleetScopeWorkspace!
     private let profile = "fleetscopekeptzero"
 
     override func setUpWithError() throws {
