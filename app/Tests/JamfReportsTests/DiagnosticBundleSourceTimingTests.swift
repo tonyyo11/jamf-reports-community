@@ -115,6 +115,18 @@ final class DiagnosticBundleSourceTimingTests: XCTestCase {
             "a skipped file stages nothing")
     }
 
+    func testTheBundleSourcesNameTheResultFileOfTheProfile() throws {
+        let root = try folder()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("lab", isDirectory: true),
+            withIntermediateDirectories: true)
+        let sources = try DiagnosticBundleService.makeSources(profile: "lab", options: .init())
+        XCTAssertEqual(sources.sourceTiming?.lastPathComponent, SourceTimingService.fileName)
+        XCTAssertEqual(sources.sourceTiming?.deletingLastPathComponent().lastPathComponent, "lab")
+    }
+
     func testStageFilesCarriesTheEntryFromTheSourcesURL() throws {
         let root = try folder()
         let logs = root.appendingPathComponent("automation/logs")

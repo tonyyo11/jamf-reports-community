@@ -379,6 +379,40 @@ final class SourceTimingServiceTests: XCTestCase {
                        .unreadable, "a link is never followed")
     }
 
+    // MARK: - What a run touches
+
+    func testARunWritesTheResultFileAndNothingElse() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        _ = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]),
+            dependencies: timingDependencies(directory: folder))
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path),
+            ["source-timing.json"])
+    }
+
+    func testAJamfSchoolPlanHasNothingToTime() async throws {
+        _ = useTemporaryTickLock()
+        var inputs = CollectSourcesPlan.Inputs(product: .jamfSchool, profile: "lab")
+        inputs.installedVersion = "1.38.0"
+        let executor = StubTimingExecutor()
+        do {
+            _ = try await run(
+                kinds: ["computers"], executor: executor,
+                dependencies: timingDependencies(
+                    plan: CollectSourcesPlan.build(inputs), directory: try timingTempFolder()))
+            XCTFail("a School workspace has no command to time")
+        } catch SourceTimingService.Refusal.nothingToTime {
+        } catch {
+            XCTFail("expected nothingToTime, got \(error)")
+        }
+        XCTAssertTrue(executor.asks.isEmpty)
+    }
+
     // MARK: - A removed workspace
 
     func testForgettingAWorkspaceRemovesItsSavedResultAndNothingElse() async throws {
