@@ -1,0 +1,208 @@
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations?page=0&page-size=2000
+<-- HTTP/2.0 200 OK (7.42s)
+    [resp body 30.2 KB, 7.44s total]
+Fetching summaries for 68 patch titles...
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9001/patch-summary
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9002/patch-summary
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9003/patch-summary
+<-- HTTP/2.0 200 OK (112ms)
+    [resp body 243 B, 112ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9004/patch-summary
+<-- HTTP/2.0 200 OK (117ms)
+    [resp body 249 B, 117ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9005/patch-summary
+<-- HTTP/2.0 200 OK (57ms)
+    [resp body 230 B, 66ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9006/patch-summary
+<-- HTTP/2.0 200 OK (66ms)
+    [resp body 242 B, 66ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9007/patch-summary
+<-- HTTP/2.0 200 OK (187ms)
+    [resp body 245 B, 187ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9008/patch-summary
+<-- HTTP/2.0 200 OK (52ms)
+    [resp body 250 B, 52ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9009/patch-summary
+<-- HTTP/2.0 200 OK (66ms)
+    [resp body 247 B, 66ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9010/patch-summary
+<-- HTTP/2.0 200 OK (70ms)
+    [resp body 249 B, 71ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9011/patch-summary
+<-- HTTP/2.0 200 OK (139ms)
+    [resp body 228 B, 139ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9012/patch-summary
+<-- HTTP/2.0 200 OK (182ms)
+    [resp body 239 B, 182ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9013/patch-summary
+<-- HTTP/2.0 200 OK (209ms)
+    [resp body 234 B, 209ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9014/patch-summary
+<-- HTTP/2.0 200 OK (75ms)
+    [resp body 230 B, 75ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9015/patch-summary
+<-- HTTP/2.0 200 OK (113ms)
+    [resp body 227 B, 114ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9016/patch-summary
+<-- HTTP/2.0 200 OK (142ms)
+    [resp body 233 B, 142ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9017/patch-summary
+<-- HTTP/2.0 200 OK (82ms)
+    [resp body 239 B, 82ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9018/patch-summary
+<-- HTTP/2.0 200 OK (66ms)
+    [resp body 247 B, 67ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9019/patch-summary
+<-- HTTP/2.0 200 OK (111ms)
+    [resp body 248 B, 111ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9020/patch-summary
+<-- HTTP/2.0 200 OK (181ms)
+    [resp body 245 B, 181ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9021/patch-summary
+<-- HTTP/2.0 200 OK (691ms)
+    [resp body 242 B, 691ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9022/patch-summary
+<-- HTTP/2.0 200 OK (147ms)
+    [resp body 255 B, 147ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9023/patch-summary
+<-- HTTP/2.0 200 OK (491ms)
+    [resp body 242 B, 491ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9024/patch-summary
+<-- HTTP/2.0 200 OK (130ms)
+    [resp body 247 B, 130ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9025/patch-summary
+<-- HTTP/2.0 200 OK (234ms)
+    [resp body 250 B, 234ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9026/patch-summary
+<-- HTTP/2.0 200 OK (392ms)
+    [resp body 249 B, 392ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9027/patch-summary
+<-- HTTP/2.0 200 OK (346ms)
+    [resp body 247 B, 346ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9028/patch-summary
+<-- HTTP/2.0 200 OK (133ms)
+    [resp body 250 B, 133ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9029/patch-summary
+<-- HTTP/2.0 200 OK (174ms)
+    [resp body 242 B, 174ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9030/patch-summary
+<-- HTTP/2.0 200 OK (265ms)
+    [resp body 250 B, 265ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9031/patch-summary
+<-- HTTP/2.0 200 OK (185ms)
+    [resp body 244 B, 185ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9032/patch-summary
+<-- HTTP/2.0 200 OK (87ms)
+    [resp body 236 B, 87ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9033/patch-summary
+<-- HTTP/2.0 200 OK (148ms)
+    [resp body 231 B, 148ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9034/patch-summary
+<-- HTTP/2.0 200 OK (79ms)
+    [resp body 233 B, 79ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9035/patch-summary
+<-- HTTP/2.0 200 OK (121ms)
+    [resp body 239 B, 122ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9036/patch-summary
+<-- HTTP/2.0 200 OK (129ms)
+    [resp body 235 B, 133ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9037/patch-summary
+<-- HTTP/2.0 200 OK (153ms)
+    [resp body 246 B, 153ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9038/patch-summary
+<-- HTTP/2.0 200 OK (490ms)
+    [resp body 237 B, 490ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9039/patch-summary
+<-- HTTP/2.0 200 OK (75ms)
+    [resp body 232 B, 75ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9040/patch-summary
+<-- HTTP/2.0 200 OK (223ms)
+    [resp body 251 B, 223ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9041/patch-summary
+<-- HTTP/2.0 200 OK (121ms)
+    [resp body 234 B, 121ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9042/patch-summary
+<-- HTTP/2.0 200 OK (245ms)
+    [resp body 227 B, 245ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9043/patch-summary
+<-- HTTP/2.0 200 OK (86ms)
+    [resp body 229 B, 86ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9044/patch-summary
+<-- HTTP/2.0 200 OK (99ms)
+    [resp body 236 B, 99ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9045/patch-summary
+<-- HTTP/2.0 200 OK (322ms)
+    [resp body 242 B, 322ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9046/patch-summary
+<-- HTTP/2.0 200 OK (179ms)
+    [resp body 236 B, 179ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9047/patch-summary
+<-- HTTP/2.0 200 OK (94ms)
+    [resp body 242 B, 94ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9048/patch-summary
+<-- HTTP/2.0 200 OK (93ms)
+    [resp body 244 B, 93ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9049/patch-summary
+<-- HTTP/2.0 200 OK (379ms)
+    [resp body 234 B, 379ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9050/patch-summary
+<-- HTTP/2.0 200 OK (59ms)
+    [resp body 239 B, 59ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9051/patch-summary
+<-- HTTP/2.0 200 OK (56ms)
+    [resp body 231 B, 56ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9052/patch-summary
+<-- HTTP/2.0 200 OK (171ms)
+    [resp body 237 B, 172ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9053/patch-summary
+<-- HTTP/2.0 200 OK (53ms)
+    [resp body 231 B, 53ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9054/patch-summary
+<-- HTTP/2.0 200 OK (70ms)
+    [resp body 231 B, 70ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9055/patch-summary
+<-- HTTP/2.0 200 OK (69ms)
+    [resp body 237 B, 69ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9056/patch-summary
+<-- HTTP/2.0 200 OK (62ms)
+    [resp body 227 B, 62ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9057/patch-summary
+<-- HTTP/2.0 200 OK (103ms)
+    [resp body 226 B, 103ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9058/patch-summary
+<-- HTTP/2.0 200 OK (68ms)
+    [resp body 251 B, 68ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9059/patch-summary
+<-- HTTP/2.0 200 OK (167ms)
+    [resp body 229 B, 167ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9060/patch-summary
+<-- HTTP/2.0 200 OK (73ms)
+    [resp body 233 B, 73ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9061/patch-summary
+<-- HTTP/2.0 200 OK (233ms)
+    [resp body 229 B, 233ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9062/patch-summary
+<-- HTTP/2.0 200 OK (89ms)
+    [resp body 232 B, 89ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9063/patch-summary
+<-- HTTP/2.0 200 OK (256ms)
+    [resp body 230 B, 256ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9064/patch-summary
+<-- HTTP/2.0 200 OK (97ms)
+    [resp body 231 B, 97ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9065/patch-summary
+<-- HTTP/2.0 200 OK (50ms)
+    [resp body 241 B, 50ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9066/patch-summary
+<-- HTTP/2.0 200 OK (173ms)
+    [resp body 254 B, 173ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9067/patch-summary
+<-- HTTP/2.0 200 OK (428ms)
+    [resp body 231 B, 428ms total]
+--> GET https://example.jamfcloud.com/api/v3/patch-software-title-configurations/9068/patch-summary
+<-- HTTP/2.0 200 OK (91ms)
+    [resp body 235 B, 91ms total]
+<-- HTTP/2.0 200 OK (54ms)
+    [resp body 236 B, 54ms total]
+<-- HTTP/2.0 200 OK (155ms)
+    [resp body 245 B, 155ms total]
