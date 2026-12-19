@@ -16,13 +16,14 @@ final class FleetTrendBoundaryTests: XCTestCase {
 
     private func day(
         _ date: String, scope: RecordedFleetScope? = nil, fileVault: Double? = 50,
-        devices: Int = 10
+        devices: Int = 10, patchBasis: String? = nil, scoreBasis: String? = nil
     ) -> DailySummary {
         DailySummary(
             date: date, totalDevices: devices, fileVaultPct: fileVault, compliancePct: nil,
             staleCount: nil, osCurrentPct: 50, crowdstrikePct: nil, patchPct: 50,
             source: "jamf-cli", sipPct: 50, firewallPct: 50, gatekeeperPct: 50,
-            securityScore: 50, fleetScope: scope)
+            securityScore: 50, patchPctBasis: patchBasis, securityScoreBasis: scoreBasis,
+            fleetScope: scope)
     }
 
     private func date(_ text: String) throws -> Date {
@@ -143,6 +144,38 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.points.count, 2)
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+    }
+
+    // MARK: Breaks that are not a scope change
+
+    /// The breaks come from the calculator the Trends screen and the Charts sheet use, so a
+    /// basis change a workspace records breaks its line here too, with or without the switch.
+    func testAPatchBasisChangeBreaksThePatchLineAndSaysWhy() throws {
+        let lines = try series([("a", [
+            day("2026-12-01"),
+            day("2026-12-02", patchBasis: DailySummary.deviceWeightedPatchBasis)])])
+        let patch = try XCTUnwrap(lines["Patch %"])
+        XCTAssertEqual(patch.definitionChanges, [try date("2026-12-02")])
+        let reason = try XCTUnwrap(patch.definitionChangeReason)
+        XCTAssertTrue(reason.hasPrefix("Patch compliance is now weighted by device"), reason)
+        XCTAssertFalse(reason.hasSuffix("."), reason)
+        for label in scopedLines {
+            XCTAssertEqual(try XCTUnwrap(lines[label]).definitionChanges, [], label)
+        }
+    }
+
+    func testASecurityScoreBasisChangeBreaksTheScoreLineWithNoReasonOfItsOwn() throws {
+        let members = [("a", [day("2026-12-01", scoreBasis: "fileVault"),
+                              day("2026-12-02", scoreBasis: "fileVault,sip")])]
+        let lines = try series(members)
+        let score = try XCTUnwrap(lines["Security Score"])
+        XCTAssertEqual(score.definitionChanges, [try date("2026-12-02")])
+        XCTAssertNil(score.definitionChangeReason, "the score's inputs are named beside it")
+        XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [])
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        XCTAssertEqual(FleetWorkbookEmitter.trendBreakNote(model),
+                       "Security Score measured differently from Dec 2, 2026.")
     }
 
     // MARK: What the reader sees of a break

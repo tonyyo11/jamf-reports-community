@@ -263,12 +263,9 @@ enum FleetWorkbookEmitter {
         let drawn = Set(trendSeries(model).filter { !$0.definitionChanges.isEmpty }.map(\.label))
         var groups: [(day: String, reason: String, labels: [String])] = []
         for kpi in trendKPIs() where drawn.contains(kpi.label) {
-            let breaks = model.scopeBreaks.filter { $0.metric == kpi.metric }
+            let breaks = model.definitionBreaks.filter { $0.metric == kpi.metric }
             for day in Set(breaks.map(\.date)).sorted() {
-                guard let first = breaks.first(where: { $0.date == day }) else { continue }
-                let reason = Localization.english {
-                    FleetScope.changeReason(from: first.from, to: first.to)
-                }
+                let reason = breaks.first(where: { $0.date == day })?.reason ?? ""
                 if let i = groups.firstIndex(where: { $0.day == day && $0.reason == reason }) {
                     groups[i].labels.append(kpi.label)
                 } else {
@@ -283,8 +280,8 @@ enum FleetWorkbookEmitter {
                     return nil
                 }
                 let day = ChartRenderer.dayLabel(date, calendar: calendar, withYear: true)
-                return "\(group.labels.joined(separator: ", ")) measured differently from \(day). "
-                    + group.reason
+                return "\(group.labels.joined(separator: ", ")) measured differently from \(day)."
+                    + (group.reason.isEmpty ? "" : " " + group.reason)
             }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
@@ -320,7 +317,7 @@ enum FleetWorkbookEmitter {
                 label: kpi.label, color: ChartPalette.cgColor(forMetric: kpi.metric),
                 points: points)
             series.definitionChanges = Set(
-                model.scopeBreaks.filter { $0.metric == kpi.metric }.map(\.date))
+                model.definitionBreaks.filter { $0.metric == kpi.metric }.map(\.date))
                 .compactMap(SummaryJSONParser.dateFormatter.date(from:)).sorted()
             return series
         }
@@ -329,11 +326,11 @@ enum FleetWorkbookEmitter {
         // app's language.
         if let first = lines.firstIndex(where: { !$0.definitionChanges.isEmpty }),
            let metric = kpis.first(where: { $0.label == lines[first].label })?.metric,
-           let latest = model.scopeBreaks.filter({ $0.metric == metric })
+           let latest = model.definitionBreaks.filter({ $0.metric == metric })
                .max(by: { $0.date < $1.date }) {
             // The footnote joins its clauses with "; ", so the reason goes in without its full stop.
-            lines[first].definitionChangeReason = Localization.english {
-                String(FleetScope.changeReason(from: latest.from, to: latest.to).dropLast())
+            lines[first].definitionChangeReason = latest.reason.map {
+                $0.hasSuffix(".") ? String($0.dropLast()) : $0
             }
         }
         return lines

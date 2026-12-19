@@ -26,9 +26,9 @@ struct FleetWorkbookModel: Sendable, Equatable {
     var mixedScope: String? = nil
     /// `FleetRollup.withheld`: why a figure shows no Previous.
     var withheld: [String] = []
-    /// The days a workspace's trend figure was counted over other devices than on its day
-    /// before; the Fleet Trend line breaks there.
-    var scopeBreaks: [ScopeBreak] = []
+    /// The days a workspace's trend figure was defined differently than on its day before
+    /// (`TrendStore.definitionChangeDates`); the Fleet Trend line breaks there.
+    var definitionBreaks: [DefinitionBreak] = []
 
     struct ProfileRow: Sendable, Equatable {
         let profile: String
@@ -62,13 +62,13 @@ struct FleetWorkbookModel: Sendable, Equatable {
         let bands: MSCPBandCounts
     }
 
-    /// A day `date` on which one workspace's `metric` changed from the scope basis `from` to `to`
-    /// (`DailySummary.scopeBasis` values).
-    struct ScopeBreak: Sendable, Equatable {
+    /// A day `date` on which one workspace's `metric` was defined differently than on its day
+    /// before, and what changed (`TrendStore.definitionChangeReason`, English; nil where the
+    /// metric's own note names it, as the security score's does).
+    struct DefinitionBreak: Sendable, Equatable {
         let metric: TrendSeries.Metric
         let date: String
-        let from: String
-        let to: String
+        let reason: String?
     }
 
     struct TrendPoint: Sendable, Equatable {
@@ -120,7 +120,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
             trend: trend(members),
             mixedScope: rollup.mixedScope,
             withheld: rollup.withheld,
-            scopeBreaks: scopeBreaks(members)
+            definitionBreaks: definitionBreaks(members)
         )
     }
 
@@ -193,35 +193,32 @@ struct FleetWorkbookModel: Sendable, Equatable {
 
     // MARK: - Trend
 
-    /// Each measured day of a workspace whose figure was counted over other devices than its
-    /// measured day before, as `TrendStore.definitionChangeDates` compares one workspace's days.
-    /// A figure that counts the whole fleet either way has the one basis and never breaks.
-    private static func scopeBreaks(
+    /// Each measured day of a workspace whose figure was defined differently than on its day
+    /// before, by the one calculator the Trends screen, the Charts sheet and the slides use.
+    /// A figure that counts the whole fleet either way has the one scope and breaks only on its
+    /// own basis (patch, security score).
+    private static func definitionBreaks(
         _ members: [(profile: String, summaries: [DailySummary])]
-    ) -> [ScopeBreak] {
-        // Each trend figure with the `TrendSeries.Metric` whose scope reach decides its basis.
-        let trendFigures: [(metric: TrendSeries.Metric, value: KeyPath<DailySummary, Double?>)] = [
-            (.fileVault, \.fileVaultPct), (.sip, \.sipPct), (.firewall, \.firewallPct),
-            (.gatekeeper, \.gatekeeperPct), (.patch, \.patchPct), (.osCurrent, \.osCurrentPct),
-            (.securityScore, \.securityScore)]
-        let sorted = Dictionary(
-            members.map { ($0.profile, $0.summaries.sorted { $0.date < $1.date }) },
-            uniquingKeysWith: { first, _ in first })
-        var breaks: [ScopeBreak] = []
-        for figure in trendFigures {
-            let reach = figure.metric.scopeReach
+    ) -> [DefinitionBreak] {
+        let metrics: [TrendSeries.Metric] = [
+            .fileVault, .sip, .firewall, .gatekeeper, .patch, .osCurrent, .securityScore]
+        var breaks: [DefinitionBreak] = []
+        for metric in metrics {
+            let reach = metric.scopeReach
             for entry in members {
-                // A day the group line has no point for (no figure, or a weight of 0) is no
-                // "day before" and cannot carry a break.
-                let measured = sorted[entry.profile, default: []].filter {
-                    $0[keyPath: figure.value] != nil && $0.rollupWeight(reach) > 0
-                }
-                for (before, day) in zip(measured, measured.dropFirst()) {
-                    let (from, to) = (before.scopeBasis(reach), day.scopeBasis(reach))
-                    if from != to {
-                        breaks.append(ScopeBreak(
-                            metric: figure.metric, date: day.date, from: from, to: to))
-                    }
+                // A day the group line has no point for (a weight of 0) is no "day before" and
+                // cannot carry a break.
+                let weighed = entry.summaries.filter { $0.rollupWeight(reach) > 0 }
+                for changed in TrendStore.definitionChangeDates(of: metric, in: weighed) {
+                    guard let day = weighed.first(where: { $0.parsedDate == changed })?.date
+                    else { continue }
+                    // The reason names the latest change, so it reads the days up to this one.
+                    let upToDay = weighed.filter { $0.date <= day }
+                    breaks.append(DefinitionBreak(
+                        metric: metric, date: day,
+                        reason: Localization.english {
+                            TrendStore.definitionChangeReason(of: metric, in: upToDay)
+                        }))
                 }
             }
         }
