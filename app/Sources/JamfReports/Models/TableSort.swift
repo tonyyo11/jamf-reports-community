@@ -123,4 +123,14 @@ struct SortedRows<Row: Equatable & Sendable>: Equatable, Sendable {
     func shown(for source: [Row], sort: String) -> [Row] {
         self.source == source && self.sort == sort ? rows : source
     }
+
+    /// `source` sorted off the main actor by `sort`, tagged with that sort's own stored form;
+    /// nil when the task was cancelled meanwhile, so a superseded result is never kept.
+    static func built(
+        source: [Row], by sort: TableSort<Row>?,
+        value: @escaping @Sendable (Row, String) -> SortValue?
+    ) async -> SortedRows? {
+        let rows = await TableSort.sortedOffMain(source, by: sort, value: value)
+        return Task.isCancelled ? nil : SortedRows(source: source, sort: sort?.stored ?? "", rows: rows)
+    }
 }

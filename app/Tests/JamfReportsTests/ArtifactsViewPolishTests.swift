@@ -127,9 +127,9 @@ final class ArtifactsViewPolishTests: XCTestCase {
         XCTAssertGreaterThan(languages.count, 6, "the catalog read found no translations")
         for language in languages {
             let sheets = PageTableMetrics.headerFit(
-                value("Sheets", language), min: 44, ideal: 44, max: 72).ideal
+                value("Sheets", language), min: 44, ideal: 44, max: 72, sortable: true).ideal
             let devices = PageTableMetrics.headerFit(
-                value("Devices", language), min: 52, ideal: 52, max: 84).ideal
+                value("Devices", language), min: 52, ideal: 52, max: 84, sortable: true).ideal
             let lead = ReportsView.leadWidths(sheets: sheets, devices: devices)
             XCTAssertGreaterThanOrEqual(lead.type, 110, language)
             XCTAssertGreaterThanOrEqual(lead.filename, ReportsView.filenameFloor, language)

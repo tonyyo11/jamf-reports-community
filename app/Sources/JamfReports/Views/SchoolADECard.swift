@@ -18,10 +18,23 @@ struct SchoolADECard: View {
         TableSort.binding(raw: $sortRaw, default: nil, columns: Self.sortColumns)
     }
 
-    private var sortedDevices: [SchoolFleetService.DEPDevice] {
-        AppLogger.signpost("table-sort") {
-            TableSort.sorted(devices, by: sort.wrappedValue.first, value: Self.sortValue)
-        }
+    /// A district's list can run to thousands (sorting 2,000 by serial took about 30 ms), so it
+    /// sorts off the main actor and the table shows the rows as they come until that lands.
+    @State private var sortedDevices = SortedRows<SchoolFleetService.DEPDevice>()
+
+    private var sortStored: String { sort.wrappedValue.first?.stored ?? "" }
+
+    /// What the sorted rows were, or are to be, built from: either changing re-sorts.
+    private struct SortInput: Equatable {
+        let rows: [SchoolFleetService.DEPDevice]
+        let stored: String
+    }
+
+    private func resort(_ input: SortInput) async {
+        guard let built = await SortedRows.built(
+            source: input.rows, by: sort.wrappedValue.first, value: Self.sortValue)
+        else { return }
+        sortedDevices = built
     }
 
     private func token(_ column: Column) -> Sort { TableSort(column: column.rawValue) }
@@ -49,11 +62,13 @@ struct SchoolADECard: View {
                 // Headers keep room for the sort chevron beside their title.
                 let status = PageTableMetrics.headerFit(
                     L("Status"), min: 80, ideal: 80, sortable: true)
-                Table(sortedDevices, sortOrder: sort) {
+                let serial = PageTableMetrics.headerFit(
+                    L("Serial"), min: 110, ideal: 110, sortable: true)
+                Table(sortedDevices.shown(for: devices, sort: sortStored), sortOrder: sort) {
                     TableColumn("Serial", sortUsing: token(.serial)) {
                         Text($0.serial).font(Theme.Fonts.mono(11))
                     }
-                    .width(min: 110, ideal: 110)
+                    .width(min: serial.min, ideal: serial.ideal)
                     TableColumn("Name", sortUsing: token(.name)) { Text(Self.cell($0.name)) }
                         .width(min: 120, ideal: 120)
                     TableColumn("Model", sortUsing: token(.model)) { Text(Self.cell($0.model)) }
@@ -73,8 +88,12 @@ struct SchoolADECard: View {
                     }
                 }
                 .font(.callout)
-                .pageTableHeight(rows: devices.count, columns: [110, 120, 90, status.ideal, 100])
+                .pageTableHeight(
+                    rows: devices.count, columns: [serial.ideal, 120, 90, status.ideal, 100])
             }
+        }
+        .task(id: SortInput(rows: devices, stored: sortStored)) {
+            await resort(SortInput(rows: devices, stored: sortStored))
         }
     }
 

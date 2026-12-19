@@ -88,10 +88,10 @@ struct ReportsView: View {
     }
 
     private func resort(_ input: SortInput) async {
-        let rows = await TableSort.sortedOffMain(
-            input.rows, by: sort.wrappedValue.first, value: Self.sortValue)
-        guard !Task.isCancelled else { return }
-        sortedReports = SortedRows(source: input.rows, sort: input.stored, rows: rows)
+        guard let built = await SortedRows.built(
+            source: input.rows, by: sort.wrappedValue.first, value: Self.sortValue)
+        else { return }
+        sortedReports = built
     }
 
     /// The first click sorts in `order`: a size or a date opens largest and newest first.
@@ -153,8 +153,9 @@ struct ReportsView: View {
     }
 
     /// At 220 English Type was 169 pt and cut "Workbook · Mobile Inventory (iPad)" (170 pt in
-    /// footnote); 215 leaves it 174, where Japanese showed it whole.
-    nonisolated static let filenameFloor: CGFloat = 215
+    /// footnote); Type keeps 174 at 178, with the Sheets and Devices headers each holding their
+    /// bold title and the sort chevron. The filename's middle gives way by design.
+    nonisolated static let filenameFloor: CGFloat = 178
 
     /// The profile menu's label: "All Profiles", the one chosen, or how many.
     static func profileFilterLabel(_ selection: Set<String>) -> String {
@@ -176,14 +177,16 @@ struct ReportsView: View {
                 } else if filteredReports.isEmpty {
                     noFilterMatches
                 } else {
-                    // A translated header keeps its width ("Tabellenblätter", "Appareils").
+                    // A translated header keeps its width ("Tabellenblätter", "Appareils"), with
+                    // room for the sort chevron beside it.
                     let sheets = PageTableMetrics.headerFit(
-                        L("Sheets"), min: 44, ideal: 44, max: 72)
+                        L("Sheets"), min: 44, ideal: 44, max: 72, sortable: true)
                     let devices = PageTableMetrics.headerFit(
-                        L("Devices"), min: 52, ideal: 52, max: 84)
-                    let size = PageTableMetrics.headerFit(L("Size"), min: 56, ideal: 56, max: 90)
+                        L("Devices"), min: 52, ideal: 52, max: 84, sortable: true)
+                    let size = PageTableMetrics.headerFit(
+                        L("Size"), min: 56, ideal: 56, max: 90, sortable: true)
                     let generated = PageTableMetrics.headerFit(
-                        L("Generated"), min: 96, ideal: 96, max: 140)
+                        L("Generated"), min: 96, ideal: 96, max: 140, sortable: true)
                     let lead = Self.leadWidths(sheets: sheets.ideal, devices: devices.ideal)
                     Table(
                         sortedReports.shown(for: filteredReports, sort: sortStored),
@@ -775,7 +778,7 @@ extension ReportsView {
 #if DEBUG
 #Preview("Reports") { pagePreview(ReportsView()) }
 #Preview("Reports: HTML only, two reports") { pagePreview(ReportsView(filter: "html")) }
-#Preview("Reports, sorted by size") {
-    sortedPagePreview(ReportsView(), sorts: ["tableSort.reports": "size:desc"])
+#Preview("Reports, sorted by sheets") {
+    sortedPagePreview(ReportsView(), sorts: ["tableSort.reports": "sheets:desc"])
 }
 #endif

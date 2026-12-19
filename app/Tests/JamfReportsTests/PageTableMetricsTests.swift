@@ -218,7 +218,9 @@ final class PageTableMetricsTests: XCTestCase {
                     idTitle: Self.translated("ID", language),
                     membersTitle: Self.translated("Members", language))
                 let membersTitle = Self.translated("Members", language)
-                XCTAssertEqual(
+                // The sorted title is drawn bold, so the room is the chevron plus that title's
+                // extra width, never less than the chevron.
+                XCTAssertGreaterThanOrEqual(
                     PageTableMetrics.headerFit(membersTitle, min: 0, ideal: 0, sortable: true)
                         .ideal,
                     PageTableMetrics.headerFit(membersTitle, min: 0, ideal: 0).ideal
