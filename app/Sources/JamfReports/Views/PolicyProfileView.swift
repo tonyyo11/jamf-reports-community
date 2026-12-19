@@ -11,7 +11,12 @@ struct PolicyProfileView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
-    @State private var selectedTab: Tab = .policies
+    @State private var selectedTab: Tab
+    /// Each table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is its default.
+    @AppStorage("tableSort.policies.findings") private var findingsSortRaw = ""
+    @AppStorage("tableSort.policies.profiles") private var profilesSortRaw = ""
+
+    init(selectedTab: Tab = .policies) { _selectedTab = State(initialValue: selectedTab) }
 
     enum Tab: String, CaseIterable {
         case policies = "policies"
@@ -201,9 +206,11 @@ struct PolicyProfileView: View {
                 // Its widest pill with the icon every severity pill draws, and its title.
                 let severity = PageTableMetrics.pillColumn(
                     ManagementDetail.findingSeverityLabels, floor: 90, title: L("Severity"),
-                    glyph: true, icons: [Theme.Severity.critical, .high, .low].map(\.systemImage))
-                Table(sortedFindings) {
-                    TableColumn("Severity") { finding in
+                    glyph: true, icons: [Theme.Severity.critical, .high, .low].map(\.systemImage),
+                    sortable: true)
+                let rows = sortedFindings
+                Table(rows, sortOrder: findingsSort) {
+                    TableColumn("Severity", sortUsing: findingToken(.severity)) { finding in
                         Pill(
                             text: ManagementDetail.severityValue(finding.severity),
                             tone: severityTone(for: finding.severity),
@@ -213,7 +220,7 @@ struct PolicyProfileView: View {
                     }
                     .width(min: severity, ideal: severity)
 
-                    TableColumn("Policy") { finding in
+                    TableColumn("Policy", sortUsing: findingToken(.policy)) { finding in
                         Text(finding.policy)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
@@ -223,10 +230,8 @@ struct PolicyProfileView: View {
 
                     // jamf-cli's detail restates the check ("No scope" beside "No targets in
                     // scope"), so one column shows its sentence, or the check's name without one.
-                    TableColumn("Finding") { finding in
-                        Text(finding.detail.isEmpty
-                             ? ManagementDetail.policyCheckValue(finding.check)
-                             : ManagementDetail.detailText(finding.detail))
+                    TableColumn("Finding", sortUsing: findingToken(.finding)) { finding in
+                        Text(Self.findingText(finding))
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .help(ManagementDetail.policyCheckValue(finding.check))
@@ -234,18 +239,56 @@ struct PolicyProfileView: View {
                     .width(min: 200, ideal: 270)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
-                    if let finding = sortedFindings.first(where: { $0.id == ids.first }) {
+                    if let finding = rows.first(where: { $0.id == ids.first }) {
                         Button(L("Copy Policy Name")) { SystemActions.copyToClipboard(finding.policy) }
                         OpenInJamfProItem(
                             url: Int(finding.policyId).flatMap { workspace.consoleURL(forPolicyID: $0) })
                     }
                 }
-                .pageTableHeight(rows: sortedFindings.count, columns: [severity, 180, 270])
+                .pageTableHeight(rows: rows.count, columns: [severity, 180, 270])
             }
         }
     }
 
-    private var sortedFindings: [PolicyFinding] { Self.shownFindings(snapshot.findings) }
+    /// The cap picks the rows (the worst 100); the sort only orders them (D6).
+    private var sortedFindings: [PolicyFinding] {
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                Self.shownFindings(snapshot.findings), by: findingsSort.wrappedValue.first,
+                value: Self.findingSortValue)
+        }
+    }
+
+    private var findingsSort: Binding<[TableSort<PolicyFinding>]> {
+        TableSort.binding(
+            raw: $findingsSortRaw, default: Self.findingDefaultSort, columns: Self.findingColumns)
+    }
+
+    private var sortedProfiles: [PolicyHealthService.ProfileFailure] {
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                snapshot.profiles, by: profilesSort.wrappedValue.first,
+                value: Self.profileSortValue)
+        }
+    }
+
+    private var profilesSort: Binding<[TableSort<PolicyHealthService.ProfileFailure>]> {
+        TableSort.binding(
+            raw: $profilesSortRaw, default: nil, columns: Self.profileColumns)
+    }
+
+    /// The first click sorts in `order`: a count opens largest first, severity most severe first.
+    private func findingToken(
+        _ column: FindingColumn, order: SortOrder = .forward
+    ) -> TableSort<PolicyFinding> {
+        TableSort(column: column.rawValue, order: order)
+    }
+
+    private func profileToken(
+        _ column: ProfileColumn, order: SortOrder = .forward
+    ) -> TableSort<PolicyHealthService.ProfileFailure> {
+        TableSort(column: column.rawValue, order: order)
+    }
 
     /// The most severe findings: sorted before the cut, so a critical one is never left out.
     nonisolated static func shownFindings(
@@ -270,7 +313,7 @@ struct PolicyProfileView: View {
         return Theme.Severity.low.systemImage
     }
 
-    private nonisolated static func severityPriority(_ severity: String) -> Int {
+    nonisolated static func severityPriority(_ severity: String) -> Int {
         let lower = severity.lowercased()
         if lower.contains("critical") { return 0 }
         if lower.contains("warning") { return 1 }
@@ -341,8 +384,17 @@ struct PolicyProfileView: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Profile Failures"))
-                Table(snapshot.profiles) {
-                    TableColumn("Profile") { profile in
+                // Headers keep room for the sort chevron beside their title.
+                let deviceType = PageTableMetrics.headerFit(
+                    L("Device Type"), min: 90, ideal: 90, sortable: true)
+                let errors = PageTableMetrics.headerFit(
+                    L("Errors"), min: 60, ideal: 60, sortable: true)
+                let devices = PageTableMetrics.headerFit(
+                    L("Devices"), min: 60, ideal: 60, sortable: true)
+                let lastError = PageTableMetrics.headerFit(
+                    L("Last Error"), min: 90, ideal: 90, sortable: true)
+                Table(sortedProfiles, sortOrder: profilesSort) {
+                    TableColumn("Profile", sortUsing: profileToken(.profile)) { profile in
                         Text(profile.name)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(profile.errors > 0 ? Theme.Colors.danger : Theme.Colors.fg)
@@ -350,38 +402,38 @@ struct PolicyProfileView: View {
                     }
                     .width(min: 180, ideal: 180)
 
-                    TableColumn("Device Type") { profile in
+                    TableColumn("Device Type", sortUsing: profileToken(.deviceType)) { profile in
                         Text(ManagementDetail.deviceTypeValue(profile.deviceType))
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
-                    .width(min: 90, ideal: 90)
+                    .width(min: deviceType.min, ideal: deviceType.ideal)
 
-                    TableColumn("Errors") { profile in
+                    TableColumn("Errors", sortUsing: profileToken(.errors, order: .reverse)) { profile in
                         Text("\(profile.errors)")
                             .font(.caption.monospaced())
                             .foregroundStyle(profile.errors > 0 ? Theme.Colors.danger : Theme.Text.tertiary(contrast))
                             .monospacedDigit()
                             .accessibilityLabel(profile.errors == 1 ? L("\(profile.errors) error") : L("\(profile.errors) errors"))
                     }
-                    .width(min: 60, ideal: 60)
+                    .width(min: errors.min, ideal: errors.ideal)
 
-                    TableColumn("Devices") { profile in
+                    TableColumn("Devices", sortUsing: profileToken(.devices, order: .reverse)) { profile in
                         Text("\(profile.devices)")
                             .font(.caption.monospaced())
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .monospacedDigit()
                     }
-                    .width(min: 60, ideal: 60)
+                    .width(min: devices.min, ideal: devices.ideal)
 
-                    TableColumn("Last Error") { profile in
+                    TableColumn("Last Error", sortUsing: profileToken(.lastError, order: .reverse)) { profile in
                         Text(profile.lastError.isEmpty ? "—" : profile.lastError)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
-                    .width(min: 90, ideal: 90)
+                    .width(min: lastError.min, ideal: lastError.ideal)
 
-                    TableColumn("Top Error") { profile in
+                    TableColumn("Top Error", sortUsing: profileToken(.topError)) { profile in
                         Text(profile.topError.isEmpty ? "—" : profile.topError)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -395,11 +447,67 @@ struct PolicyProfileView: View {
                     }
                 }
                 .pageTableHeight(
-                    rows: snapshot.profiles.count, columns: [180, 90, 60, 60, 90, 180])
+                    rows: snapshot.profiles.count,
+                    columns: [180, deviceType.ideal, errors.ideal, devices.ideal, lastError.ideal,
+                              180])
             }
         }
     }
 
+}
+
+/// The sortable columns of the two tables and the value each sorts by. Column ids are fixed
+/// English ids: they are also stored (`TableSort.stored`), so a title never stands in.
+extension PolicyProfileView {
+    enum FindingColumn: String, CaseIterable { case severity, policy, finding }
+    enum ProfileColumn: String, CaseIterable {
+        case profile, deviceType, errors, devices, lastError, topError
+    }
+
+    static let findingColumns = FindingColumn.allCases.map(\.rawValue)
+    static let profileColumns = ProfileColumn.allCases.map(\.rawValue)
+
+    /// Findings open most severe first, as the cap picks them. Profiles have no default: they
+    /// open in the order the snapshot lists them.
+    static let findingDefaultSort = TableSort<PolicyFinding>(column: FindingColumn.severity.rawValue)
+
+    /// What the Finding cell shows: jamf-cli's sentence, or the check's name without one.
+    nonisolated static func findingText(_ finding: PolicyFinding) -> String {
+        finding.detail.isEmpty
+            ? ManagementDetail.policyCheckValue(finding.check)
+            : ManagementDetail.detailText(finding.detail)
+    }
+
+    /// Severity sorts by its rank (critical first), not its raw text.
+    nonisolated static func findingSortValue(_ finding: PolicyFinding, _ column: String) -> SortValue? {
+        switch FindingColumn(rawValue: column) {
+        case .severity: .number(Double(severityPriority(finding.severity)))
+        case .policy: SortValue.nonEmpty(finding.policy)
+        case .finding: SortValue.nonEmpty(findingText(finding))
+        case nil: nil
+        }
+    }
+
+    /// The text a cell shows, absent where it is the dash.
+    nonisolated private static func shownSortValue(_ shown: String) -> SortValue? {
+        shown == "—" ? nil : SortValue.nonEmpty(shown)
+    }
+
+    /// An empty Last Error or Top Error and an unreported Device Type are dashes in the cell, so
+    /// they are absent here.
+    nonisolated static func profileSortValue(
+        _ profile: PolicyHealthService.ProfileFailure, _ column: String
+    ) -> SortValue? {
+        switch ProfileColumn(rawValue: column) {
+        case .profile: SortValue.nonEmpty(profile.name)
+        case .deviceType: shownSortValue(ManagementDetail.deviceTypeValue(profile.deviceType))
+        case .errors: .number(Double(profile.errors))
+        case .devices: .number(Double(profile.devices))
+        case .lastError: SortValue.nonEmpty(profile.lastError)
+        case .topError: SortValue.nonEmpty(profile.topError)
+        case nil: nil
+        }
+    }
 }
 
 extension PolicyProfileView {
@@ -412,4 +520,18 @@ extension PolicyProfileView {
 
 #if DEBUG
 #Preview("Policy and profiles") { pagePreview(PolicyProfileView()) }
+#Preview("Profile failures") { pagePreview(PolicyProfileView(selectedTab: .profiles)) }
+#Preview("Profile failures, sorted by errors") {
+    sortedPagePreview(
+        PolicyProfileView(selectedTab: .profiles),
+        sorts: ["tableSort.policies.profiles": "errors:desc"])
+}
+#Preview("Policy and profiles, sorted") {
+    sortedPagePreview(
+        PolicyProfileView(),
+        sorts: [
+            "tableSort.policies.findings": "policy:asc",
+            "tableSort.policies.profiles": "errors:desc",
+        ])
+}
 #endif

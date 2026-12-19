@@ -5,22 +5,82 @@ import SwiftUI
 struct SchoolADECard: View {
     let devices: [SchoolFleetService.DEPDevice]
 
+    /// The table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is unsorted.
+    @AppStorage("tableSort.school.ade") private var sortRaw = ""
+
+    private typealias Sort = TableSort<SchoolFleetService.DEPDevice>
+
+    enum Column: String, CaseIterable { case serial, name, model, status, profile }
+
+    static let sortColumns = Column.allCases.map(\.rawValue)
+
+    private var sort: Binding<[Sort]> {
+        TableSort.binding(raw: $sortRaw, default: nil, columns: Self.sortColumns)
+    }
+
+    /// A district's list can run to thousands (sorting 2,000 by serial took about 30 ms), so it
+    /// sorts off the main actor and the table shows the rows as they come until that lands.
+    @State private var sortedDevices = SortedRows<SchoolFleetService.DEPDevice>()
+
+    private var sortStored: String { sort.wrappedValue.first?.stored ?? "" }
+
+    /// What the sorted rows were, or are to be, built from: either changing re-sorts.
+    private struct SortInput: Equatable {
+        let rows: [SchoolFleetService.DEPDevice]
+        let stored: String
+    }
+
+    private func resort(_ input: SortInput) async {
+        guard let built = await SortedRows.built(
+            source: input.rows, by: sort.wrappedValue.first, value: Self.sortValue)
+        else { return }
+        sortedDevices = built
+    }
+
+    private func token(_ column: Column) -> Sort { TableSort(column: column.rawValue) }
+
+    /// A blank School value is a dash in the cell, so it is absent here. Status sorts by the
+    /// words it shows, not Apple's raw lowercase value.
+    nonisolated static func sortValue(
+        _ device: SchoolFleetService.DEPDevice, _ column: String
+    ) -> SortValue? {
+        switch Column(rawValue: column) {
+        case .serial: SortValue.nonEmpty(device.serial)
+        case .name: SortValue.nonEmpty(device.name)
+        case .model: SortValue.nonEmpty(device.model)
+        case .status: device.status.isEmpty ? nil : SortValue.nonEmpty(statusText(device.status))
+        case .profile: SortValue.nonEmpty(device.profile)
+        case nil: nil
+        }
+    }
+
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Automated Device Enrollment"),
                               trailing: "\(devices.count)")
-                Table(devices) {
-                    TableColumn("Serial") { Text($0.serial).font(Theme.Fonts.mono(11)) }
-                        .width(min: 110, ideal: 110)
-                    TableColumn("Name") { Text(Self.cell($0.name)) }
+                // Headers keep room for the sort chevron beside their title.
+                let status = PageTableMetrics.headerFit(
+                    L("Status"), min: 80, ideal: 80, sortable: true)
+                let serial = PageTableMetrics.headerFit(
+                    L("Serial"), min: 110, ideal: 110, sortable: true)
+                Table(sortedDevices.shown(for: devices, sort: sortStored), sortOrder: sort) {
+                    TableColumn("Serial", sortUsing: token(.serial)) {
+                        Text($0.serial).font(Theme.Fonts.mono(11))
+                    }
+                    .width(min: serial.min, ideal: serial.ideal)
+                    TableColumn("Name", sortUsing: token(.name)) { Text(Self.cell($0.name)) }
                         .width(min: 120, ideal: 120)
-                    TableColumn("Model") { Text(Self.cell($0.model)) }
+                    TableColumn("Model", sortUsing: token(.model)) { Text(Self.cell($0.model)) }
                         .width(min: 90, ideal: 90)
-                    TableColumn("Status") { Text(Self.statusText($0.status)) }
-                        .width(min: 80, ideal: 80)
-                    TableColumn("Profile") { Text(Self.cell($0.profile)) }
-                        .width(min: 100, ideal: 100)
+                    TableColumn("Status", sortUsing: token(.status)) {
+                        Text(Self.statusText($0.status))
+                    }
+                    .width(min: status.min, ideal: status.ideal)
+                    TableColumn("Profile", sortUsing: token(.profile)) {
+                        Text(Self.cell($0.profile))
+                    }
+                    .width(min: 100, ideal: 100)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
                     if let device = devices.first(where: { $0.id == ids.first }) {
@@ -28,8 +88,12 @@ struct SchoolADECard: View {
                     }
                 }
                 .font(.callout)
-                .pageTableHeight(rows: devices.count, columns: [110, 120, 90, 80, 100])
+                .pageTableHeight(
+                    rows: devices.count, columns: [serial.ideal, 120, 90, status.ideal, 100])
             }
+        }
+        .task(id: SortInput(rows: devices, stored: sortStored)) {
+            await resort(SortInput(rows: devices, stored: sortStored))
         }
     }
 
@@ -66,3 +130,22 @@ struct SchoolCopyItems: View {
         [(L("Copy Serial Number"), serial), (L("Copy Name"), name)].filter { !$0.value.isEmpty }
     }
 }
+
+#if DEBUG
+private func adePreview(sorts: [String: String] = [:]) -> some View {
+    let defaults = previewDefaults(
+        suite: "JRCPreview.ade." + sorts.keys.sorted().joined(separator: ","), sorts: sorts)
+    return SchoolADECard(devices: DemoData.schoolSnapshot.depDevices)
+        .defaultAppStorage(defaults)
+        .padding(.horizontal, Theme.Metrics.pagePadH)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .padding(.vertical)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("School ADE") { adePreview() }
+#Preview("School ADE, sorted by status") {
+    adePreview(sorts: ["tableSort.school.ade": "status:asc"])
+}
+#endif

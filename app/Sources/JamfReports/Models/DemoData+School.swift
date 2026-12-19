@@ -136,7 +136,8 @@ extension DemoData {
     private static let schoolDEPDevices: [SchoolFleetService.DEPDevice] = (1...6).map { i in
         let serial = "MHSD" + String(format: "%07X", i * 7_919)
         return SchoolFleetService.DEPDevice(
-            id: serial, serial: serial, name: "", model: "iPad (10th generation)",
+            id: serial, serial: serial, name: i <= 4 ? "Meridian iPad \(i)" : "",
+            model: "iPad (10th generation)",
             status: i <= 4 ? "Assigned" : "Pending", profile: "Meridian Schools ADE")
     }
 

@@ -10,6 +10,10 @@ struct ReportsView: View {
     init(filter: String = "All") { _filter = State(initialValue: filter) }
     @State private var selectedReports = Set<Report.ID>()
     @State private var reports: [Report] = []
+    /// The table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is its default.
+    @AppStorage("tableSort.reports") private var sortRaw = ""
+    /// The list sorted off the main actor: it holds every report, archived ones too.
+    @State private var sortedReports = SortedRows<Report>()
     /// Bumped to re-read the library after a run wrote a file.
     @State private var reloads = 0
     /// Each listed report's file, read with the list so Open, Reveal and Quick Look never list.
@@ -71,6 +75,30 @@ struct ReportsView: View {
         )
     }
 
+    private var sort: Binding<[TableSort<Report>]> {
+        TableSort.binding(raw: $sortRaw, default: Self.defaultSort, columns: Self.sortColumns)
+    }
+
+    private var sortStored: String { sort.wrappedValue.first?.stored ?? "" }
+
+    /// What the sorted rows were, or are to be, built from: either changing re-sorts.
+    private struct SortInput: Equatable {
+        let rows: [Report]
+        let stored: String
+    }
+
+    private func resort(_ input: SortInput) async {
+        guard let built = await SortedRows.built(
+            source: input.rows, by: sort.wrappedValue.first, value: Self.sortValue)
+        else { return }
+        sortedReports = built
+    }
+
+    /// The first click sorts in `order`: a size or a date opens largest and newest first.
+    private func token(_ column: Column, order: SortOrder = .forward) -> TableSort<Report> {
+        TableSort(column: column.rawValue, order: order)
+    }
+
     private var snapshotCount: Int {
         snapshotFamilies.reduce(0) { $0 + $1.snapshotCount }
     }
@@ -124,9 +152,19 @@ struct ReportsView: View {
         return (min(240, max(filenameFloor, left - type)), type)
     }
 
+    /// The Sheets and Devices columns: 44 and 52 pt, or their title in bold with the sort chevron.
+    nonisolated static func sheetsFit(title: String) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(title, min: 44, ideal: 44, max: 72, sortable: true)
+    }
+
+    nonisolated static func devicesFit(title: String) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(title, min: 52, ideal: 52, max: 84, sortable: true)
+    }
+
     /// At 220 English Type was 169 pt and cut "Workbook · Mobile Inventory (iPad)" (170 pt in
-    /// footnote); 215 leaves it 174, where Japanese showed it whole.
-    nonisolated static let filenameFloor: CGFloat = 215
+    /// footnote); Type keeps 174 at 178, with the Sheets and Devices headers each holding their
+    /// bold title and the sort chevron. The filename's middle gives way by design.
+    nonisolated static let filenameFloor: CGFloat = 178
 
     /// The profile menu's label: "All Profiles", the one chosen, or how many.
     static func profileFilterLabel(_ selection: Set<String>) -> String {
@@ -148,17 +186,20 @@ struct ReportsView: View {
                 } else if filteredReports.isEmpty {
                     noFilterMatches
                 } else {
-                    // A translated header keeps its width ("Tabellenblätter", "Appareils").
-                    let sheets = PageTableMetrics.headerFit(
-                        L("Sheets"), min: 44, ideal: 44, max: 72)
-                    let devices = PageTableMetrics.headerFit(
-                        L("Devices"), min: 52, ideal: 52, max: 84)
-                    let size = PageTableMetrics.headerFit(L("Size"), min: 56, ideal: 56, max: 90)
+                    // A translated header keeps its width ("Tabellenblätter", "Appareils"), with
+                    // room for the sort chevron beside it.
+                    let sheets = Self.sheetsFit(title: L("Sheets"))
+                    let devices = Self.devicesFit(title: L("Devices"))
+                    let size = PageTableMetrics.headerFit(
+                        L("Size"), min: 56, ideal: 56, max: 90, sortable: true)
                     let generated = PageTableMetrics.headerFit(
-                        L("Generated"), min: 96, ideal: 96, max: 140)
+                        L("Generated"), min: 96, ideal: 96, max: 140, sortable: true)
                     let lead = Self.leadWidths(sheets: sheets.ideal, devices: devices.ideal)
-                    Table(filteredReports, selection: $selectedReports) {
-                        TableColumn("Filename") { r in
+                    Table(
+                        sortedReports.shown(for: filteredReports, sort: sortStored),
+                        selection: $selectedReports, sortOrder: sort
+                    ) {
+                        TableColumn("Filename", sortUsing: token(.filename)) { r in
                             HStack(spacing: 8) {
                                 Image(systemName: icon(for: r.name))
                                     .foregroundStyle(Theme.Colors.gold)
@@ -173,18 +214,26 @@ struct ReportsView: View {
                             .accessibilityLabel(r.accessibilityLabel)
                         }
                         .width(min: Self.filenameFloor, ideal: lead.filename)
-                        TableColumn("Type") { r in
+                        TableColumn("Type", sortUsing: token(.type)) { r in
                             Text(r.source).font(.footnote).lineLimit(1).help(r.source)
                         }
                         // "HTML report - Managed Report" was cut at 110 pt.
                         .width(min: 110, ideal: lead.type)
-                        TableColumn("Sheets") { r in Mono(text: r.sheetsLabel) }
+                        TableColumn("Sheets", sortUsing: token(.sheets, order: .reverse)) { r in
+                            Mono(text: r.sheetsLabel)
+                        }
                             .width(min: sheets.min, ideal: sheets.ideal, max: sheets.max)
-                        TableColumn("Devices") { r in Mono(text: r.devices.map { "\($0)" } ?? "—") }
+                        TableColumn("Devices", sortUsing: token(.devices, order: .reverse)) { r in
+                            Mono(text: r.devices.map { "\($0)" } ?? "—")
+                        }
                             .width(min: devices.min, ideal: devices.ideal, max: devices.max)
-                        TableColumn("Size") { r in Mono(text: r.size) }
+                        TableColumn("Size", sortUsing: token(.size, order: .reverse)) { r in
+                            Mono(text: r.size)
+                        }
                             .width(min: size.min, ideal: size.ideal, max: size.max)
-                        TableColumn("Generated") { r in Mono(text: r.date) }
+                        TableColumn("Generated", sortUsing: token(.generated, order: .reverse)) { r in
+                            Mono(text: r.date)
+                        }
                             .width(min: generated.min, ideal: generated.ideal, max: generated.max)
                     }
                     .pageTableHeight(
@@ -219,6 +268,9 @@ struct ReportsView: View {
                 }
             }
             summary
+        }
+        .task(id: SortInput(rows: filteredReports, stored: sortStored)) {
+            await resort(SortInput(rows: filteredReports, stored: sortStored))
         }
         .searchable(text: $searchText, placement: .toolbar, prompt: "Search reports...")
         .searchFocused($isSearchFocused)
@@ -704,7 +756,36 @@ extension Notification.Name {
     static let requestOverviewTab = Notification.Name("JamfReports.requestOverviewTab")
 }
 
+/// The sortable columns of the Generated table and the value each sorts by. Column ids are fixed
+/// English ids: they are also stored (`TableSort.stored`), so a title never stands in.
+extension ReportsView {
+    enum Column: String, CaseIterable { case filename, type, sheets, devices, size, generated }
+
+    static let sortColumns = Column.allCases.map(\.rawValue)
+
+    /// The library lists newest first, and the table opens in that order.
+    static let defaultSort = TableSort<Report>(column: Column.generated.rawValue, order: .reverse)
+
+    /// Size and Generated sort by the byte count and time, not their text. A file that is not a
+    /// workbook has no sheet count, and a report with no summary has no device count: both are
+    /// dashes in the table, so absent here.
+    nonisolated static func sortValue(_ report: Report, _ column: String) -> SortValue? {
+        switch Column(rawValue: column) {
+        case .filename: SortValue.nonEmpty(report.name)
+        case .type: SortValue.nonEmpty(report.source)
+        case .sheets: report.hasSheets ? .number(Double(report.sheets)) : nil
+        case .devices: report.devices.map { .number(Double($0)) }
+        case .size: report.bytes.map { .number(Double($0)) }
+        case .generated: report.modified.map { .date($0) }
+        case nil: nil
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Reports") { pagePreview(ReportsView()) }
 #Preview("Reports: HTML only, two reports") { pagePreview(ReportsView(filter: "html")) }
+#Preview("Reports, sorted by sheets") {
+    sortedPagePreview(ReportsView(), sorts: ["tableSort.reports": "sheets:desc"])
+}
 #endif

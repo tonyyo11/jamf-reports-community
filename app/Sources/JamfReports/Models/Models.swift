@@ -252,6 +252,10 @@ struct Schedule: Identifiable, Sendable {
     var artifacts: [String]
     var enabled: Bool
     var launchAgentLabel: String? = nil
+    /// The times `next` and `last` show as text, which the Next Run and Last Run columns sort by.
+    /// Nil where the text is a dash: a schedule not enabled, or never run.
+    var nextDate: Date? = nil
+    var lastDate: Date? = nil
     var multiTarget: MultiTarget? = nil
     /// Which `CollectionTier`s this schedule's collect step fetches (PR-23
     /// T-17). `nil` means "not specified" — legacy plists written before
@@ -338,6 +342,10 @@ struct Report: Identifiable, Sendable, Equatable {
     /// filename carries no date, totalDevices is non-numeric, or a later collect rewrote the
     /// summary after the workbook (`ReportLibrary.deviceCount`).
     let devices: Int?
+    /// The file's size and modified time, which the Size and Generated columns sort by (their
+    /// text is for reading). Nil when the listing did not read them.
+    var bytes: Int64? = nil
+    var modified: Date? = nil
 
     /// Only a workbook has sheets; html, pdf and csv reports carry a 0 that is not a count.
     var hasSheets: Bool { URL(fileURLWithPath: name).pathExtension.lowercased() == "xlsx" }

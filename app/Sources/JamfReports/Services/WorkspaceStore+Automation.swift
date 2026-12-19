@@ -495,6 +495,7 @@ extension WorkspaceStore {
             var updated = schedule
             if let run = runs[label] {
                 updated.last = FileDisplay.date(run.date)
+                updated.lastDate = run.date
                 updated.lastStatus = run.status
             }
             let key = schedule.isMulti ? workspace : ""

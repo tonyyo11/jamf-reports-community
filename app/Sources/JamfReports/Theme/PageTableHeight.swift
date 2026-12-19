@@ -139,8 +139,9 @@ extension PageTableMetrics {
     static func headerFit(
         _ title: String, min: CGFloat, ideal: CGFloat, max: CGFloat? = nil, sortable: Bool = false
     ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
-        let needed = textWidth(title, font: .systemFont(ofSize: 11)) + 12
-            + (sortable ? sortIndicatorWidth : 0)
+        // The sorted column's title is drawn bold, 3 to 8 pt wider in the longer languages.
+        let font: NSFont = sortable ? .boldSystemFont(ofSize: 11) : .systemFont(ofSize: 11)
+        let needed = textWidth(title, font: font) + 12 + (sortable ? sortIndicatorWidth : 0)
         return (Swift.max(min, needed), Swift.max(ideal, needed), max.map { Swift.max($0, needed) })
     }
 

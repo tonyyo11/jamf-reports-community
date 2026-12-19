@@ -126,10 +126,13 @@ final class ArtifactsViewPolishTests: XCTestCase {
         let languages = ["en"] + (catalog.first { $0.key == "Devices" }?.units.keys.sorted() ?? [])
         XCTAssertGreaterThan(languages.count, 6, "the catalog read found no translations")
         for language in languages {
-            let sheets = PageTableMetrics.headerFit(
-                value("Sheets", language), min: 44, ideal: 44, max: 72).ideal
-            let devices = PageTableMetrics.headerFit(
-                value("Devices", language), min: 52, ideal: 52, max: 84).ideal
+            let sheets = ReportsView.sheetsFit(title: value("Sheets", language)).ideal
+            let devices = ReportsView.devicesFit(title: value("Devices", language)).ideal
+            for (title, width) in [("Sheets", sheets), ("Devices", devices)] {
+                XCTAssertGreaterThanOrEqual(width, PageTableMetrics.headerFit(
+                    value(title, language), min: 0, ideal: 0, sortable: true).ideal,
+                    "\(language) \(title) keeps its bold title and the chevron")
+            }
             let lead = ReportsView.leadWidths(sheets: sheets, devices: devices)
             XCTAssertGreaterThanOrEqual(lead.type, 110, language)
             XCTAssertGreaterThanOrEqual(lead.filename, ReportsView.filenameFloor, language)

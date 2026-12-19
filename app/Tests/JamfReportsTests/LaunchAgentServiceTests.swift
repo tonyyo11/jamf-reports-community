@@ -58,6 +58,26 @@ final class LaunchAgentServiceTests: XCTestCase {
         XCTAssertEqual(schedule?.next, "—")
     }
 
+    /// The Next Run column sorts by a time, not its text: a schedule carries the time its text
+    /// shows, and a dash where the schedule is not enabled has none.
+    func testParseCarriesTheNextRunTimeItsTextShows() throws {
+        func parsed(disabled: Bool) throws -> Schedule {
+            try XCTUnwrap(LaunchAgentService.parse(try writePlist([
+                "Label": "\(prefix).multi.sorted-next",
+                "ProgramArguments": ["/usr/local/bin/jamf-cli", "multi", "--", "pro", "collect"],
+                "StartCalendarInterval": ["Hour": 6, "Minute": 0],
+                "Disabled": disabled,
+            ])))
+        }
+        let enabled = try parsed(disabled: false)
+        let next = try XCTUnwrap(enabled.nextDate)
+        XCTAssertEqual(enabled.next, FileDisplay.date(next))
+        XCTAssertGreaterThan(next, Date())
+        let disabled = try parsed(disabled: true)
+        XCTAssertNil(disabled.nextDate)
+        XCTAssertEqual(disabled.next, "—")
+    }
+
     /// `--profiles` with no usable name is still a list scope: reading it as "all" would run
     /// the schedule against every profile.
     func testParseMultiWithOnlyInvalidProfileNamesIsListScopedNotAll() throws {
@@ -334,6 +354,10 @@ final class LaunchAgentServiceTests: XCTestCase {
 
         XCTAssertEqual(schedule.lastStatus, .fail)
         XCTAssertEqual(schedule.profile, "")
+        // The Last Run column sorts by this time, which is the one its text shows.
+        let finished = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-05-02T12:00:00Z"))
+        XCTAssertEqual(schedule.lastDate, finished)
+        XCTAssertEqual(schedule.last, FileDisplay.date(finished))
     }
 
     // MARK: - Partial-status detection (PR-8 follow-up)

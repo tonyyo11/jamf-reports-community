@@ -30,6 +30,8 @@ struct SchedulesView: View {
     // to the managed-policy editor, whose schedules the ticker derives from the
     // policy on its next wake.
     @AppStorage(AutomationPolicy.storageKey) private var automationPolicyRaw: String = ""
+    /// The table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is unsorted.
+    @AppStorage("tableSort.schedules") private var sortRaw = ""
 
     @State private var query = ""
     @FocusState private var isSearchFocused: Bool
@@ -47,6 +49,24 @@ struct SchedulesView: View {
                 || schedule.cadence.lowercased().contains(trimmed)
                 || schedule.mode.rawValue.lowercased().contains(trimmed)
         }
+    }
+
+    private var sort: Binding<[TableSort<Schedule>]> {
+        TableSort.binding(raw: $sortRaw, default: nil, columns: Self.sortColumns)
+    }
+
+    /// The table reads this copy. `filteredSchedules` keeps the stored order, which
+    /// `nextUpSchedule` and the header counts read.
+    private var sortedSchedules: [Schedule] {
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                filteredSchedules, by: sort.wrappedValue.first, value: Self.sortValue)
+        }
+    }
+
+    /// The first click sorts in `order`: a run time opens soonest or latest first, as set here.
+    private func token(_ column: Column, order: SortOrder = .forward) -> TableSort<Schedule> {
+        TableSort(column: column.rawValue, order: order)
     }
 
     /// The header line over the rows shown: while a search or profile filter hides some, the
@@ -267,18 +287,15 @@ struct SchedulesView: View {
     /// next run parses, as on a live Mac, whose schedules list "—".
     private var nextUpSchedule: Schedule? {
         let enabled = filteredSchedules.filter(\.enabled)
-        let dated = enabled.compactMap { schedule in
-            Self.parseScheduleDate(schedule.next, reference: clockNow).map { (schedule, $0) }
-        }
+        let dated = enabled.compactMap { schedule in schedule.nextDate.map { (schedule, $0) } }
         return dated.min { $0.1 < $1.1 }?.0 ?? enabled.first ?? filteredSchedules.first
     }
 
     private var nextUpCallout: some View {
         let now = clockNow
         let next = nextUpSchedule
-        let nextDate = next.flatMap { Self.parseScheduleDate($0.next, reference: now) }
-        let lastDate = next.flatMap { Self.parseScheduleDate($0.last, reference: now) }
-        let progress = Self.intervalProgress(now: now, next: nextDate, last: lastDate)
+        let nextDate = next?.nextDate
+        let progress = Self.intervalProgress(now: now, next: nextDate, last: next?.lastDate)
         return GlassPane(borderColor: Theme.Colors.gold.opacity(0.4)) {
             HStack(alignment: .center, spacing: 14) {
                 ZStack {
@@ -346,32 +363,6 @@ struct SchedulesView: View {
         .sheet(isPresented: $showRunLog) {
             runLogSheet
         }
-    }
-
-    /// Parses schedule strings such as "Apr 27, 07:00" into the next future `Date`.
-    /// Falls back to nil if the format is unrecognized (e.g. "—").
-    private static func parseScheduleDate(_ raw: String, reference: Date) -> Date? {
-        let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty, trimmed != "—" else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        let calendar = Calendar.current
-        let year = calendar.component(.year, from: reference)
-        for fmt in ["MMM d, HH:mm", "MMM d yyyy, HH:mm", "MMM d, h:mm a"] {
-            formatter.dateFormat = fmt
-            if let parsed = formatter.date(from: trimmed) {
-                var comps = calendar.dateComponents([.month, .day, .hour, .minute], from: parsed)
-                comps.year = year
-                if let candidate = calendar.date(from: comps) {
-                    if candidate < reference.addingTimeInterval(-86_400 * 7) {
-                        comps.year = year + 1
-                        return calendar.date(from: comps)
-                    }
-                    return candidate
-                }
-            }
-        }
-        return nil
     }
 
     private static func countdownString(now: Date, next: Date?) -> String {
@@ -449,8 +440,11 @@ struct SchedulesView: View {
 
     private var schedulesTable: some View {
         let lastRun = Self.lastRunWidth()
+        // Headers keep room for the sort chevron beside their title.
+        let nextRun = PageTableMetrics.headerFit(L("Next Run"), min: 96, ideal: 96, sortable: true)
+        let outputs = PageTableMetrics.headerFit(L("Outputs"), min: 74, ideal: 74, sortable: true)
         return Card(padding: 0) {
-            Table(filteredSchedules) {
+            Table(sortedSchedules, sortOrder: sort) {
                 TableColumn("") { s in
                     Button { Task { await toggleSchedule(s) } } label: {
                         PNPToggle(isOn: .constant(s.enabled)).allowsHitTesting(false)
@@ -461,7 +455,7 @@ struct SchedulesView: View {
                 }
                 .width(44)
 
-                TableColumn("Schedule") { s in
+                TableColumn("Schedule", sortUsing: token(.schedule)) { s in
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.name).font(.callout.weight(.semibold))
                         Text(s.plainLanguageSummary)
@@ -486,7 +480,7 @@ struct SchedulesView: View {
                 // Ten columns ran past the card and put the row's menu out of reach. The cadence
                 // is in the schedule's summary line; mode sits under the profile and the last
                 // status under its time, so the table fits the default window.
-                TableColumn("Profile") { s in
+                TableColumn("Profile", sortUsing: token(.profile)) { s in
                     VStack(alignment: .leading, spacing: 4) {
                         Pill(text: s.profileDisplayLabel, tone: s.isMulti ? .teal : .gold)
                             .truncatingWithHelp()
@@ -494,18 +488,18 @@ struct SchedulesView: View {
                     }
                 }
                 .width(min: 124, ideal: 124)
-                TableColumn("Next Run") { s in
+                TableColumn("Next Run", sortUsing: token(.nextRun)) { s in
                     Mono(text: s.next, color: s.enabled ? Theme.Colors.goldBright : Theme.Text.tertiary(contrast))
                 }
-                .width(min: 96, ideal: 96)
-                TableColumn("Last Run") { s in
+                .width(min: nextRun.min, ideal: nextRun.ideal)
+                TableColumn("Last Run", sortUsing: token(.lastRun, order: .reverse)) { s in
                     VStack(alignment: .leading, spacing: 4) {
                         Mono(text: s.last)
                         statusPill(for: s.lastStatus)
                     }
                 }
                 .width(min: lastRun, ideal: lastRun)
-                TableColumn("Outputs") { s in
+                TableColumn("Outputs", sortUsing: token(.outputs, order: .reverse)) { s in
                     // Three output pills are wider than the column; they wrap under each other.
                     WrappingRow(spacing: 4, lineSpacing: 4) {
                         if s.artifacts.isEmpty {
@@ -515,7 +509,7 @@ struct SchedulesView: View {
                         }
                     }
                 }
-                .width(min: 74, ideal: 74)
+                .width(min: outputs.min, ideal: outputs.ideal)
                 TableColumn("") { s in
                     Menu {
                         Button {
@@ -549,7 +543,7 @@ struct SchedulesView: View {
             }
             .pageTableHeight(
                 rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
-                columns: [44, 180, 124, 96, lastRun, 74, 28])
+                columns: [44, 180, 124, nextRun.ideal, lastRun, outputs.ideal, 28])
             .scrollContentBackground(.hidden)
         }
     }
@@ -707,7 +701,7 @@ struct SchedulesView: View {
         let pills = [Schedule.LastStatus.ok, .warn, .fail, .partial, .inProgress].map(statusPill)
         return PageTableMetrics.pillColumn(
             pills.map(\.text), floor: 104, title: title, glyph: true,
-            icons: pills.compactMap(\.icon))
+            icons: pills.compactMap(\.icon), sortable: true)
     }
 
     private func labelText(for schedule: Schedule) -> String {
@@ -1132,6 +1126,30 @@ private struct NewScheduleSheet: View {
     }
 }
 
+/// The sortable columns of the schedules table and the value each sorts by. Column ids are fixed
+/// English ids: they are also stored (`TableSort.stored`), so a title never stands in.
+extension SchedulesView {
+    enum Column: String, CaseIterable { case schedule, profile, nextRun, lastRun, outputs }
+
+    static let sortColumns = Column.allCases.map(\.rawValue)
+
+    /// Next Run and Last Run sort by their time, never their text. A schedule that is not
+    /// enabled or has never run has none (a dash in the cell), so it goes last.
+    nonisolated static func sortValue(_ schedule: Schedule, _ column: String) -> SortValue? {
+        switch Column(rawValue: column) {
+        case .schedule: SortValue.nonEmpty(schedule.name)
+        case .profile: SortValue.nonEmpty(schedule.profileDisplayLabel)
+        case .nextRun: schedule.nextDate.map { .date($0) }
+        case .lastRun: schedule.lastDate.map { .date($0) }
+        case .outputs: schedule.artifacts.isEmpty ? nil : .number(Double(schedule.artifacts.count))
+        case nil: nil
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Automation schedules") { pagePreview(SchedulesView()) }
+#Preview("Automation schedules, sorted by next run") {
+    sortedPagePreview(SchedulesView(), sorts: ["tableSort.schedules": "nextRun:asc"])
+}
 #endif

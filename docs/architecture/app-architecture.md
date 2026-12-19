@@ -423,7 +423,14 @@ reads its `sortOrder` through `TableSort.binding`, over one `@AppStorage("tableS
 string (`<column>:asc|desc`) kept per Mac; an unreadable string or a column the table no longer
 draws falls back to the table's default order. A table gives each column a value function
 (`AuditView+Sort.swift` is the pattern: `nonisolated static`, so a test reaches it without a
-view) and reads absent as nil, never 0. Exports read the data, not the sorted array.
+view) and reads absent as nil, never 0. Exports read the data, not the sorted array. A table whose
+rows can run to thousands (Generated reports lists archived files too, the School ADE list runs to
+thousands of devices) sorts in `.task(id:)` through `SortedRows.built`, which calls
+`TableSort.sortedOffMain`, and holds the result in `SortedRows`, which the table shows only while the
+rows and sort still match, so a frame is never stale. A sorted header is measured bold with room for
+the chevron (`PageTableMetrics.headerFit(sortable: true)`). A column holding a rendered text of a time or
+size (`Report.size`, `Schedule.next`) sorts by the typed value beside it (`bytes`, `modified`,
+`nextDate`, `lastDate`).
 
 A Jamf Pro Mac's device page has What to do (`DevicePageView+Guidance`: each risk factor with
 its remediation, the no-binary steps, management fields and steps), its failed patch titles and

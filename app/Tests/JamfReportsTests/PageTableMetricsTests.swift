@@ -3,6 +3,15 @@ import XCTest
 
 final class PageTableMetricsTests: XCTestCase {
 
+    /// A sorted header is drawn bold, so its room is more than the regular title plus the chevron.
+    func testASortableHeaderIsMeasuredBold() {
+        for title in ["Members", "Generated", "Veröffentlicht"] {
+            let regular = PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal
+            let sortable = PageTableMetrics.headerFit(title, min: 0, ideal: 0, sortable: true).ideal
+            XCTAssertGreaterThan(sortable, regular + PageTableMetrics.sortIndicatorWidth, title)
+        }
+    }
+
     func testAShortListStopsAtItsRows() {
         // 32 header + 14 insets + 5 * 28 = 186, well inside a 760 pt viewport.
         XCTAssertEqual(PageTableMetrics.height(rows: 5, viewport: 760), 186)
@@ -218,7 +227,7 @@ final class PageTableMetricsTests: XCTestCase {
                     idTitle: Self.translated("ID", language),
                     membersTitle: Self.translated("Members", language))
                 let membersTitle = Self.translated("Members", language)
-                XCTAssertEqual(
+                XCTAssertGreaterThanOrEqual(
                     PageTableMetrics.headerFit(membersTitle, min: 0, ideal: 0, sortable: true)
                         .ideal,
                     PageTableMetrics.headerFit(membersTitle, min: 0, ideal: 0).ideal
@@ -357,7 +366,7 @@ final class PageTableMetricsTests: XCTestCase {
             let title = Self.translated("Last Run", language)
             XCTAssertGreaterThanOrEqual(
                 SchedulesView.lastRunWidth(title: title),
-                PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal, language)
+                PageTableMetrics.headerFit(title, min: 0, ideal: 0, sortable: true).ideal, language)
             XCTAssertGreaterThanOrEqual(SchedulesView.lastRunWidth(title: title), 104, language)
         }
     }
