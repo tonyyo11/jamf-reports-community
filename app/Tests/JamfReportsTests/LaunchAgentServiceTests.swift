@@ -69,10 +69,14 @@ final class LaunchAgentServiceTests: XCTestCase {
                 "Disabled": disabled,
             ])))
         }
+        // The clock is read before the parse: read after it, a parse in the last milliseconds
+        // before 06:00 would return a time the later read has passed.
+        let before = Date()
         let enabled = try parsed(disabled: false)
         let next = try XCTUnwrap(enabled.nextDate)
         XCTAssertEqual(enabled.next, FileDisplay.date(next))
-        XCTAssertGreaterThan(next, Date())
+        XCTAssertGreaterThan(next, before)
+        XCTAssertLessThanOrEqual(next, before.addingTimeInterval(2 * 86_400), "a daily time")
         let disabled = try parsed(disabled: true)
         XCTAssertNil(disabled.nextDate)
         XCTAssertEqual(disabled.next, "—")

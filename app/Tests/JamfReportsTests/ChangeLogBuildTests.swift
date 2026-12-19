@@ -404,10 +404,13 @@ final class ChangeLogBuildTests: XCTestCase {
         try seedDeparted(days[2], in: space)
         XCTAssertTrue(try departedStays(space))
 
-        try await route(space)
+        // One instant for the pass and for the day it is compared with: a clock read after the
+        // pass would name the next day when a run straddled midnight.
+        let now = Date()
+        try await route(space, now: now)
 
         XCTAssertFalse(try departedStays(space))
-        XCTAssertEqual(store(space).mark?.scanDay, ChangeLogLine.dayString(Date()))
+        XCTAssertEqual(store(space).mark?.scanDay, ChangeLogLine.dayString(now))
     }
 
     func testSecondPassSameLocalDayReadsNoMonthItDoesNotRewrite() async throws {
@@ -415,19 +418,20 @@ final class ChangeLogBuildTests: XCTestCase {
         try macDay("2026-11-29", try macRows(1...2), in: space)
         try macDay("2026-11-30", try macRows(1...2, os: "27.4"), in: space)
         try macDay("2026-12-01", try macRows(1...2, os: "27.5"), in: space)
-        try await route(space)
-        XCTAssertEqual(store(space).mark?.scanDay, ChangeLogLine.dayString(Date()))
+        let now = Date()
+        try await route(space, now: now)
+        XCTAssertEqual(store(space).mark?.scanDay, ChangeLogLine.dayString(now))
         // A Mac that left, in a month the later passes do not rewrite: only the whole-log
         // removal scan reaches it.
         try seedDeparted("2026-11-30", in: space)
 
-        try await route(space)
+        try await route(space, now: now)
         XCTAssertTrue(try departedStays(space), "the scan ran once today already")
 
-        try await route(space, now: Date().addingTimeInterval(86_400))
+        let tomorrow = now.addingTimeInterval(86_400)
+        try await route(space, now: tomorrow)
         XCTAssertFalse(try departedStays(space), "the next local day scans every month again")
-        XCTAssertEqual(store(space).mark?.scanDay,
-                       ChangeLogLine.dayString(Date().addingTimeInterval(86_400)))
+        XCTAssertEqual(store(space).mark?.scanDay, ChangeLogLine.dayString(tomorrow))
     }
 
     func testBuildUnderNoValidKeepThenAValidPassLeavesNoLineForTheDepartedDevice() async throws {

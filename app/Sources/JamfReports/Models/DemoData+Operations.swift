@@ -7,9 +7,10 @@ import Foundation
 extension DemoData {
 
     /// A local date in April 2026, built like `referenceDate`.
-    private static func demoDate(day: Int, hour: Int, minute: Int) -> Date {
+    private static func demoDate(day: Int, hour: Int, minute: Int, second: Int = 0) -> Date {
         Calendar(identifier: .gregorian).date(
-            from: DateComponents(year: 2026, month: 4, day: day, hour: hour, minute: minute)
+            from: DateComponents(
+                year: 2026, month: 4, day: day, hour: hour, minute: minute, second: second)
         ) ?? referenceDate
     }
 
@@ -478,14 +479,16 @@ extension DemoData {
             modified: stampDate(stamp))
     }
 
-    /// The time a stamp such as `2026-04-24_073305` names, in April 2026 like every demo date;
-    /// nil for any other shape, so a date is never made up.
+    /// The time a stamp such as `2026-04-24_073305` names, seconds included so two files of one
+    /// minute sort in the order they were written, in April 2026 like every demo date; nil for
+    /// any other shape, so a date is never made up.
     private static func stampDate(_ stamp: String) -> Date? {
         let parts = stamp.split(separator: "_")
         guard parts.count == 2, parts[0].hasPrefix("2026-04-"), parts[1].count == 6,
               let day = Int(parts[0].suffix(2)), let hour = Int(parts[1].prefix(2)),
-              let minute = Int(parts[1].dropFirst(2).prefix(2)) else { return nil }
-        return demoDate(day: day, hour: hour, minute: minute)
+              let minute = Int(parts[1].dropFirst(2).prefix(2)),
+              let second = Int(parts[1].suffix(2)) else { return nil }
+        return demoDate(day: day, hour: hour, minute: minute, second: second)
     }
 
     /// The demo's Generated Reports list. The sidebar's badge counts it.
