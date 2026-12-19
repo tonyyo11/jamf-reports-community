@@ -58,8 +58,8 @@ struct PeriodReportModel: Sendable {
         + "the change is not shown."
 
     static let scopeUnknownNote = "The devices counted at one end of this period could not be "
-        + "established (that day recorded no count), so a figure that counts devices is not "
-        + "compared across it; the change is not shown."
+        + "established (that day could not tell which devices were unmanaged), so a figure that "
+        + "counts devices is not compared across it; the change is not shown."
 
     /// The About-sheet note for a metric whose ends were recorded under different definitions.
     static func definitionNote(for metricID: String) -> String? {

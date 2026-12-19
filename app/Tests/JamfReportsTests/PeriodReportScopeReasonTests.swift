@@ -15,7 +15,8 @@ final class PeriodReportScopeReasonTests: XCTestCase {
 
     private static let kept = RecordedFleetScope(
         macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security", macsLeftOut: 5)
-    private static let uncounted = RecordedFleetScope(key: nil)
+    /// What the writer records for Macs it could not scope: no key, shares over the aggregate.
+    private static let uncounted = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
 
     private func summary(_ date: String, scope: RecordedFleetScope?) -> DailySummary {
         DailySummary(
@@ -63,18 +64,35 @@ final class PeriodReportScopeReasonTests: XCTestCase {
     // MARK: An end that could not be counted says so
 
     func testAnEndThatCouldNotBeCountedDoesNotClaimDevicesWereCounted() throws {
-        for (start, end) in [(nil, Self.uncounted), (Self.uncounted, nil),
-                             (Self.kept, Self.uncounted), (Self.uncounted, Self.kept)] {
+        for (start, end) in [(nil, Self.uncounted), (Self.uncounted, nil)] {
             let built = model(start: start, end: end)
             let r = try row(built, "osCurrentPct")
             XCTAssertTrue(r.scopeChanged)
+            XCTAssertTrue(r.scopeUncounted)
             XCTAssertNil(r.change, "the suppressed change stays suppressed")
+            // The shares are over the aggregate at both ends, so only the Mac figures changed.
+            XCTAssertFalse(try row(built, "fileVaultPct").scopeChanged)
             let notes = try about(built)
             XCTAssertFalse(notes.contains(PeriodReportModel.scopeDefinitionNote),
                            "an end with no count is not one that counted devices")
-            XCTAssertTrue(notes.contains { $0.contains("could not be established") },
+            XCTAssertTrue(notes.contains(PeriodReportModel.scopeUnknownNote),
                           "\(String(describing: start)) -> \(String(describing: end))")
         }
+    }
+
+    /// Kept at one end, no count at the other: the Macs row cannot say what was counted, and
+    /// the shares really did go from kept Macs to the whole aggregate, so each row gets its own.
+    func testEachRowGetsTheNoteForItsOwnTwoEnds() throws {
+        let built = model(start: Self.kept, end: Self.uncounted)
+        let macs = try row(built, "osCurrentPct")
+        XCTAssertTrue(macs.scopeChanged && macs.scopeUncounted)
+        let share = try row(built, "fileVaultPct")
+        XCTAssertTrue(share.scopeChanged)
+        XCTAssertFalse(share.scopeUncounted)
+        XCTAssertNil(share.change)
+        let notes = try about(built)
+        XCTAssertTrue(notes.contains(PeriodReportModel.scopeDefinitionNote))
+        XCTAssertTrue(notes.contains(PeriodReportModel.scopeUnknownNote))
     }
 
     func testTheNoteForWholeFleetFiguresIsNotAddedWhenOnlyTheyAreCompared() throws {
