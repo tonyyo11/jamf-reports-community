@@ -20,7 +20,8 @@ enum TrendPlatforms {
         DevicePlatform.mobile.subtracting([.unknown]).map(\.rawValue) + [otherKey])
 
     /// Keys over every summary, so a newest day with no mobile block keeps the headings. Macs
-    /// are the newest summary's `totalDevices`, listed above 0; each mobile key's count comes
+    /// are the newest summary's `totalDevices`, listed when the fleet has any (a Mac the scope
+    /// left out counts as one: `EnvironmentComposition.hasMacs`); each mobile key's count comes
     /// from the newest summary that has a `platforms` block (0 when it no longer lists the
     /// key), so the counts compare like with like. Most devices first, then macOS, the
     /// `DevicePlatform` order, "Other", then by name.
@@ -30,8 +31,11 @@ enum TrendPlatforms {
         let keys = Set(summaries.compactMap { $0.mobile?.platforms?.keys }.joined())
             .intersection(mobileKeys)
         var found = keys.map { TrendPlatform(key: $0, devices: reference?[$0]?.devices ?? 0) }
-        let macs = summaries.max { $0.date < $1.date }?.totalDevices ?? 0
-        if macs > 0 { found.append(TrendPlatform(key: macKey, devices: macs)) }
+        // Presence is the whole fleet; a heading whose kept count is 0 still stands (the lens
+        // leaves it out: `lensChoices` offers platforms with devices to look at).
+        if let newest = summaries.max(by: { $0.date < $1.date }), EnvironmentComposition.hasMacs(newest) {
+            found.append(TrendPlatform(key: macKey, devices: newest.totalDevices))
+        }
         let order = DevicePlatform.allCases.map(\.rawValue)
         func rank(_ key: String) -> Int { order.firstIndex(of: key) ?? order.count }
         return found.sorted {

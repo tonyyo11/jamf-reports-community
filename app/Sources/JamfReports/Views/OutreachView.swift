@@ -33,8 +33,8 @@ struct OutreachView: View {
             }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("outreach"))
-            } else if snapshot.totalDevices == 0 && snapshot.binaryMissingCount == 0 {
-                emptyState
+            } else if let kind = Self.emptyKind(snapshot) {
+                emptyState(kind)
             } else {
                 tierKPIGrid
                 tierSelector
@@ -148,18 +148,47 @@ struct OutreachView: View {
 
     // MARK: - Sections
 
-    private var emptyState: some View {
+    /// Why the screen has no table: no inventory read, or every Mac in it is left out by the
+    /// unmanaged scope (a Mac left out is still a Mac, so collecting again would change nothing).
+    enum EmptyKind: Equatable { case noInventory, everyMacLeftOut }
+
+    static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
+        guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0 else { return nil }
+        return EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut)
+            ? .everyMacLeftOut : .noInventory
+    }
+
+    @ViewBuilder
+    private func emptyState(_ kind: EmptyKind) -> some View {
         Card(padding: 24) {
-            EmptyStateView(
-                systemImage: "envelope",
-                title: L("No computer inventory yet"),
-                message: L("Collect data for this screen — use the Collect now banner when shown, or run a scheduled collect — and it will populate."),
-                primaryAction: workspace.demoMode ? nil : EmptyStateAction(
-                    label: isCollecting ? L("Collecting…") : L("Collect now"),
-                    icon: "arrow.down.circle"
-                ) { collectInventory() }
-            )
+            switch kind {
+            case .noInventory:
+                EmptyStateView(
+                    systemImage: "envelope",
+                    title: L("No computer inventory yet"),
+                    message: L("Collect data for this screen — use the Collect now banner when shown, or run a scheduled collect — and it will populate."),
+                    primaryAction: workspace.demoMode ? nil : EmptyStateAction(
+                        label: isCollecting ? L("Collecting…") : L("Collect now"),
+                        icon: "arrow.down.circle"
+                    ) { collectInventory() }
+                )
+            case .everyMacLeftOut:
+                EmptyStateView(
+                    systemImage: "envelope",
+                    title: L("Every Mac is left out"),
+                    message: L("Every Mac in the inventory is unmanaged, and unmanaged devices are left out of this screen. The Devices list can show them."),
+                    primaryAction: workspace.opensDeviceList ? EmptyStateAction(
+                        label: L("Open Devices"), icon: "desktopcomputer"
+                    ) { Self.everyMacQuery(snapshot.macsLeftOut).open() } : nil
+                )
+            }
         }
+    }
+
+    /// Every Mac, unmanaged ones included: the figure is the count the screen left out.
+    static func everyMacQuery(_ count: Int) -> DeviceQuery {
+        DeviceQuery(platforms: [.macOS],
+                    shown: ShownFigure(count: count, figure: .other, wholeFleet: true))
     }
 
     private var tierKPIGrid: some View {

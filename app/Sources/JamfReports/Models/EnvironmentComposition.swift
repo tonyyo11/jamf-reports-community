@@ -44,10 +44,16 @@ enum EnvironmentComposition: Equatable, Sendable {
         }
     }
 
-    /// Whether the day's fleet holds Macs. Presence is the whole fleet: a Mac the unmanaged
-    /// scope left out is still a Mac, so a day whose kept count is zero still has them.
-    private static func hasMacs(_ summary: DailySummary) -> Bool {
-        summary.totalDevices > 0 || (summary.fleetScope?.macsLeftOut ?? 0) > 0
+    /// Whether a fleet holds Macs. Presence is the whole fleet: a Mac the unmanaged scope left
+    /// out is still a Mac, so a day whose kept count is zero still has them. The one rule for
+    /// every screen, chart and report that asks (a count of kept Macs is a measurement, not
+    /// presence); `leftOut` is nil on a whole-fleet day.
+    static func hasMacs(kept: Int, leftOut: Int?) -> Bool {
+        kept > 0 || (leftOut ?? 0) > 0
+    }
+
+    static func hasMacs(_ summary: DailySummary) -> Bool {
+        hasMacs(kept: summary.totalDevices, leftOut: summary.fleetScope?.macsLeftOut)
     }
 
     /// Mac sections and cards are offered unless the environment is known to have no Macs.
