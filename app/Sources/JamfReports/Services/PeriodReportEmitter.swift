@@ -166,8 +166,11 @@ enum PeriodReportEmitter {
                      row: r, col: 0, format: .cell)
             r += 1
         }
-        let notes = m.rows.filter(\.definitionChanged)
+        var notes = m.rows.filter { $0.definitionChanged && !$0.scopeChanged }
             .compactMap { PeriodReportModel.definitionNote(for: $0.metricID) }
+        if m.rows.contains(where: \.scopeChanged) {
+            notes.append(PeriodReportModel.scopeDefinitionNote)
+        }
         if !notes.isEmpty {
             r += 1
             ws.write("Definitions", row: r, col: 0, format: .title); r += 1

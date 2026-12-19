@@ -31,6 +31,9 @@ struct FleetRollup: Sendable, Equatable {
     let profileCount: Int
     let totalDevices: Int
     let metrics: [Metric]
+    /// Set when some of the group's workspaces leave unmanaged devices out and others do not:
+    /// the figures then mix two bases. Nil when every workspace counts alike.
+    var mixedScope: String? = nil
 
     /// Aggregate `current` summaries (and `previous` for deltas). The caller
     /// passes one latest summary per profile in the group, and the matching
@@ -40,34 +43,62 @@ struct FleetRollup: Sendable, Equatable {
         groupName: String,
         current: [DailySummary],
         previous: [DailySummary],
-        staleComparable: Bool = true
+        staleComparable: Bool = true,
+        macsComparable: Bool = true,
+        securityComparable: Bool = true
     ) -> FleetRollup {
+        // A profile whose two days counted other devices has no prior for a figure that counts
+        // them (`scopeComparable(pairs)`), as a changed stale rule has none.
+        let macsPrevious = macsComparable ? previous : []
+        let securityPrevious = securityComparable ? previous : []
         let metrics: [Metric] = [
-            sumMetric("devices", "Macs", current, previous) { Double($0.totalDevices) },
+            sumMetric("devices", "Macs", current, macsPrevious) { Double($0.totalDevices) },
             // Unknown stale counts are skipped, not coerced to 0 — a nil→measured
             // flip between periods must not fabricate a delta from a phantom 0.
             // A profile whose two days were counted under different stale rules has no prior.
             sumMetric("stale", "Stale Macs", current, staleComparable ? previous : []) {
                 $0.staleCount.map(Double.init)
             },
-            weightedMetric("fileVault", "FileVault %", current, previous, \.fileVaultPct),
-            weightedMetric("sip", "SIP %", current, previous, \.sipPct),
-            weightedMetric("firewall", "Firewall %", current, previous, \.firewallPct),
-            weightedMetric("gatekeeper", "Gatekeeper %", current, previous, \.gatekeeperPct),
+            weightedMetric("fileVault", "FileVault %", current, securityPrevious, \.fileVaultPct,
+                           security: true),
+            weightedMetric("sip", "SIP %", current, securityPrevious, \.sipPct, security: true),
+            weightedMetric("firewall", "Firewall %", current, securityPrevious, \.firewallPct,
+                           security: true),
+            weightedMetric("gatekeeper", "Gatekeeper %", current, securityPrevious,
+                           \.gatekeeperPct, security: true),
             // Across the per-title mean and the device-weighted figure there is no prior.
             weightedMetric("patch", "Patch %", current,
                            samePatchBasis(current + previous) ? previous : [], \.patchPct),
-            weightedMetric("osCurrent", "OS Current %", current, previous, \.osCurrentPct),
+            weightedMetric("osCurrent", "OS Current %", current, macsPrevious, \.osCurrentPct),
             // A changed `score_factors` list moves the score without the fleet changing.
             weightedMetric("securityScore", "Security Score", current,
-                           sameScoreBasis(current + previous) ? previous : [], \.securityScore),
+                           sameScoreBasis(current + previous) ? securityPrevious : [],
+                           \.securityScore, security: true),
         ]
         return FleetRollup(
             groupName: groupName,
             profileCount: current.count,
             totalDevices: current.reduce(0) { $0 + $1.totalDevices },
-            metrics: metrics
+            metrics: metrics,
+            mixedScope: mixedScopeNote(current)
         )
+    }
+
+    /// "mixed basis: N of M workspaces leave unmanaged devices out", when some do and some do
+    /// not; nil when all of them count alike (a marker on every day, or on none).
+    static func mixedScopeNote(_ current: [DailySummary]) -> String? {
+        let leaving = current.filter { $0.fleetScope != nil }.count
+        guard leaving > 0, leaving < current.count else { return nil }
+        return "mixed basis: \(leaving) of \(current.count) workspaces leave unmanaged devices out"
+    }
+
+    /// Whether each profile's newest day and its prior counted the Macs alike, and the
+    /// `security` shares alike.
+    static func scopeComparable(
+        _ pairs: [(current: DailySummary, prior: DailySummary?)]
+    ) -> (macs: Bool, security: Bool) {
+        (pairs.allSatisfy { DailySummary.scopeComparable(.macs, $0.current, $0.prior) },
+         pairs.allSatisfy { DailySummary.scopeComparable(.security, $0.current, $0.prior) })
     }
 
     // MARK: - Aggregators
@@ -97,12 +128,12 @@ struct FleetRollup: Sendable, Equatable {
     private static func weightedMetric(
         _ key: String, _ label: String,
         _ current: [DailySummary], _ previous: [DailySummary],
-        _ keyPath: KeyPath<DailySummary, Double?>
+        _ keyPath: KeyPath<DailySummary, Double?>, security: Bool = false
     ) -> Metric {
         Metric(
             key: key, label: label, unit: .percent,
-            value: deviceWeighted(current, keyPath),
-            previous: deviceWeighted(previous, keyPath)
+            value: deviceWeighted(current, keyPath, security: security),
+            previous: deviceWeighted(previous, keyPath, security: security)
         )
     }
 
@@ -126,15 +157,22 @@ struct FleetRollup: Sendable, Equatable {
     /// over profiles that report it. nil when no profile reports the KPI (or all
     /// reporting profiles have zero devices). Internal (not private) — reused by
     /// `FleetWorkbookModel` for per-date and per-baseline weighting.
+    ///
+    /// A `security` share of a day that recorded `securityWholeFleet` is over every Mac, so it
+    /// is weighted by the kept total plus the Macs left out; any other day by its kept total.
     static func deviceWeighted(
-        _ summaries: [DailySummary], _ keyPath: KeyPath<DailySummary, Double?>
+        _ summaries: [DailySummary], _ keyPath: KeyPath<DailySummary, Double?>,
+        security: Bool = false
     ) -> Double? {
         var weightedSum = 0.0
         var weight = 0
         for summary in summaries {
             guard let pct = summary[keyPath: keyPath] else { continue }
-            weightedSum += pct * Double(summary.totalDevices)
-            weight += summary.totalDevices
+            let devices = security && summary.fleetScope?.securityWholeFleet == true
+                ? summary.totalDevices + (summary.fleetScope?.macsLeftOut ?? 0)
+                : summary.totalDevices
+            weightedSum += pct * Double(devices)
+            weight += devices
         }
         return weight > 0 ? weightedSum / Double(weight) : nil
     }

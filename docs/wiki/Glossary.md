@@ -496,6 +496,13 @@ the end, or when the operator retires it. Never installed system-wide
 LaunchDaemons or requested `sudo`, and still doesn't. *see also: Background item
 (ticker).*
 
+### Left out (unmanaged devices)
+With Config › Output › Device scope › **Leave unmanaged devices out** on (`devices.exclude_unmanaged`),
+a Mac or mobile device whose Jamf managed flag is false is left out of the app's totals, shares,
+charts and tiles, and each place says how many. A device with no readable managed state is kept
+and counted apart. The Devices list, Binary missing and the enrollment safety net still see every
+device. *see also: Binary missing.*
+
 ### Measured day
 A day whose daily summary holds a figure. The Overview's issues block counts "3 measured
 days" over the days that measured the figure, so a day that did not measure it is skipped, not

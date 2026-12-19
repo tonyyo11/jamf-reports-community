@@ -58,7 +58,9 @@ enum ChangeFilterResolver {
             let prior = try snapshot(stamp: filter.baselineStamp, dataDir: dataDir)
             let drift = SnapshotFleetDrift(
                 current: current.snapshot, currentAt: current.date,
-                prior: prior.snapshot, priorAt: prior.date, rule: rule, policy: policy)
+                prior: prior.snapshot, priorAt: prior.date, rule: rule, policy: policy,
+                scope: FleetScope(
+                    excludesUnmanaged: filter.scope == RecordedFleetScope.unmanagedOut))
             try checkCancelled()
             func keys(_ macs: [ComputerDates]) -> ChangeFilterResult {
                 ChangeFilterResult(outcome: .macs(macs.map { MacKey(jamfID: $0.jamfID, serial: $0.serial) }))

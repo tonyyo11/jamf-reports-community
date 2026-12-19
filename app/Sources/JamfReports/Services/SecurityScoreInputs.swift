@@ -75,7 +75,8 @@ enum SecurityScoreInputs {
     /// applies no cache-age gate, as with every report sheet
     /// (`ReportEngine.loadLatestSnapshotData`). Off the main actor.
     nonisolated static func load(
-        dataDir: URL, factors: [SecurityScoreFactor], staleRule: StaleRule = StaleRule(days: 30)
+        dataDir: URL, factors: [SecurityScoreFactor], staleRule: StaleRule = StaleRule(days: 30),
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> Sources {
         let kinds = Set(factors.map(\.kind))
         func newest(_ kind: String) -> Data? {
@@ -83,7 +84,14 @@ enum SecurityScoreInputs {
         }
         var sources = Sources()
         if !kinds.isDisjoint(with: [.secureBoot, .bootstrapToken, .osCurrent, .xprotectCurrent]) {
-            sources.computers = newest("computers").flatMap(ComputerScoreFacts.decodeSnapshot)
+            // The Macs the scope counts, as the daily summary's score reads them.
+            let computers = newest("computers").flatMap { data -> Data? in
+                guard scope.excludesUnmanaged, let rows = ReportEngine.snapshotRows(data)
+                else { return data }
+                return try? JSONSerialization.data(
+                    withJSONObject: scope.keptComputers(rows, keys: keys))
+            }
+            sources.computers = computers.flatMap(ComputerScoreFacts.decodeSnapshot)
         }
         if !kinds.isDisjoint(with: [.osCurrent, .xprotectCurrent]) {
             sources.sofa = SOFAScoreFeed.load(dataDir: dataDir)
@@ -96,7 +104,7 @@ enum SecurityScoreInputs {
         if kinds.contains(.checkedIn) {
             sources.complianceRows = newest("device-compliance").flatMap {
                 try? JSONDecoder().decode([DeviceComplianceRow].self, from: $0)
-            }
+            }?.filter { scope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: keys).isKept }
             if staleRule.needsComputers {
                 sources.computerDates = newest("computers").flatMap(ComputerDateIndex.init)
             }
@@ -119,6 +127,23 @@ enum SecurityScoreInputs {
                 factor, fleet: fleet, sources: sources, config: config, now: now) {
                 measured[factor.key] = measure
             }
+        }
+        return measured
+    }
+
+    /// `measures` under a fleet scope: the factors count `fleet` (the kept Macs), except the agent
+    /// factor, whose numerator counts every Mac that reports and so divides by `wholeFleet`.
+    /// Nil `wholeFleet` is no scope.
+    static func measures(
+        for factors: [SecurityScoreFactor], fleet: SecurityFleetCounts?,
+        wholeFleet: SecurityFleetCounts?, sources: Sources, config: ReportConfig?, now: Date
+    ) -> [String: SecurityScoreMeasure] {
+        var measured = measures(for: factors, fleet: fleet, sources: sources, config: config, now: now)
+        if let wholeFleet {
+            measured.merge(
+                measures(
+                    for: factors.filter { $0.kind == .agent }, fleet: wholeFleet,
+                    sources: sources, config: config, now: now)) { _, whole in whole }
         }
         return measured
     }

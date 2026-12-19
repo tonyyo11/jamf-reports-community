@@ -33,6 +33,15 @@ struct SecurityPostureService: Sendable {
         var loadError: String? = nil
         /// The counts under the workspace's policy: P0/P1, the score and the tiles' sub-lines.
         var fleetCounts: SecurityFleetCounts = .empty
+        /// Every Mac's counts, for P0 and P1 (a product's own counts); nil unless the scope
+        /// recounted the shares over the kept Macs, when `fleetCounts` is not them.
+        var wholeFleetCounts: SecurityFleetCounts?
+        /// What the scope left out of the shares, and which figures stay whole fleet (P0 and P1,
+        /// and the shares themselves when the rows could not recount them); nil with the switch
+        /// off.
+        var scopeNote: FleetScopeNote?
+        /// What P0 and P1 count.
+        var actionCounts: SecurityFleetCounts { wholeFleetCounts ?? fleetCounts }
         var policy: SecurityControlPolicy = .default
         /// What the score counts (`ReportConfig.resolvedScoreFactors`) and what each factor
         /// measured (`SecurityScoreInputs.measures`); empty leaves the score with no data.
@@ -87,7 +96,9 @@ struct SecurityPostureService: Sendable {
     /// Returns the newest snapshot for `profile`. Returns `.empty` (not throws)
     /// when no snapshot exists — that's a normal state pre-first-collect and
     /// the view should render a "Run Collect" prompt rather than an error.
-    static func load(profile: String) -> Snapshot {
+    /// `scope` counts the shares and the score over the kept Macs where the `security` rows can
+    /// recount them, as the daily summary does.
+    static func load(profile: String, scope: FleetScope = .whole) -> Snapshot {
         guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
             return .empty
         }
@@ -98,17 +109,18 @@ struct SecurityPostureService: Sendable {
         let policy = SecurityPolicyConfigLoader.load(profile: profile)
         let hardware = HardwareEncryption.index(dataDir: dir, for: policy)
         do {
-            var snapshot = try decode(at: newest, policy: policy, hardware: hardware)
+            let items = try read(at: newest)
+            let run = SummaryScopeRun.screen(
+                scope: scope, dataDir: dir, securityTotal: summaryTotal(items))
+            var snapshot = build(
+                items: items, at: newest, policy: policy, hardware: hardware, run: run,
+                scope: scope)
             let config = reportConfig(profile: profile)
             let factors = config?.resolvedScoreFactors
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
             snapshot.scoreFactors = factors
-            snapshot.scoreMeasures = SecurityScoreInputs.measures(
-                for: factors, fleet: snapshot.fleetCounts,
-                sources: SecurityScoreInputs.load(
-                    dataDir: dir, factors: factors,
-                    staleRule: config?.staleRule ?? StaleRule(days: 30)),
-                config: config)
+            snapshot.scoreMeasures = measures(
+                for: factors, snapshot: snapshot, scope: scope, dataDir: dir, config: config)
             snapshot.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
             snapshot.staleBasis = config?.thresholds?.resolvedStaleBasis ?? StaleBasis.default
             snapshot.exposure = SOFAScoreFeed.load(dataDir: dir).map { feed in
@@ -121,6 +133,24 @@ struct SecurityPostureService: Sendable {
         } catch {
             return .failed(L("Couldn't read the latest security snapshot."))
         }
+    }
+
+    /// What `factors` measured, the one read behind the Security Posture score and the Scoring
+    /// tab. The shares count the kept Macs; the agent factor, a product's own count, stays on
+    /// the whole fleet, and the score reads the kept Macs' rows only when the shares do.
+    static func measures(
+        for factors: [SecurityScoreFactor], snapshot: Snapshot, scope: FleetScope, dataDir: URL,
+        config: ReportConfig?
+    ) -> [String: SecurityScoreMeasure] {
+        let recounted = snapshot.wholeFleetCounts != nil
+        return SecurityScoreInputs.measures(
+            for: factors, fleet: snapshot.fleetCounts, wholeFleet: snapshot.wholeFleetCounts,
+            sources: SecurityScoreInputs.load(
+                dataDir: dataDir, factors: factors,
+                staleRule: config?.staleRule ?? StaleRule(days: 30),
+                scope: recounted ? scope : .whole,
+                keys: recounted ? SummaryScopeRun.keys(scope: scope, dataDir: dataDir) : nil),
+            config: config, now: Date())
     }
 
     /// The line that stands in for the empty state where the workspace has no Macs, which are
@@ -145,14 +175,12 @@ struct SecurityPostureService: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LoadError.noSnapshot
         }
-        return try decode(at: url, policy: policy, hardware: hardware)
+        return build(items: try read(at: url), at: url, policy: policy, hardware: hardware)
     }
 
     // MARK: - Internals
 
-    private static func decode(
-        at url: URL, policy: SecurityControlPolicy, hardware: [String: Bool]
-    ) throws -> Snapshot {
+    private static func read(at url: URL) throws -> [SecurityReportItem] {
         guard let data = BoundedFile.readSnapshotLogged(url) else {
             throw LoadError.decodeFailed(
                 L("could not read \(ConfigSchema.displayText(url.lastPathComponent))"))
@@ -163,7 +191,18 @@ struct SecurityPostureService: Sendable {
             )
             throw LoadError.decodeFailed(L("failed to decode \(url.lastPathComponent)"))
         }
+        return items
+    }
 
+    private static func summaryTotal(_ items: [SecurityReportItem]) -> Int? {
+        for case .summary(let section) in items { return section.data.totalDevices }
+        return nil
+    }
+
+    private static func build(
+        items: [SecurityReportItem], at url: URL, policy: SecurityControlPolicy,
+        hardware: [String: Bool], run: SummaryScopeRun? = nil, scope: FleetScope = .whole
+    ) -> Snapshot {
         var summary: SecuritySummaryData?
         var osVersions: [Snapshot.OSVersion] = []
 
@@ -181,15 +220,20 @@ struct SecurityPostureService: Sendable {
                 continue
             }
         }
-        let total = summary?.totalDevices ?? 0
-        let fleet = SecurityFleetCounts.build(items: items, hardware: hardware, policy: policy)
+        // The kept Macs' counts where the rows recount them (Decision 4), as the summary writer
+        // takes them: `securityBasis` is the one function that picks the base.
+        let basis = run.flatMap {
+            ReportEngine.securityBasis(items: items, run: $0, hardware: hardware, policy: policy)
+        }
+        let fleet = basis?.shares
+            ?? SecurityFleetCounts.build(items: items, hardware: hardware, policy: policy)
             ?? .empty
         // The filename stamp dates the collect; a sync re-stamp moves only the mtime.
         let collected = FileManager.snapshotDate(of: url)
         var sourceDates: [String: Date] = [:]
         if let collected { sourceDates["security"] = collected }
         return Snapshot(
-            totalDevices: total,
+            totalDevices: basis?.total ?? summary?.totalDevices ?? 0,
             fileVaultEncrypted: fleet.onCount(.fileVault, reported: summary?.fileVaultEncrypted),
             sipEnabled: fleet.onCount(.sip, reported: summary?.sipEnabled),
             firewallEnabled: fleet.onCount(.firewall, reported: summary?.firewallEnabled),
@@ -203,8 +247,22 @@ struct SecurityPostureService: Sendable {
             sourceDates: sourceDates,
             hasTotal: summary?.totalDevices != nil,
             fleetCounts: fleet,
+            wholeFleetCounts: basis?.recounted == true ? basis?.whole : nil,
+            scopeNote: scopeNote(run: run, basis: basis, scope: scope),
             policy: policy
         )
+    }
+
+    /// The footnote under the header: the Macs left out, and the figures that count every Mac.
+    private static func scopeNote(
+        run: SummaryScopeRun?, basis: ReportEngine.SecurityBasis?, scope: FleetScope
+    ) -> FleetScopeNote? {
+        guard var run else { return scope.unreadableNote }
+        // The shares are whole fleet when the rows could not recount them, as the summary marks.
+        run.securityWholeFleet = basis?.recounted != true
+        return FleetScopeNote(
+            recorded: run.recorded, hasMacs: run.wholeMacs > 0,
+            wholeFleet: [L("Action Items"), L("Agent coverage")])
     }
 
     /// "60%" → 60.0. Best-effort: returns 0 on any parse failure since the

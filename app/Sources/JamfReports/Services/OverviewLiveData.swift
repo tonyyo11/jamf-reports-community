@@ -108,8 +108,13 @@ enum OverviewLiveDataLoader {
     /// the device inventory. Nonisolated async, so it runs off the main actor
     /// but in the caller's task: cancelling that task throws `CancellationError`
     /// at the next section instead of returning data nobody will show.
+    ///
+    /// `scope` leaves the unmanaged Macs out of Recent Activity, the one section built from the
+    /// per-Mac inventory. The OS distribution, the failing rules and the agent cards count whole
+    /// fleet by design (Decision 4): `inventory-summary` and the benchmarks are aggregates, and
+    /// `ea-results` rows carry no ID or serial to join to the managed flag.
     static func load(
-        profile: String, sections: Set<OverviewSection>
+        profile: String, sections: Set<OverviewSection>, scope: FleetScope = .whole
     ) async throws -> OverviewLiveData {
         var data = OverviewLiveData()
         let wanted = sections.intersection(OverviewLiveData.sections)
@@ -148,7 +153,7 @@ enum OverviewLiveDataLoader {
         if wanted.contains(.recentActivity) {
             try Task.checkCancellation()
             loadRecentActivity(into: &data, profile: profile, baseline: baseline,
-                               eaRows: eaRows)
+                               eaRows: eaRows, scope: scope)
         }
         try Task.checkCancellation()
         return data
@@ -259,7 +264,8 @@ enum OverviewLiveDataLoader {
         into data: inout OverviewLiveData,
         profile: String,
         baseline: ComplianceBaselineConfig?,
-        eaRows: [EAResultRow]?
+        eaRows: [EAResultRow]?,
+        scope: FleetScope
     ) {
         let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
         guard !inventory.devices.isEmpty else {
@@ -271,7 +277,10 @@ enum OverviewLiveDataLoader {
         let counts = baseline.flatMap { base in
             eaRows.map { failureCounts(rows: $0, countColumn: base.failuresCountColumn) }
         } ?? [:]
-        data.recentDevices = recentDevices(inventory.devices, limit: recentLimit).map { record in
+        // The table lists the Macs its "of N Macs" label counts; a Mac with no readable flag stays.
+        let kept = scope.partition(
+            inventory.devices, managed: { BinaryMissing.managed($0.managedState) }).kept
+        data.recentDevices = recentDevices(kept, limit: recentLimit).map { record in
             RecentDeviceRow(
                 record: record,
                 failedRules: failedRules(for: record, eaCounts: counts),
@@ -280,6 +289,16 @@ enum OverviewLiveDataLoader {
     }
 
     // MARK: Pure builders (tested)
+
+    /// The Macs an agent share divides by. An agent's installed count counts every Mac that
+    /// reports (its `ea-results` rows cannot be joined to the managed flag), so with the scope on
+    /// it divides by the kept Macs plus the ones the day's marker says it left out, as the
+    /// summary's EDR figure does (`wholeMacs`).
+    static func wholeFleetMacs(of summary: DailySummary?) -> Int {
+        guard let summary else { return 0 }
+        let leftOut = summary.fleetScope?.macsKey != nil ? summary.fleetScope?.macsLeftOut : nil
+        return summary.totalDevices + (leftOut ?? 0)
+    }
 
     /// Agent cards as a share of `fleet`, the latest summary's device count —
     /// the denominator the daily summary's EDR figure uses, so a Mac with no

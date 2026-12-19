@@ -14,6 +14,11 @@ struct SnapshotFleetDrift {
 
     let joined: [ComputerDates]
     let left: [ComputerDates]
+    /// Macs in both snapshots that the scope counted on one day only: unmanaged since the
+    /// baseline (`leftScope`) or managed again (`enteredScope`). They are neither joined nor
+    /// left, and empty with the switch off.
+    let leftScope: [ComputerDates]
+    let enteredScope: [ComputerDates]
     let osChanged: [(prior: ComputerDates, current: ComputerDates)]
     let becameStale: [StaleChange]
     let noLongerStale: [StaleChange]
@@ -61,9 +66,12 @@ struct SnapshotFleetDrift {
     init(
         current currentSnapshot: ComputerSnapshot, currentAt: Date,
         prior priorSnapshot: ComputerSnapshot, priorAt: Date,
-        rule: StaleRule, policy: SecurityControlPolicy
+        rule: StaleRule, policy: SecurityControlPolicy, scope: FleetScope = .whole
     ) {
-        let (current, prior) = (currentSnapshot.rows, priorSnapshot.rows)
+        // Each day's rows by their own managed flag: a Mac that went unmanaged since the
+        // baseline has left the counted fleet, and one that came back has joined it.
+        let (current, prior) = (
+            Self.kept(currentSnapshot.rows, scope), Self.kept(priorSnapshot.rows, scope))
         func identified(_ macs: [ComputerDates]) -> [ComputerDates] {
             macs.filter { $0.jamfID != nil || $0.serial != nil }
         }
@@ -81,8 +89,19 @@ struct SnapshotFleetDrift {
         func isAmbiguous(_ mac: ComputerDates, in index: ComputerDateIndex) -> Bool {
             index.match(jamfID: mac.jamfID, serial: mac.serial) == nil && !isNew(mac, in: index)
         }
-        joined = sortedByName(now.filter { isNew($0, in: priorIndex) })
-        left = sortedByName(before.filter { isNew($0, in: currentIndex) })
+        // A Mac the other day's whole snapshot lists was not enrolled or removed: the scope
+        // moved it, which is its own change.
+        let wholeCurrent = ComputerDateIndex(identified(currentSnapshot.rows))
+        let wholePrior = ComputerDateIndex(identified(priorSnapshot.rows))
+        func inWhole(_ mac: ComputerDates, _ index: ComputerDateIndex) -> Bool {
+            index.contains(jamfID: mac.jamfID, serial: mac.serial)
+        }
+        let newlyCounted = sortedByName(now.filter { isNew($0, in: priorIndex) })
+        let nolongerCounted = sortedByName(before.filter { isNew($0, in: currentIndex) })
+        joined = newlyCounted.filter { !inWhole($0, wholePrior) }
+        enteredScope = newlyCounted.filter { inWhole($0, wholePrior) }
+        left = nolongerCounted.filter { !inWhole($0, wholeCurrent) }
+        leftScope = nolongerCounted.filter { inWhole($0, wholeCurrent) }
         ambiguous = now.filter { isAmbiguous($0, in: priorIndex) }.count
             + before.filter { isAmbiguous($0, in: currentIndex) }.count
         func lacksDates(_ macs: [ComputerDates]) -> Bool {
@@ -125,6 +144,11 @@ struct SnapshotFleetDrift {
         let compared = currentSnapshot.fileVaultReported && priorSnapshot.fileVaultReported
         self.fileVaultOff = compared ? fileVaultOff : nil
         self.fileVaultStoppedReporting = compared ? fileVaultStopped : nil
+    }
+
+    /// The rows a scope counts; every row with the switch off.
+    static func kept(_ rows: [ComputerDates], _ scope: FleetScope) -> [ComputerDates] {
+        rows.filter { scope.keeps(managedText: $0.managedFlag.text) }
     }
 
     enum FileVaultChange: Equatable { case turnedOff, stoppedReporting }
@@ -190,7 +214,7 @@ extension CoreDashboard {
         let drift = SnapshotFleetDrift(
             current: current, currentAt: pair.current.date,
             prior: prior, priorAt: pair.prior.date, rule: rule,
-            policy: config.resolvedSecurityPolicy)
+            policy: config.resolvedSecurityPolicy, scope: fleetScope)
 
         let ws = workbook.addSheet("Fleet Drift")
         let stamp = DateFormatter()
@@ -258,6 +282,12 @@ extension CoreDashboard {
         section("New Enrollments", note: notes.isEmpty ? nil : notes.joined(separator: "; "),
                 listHeaders, drift.joined.map(listing))
         section("Departed Devices", listHeaders, drift.left.map(listing))
+        if fleetScope.excludesUnmanaged {
+            // Not departures or enrollments: the Mac is still enrolled, and the setting leaves
+            // unmanaged Macs out of every count.
+            section("Left Scope (now unmanaged)", listHeaders, drift.leftScope.map(listing))
+            section("Back in Scope (managed again)", listHeaders, drift.enteredScope.map(listing))
+        }
         let staleNote = drift.staleNotCompared
             ? "Not compared: a snapshot has no check-in or inventory dates" : nil
         let staleEmpty = drift.staleNotCompared ? "Not compared" : "No changes"

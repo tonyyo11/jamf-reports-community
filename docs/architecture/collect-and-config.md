@@ -157,6 +157,7 @@ all-unknown falls back to jamf-cli's `stale` flag. Device-compliance rows carry 
 day count, so with `inventory` or `contact` listed the summary joins them to the `computers` dates
 (`ComputerDates`, Jamf ID then serial). Every stale count and age goes through it: the summary,
 Overview, Computers, Offline Outreach tiers and age columns, Fleet Drift, the workbook, the HTML report and the `checked_in` score factor, whose label names the basis.
+**Unmanaged devices and the collect (3.0, `devices.exclude_unmanaged`).** The scope never reaches the collect: `FleetState.presence`, `skippedSides`, the planned device counts, `SiteScope` and device-scan targets read the unfiltered rows, so the switch changes what the app counts after a collect and nothing about what it collects. Snapshots stay raw, which is why a flip applies to the next read with no re-collect. The key, its readers and the history marker are in `config-reference.md` (devices config) and `app-architecture.md` (Fleet scope).
 **Contact gap (2.9):** `ContactGap` (`Models/ContactGap.swift`) flags a Mac whose Last Contact is
 current (within `stale_device_days`) while its Last Check-in lags Last Contact by more than
 `thresholds.contact_gap_days` (default 14, 1-365: "Jamf binary silent", MDM reaches the Mac but the

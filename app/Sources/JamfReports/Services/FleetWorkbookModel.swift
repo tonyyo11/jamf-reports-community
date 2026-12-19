@@ -21,6 +21,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
     let bandGroups: [BandGroup]
     /// Universal KPIs aggregated by date across the group's profiles.
     let trend: [TrendPoint]
+    /// The rollup's "mixed basis" note, when some workspaces leave unmanaged devices out.
+    var mixedScope: String? = nil
 
     struct ProfileRow: Sendable, Equatable {
         let profile: String
@@ -86,10 +88,12 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 ($0, FleetReportEmitter.priorSummary(member.summaries, lookbackDays: lookbackDays))
             }
         }
-        let universal = FleetRollup.compute(
+        let scope = FleetRollup.scopeComparable(pairs)
+        let rollup = FleetRollup.compute(
             groupName: groupName, current: current, previous: previous,
-            staleComparable: FleetRollup.staleComparable(pairs)
-        ).metrics
+            staleComparable: FleetRollup.staleComparable(pairs),
+            macsComparable: scope.macs, securityComparable: scope.security)
+        let universal = rollup.metrics
 
         return FleetWorkbookModel(
             groupName: groupName,
@@ -97,7 +101,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
             universal: universal,
             perProfile: latest.map { profileRow(profile: $0.profile, latest: $0.summary) },
             bandGroups: bandGroups(members),
-            trend: trend(members)
+            trend: trend(members),
+            mixedScope: rollup.mixedScope
         )
     }
 
@@ -181,10 +186,10 @@ struct FleetWorkbookModel: Sendable, Equatable {
             return TrendPoint(
                 date: date,
                 devices: onDate.reduce(0) { $0 + $1.totalDevices },
-                fileVaultPct: FleetRollup.deviceWeighted(onDate, \.fileVaultPct),
-                sipPct: FleetRollup.deviceWeighted(onDate, \.sipPct),
-                firewallPct: FleetRollup.deviceWeighted(onDate, \.firewallPct),
-                gatekeeperPct: FleetRollup.deviceWeighted(onDate, \.gatekeeperPct),
+                fileVaultPct: FleetRollup.deviceWeighted(onDate, \.fileVaultPct, security: true),
+                sipPct: FleetRollup.deviceWeighted(onDate, \.sipPct, security: true),
+                firewallPct: FleetRollup.deviceWeighted(onDate, \.firewallPct, security: true),
+                gatekeeperPct: FleetRollup.deviceWeighted(onDate, \.gatekeeperPct, security: true),
                 patchPct: FleetRollup.samePatchBasis(onDate)
                     ? FleetRollup.deviceWeighted(onDate, \.patchPct) : nil,
                 osCurrentPct: FleetRollup.deviceWeighted(onDate, \.osCurrentPct),

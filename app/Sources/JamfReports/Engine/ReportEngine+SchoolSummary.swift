@@ -11,29 +11,43 @@ extension ReportEngine {
     /// `sofaRows`' macOS feed and `mobile.osCurrent` against each device's own mobile feed; no feed
     /// leaves them out. School rows carry no other Mac security figure. Nil when there are no
     /// devices.
+    ///
+    /// Under `scope` the figures count the devices Jamf School does not mark unmanaged, and the
+    /// summary carries the marker of what was left out (`RecordedFleetScope`). A fleet whose
+    /// devices are all unmanaged is a measured day, not a missing one. Backfilled history
+    /// (`backfillSchoolSummaries`) passes no scope: those days counted the whole fleet and say
+    /// so by carrying no marker.
     static func schoolSummary(
         from snapshot: SchoolFleetService.Snapshot, date: String, staleDays: Int, now: Date,
-        sofaRows: [SOFAFeedService.OSFamilyRow] = [],
+        sofaRows: [SOFAFeedService.OSFamilyRow] = [], scope: FleetScope = .whole,
         collectionSources: [String: String]?, collectedByHost: String?
     ) -> DailySummary? {
-        let macDevices = snapshot.devices.filter { $0.platform == "macOS" }
+        func isMobile(_ device: SchoolFleetService.Device) -> Bool {
+            !["macOS", "Unknown"].contains(device.platform)
+        }
+        let wholeMobile = snapshot.devices.filter(isMobile).count
+        guard snapshot.devices.filter({ $0.platform == "macOS" }).count + wholeMobile > 0
+        else { return nil }
+        let scoped = snapshot.scoped(by: scope)
+        let devices = scoped.snapshot.devices
+        let macDevices = devices.filter { $0.platform == "macOS" }
         let macs = macDevices.count
         let staleMacs = macDevices.filter { $0.isStale(atDays: staleDays, now: now) }.count
-        let mobileDevices = snapshot.devices.filter { !["macOS", "Unknown"].contains($0.platform) }
-        guard macs + mobileDevices.count > 0 else { return nil }
+        let mobileDevices = devices.filter(isMobile)
         let macVersions = macDevices.map { String($0.os.drop { !$0.isNumber }) }
         let osCurrent = osCurrentPercent(
             macOSRows: sofaRows.filter { $0.platform == SOFAFeedService.platformLabels["macos"] },
             osCounts: Dictionary(macVersions.map { ($0, 1) }, uniquingKeysWith: +),
             totalDevices: macs)
-        let maps = SummaryDeviceMaps.schoolFields(snapshot.devices, now: now)
+        let maps = SummaryDeviceMaps.schoolFields(devices, now: now)
         return DailySummary(
             date: date, totalDevices: macs, fileVaultPct: nil, compliancePct: nil,
             staleCount: macs > 0 ? staleMacs : nil,
             osCurrentPct: osCurrent.map { ($0 * 10).rounded() / 10 },
             crowdstrikePct: nil, patchPct: nil,
             source: "jamf-cli", collectionSources: collectionSources,
-            mobileDeviceCount: mobileDevices.isEmpty ? nil : mobileDevices.count,
+            // Mobile devices that were all left out are a measured zero, not an absent count.
+            mobileDeviceCount: wholeMobile == 0 ? nil : mobileDevices.count,
             collectedByHost: collectedByHost,
             mobile: MobileSummary.build(
                 mobileDevices.map { MobileSummary.device($0) },
@@ -42,7 +56,8 @@ extension ReportEngine {
             osMajorCounts: maps.osMajor, lastSeenBuckets: maps.lastSeen,
             staleRule: RecordedStaleRule(StaleRule(days: staleDays)),
             staleAges: StaleAgeCounts(lastSeen: macDevices.compactMap(\.lastCheckin), now: now),
-            osVersionCounts: maps.osVersion)
+            osVersionCounts: maps.osVersion,
+            fleetScope: scope.excludesUnmanaged ? scoped.recorded : nil)
     }
 
     /// Writes `summary_<day>.json` for a School collect that landed `school-devices`, replacing
@@ -51,7 +66,8 @@ extension ReportEngine {
     @discardableResult
     static func writeSchoolSummary(
         dataDir: URL, summariesDir: URL, landedKinds: Set<String>, staleDays: Int,
-        day: Date, onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
+        scope: FleetScope = .whole, day: Date,
+        onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) -> SummaryEmitOutcome {
         guard landedKinds.contains(SchoolFleetService.devicesKind) else {
             return .nothingToSummarize
@@ -59,7 +75,7 @@ extension ReportEngine {
         let date = SummaryJSONParser.dateFormatter.string(from: day)
         guard let summary = schoolSummary(
             from: SchoolFleetService.load(dataDir: dataDir), date: date, staleDays: staleDays,
-            now: day, sofaRows: SOFAFeedService.load(dataDir: dataDir).rows,
+            now: day, sofaRows: SOFAFeedService.load(dataDir: dataDir).rows, scope: scope,
             collectionSources: [SchoolFleetService.devicesKind: "live"],
             collectedByHost: collectingHostLabel(dataDir: dataDir))
         else {
@@ -82,5 +98,23 @@ extension ReportEngine {
         }
         let file = summariesDir.appendingPathComponent("summary_\(date).json")
         return writeSummaryFile(summary, to: file, onLine: onLine) ? .wrote : .writeFailed
+    }
+}
+
+extension SchoolFleetService.ScopedSnapshot {
+    /// The day's marker for a scoped School run. A population nothing could scope (empty, or no
+    /// device reports a managed state) has a nil key, which is its own basis; the totals were
+    /// made from the `school-devices` rows alone.
+    var recorded: RecordedFleetScope {
+        let unmanagedOut = RecordedFleetScope.unmanagedOut
+        let macsKey = macs.keyed ? unmanagedOut : nil
+        let mobileKey = mobile.keyed ? unmanagedOut : nil
+        return RecordedFleetScope(
+            key: macsKey != nil || mobileKey != nil ? unmanagedOut : nil,
+            macsKey: macsKey, mobileKey: mobileKey,
+            macsBase: macs.keyed ? SchoolFleetService.devicesKind : nil,
+            macsLeftOut: macs.leftOut, mobileLeftOut: mobile.leftOut,
+            macsUnknown: macs.keyed ? macs.unknown : nil,
+            mobileUnknown: mobile.keyed ? mobile.unknown : nil)
     }
 }

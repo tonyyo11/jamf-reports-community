@@ -31,6 +31,7 @@ struct ReportConfig: Decodable, Sendable {
     var html: HTMLReportConfig?
     var securityPolicy: SecurityControlPolicy?
     var display: DisplayConfig?
+    var devices: DevicesConfig?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case securityAgents = "security_agents"
@@ -56,6 +57,7 @@ struct ReportConfig: Decodable, Sendable {
         case html
         case securityPolicy = "security_policy"
         case display
+        case devices
     }
 
     /// Produce a config with all optional fields filled in from hardcoded defaults,
@@ -73,6 +75,26 @@ struct ReportConfig: Decodable, Sendable {
         if r.branding == nil { r.branding = BrandingConfig() }
         if r.platform == nil { r.platform = PlatformConfig() }
         return r
+    }
+}
+
+// MARK: - devices
+
+/// `devices:` in config.yaml: which devices a figure counts.
+struct DevicesConfig: Decodable, Sendable {
+    /// `exclude_unmanaged`: leave devices Jamf marks unmanaged out of the figures. Absent or not
+    /// a boolean reads as off rather than failing the decode, and Config Doctor names it.
+    var excludeUnmanaged: Bool?
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case excludeUnmanaged = "exclude_unmanaged"
+    }
+
+    init(excludeUnmanaged: Bool? = nil) { self.excludeUnmanaged = excludeUnmanaged }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        excludeUnmanaged = try? container.decodeIfPresent(Bool.self, forKey: .excludeUnmanaged)
     }
 }
 

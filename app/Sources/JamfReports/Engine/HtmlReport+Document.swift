@@ -38,7 +38,7 @@ extension HtmlReport {
         <a class="skip-link" href="#main-content">Skip to main content</a>
         \(buildHeader(
             title: titleEscaped, facts: headerFacts(inputs, profile: profile),
-            controls: controls))
+            controls: controls) + scopeStrip(inputs))
         <main id="main-content">
         \(mainBody)
         </main>
@@ -97,7 +97,7 @@ extension HtmlReport {
         if let version = (jamfCLIVersion ?? recorded).flatMap(Self.versionNumber(in:)) {
             facts.append(("jamf-cli", version))
         }
-        let macs = [inputs.computers.count, inputs.totalDevices,
+        let macs = [inputs.macRows.count, inputs.totalDevices,
                     inputs.summaries.last?.totalDevices ?? 0].first { $0 > 0 }
         if let macs { facts.append(("Macs", "\(macs)")) }
         if let templateName, !templateName.isEmpty { facts.append(("Template", templateName)) }

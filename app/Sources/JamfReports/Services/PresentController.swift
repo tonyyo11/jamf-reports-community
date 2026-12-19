@@ -69,7 +69,8 @@ final class PresentSession {
         return TrendsHeroModel.make(
             store: snapshot.store, metric: metric, range: range, story: snapshot.story,
             labels: snapshot.labels, alertLevels: settings.alertLevels,
-            demoProfile: snapshot.demoProfile, percentFormat: settings.percentFormat)
+            demoProfile: snapshot.demoProfile, demoScope: settings.scope,
+            percentFormat: settings.percentFormat)
     }
 
     var canGoBack: Bool { stepIndex.map { $0 > 0 } ?? false }
@@ -268,6 +269,9 @@ extension PresentSettings {
             openingRange: defaults.string(forKey: "defaultTrendRange")
                 .flatMap(TrendRange.init(rawValue:)) ?? .w4,
             metricCandidates: workspace.availableMetrics,
-            demoProfile: workspace.demoMode ? workspace.profile : nil, now: now)
+            demoProfile: workspace.demoMode ? workspace.profile : nil, now: now,
+            // Live counts read the saved file, never an unsaved toggle (as every other reader).
+            scope: workspace.demoMode
+                ? workspace.demoFleetScope : FleetScope.load(profile: workspace.profile))
     }
 }

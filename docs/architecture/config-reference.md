@@ -1,4 +1,4 @@
-# Config reference: notify, retention, display, html, security policy, agents, EAs, charts, branding
+# Config reference: notify, retention, display, devices, html, security policy, agents, EAs, charts, branding
 
 Moved out of `CLAUDE.md` verbatim on 2026-12-08 so the always-loaded file holds rules only. Read the section for the area you change; add new notes for this area here, not to `CLAUDE.md`.
 
@@ -108,6 +108,28 @@ Already-whole labels (pie labels, the Trends hero, compact cells) use `PercentFo
 `PercentFormatTests.testNoPercentageIsPrintedOutsideTheFormatter` fails on a hand-built
 percentage outside the allow-list; axis ticks, SVG coordinates and jamf-cli's own strings are
 not routed.
+
+### devices config (3.0 — leave unmanaged devices out)
+
+```yaml
+devices:
+  exclude_unmanaged: false   # default; true leaves Jamf-unmanaged devices out of the figures
+```
+
+A population choice, not a threshold or a display format. The key is absent from a config that
+does not set it: `ConfigService.apply` writes it only when it differs from the file, and turning
+it off removes the key and an empty `devices:` block, so on-then-off leaves the file as it was.
+Readers: `DevicesConfig` in `Engine/ConfigDecoder.swift` (a non-boolean reads as off),
+`ConfigSchema` (`devices` is a known block), `ConfigState.excludeUnmanaged` and `ConfigService`,
+`FleetScope.load(profile:)` for engine-adjacent code and screens (the saved `config.yaml` only,
+never an unsaved edit; nil when the file cannot be read, so a caller says the scope is unknown
+instead of counting every device), Config Doctor (`switches`, which names a non-boolean such as
+`yes`) and `ConfigEditedKeys`. The key is not in `SharedConfigPin`: on a shared workspace one
+peer's flip changes every Mac's figures from its next run, and each day's `fleetScope` marker
+names the basis it was counted under. Config > Output > Device scope edits it, for Jamf Pro and
+Jamf School workspaces only (`ConfigView.offersDeviceScope`, the `SecurityCoverage.hasInventory`
+gate); Protect-only and Security Cloud-only workspaces have no device record with a managed flag.
+See "Fleet scope" in `app-architecture.md` for what it changes.
 
 ### html config (2.9 — HTML report with every workbook)
 

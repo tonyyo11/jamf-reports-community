@@ -19,21 +19,31 @@ extension DemoData {
 
     static let securityRiskRows: [SecurityRiskRow] = makeSecurityRiskRows()
 
-    /// The figures a summary records from `securityRiskRows`; nil for a workspace with no
-    /// Security Cloud login.
-    static func securityCloudFigures(for workspace: String) -> SecurityCloudSummaryFigures? {
-        environmentProfiles(for: workspace).securityCloud == nil ? nil : largestSecurityCloudFigures
+    /// The figures a summary records from `securityRiskRows`, matched against the inventory
+    /// `scope` counts (a device it leaves out is not a match, as `SecurityCloudCorrelation.load`
+    /// builds it); nil for a workspace with no Security Cloud login. The risk list itself is
+    /// Security Cloud's and does not change with the scope.
+    static func securityCloudFigures(
+        for workspace: String, scope: FleetScope
+    ) -> SecurityCloudSummaryFigures? {
+        guard environmentProfiles(for: workspace).securityCloud != nil else { return nil }
+        return scope.excludesUnmanaged ? keptSecurityCloudFigures : largestSecurityCloudFigures
     }
 
-    private static let largestSecurityCloudFigures: SecurityCloudSummaryFigures = {
-        let mobile = makeDemoSnapshot().richDevices.map {
+    private static let largestSecurityCloudFigures = makeSecurityCloudFigures(.whole)
+    private static let keptSecurityCloudFigures =
+        makeSecurityCloudFigures(FleetScope(excludesUnmanaged: true))
+
+    private static func makeSecurityCloudFigures(_ scope: FleetScope) -> SecurityCloudSummaryFigures {
+        let fleet = scoped(scope)
+        let mobile = fleet.mobile.richDevices.map {
             SecurityCloudCorrelation.udidRecord($0.general?.udid, source: "mobile")
         }
         return SecurityCloudSummaryFigures(
             rows: securityRiskRows,
             correlation: SecurityCloudCorrelation.build(
-                rows: securityRiskRows, inventory: outreachRecords + mobile))
-    }()
+                rows: securityRiskRows, inventory: fleet.macRecords + mobile))
+    }
 
     /// One in twenty devices is HIGH; the first Mac is, and the first eight Macs show all four.
     private static let riskCycle = [

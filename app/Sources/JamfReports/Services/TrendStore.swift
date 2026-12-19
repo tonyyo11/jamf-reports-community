@@ -681,7 +681,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
 
     /// The newest run of measured days that share the metric's basis, oldest first; nil for a
     /// metric with one definition. The bases are the ones the alerts, the HTML report and the
-    /// period report compare: `securityScoreBasis`, `complianceIsProxy`, `patchPctBasis` and the mobile `osCurrentBasis`.
+    /// period report compare: `securityScoreBasis`, `complianceIsProxy`, `patchPctBasis` and the mobile `osCurrentBasis`,
+    /// each beside the day's `scopeBasis` once any day in range leaves unmanaged devices out.
     nonisolated static func comparableValues(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> [Double]? {
@@ -724,7 +725,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         guard let measured = basisPoints(of: metric, in: summaries),
               let change = Array(zip(measured.dropFirst(), measured)).last(where: { $0.0.basis != $0.1.basis })
         else { return nil }
-        let now = change.0.basis
+        // The scope is compared first: a day that changed both says what the setting did.
+        if change.0.basis.scope != change.1.basis.scope {
+            return FleetScope.changeReason(from: change.1.basis.scope, to: change.0.basis.scope)
+        }
+        let now = change.0.basis.metric
         switch metric {
         case .patch where now == DailySummary.deviceWeightedPatchBasis:
             return L("Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage. Jamf Reports 2.9 changed the calculation.")
@@ -734,10 +739,10 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             return L("Compliance now reads the benchmark's own results, which were first read that day. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on.")
         case .stale, .activeDevices:
             return staleRuleChangeReason(
-                from: change.1.basis.flatMap(RecordedStaleRule.init(key:))?.rule,
+                from: change.1.basis.metric.flatMap(RecordedStaleRule.init(key:))?.rule,
                 to: now.flatMap(RecordedStaleRule.init(key:))?.rule)
         case .mobileStale, .mobilePlatform(_, .stale):
-            guard let before = change.1.basis.flatMap(Int.init), let after = now.flatMap(Int.init)
+            guard let before = change.1.basis.metric.flatMap(Int.init), let after = now.flatMap(Int.init)
             else { return nil }
             return L("A mobile device is now stale after more than \(after) days since its last inventory. Before, it was more than \(before) days, and those days could not be counted again.")
         case .mobileOSCurrent where now == MobileSummary.perPlatformFeedBasis,
@@ -748,11 +753,20 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }
     }
 
+    /// What a measured day's value was defined by: the devices it counted (`scope`, "" for the
+    /// whole fleet) and the metric's own basis. Two days compare only when both are equal, the
+    /// scope first. Never one joined string: the stale basis is parsed back into a rule.
+    struct MetricBasis: Equatable {
+        var scope: String
+        var metric: String?
+    }
+
     /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
-    /// definition.
+    /// definition. A figure whose population the scope changes has one only once a day in range
+    /// carries a scope marker, so with the setting off every result is the one it always was.
     private nonisolated static func basisPoints(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
-    ) -> [(point: TrendPoint, basis: String?)]? {
+    ) -> [(point: TrendPoint, basis: MetricBasis)]? {
         let read: (DailySummary) -> (value: Double?, basis: String?)
         switch metric {
         case .securityScore: read = { ($0.securityScore, $0.securityScoreBasis) }
@@ -779,14 +793,19 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
                 let entry = $0.mobile?.platforms?[word]
                 return (entry?.stale.map(Double.init), entry?.staleDays.map(String.init))
             }
-        default: return nil
+        default:
+            // No basis of its own; a scope marker in range gives it one.
+            guard metric.scopeReach != .none, summaries.contains(where: { $0.fleetScope != nil })
+            else { return nil }
+            read = { (trendValue(metric, in: $0), nil) }
         }
+        let reach = metric.scopeReach
         let points = summaries.sorted { $0.date < $1.date }.compactMap { day in
             let reading = read(day)
             return reading.value.map {
                 (point: TrendPoint(
                     date: day.parsedDate, value: $0, share: share(metric, in: day)),
-                 basis: reading.basis)
+                 basis: MetricBasis(scope: day.scopeBasis(reach), metric: reading.basis))
             }
         }
         switch metric {
@@ -800,12 +819,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// (or, at the start, the first day that records one), so an unknown rule never reads as a
     /// definition change.
     private nonisolated static func withUnknownRulesFilled(
-        _ points: [(point: TrendPoint, basis: String?)]
-    ) -> [(point: TrendPoint, basis: String?)] {
-        var known = points.first { $0.basis != nil }?.basis
+        _ points: [(point: TrendPoint, basis: MetricBasis)]
+    ) -> [(point: TrendPoint, basis: MetricBasis)] {
+        var known = points.first { $0.basis.metric != nil }?.basis.metric
         return points.map { entry in
-            if let basis = entry.basis { known = basis }
-            return (point: entry.point, basis: entry.basis ?? known)
+            if let rule = entry.basis.metric { known = rule }
+            return (point: entry.point,
+                    basis: MetricBasis(scope: entry.basis.scope, metric: entry.basis.metric ?? known))
         }
     }
 

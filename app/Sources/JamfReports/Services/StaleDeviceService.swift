@@ -84,6 +84,12 @@ struct StaleDeviceService: Sendable {
         /// Macs enrolled but without the Jamf binary (`BinaryMissing`). They are in no tier
         /// and not in `totalDevices`: nothing here, a wait or an email, gets the binary on.
         var binaryMissingCount = 0
+        /// Macs the fleet scope left out of the tiers and `totalDevices`; they stay in the
+        /// Devices list. Counted over the Macs with their binary, so a left-out Mac with no
+        /// binary is in `binaryMissingCount` alone.
+        var macsLeftOut = 0
+        /// What the screen says about them; nil with the switch off.
+        var scopeNote: FleetScopeNote?
 
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
@@ -111,13 +117,16 @@ struct StaleDeviceService: Sendable {
 
     /// Load devices for the profile and build stale device tiers.
     /// Returns `.empty` when no device data is available.
-    static func snapshot(profile: String, demoMode: Bool, staleDays: Int = 30) -> Snapshot {
+    static func snapshot(
+        profile: String, demoMode: Bool, staleDays: Int = 30, scope: FleetScope = .whole
+    ) -> Snapshot {
         let deviceSnapshot = DeviceInventoryService.load(profile: profile, demoMode: demoMode)
         return snapshot(
             from: deviceSnapshot.devices,
             staleDays: staleDays,
             staleBasis: deviceSnapshot.staleBasis,
-            dataCollectedDate: deviceSnapshot.generatedDate
+            dataCollectedDate: deviceSnapshot.generatedDate,
+            scope: scope
         )
     }
 
@@ -126,16 +135,22 @@ struct StaleDeviceService: Sendable {
     /// tier boundaries scale from it, and a Mac's tier follows its stale age under
     /// `staleBasis` (`StaleRule`). `dataCollectedDate` should be the source-file
     /// mtime from `DeviceInventoryService` so that `cacheSource` reflects collection
-    /// time, not device activity time.
+    /// time, not device activity time. `scope` leaves unmanaged Macs out of the tiers after the
+    /// Macs with no binary are counted from every record; the left-out Macs are in
+    /// `macsLeftOut` and stay in the Devices list.
     static func snapshot(
         from records: [DeviceInventoryRecord],
         staleDays: Int = 30,
         staleBasis: [StaleBasis] = StaleBasis.default,
         dataCollectedDate: Date? = nil,
-        now: Date = Date()
+        now: Date = Date(),
+        scope: FleetScope = .whole
     ) -> Snapshot {
         let binaryMissing = records.filter(\.isBinaryMissing).count
-        let records = records.filter { !$0.isBinaryMissing }
+        let split = scope.partition(records.filter { !$0.isBinaryMissing }) {
+            BinaryMissing.managed($0.managedState)
+        }
+        let records = split.kept
         guard !records.isEmpty else {
             // Preserve dataCollectedDate so cacheSource reflects collection time
             // even when no devices have been inventoried yet.
@@ -149,7 +164,9 @@ struct StaleDeviceService: Sendable {
                 snapshotDate: nil,
                 dataCollectedDate: collected,
                 staleBasis: staleBasis,
-                binaryMissingCount: binaryMissing
+                binaryMissingCount: binaryMissing,
+                macsLeftOut: split.leftOut,
+                scopeNote: scopeNote(scope, split.leftOut, split.unknown)
             )
         }
 
@@ -196,8 +213,16 @@ struct StaleDeviceService: Sendable {
             snapshotDate: mostRecentContact,
             dataCollectedDate: dataCollectedDate,
             staleBasis: staleBasis,
-            binaryMissingCount: binaryMissing
+            binaryMissingCount: binaryMissing,
+            macsLeftOut: split.leftOut,
+            scopeNote: scopeNote(scope, split.leftOut, split.unknown)
         )
+    }
+
+    /// The tiers count Macs only, so the note names no mobile figure.
+    private static func scopeNote(_ scope: FleetScope, _ leftOut: Int, _ unknown: Int) -> FleetScopeNote? {
+        scope.excludesUnmanaged
+            ? FleetScopeNote(macsLeftOut: leftOut, macsUnknown: unknown) : scope.unreadableNote
     }
 
     // MARK: - CSV export

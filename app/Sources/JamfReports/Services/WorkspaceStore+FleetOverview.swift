@@ -18,7 +18,10 @@ struct FleetWorkspaceOverview: Sendable {
 
 extension WorkspaceStore {
     /// Changes with the sidebar profile, so switching it reloads Fleet.
-    var fleetOverviewLoadKey: String { "\(demoMode)|\(profile)" }
+    var fleetOverviewLoadKey: String {
+        // The demo's figures follow the in-memory scope, so a toggle reloads them.
+        "\(demoMode)|\(profile)|\(demoMode && demoFleetScope.excludesUnmanaged)"
+    }
 
     /// `fleetOverviewLoadKey` plus what changes the issues without a profile switch: the percent
     /// format and a count raised when a collect, a Refresh or a config save ends.
@@ -59,7 +62,8 @@ extension WorkspaceStore {
         let products = environmentProducts
         if demoMode {
             return OverviewHealth.build(
-                summaries: DemoData.fleetSummaries(for: profile), rules: [], products: products)
+                summaries: DemoData.fleetSummaries(for: profile, scope: demoFleetScope),
+                rules: [], products: products)
         }
         let name = profile
         return await Task.detached(priority: .utility) {
@@ -83,11 +87,11 @@ extension WorkspaceStore {
             profile: name, summary: summaries.last, platforms: platforms)
     }
 
-    /// The demo workspace's own summaries (`DemoData.fleetSummaries(for:)`).
+    /// The demo workspace's own summaries (`DemoData.fleetSummaries(for:scope:)`).
     private func demoFleetOverview() -> FleetWorkspaceOverview {
-        let summaries = DemoData.fleetSummaries(for: profile)
+        let summaries = DemoData.fleetSummaries(for: profile, scope: demoFleetScope)
         return FleetWorkspaceOverview(
             profile: profile, summary: summaries.last,
-            platforms: DemoData.platformOverview(for: profile))
+            platforms: DemoData.platformOverview(for: profile, scope: demoFleetScope))
     }
 }

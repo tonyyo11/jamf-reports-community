@@ -55,12 +55,13 @@ enum ProtectPartModel {
     /// counted by the same `DeviceQuery.count` the link lists with.
     static func noRecordLines(
         devices: [FleetDevice], inventory: ProtectProCorrelation.Inventory, withheldHours: Int?,
-        opensDeviceList: Bool, hasInventory: Bool
+        opensDeviceList: Bool, hasInventory: Bool, scope: FleetScope = .whole
     ) -> NoRecordLines {
         guard hasInventory else { return .none }
         if let withheldHours { return .withheld(hours: withheldHours) }
         func count(_ predicate: DevicePredicate) -> Count {
-            let query = DeviceQuery(platforms: [.macOS], predicates: [predicate])
+            let query = scope.queryScope(
+                DeviceQuery(platforms: [.macOS], predicates: [predicate]))
             let n = query.count(in: devices, resolved: .none)
             var link = query
             link.shown = ShownFigure(count: n, figure: .other)

@@ -253,5 +253,6 @@ enum ConfigSchema {
             "score_factors": Node(SecurityControlPolicy.FactorKeys.self, list: true),
         ]),
         "display": Node(DisplayConfig.CodingKeys.self),
+        "devices": Node(DevicesConfig.CodingKeys.self),
     ])
 }

@@ -157,6 +157,9 @@ Overview, Fleet, Devices, Trends and Health Audit: where the fleet stands and ho
   day) in the window.
   Data source: the collected inventory of every platform (tier 1); the table shows what
   jamf-cli collected, and no CSV export is merged in.
+  With **Leave unmanaged devices out** on (Config › Output › Device scope), a count that follows
+  the switch opens the list with a removable "Unmanaged devices left out" filter; remove it to
+  see the unmanaged devices, which the list never hides.
 - **Device page** — double-click a device. It shows the device's readings with their source and
   date, a **Timeline** of what changed on it and when (see Data Provenance), its attention reasons, its groups, Jamf Protect, **Open in Jamf Pro** and, for a Jamf
   Pro device, **Refresh from server**, which reads that device again and saves the answer.

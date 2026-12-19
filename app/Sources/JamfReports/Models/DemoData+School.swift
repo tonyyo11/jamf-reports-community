@@ -45,12 +45,16 @@ extension DemoData {
 
     /// The district's newest daily summary, written by the live School writer and dated on the
     /// last demo trend week, as meridian-prod's newest summary is.
-    static let schoolSummary: DailySummary? = {
+    static let schoolSummary: DailySummary? = schoolSummary(scope: .whole)
+
+    /// The same summary under a fleet scope: what the writer would record for the demo district
+    /// with `devices.exclude_unmanaged` on, marker included.
+    static func schoolSummary(scope: FleetScope) -> DailySummary? {
         ReportEngine.schoolSummary(
             from: schoolSnapshot, date: trendDates.last ?? "2026-04-20",
-            staleDays: 30, now: schoolCollectedAt,
+            staleDays: 30, now: schoolCollectedAt, scope: scope,
             collectionSources: [SchoolFleetService.devicesKind: "live"], collectedByHost: nil)
-    }()
+    }
 
     // MARK: - Devices
 

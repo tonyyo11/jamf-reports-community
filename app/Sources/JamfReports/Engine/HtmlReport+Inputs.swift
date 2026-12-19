@@ -51,20 +51,58 @@ extension HtmlReport {
         var platformAuditStamp: AuditRows.PlatformStamp?
         var eaRows: [EAResultRow]?
         var fleet: SecurityFleetCounts?
+        /// The fleet over every Mac, which P0 and P1 count; `fleet` when the report has no scope.
+        var wholeFleet: SecurityFleetCounts?
         /// Oldest first, as `SummaryJSONParser.parseDirectory` returns them.
         var summaries: [DailySummary] = []
         /// Catalog object counts, only the kinds the workspace has.
         var catalogCounts: [(label: String, count: Int)] = []
         var sources: [DataSource] = []
 
-        /// Macs in the fleet: the security summary's count, else the overview's.
+        /// Macs in the fleet: the security summary's count, else the overview's. With
+        /// `devices.exclude_unmanaged` on, the kept Macs when the `security` rows could recount
+        /// them (`scopeRun`).
         var totalDevices: Int = 0
-        /// Macs in `computers` that are stale under the stale rule.
+        /// Macs in `computers` that are stale under the stale rule, over the kept Macs.
         var staleMacCount: Int = 0
-        /// Macs in `computers` that are unmanaged and have never checked in (`BinaryMissing`).
+        /// Macs in `computers` that are unmanaged and have never checked in (`BinaryMissing`),
+        /// whole fleet: the Needs attention sentence and its own line count every one.
         var binaryMissingCount: Int = 0
-        /// Macs in `computers` that MDM reaches while their check-in or inventory lags.
+        /// The same Macs among the kept ones: what the daily summary's stale count still holds.
+        /// nil with the switch off, when it is `binaryMissingCount`.
+        var keptBinaryMissingCount: Int?
+        /// Macs in `computers` that MDM reaches while their check-in or inventory lags, over the
+        /// kept Macs.
         var contactGapCounts: [ContactGap: Int] = [:]
+        /// The fleet scope this report counted under; nil with the switch off. The Step 10
+        /// disclosure reads the left-out counts from it.
+        var scopeRun: SummaryScopeRun?
+        /// The `computers` rows a Mac figure counts; nil with the switch off or when the Macs
+        /// could not be counted (then `computers`). `computers` stays every row, for the
+        /// figures that count the whole fleet (binary missing, the safety net, Management Health).
+        var keptComputers: [[String: Any]]?
+        /// The `device-compliance` rows a Mac figure counts; nil as `keptComputers`.
+        var keptDeviceCompliance: [[String: Any]]?
+        /// The kept Macs plus the Macs without the Jamf binary, which the intervention list shows
+        /// under their own reason whatever the scope; nil as `keptComputers`.
+        var interventionComputers: [[String: Any]]?
+        /// Every Mac in the fleet when a figure's numerator counts every Mac (agent coverage);
+        /// nil when `totalDevices` is that count.
+        var wholeFleetDevices: Int?
+        /// `totalDevices` is the overview's server-wide count: no `security` summary to scope it.
+        var totalIsWholeFleet = false
+        /// Mobile devices left out of the mobile section; nil with the switch off or when the
+        /// rows cannot say.
+        var mobileLeftOut: Int?
+        /// Mobile devices kept with no readable managed state; nil with the switch off.
+        var mobileUnknown: Int?
+
+        var macRows: [[String: Any]] { keptComputers ?? computers }
+        var complianceRows: [[String: Any]] { keptDeviceCompliance ?? deviceCompliance }
+        var interventionRows: [[String: Any]] { interventionComputers ?? computers }
+        var agentFleetDevices: Int { wholeFleetDevices ?? totalDevices }
+        /// The binary-missing Macs the stale figure includes.
+        var staleIncludedBinaryMissing: Int { keptBinaryMissingCount ?? binaryMissingCount }
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.
         var management: ManagementHealth?
         /// The enrollment safety net; read only for the Needs attention sentence.
@@ -137,7 +175,7 @@ extension HtmlReport {
             rows("Profile status", ["profile-status"]), uniqueKey: "unique_profiles")
         inputs.appStatus = failureReport(
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
-        inputs.deviceCompliance = rows("Device compliance", ["device-compliance"])
+        inputs.deviceCompliance = rows("Device compliance", CoreDashboard.complianceKinds)
         inputs.patchFailures = rows(
             "Patch device failures", ["patch-device-failures", "patch-failures"])
         inputs.updateFailures = Self.updateFailureRows(
@@ -167,16 +205,25 @@ extension HtmlReport {
             inputs.protectAgents = loadProtectAgents()
         }
         inputs.computers = resolvingLocationNames(
-            rows("Computers", ["computers", "computers-inventory"]),
+            rows("Computers", CoreDashboard.computersKinds),
             buildings: buildings, departments: departments)
 
         let secSummary = inputs.security.first { $0["section"] as? String == "summary" }
         let secData = secSummary?["data"] as? [String: Any] ?? [:]
         inputs.totalDevices = asInt(secData["total_devices"])
             ?? overviewDeviceCount(inputs.overview)
-        inputs.staleMacCount = staleComputers(inputs.computers, now: now).count
+        let run = makeScopeRun(inputs)
+        inputs.scopeRun = run
+        let security = scopedSecurityCounts(run: run)
+        (inputs.fleet, inputs.wholeFleet, inputs.p0Gaps) = (
+            security.fleet, security.whole, security.p0Gaps)
+        if let run {
+            applyScope(run, security: security, to: &inputs)
+        }
+        inputs.staleMacCount = staleComputers(inputs.macRows, now: now).count
         inputs.binaryMissingCount = binaryMissingComputers(inputs.computers).count
-        inputs.contactGapCounts = contactGapCounts(inputs.computers, now: now)
+        if run != nil { inputs.keptBinaryMissingCount = binaryMissingComputers(inputs.macRows).count }
+        inputs.contactGapCounts = contactGapCounts(inputs.macRows, now: now)
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         inputs.management = ManagementReport.health(
@@ -208,7 +255,6 @@ extension HtmlReport {
         inputs.serverHealth = ServerHealth.load(
             dataDir: dataDir, warningDays: warningDays, now: now, optIn: optIn,
             maxAgeHours: ReportConfig.cacheAgeHours(config))
-        (inputs.fleet, inputs.p0Gaps) = securityCounts()
         if !(config.securityAgents ?? []).isEmpty,
            let url = track("Extension attribute results", "ea-results"),
            let data = BoundedFile.readLogged(url, inside: dataDir) {
@@ -224,7 +270,7 @@ extension HtmlReport {
             inputs.deploymentLevels = config.thresholds?.resolvedDeploymentLevels ?? .defaults
         }
         inputs.summaries = loadDailySummaries()
-        inputs.p0 = inputs.summaries.last?.actionItemsP0 ?? inputs.fleet?.p0
+        inputs.p0 = inputs.summaries.last?.actionItemsP0 ?? inputs.wholeFleet?.p0
         if let latest = inputs.summaries.last {
             sources.append(.init(
                 label: "Daily summaries", kind: "snapshots/summaries", date: latest.parsedDate))
@@ -238,8 +284,12 @@ extension HtmlReport {
             inputs.patchHistoryNow = history.now
         }
         if sections.contains(.mobileFleet) {
-            let mobile = MobileFleetService.load(dataDir: dataDir)
+            let loaded = MobileFleetService.load(dataDir: dataDir)
+            let (mobile, mobileLeftOut) = loaded.scoped(by: fleetScope)
             inputs.mobile = mobile
+            inputs.mobileLeftOut = mobileLeftOut
+            inputs.mobileUnknown = fleetScope.excludesUnmanaged
+                ? loaded.unknownManagedState(by: fleetScope) : nil
             if mobile.totalDevices > 0 {
                 sources.append(.init(
                     label: "Mobile devices", kind: MobileFleetService.deviceKind,
@@ -249,6 +299,25 @@ extension HtmlReport {
         }
         inputs.sources = sources
         return inputs
+    }
+
+    /// The kept lists, the Mac total and the whole-fleet count for a scoped run. The Mac lists
+    /// stay whole when the run could not count the Macs (`macsScoped`).
+    func applyScope(
+        _ run: SummaryScopeRun, security: SecurityCounts, to inputs: inout Inputs
+    ) {
+        if run.macsScoped {
+            inputs.keptComputers = inputs.computers.filter { keepsMac($0, run: run) }
+            inputs.keptDeviceCompliance = inputs.deviceCompliance.filter {
+                keepsComplianceRow($0, run: run)
+            }
+            inputs.interventionComputers = inputs.computers.filter {
+                keepsMac($0, run: run) || BinaryMissing.isMissing(computer: $0)
+            }
+        }
+        // With no `security` summary the total stays the overview's, which is server-wide.
+        if let total = security.total { inputs.totalDevices = total } else { inputs.totalIsWholeFleet = true }
+        if run.wholeMacs > 0 { inputs.wholeFleetDevices = run.wholeMacs }
     }
 
     /// The `{summary, failures}` envelope of `profile-status` and `app-status`; nil for any
