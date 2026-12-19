@@ -4162,7 +4162,8 @@ struct ReportEngine: Sendable {
                 AttentionLog.raise(.lostModeStripFailed,
                                    "Mobile device list not saved: lost-mode text not removed")
                 stateStore?.record(
-                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             AttentionLog.clear(.lostModeStripFailed)
@@ -4175,7 +4176,8 @@ struct ReportEngine: Sendable {
                 onLine(.init(timestamp: Date(), level: .warn,
                     text: "[warn] \(kind): unexpected payload shape — snapshot not saved"))
                 stateStore?.record(
-                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = reduced
@@ -4186,7 +4188,8 @@ struct ReportEngine: Sendable {
                 onLine(.init(timestamp: Date(), level: .warn,
                     text: "[warn] \(kind): unexpected payload shape — snapshot not saved"))
                 stateStore?.record(
-                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = reduced
@@ -4196,7 +4199,8 @@ struct ReportEngine: Sendable {
                 onLine(.init(timestamp: Date(), level: .warn,
                     text: "[warn] \(kind): unexpected payload shape — snapshot not saved"))
                 stateStore?.record(
-                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = reduced
@@ -4208,7 +4212,8 @@ struct ReportEngine: Sendable {
                         + (keepAccountNames ? "" : " and account names")
                         + " could not be removed from the payload — snapshot not saved"))
                 stateStore?.record(
-                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = stripped
@@ -4219,7 +4224,8 @@ struct ReportEngine: Sendable {
                     text: "[warn] \(kind): account names could not be removed from the "
                         + "payload — snapshot not saved"))
                 stateStore?.record(
-                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = stripped
@@ -4229,7 +4235,8 @@ struct ReportEngine: Sendable {
                     text: "[warn] \(kind): contact details could not be removed from the "
                         + "payload — snapshot not saved"))
                 stateStore?.record(
-                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = stripped

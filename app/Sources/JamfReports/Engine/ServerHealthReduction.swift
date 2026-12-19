@@ -68,9 +68,8 @@ enum ServerHealthReduction {
     /// location; a field missing or of another type is left out, never 0. The Apple ID, email,
     /// organization name and the app `content` never reach disk.
     private static func volumePurchasing(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = ReportEngine.recordRows(of: object) else { return nil }
         let kept: [[String: Any]] = rows.map { row in
-            guard let row = row as? [String: Any] else { return [:] }
             var location: [String: Any] = [:]
             location["id"] = ReportEngine.idText(row["id"])
             location["locationName"] = row["locationName"] as? String
@@ -90,7 +89,7 @@ enum ServerHealthReduction {
     /// normalised to an ISO instant with `Z`. A row whose time cannot be read never wins
     /// "newest"; an instance with only such rows keeps its first row with no time.
     private static func adeSyncs(_ object: Any) -> Data? {
-        guard let rows = recordRows(of: object) else { return nil }
+        guard let rows = ReportEngine.recordRows(of: object) else { return nil }
         var newest: [String: (row: [String: Any], date: Date?)] = [:]
         for row in rows {
             guard let id = ReportEngine.idText(row["instanceId"]) else { continue }
@@ -104,6 +103,8 @@ enum ServerHealthReduction {
             guard let current = newest[id] else { newest[id] = (kept, date); continue }
             if let date, current.date.map({ date > $0 }) ?? true { newest[id] = (kept, date) }
         }
+        // Rows that name no instance at all were not read: saving none would read as measured.
+        guard rows.isEmpty || !newest.isEmpty else { return nil }
         // Failing first, so the cap never drops a failing instance before a successful one.
         func failing(_ row: [String: Any]) -> Bool {
             ServerHealth.ADESync.isFailing(state: row["syncState"] as? String)
@@ -122,9 +123,9 @@ enum ServerHealthReduction {
     /// One `{type}` per notification: `params` names Jamf objects and `id` is the server's, and
     /// neither is shown. An empty list is a real zero and is saved as `[]`.
     private static func notifications(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = ReportEngine.recordRows(of: object) else { return nil }
         let kept: [[String: Any]] = rows.map { row in
-            guard let type = (row as? [String: Any])?["type"] as? String else { return [:] }
+            guard let type = row["type"] as? String else { return [:] }
             return ["type": type]
         }
         return try? JSONSerialization.data(withJSONObject: kept)
@@ -138,13 +139,13 @@ extension ServerHealthReduction {
     /// `{totalCount}`: the rotations waiting, from the envelope's own count or its record rows.
     fileprivate static func lapsPending(_ object: Any) -> Data? {
         let count = int((object as? [String: Any])?["totalCount"])
-            ?? recordRows(of: object)?.count
+            ?? ReportEngine.recordRows(of: object)?.count
         guard let count else { return nil }
         return try? JSONSerialization.data(withJSONObject: ["totalCount": count])
     }
 
     fileprivate static func accounts(_ object: Any, now: Date) -> Data? {
-        guard let rows = recordRows(of: object) else { return nil }
+        guard let rows = ReportEngine.recordRows(of: object) else { return nil }
         var counts = ["total": rows.count, "fullAccessLocal": 0, "fullAccessFederated": 0,
                       "withFailedLogins": 0, "passwordOlderThanYear": 0, "passwordAgeUnknown": 0,
                       "failedLoginsUnknown": 0]
@@ -174,7 +175,7 @@ extension ServerHealthReduction {
     }
 
     fileprivate static func apiClients(_ object: Any) -> Data? {
-        guard let rows = recordRows(of: object) else { return nil }
+        guard let rows = ReportEngine.recordRows(of: object) else { return nil }
         var counts = ["total": rows.count, "disabled": 0, "enabledWithTokenOverOneDay": 0,
                       "tokenLifetimeUnknown": 0, "enabledUnknown": 0]
         for row in rows {
@@ -203,16 +204,6 @@ extension ServerHealthReduction {
 
     private static func int(_ value: Any?) -> Int? { wholeCount(value) }
 
-    /// The rows of a saved list when every entry is a record, for a reduction that counts or
-    /// keeps them. A list with an entry that is not a record was not read whole, a shape this
-    /// reader has not seen, so it gives nil (as `MacSectionReduction` does) and never a count
-    /// or an empty list shown as measured; `null` and `[]` stay an empty list.
-    fileprivate static func recordRows(of object: Any) -> [[String: Any]]? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
-        let records = rows.compactMap { $0 as? [String: Any] }
-        return records.count == rows.count ? records : nil
-    }
-
     private static func bool(_ value: Any?) -> Bool? {
         guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID()
         else { return nil }
@@ -227,6 +218,16 @@ extension ReportEngine {
         if object is NSNull { return [] }
         if let rows = object as? [Any] { return rows }
         return (object as? [String: Any])?["results"] as? [Any]
+    }
+
+    /// The rows of a saved list when every entry is a record, for a reduction that counts or
+    /// keeps them. A list with an entry that is not a record was not read whole, a shape this
+    /// reader has not seen, so it gives nil and never a count or an empty list shown as
+    /// measured; `null` and `[]` stay an empty list.
+    static func recordRows(of object: Any) -> [[String: Any]]? {
+        guard let rows = listRows(of: object) else { return nil }
+        let records = rows.compactMap { $0 as? [String: Any] }
+        return records.count == rows.count ? records : nil
     }
 }
 
@@ -302,7 +303,7 @@ extension ServerHealthReduction {
     /// log retention has no change history. jamf-cli's `null` for no policies is an empty list.
     fileprivate static func logRetention(_ object: Any) -> Data? {
         guard let dict = object as? [String: Any],
-              let policies = dict["retentionPolicies"].flatMap(ReportEngine.listRows(of:))
+              let policies = dict["retentionPolicies"].flatMap(ReportEngine.recordRows(of:))
         else { return nil }
         let fields: [String: SettingField] = [
             "displayName": .string, "retentionPeriod": .wholeNumber,
@@ -310,9 +311,8 @@ extension ServerHealthReduction {
         ]
         var kept: [String: Any] = [:]
         if let hour = typed(dict["hourOfDay"], as: .wholeNumber) { kept["hourOfDay"] = hour }
-        kept["retentionPolicies"] = policies.map { policy -> [String: Any] in
-            let row = policy as? [String: Any] ?? [:]
-            return fields.reduce(into: [:]) { out, entry in
+        kept["retentionPolicies"] = policies.map { row -> [String: Any] in
+            fields.reduce(into: [:]) { out, entry in
                 if let value = typed(row[entry.key], as: entry.value) { out[entry.key] = value }
             }
         }
@@ -335,7 +335,7 @@ extension ServerHealthReduction {
     /// One `{id, softwareTitleName, patchSourceEnabled, packages: [{version}]}` per title; a
     /// value of another type is left out. jamf-cli's `null` for no titles saves as `[]`.
     fileprivate static func patchTitles(_ object: Any) -> Data? {
-        guard let rows = recordRows(of: object) else { return nil }
+        guard let rows = ReportEngine.recordRows(of: object) else { return nil }
         var kept: [[String: Any]] = []
         for row in rows {
             var title: [String: Any] = [:]
@@ -368,10 +368,10 @@ extension ServerHealthReduction {
     fileprivate static func adeDevices(_ object: Any) -> Data? {
         guard let merged = object as? [String: Any],
               let instances = wholeCount(merged["instances"]),
-              let results = merged["results"] as? [Any] else { return nil }
-        let rows = results.map { result -> [String: Any] in
-            let row = result as? [String: Any] ?? [:]
-            return adeDeviceFields.reduce(into: [:]) { out, key in
+              let results = merged["results"].flatMap(ReportEngine.recordRows(of:))
+        else { return nil }
+        let rows = results.map { row in
+            adeDeviceFields.reduce(into: [String: Any]()) { out, key in
                 if let value = row[key] as? String { out[key] = value }
             }
         }
@@ -396,7 +396,7 @@ extension ServerHealthReduction {
     /// is unseen). A list with an entry that is not a record, and an answer that is not a list,
     /// save nothing and the collect is recorded as failed.
     fileprivate static func restrictedSoftware(_ object: Any) -> Data? {
-        guard let rows = recordRows(of: object) else { return nil }
+        guard let rows = ReportEngine.recordRows(of: object) else { return nil }
         return try? JSONSerialization.data(withJSONObject: ["total": rows.count])
     }
 }
