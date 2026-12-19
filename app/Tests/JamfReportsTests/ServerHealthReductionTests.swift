@@ -301,12 +301,16 @@ final class ServerHealthReductionTests: XCTestCase {
             kind: "admin-accounts", payload: Data(#""text""#.utf8), now: now))
     }
 
-    func testAnEntryThatIsNotARecordIsNotAnAccountOrAnAPIClient() throws {
-        XCTAssertEqual(try counts("admin-accounts", Data(#"[{"accountType":"DEFAULT"},5,"x"]"#.utf8))["total"], 1)
-        XCTAssertEqual(try counts("api-integrations", Data(#"[{"enabled":true},5,null]"#.utf8))["total"], 1)
+    /// A count over a list with an entry that is not a record would be shown as measured
+    /// though the list was not read whole; such a list gives no count.
+    func testAListWithAnEntryThatIsNotARecordIsNoAccountOrAPIClientCount() throws {
+        XCTAssertEqual(try counts("admin-accounts", Data(#"[{"accountType":"DEFAULT"},{}]"#.utf8))["total"], 2)
+        XCTAssertEqual(try counts("api-integrations", Data(#"[{"enabled":true},{}]"#.utf8))["total"], 2)
         for kind in ["admin-accounts", "api-integrations"] {
-            XCTAssertNil(ServerHealthReduction.reduce(
-                kind: kind, payload: Data("[1,2]".utf8), now: now), kind)
+            for payload in ["[1,2]", #"[{"accountType":"DEFAULT"},5,"x"]"#, "[{},null]"] {
+                XCTAssertNil(ServerHealthReduction.reduce(
+                    kind: kind, payload: Data(payload.utf8), now: now), "\(kind) \(payload)")
+            }
         }
     }
 
@@ -342,10 +346,11 @@ final class ServerHealthReductionTests: XCTestCase {
                                   Data(#"{"totalCount":2,"results":[{},{}]}"#.utf8)),
                        ["totalCount": 2])
         XCTAssertEqual(try counts("laps-pending-rotations",
-                                  Data(#"{"results":[{},{},{},"x"]}"#.utf8)), ["totalCount": 3],
-                       "an entry that is not a record is not a pending rotation")
-        XCTAssertNil(ServerHealthReduction.reduce(
-            kind: "laps-pending-rotations", payload: Data(#"{"results":[1,2,3]}"#.utf8), now: now))
+                                  Data(#"{"results":[{},{},{}]}"#.utf8)), ["totalCount": 3])
+        for payload in [#"{"results":[{},{},{},"x"]}"#, #"{"results":[1,2,3]}"#] {
+            XCTAssertNil(ServerHealthReduction.reduce(
+                kind: "laps-pending-rotations", payload: Data(payload.utf8), now: now), payload)
+        }
         // A bare list or null counts its rows, so `[]` is a measured zero (see the fallback test).
         for bad in ["\"x\"", #"{"totalCount":"2"}"#, #"{"totalCount":-1}"#, "{}"] {
             XCTAssertNil(ServerHealthReduction.reduce(
@@ -627,14 +632,33 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertEqual(try restrictedTotal(#"{"results":[{"id":1}]}"#), 1)
         let out = try XCTUnwrap(ServerHealthReduction.reduce(
             kind: ReportEngine.restrictedSoftwareKind,
-            payload: Data(#"[{"id":1,"name":"Secret App","process_name":"x"},{},"odd",3,null]"#.utf8)))
-        XCTAssertEqual(String(decoding: out, as: UTF8.self), #"{"total":2}"#,
-                       "an entry that is not a record is not a restricted-software record")
+            payload: Data(#"[{"id":1,"name":"Secret App","process_name":"x"},{},{"a":2}]"#.utf8)))
+        XCTAssertEqual(String(decoding: out, as: UTF8.self), #"{"total":3}"#)
     }
 
-    func testARestrictedSoftwareListWithNoRecordInItIsNotACount() throws {
-        for payload in [#"["odd"]"#, "[1,2]", "[null]", #"{"results":["x",2]}"#] {
+    /// An entry that is not a record makes the list a shape this reader has not seen, whether
+    /// it holds no record at all or one among the others.
+    func testARestrictedSoftwareListWithAnEntryThatIsNotARecordIsNotACount() throws {
+        for payload in [#"["odd"]"#, "[1,2]", "[null]", #"{"results":["x",2]}"#,
+                        #"[{"id":1},"odd"]"#, "[{},3,null]"] {
             XCTAssertNil(try restrictedTotal(payload), payload)
+        }
+    }
+
+    /// The two readers that save rows, not a count, refuse the same lists: a list of strings
+    /// must not save `[]`, which the screens show as a measured empty list.
+    func testADESyncsAndPatchTitlesRefuseAListWithAnEntryThatIsNotARecord() {
+        let row = #"{"instanceId":"1","syncState":"COMPLETED","timestamp":"2026-12-01T00:00:00Z"}"#
+        let title = #"{"id":"a","softwareTitleName":"T","patchSourceEnabled":true}"#
+        for kind in [ServerHealth.adeSyncsKind, ReportEngine.patchTitleConfigurationsKind] {
+            for payload in [#"["x"]"#, "[1,2]", "[null]", #"[\#(row),"x"]"#, #"[\#(title),3]"#] {
+                XCTAssertNil(ServerHealthReduction.reduce(
+                    kind: kind, payload: Data(payload.utf8), now: now), "\(kind) \(payload)")
+            }
+            XCTAssertNotNil(ServerHealthReduction.reduce(
+                kind: kind, payload: Data("[]".utf8), now: now), kind)
+            XCTAssertNotNil(ServerHealthReduction.reduce(
+                kind: kind, payload: Data("null".utf8), now: now), kind)
         }
     }
 

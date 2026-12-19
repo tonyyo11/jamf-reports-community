@@ -90,9 +90,9 @@ enum ServerHealthReduction {
     /// normalised to an ISO instant with `Z`. A row whose time cannot be read never wins
     /// "newest"; an instance with only such rows keeps its first row with no time.
     private static func adeSyncs(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = recordRows(of: object) else { return nil }
         var newest: [String: (row: [String: Any], date: Date?)] = [:]
-        for case let row as [String: Any] in rows {
+        for row in rows {
             guard let id = ReportEngine.idText(row["instanceId"]) else { continue }
             let date = (row["timestamp"] as? String).flatMap(ADESyncTime.parse)
             var kept: [String: Any] = ["instanceId": id]
@@ -203,13 +203,14 @@ extension ServerHealthReduction {
 
     private static func int(_ value: Any?) -> Int? { wholeCount(value) }
 
-    /// The record rows of a saved list, for a reduction that counts them. An entry that is not a
-    /// record is not counted. A list with entries and no record in it is a shape this reader has
-    /// not seen, so it gives nil, not a measured 0; `null` and `[]` stay an empty list.
+    /// The rows of a saved list when every entry is a record, for a reduction that counts or
+    /// keeps them. A list with an entry that is not a record was not read whole, a shape this
+    /// reader has not seen, so it gives nil (as `MacSectionReduction` does) and never a count
+    /// or an empty list shown as measured; `null` and `[]` stay an empty list.
     fileprivate static func recordRows(of object: Any) -> [[String: Any]]? {
         guard let rows = ReportEngine.listRows(of: object) else { return nil }
         let records = rows.compactMap { $0 as? [String: Any] }
-        return records.isEmpty && !rows.isEmpty ? nil : records
+        return records.count == rows.count ? records : nil
     }
 
     private static func bool(_ value: Any?) -> Bool? {
@@ -334,9 +335,9 @@ extension ServerHealthReduction {
     /// One `{id, softwareTitleName, patchSourceEnabled, packages: [{version}]}` per title; a
     /// value of another type is left out. jamf-cli's `null` for no titles saves as `[]`.
     fileprivate static func patchTitles(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = recordRows(of: object) else { return nil }
         var kept: [[String: Any]] = []
-        for case let row as [String: Any] in rows {
+        for row in rows {
             var title: [String: Any] = [:]
             if let id = row["id"] as? String { title["id"] = id }
             if let name = row["softwareTitleName"] as? String { title["softwareTitleName"] = name }
