@@ -203,7 +203,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Fleet Overview")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Fleet Overview"),
-                                      subtitle: "Generated: \(ts)", ncols: 4)
+                                      subtitle: "Generated: \(ts)", ncols: 4,
+                                      scope: wholeFleetSheetNote(["Fleet Overview"]))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 42)
         ws.setColumnWidth(2, 2, 24)
@@ -362,7 +363,8 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(title: t("Patch Compliance"),
                                       subtitle: snapshotSubtitle(names: ["patch-status", "patch_status"],
                                                                   generated: ts),
-                                      ncols: ncols)
+                                      ncols: ncols,
+                                      scope: wholeFleetSheetNote(["Patch Compliance"]))
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 1, 10)
         ws.setColumnWidth(2, 2, 12)
@@ -807,7 +809,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Inventory Summary")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Inventory Summary"),
-                                      subtitle: "Generated: \(ts)", ncols: 3)
+                                      subtitle: "Generated: \(ts)", ncols: 3,
+                                      scope: wholeFleetSheetNote(["Inventory Summary"]))
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 1, 18)
         ws.setColumnWidth(2, 2, 14)
@@ -1301,7 +1304,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Hardware Models")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Hardware Models"),
-                                      subtitle: "Generated: \(ts)", ncols: 2)
+                                      subtitle: "Generated: \(ts)", ncols: 2,
+                                      scope: wholeFleetSheetNote(["Hardware Models"]))
         ws.setColumnWidth(0, 0, 40)
         ws.setColumnWidth(1, 1, 14)
 
@@ -3010,7 +3014,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("OS Currency"),
             subtitle: "Source: SOFA (sofa.macadmins.io) | Generated: \(ts)",
-            ncols: headers.count
+            ncols: headers.count, scope: osCurrencyScopeNote
         )
         ws.setColumnWidth(0, 1, 18)
         ws.setColumnWidth(2, 9, 16)
