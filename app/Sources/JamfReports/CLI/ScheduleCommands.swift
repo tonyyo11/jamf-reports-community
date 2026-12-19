@@ -136,7 +136,10 @@ struct Schedules: AsyncParsableCommand {
                         config: config, beforeWorkspaceSetup: true)
                 if let refusal { throw Invalid(description: refusal) }
             }
-            let tierSet: Set<CollectionTier>? = try tiers.map(CLIRun.parseTiers)
+            // A list that names no tier stores none, as `--scheduled-run --tiers` reads it: the
+            // schedule's mode then picks its tiers.
+            let tierSet: Set<CollectionTier>? = try tiers.map(CLIRun.tierTokens)
+                .flatMap { $0.isEmpty ? nil : $0 }
             let excluded = exclude?.split(separator: ",")
                 .map(ProfileName.name(fromListElement:)).filter { !$0.isEmpty }
             let schedule = Schedule(

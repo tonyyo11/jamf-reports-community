@@ -442,7 +442,8 @@ versions in this repository map to git tags.
 - The screens read config.yaml as UTF-8 text only, as the report does: one in another encoding is skipped with a message, where the screens could read a device scope the report would not load.
 - A Jamf School collect that fails with exit code 2 now exits 1, not 7, when a source that saved a snapshot before is the one that failed, whatever other sources are not due; a source that never saved one still leaves the run partial.
 - A scheduled run that stood down for another Mac and then rendered a report with sheets that failed to write now records partial and exits 7, not skipped with exit 0. With every sheet written it stays skipped.
-- A schedule that ran no profile (every one skipped or left out) is recorded as skipped, not ok; its exit code is still 0.
+- A schedule that ran no profile (every one skipped or left out) now shows as skipped, not ok, on the `tick:` line; its exit code is still 0.
+- `jamf-reports schedules add --tiers ,` (a list that names no tier) now stores no tiers, so the schedule's mode picks them, as the background item's own `--tiers` reads such a list. It used to store every tier, which ran a snapshot-only schedule's inventory and scan tiers.
 
 ## [2.12.0] - 2026-11-23
 

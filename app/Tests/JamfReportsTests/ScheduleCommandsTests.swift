@@ -43,6 +43,17 @@ final class ScheduleCommandsTests: XCTestCase {
         XCTAssertTrue(r.enabled)
     }
 
+    /// A list that names no tier is no list, as `--scheduled-run --tiers ,` reads it: the
+    /// schedule's mode picks its tiers, not "every tier" stored in the record.
+    func testAddWithAnEmptyTierListStoresNoTiers() throws {
+        for list in ["", ",", " , "] {
+            let r = try Schedules.Add.record(
+                name: "n", profile: "alpha", allProfiles: false, exclude: nil,
+                mode: "snapshot-only", cadence: "Daily 06:20", tiers: list, disabled: false)
+            XCTAssertNil(r.tiers, "--tiers '\(list)'")
+        }
+    }
+
     func testAddAllProfilesWithExclusions() throws {
         let r = try Schedules.Add.record(
             name: "fleet", profile: "alpha", allProfiles: true, exclude: "dummy, sandbox",
