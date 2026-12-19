@@ -519,8 +519,10 @@ final class CoreDashboardTests: XCTestCase {
 
         XCTAssertTrue(try XCTUnwrap(text(sheet, row: 1, col: 0)).hasPrefix(subtitlePrefix(7)))
         XCTAssertEqual(count(in: sheet, label: "Total Computers"), 6)
-        XCTAssertEqual(count(in: sheet, label: "Checked In (within 7 days)"), 3)
+        XCTAssertEqual(count(in: sheet, label: "Checked In (within 7 days)"), 2,
+                       "6 and 7 days; the Mac with no date is not in contact")
         XCTAssertEqual(count(in: sheet, label: "Overdue (>7 days)"), 3)
+        XCTAssertEqual(count(in: sheet, label: CoreDashboard.notCountedLabel), 1)
     }
 
     func testCheckinHealthMovesWithTheConfiguredThreshold() throws {

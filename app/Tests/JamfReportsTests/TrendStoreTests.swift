@@ -77,7 +77,7 @@ final class TrendStoreTests: XCTestCase {
         XCTAssertEqual(store.points(metric: .activeDevices).map(\.value), [0])
     }
 
-    /// Active is the fleet minus its stale Macs, live and demo alike; the demo
+    /// In the demo Active is the fleet minus its stale Macs (no demo Mac lacks a date); the demo
     /// used to plot the whole fleet under Active Computers.
     func testActiveDevicesDemoSeriesExcludesStaleMacs() {
         let points = TrendDemoSeries.points(for: .activeDevices, range: .all, scope: .whole)

@@ -124,7 +124,7 @@ final class StaleBasisReportsTests: XCTestCase {
         XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "3",
                        "2, 2 and 20 days; M2 is 25")
         XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "1")
-        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "0")
+        XCTAssertEqual(try row(dash, "Active Devices", CoreDashboard.notCountedLabel)[1], "0")
         XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "4")
         XCTAssertEqual(try subtitle(dash, "Active Devices", prefix: "Stale threshold")?
             .hasPrefix("Stale threshold: 21 days |"), true,
@@ -150,7 +150,7 @@ final class StaleBasisReportsTests: XCTestCase {
         try dash.writeActiveDevices()
         XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "1")
         XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "0")
-        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "1")
+        XCTAssertEqual(try row(dash, "Active Devices", CoreDashboard.notCountedLabel)[1], "1")
         XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "2")
     }
 
@@ -244,6 +244,56 @@ final class StaleBasisReportsTests: XCTestCase {
         XCTAssertEqual(metrics.recentCount, 2)
         XCTAssertEqual(metrics.inactiveCount, 1, "100 days: 91 to 180")
         XCTAssertEqual(metrics.offlineCount, 0)
+    }
+
+    // MARK: - A Mac with no usable date is not in contact
+
+    /// Mac 2 has no date at all (and jamf-cli does not flag it); Mac 3's date is in the future.
+    private var undated: [[String: Any]] {
+        [complianceRow(1, days: 2), complianceRow(4, days: 10),
+         ["name": "Mac-2", "serial": "SER2", "managed": true, "stale": false],
+         complianceRow(3, days: -3)]
+    }
+
+    /// "Checked In" is the Macs in contact (`StaleRule.isActive`), not the total less the overdue:
+    /// a Mac with no date or a date in the future is neither, and the sheet says how many.
+    func testCheckInHealthDoesNotCountAMacWithNoUsableDateAsCheckedIn() throws {
+        let dash = try dashboard("", compliance: undated)
+        try dash.writeCheckinHealth()
+        XCTAssertEqual(try row(dash, "Check-in Health", "Total Computers")[1], "4")
+        XCTAssertEqual(try row(dash, "Check-in Health", "Checked In (within 7 days)")[1], "1")
+        XCTAssertEqual(try row(dash, "Check-in Health", "Overdue (>7 days)")[1], "1")
+        XCTAssertEqual(try row(dash, "Check-in Health", CoreDashboard.notCountedLabel)[1], "2")
+    }
+
+    func testCheckInHealthAddsNoRowWhenEveryMacHasADate() throws {
+        let dash = try dashboard("")
+        try dash.writeCheckinHealth()
+        let labels = try cells(dash, "Check-in Health").map { text($0.value) }
+        XCTAssertFalse(labels.contains(CoreDashboard.notCountedLabel))
+    }
+
+    /// "Recent" is the Macs in contact: one with no date or a future date is in no tier, and the
+    /// sheet says how many.
+    func testTheExecutiveSummaryRecentTierCountsOnlyMacsInContact() throws {
+        let dash = try dashboard("", compliance: undated)
+        let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
+        XCTAssertEqual(metrics.recentCount, 2, "2 and 10 days")
+        XCTAssertEqual(metrics.unagedCount, 2)
+        let sheet = Workbook().addSheet("Executive Summary")
+        dash.renderExecutiveSummaryRows(into: sheet, metrics: metrics)
+        let labels = try XCTUnwrap(sheet.dedupedCells).map { text($0.value) }
+        XCTAssertTrue(labels.contains("Not counted (no usable date)"))
+    }
+
+    func testTheExecutiveSummaryHasNoNotCountedRowWhenEveryMacHasADate() throws {
+        let dash = try dashboard("")
+        let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
+        XCTAssertEqual(metrics.unagedCount, 0)
+        let sheet = Workbook().addSheet("Executive Summary")
+        dash.renderExecutiveSummaryRows(into: sheet, metrics: metrics)
+        let labels = try XCTUnwrap(sheet.dedupedCells).map { text($0.value) }
+        XCTAssertFalse(labels.contains("Not counted (no usable date)"))
     }
 
     /// The score's rows name the dates the score counted: with no `computers` snapshot the

@@ -54,7 +54,7 @@ final class NeverCheckedInReportsTests: XCTestCase {
         try dash.writeActiveDevices()
         XCTAssertEqual(try value(dash, "Active Devices", "Stale Devices"), "1")
         XCTAssertEqual(try value(dash, "Active Devices", "Active (in contact)"), "1")
-        XCTAssertEqual(try value(dash, "Active Devices", "Not counted (no usable date)"), "0",
+        XCTAssertEqual(try value(dash, "Active Devices", CoreDashboard.notCountedLabel), "0",
                        "the Mac that never checked in is stale, not uncounted")
     }
 

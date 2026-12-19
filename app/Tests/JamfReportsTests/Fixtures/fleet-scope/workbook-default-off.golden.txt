@@ -15,10 +15,11 @@ Patch Fleet Compliance,—
 FileVault Coverage,80.0%
 SIP Coverage,83.3%
 Firewall Coverage,40.0%
-Recent (0–30d),26
+Recent (0–30d),25
 Stale — Offline (31–90d),0
 Stale — Inactive (91–180d),3
 Stale — Dormant (180d+),1
+Not counted (no usable date),1
 P0 Action Items (FV/SIP/FW gaps),26
 P0 Not Reported (FV/SIP/FW values),3
 P1 Action Items (Gatekeeper gaps),4
@@ -253,8 +254,9 @@ Threshold: 7 days | Generated: <run>,,,,,
 ,,,,,
 Computers,Count,% of Total,,,
 Total Computers,30,,,,
-Checked In (within 7 days),26,86.7%,,,
+Checked In (within 7 days),25,83.3%,,,
 Overdue (>7 days),4,13.3%,,,
+Not counted (no usable date or no Jamf binary),1,3.3%,,,
 ,,,,,
 Name,Serial,Last Contact,Last Check-in,Last Inventory,Reason
 Fleet-Mac-03,FXTR0203FS,,,2026-12-10,Jamf binary missing
@@ -288,7 +290,7 @@ Stale threshold: 30 days | Generated: <run>,
 Total Computers,30
 Active (in contact),25
 Stale Devices,4
-Not counted (no usable date),1
+Not counted (no usable date or no Jamf binary),1
 Managed,24
 Unmanaged,6
 == Patch Velocity
