@@ -18,8 +18,7 @@ extension DailySummary {
         // No rollup weighs a mobile figure, and a Mac count would weigh it wrongly without a
         // word. A caller that needs one adds its population's count here.
         if reach == .mobile || reach == .macsAndMobile {
-            assertionFailure("rollupWeight has no weight for a \(reach) figure")
-            return totalDevices
+            preconditionFailure("DailySummary.rollupWeight has no weight for a \(reach) figure")
         }
         guard let scope = fleetScope, let leftOut = scope.macsLeftOut else { return totalDevices }
         let aggregate = scope.macsBase?.hasSuffix(Self.managedOnlyBaseSuffix) == true
