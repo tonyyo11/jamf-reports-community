@@ -99,6 +99,24 @@ final class FleetScopeTests: XCTestCase {
         XCTAssertFalse(FleetScope.KeepResult.leftOut.isKept)
     }
 
+    /// `countsUnplaced` says a serial belongs to a Mac the join cannot place, so a `security` row
+    /// of a Mac `unplacedCount` already holds is not counted again.
+    func testCountsUnplacedSaysWhetherASerialBelongsToAMacTheJoinCannotPlace() throws {
+        let twins: [[String: Any]] = [
+            ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
+            ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
+            computer(id: "3", serial: "OK", remote: false),
+        ]
+        let keys = try XCTUnwrap(on.unmanagedKeys(computers: twins, compliance: []))
+        XCTAssertEqual(keys.unplacedCount, 2)
+        XCTAssertTrue(keys.countsUnplaced(serial: "TWIN"))
+        XCTAssertTrue(keys.countsUnplaced(serial: " twin "), "trimmed and lowercased")
+        XCTAssertFalse(keys.countsUnplaced(serial: "OK"), "placed by its ID")
+        XCTAssertFalse(keys.countsUnplaced(serial: "NOT-LISTED"))
+        XCTAssertFalse(keys.countsUnplaced(serial: nil))
+        XCTAssertFalse(keys.countsUnplaced(serial: "  "))
+    }
+
     func testNoReadableSourceGivesNoKeysNotZeroLeftOut() {
         XCTAssertNil(on.unmanagedKeys(computers: nil, compliance: nil))
         XCTAssertEqual(

@@ -206,6 +206,8 @@ struct FleetScope: Sendable, Equatable {
 /// both, by the same rules as `ComputerDateIndex` (a shared identifier matches nothing).
 struct UnmanagedKeys: Sendable {
     private let index: ComputerDateIndex
+    /// The serials of the Macs the join cannot place: `unplacedCount` holds them.
+    private let unplacedSerials: Set<String>
     enum Source: String, Sendable, Hashable, CaseIterable { case computers, compliance }
 
     /// Every Mac either source lists.
@@ -264,6 +266,8 @@ struct UnmanagedKeys: Sendable {
         let index = ComputerDateIndex(macs)
         let placed = macs.filter { Self.isPlaced($0, in: index) }
         self.index = index
+        unplacedSerials = Set(macs.filter { !Self.isPlaced($0, in: index) }
+            .compactMap { Self.key($0.serial) })
         macCount = macs.count
         placedCount = placed.count
         unmanagedCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == false }.count
@@ -284,6 +288,12 @@ struct UnmanagedKeys: Sendable {
     /// shared serial alone is still `.unmatched` and kept.
     private static func isPlaced(_ mac: ComputerDates, in index: ComputerDateIndex) -> Bool {
         index.match(jamfID: mac.jamfID, serial: mac.serial) != nil
+    }
+
+    /// Whether the serial belongs to a Mac the join cannot place. A row of another source (a
+    /// `security` row) that carries it names a Mac `unplacedCount` already holds.
+    func countsUnplaced(serial: String?) -> Bool {
+        Self.key(serial).map(unplacedSerials.contains) ?? false
     }
 
     fileprivate func result(jamfID: String?, serial: String?) -> FleetScope.KeepResult {

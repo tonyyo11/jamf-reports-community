@@ -279,18 +279,26 @@ struct SecurityPostureService: Sendable {
             fleetCounts: fleet,
             wholeFleetCounts: basis?.recounted == true ? basis?.whole : nil,
             wholeFleetMacs: run?.macsScoped == true ? run?.wholeMacs : nil,
-            scopeNote: scopeNote(run: run, basis: basis, scope: scope),
+            scopeNote: scopeNote(run: run, basis: basis, scope: scope, items: items),
             policy: policy
         )
     }
 
     /// The footnote under the header: the Macs left out, and the figures that count every Mac.
     private static func scopeNote(
-        run: SummaryScopeRun?, basis: ReportEngine.SecurityBasis?, scope: FleetScope
+        run: SummaryScopeRun?, basis: ReportEngine.SecurityBasis?, scope: FleetScope,
+        items: [SecurityReportItem]
     ) -> FleetScopeNote? {
         guard var run else { return scope.unreadableNote }
         // The shares are whole fleet when the rows could not recount them, as the summary marks.
         run.securityWholeFleet = basis?.recounted != true
+        // The Macs those rows cannot tie to a flag are in the figures they recounted.
+        if basis?.recounted == true {
+            run.securityUnmatchedMacs = ReportEngine.unmatchedSecurityMacs(
+                run: run, devices: items.compactMap {
+                    if case .device(let device) = $0 { device } else { nil }
+                })
+        }
         return FleetScopeNote(run: run, wholeFleet: [L("Action Items"), L("Agent coverage")])
     }
 

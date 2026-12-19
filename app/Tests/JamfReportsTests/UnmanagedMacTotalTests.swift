@@ -306,4 +306,53 @@ final class UnmanagedMacTotalTests: XCTestCase {
         XCTAssertEqual(day.fleetScope?.macsBase, "security:managed-only")
         XCTAssertEqual(day.fleetScope?.securityWholeFleet, false)
     }
+
+    // MARK: A security row the join cannot place
+
+    /// The `security` rows the workspace holds now, with the fixture's serial fixes applied.
+    private func installedSecurityRows() throws -> [[String: Any]] {
+        let folder = fixture.dataDir.appendingPathComponent("security", isDirectory: true)
+        let file = try XCTUnwrap(FileManager.newestJSONFile(in: folder))
+        return try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String: Any]])
+    }
+
+    /// The installed rows with `total_devices` raised to cover `extra` per-Mac rows added.
+    private func writeSecurity(adding extra: [[String: Any]]) throws {
+        var rows = try installedSecurityRows()
+        var data = try XCTUnwrap(rows[0]["data"] as? [String: Any])
+        data["total_devices"] = (data["total_devices"] as? Int ?? 0) + Set(
+            extra.compactMap { $0["serial"] as? String }).count
+        rows[0]["data"] = data
+        try fixture.write("security", rows: rows + extra)
+    }
+
+    private func orphan(_ serial: String) throws -> [String: Any] {
+        var row = try securityDevice(named: 5)
+        row["name"] = "Only-In-Security-\(serial)"
+        row["serial"] = serial
+        return row
+    }
+
+    /// A `security` row the join cannot tie to a flag is kept, and the note counts its Mac once
+    /// however many rows name it: a serial no other source lists, as well as the fixture's two
+    /// Macs that share a serial (their rows carry no Jamf ID) and its Mac with no serial.
+    func testTheNoteCountsEverySecurityMacTheJoinCannotTieToAFlagOnce() throws {
+        let before = SecurityPostureService.load(profile: fixture.profile, scope: Self.on)
+        XCTAssertNotNil(before.wholeFleetCounts, "set up: the rows recount the kept Macs")
+        XCTAssertEqual(before.scopeNote?.unmatched, 3, "Macs 7, 8 share a serial; Mac 9 has none")
+        try writeSecurity(adding: [orphan("ONLY-A"), orphan("ONLY-A"), orphan("ONLY-B")])
+        let after = SecurityPostureService.load(profile: fixture.profile, scope: Self.on)
+        XCTAssertNotNil(after.wholeFleetCounts, "set up: the rows still recount")
+        XCTAssertEqual(after.scopeNote?.unmatched, 5, "two more Macs, ONLY-A once")
+    }
+
+    /// With the rows unable to recount the shares, no figure counted them: the note names only
+    /// the Macs the `computers` and `device-compliance` join cannot place.
+    func testASecurityRowIsNotCountedWhenTheRowsDoNotRecountTheShares() throws {
+        try setSecurityTotal(30, devices: [orphan("ONLY-A")])
+        let posture = SecurityPostureService.load(profile: fixture.profile, scope: Self.on)
+        XCTAssertNil(posture.wholeFleetCounts, "set up: one row cannot recount 26 kept Macs")
+        XCTAssertEqual(posture.scopeNote?.unmatched, 0, "the join places every listed Mac")
+    }
 }
