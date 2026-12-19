@@ -380,7 +380,7 @@ struct TrendsView: View {
             } else if !workspaceStore.demoMode && trendStore.isEmpty {
                 emptyState
             } else {
-                heroHeader
+                heroPageHeader
                 // PR-13: shared StaleDataBanner surfaces freshness above
                 // the hero chart. Suppressed in demo mode (the demo
                 // dataset is intentionally static and not user-perceivably
@@ -398,6 +398,7 @@ struct TrendsView: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                ScopeFootnote(notes: scopeNotes)
                 let hero = heroModel
                 HeroSelectionHost(resetOn: range) {
                     TrendsHeroChart(model: hero, selection: $0, actions: heroActions)
