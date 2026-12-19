@@ -55,3 +55,28 @@ private struct SchoolDeviceHealthRow: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+#if DEBUG
+#Preview("School device health") {
+    pagePreview(
+        Group {
+            if let health = SchoolDeviceHealth(DemoData.schoolSnapshot) {
+                SchoolDeviceHealthCard(health: health)
+            }
+        }
+        .padding(Theme.Metrics.pagePadH))
+}
+
+#Preview("School device health, user groups not read") {
+    var snapshot = DemoData.schoolSnapshot
+    snapshot.userGroups = nil
+    snapshot.unreadable.insert(SchoolFleetService.userGroupsKind)
+    return pagePreview(
+        Group {
+            if let health = SchoolDeviceHealth(snapshot) {
+                SchoolDeviceHealthCard(health: health)
+            }
+        }
+        .padding(Theme.Metrics.pagePadH))
+}
+#endif
