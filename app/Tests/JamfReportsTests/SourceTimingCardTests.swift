@@ -1,0 +1,227 @@
+import XCTest
+@testable import JamfReports
+
+/// What the Source timing card says and how its model runs. The view itself is rendered by the
+/// previews and `LocalizationLayoutTests`.
+@MainActor
+final class SourceTimingCardTests: XCTestCase {
+
+    private func command(
+        outcome: SourceTiming.Outcome = .finished, wall: Double? = 12.4, exit: Int? = 0,
+        seen: Int = 0, calls: [SourceTiming.Call] = [], bytes: Int? = nil,
+        nonSuccess: Int? = nil, retried: Int? = nil, waited: Double? = nil
+    ) -> SourceTiming.Command {
+        SourceTiming.Command(
+            kind: "computers", product: "pro", command: "pro computers list", outcome: outcome,
+            exitCode: exit, wallSeconds: wall, callsSeen: seen, droppedLines: 0,
+            throttleWaitSeconds: waited, approxBytesTotal: bytes, nonSuccessCalls: nonSuccess,
+            retriedCalls: retried, calls: calls)
+    }
+
+    private func call(_ path: String?, headers: Int? = nil, total: Int? = nil) -> SourceTiming.Call {
+        SourceTiming.Call(
+            method: "GET", path: path, page: nil, pageSize: nil, status: 200, headersMs: headers,
+            totalMs: total, size: nil, approxBytes: nil, drained: nil, retry: nil)
+    }
+
+    // MARK: - Text
+
+    func testDurationsUseSymbolsAndAbsentIsADash() {
+        XCTAssertEqual(SourceTimingText.duration(milliseconds: 412), "412 ms")
+        XCTAssertEqual(SourceTimingText.duration(milliseconds: 2_340), "2.3 s")
+        XCTAssertEqual(SourceTimingText.duration(milliseconds: 65_000), "1 min 5 s")
+        XCTAssertEqual(SourceTimingText.duration(seconds: nil), "—")
+        XCTAssertEqual(SourceTimingText.size(bytes: nil), "—")
+        XCTAssertEqual(SourceTimingText.duration(seconds: 0), "0 ms", "zero is a measurement")
+    }
+
+    func testCallsAreSingularPluralAndNOfMWhenTheCapKeptFewer() {
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 1, calls: [call("/a")])), "1 call")
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 0)), "0 calls")
+        let kept = Array(repeating: call("/a"), count: 3)
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 3, calls: kept)), "3 calls")
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 1_400, calls: kept)), "3 of 1400 calls",
+                       "numbers format under POSIX: no separator")
+    }
+
+    func testTheSlowestCallNamesItsPathOrSaysTheCallsRanInParallel() {
+        let calls = [call("/api/v1/a", headers: 20, total: 90), call("/api/v1/b", headers: 30, total: 700),
+                     call("/api/v1/c", headers: 900)]
+        XCTAssertEqual(SourceTimingText.slowest(command(calls: calls)),
+                       "slowest response 900 ms on /api/v1/c", "headers-only time counts")
+        XCTAssertEqual(SourceTimingText.slowest(command(calls: [call(nil, total: 2_000)])),
+                       "slowest response 2.0 s, path unknown (parallel calls)")
+        XCTAssertEqual(SourceTimingText.slowest(command(calls: [call("/a")])),
+                       "slowest response —", "a call with no time is not the slowest")
+        XCTAssertEqual(SourceTimingText.slowest(command()), "slowest response —")
+    }
+
+    func testTheSummaryShowsADashForEveryValueNobodyMeasured() {
+        let text = SourceTimingText.summary(command(seen: 0), skipReason: nil)
+        XCTAssertTrue(text.contains("about —"), text)
+        XCTAssertTrue(text.contains("non-2xx —"), text)
+        XCTAssertTrue(text.contains("retried —"), text)
+        XCTAssertFalse(text.contains("rate-limit"), "no wait was reported")
+        let measured = SourceTimingText.summary(
+            command(exit: 4, seen: 2, bytes: 3_400_000, nonSuccess: 1, retried: 0, waited: 1.5),
+            skipReason: nil)
+        XCTAssertTrue(measured.contains("exit code 4"), measured)
+        XCTAssertTrue(measured.contains("non-2xx 1"), measured)
+        XCTAssertTrue(measured.contains("retried 0"), "zero is shown as 0, not a dash")
+        XCTAssertTrue(measured.contains("rate-limit wait 1.5 s"), measured)
+        XCTAssertFalse(SourceTimingText.summary(command(exit: 0), skipReason: nil).contains("exit code"))
+    }
+
+    func testARowThatNeverRanSaysWhy() {
+        XCTAssertEqual(
+            SourceTimingText.summary(command(outcome: .skipped, wall: nil), skipReason: "turned off in Settings"),
+            "turned off in Settings")
+        XCTAssertEqual(
+            SourceTimingText.summary(command(outcome: .skipped, wall: nil), skipReason: nil),
+            "Not offered for this workspace any more")
+        XCTAssertEqual(SourceTimingText.summary(command(outcome: .launchFailed, wall: nil), skipReason: nil),
+                       "jamf-cli could not be started")
+        XCTAssertEqual(SourceTimingText.summary(command(outcome: .cancelled, wall: nil), skipReason: nil),
+                       "Stopped before it began")
+    }
+
+    func testEachOutcomeHasADistinctLabelAndOnlyFailureIsRed() {
+        let outcomes: [SourceTiming.Outcome] = [
+            .finished, .stoppedAtLimit, .cancelled, .launchFailed, .skipped]
+        XCTAssertEqual(Set(outcomes.map(SourceTimingText.outcome)).count, outcomes.count)
+        XCTAssertEqual(outcomes.filter { SourceTimingText.tone($0) == .danger }, [.launchFailed])
+    }
+
+    func testRefusalsReadAsSentencesTheCardCanShow() {
+        XCTAssertEqual(
+            SourceTimingText.message(for: SourceTimingService.Refusal.needsNewerJamfCLI(installed: "1.37.0")),
+            "Needs jamf-cli 1.38.0 or later; this Mac has 1.37.0")
+        XCTAssertEqual(
+            SourceTimingText.message(for: SourceTimingService.Refusal.needsNewerJamfCLI(installed: nil)),
+            "Needs jamf-cli 1.38.0 or later; jamf-cli was not found")
+        XCTAssertEqual(
+            SourceTimingText.message(for: SourceTimingService.Refusal.blocked("not ready")), "not ready")
+        XCTAssertEqual(
+            SourceTimingText.message(for: CLIBridgeError.timingInProgress),
+            CLIBridgeError.timingInProgress.errorDescription)
+    }
+
+    // MARK: - Model
+
+    private func model(
+        executor: StubTimingExecutor = StubTimingExecutor(), version: String? = "1.38.0",
+        directory: URL
+    ) -> SourceTimingCardModel {
+        SourceTimingCardModel(
+            executor: executor,
+            dependencies: timingDependencies(version: version, directory: directory))
+    }
+
+    private func waitUntilIdle(_ model: SourceTimingCardModel) async throws {
+        while model.running { try await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    func testARunShowsItsResultAndTheSavedFile() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let cardModel = model(
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]),
+            directory: folder)
+        cardModel.start(profile: "lab", kinds: ["computers"])
+        XCTAssertTrue(cardModel.running)
+        try await waitUntilIdle(cardModel)
+        XCTAssertNil(cardModel.failure)
+        XCTAssertNil(cardModel.progress)
+        XCTAssertEqual(cardModel.shown?.record.commands.map(\.outcome), [.finished])
+        XCTAssertEqual(cardModel.shown?.saved, .file(folder.appendingPathComponent("source-timing.json")))
+    }
+
+    func testARefusedRunShowsTheReasonAndNoResult() async throws {
+        _ = useTemporaryTickLock()
+        let executor = StubTimingExecutor()
+        let cardModel = model(executor: executor, version: "1.37.0", directory: try timingTempFolder())
+        cardModel.start(profile: "lab", kinds: ["computers"])
+        try await waitUntilIdle(cardModel)
+        XCTAssertEqual(cardModel.failure, "Needs jamf-cli 1.38.0 or later; this Mac has 1.37.0")
+        XCTAssertNil(cardModel.shown)
+        XCTAssertTrue(executor.asks.isEmpty)
+    }
+
+    func testStopEndsTheRunAndKeepsWhatWasRead() async throws {
+        _ = useTemporaryTickLock()
+        let entered = SourceTimingFlag(), release = SourceTimingFlag()
+        let executor = StubTimingExecutor(
+            captures: ["computers": timingCapture(timingCall("/api/v4/computers-inventory"))],
+            beforeAnswer: { _ in
+                entered.set()
+                while !release.isSet { try? await Task.sleep(for: .milliseconds(10)) }
+            })
+        let cardModel = model(executor: executor, directory: try timingTempFolder())
+        cardModel.start(profile: "lab", kinds: ["computers", "scripts"])
+        while !entered.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        cardModel.stop()
+        release.set()
+        try await waitUntilIdle(cardModel)
+        XCTAssertEqual(cardModel.shown?.record.commands.map(\.outcome), [.cancelled, .cancelled])
+        XCTAssertEqual(executor.asks.map(\.kind), ["computers"])
+    }
+
+    func testASecondStartWhileRunningDoesNothing() async throws {
+        _ = useTemporaryTickLock()
+        let release = SourceTimingFlag()
+        let executor = StubTimingExecutor(beforeAnswer: { _ in
+            while !release.isSet { try? await Task.sleep(for: .milliseconds(10)) }
+        })
+        let cardModel = model(executor: executor, directory: try timingTempFolder())
+        cardModel.start(profile: "lab", kinds: ["computers"])
+        cardModel.start(profile: "lab", kinds: ["scripts"])
+        release.set()
+        try await waitUntilIdle(cardModel)
+        XCTAssertEqual(executor.asks.map(\.kind), ["computers"])
+        cardModel.start(profile: "lab", kinds: [])
+        XCTAssertFalse(cardModel.running, "nothing ticked is not a run")
+    }
+
+    func testTheSavedResultLoadsAtOpenAndANewerRunIsNotReplacedByIt() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let executor = StubTimingExecutor(captures: [
+            "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+        ])
+        let first = model(executor: executor, directory: folder)
+        first.start(profile: "lab", kinds: ["computers"])
+        try await waitUntilIdle(first)
+
+        let reopened = model(directory: folder)
+        await reopened.loadSaved(profile: "lab")
+        // The file keeps whole seconds (iso8601), so the start time is compared to a second.
+        XCTAssertEqual(reopened.shown?.record.commands, first.shown?.record.commands)
+        XCTAssertEqual(
+            reopened.shown?.record.startedAt.timeIntervalSince1970 ?? 0,
+            first.shown?.record.startedAt.timeIntervalSince1970 ?? -10, accuracy: 1)
+        XCTAssertEqual(reopened.shown?.saved, .file(folder.appendingPathComponent("source-timing.json")))
+
+        let running = model(executor: executor, directory: folder)
+        running.start(profile: "lab", kinds: ["scripts"])
+        try await waitUntilIdle(running)
+        let newer = running.shown
+        await running.loadSaved(profile: "lab")
+        XCTAssertEqual(running.shown, newer)
+    }
+
+    func testAFileThatIsNotReadIsShownAsUnreadableNotAsNoResult() async throws {
+        let folder = try timingTempFolder()
+        try Data("not json".utf8).write(to: folder.appendingPathComponent("source-timing.json"))
+        let cardModel = model(directory: folder)
+        await cardModel.loadSaved(profile: "lab")
+        XCTAssertTrue(cardModel.savedUnreadable)
+        XCTAssertNil(cardModel.shown)
+
+        let empty = model(directory: try timingTempFolder())
+        await empty.loadSaved(profile: "lab")
+        XCTAssertFalse(empty.savedUnreadable, "no file is simply no result")
+        XCTAssertNil(empty.shown)
+    }
+}
