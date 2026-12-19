@@ -260,15 +260,31 @@ extension ReportEngine {
 
     /// The Macs the `security` rows name that the join cannot tie to a flag, each once: a serial
     /// no source lists, a serial two Macs share (a row carries no Jamf ID) or no serial. The join
-    /// keeps them (`.unmatched`), and the figures counted over these rows hold them. A row of a
-    /// Mac the join cannot place at all is in `unplacedCount` already. Zero without keys.
-    static func unmatchedSecurityMacs(run: SummaryScopeRun, devices: [SecurityDevice]) -> Int {
-        guard let keys = run.keys else { return 0 }
-        return Set(devices.enumerated().compactMap { index, device -> String? in
-            guard run.scope.keeps(jamfID: nil, serial: device.serial, keys: keys) == .unmatched,
-                  !keys.countsUnplaced(serial: device.serial) else { return nil }
-            return identity(of: device, at: index)
-        }).count
+    /// keeps them (`.unmatched`), and the figures counted over these rows hold them. The Macs
+    /// `unplacedCount` holds for a serial are not counted again, so a serial's rows add only the
+    /// Macs beyond them. A row with no serial cannot be tied to a Mac the join holds, so it is
+    /// counted beside them. Zero without keys, and when the rows did not recount the shares.
+    static func unmatchedSecurityMacs(
+        run: SummaryScopeRun, items: [SecurityReportItem], recounted: Bool
+    ) -> Int {
+        guard recounted, let keys = run.keys else { return 0 }
+        var devices: [SecurityDevice] = []
+        for case .device(let device) in items { devices.append(device) }
+        var perSerial: [String: Set<String>] = [:]
+        var serialless = Set<String>()
+        for (index, device) in devices.enumerated()
+        where run.scope.keeps(jamfID: nil, serial: device.serial, keys: keys) == .unmatched {
+            let identity = identity(of: device, at: index)
+            guard let serial = UnmanagedKeys.key(device.serial) else {
+                serialless.insert(identity)
+                continue
+            }
+            perSerial[serial, default: []].insert(identity)
+        }
+        let listed = perSerial.reduce(0) { total, entry in
+            total + max(0, entry.value.count - keys.unplaced(serial: entry.key))
+        }
+        return listed + serialless.count
     }
 
     /// The `security` on-counts and device rows the shares are counted over, with the Macs the

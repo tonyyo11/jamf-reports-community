@@ -99,9 +99,9 @@ final class FleetScopeTests: XCTestCase {
         XCTAssertFalse(FleetScope.KeepResult.leftOut.isKept)
     }
 
-    /// `countsUnplaced` says a serial belongs to a Mac the join cannot place, so a `security` row
-    /// of a Mac `unplacedCount` already holds is not counted again.
-    func testCountsUnplacedSaysWhetherASerialBelongsToAMacTheJoinCannotPlace() throws {
+    /// `unplaced(serial:)` says how many Macs `unplacedCount` holds for a serial, so the `security`
+    /// rows of those Macs are not counted again.
+    func testUnplacedCountsTheMacsTheJoinCannotPlaceForASerial() throws {
         let twins: [[String: Any]] = [
             ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
             ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
@@ -109,12 +109,74 @@ final class FleetScopeTests: XCTestCase {
         ]
         let keys = try XCTUnwrap(on.unmanagedKeys(computers: twins, compliance: []))
         XCTAssertEqual(keys.unplacedCount, 2)
-        XCTAssertTrue(keys.countsUnplaced(serial: "TWIN"))
-        XCTAssertTrue(keys.countsUnplaced(serial: " twin "), "trimmed and lowercased")
-        XCTAssertFalse(keys.countsUnplaced(serial: "OK"), "placed by its ID")
-        XCTAssertFalse(keys.countsUnplaced(serial: "NOT-LISTED"))
-        XCTAssertFalse(keys.countsUnplaced(serial: nil))
-        XCTAssertFalse(keys.countsUnplaced(serial: "  "))
+        XCTAssertEqual(keys.unplaced(serial: "TWIN"), 2)
+        XCTAssertEqual(keys.unplaced(serial: " twin "), 2, "trimmed and lowercased")
+        XCTAssertEqual(keys.unplaced(serial: "OK"), 0, "placed by its ID")
+        XCTAssertEqual(keys.unplaced(serial: "NOT-LISTED"), 0)
+        XCTAssertEqual(keys.unplaced(serial: nil), 0)
+        XCTAssertEqual(keys.unplaced(serial: "  "), 0)
+    }
+
+    /// The `security` rows of Macs the join cannot tie to a flag, as a run counts them.
+    private func unmatchedSecurityMacs(
+        computers: [[String: Any]], rows: [(name: String?, serial: String?)],
+        recounted: Bool = true
+    ) throws -> (total: Int, unplaced: Int) {
+        let keys = try XCTUnwrap(on.unmanagedKeys(computers: computers, compliance: []))
+        let run = SummaryScopeRun(
+            scope: on, keys: keys, aggregate: computers.count, base: "security", overview: nil)
+        let items = try JSONDecoder().decode([SecurityReportItem].self, from: try JSONSerialization
+            .data(withJSONObject: rows.map { row -> [String: Any] in
+                var item: [String: Any] = ["section": "device"]
+                if let name = row.name { item["name"] = name }
+                if let serial = row.serial { item["serial"] = serial }
+                return item
+            }))
+        let added = ReportEngine.unmatchedSecurityMacs(run: run, items: items, recounted: recounted)
+        return (keys.unplacedCount + added, keys.unplacedCount)
+    }
+
+    /// Two Macs with no Jamf ID share a serial, and each has a `security` row: the note counts
+    /// the two Macs once, as `unplacedCount` does.
+    func testSecurityRowsOfTheMacsTheJoinCannotPlaceAreNotCountedTwice() throws {
+        let twins: [[String: Any]] = [
+            ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
+            ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
+        ]
+        let counted = try unmatchedSecurityMacs(
+            computers: twins, rows: [("a", "TWIN"), ("b", "twin ")])
+        XCTAssertEqual(counted.unplaced, 2)
+        XCTAssertEqual(counted.total, 2, "the rows name the two Macs the join already counts")
+        let more = try unmatchedSecurityMacs(
+            computers: twins, rows: [("a", "TWIN"), ("b", "TWIN"), ("c", "TWIN")])
+        XCTAssertEqual(more.total, 3, "a third Mac beyond the two the join holds")
+    }
+
+    /// One Mac of a shared serial is placed by its own ID and the other is not: their rows carry
+    /// no ID, so both are unmatched, and the placed Mac's row is counted beyond the unplaced one.
+    func testASharedSerialPlacedByOneMacAndNotTheOtherCountsBothRows() throws {
+        let computers: [[String: Any]] = [
+            computer(id: "3", serial: "SHARED", remote: true),
+            ["general": [String: Any](), "hardware": ["serialNumber": "SHARED"]],
+        ]
+        let counted = try unmatchedSecurityMacs(
+            computers: computers, rows: [("placed", "SHARED"), ("unplaced", "SHARED")])
+        XCTAssertEqual(counted.unplaced, 1)
+        XCTAssertEqual(counted.total, 2)
+    }
+
+    func testASecurityRowWithNoSerialIsCountedOncePerRow() throws {
+        let counted = try unmatchedSecurityMacs(
+            computers: [computer(id: "1", serial: "ONE", remote: true)],
+            rows: [("x", nil), ("x", nil), ("y", nil), (nil, nil), (nil, nil)])
+        XCTAssertEqual(counted.total, 4, "x once, y, and each row with no name or serial")
+    }
+
+    func testSecurityRowsAreNotCountedWhenTheyDidNotRecountTheShares() throws {
+        let counted = try unmatchedSecurityMacs(
+            computers: [computer(id: "1", serial: "ONE", remote: true)],
+            rows: [("x", "UNLISTED")], recounted: false)
+        XCTAssertEqual(counted.total, 0)
     }
 
     func testNoReadableSourceGivesNoKeysNotZeroLeftOut() {

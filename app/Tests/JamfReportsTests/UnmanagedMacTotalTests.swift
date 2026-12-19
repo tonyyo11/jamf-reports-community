@@ -347,6 +347,20 @@ final class UnmanagedMacTotalTests: XCTestCase {
         XCTAssertEqual(after.scopeNote?.unmatched, 5, "two more Macs, ONLY-A once")
     }
 
+    /// The screen, the workbook and the HTML report recount the shares from the same rows, so
+    /// their notes count the same unmatched Macs.
+    func testTheScreenTheWorkbookAndTheReportCountTheSameUnmatchedMacs() throws {
+        try writeSecurity(adding: [orphan("ONLY-A"), orphan("ONLY-A"), orphan("ONLY-B")])
+        let screen = SecurityPostureService.load(profile: fixture.profile, scope: Self.on)
+        XCTAssertNotNil(screen.wholeFleetCounts, "set up: the rows recount the kept Macs")
+        let workbook = try XCTUnwrap(try fixture.dashboard().makeScopeNote())
+        let (report, inputs) = try fixture.inputs()
+        let html = try XCTUnwrap(report.scopeNote(inputs))
+        XCTAssertEqual(screen.scopeNote?.unmatched, 5)
+        XCTAssertEqual(workbook.unmatched, 5)
+        XCTAssertEqual(html.unmatched, 5)
+    }
+
     /// With the rows unable to recount the shares, no figure counted them: the note names only
     /// the Macs the `computers` and `device-compliance` join cannot place.
     func testASecurityRowIsNotCountedWhenTheRowsDoNotRecountTheShares() throws {

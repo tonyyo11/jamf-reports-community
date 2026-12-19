@@ -94,6 +94,8 @@ extension HtmlReport {
         /// Whether the `security` rows recounted the shares over the kept Macs; nil with the
         /// switch off or no `security` summary. False makes the note name Security Posture.
         var securityRecounted: Bool?
+        /// The Macs the `security` rows cannot tie to a flag, in the figures they recounted.
+        var securityUnmatchedMacs = 0
         /// Mobile devices left out of the mobile section; nil with the switch off or when the
         /// rows cannot say.
         var mobileLeftOut: Int?
@@ -235,6 +237,7 @@ extension HtmlReport {
             security.fleet, security.whole, security.p0Gaps)
         if let run {
             inputs.securityRecounted = security.recounted
+            inputs.securityUnmatchedMacs = security.unmatchedMacs
             applyScope(run, security: security, to: &inputs)
         }
         inputs.staleMacCount = staleComputers(inputs.macRows, now: now).count

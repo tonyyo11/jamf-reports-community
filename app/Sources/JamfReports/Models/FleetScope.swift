@@ -206,8 +206,8 @@ struct FleetScope: Sendable, Equatable {
 /// both, by the same rules as `ComputerDateIndex` (a shared identifier matches nothing).
 struct UnmanagedKeys: Sendable {
     private let index: ComputerDateIndex
-    /// The serials of the Macs the join cannot place: `unplacedCount` holds them.
-    private let unplacedSerials: Set<String>
+    /// How many Macs `unplacedCount` holds for each serial.
+    private let unplacedBySerial: [String: Int]
     enum Source: String, Sendable, Hashable, CaseIterable { case computers, compliance }
 
     /// Every Mac either source lists.
@@ -266,8 +266,10 @@ struct UnmanagedKeys: Sendable {
         let index = ComputerDateIndex(macs)
         let placed = macs.filter { Self.isPlaced($0, in: index) }
         self.index = index
-        unplacedSerials = Set(macs.filter { !Self.isPlaced($0, in: index) }
-            .compactMap { Self.key($0.serial) })
+        unplacedBySerial = macs.filter { !Self.isPlaced($0, in: index) }
+            .reduce(into: [:]) { counts, mac in
+                if let serial = Self.key(mac.serial) { counts[serial, default: 0] += 1 }
+            }
         macCount = macs.count
         placedCount = placed.count
         unmanagedCount = placed.filter { BinaryMissing.managed($0.managedFlag.text) == false }.count
@@ -290,10 +292,10 @@ struct UnmanagedKeys: Sendable {
         index.match(jamfID: mac.jamfID, serial: mac.serial) != nil
     }
 
-    /// Whether the serial belongs to a Mac the join cannot place. A row of another source (a
-    /// `security` row) that carries it names a Mac `unplacedCount` already holds.
-    func countsUnplaced(serial: String?) -> Bool {
-        Self.key(serial).map(unplacedSerials.contains) ?? false
+    /// How many of the Macs `unplacedCount` holds carry the serial. The rows of another source
+    /// (`security`) that name a Mac with it include those Macs.
+    func unplaced(serial: String?) -> Int {
+        Self.key(serial).flatMap { unplacedBySerial[$0] } ?? 0
     }
 
     fileprivate func result(jamfID: String?, serial: String?) -> FleetScope.KeepResult {
@@ -302,7 +304,7 @@ struct UnmanagedKeys: Sendable {
         return BinaryMissing.managed(mac.managedFlag.text) == false ? .leftOut : .kept
     }
 
-    private static func key(_ value: String?) -> String? {
+    static func key(_ value: String?) -> String? {
         let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return trimmed?.isEmpty == false ? trimmed : nil
     }
