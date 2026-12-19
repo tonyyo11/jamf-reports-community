@@ -301,7 +301,8 @@ extension OverviewView {
 
 /// The Active card as a live workspace draws it when Macs have no usable date or Jamf binary,
 /// from two hand-built days: the demo fleet has no such Mac, so "Overview: Score Cards" never
-/// shows the caption. The first tile has none, the others one and three.
+/// shows the caption. The first tile has none, the others one and three, in the two columns of
+/// 285 pt that the grid gives at `minSupportedWidth`.
 @MainActor
 private func activeCardNotCountedPreview() -> some View {
     let days = [("2026-10-01", 10), ("2026-10-02", 12)].map { date, stale in
@@ -321,11 +322,13 @@ private func activeCardNotCountedPreview() -> some View {
             .help(figure.title)
             .lineLimit(1)
             .truncationMode(.tail)
-            .frame(width: 220)
+            .frame(width: 285)
     }
-    return HStack(alignment: .top, spacing: 12) {
-        tile(nil)
-        tile(1)
+    return VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
+            tile(nil)
+            tile(1)
+        }
         tile(3)
     }
     .padding(16)
