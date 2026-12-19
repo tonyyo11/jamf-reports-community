@@ -380,15 +380,17 @@ enum ConfigService {
                 from: &root, inBlocks: keys.union(retiredTopLevelKeys))
             document.root = .mapping(root)
         }
-        try backUpDropped(from: document, rewriting: keys, at: url, into: &report)
         // `devices:` is emptied by turning its one key off; the encoder only rewrites a block the
-        // root still has, so the old lines are removed here.
+        // root still has, so the old lines are removed here. The copy of the file is judged over
+        // the same blocks, so a comment that leaves with an emptied block is reported and kept.
         let emptied: Set<String> = document.root.mapping?.value(for: "devices") == nil
             ? ["devices"] : []
+        let removed = Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
+            .union(emptied)
+        try backUpDropped(
+            from: document, rewriting: keys, removing: removed, at: url, into: &report)
         let encoded = try YAMLCodec.encode(
-            document, replacingTopLevelKeys: keys,
-            removingTopLevelKeys: Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
-                .union(emptied))
+            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed)
         let writtenStamp = try replace(url, with: encoded)
 
         let written = try YAMLCodec.decode(encoded)
@@ -462,10 +464,11 @@ enum ConfigService {
     /// Records what rewriting `keys` drops from the file `document` was read from (comments,
     /// lines the reader did not read), and copies the file first when it drops any.
     private static func backUpDropped(
-        from document: YAMLCodec.YAMLDocument, rewriting keys: Set<String>, at url: URL,
-        into report: inout ConfigSaveReport
+        from document: YAMLCodec.YAMLDocument, rewriting keys: Set<String>,
+        removing removed: Set<String> = [], at url: URL, into report: inout ConfigSaveReport
     ) throws {
-        let rewritten = YAMLCodec.replacedLines(document, replacingTopLevelKeys: keys)
+        let rewritten = YAMLCodec.replacedLines(
+            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed)
         report.droppedComments = YAMLCodec.hasComment(document, onLines: rewritten)
         report.droppedUnreadLines = document.parseNotes.contains { note in
             note.isUnread && rewritten.contains { $0.contains(note.line) }

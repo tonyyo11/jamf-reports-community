@@ -206,14 +206,17 @@ enum YAMLCodec {
         return output.joined(separator: "\n") + "\n"
     }
 
-    /// The lines, counted from 1, that `encode` replaces for `keys`.
+    /// The lines, counted from 1, that `encode` replaces for `keys` or drops for `removed`.
     static func replacedLines(
-        _ document: YAMLDocument, replacingTopLevelKeys keys: Set<String>
+        _ document: YAMLDocument, replacingTopLevelKeys keys: Set<String>,
+        removingTopLevelKeys removed: Set<String> = []
     ) -> [ClosedRange<Int>] {
         guard case .mapping(let root) = document.root else { return [] }
         let lines = document.originalText.components(separatedBy: .newlines)
-        return replacedBlocks(in: lines, keys: keys, root: root)
-            .map { ($0.key + 1)...$0.value.end }
+        let dropped = removed.flatMap { topLevelBlockRanges(of: $0, in: lines) }
+            .map { ($0.lowerBound + 1)...$0.upperBound }
+        return (replacedBlocks(in: lines, keys: keys, root: root)
+            .map { ($0.key + 1)...$0.value.end } + dropped)
             .sorted { $0.lowerBound < $1.lowerBound }
     }
 

@@ -129,6 +129,43 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertTrue(text.contains("future_key: 3"))
     }
 
+    /// The block goes with its last key, so its comments need the same copy of the file that a
+    /// rewritten block's get.
+    func testTurningItOffCopiesTheFileBeforeTheEmptiedBlocksCommentsGo() throws {
+        let root = try workspaceRoot()
+        let profile = "scope-\(UUID().uuidString.lowercased())"
+        let typed = "devices:\n  # kept for the audit\n  exclude_unmanaged: true\n"
+        try write(typed, profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        var state = loaded.state
+        state.excludeUnmanaged = false
+        let result = try ConfigService.save(
+            profile: profile, state: state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        XCTAssertFalse(try saved(profile: profile, root: root).contains("devices"))
+        XCTAssertTrue(result.report.droppedComments, "the dropped comment is reported")
+        let copy = try XCTUnwrap(result.report.backupName)
+        let folder = try ConfigService.configURL(for: profile, workspaceRoot: root)
+            .deletingLastPathComponent()
+        XCTAssertEqual(
+            try String(contentsOf: folder.appendingPathComponent(copy), encoding: .utf8), typed,
+            "the copy holds the file as it was")
+    }
+
+    func testTurningItOffFromABlockWithNoCommentMakesNoCopy() throws {
+        let root = try workspaceRoot()
+        let profile = "scope-\(UUID().uuidString.lowercased())"
+        try write("devices:\n  exclude_unmanaged: true\n", profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        var state = loaded.state
+        state.excludeUnmanaged = false
+        let result = try ConfigService.save(
+            profile: profile, state: state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        XCTAssertFalse(result.report.droppedComments)
+        XCTAssertNil(result.report.backupName)
+    }
+
     // MARK: - The saved-file reader
 
     func testTheSavedFileReaderTellsAMissingFileFromOneItCannotRead() throws {
