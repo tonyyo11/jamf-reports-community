@@ -990,7 +990,8 @@ charts:
   # How much each chart says besides its data, on screen and in the workbook:
   #   plain     - the data and a legend
   #   guided    - adds a one-line takeaway, shading past an alert level and
-  #               labels at the ends of lines (default)
+  #               each line named at its end, on screen and in Present's
+  #               images; the workbook keeps its legend (default)
   #   annotated - also labels each line's high, low and largest change, and how
   #               much of a ranked list its top entries hold
   # Days a figure started being measured differently, and gaps with no
