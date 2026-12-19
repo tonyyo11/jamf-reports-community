@@ -220,6 +220,35 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
 
     /// A district with no Macs is not told its unmanaged Macs could not be counted, and one with
     /// no mobile devices is not told of mobile ones; Present reads the same snapshot the same way.
+    /// The caption modifier every whole-fleet screen carries reads the saved setting again when
+    /// the workspace, a collect or config save, or Refresh moves its key, and clears first when the
+    /// workspace changes (screens review, the modifier's real triggers).
+    func testTheWholeFleetCaptionReadsAgainOnEveryTriggerAndClearsOnAWorkspaceChange() {
+        let store = liveStore()
+        let source = WholeFleetCaption.dataSource(demoMode: store.demoMode, profile: store.profile)
+        let base = WholeFleetCaption.readKey(
+            dataSource: source, loadKey: store.overviewHealthLoadKey, refreshes: 0)
+        XCTAssertEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: source, loadKey: store.overviewHealthLoadKey, refreshes: 0),
+            "nothing moved, so the setting is not read again")
+        XCTAssertNotEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: source, loadKey: store.overviewHealthLoadKey, refreshes: 1), "Refresh")
+        XCTAssertNotEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: source, loadKey: store.overviewHealthLoadKey + "|saved", refreshes: 0),
+            "a collect or a config save")
+        let other = WholeFleetCaption.dataSource(demoMode: store.demoMode, profile: "another")
+        XCTAssertNotEqual(source, other, "another workspace clears the caption")
+        XCTAssertNotEqual(
+            source, WholeFleetCaption.dataSource(demoMode: !store.demoMode, profile: store.profile),
+            "demo mode on or off clears it")
+        XCTAssertNotEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: other, loadKey: store.overviewHealthLoadKey, refreshes: 0))
+    }
+
     func testAnUnreadableConfigNamesOnlyThePopulationsTheDistrictHas() {
         var unreadable = FleetScope.whole
         unreadable.unreadable = true

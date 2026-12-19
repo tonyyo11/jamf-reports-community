@@ -319,13 +319,21 @@ extension DailySummary {
 
 extension TrendSeries.Metric {
     /// False for a figure that counts nothing about devices (server credentials, notifications,
-    /// open alerts, installer titles, patch policies, ADE sync): no scope note applies to it. A
-    /// figure not listed here is taken to count devices, so it shows a note, not none.
+    /// open alerts, installer titles, patch policies, ADE sync): no scope note applies to it. No
+    /// default, as `scopeReach` has none: a new figure must say, or it does not compile.
     var countsDevices: Bool {
         switch self {
         case .serverCredentialSoonestDays, .jamfProNotifications, .protectOpenAlerts,
-             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing: false
-        default: true
+             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing:
+            false
+        case .stability, .activeDevices, .stale, .managedDevices, .osCurrent, .protectMatched,
+             .securityCloudMatched, .fileVault, .sip, .firewall, .gatekeeper, .securityScore,
+             .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+             .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform,
+             .compliance, .edrAgent, .agent, .patch, .mscpBandTrend, .protectComputers,
+             .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
+             .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk, .lapsPending:
+            true
         }
     }
 }

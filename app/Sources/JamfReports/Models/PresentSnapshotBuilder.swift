@@ -103,7 +103,9 @@ struct PresentSnapshotBuilder {
         }
         guard kind == .school else { return FleetScopeNote.forSummary(newest, saved: scope) }
         let school = demo != nil ? DemoData.schoolSnapshot : load?.school
-        if scope.unreadable { return [school?.unreadableScopeNote ?? scope.unreadableNote].compactMap { $0 } }
+        if scope.unreadable {
+            return [school?.unreadableScopeNote ?? scope.unreadableNote].compactMap { $0 }
+        }
         guard scope.excludesUnmanaged else { return [] }
         return [school.map { $0.scoped(by: scope).scopeNote }].compactMap { $0 }
     }

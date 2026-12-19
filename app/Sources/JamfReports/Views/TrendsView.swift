@@ -413,6 +413,8 @@ struct TrendsView: View {
                 range = preferred
             }
         }
+        // Another workspace's saved setting is never this one's note.
+        .onChange(of: "\(workspaceStore.demoMode)|\(workspaceStore.profile)") { savedScope = nil }
         // A config save raises the key, so a flip of the switch before the next run is said.
         .task(id: Self.savedScopeKey(workspaceStore.overviewHealthLoadKey, reloads: reloadCount)) {
             guard !workspaceStore.demoMode else {

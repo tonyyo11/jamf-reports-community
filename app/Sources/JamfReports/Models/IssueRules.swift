@@ -98,7 +98,9 @@ enum IssueFigure: String, CaseIterable, Sendable {
         ) -> DeviceQuery {
             DeviceQuery(
                 platforms: platforms, predicates: [predicate],
-                shown: figure.flatMap { kind in count.map { ShownFigure(count: $0, figure: kind) } },
+                shown: figure.flatMap { kind in
+                    count.map { ShownFigure(count: $0, figure: kind) }
+                },
                 listsWholeFleet: metric.scopeReach == .none)
         }
         switch self {
