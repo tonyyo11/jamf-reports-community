@@ -138,6 +138,7 @@ jobs:
             app/scripts/sync-strings.zsh \
             app/scripts/capture-jamf-cli-catalog.zsh \
             app/scripts/swift-test-slot.zsh \
+            app/scripts/test-swift-test-slot.zsh \
             scripts/build-release.sh \
             .claude/skills/bundle-wave/scripts/bundle-wave \
             .claude/skills/class-sweep/scripts/class-sweep \
