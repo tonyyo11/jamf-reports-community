@@ -975,6 +975,18 @@ of `ConfigView.swift:385-397`, `WorkspaceStore+Devices.swift`, `SchoolFleetServi
 *   Citation drift (`sameBasis :445-465`, `basisPoints :728`, `outputToggleRow :1152`): fixed where
     the spec cites them; other line numbers remain as the code maps gave them (read).
 
+**Follow-up review (issue 565, CR2), kept as is:** the summary builds its unmanaged keys from the
+`computers` and `device-compliance` kinds only, while the workbook and HTML readers take
+`CoreDashboard.computersKinds` and `complianceKinds` (with the older `computers-list` and
+`computers_list` folders). Widening the summary's keys alone would match the scope against a
+snapshot that none of the summary's own figures read: its total, stale count, contact gap and
+security shares all read `cachedData(kind: "computers")` (`ReportEngine.swift`, the summary
+section), and `cachedData` records each kind it reads as a collection source. A workspace with only
+an older folder therefore has no Mac figures in the summary at all, so it has nothing to scope; the
+gap closes only by moving every summary reader to the alias list at once, which is its own change
+(`SourcesView.legacyCacheNames` names those folders as older builds' names). Read,
+not run: `rg -n 'cachedData\(kind: "computers' app/Sources/JamfReports/Engine`.
+
 **Open (not checked):** the title-row helper for per-sheet workbook notes; Present and notify card
 sites beyond those listed; School demo data; the eight `partitionFleet` callers' device-or-user
 split; jamf-cli flags that could omit unmanaged devices at collect time; the unverified

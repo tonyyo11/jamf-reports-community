@@ -502,7 +502,7 @@ struct SchedulesView: View {
                         statusPill(for: s.lastStatus)
                     }
                 }
-                .width(min: 104, ideal: 104)
+                .width(min: Self.lastRunWidth, ideal: Self.lastRunWidth)
                 TableColumn("Outputs") { s in
                     // Three output pills are wider than the column; they wrap under each other.
                     WrappingRow(spacing: 4, lineSpacing: 4) {
@@ -547,7 +547,7 @@ struct SchedulesView: View {
             }
             .pageTableHeight(
                 rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
-                columns: [44, 180, 124, 96, 104, 74, 28])
+                columns: [44, 180, 124, 96, Self.lastRunWidth, 74, 28])
             .scrollContentBackground(.hidden)
         }
     }
@@ -685,16 +685,25 @@ struct SchedulesView: View {
     // MARK: - Helpers
 
     private func statusPill(for s: Schedule.LastStatus) -> some View {
-        let pill: Pill
+        Self.statusPill(s).accessibilityLabel(s.accessibilityLabel)
+    }
+
+    static func statusPill(_ s: Schedule.LastStatus) -> Pill {
         switch s {
-        case .ok:      pill = Pill(text: L("OK"),      tone: .teal,   icon: "checkmark")
-        case .warn:    pill = Pill(text: L("WARN"),    tone: .warn,   icon: "exclamationmark")
-        case .fail:    pill = Pill(text: L("FAIL"),    tone: .danger, icon: "xmark")
-        case .partial: pill = Pill(text: L("PARTIAL"), tone: .warn,   icon: "exclamationmark.triangle.fill")
+        case .ok:      Pill(text: L("OK"),      tone: .teal,   icon: "checkmark")
+        case .warn:    Pill(text: L("WARN"),    tone: .warn,   icon: "exclamationmark")
+        case .fail:    Pill(text: L("FAIL"),    tone: .danger, icon: "xmark")
+        case .partial: Pill(text: L("PARTIAL"), tone: .warn,   icon: "exclamationmark.triangle.fill")
         case .inProgress:
-            pill = Pill(text: L("IN PROGRESS"), tone: .muted, icon: "arrow.triangle.2.circlepath")
+            Pill(text: L("IN PROGRESS"), tone: .muted, icon: "arrow.triangle.2.circlepath")
         }
-        return pill.accessibilityLabel(s.accessibilityLabel)
+    }
+
+    /// The Last Run column: 104 pt, or its widest status pill (Brazilian "EM ANDAMENTO").
+    static var lastRunWidth: CGFloat {
+        let pills = [Schedule.LastStatus.ok, .warn, .fail, .partial, .inProgress].map(statusPill)
+        return PageTableMetrics.pillColumn(
+            pills.map(\.text), floor: 104, glyph: true, icons: pills.compactMap(\.icon))
     }
 
     private func labelText(for schedule: Schedule) -> String {

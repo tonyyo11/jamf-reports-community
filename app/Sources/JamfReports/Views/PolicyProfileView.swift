@@ -198,6 +198,10 @@ struct PolicyProfileView: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Configuration Findings"), trailingTag: snapshot.findings.count <= 100 ? nil : L("\(min(100, snapshot.findings.count)) of \(snapshot.findings.count)"))
+                // Its widest pill with the icon every severity pill draws, and its title.
+                let severity = PageTableMetrics.pillColumn(
+                    ManagementDetail.findingSeverityLabels, floor: 90, title: L("Severity"),
+                    glyph: true, icons: [Theme.Severity.critical, .high, .low].map(\.systemImage))
                 Table(sortedFindings) {
                     TableColumn("Severity") { finding in
                         Pill(
@@ -207,7 +211,7 @@ struct PolicyProfileView: View {
                         )
                         .accessibilityLabel("\(ManagementDetail.severityValue(finding.severity)) severity")
                     }
-                    .width(min: 90, ideal: 90)
+                    .width(min: severity, ideal: severity)
 
                     TableColumn("Policy") { finding in
                         Text(finding.policy)
@@ -236,7 +240,7 @@ struct PolicyProfileView: View {
                             url: Int(finding.policyId).flatMap { workspace.consoleURL(forPolicyID: $0) })
                     }
                 }
-                .pageTableHeight(rows: sortedFindings.count, columns: [90, 180, 270])
+                .pageTableHeight(rows: sortedFindings.count, columns: [severity, 180, 270])
             }
         }
     }

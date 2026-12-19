@@ -22,6 +22,7 @@ struct PartHostView: View {
     var body: some View {
         page
             .environment(\.partHeader, header)
+            .environment(\.partLead, lead)
             .task(id: workspace.overviewHealthLoadKey) {
                 if needsStore { await workspace.loadFleetDevices() }
             }
@@ -65,26 +66,36 @@ struct PartHostView: View {
 
     private var isSecurity: Bool { selection.host == .security }
 
-    /// The switcher when two or more parts are visible, then (Security only) the coverage row
-    /// when it is expected, else the line the workspace's notice gives this part; nil when none
-    /// is drawn.
-    private var header: AnyView? {
+    /// What `headerChoice` picks, for the header and the lead below.
+    private var choice: HeaderChoice {
         let products = workspace.environmentProducts
-        let choice = isSecurity ? Self.headerChoice(
+        return isSecurity ? Self.headerChoice(
             visibleParts: visibleParts, shown: shown ?? selection, products: products,
             composition: workspace.environmentComposition, coverage: coverage)
             : HeaderChoice(
                 switcher: Self.switcherParts(visibleParts: visibleParts), row: false, notice: nil)
-        guard choice.switcher != nil || choice.row || choice.notice != nil else { return nil }
+    }
+
+    /// The switcher when two or more parts are visible: the only thing pinned above the scroll,
+    /// so a short window keeps its room for the page. Nil when none is drawn.
+    private var header: AnyView? {
+        guard let switcher = choice.switcher else { return nil }
+        return AnyView(
+            SegmentedControl(
+                selection: $selection,
+                options: switcher.map { ($0, Self.segmentLabel($0), nil) },
+                spokenLabel: Self.spokenLabel)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(L("Sections")))
+    }
+
+    /// Security's coverage row, else the line the workspace's notice gives this part; it scrolls
+    /// with the page. Nil when none is drawn.
+    private var lead: AnyView? {
+        let products = workspace.environmentProducts
+        let choice = choice
+        guard choice.row || choice.notice != nil else { return nil }
         return AnyView(VStack(alignment: .leading, spacing: 12) {
-            if let switcher = choice.switcher {
-                SegmentedControl(
-                    selection: $selection,
-                    options: switcher.map { ($0, Self.segmentLabel($0), nil) },
-                    spokenLabel: Self.spokenLabel)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(L("Sections"))
-            }
             if choice.row {
                 SecurityCoverageRow(
                     coverage: coverage,

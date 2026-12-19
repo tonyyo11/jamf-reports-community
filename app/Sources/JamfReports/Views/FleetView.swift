@@ -62,7 +62,7 @@ struct FleetView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             pageHeader
-            ScopeFootnote(note: current?.summary?.scopeNote)
+            ScopeFootnote(note: FleetScopeNote.forSummary(current?.summary, saved: store.loadedScope))
         }
     }
 

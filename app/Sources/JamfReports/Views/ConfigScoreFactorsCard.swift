@@ -9,6 +9,9 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
     var staleDays = 30
     var staleBasis: [StaleBasis] = StaleBasis.default
     var measures: [String: SecurityScoreMeasure] = [:]
+    /// What the saved fleet scope left out of the shares, or that config.yaml could not be read
+    /// for it; nil with the switch off.
+    var scopeNote: FleetScopeNote?
 
     /// Off the main actor: it reads config.yaml and the snapshots.
     static func load(profile: String) -> ScoreFactorsSnapshot {
@@ -32,9 +35,10 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         // The Security Posture screen's own read, over the candidates, so a factor shows the
         // share the score will count under the saved fleet scope.
         let scope = FleetScope.load(profile: profile)
+        let posture = SecurityPostureService.load(profile: profile, scope: scope)
         snapshot.measures = SecurityPostureService.measures(
-            for: candidates, snapshot: SecurityPostureService.load(profile: profile, scope: scope),
-            scope: scope, dataDir: dataDir, config: config)
+            for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config)
+        snapshot.scopeNote = posture.scopeNote
         return snapshot
     }
 }
@@ -126,6 +130,7 @@ struct ScoreFactorsCard: View {
 
     @ViewBuilder
     private var statusLines: some View {
+        ScopeFootnote(note: snapshot.scopeNote)
         if let saveFailure {
             Text(saveFailure)
                 .font(.caption)

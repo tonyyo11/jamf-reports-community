@@ -131,6 +131,18 @@ final class FleetScopeSchoolTests: XCTestCase {
             "no device at all is still no summary")
     }
 
+    func testAnUnreadableConfigMarksTheDayUncounted() throws {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let day = try summary(scope: unreadable)
+        let whole = try summary(scope: .whole)
+        XCTAssertEqual(day.totalDevices, whole.totalDevices, "every device is counted")
+        XCTAssertEqual(day.fleetScope, RecordedFleetScope(key: nil))
+        XCTAssertNil(whole.fleetScope)
+        XCTAssertEqual(
+            day.scopeNote?.sentences.first, "Unmanaged Macs could not be counted this run.")
+    }
+
     func testAFleetWhoseDevicesReportNoFlagKeepsEveryDeviceUnderAnUnkeyedMarker() throws {
         let rows = [SchoolRows.device(1, ["os": "macOS 26.6.2"], omitting: ["isManaged"])]
         let kept = try summary(

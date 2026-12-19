@@ -282,17 +282,30 @@ extension OverviewView {
 
     /// Shared by the card and its drill-down.
     /// Sized to its rows, so a short list draws no empty striped rows.
+    /// Recent Activity's Device and Failed Rules ideals. Failed Rules holds its PASS pill
+    /// (German "BESTANDEN"); Device gives up what the seven then no longer fit of the page's
+    /// table width, and keeps 84 while they do.
+    nonisolated static func recentWidths(
+        pass: String = L("PASS"), differentiate: Bool
+    ) -> (device: CGFloat, failedRules: CGFloat) {
+        let failed = PageTableMetrics.pillColumn([pass], floor: 44, glyph: differentiate)
+        let left = PageTableMetrics.pageTableWidth
+            - PageTableMetrics.columnsWidth([0, 80, 48, 56, 28, failed, 68])
+        return (min(84, left), failed)
+    }
+
     func recentTable() -> some View {
         let rows = recentRows
+        let widths = Self.recentWidths(differentiate: differentiate)
         return Table(rows, selection: $activitySelection) {
             // Ideals equal the minimums: the table sizes to their sum and shares any spare
-            // width out, so a larger ideal only made it scroll sideways in a narrow card. Each
-            // column also costs about 16 pt of spacing, so seven columns fit the 582 pt card at
+            // width out, so a larger ideal only made it scroll sideways in a narrow card. With
+            // their spacing (`PageTableMetrics.columnsWidth`) the seven fit `pageTableWidth` at
             // 640 pt; Department is not drawn (the workbook keeps it).
             TableColumn("Device") { d in
                 Text(Self.shownOrDash(d.name)).font(.callout.weight(.semibold)).lineLimit(1)
             }
-            .width(min: 84, ideal: 84)
+            .width(min: widths.device, ideal: widths.device)
             TableColumn("Serial") { d in Mono(text: Self.shownOrDash(d.serial)) }
                 .width(min: 80, ideal: 80)
             TableColumn("macOS") { d in Mono(text: Self.shownOrDash(d.os)) }
@@ -305,7 +318,7 @@ extension OverviewView {
             TableColumn("FV") { d in fileVaultMark(d.fileVault) }
                 .width(28)
             TableColumn("Failed Rules") { d in failurePill(d.failedRules) }
-                .width(min: 44, ideal: 44)
+                .width(min: widths.failedRules, ideal: widths.failedRules)
             TableColumn("Last Seen") { d in
                 Mono(text: Self.shownOrDash(d.lastSeen),
                      color: d.isStale ? Theme.Colors.warn : Theme.Text.tertiary(contrast))

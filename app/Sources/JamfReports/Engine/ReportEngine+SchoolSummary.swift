@@ -57,7 +57,10 @@ extension ReportEngine {
             staleRule: RecordedStaleRule(StaleRule(days: staleDays)),
             staleAges: StaleAgeCounts(lastSeen: macDevices.compactMap(\.lastCheckin), now: now),
             osVersionCounts: maps.osVersion,
-            fleetScope: scope.excludesUnmanaged ? scoped.recorded : nil)
+            // An unreadable config.yaml counted every device without knowing the setting: the
+            // day says the devices could not be counted, a basis of its own, never whole fleet.
+            fleetScope: scope.excludesUnmanaged ? scoped.recorded
+                : scope.unreadable ? RecordedFleetScope(key: nil) : nil)
     }
 
     /// Writes `summary_<day>.json` for a School collect that landed `school-devices`, replacing

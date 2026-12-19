@@ -603,17 +603,37 @@ struct ProtectView: View {
         }
     }
 
+    /// The alert list's Severity and Status widths, shared by the headings and the rows. Each
+    /// holds its widest pill with the icon it always draws: 124 and 128 for English
+    /// "INFORMATIONAL" and "AUTO RESOLVED", wider for Brazilian "RESOLVIDO AUTOMATICAMENTE".
+    nonisolated static func alertPillWidths(
+        severities: [String] = ["high", "medium", "low", "informational"]
+            .map(ManagementDetail.severityValue) + [L("Unknown")],
+        statuses: [String] = [nil, "new", "inprogress", "resolved", "autoresolved"]
+            .map(statusLabel)
+    ) -> (severity: CGFloat, status: CGFloat) {
+        let severity = PageTableMetrics.pillColumn(
+            severities, floor: 124, glyph: true,
+            icons: [Theme.Severity.high, .medium, .low, .informational].map(\.systemImage)
+                + ["circle.fill"])
+        let status = PageTableMetrics.pillColumn(
+            statuses, floor: 128, glyph: true,
+            icons: ["exclamationmark.circle", "magnifyingglass", "checkmark.circle", "info.circle"])
+        return (severity, status)
+    }
+
     /// Headings over the same widths as `alertRow`.
     private var alertHeaderRow: some View {
         let heading = { (title: String) in
             Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.Text.secondary)
         }
+        let widths = Self.alertPillWidths()
         return VStack(spacing: 0) {
             HStack(spacing: 12) {
-                heading(L("Severity")).frame(width: 124, alignment: .leading)
+                heading(L("Severity")).frame(width: widths.severity, alignment: .leading)
                 heading(L("Rule")).frame(maxWidth: .infinity, alignment: .leading)
                 heading(L("Created")).frame(width: 80, alignment: .trailing)
-                heading(L("Status")).frame(width: 128, alignment: .trailing)
+                heading(L("Status")).frame(width: widths.status, alignment: .trailing)
             }
             .padding(.bottom, 6)
             .accessibilityHidden(true)
@@ -649,12 +669,13 @@ struct ProtectView: View {
 
     @ViewBuilder
     private func alertRow(_ alert: ProtectAlertRow, isLast: Bool) -> some View {
+        let widths = Self.alertPillWidths()
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 // Pills keep their full width, so each column fits its longest label:
                 // INFORMATIONAL here, AUTO RESOLVED in the status column.
                 severityPill(alert.severity)
-                    .frame(width: 124, alignment: .leading)
+                    .frame(width: widths.severity, alignment: .leading)
 
                 alertRuleColumn(alert)
 
@@ -665,7 +686,7 @@ struct ProtectView: View {
                     .frame(width: 80, alignment: .trailing)
 
                 statusPill(alert.status)
-                    .frame(width: 128, alignment: .trailing)
+                    .frame(width: widths.status, alignment: .trailing)
             }
             .padding(.vertical, 8)
 

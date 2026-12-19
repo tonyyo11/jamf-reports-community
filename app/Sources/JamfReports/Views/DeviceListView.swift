@@ -144,7 +144,8 @@ struct DeviceListView: View {
     @ViewBuilder private func rows(_ computed: DeviceListComputed) -> some View {
         if computed.result.total > 0 {
             DeviceTable(
-                result: computed.result, columns: computed.screenColumns, field: computed.query.group,
+                result: computed.result, columns: computed.screenColumns,
+                serialWidth: computed.serialWidth, field: computed.query.group,
                 staleRule: workspace.configState.staleRule,
                 fileVaultNoted: store.fileVaultNoted(), sort: $query.sort,
                 onOpen: { page = .device($0) })
@@ -416,6 +417,8 @@ struct DeviceListComputed: Sendable {
     /// `columns` as the table draws them (`DeviceColumns.screenColumns`); the export and the
     /// not-collected line use `columns`.
     let screenColumns: [DeviceColumn]
+    /// `DeviceColumns.serialWidth` over the listed rows, measured here and not in a body.
+    let serialWidth: CGFloat
     let offered: [DeviceGroupField]
     let platformCounts: [(platform: DevicePlatform, count: Int)]
     /// The Reason menu's reasons, counted with every reason filter off; empty while it is hidden.
@@ -425,6 +428,9 @@ struct DeviceListComputed: Sendable {
     /// The sources of the devices on the listed platforms, for the stale wording and the dates.
     let sources: Set<DeviceSource>
     let noBinary: Int
+    /// Devices the fleet scope's chip keeps off the list that every other filter keeps; nil
+    /// when the query has no chip.
+    let leftOut: Int?
     /// Macs with no usable contact date, for the Active tile's difference sentence.
     let undated: Int
     /// Facts some listed device holds as not collected, when no column draws them.
@@ -440,8 +446,13 @@ struct DeviceListComputed: Sendable {
         self.noBinary = noBinary
         undated = query.shown?.figure == .activeMacs ? Self.undatedMacs(devices) : 0
         result = query.apply(to: devices, resolved: inputs)
+        leftOut = query.predicates.contains(FleetScope.keptPredicate)
+            ? DeviceListView.withoutScope(query).apply(to: devices, resolved: inputs).total
+                - result.total
+            : nil
         columns = DeviceColumns.shown(devices: devices, query: query)
         screenColumns = DeviceColumns.screenColumns(columns, query: query)
+        serialWidth = screenColumns.contains(.serial) ? DeviceColumns.serialWidth(result.rows) : 96
         deviceNotCollected = DeviceListText.notCollected(in: result.rows, shown: columns)
         offered = DeviceQuery.offeredGroupFields(in: devices)
         // The menu counts what every filter but the platform keeps (the list itself when no

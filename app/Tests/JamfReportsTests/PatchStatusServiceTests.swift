@@ -396,4 +396,32 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertEqual(PatchView.shortStatusDate("2026-04-25"), "2026-04-25")
         XCTAssertEqual(PatchView.shortStatusDate(""), "")
     }
+
+    /// Every header stays whole in every catalog language: Title gives up what they cost down to
+    /// its floor, and past that the table scrolls sideways (German, Brazilian Portuguese) rather
+    /// than cut Title or the last column. English fits the card at 640 pt.
+    func testThePatchTitlesColumnsFitTheCardInEveryLanguage() {
+        let catalog = LocalizationCatalogTests.catalog
+        func value(_ key: String, _ language: String) -> String {
+            catalog.first { $0.key == key }?.units[language]?.first?.value ?? key
+        }
+        let ranges: [(String, CGFloat, CGFloat, CGFloat)] = [
+            ("Latest", 56, 60, 72), ("Released", 58, 62, 70), ("Behind", 46, 48, 56),
+            ("Compliance", 76, 80, 90), ("Failures", 54, 56, 64),
+        ]
+        let languages = ["en"] + (catalog.first { $0.key == "Failures" }?.units.keys.sorted() ?? [])
+        XCTAssertGreaterThan(languages.count, 6, "the catalog read found no translations")
+        for language in languages {
+            let others = ranges.map {
+                PageTableMetrics.headerFit(value($0.0, language), min: $0.1, ideal: $0.2, max: $0.3)
+                    .ideal
+            }
+            let title = PatchView.titleWidth(others: others)
+            XCTAssertGreaterThanOrEqual(title, PatchView.titleFloor, language)
+            let fits = !PageTableMetrics.scrollsSideways(
+                columns: [title] + others, width: PageTableMetrics.pageTableWidth - 2 * 18)
+            if language == "en" { XCTAssertTrue(fits, "English scrolls sideways") }
+            if !fits { XCTAssertEqual(title, PatchView.titleFloor, language) }
+        }
+    }
 }

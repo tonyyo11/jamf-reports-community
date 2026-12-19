@@ -7,6 +7,7 @@ struct ServerHealthSection: View {
     let health: ServerHealth?
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
     var body: some View {
         if let health, health.hasAttempt {
@@ -50,13 +51,19 @@ struct ServerHealthSection: View {
         }
     }
 
+    /// One gutter for every row, as wide as its widest pill (German "FEHLGESCHLAGEN").
+    private var pillGutter: CGFloat {
+        PageTableMetrics.pillColumn(
+            [L("EXPIRED"), L("EXPIRING"), L("FAILING")], floor: 86, glyph: differentiate)
+    }
+
     private func rowView(title: String, fact: ServerHealth.FactState) -> some View {
         HStack(spacing: 10) {
             if Self.pillText(fact).isEmpty {
-                Color.clear.frame(width: 86, height: 1)
+                Color.clear.frame(width: pillGutter, height: 1)
             } else {
                 Pill(text: Self.pillText(fact), tone: Self.pillTone(fact))
-                    .frame(width: 86, alignment: .leading)
+                    .frame(width: pillGutter, alignment: .leading)
             }
             Text(title).font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.Colors.fg)
@@ -72,7 +79,7 @@ struct ServerHealthSection: View {
     /// One failing instance under the ADE syncs row: its name, Jamf's state and when.
     private func failingSync(_ sync: ServerHealth.ADESync) -> some View {
         HStack(spacing: 10) {
-            Pill(text: L("FAILING"), tone: .danger).frame(width: 86, alignment: .leading)
+            Pill(text: L("FAILING"), tone: .danger).frame(width: pillGutter, alignment: .leading)
             Text(sync.name ?? L("Unknown instance")).font(.footnote)
                 .foregroundStyle(Theme.Colors.fg)
             Spacer()

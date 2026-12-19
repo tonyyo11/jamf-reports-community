@@ -23,6 +23,8 @@ struct TrendsView: View {
     @State var opening = OpeningFigureState()
     /// Bumped to re-run the keyed load task (refresh, archive).
     @State var reloadCount = 0
+    /// The saved fleet scope, for the footnote's flip-since-the-run sentence; nil until read.
+    @State var savedScope: FleetScope?
     @State var range: TrendRange = .w4
     @State var isArchiving = false
     @State var isExporting = false
@@ -404,6 +406,10 @@ struct TrendsView: View {
             if let preferred = TrendRange(rawValue: defaultTrendRangeRaw), preferred != range {
                 range = preferred
             }
+        }
+        // A config save raises the key, so a flip of the switch before the next run is said.
+        .task(id: workspaceStore.overviewHealthLoadKey) {
+            savedScope = workspaceStore.demoMode ? nil : await workspaceStore.fleetScopeForDevices()
         }
         // Off-main scan so entering Trends never freezes the UI. One keyed task: a profile or
         // demo flip (a flip under one profile name still needs its scan) or a reload request

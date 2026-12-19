@@ -9,15 +9,15 @@ import XCTest
 final class FleetScopeScreensTests: XCTestCase {
 
     private let profile = "fleetscopescreens"
-    private var workspace: URL!
-    private var dataDir: URL!
-    private static let day: Date = {
+    private nonisolated(unsafe) var workspace: URL!
+    private nonisolated(unsafe) var dataDir: URL!
+    private nonisolated static let day: Date = {
         var parts = DateComponents()
         parts.year = 2026; parts.month = 12; parts.day = 17; parts.hour = 12
         return Calendar.current.date(from: parts) ?? Date()
     }()
     private static let on = FleetScope(excludesUnmanaged: true)
-    private static let configText = "devices:\n  exclude_unmanaged: true\n"
+    private nonisolated static let configText = "devices:\n  exclude_unmanaged: true\n"
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -62,6 +62,12 @@ final class FleetScopeScreensTests: XCTestCase {
     }
 
     // MARK: - Security Posture
+
+    func testTheScoreFactorsCardSaysWhatItsSharesLeaveOut() {
+        // setUp saved the switch on in this workspace's config.yaml.
+        let note = ScoreFactorsSnapshot.load(profile: profile).scopeNote
+        XCTAssertEqual(note?.sentences.first, "4 unmanaged Macs are left out of these figures.")
+    }
 
     func testSecurityPostureCountsTheKeptMacsAndScoresAsTheSummaryDoes() throws {
         let kept = try summary(exclude: true)
@@ -154,17 +160,30 @@ final class FleetScopeScreensTests: XCTestCase {
     // MARK: - Mobile findings
 
     func testMobileFindingsRunOverTheKeptDevicesAndDropNotManaged() throws {
-        let unscoped = mobileDevicesFindings(profile: profile, staleDays: 30, now: Self.day)
-        let off = mobileDevicesFindings(
+        let unscoped = mobileDevicesFindings(profile: profile, staleDays: 30, now: Self.day).findings
+        let offAudit = mobileDevicesFindings(
             profile: profile, staleDays: 30, now: Self.day, scope: .whole)
+        XCTAssertNil(offAudit.scopeNote)
+        let off = offAudit.findings
         XCTAssertEqual(off.map(\.name), unscoped.map(\.name))
         XCTAssertEqual(off.map(\.affected), unscoped.map(\.affected))
         let notManaged = try XCTUnwrap(off.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
         XCTAssertEqual(notManaged.affected, 2)
 
-        let on = mobileDevicesFindings(
+        let onAudit = mobileDevicesFindings(
             profile: profile, staleDays: 30, now: Self.day, scope: Self.on)
+        let on = onAudit.findings
         XCTAssertNil(on.first { $0.mobileFilter == MobileFinding.unmanaged.rawValue })
+        XCTAssertEqual(
+            onAudit.scopeNote?.sentences,
+            ["2 unmanaged mobile devices are left out of these figures."])
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        XCTAssertEqual(
+            mobileDevicesFindings(
+                profile: profile, staleDays: 30, now: Self.day, scope: unreadable)
+                .scopeNote?.sentences,
+            ["Unmanaged mobile devices could not be counted this run."])
         let snapshot = MobileFleetService.load(profile: profile).scoped(by: Self.on)
         XCTAssertEqual(snapshot.snapshot.totalDevices, 8)
         XCTAssertEqual(snapshot.leftOut, 2)
