@@ -546,7 +546,7 @@ struct ProtectView: View {
         let result = DashboardChartExport.run(
             title: "Open Alerts by Severity",
             subtitle: "Jamf Protect",
-            footnote: "Source: jamf-cli protect alerts · "
+            footnote: "Source: \(FigureSource.named("jamf-cli protect alerts", demo: workspace.demoMode)) · "
                 + "\(total) open alert\(total == 1 ? "" : "s")",
             suggestedFilename: DashboardChartExport.filename(for: "protect-alerts-by-severity", profile: workspace.profile),
             percentFormat: percentFormat

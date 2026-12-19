@@ -60,6 +60,17 @@ struct TrendsHeroModel {
     let labelledChanges: Set<Int>
 
     var values: [Double] { points.map(\.value) }
+
+    /// Where this chart's figures came from, worded for an image footer. A line is drawn from the
+    /// days that measured its metric, so a day that did not has no say. The band chart is drawn
+    /// from ea-results days, not from a summary's own figure, so it names the range's days.
+    @MainActor
+    func figureSource(in store: TrendStore, demo: Bool) -> String {
+        metric == .mscpBandTrend
+            ? FigureSource.name(of: store.filteredSummaries, demo: demo)
+            : FigureSource.name(
+                of: store.filteredSummaries, drawnOn: points.map(\.date), demo: demo)
+    }
     var dates: [Date] { points.map(\.date) }
 
     /// The newest figure as printed (`TrendPoint.printedValue`).

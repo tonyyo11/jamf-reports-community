@@ -155,7 +155,9 @@ both. The app keeps `keystoreDetails.expiration` alone.
 
 `pro classic-restricted-software list --output json` (1.38.0, a Jamf Pro test server with two
 records): a bare list of `{id, name}`, `id` a number. An empty server is unseen, so the reduction
-reads `null`, `[]` and `{results: [...]}` as `ReportEngine.listRows(of:)` does. `get <id>` was read
+reads `null`, `[]` and `{results: [...]}` as `ReportEngine.listRows(of:)` does (`null` is a zero
+because jamf-cli prints an empty Go slice as `null`). The rows are counted only when every entry is
+a record; a list with an entry that is not one gives no count. `get <id>` was read
 on the same two records: `general{id, name, process_name, kill_process, delete_executable,
 send_notification, display_message, match_exact_process_name, site}` with the three flags present
 as false on an inert record; whether Jamf leaves false flags out is unsettled (the flag-on half

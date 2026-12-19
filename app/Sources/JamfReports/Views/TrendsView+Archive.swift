@@ -149,6 +149,7 @@ extension TrendsView {
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
+            source: hero.figureSource(in: trendStore, demo: workspaceStore.demoMode),
             suggestedFilename: DashboardChartExport.filename(
                 for: Localization.english { metricLabel(m) }, profile: workspaceStore.profile),
             percentFormat: percentFormat

@@ -90,9 +90,9 @@ enum ServerHealthReduction {
     /// normalised to an ISO instant with `Z`. A row whose time cannot be read never wins
     /// "newest"; an instance with only such rows keeps its first row with no time.
     private static func adeSyncs(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = recordRows(of: object) else { return nil }
         var newest: [String: (row: [String: Any], date: Date?)] = [:]
-        for case let row as [String: Any] in rows {
+        for row in rows {
             guard let id = ReportEngine.idText(row["instanceId"]) else { continue }
             let date = (row["timestamp"] as? String).flatMap(ADESyncTime.parse)
             var kept: [String: Any] = ["instanceId": id]
@@ -135,20 +135,20 @@ enum ServerHealthReduction {
 /// display name is ever saved.
 extension ServerHealthReduction {
 
-    /// `{totalCount}`: the rotations waiting, from the envelope's own count or its rows.
+    /// `{totalCount}`: the rotations waiting, from the envelope's own count or its record rows.
     fileprivate static func lapsPending(_ object: Any) -> Data? {
         let count = int((object as? [String: Any])?["totalCount"])
-            ?? ReportEngine.listRows(of: object)?.count
+            ?? recordRows(of: object)?.count
         guard let count else { return nil }
         return try? JSONSerialization.data(withJSONObject: ["totalCount": count])
     }
 
     fileprivate static func accounts(_ object: Any, now: Date) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = recordRows(of: object) else { return nil }
         var counts = ["total": rows.count, "fullAccessLocal": 0, "fullAccessFederated": 0,
                       "withFailedLogins": 0, "passwordOlderThanYear": 0, "passwordAgeUnknown": 0,
                       "failedLoginsUnknown": 0]
-        for case let row as [String: Any] in rows {
+        for row in rows {
             let enabled = row["accountStatus"] as? String == "Enabled"
             let type = row["accountType"] as? String
             let fullAdmin = enabled && row["accessLevel"] as? String == "FullAccess"
@@ -174,10 +174,10 @@ extension ServerHealthReduction {
     }
 
     fileprivate static func apiClients(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = recordRows(of: object) else { return nil }
         var counts = ["total": rows.count, "disabled": 0, "enabledWithTokenOverOneDay": 0,
                       "tokenLifetimeUnknown": 0, "enabledUnknown": 0]
-        for case let row as [String: Any] in rows {
+        for row in rows {
             switch bool(row["enabled"]) {
             case nil: counts["enabledUnknown", default: 0] += 1
             case false?: counts["disabled", default: 0] += 1
@@ -202,6 +202,16 @@ extension ServerHealthReduction {
     }
 
     private static func int(_ value: Any?) -> Int? { wholeCount(value) }
+
+    /// The rows of a saved list when every entry is a record, for a reduction that counts or
+    /// keeps them. A list with an entry that is not a record was not read whole, a shape this
+    /// reader has not seen, so it gives nil (as `MacSectionReduction` does) and never a count
+    /// or an empty list shown as measured; `null` and `[]` stay an empty list.
+    fileprivate static func recordRows(of object: Any) -> [[String: Any]]? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        let records = rows.compactMap { $0 as? [String: Any] }
+        return records.count == rows.count ? records : nil
+    }
 
     private static func bool(_ value: Any?) -> Bool? {
         guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID()
@@ -325,9 +335,9 @@ extension ServerHealthReduction {
     /// One `{id, softwareTitleName, patchSourceEnabled, packages: [{version}]}` per title; a
     /// value of another type is left out. jamf-cli's `null` for no titles saves as `[]`.
     fileprivate static func patchTitles(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = recordRows(of: object) else { return nil }
         var kept: [[String: Any]] = []
-        for case let row as [String: Any] in rows {
+        for row in rows {
             var title: [String: Any] = [:]
             if let id = row["id"] as? String { title["id"] = id }
             if let name = row["softwareTitleName"] as? String { title["softwareTitleName"] = name }
@@ -382,9 +392,11 @@ extension ServerHealthReduction {
 
     /// `{total}`: how many restricted-software records the server holds. The names, ids and
     /// process names name the software an organization blocks and are not saved. `null` and `[]`
-    /// are a real zero; an answer that is not a list saves nothing, so it reads as unreadable.
+    /// are a real zero (jamf-cli prints an empty list as `null`; this command's own empty answer
+    /// is unseen). A list with an entry that is not a record, and an answer that is not a list,
+    /// save nothing and the collect is recorded as failed.
     fileprivate static func restrictedSoftware(_ object: Any) -> Data? {
-        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        guard let rows = recordRows(of: object) else { return nil }
         return try? JSONSerialization.data(withJSONObject: ["total": rows.count])
     }
 }
