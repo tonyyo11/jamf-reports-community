@@ -87,7 +87,8 @@ enum ChangeFilterResolver {
     ) -> Result<[ChangeKind: ChangeFilterResult], Failed> {
         do {
             guard let computersStamp = filter.computersStamp else { throw Failed(outcome: .fileGone) }
-            let computers = try snapshot(stamp: computersStamp, dataDir: dataDir)
+            // The patch index joins failure rows to every Mac, so its rows are not scoped.
+            let computers = try snapshot(stamp: computersStamp, dataDir: dataDir, scope: .whole)
             let now = try patchRows(stamp: filter.currentStamp, dataDir: dataDir)
             let before = try patchRows(stamp: filter.baselineStamp, dataDir: dataDir)
             let drift = PatchFailureDrift(
@@ -144,7 +145,7 @@ enum ChangeFilterResolver {
     }
 
     private static func snapshot(
-        stamp: String, dataDir: URL, scope: FleetScope = .whole
+        stamp: String, dataDir: URL, scope: FleetScope
     ) throws -> (snapshot: ComputerSnapshot, date: Date) {
         try checkCancelled()
         let found = try file(kind: "computers", stamp: stamp, dataDir: dataDir)

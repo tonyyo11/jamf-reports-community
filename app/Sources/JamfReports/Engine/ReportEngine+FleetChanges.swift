@@ -45,7 +45,7 @@ extension ReportEngine {
 
     /// The landed `computers` snapshot, read once here rather than on the collect's hot path.
     static func loadLanded(
-        _ file: LandedSources.LandedFile, dataDir: URL, scope: FleetScope = .whole
+        _ file: LandedSources.LandedFile, dataDir: URL, scope: FleetScope
     ) -> Result<LandedSources.LandedComputers, SnapshotReadFailure> {
         SnapshotPair.read(file.url, limit: BoundedFile.inventoryLimit, dataDir: dataDir)
             .flatMap { data in
