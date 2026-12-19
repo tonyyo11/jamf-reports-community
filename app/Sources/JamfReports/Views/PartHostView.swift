@@ -128,7 +128,7 @@ struct PartHostView: View {
             inventory: products.isSchool
                 ? ProtectProCorrelation.Inventory.jamfSchool : .jamfPro,
             protect: store.protectCorrelation, securityCloud: store.securityCloudCorrelation,
-            withheld: store.layerWithheld,
+            withheld: store.layerWithheld, scope: store.fleetScope,
             dates: SecurityCoverage.Dates(
                 inventory: store.collected[products.isSchool ? .jamfSchool : .jamfProComputer],
                 protect: store.layerDates[.protect],
@@ -142,7 +142,7 @@ struct PartHostView: View {
                     protect: inputs.protect, securityCloud: inputs.securityCloud,
                     withheld: inputs.withheld, dates: inputs.dates,
                     // The change log keeps no layer history yet, so the caption says so.
-                    layerHistory: [])
+                    layerHistory: [], scope: inputs.scope)
             }
         )
         coverage = Self.coverageAfterRead(current: coverage, fresh: fresh)

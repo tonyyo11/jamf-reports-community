@@ -100,19 +100,22 @@ struct TrendsView: View {
         TrendsHeroModel.make(
             store: trendStore, metric: metric, range: range, story: workspaceStore.chartStory,
             labels: metricLabelInputs, alertLevels: workspaceStore.alertLevels,
-            demoProfile: heroDemoProfile, percentFormat: percentFormat)
+            demoProfile: heroDemoProfile, demoScope: workspaceStore.demoFleetScope,
+            percentFormat: percentFormat)
     }
 
     // Fields of `heroModel` read outside the hero, each without building the whole model.
 
     var heroPoints: [TrendPoint] {
         TrendsHeroModel.points(
-            store: trendStore, metric: metric, range: range, demoProfile: heroDemoProfile)
+            store: trendStore, metric: metric, range: range, demoProfile: heroDemoProfile,
+            demoScope: workspaceStore.demoFleetScope)
     }
 
     var heroDomain: ClosedRange<Date>? {
         TrendsHeroModel.domain(
-            store: trendStore, metric: metric, range: range, demoProfile: heroDemoProfile)
+            store: trendStore, metric: metric, range: range, demoProfile: heroDemoProfile,
+            demoScope: workspaceStore.demoFleetScope)
     }
 
     private var heroDemoProfile: String? {

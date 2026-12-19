@@ -170,6 +170,30 @@ final class BinaryMissingTests: XCTestCase {
         XCTAssertFalse(all.contains("Missing"))
     }
 
+    func testTheScopeLeavesUnmanagedMacsOutOfTheTiersAndNeverTheBinaryMissingCount() {
+        let devices = [
+            record(computer("Missing", managed: false, checkIn: nil)),
+            record(computer("OffStale", managed: false, checkIn: 60)),
+            record(computer("OffFine", managed: false, checkIn: 2)),
+            record(computer("Stale", managed: true, checkIn: 60)),
+            record(computer("Fine", managed: true, checkIn: 2)),
+            record(computer("Unknown", managed: nil, checkIn: 2)),
+        ]
+        let whole = StaleDeviceService.snapshot(from: devices, staleDays: 30)
+        let kept = StaleDeviceService.snapshot(
+            from: devices, staleDays: 30, scope: FleetScope(excludesUnmanaged: true))
+        XCTAssertEqual(whole.binaryMissingCount, 1)
+        XCTAssertEqual(kept.binaryMissingCount, whole.binaryMissingCount,
+                       "the finding counts every Mac, left out or not")
+        XCTAssertEqual(whole.totalDevices, 5)
+        XCTAssertEqual(kept.totalDevices, 3, "the unknown Mac is kept")
+        XCTAssertEqual(kept.macsLeftOut, 2, "the Mac with no binary is not counted twice")
+        XCTAssertEqual(whole.macsLeftOut, 0)
+        XCTAssertEqual(kept.tierCounts[.offline], 1)
+        XCTAssertEqual(kept.tierCounts[.recent], 2)
+        XCTAssertEqual(whole.tierCounts[.offline], 2)
+    }
+
     func testOnlyBinaryMissingMacsStillGiveAnOutreachSnapshotThatNamesThem() {
         let snapshot = StaleDeviceService.snapshot(
             from: [record(computer("Missing", managed: false, checkIn: nil))],

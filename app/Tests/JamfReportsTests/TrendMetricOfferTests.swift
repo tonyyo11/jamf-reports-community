@@ -71,7 +71,7 @@ final class TrendMetricOfferTests: XCTestCase {
             let lines = TrendMetricGroups.platformLines(for: DemoData.platforms(for: workspace))
             XCTAssertFalse(lines.isEmpty, workspace)
             let hasPoints: (TrendSeries.Metric) -> Bool = {
-                !TrendDemoSeries.points(for: $0, range: .all, workspace: workspace).isEmpty
+                !TrendDemoSeries.points(for: $0, range: .all, workspace: workspace, scope: .whole).isEmpty
             }
             let offered = TrendMetricOffer.offered(
                 candidates: lines, demoMode: true, isSchool: workspace == DemoData.schoolWorkspace,
@@ -82,9 +82,9 @@ final class TrendMetricOfferTests: XCTestCase {
         let school = DemoData.schoolWorkspace
         for platform in ["iPadOS", "tvOS"] {
             XCTAssertTrue(TrendDemoSeries.points(
-                for: .mobilePlatform(platform, .osCurrent), range: .all, workspace: school).isEmpty)
+                for: .mobilePlatform(platform, .osCurrent), range: .all, workspace: school, scope: .whole).isEmpty)
             XCTAssertFalse(TrendDemoSeries.points(
-                for: .mobilePlatform(platform, .managed), range: .all, workspace: school).isEmpty)
+                for: .mobilePlatform(platform, .managed), range: .all, workspace: school, scope: .whole).isEmpty)
         }
     }
 
@@ -95,7 +95,7 @@ final class TrendMetricOfferTests: XCTestCase {
             candidates: workspace.availableMetrics, demoMode: true, isSchool: false,
             storeOffers: { _ in false }, hasMSCPBandHistory: false,
             hasPoints: { !TrendDemoSeries.points(for: $0, range: .w4,
-                                                 workspace: workspace.profile).isEmpty })
+                                                 workspace: workspace.profile, scope: .whole).isEmpty })
         XCTAssertTrue(offered.contains(.mscpBandTrend))
         XCTAssertTrue(offered.contains(.stability))
     }

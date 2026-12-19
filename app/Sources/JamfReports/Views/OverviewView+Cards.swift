@@ -222,7 +222,7 @@ extension OverviewView {
     }
 
     private func agentCard(_ a: SecurityAgent) -> some View {
-        AgentCardView(agent: a, fleetCount: overviewFleetCount)
+        AgentCardView(agent: a, fleetCount: overviewWholeFleetCount)
     }
 
     // MARK: Recent activity table

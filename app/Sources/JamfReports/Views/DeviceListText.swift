@@ -57,6 +57,7 @@ enum DeviceListText {
         case .reading(let fact, let state): L("\(fact.title): \(stateText(state))")
         case .field(let field, let value): L("\(fieldTitle(field)): \(value)")
         case .layerState(let layer, let kind): L("\(layerName(layer)): \(layerStateText(kind))")
+        case FleetScope.keptPredicate: L("Unmanaged devices left out")
         case .anyOf(let options):
             checkedWords(options) ?? L("Any of: \(anyOfList(options, rule: rule, sources: sources))")
         case .change(let filter): filter.kind.label

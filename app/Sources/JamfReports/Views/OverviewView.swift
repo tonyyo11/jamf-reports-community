@@ -38,6 +38,8 @@ struct OverviewView: View {
     /// `OverviewLiveData`); `liveLoaded` is false until the first read lands.
     @State var live = OverviewLiveData.empty
     @State var liveLoaded = false
+    /// The live read could not read config.yaml, so the Macs left out could not be counted.
+    @State var scopeUnreadable = false
     /// State-driven drill-down instead of a NavigationStack — this view is
     /// hosted inside ContentView.shell's own NavigationStack, and nested
     /// stacks are unsupported (the pushed page layers over the outer stack's
@@ -68,6 +70,14 @@ struct OverviewView: View {
             return DemoData.totalDevices
         }
         return trendStore.filteredSummaries.last?.totalDevices ?? 0
+    }
+
+    /// The Macs an agent card divides by: `overviewFleetCount` plus the Macs the scope left out
+    /// (`OverviewLiveDataLoader.wholeFleetMacs`), since an agent's installed count is whole fleet.
+    var overviewWholeFleetCount: Int {
+        workspace.demoMode
+            ? DemoData.totalDevices
+            : OverviewLiveDataLoader.wholeFleetMacs(of: trendStore.filteredSummaries.last)
     }
 
     var body: some View {

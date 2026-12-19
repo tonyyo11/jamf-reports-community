@@ -1,0 +1,176 @@
+{
+  "actionItemsP0" : 26,
+  "actionItemsP1" : 4,
+  "collectionSources" : {
+    "computers" : "live",
+    "device-compliance" : "cache",
+    "inventory-summary" : "absent",
+    "mobile-devices-list" : "live",
+    "patch-status" : "absent",
+    "security" : "live"
+  },
+  "complianceIsProxy" : true,
+  "compliancePct" : 37.899999999999999,
+  "date" : "2026-12-17",
+  "fileVaultPct" : 80,
+  "firewallPct" : 40,
+  "gatekeeperPct" : 83.299999999999997,
+  "lastSeenBuckets" : {
+    "computers" : {
+      "never" : 2,
+      "sevenDaysOrMore" : 28
+    },
+    "mobile" : {
+      "sevenDaysOrMore" : 10
+    },
+    "mobilePlatforms" : {
+      "iOS" : {
+        "sevenDaysOrMore" : 5
+      },
+      "iPadOS" : {
+        "sevenDaysOrMore" : 5
+      }
+    }
+  },
+  "mobile" : {
+    "activationLock" : {
+      "met" : 5,
+      "of" : 10
+    },
+    "dataProtection" : {
+      "met" : 8,
+      "of" : 10
+    },
+    "devices" : 10,
+    "jailbroken" : 2,
+    "managed" : 8,
+    "passcode" : {
+      "met" : 7,
+      "of" : 10
+    },
+    "platforms" : {
+      "iOS" : {
+        "activationLock" : {
+          "met" : 1,
+          "of" : 5
+        },
+        "dataProtection" : {
+          "met" : 5,
+          "of" : 5
+        },
+        "devices" : 5,
+        "jailbroken" : 2,
+        "managed" : 4,
+        "passcode" : {
+          "met" : 5,
+          "of" : 5
+        },
+        "stale" : 5,
+        "staleAges" : {
+          "days" : {
+
+          },
+          "flagged" : 0,
+          "older" : 5
+        },
+        "staleDays" : 30,
+        "supervised" : {
+          "met" : 0,
+          "of" : 4
+        },
+        "unmanaged" : 1
+      },
+      "iPadOS" : {
+        "activationLock" : {
+          "met" : 4,
+          "of" : 5
+        },
+        "dataProtection" : {
+          "met" : 3,
+          "of" : 5
+        },
+        "devices" : 5,
+        "jailbroken" : 0,
+        "managed" : 4,
+        "passcode" : {
+          "met" : 2,
+          "of" : 5
+        },
+        "stale" : 5,
+        "staleAges" : {
+          "days" : {
+
+          },
+          "flagged" : 0,
+          "older" : 5
+        },
+        "staleDays" : 30,
+        "supervised" : {
+          "met" : 0,
+          "of" : 4
+        },
+        "unmanaged" : 1
+      }
+    },
+    "stale" : 10,
+    "staleAges" : {
+      "days" : {
+
+      },
+      "flagged" : 0,
+      "older" : 10
+    },
+    "staleDays" : 30,
+    "supervised" : {
+      "met" : 0,
+      "of" : 8
+    },
+    "unmanaged" : 2
+  },
+  "mobileDeviceCount" : 10,
+  "mobileFormFactorCounts" : {
+    "iPad" : 5,
+    "iPhone" : 5
+  },
+  "modelFamilyCounts" : {
+    "MacBook Air" : 30
+  },
+  "osMajorCounts" : {
+    "iOS 7" : 3,
+    "iOS 8" : 2,
+    "iPadOS 8" : 5,
+    "macOS 12" : 4,
+    "macOS 14" : 20,
+    "macOS 15" : 5
+  },
+  "osVersionCounts" : {
+    "iOS 7.1.2" : 3,
+    "iOS 8.1" : 2,
+    "iPadOS 8.0.2" : 1,
+    "iPadOS 8.1" : 4,
+    "macOS 12.0.1" : 4,
+    "macOS 14.5" : 20,
+    "macOS 15.1" : 5
+  },
+  "patchPctBasis" : "device",
+  "securityScore" : 75.099999999999994,
+  "securityScoreBasis" : "filevault=15,sip=10,firewall=10,gatekeeper=5,checked_in=5",
+  "sipPct" : 83.299999999999997,
+  "source" : "jamf-cli",
+  "staleAges" : {
+    "days" : {
+      "3" : 25,
+      "100" : 3
+    },
+    "flagged" : 0,
+    "older" : 1
+  },
+  "staleCount" : 4,
+  "staleRule" : {
+    "basis" : [
+      "check_in"
+    ],
+    "days" : 30
+  },
+  "totalDevices" : 30
+}

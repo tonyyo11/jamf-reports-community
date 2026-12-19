@@ -18,6 +18,9 @@ struct CompliancePostureView: View {
     /// loads.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// The bands count every device, so under the scope the screen says so; and when
+    /// config.yaml could not be read, that the Macs could not be counted.
+    @State private var scopeNote: FleetScopeNote?
 
     var body: some View {
         PageScaffold {
@@ -29,6 +32,7 @@ struct CompliancePostureView: View {
                 // for as long as the demo stays open.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: scopeNote)
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("compliance posture"))
@@ -121,6 +125,9 @@ struct CompliancePostureView: View {
             mscpResults = []
             mscpUnreadable = false
         }
+        let scope = await workspace.fleetScopeForDevices()
+        scopeNote = scope.excludesUnmanaged
+            ? .wholeFleet([L("Compliance Posture")]) : scope.unreadableNote
         guard !workspace.demoMode else {
             snapshot = DemoData.compliancePostureSnapshot
             mscpResults = DemoData.complianceBaselineResults

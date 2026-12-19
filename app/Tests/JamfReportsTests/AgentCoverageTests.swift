@@ -364,6 +364,27 @@ final class AgentCoverageTests: XCTestCase {
                        "a day the app recorded is left alone")
     }
 
+    func testADayThatRecordsAFleetScopeGetsNoAgentBackfill() throws {
+        try writeConfig()
+        try FileManager.default.createDirectory(at: summariesDir, withIntermediateDirectories: true)
+        for (offset, marked) in [(-3, true), (-2, false)] {
+            var payload: [String: Any] = [
+                "date": dayString(offset), "totalDevices": 10, "source": "jamf-cli",
+            ]
+            if marked { payload["fleetScope"] = ["macsKey": "unmanaged-out", "macsLeftOut": 2] }
+            try JSONSerialization.data(withJSONObject: payload).write(
+                to: summariesDir.appendingPathComponent("summary_\(dayString(offset)).json"))
+            _ = try GoldenFleetWorkspace.writeEAResults(
+                dataDir: dataDir, at: day(offset), rows: eaRows())
+        }
+        let resolved = TrendStore.resolvingAgentCoverage(
+            TrendStore.readSummaries(profile: profile), profile: profile)
+        XCTAssertNil(resolved.first { $0.date == dayString(-3) }?.securityAgentCoverage,
+                     "a marked day's total is the kept count, not the snapshot's fleet")
+        XCTAssertEqual(resolved.first { $0.date == dayString(-2) }?.securityAgentCoverage?["Falcon"],
+                       70.0)
+    }
+
     func testTheNewestSnapshotOfTheDayIsUsedAndConflictCopiesAreNot() throws {
         try writeConfig()
         try writeSummary(dayString(-1))
