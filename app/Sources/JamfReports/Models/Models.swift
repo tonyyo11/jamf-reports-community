@@ -1621,18 +1621,17 @@ extension DailySummary {
     /// The Macs counted neither active nor stale: no usable date, a date in the future, or no
     /// Jamf binary. Nil on a day that cannot say, which shows nothing rather than "0".
     var unagedMacs: Int? {
-        guard staleCount != nil, let days = staleRule?.days else { return nil }
+        guard activeDefinition == .dated, let days = staleRule?.days else { return nil }
         return staleAges?.unaged(atDays: days)
     }
 
     /// `staleAges`' active count at the recorded threshold, when it can answer, agrees with
-    /// the recorded stale count (a damaged bucket would read as an empty fleet otherwise) and
-    /// fits the fleet.
+    /// the recorded stale count (a damaged bucket would read as an empty fleet otherwise). It
+    /// may exceed `totalDevices`: the two come from different sources.
     private var datedActive: Int? {
         guard let staleCount, let days = staleRule?.days, let ages = staleAges,
-              ages.count(atDays: days) == staleCount,
-              let active = ages.active(atDays: days), active <= totalDevices else { return nil }
-        return active
+              ages.count(atDays: days) == staleCount else { return nil }
+        return ages.active(atDays: days)
     }
 }
 

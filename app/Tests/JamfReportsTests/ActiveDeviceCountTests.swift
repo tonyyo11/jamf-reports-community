@@ -46,17 +46,15 @@ final class ActiveDeviceCountTests: XCTestCase {
         let summary = day(stale: 5, ages: ages)
         XCTAssertEqual(summary.activeDefinition, .notStale)
         XCTAssertEqual(summary.activeDeviceCount, 5)
+        XCTAssertNil(summary.unagedMacs, "the card shows the old count, so it names no Macs")
     }
 
-    /// A peer's damaged day must not chart more active Macs than the fleet has.
-    func testAnActiveCountAboveTheFleetIsNotTrusted() throws {
-        let huge = try JSONDecoder().decode(StaleAgeCounts.self, from: Data("""
-            {"days": {"3": 1000000}, "older": 0, "flagged": 0, "future": 0, "undated": 0,
-             "binaryMissing": {}}
-            """.utf8))
-        let summary = day(stale: 0, total: 10, ages: huge)
-        XCTAssertEqual(summary.activeDefinition, .notStale)
-        XCTAssertEqual(summary.activeDeviceCount, 10)
+    /// Active comes from the compliance rows and Computers from `totalDevices`, so the first may
+    /// be the larger (spec Risk 1); it is never clamped, and the day keeps its definition.
+    func testActiveMayExceedTheFleetTotalWithoutLeavingTheDatedDefinition() {
+        let summary = day(total: 1, ages: ages)
+        XCTAssertEqual(summary.activeDeviceCount, 3)
+        XCTAssertEqual(summary.activeDefinition, .dated)
     }
 
     func testTheOldDefinitionIsClampedAtZero() {
