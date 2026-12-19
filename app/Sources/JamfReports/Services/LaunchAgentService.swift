@@ -364,6 +364,7 @@ enum LaunchAgentService {
             isMulti: labelParts.isMulti
         )
         let lastDate = runStatus?.finishedAt ?? logSummary.date
+        let nextDate = enabled ? nextRunDate(from: plist["StartCalendarInterval"]) : nil
 
         return Schedule(
             name: humanName(from: labelParts.slug, mode: mode),
@@ -371,12 +372,14 @@ enum LaunchAgentService {
             schedule: cadence,
             cadence: "custom",
             mode: mode,
-            next: nextRunText(from: plist["StartCalendarInterval"], enabled: enabled),
+            next: nextDate.map(FileDisplay.date) ?? "—",
             last: lastDate.map(FileDisplay.date) ?? "—",
             lastStatus: lastStatus(from: runStatus, logSummary: logSummary),
             artifacts: runStatus?.artifacts ?? [],
             enabled: enabled,
             launchAgentLabel: label,
+            nextDate: nextDate,
+            lastDate: lastDate,
             multiTarget: labelParts.isMulti ? (multiTarget(from: args) ?? MultiTarget(scope: .all)) : nil,
             tiers: tiers(from: args),
             excludedProfiles: excludedProfiles(from: args),
@@ -710,11 +713,6 @@ enum LaunchAgentService {
             return formatCalendar(first)
         }
         return "manual"
-    }
-
-    private static func nextRunText(from raw: Any?, enabled: Bool) -> String {
-        guard enabled, let next = nextRunDate(from: raw) else { return "—" }
-        return FileDisplay.date(next)
     }
 
     static func nextRunDate(from raw: Any?, now: Date = Date()) -> Date? {
