@@ -197,6 +197,36 @@ final class FleetTrendBoundaryTests: XCTestCase {
         }
     }
 
+    /// A workspace with no figure for the line never had a point to lose, so its device count
+    /// going to 0 and back changes nothing on the group line and marks nothing.
+    func testAWorkspaceWithNoFigureForTheLineIsNotMarkedWhenItsDeviceCountFlips() throws {
+        let lines = try series([
+            ("a", [day("2026-12-01", scope: Self.kept, fileVault: nil),
+                   day("2026-12-02", scope: Self.kept, fileVault: nil, devices: 0),
+                   day("2026-12-03", scope: Self.kept, fileVault: nil)]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")]),
+        ])
+        XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [])
+    }
+
+    /// The day a workspace counts Macs again is also the day its own basis changed: that day has
+    /// the one break, with the basis reason, not a second one for the count.
+    func testAReturnThatIsAlsoABasisFlipHasOneBreakWithTheBasisReason() throws {
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.kept, devices: 0),
+                   day("2026-12-03", scope: Self.kept)]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let found = model.definitionBreaks.filter { $0.metric == .fileVault }
+            .sorted { $0.date < $1.date }
+        XCTAssertEqual(found.map(\.date), ["2026-12-02", "2026-12-03"])
+        let first = found[0].reason ?? "", second = found[1].reason ?? ""
+        XCTAssertTrue(first.contains("counts no devices"), first)
+        XCTAssertFalse(second.contains("counts devices in this figure again"), second)
+    }
+
     // MARK: Breaks that are not a scope change
 
     /// The breaks come from the calculator the Trends screen and the Charts sheet use, so a

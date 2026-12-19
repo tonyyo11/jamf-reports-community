@@ -1352,23 +1352,25 @@ extension HtmlReport {
             // Build point list; skip nil values by breaking the polyline.
             var segments: [[Int]] = []
             var current: [Int] = []
+            func closeStroke() {
+                if !current.isEmpty { segments.append(current) }
+                current = []
+            }
             let brokenAt = breaks[series.metric] ?? []
             for i in 0 ..< n {
                 if series.values[i] != nil {
                     // A day measured differently from the one before it starts a new stroke.
-                    if brokenAt.contains(String(summaries[i].date.prefix(10))), !current.isEmpty {
-                        if current.count >= 2 { segments.append(current) }
-                        current = []
-                    }
+                    if brokenAt.contains(String(summaries[i].date.prefix(10))) { closeStroke() }
                     current.append(i)
                 } else {
-                    if current.count >= 2 { segments.append(current) }
-                    current = []
+                    closeStroke()
                 }
             }
-            if current.count >= 2 { segments.append(current) }
+            closeStroke()
+            // A stroke of one day has no line to draw; it keeps its dot on a long series too.
+            let loneDays = segments.filter { $0.count == 1 }.map { $0[0] }
 
-            for segment in segments {
+            for segment in segments where segment.count >= 2 {
                 let points = segment.compactMap { i -> String? in
                     guard let val = series.values[i] else { return nil }
                     return "\(String(format: "%.1f", xPos(i))),\(String(format: "%.1f", yPos(val)))"
@@ -1378,11 +1380,12 @@ extension HtmlReport {
                   stroke-linejoin="round" points="\(points)"/>
                 """
             }
-            // A dot on every point of a short series; a long one gets its last point only,
-            // since 200 dots hide the line and weigh more than the rest of the chart.
+            // A dot on every point of a short series; a long one gets its last point and any
+            // day alone in its stroke, since 200 dots hide the line and weigh more than the
+            // rest of the chart.
             let lastPoint = series.values.indices.last { series.values[$0] != nil }
             let dotted = n <= Self.timelineDotLimit
-                ? Array(0 ..< n) : lastPoint.map { [$0] } ?? []
+                ? Array(0 ..< n) : Set(loneDays + (lastPoint.map { [$0] } ?? [])).sorted()
             for i in dotted {
                 guard let val = series.values[i] else { continue }
                 seriesHTML += """

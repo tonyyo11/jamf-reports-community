@@ -164,6 +164,37 @@ final class ChartRendererTests: XCTestCase {
         XCTAssertFalse(note.contains(".;"), note)
     }
 
+    /// Two lines of one day that give different reasons keep both, in the series' order, and a
+    /// reason two of them share is said once. Where a later clause follows, only the last
+    /// reason loses its full stop.
+    func testLinesOfOneDayWithDifferentReasonsKeepEachReasonOnce() throws {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-03"), later = day("2026-11-10")
+        var fileVault = ChartSeries(label: "FileVault %", color: medium, points: [(changed, 1)],
+                                    definitionChanges: [changed])
+        fileVault.definitionChangeReason = "Unmanaged Macs left out."
+        var sip = ChartSeries(label: "SIP %", color: medium, points: [(changed, 1)],
+                              definitionChanges: [changed])
+        sip.definitionChangeReason = "Unmanaged Macs left out."
+        var patch = ChartSeries(label: "Patch %", color: medium, points: [(changed, 1)],
+                                definitionChanges: [changed])
+        patch.definitionChangeReason = "Now weighted by device."
+        let when = ChartRenderer.dayLabel(changed, calendar: cal, withYear: true)
+        let note = try XCTUnwrap(
+            ChartRenderer.definitionChangeNote([fileVault, sip, patch], calendar: cal))
+        XCTAssertEqual(
+            note, "FileVault %, SIP % and Patch % measured differently from \(when): "
+                + "Unmanaged Macs left out. Now weighted by device.")
+
+        var score = ChartSeries(label: "Score", color: medium, points: [(later, 1)],
+                                definitionChanges: [later])
+        score.definitionChangeReason = "Rescaled."
+        let both = try XCTUnwrap(
+            ChartRenderer.definitionChangeNote([fileVault, sip, patch, score], calendar: cal))
+        XCTAssertTrue(
+            both.contains("Unmanaged Macs left out. Now weighted by device; Score measured"), both)
+    }
+
     /// A line that broke twice names both days; only its latest change carries the reason.
     func testALineThatBrokeTwiceNamesBothDaysAndExplainsTheLatest() throws {
         let cal = ChartRenderer.chartCalendar()

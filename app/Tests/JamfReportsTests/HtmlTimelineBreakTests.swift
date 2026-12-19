@@ -57,6 +57,19 @@ final class HtmlTimelineBreakTests: XCTestCase {
         XCTAssertEqual(HtmlReport.timelineBreaks(snapshots)[.compliance], [])
     }
 
+    /// Past `timelineDotLimit` days only the last point has a dot, so a day that is alone in its
+    /// stroke (the switch on for one day) would vanish with no line to show it.
+    func testADayAloneInItsStrokeKeepsItsDotOnALongSeries() throws {
+        let days = (1 ... 30).map { String(format: "2026-11-%02d", $0) }
+            + (1 ... 10).map { String(format: "2026-12-%02d", $0) }
+        for day in days { try write(day, scope: day == "2026-11-20" ? Self.kept : nil) }
+        let snapshots = report.loadSummarySnapshots().snapshots
+        XCTAssertGreaterThan(snapshots.count, HtmlReport.timelineDotLimit)
+        let svg = report.renderTimelineSVG(summaries: snapshots)
+        // FileVault and SIP: the last point and the lone day each; Compliance: the last point.
+        XCTAssertEqual(svg.components(separatedBy: "<circle").count - 1, 5, svg)
+    }
+
     func testTheSectionSaysWhichLinesBrokeAndWhyAndMarksTheDay() throws {
         try write("2026-12-01", scope: nil)
         try write("2026-12-02", scope: Self.kept)

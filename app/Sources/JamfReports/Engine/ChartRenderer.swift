@@ -268,17 +268,19 @@ enum ChartRenderer {
     /// "Patch % measured differently from Nov 3, 2026", one clause per day, oldest first. Lines
     /// that break the same day share its clause, named in the series' own order: "FileVault %,
     /// SIP % and 4 more measured differently from Nov 3, 2026: <reason>". A series' reason
-    /// goes on the clause of its latest change. A reason's closing full stop is dropped where
-    /// another clause follows, so the join never reads ".;".
+    /// goes on the clause of its latest change; lines of one day that give different reasons
+    /// keep each, once, in the series' order. The last reason's closing full stop is dropped
+    /// where another clause follows, so the join never reads ".;".
     static func definitionChangeNote(_ series: [ChartSeries], calendar: Calendar) -> String? {
         var labels: [Date: [String]] = [:]
-        var reasons: [Date: String] = [:]
+        var reasons: [Date: [String]] = [:]
         for s in series {
             let latest = s.definitionChanges.max().map(calendar.startOfDay)
             for day in Set(s.definitionChanges.map(calendar.startOfDay)) {
                 labels[day, default: []].append(s.label)
-                if day == latest, let reason = s.definitionChangeReason, reasons[day] == nil {
-                    reasons[day] = reason
+                if day == latest, let reason = s.definitionChangeReason,
+                   !(reasons[day] ?? []).contains(reason) {
+                    reasons[day, default: []].append(reason)
                 }
             }
         }
@@ -286,9 +288,11 @@ enum ChartRenderer {
         let clauses = days.enumerated().map { index, day -> String in
             let when = dayLabel(day, calendar: calendar, withYear: true)
             let clause = "\(namedLines(labels[day] ?? [])) measured differently from \(when)"
-            guard var reason = reasons[day] else { return clause }
-            if index < days.count - 1, reason.hasSuffix(".") { reason.removeLast() }
-            return "\(clause): \(reason)"
+            guard var given = reasons[day], !given.isEmpty else { return clause }
+            if index < days.count - 1, given[given.count - 1].hasSuffix(".") {
+                given[given.count - 1].removeLast()
+            }
+            return "\(clause): \(given.joined(separator: " "))"
         }
         return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
     }
