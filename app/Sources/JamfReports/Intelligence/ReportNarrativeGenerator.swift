@@ -136,16 +136,25 @@ enum ReportNarrative {
         let configURL = workspace.appendingPathComponent("config.yaml")
 
         // Aggregate build reads cached snapshots — keep the file I/O off-main.
-        let input = await Task.detached(priority: .userInitiated) { () -> ReportNarrativeInput? in
-            let config = (try? ConfigLoader.load(from: configURL)) ?? ReportConfig()
-            let metrics = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
-            guard ReportNarrativeInput.hasAnyData(metrics) else { return nil }
-            return ReportNarrativeInput(metrics: metrics, percentFormat: config.percentFormat)
+        let input = await Task.detached(priority: .userInitiated) {
+            Self.input(configURL: configURL, dataDir: dataDir)
         }.value
         guard let input else { return nil }
 
         let generator = makeReportNarrativeGenerator(config: ai, availability: availability)
         return await generate(generator: generator, input: input, timeout: timeout)
+    }
+
+    /// The aggregates the paragraph is written from, in English: the prompt is model input, not
+    /// screen text. A detached task does not inherit the caller's `Localization.english` scope,
+    /// so this sets its own (the scope note names its whole-fleet figures with `L`).
+    nonisolated static func input(configURL: URL, dataDir: URL) -> ReportNarrativeInput? {
+        Localization.english {
+            let config = (try? ConfigLoader.load(from: configURL)) ?? ReportConfig()
+            let metrics = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
+            guard ReportNarrativeInput.hasAnyData(metrics) else { return nil }
+            return ReportNarrativeInput(metrics: metrics, percentFormat: config.percentFormat)
+        }
     }
 
     /// Race generation against the timebox; nil on timeout or any error so the
