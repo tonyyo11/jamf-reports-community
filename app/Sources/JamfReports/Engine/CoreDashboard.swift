@@ -908,6 +908,13 @@ struct CoreDashboard: Sendable {
         return row.isActive(config.staleRule.applied(computers: index), computers: index, now: now)
     }
 
+    /// The configured stale rule as the counts above apply it: the check-in alone when the
+    /// basis reads dates only `computers` has and the snapshot is missing. A subtitle names this,
+    /// so it never states a basis the figures did not use.
+    private var appliedStaleRule: StaleRule {
+        config.staleRule.applied(computers: computerDates(for: config.staleRule))
+    }
+
     /// The dates of each Mac in `computers`, only when `rule` counts a date the
     /// device-compliance rows lack.
     private func computerDates(for rule: StaleRule) -> ComputerDateIndex? {
@@ -1739,7 +1746,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Active Devices"),
-            subtitle: "\(ruleSubtitle(config.staleRule)) | Generated: \(ts)", ncols: 2,
+            subtitle: "\(ruleSubtitle(appliedStaleRule)) | Generated: \(ts)", ncols: 2,
             scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 14)
@@ -2714,7 +2721,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("Patch Summary Dashboard"),
             subtitle: "Source: patch-status + device-compliance | "
-                + "\(ruleSubtitle(config.staleRule, window: "Active window")) | Generated: \(ts)",
+                + "\(ruleSubtitle(appliedStaleRule, window: "Active window")) | Generated: \(ts)",
             ncols: 9
         )
         ws.setColumnWidth(0, 0, 32)
