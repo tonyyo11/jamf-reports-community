@@ -115,7 +115,7 @@ final class ProtectOnlyCollectTests: XCTestCase {
         let outcome = ReportEngine.finalizeEnvironmentSummary(
             summariesDir: dir, dataDir: dir, environment: environment,
             workspace: try WorkspaceID(validating: ws), landed: [.protect: ["protect-alerts"]],
-            day: .testNoon, onLine: { _ in })
+            day: .testNoon, scopeKeys: nil, onLine: { _ in })
         XCTAssertEqual(outcome, .wrote)
         let data = try Data(contentsOf: file)
         let kept = try SummaryJSONParser.decode(data)

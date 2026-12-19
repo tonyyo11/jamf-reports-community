@@ -261,7 +261,7 @@ extension ReportEngine {
         maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         deploymentLevels: DeploymentHealth.Levels = .defaults,
         thresholds: ThresholdsConfig = ThresholdsConfig(),
-        scopeKeys: UnmanagedKeys? = nil,
+        scopeKeys: UnmanagedKeys?,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) -> SummaryEmitOutcome {
         let date = SummaryJSONParser.dateFormatter.string(from: day)
