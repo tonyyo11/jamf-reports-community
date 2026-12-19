@@ -37,9 +37,7 @@ extension CoreDashboard {
         let inventory = loadLatestTyped(
             names: ["inventory-summary", "inventory_summary"], as: [InventorySummaryRow].self)
         return SummaryScopeRun(
-            scope: scope, keys: keys,
-            aggregate: fromSecurity ?? inventory?.reduce(0) { $0 + $1.count } ?? 0,
-            base: fromSecurity != nil ? "security" : "inventory-summary",
+            scope: scope, keys: keys, securityTotal: fromSecurity, inventory: inventory,
             overview: (try? loadLatestJSON(names: ["overview"])) as? [Any])
     }
 

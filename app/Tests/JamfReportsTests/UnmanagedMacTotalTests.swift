@@ -90,9 +90,41 @@ final class UnmanagedMacTotalTests: XCTestCase {
             "the security rows are not what the aggregate counted: they stay whole fleet")
     }
 
-    /// The workbook's and the HTML report's `makeScopeRun` still pair the two by hand
-    /// (`fromSecurity ?? inventory`, which keeps a zero); they adopt `SummaryScopeRun`'s
-    /// `securityTotal:inventory:` init in the sessions that own those files.
+    func testTheWorkbookAndTheReportChooseTheSameAggregateAndBaseAsTheSummary() throws {
+        try setSecurityTotal(0)
+        try writeInventory(30)
+        let day = try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        let workbook = try XCTUnwrap(fixture.dashboard().scopeRun)
+        let (report, inputs) = try fixture.inputs()
+        let html = try XCTUnwrap(report.makeScopeRun(inputs))
+        for (name, run) in [("workbook", workbook), ("report", html)] {
+            XCTAssertEqual(run.aggregate, 30, name)
+            XCTAssertEqual(run.base, "inventory-summary", name)
+            XCTAssertEqual(run.keptMacs, day.totalDevices, name)
+            XCTAssertEqual(run.recorded?.macsBase, day.fleetScope?.macsBase, name)
+        }
+    }
+
+    /// No reader pairs a total with a base by hand again: the raw init stays for tests, and the
+    /// engine's own file is the one place that builds a run from its parts.
+    func testNoReaderBuildsARunFromAnAggregateAndABaseOfItsOwn() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let pattern = try NSRegularExpression(
+            pattern: #"SummaryScopeRun\(\s*scope:[^)]*\baggregate:"#)
+        var offenders: [String] = []
+        for case let file as URL in try XCTUnwrap(FileManager.default.enumerator(
+            at: sources, includingPropertiesForKeys: nil)) where file.pathExtension == "swift" {
+            guard file.lastPathComponent != "ReportEngine+FleetScope.swift" else { continue }
+            let text = try String(contentsOf: file, encoding: .utf8)
+            if pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil {
+                offenders.append(file.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(offenders, [])
+    }
+
     func testTheSummaryAndTheScreenChooseOneAggregateAndBase() throws {
         try setSecurityTotal(0)
         try writeInventory(30)

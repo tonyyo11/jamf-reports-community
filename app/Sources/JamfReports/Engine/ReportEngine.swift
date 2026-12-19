@@ -1006,7 +1006,7 @@ struct ReportEngine: Sendable {
         // The Mac counts under the scope, from the aggregate above and this run's overview. The
         // overview is read only with the switch on, past `cachedData`.
         var scopeRun = SummaryScopeRun(
-            scope: scope, keys: scopeKeys, aggregate: macAggregate.total, base: macAggregate.base,
+            scope: scope, keys: scopeKeys, securityTotal: securityTotal, inventory: inventory,
             overview: scope.excludesUnmanaged ? SummaryScopeRun.overviewRows(dataDir: dataDir) : nil)
         scopeRun.mobileKey = mobileKey
         scopeRun.mobileLeftOut = mobileLeftOut

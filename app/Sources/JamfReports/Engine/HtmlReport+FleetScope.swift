@@ -25,9 +25,9 @@ extension HtmlReport {
         return sawEmpty ? [] : nil
     }
 
-    /// The run's scope, nil with the switch off. The aggregate is the `security` summary's
-    /// total, else the `inventory-summary` sum, as the summary and the workbook take it; an
-    /// overview total alone is server-wide and counts nothing here (the Macs stay whole fleet).
+    /// The run's scope, nil with the switch off. The aggregate and its base come from
+    /// `SummaryScopeRun.macAggregate`, as the summary and the workbook take them; an overview
+    /// total alone is server-wide and counts nothing here (the Macs stay whole fleet).
     func makeScopeRun(_ inputs: Inputs) -> SummaryScopeRun? {
         let scope = fleetScope
         guard scope.excludesUnmanaged else { return nil }
@@ -44,9 +44,7 @@ extension HtmlReport {
             .compactMap { try? JSONDecoder().decode([InventorySummaryRow].self, from: $0) }
             .first
         return SummaryScopeRun(
-            scope: scope, keys: keys,
-            aggregate: fromSecurity ?? inventory?.reduce(0) { $0 + $1.count } ?? 0,
-            base: fromSecurity != nil ? "security" : "inventory-summary",
+            scope: scope, keys: keys, securityTotal: fromSecurity, inventory: inventory,
             overview: inputs.overview.isEmpty ? nil : inputs.overview)
     }
 
