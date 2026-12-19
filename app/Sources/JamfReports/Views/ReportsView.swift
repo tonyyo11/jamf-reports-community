@@ -787,6 +787,9 @@ extension ReportsView {
 
 #if DEBUG
 #Preview("Reports") { sortedPagePreview(ReportsView(), sorts: [:]) }
+#Preview("Reports, Jamf School") {
+    sortedPagePreview(ReportsView(), sorts: [:], workspace: schoolPreviewWorkspace())
+}
 #Preview("Reports: HTML only, two reports") {
     sortedPagePreview(ReportsView(filter: "html"), sorts: [:])
 }

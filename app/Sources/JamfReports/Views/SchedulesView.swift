@@ -1152,6 +1152,9 @@ extension SchedulesView {
 
 #if DEBUG
 #Preview("Automation schedules") { sortedPagePreview(SchedulesView(), sorts: [:]) }
+#Preview("Automation schedules, Jamf School") {
+    sortedPagePreview(SchedulesView(), sorts: [:], workspace: schoolPreviewWorkspace())
+}
 #Preview("Automation schedules, sorted by next run") {
     sortedPagePreview(SchedulesView(), sorts: ["tableSort.schedules": "nextRun:asc"])
 }

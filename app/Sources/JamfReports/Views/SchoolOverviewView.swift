@@ -235,3 +235,16 @@ struct SchoolOverviewView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("School Overview") {
+    sortedPagePreview(
+        SchoolOverviewView(), sorts: [:], height: 2_200, workspace: schoolPreviewWorkspace())
+}
+
+#Preview("School Overview, enrollment sorted by status") {
+    sortedPagePreview(
+        SchoolOverviewView(), sorts: ["tableSort.school.ade": "status:asc"], height: 2_200,
+        workspace: schoolPreviewWorkspace())
+}
+#endif

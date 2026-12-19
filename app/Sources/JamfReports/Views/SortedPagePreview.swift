@@ -25,14 +25,24 @@ func previewDefaults(suite: String, sorts: [String: String]) -> UserDefaults {
 /// sit below the first screen.
 @MainActor
 func sortedPagePreview(
-    _ page: some View, sorts: [String: String], height: CGFloat = 900
+    _ page: some View, sorts: [String: String], height: CGFloat = 900,
+    workspace: WorkspaceStore = WorkspaceStore(demoMode: true)
 ) -> some View {
     let defaults = previewDefaults(suite: previewSuite("JRCPreview.sortedPage", sorts), sorts: sorts)
     return page
-        .environment(WorkspaceStore(demoMode: true))
+        .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
         .defaultAppStorage(defaults)
+}
+
+/// The demo Jamf School workspace, which a School screen reads: its demo products come from the
+/// profile, and the School district has no Jamf Protect.
+@MainActor
+func schoolPreviewWorkspace() -> WorkspaceStore {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.setProfile("meridianedu")
+    return workspace
 }
 #endif
