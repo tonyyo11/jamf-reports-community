@@ -140,7 +140,7 @@ extension SourceTimingParser {
                 return
             }
             if response.retrying {
-                calls[index].retry = (calls[index].retry ?? 0) + 1
+                calls[index].retry = min((calls[index].retry ?? 0) + 1, maxRetry)
                 return
             }
             open.removeFirst()
@@ -153,14 +153,20 @@ extension SourceTimingParser {
             if let size = response.size {
                 calls[index].size = size.text
                 calls[index].approxBytes = size.bytes
-                bytes = (bytes ?? 0) + size.bytes
+                add(bytes: size.bytes)
             } else if alone {
                 bodyTarget = index
             }
         }
 
+        /// The run's byte total, which a lying size can push past `Int`: it stops at `Int.max`.
+        private mutating func add(bytes extra: Int) {
+            let (sum, overflow) = (bytes ?? 0).addingReportingOverflow(extra)
+            bytes = overflow ? Int.max : sum
+        }
+
         private mutating func body(_ body: Body) {
-            bytes = (bytes ?? 0) + body.bytes
+            add(bytes: body.bytes)
             guard let index = bodyTarget else { return }
             bodyTarget = nil
             calls[index].size = body.size

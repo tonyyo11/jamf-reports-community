@@ -276,6 +276,52 @@ final class SourceTimingParserTests: XCTestCase {
         ])
     }
 
+    /// A lying size or retry value is a number a hostile server or proxy can print: the sums
+    /// saturate and the retry number is bounded, so no input aborts the app.
+    func testAnAbsurdRetryNumberIsBoundedInsteadOfTrappingOnTheNextRetry() {
+        let result = parse(
+            "--> GET https://h.example/api/v1/a (retry 9223372036854775807, waited 1s)",
+            "<-- HTTP/2.0 429 Too Many Requests, retrying in 1s (95ms)",
+            "<-- HTTP/2.0 429 Too Many Requests, retrying in 1s (95ms)")
+        XCTAssertEqual(result.callsSeen, 1)
+        XCTAssertEqual(result.calls[0].retry, SourceTimingParser.maxRetry)
+        XCTAssertEqual(result.retriedCalls, 1)
+    }
+
+    func testManyHugeAnnouncedSizesSaturateTheByteTotal() {
+        // 999999.0 GB is the largest one value can be (about 1.07e15 bytes); about 8,600 of them
+        // pass Int.max.
+        let lines = Array(
+            repeating: "<-- HTTP/2.0 200 OK (1ms, resp 999999.0 GB)", count: 9_000)
+        let result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.callsSeen, 9_000)
+        XCTAssertEqual(result.approxBytesTotal, Int.max)
+        XCTAssertEqual(result.nonSuccessCalls, 0)
+    }
+
+    func testManyHugeBodyLinesSaturateTheByteTotal() {
+        var lines: [String] = []
+        for _ in 1...9_000 {
+            lines.append("--> GET https://h.example/api/v1/a")
+            lines.append("<-- HTTP/2.0 200 OK (1ms)")
+            lines.append("    [resp body 999999.0 GB, 1ms total]")
+        }
+        let result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.callsSeen, 9_000)
+        XCTAssertEqual(result.approxBytesTotal, Int.max)
+    }
+
+    /// The size is stored as the text jamf-cli printed, so a number of any length would make a
+    /// record the file's read cap refuses.
+    func testASizeNumberOfAnyLengthIsNotAShape() {
+        let zeros = String(repeating: "0", count: 5_000)
+        XCTAssertNil(SourceTimingParser.size("\(zeros)1.0 KB"[...]))
+        XCTAssertEqual(SourceTimingParser.size("999999.999 GB"[...])?.text, "999999.999 GB")
+        let result = parse("<-- HTTP/2.0 200 OK (1ms, resp \(zeros)1.0 KB)")
+        XCTAssertEqual(result.callsSeen, 0)
+        XCTAssertEqual(result.droppedLines, 1)
+    }
+
     func testAKeptWordIsCappedAndSoIsThePathDepth() {
         let word64 = String(repeating: "a", count: 64)
         XCTAssertEqual(
