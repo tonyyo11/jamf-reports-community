@@ -186,7 +186,7 @@ enum ChartRenderer {
                    legend: lineEndLabels ? [] : series.map {
                        ChartLegendEntry(label: $0.label, color: $0.color)
                    },
-                   yLabel: yLabel, footnote: note, facts: footer.facts)
+                   yLabel: yLabel, facts: footer.facts)
     }
 
     /// One series' line and point markers; its newest point, or nil when it has none.
@@ -386,7 +386,7 @@ enum ChartRenderer {
         }
         drawChrome(ctx: ctx, lay: lay, title: title,
                    legend: series.map { ChartLegendEntry(label: $0.label, color: $0.color) },
-                   yLabel: yLabel, footnote: note, facts: footer.facts)
+                   yLabel: yLabel, facts: footer.facts)
     }
 
     // MARK: - Bar chart drawing
@@ -435,7 +435,7 @@ enum ChartRenderer {
             }
         }
         drawChrome(ctx: ctx, lay: lay, title: title, legend: [], yLabel: yLabel,
-                   footnote: note, facts: footer.facts)
+                   facts: footer.facts)
     }
 
     // MARK: - Donut drawing
@@ -531,7 +531,7 @@ enum ChartRenderer {
     /// Title, legend, y-axis title and footnote, each in its own `Layout` band.
     private static func drawChrome(
         ctx: CGContext, lay: Layout, title: String?, legend: [ChartLegendEntry],
-        yLabel: String?, footnote: String?, facts: String? = nil
+        yLabel: String?, facts: String? = nil
     ) {
         if let title, let rect = lay.title {
             drawText(ctx: ctx, text: fitted(title, fontSize: Style.titleFont,
@@ -553,7 +553,9 @@ enum ChartRenderer {
             drawText(ctx: ctx, text: yLabel, at: CGPoint(x: rect.minX, y: rect.midY),
                      fontSize: Style.axisFont, color: muted, alignment: .left)
         }
-        for (text, rect) in [(footnote, lay.footnote), (facts, lay.facts)] {
+        var lines: [(String?, CGRect?)] = zip(lay.noteLines, lay.notes).map { ($0, $1) }
+        lines.append((facts, lay.facts))
+        for (text, rect) in lines {
             guard let text, let rect else { continue }
             drawText(ctx: ctx, text: fitted(text, fontSize: Style.noteFont,
                                             maxWidth: rect.width + 1),
@@ -661,9 +663,12 @@ enum ChartRenderer {
         asOfLine(asOf).map { joinedNote($0, footer) } ?? footer
     }
 
+    /// What a notes line puts between its parts, and where a slide image may break it.
+    static let noteSeparator = "  ·  "
+
     private static func joinedNote(_ a: String?, _ b: String?) -> String? {
         let parts = [a, b].compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
+        return parts.isEmpty ? nil : parts.joined(separator: noteSeparator)
     }
 
     // MARK: - Core rendering

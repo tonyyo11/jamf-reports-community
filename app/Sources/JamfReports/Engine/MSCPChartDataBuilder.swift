@@ -31,11 +31,15 @@ struct MSCPChartDataBuilder: Sendable {
         /// removed by retention, its summary-derived point charts unflagged.
         /// Acceptable: retention defaults to keeping everything.
         let isSalvaged: Bool
+        /// The stored `source` of the summary this point came from; nil for an ea-results
+        /// snapshot, which jamf-cli wrote. A chart's footer names these (`FigureSource`).
+        let source: String?
 
-        init(date: Date, counts: MSCPBandCounts, isSalvaged: Bool = false) {
+        init(date: Date, counts: MSCPBandCounts, isSalvaged: Bool = false, source: String? = nil) {
             self.date = date
             self.counts = counts
             self.isSalvaged = isSalvaged
+            self.source = source
         }
     }
 
@@ -132,7 +136,8 @@ struct MSCPChartDataBuilder: Sendable {
                 }
                 guard let counts, bandedTotal(counts) > 0 else { continue }
                 if byBaseline[b.name]?[summary.date] == nil {
-                    byBaseline[b.name]?[summary.date] = BandPoint(date: date, counts: counts)
+                    byBaseline[b.name]?[summary.date] = BandPoint(
+                        date: date, counts: counts, source: summary.source)
                 }
             }
         }

@@ -136,6 +136,17 @@ final class DashboardChartExportTests: XCTestCase {
                     source: source) { Color.clear })
             try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
         }
+        // The Patch Titles table under its footer, live and in demo mode.
+        let titles = DemoData.patchStatus.titles.prefix(6)
+        for (name, demo) in [("patch-titles-live", false), ("patch-titles-demo", true)] {
+            let png = DashboardChartExport.png(
+                DashboardExportCanvas(
+                    title: "Patch Titles", subtitle: "Fleet patch compliance summary",
+                    footnote: nil, source: FigureSource.named(FigureSource.jamfCLI, demo: demo)) {
+                        PatchTitlesTableExport(titles: Array(titles), omitted: 0)
+                    })
+            try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
+        }
         // The explicit footnote of an export that names a report command, live and in demo mode.
         for (name, demo) in [("footnote-live", false), ("footnote-demo", true)] {
             let source = FigureSource.named("pro report security", demo: demo)
@@ -146,6 +157,33 @@ final class DashboardChartExportTests: XCTestCase {
                         Color.clear
                     })
             try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
+        }
+    }
+
+    /// The Extension Attributes value export's footer names its source and its rows, and its
+    /// canvas renders live and in demo mode (written for a person to look at when asked).
+    func testTheValueExportFooterNamesItsSourceAndRows() throws {
+        XCTAssertEqual(
+            BarChartExportView.footerText(source: "ea-results", rows: 1_234),
+            "Source: ea-results · Rows: 1,234")
+        XCTAssertEqual(
+            BarChartExportView.footerText(
+                source: FigureSource.named("ea-results", demo: true), rows: 12),
+            "Source: demo data · Rows: 12")
+        guard let dir = ProcessInfo.processInfo.environment["JRC_CHART_PREVIEW_DIR"], !dir.isEmpty
+        else { return }
+        let out = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        for (name, demo) in [("live", false), ("demo", true)] {
+            let png = DashboardChartExport.png(BarChartExportView(
+                distribution: .init(
+                    eaName: "FileVault Status",
+                    top: [.init(value: "Enabled", count: 1_102), .init(value: "Disabled", count: 98)],
+                    otherCount: 34, distinctValueCount: 3),
+                totalDevices: 1_234, totalRowCount: 1_234,
+                snapshotDate: Date(timeIntervalSince1970: 1_796_000_000),
+                source: FigureSource.named("ea-results", demo: demo)))
+            try XCTUnwrap(png).write(to: out.appendingPathComponent("ea-value-export-\(name).png"))
         }
     }
 

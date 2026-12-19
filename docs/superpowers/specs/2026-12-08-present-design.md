@@ -580,11 +580,15 @@ name, tenant URL, token ID, or anything that opens a device list.
     snapshot, so no range), then the definition-change note, takeaway and
     one-day note on a second line. The two lines did not fit one: with range
     and source the first line alone is about 440 pt, and the notes line
-    about 740 pt, in a footnote band about 1120 pt wide.
+    about 740 pt, in a footnote band about 1120 pt wide. The notes line itself
+    can run past the band (a definition-change reason plus the takeaway), so
+    its parts take as many rows as they need, up to three, and a part longer
+    than a row is cut with an ellipsis as before.
 
     **Note, 2026-12-19 (CodeRabbit on the layer 5 review; the footer's source).**
     `<source>` is not always "jamf-cli snapshots". `FigureSource` names it from
-    the summaries of the days the chart draws (a band chart: of its range): "jamf-cli
+    the summaries of the days the chart draws (a band chart: of the days its bands come
+    from, an ea-results snapshot counting as jamf-cli): "jamf-cli
     snapshots", "CSV export" or "demo data", joined with " + " in that order when the
     days differ, and "saved summaries" for a stored value it does not know (never
     copied into the image). A demo workspace always says "demo data". The adoption

@@ -45,13 +45,15 @@ final class SlideImageTests: XCTestCase {
     /// A ready session on the stale trend, built as the controller builds it.
     private func session(
         metric: TrendSeries.Metric = .stale, days: [DailySummary]? = nil,
-        story: ChartStory = .guided, demo: Bool = false
+        story: ChartStory = .guided, demo: Bool = false,
+        bands: [MSCPChartDataBuilder.BandPoint] = []
     ) -> PresentSession {
         let summaries = (days ?? staleDays()).map { $0.forPresenting() }
         let load = PresentLoad(
             trendSnapshot: TrendStore.TrendSnapshot(
                 summaries: summaries, latestSnapshotDate: nil, hasEverFetchedLive: true,
-                bandSeries: [:], baselineNames: []),
+                bandSeries: bands.isEmpty ? [:] : ["NIST": bands],
+                baselineNames: bands.isEmpty ? [] : ["NIST"]),
             inventoryRows: nil, inventoryDate: nil, sofaRows: [], school: nil)
         let store = TrendStore()
         store.apply(
@@ -217,14 +219,72 @@ final class SlideImageTests: XCTestCase {
         XCTAssertTrue(first.hasSuffix("Source: jamf-cli snapshots"), first)
     }
 
-    /// The band chart is drawn from ea-results days, which carry no summary figure of their own:
-    /// it names the range's sources, not "saved summaries" for want of a date match.
-    func testTheBandChartNamesTheSourcesOfTheRange() throws {
-        let band = session(metric: .mscpBandTrend)
-        let model = try XCTUnwrap(band.heroModel)
-        let store = try XCTUnwrap(band.snapshot).store
-        XCTAssertEqual(model.figureSource(in: store, demo: false), "jamf-cli snapshots")
-        XCTAssertEqual(model.figureSource(in: store, demo: true), "demo data")
+    /// The band chart is drawn from band points: ea-results days, which jamf-cli wrote and which
+    /// carry no summary figure of their own, and summaries' own bands. It names the days it
+    /// draws, not "saved summaries" for want of a date match and not a day with no band.
+    func testTheBandChartNamesTheDaysItDrawsFrom() throws {
+        let counts = MSCPBandCounts(pass: 5, low: 0, medLow: 0, medium: 0, high: 2, noData: 0)
+        func point(_ day: String, source: String? = nil) throws -> MSCPChartDataBuilder.BandPoint {
+            .init(date: try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: day)),
+                  counts: counts, source: source)
+        }
+        func named(_ bands: [MSCPChartDataBuilder.BandPoint], demo: Bool = false) throws -> String {
+            // Every summary day is CSV, so a name taken from the summaries would say "CSV export".
+            let band = session(
+                metric: .mscpBandTrend, days: staleDays(source: "csv"), demo: demo, bands: bands)
+            let model = try XCTUnwrap(band.heroModel)
+            return model.figureSource(in: try XCTUnwrap(band.snapshot).store, demo: demo)
+        }
+        XCTAssertEqual(try named([try point("2026-12-02"), try point("2026-12-03")]),
+                       "jamf-cli snapshots", "ea-results days were written by jamf-cli")
+        XCTAssertEqual(try named([try point("2026-12-02", source: "csv")]), "CSV export")
+        XCTAssertEqual(
+            try named([try point("2026-12-02"), try point("2026-11-20", source: "csv")]),
+            "jamf-cli snapshots", "a band day before the range is not drawn, so not named")
+        XCTAssertEqual(
+            try named([try point("2026-12-02"), try point("2026-12-03", source: "csv")]),
+            "jamf-cli snapshots + CSV export")
+        XCTAssertEqual(try named([try point("2026-12-02")], demo: true), "demo data")
+        XCTAssertEqual(try named([]), "saved summaries", "no band is drawn, so none is named")
+    }
+
+    /// A trend whose definition changed with the longest reason the app words, under a long
+    /// metric name, and the takeaway after it: the footer's second line cannot hold both.
+    private func longReasonChart(
+        title: String = "Management profile compliance, signed in"
+    ) throws -> SlideChart {
+        let changed = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-12-03"))
+        let dates = try ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]
+            .map { try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: $0)) }
+        let reason = FleetScope.changeReason(from: "", to: "unmanagedOut")
+        return .trend(TrendSlide(
+            metric: .stale, title: title,
+            series: [ChartSeries(
+                label: title, color: ChartPalette.cgColor(forMetric: .stale),
+                points: zip(dates, [9.0, 8, 4, 5, 3]).map { ($0, $1) },
+                definitionChanges: [changed], definitionChangeReason: reason)],
+            yAxis: .count, definitionChangeDays: [changed], definitionChangeReason: reason,
+            takeaway: "Down 6 devices over the 5 days drawn, from 9 to 3, the lowest in the range.",
+            source: FigureSource.jamfCLI, asOf: dates[4], story: .guided))
+    }
+
+    /// The reason a figure is measured differently is read whole: the notes line that is too
+    /// long for one row goes on a second, and the reason stays in one row.
+    func testALongDefinitionChangeReasonIsNotCut() throws {
+        let chart = try longReasonChart()
+        let notes = try XCTUnwrap(SlideImage.notes(for: chart).last)
+        let reason = FleetScope.changeReason(from: "", to: "unmanagedOut")
+        let room = ChartRenderer.defaultSize.width - 3 * ChartRenderer.Style.pad
+        XCTAssertGreaterThan(
+            ChartRenderer.textWidth(notes, fontSize: ChartRenderer.Style.noteFont), room,
+            "the notes do not fit one row")
+        let rows = ChartRenderer.noteRows(notes, maxWidth: room)
+        XCTAssertGreaterThan(rows.count, 1)
+        XCTAssertTrue(rows.contains { $0.contains(reason) }, "the reason is in one row, whole")
+        for row in rows {
+            XCTAssertLessThanOrEqual(
+                ChartRenderer.textWidth(row, fontSize: ChartRenderer.Style.noteFont), room, row)
+        }
     }
 
     func testADemoImageSaysItIsDemoData() throws {
@@ -289,6 +349,22 @@ final class SlideImageTests: XCTestCase {
             hasFeed: false, asOf: asOf))
         try XCTUnwrap(SlideImage.render(adoption))
             .write(to: out.appendingPathComponent("slide-adoption.png"))
+        // A reason too long for one footer row goes on a second, under a long and a short name.
+        try XCTUnwrap(SlideImage.render(try longReasonChart()))
+            .write(to: out.appendingPathComponent("slide-trend-long-reason.png"))
+        try XCTUnwrap(SlideImage.render(try longReasonChart(title: "Stale devices")))
+            .write(to: out.appendingPathComponent("slide-trend-reason-short-name.png"))
+        // The band chart, whose footer names the days its bands come from.
+        let counts = MSCPBandCounts(pass: 60, low: 25, medLow: 10, medium: 4, high: 1, noData: 0)
+        let bandDays = try staleDays().enumerated().map { index, day in
+            MSCPChartDataBuilder.BandPoint(
+                date: try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: day.date)),
+                counts: counts, source: index.isMultiple(of: 2) ? nil : "csv")
+        }
+        let band = try XCTUnwrap(SlideImage.chart(
+            from: session(metric: .mscpBandTrend, bands: bandDays)))
+        try XCTUnwrap(SlideImage.render(band))
+            .write(to: out.appendingPathComponent("slide-band.png"))
         // The footer's source: a CSV-fed workspace, and demo data on both slides.
         let csv = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(source: "csv"))))
         try XCTUnwrap(SlideImage.render(csv))

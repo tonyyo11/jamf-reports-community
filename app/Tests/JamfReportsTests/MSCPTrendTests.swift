@@ -378,7 +378,9 @@ final class MSCPTrendTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeSummary(date: String, mscpBands: [String: MSCPBandCounts]?) -> DailySummary {
+    private func makeSummary(
+        date: String, mscpBands: [String: MSCPBandCounts]?, source: String = "jamf-cli"
+    ) -> DailySummary {
         DailySummary(
             date: date,
             totalDevices: 100,
@@ -388,7 +390,7 @@ final class MSCPTrendTests: XCTestCase {
             osCurrentPct: 90.0,
             crowdstrikePct: 88.0,
             patchPct: 82.0,
-            source: "jamf-cli",
+            source: source,
             provenance: nil,
             sipPct: nil, firewallPct: nil, gatekeeperPct: nil,
             secureBootPct: nil, bootstrapPct: nil, xprotectPct: nil,
@@ -397,6 +399,56 @@ final class MSCPTrendTests: XCTestCase {
             noBaselineActive: nil, complianceIsProxy: nil,
             mscpBands: mscpBands
         )
+    }
+
+    /// The band chart's footer names the days its bands come from, not every day of the range: a
+    /// CSV day with no bands is drawn nowhere and named nowhere, a CSV day with bands is named,
+    /// and an ea-results snapshot, which jamf-cli wrote, is jamf-cli whatever a summary says.
+    func testTheBandChartNamesOnlyTheDaysItDrawsFrom() throws {
+        let bands = ["NIST 800-53r5": MSCPBandCounts(
+            pass: 5, low: 0, medLow: 0, medium: 0, high: 2, noData: 0)]
+        let store = TrendStore(summaries: [
+            makeSummary(date: "2026-05-01", mscpBands: bands, source: "jamf-cli"),
+            makeSummary(date: "2026-05-02", mscpBands: nil, source: "csv"),
+        ], range: .w4)
+        XCTAssertEqual(store.mscpStackedSeries().first?.points.count, 1, "one band day is drawn")
+        XCTAssertEqual(store.bandSources, ["jamf-cli"], "the CSV day carries no band")
+        XCTAssertEqual(FigureSource.name(ofSources: store.bandSources), "jamf-cli snapshots")
+
+        let csvOnly = TrendStore(summaries: [
+            makeSummary(date: "2026-05-01", mscpBands: bands, source: "csv"),
+        ], range: .w4)
+        XCTAssertEqual(FigureSource.name(ofSources: csvOnly.bandSources), "CSV export")
+
+        let tmp = try makeTempDataDir()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try writeEAResults(to: tmp, eaColumn: "Compliance Failures", passCount: 5, highCount: 2)
+        let baseline = ComplianceBaselineConfig(
+            name: "NIST 800-53r5", failuresCountColumn: "Compliance Failures", ruleCount: nil)
+        let points = MSCPChartDataBuilder.buildSeries(
+            baseline: baseline, dataDir: tmp,
+            summaries: [makeSummary(date: "2026-05-01", mscpBands: nil, source: "csv")])
+        XCTAssertEqual(points.map(\.source), [nil], "an ea-results point has no summary source")
+    }
+
+    /// On a day both a summary's own bands and an ea-results snapshot have, the snapshot is the
+    /// point, so its day is jamf-cli's, not the summary's.
+    func testAnEAResultsDayBeatsASummarysBandsOnTheSameDay() throws {
+        let tmp = try makeTempDataDir()
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try writeEAResults(to: tmp, eaColumn: "Compliance Failures", passCount: 5, highCount: 2)
+        let baseline = ComplianceBaselineConfig(
+            name: "NIST 800-53r5", failuresCountColumn: "Compliance Failures", ruleCount: nil)
+        let summary = makeSummary(
+            date: "2026-05-01",
+            mscpBands: ["NIST 800-53r5": MSCPBandCounts(
+                pass: 1, low: 0, medLow: 0, medium: 0, high: 9, noData: 0)],
+            source: "csv")
+        let points = MSCPChartDataBuilder.buildSeries(
+            baseline: baseline, dataDir: tmp, summaries: [summary])
+        XCTAssertEqual(points.count, 1)
+        XCTAssertEqual(points.first?.counts.pass, 5, "the snapshot's counts, not the summary's")
+        XCTAssertNil(points.first?.source, "so the day is named for jamf-cli")
     }
 
     /// A snapshot named for the year 2999 is no band point, and none is dated 0001-01-01.

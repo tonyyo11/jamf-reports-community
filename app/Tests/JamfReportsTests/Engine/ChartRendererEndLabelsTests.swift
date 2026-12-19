@@ -237,6 +237,82 @@ final class ChartRendererEndLabelsTests: XCTestCase {
         XCTAssertLessThan(layout(note: "note", facts: "facts").plot.height, noteOnly.plot.height)
     }
 
+    /// The notes of a slide image that run past one row go on a second, so the reason a
+    /// definition changed is read whole, not cut at the right edge; no row is cut when each part
+    /// fits one.
+    func testLongNotesTakeMoreRowsInsteadOfBeingCut() throws {
+        let size = ChartRenderer.defaultSize
+        let reason = "Unmanaged devices measured differently from 2026-11-12: Unmanaged devices are "
+            + "left out from this day. Before, every device counted, and those days could not be "
+            + "counted again."
+        let takeaway = "Compliance rose 4.1 points over the 30 days drawn, from 71.2% to 75.3%."
+        let note = [reason, takeaway, "One day drawn"].joined(separator: ChartRenderer.noteSeparator)
+        let maxWidth = size.width - 2 * ChartRenderer.Style.pad
+        XCTAssertGreaterThan(
+            ChartRenderer.textWidth(note, fontSize: ChartRenderer.Style.noteFont), maxWidth,
+            "the fixture is longer than one row")
+        let lay = ChartRenderer.layout(
+            size: size, title: "T", legend: ["A"], yLabel: "Macs", yTickLabels: ["0", "10"],
+            xLabelRowCount: 1, footnote: note, facts: facts)
+        XCTAssertGreaterThan(lay.noteLines.count, 1)
+        XCTAssertEqual(lay.notes.count, lay.noteLines.count)
+        XCTAssertEqual(lay.noteLines.joined(separator: ChartRenderer.noteSeparator), note,
+                       "every part is drawn, in order")
+        let rowRoom = size.width - lay.plot.minX - ChartRenderer.Style.pad
+        for (line, rect) in zip(lay.noteLines, lay.notes) {
+            XCTAssertLessThanOrEqual(
+                ChartRenderer.textWidth(line, fontSize: ChartRenderer.Style.noteFont), rowRoom,
+                "\(line) fits its row")
+            XCTAssertEqual(rect.width, ChartRenderer.textWidth(
+                line, fontSize: ChartRenderer.Style.noteFont), accuracy: 0.5)
+        }
+        let canvas = CGRect(origin: .zero, size: size)
+        let rects = lay.allRects
+        for (index, a) in rects.enumerated() {
+            XCTAssertTrue(canvas.contains(a), "\(a) leaves the canvas")
+            for b in rects[(index + 1)...] {
+                XCTAssertFalse(a.intersects(b), "\(a) overlaps \(b)")
+            }
+        }
+        // A part wider than a row is still one row (cut with an ellipsis where it is drawn), and
+        // the rows never pass the cap, the last taking the rest.
+        let wide = String(repeating: "wide words ", count: 40)
+        XCTAssertEqual(ChartRenderer.noteRows(wide, maxWidth: 600).count, 1)
+        let many = (1...12).map { "part \($0) of a note that is fairly long" }
+            .joined(separator: ChartRenderer.noteSeparator)
+        XCTAssertEqual(ChartRenderer.noteRows(many, maxWidth: 300).count, ChartRenderer.maxNoteRows)
+        XCTAssertEqual(ChartRenderer.noteRows(nil, maxWidth: 300), [])
+    }
+
+    /// Every row of a wrapped footer is drawn, not only the first, at the slide's width and a
+    /// narrow one: each row's strip of the image holds ink.
+    func testEveryNoteRowIsDrawn() throws {
+        let note = [String(repeating: "A long definition-change reason, word after word. ", count: 3),
+                    "A takeaway that follows it on a row of its own, also fairly long.",
+                    "One day drawn"].joined(separator: ChartRenderer.noteSeparator)
+        let lines = [series("Patch %", [60, 70, 80])]
+        for size in [ChartRenderer.defaultSize, CGSize(width: 640, height: 360)] {
+            let png = try XCTUnwrap(ChartRenderer.lineChart(
+                series: lines, yAxis: .percent, size: size, footnote: note,
+                asOf: day("2026-12-03"), facts: facts, lineEndLabels: true))
+            let lay = ChartRenderer.layout(
+                size: size, title: nil, legend: [], yLabel: nil, yTickLabels: ["0"],
+                xLabelRowCount: 1, footnote: note, facts: facts)
+            XCTAssertGreaterThan(lay.notes.count, 1, "\(size) wraps")
+            let (bytes, w, _) = try pixels(png)
+            for rect in lay.notes + [try XCTUnwrap(lay.facts)] {
+                var ink = 0
+                for y in Int(rect.minY * 2)..<Int(rect.maxY * 2) {
+                    for x in 0..<w {
+                        let i = (y * w + x) * 4
+                        if max(bytes[i], bytes[i + 1], bytes[i + 2]) < 160 { ink += 1 }
+                    }
+                }
+                XCTAssertGreaterThan(ink, 40, "no text in \(rect) at \(size)")
+            }
+        }
+    }
+
     /// With a facts line the as-of date moves into it, so it is said once.
     func testFooterLinesSayTheDateOnce() {
         let asOf = day("2026-12-03")
@@ -275,6 +351,20 @@ final class ChartRendererEndLabelsTests: XCTestCase {
                 footnote: "Patch % measured differently from Dec 3, 2026: the rule changed.",
                 asOf: day("2026-12-05"), facts: facts, lineEndLabels: true)
             try XCTUnwrap(png).write(to: out.appendingPathComponent("end-labels-\(name).png"))
+        }
+        // A notes line too long for one row, wrapped onto the rows below the facts line.
+        let longNote = [
+            "Management profile compliance, signed in measured differently from Dec 3, 2026: "
+                + "Unmanaged devices are left out from this day. Before, every device counted, and "
+                + "those days could not be counted again.",
+            "Down 6 devices over the 5 days drawn, from 9 to 3, the lowest in the range.",
+        ].joined(separator: ChartRenderer.noteSeparator)
+        for (name, size) in [("wide", ChartRenderer.defaultSize),
+                             ("narrow", CGSize(width: 640, height: 360))] {
+            let png = ChartRenderer.lineChart(
+                series: lines, yAxis: .percent, size: size, title: "Security Metric Trends",
+                footnote: longNote, asOf: day("2026-12-05"), facts: facts, lineEndLabels: true)
+            try XCTUnwrap(png).write(to: out.appendingPathComponent("wrapped-footer-\(name).png"))
         }
         let band = ChartRenderer.stackedAreaChart(
             series: lines, title: "Compliance bands", asOf: day("2026-12-05"), facts: facts)

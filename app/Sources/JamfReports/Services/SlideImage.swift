@@ -129,7 +129,7 @@ enum SlideImage {
         if case .trend(let slide) = chart, let range = rangeText(slide.series) {
             parts.insert(range, at: 0)
         }
-        return parts.joined(separator: "  ·  ")
+        return parts.joined(separator: ChartRenderer.noteSeparator)
     }
 
     /// "2026-11-06 → 2026-12-05 · 30 snapshots", or "2026-12-05 · 1 snapshot": the first and

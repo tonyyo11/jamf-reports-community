@@ -225,14 +225,18 @@ struct UpdatesView: View {
         }
     }
 
+    nonisolated static func planStateFootnote(planTotal: Int, demo: Bool) -> String {
+        "Source: \(FigureSource.named("pro report update-status", demo: demo)) · "
+            + (planTotal == 1 ? "1 plan tracked" : "\(planTotal) plans tracked")
+    }
+
     private func exportPlanStateDonut() {
         let slices = snapshot.planStateBreakdown
         let planTotal = snapshot.planTotal
         let result = DashboardChartExport.run(
             title: "Plan State Distribution",
             subtitle: "OS Updates",
-            footnote: "Source: \(FigureSource.named("pro report update-status", demo: workspace.demoMode))"
-                + " · \(planTotal) plans tracked",
+            footnote: Self.planStateFootnote(planTotal: planTotal, demo: workspace.demoMode),
             suggestedFilename: DashboardChartExport.filename(for: "update-plan-states", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
