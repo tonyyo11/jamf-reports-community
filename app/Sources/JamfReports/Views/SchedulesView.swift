@@ -492,11 +492,12 @@ struct SchedulesView: View {
                 .width(min: 124, ideal: 124)
                 TableColumn("Next Run", sortUsing: token(.nextRun)) { s in
                     Mono(text: s.next, color: s.enabled ? Theme.Colors.goldBright : Theme.Text.tertiary(contrast))
+                        .spokenDash(s.next)
                 }
                 .width(min: nextRun.min, ideal: nextRun.ideal)
                 TableColumn("Last Run", sortUsing: token(.lastRun, order: .reverse)) { s in
                     VStack(alignment: .leading, spacing: 4) {
-                        Mono(text: s.last)
+                        Mono(text: s.last).spokenDash(s.last)
                         statusPill(for: s.lastStatus)
                     }
                 }
@@ -505,7 +506,7 @@ struct SchedulesView: View {
                     // Three output pills are wider than the column; they wrap under each other.
                     WrappingRow(spacing: 4, lineSpacing: 4) {
                         if s.artifacts.isEmpty {
-                            Text("—").foregroundStyle(Theme.Text.tertiary(contrast))
+                            Text("—").foregroundStyle(Theme.Text.tertiary(contrast)).spokenDash("—")
                         } else {
                             ForEach(s.artifacts, id: \.self) { Pill(text: $0, tone: .muted) }
                         }

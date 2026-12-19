@@ -220,19 +220,20 @@ struct ReportsView: View {
                         // "HTML report - Managed Report" was cut at 110 pt.
                         .width(min: 110, ideal: lead.type)
                         TableColumn("Sheets", sortUsing: token(.sheets, order: .reverse)) { r in
-                            Mono(text: r.sheetsLabel)
+                            Mono(text: r.sheetsLabel).spokenDash(r.sheetsLabel)
                         }
                             .width(min: sheets.min, ideal: sheets.ideal, max: sheets.max)
                         TableColumn("Devices", sortUsing: token(.devices, order: .reverse)) { r in
-                            Mono(text: r.devices.map { "\($0)" } ?? "—")
+                            let devices = r.devices.map { "\($0)" } ?? "—"
+                            Mono(text: devices).spokenDash(devices)
                         }
                             .width(min: devices.min, ideal: devices.ideal, max: devices.max)
                         TableColumn("Size", sortUsing: token(.size, order: .reverse)) { r in
-                            Mono(text: r.size)
+                            Mono(text: r.size).spokenDash(r.size)
                         }
                             .width(min: size.min, ideal: size.ideal, max: size.max)
                         TableColumn("Generated", sortUsing: token(.generated, order: .reverse)) { r in
-                            Mono(text: r.date)
+                            Mono(text: r.date).spokenDash(r.date)
                         }
                             .width(min: generated.min, ideal: generated.ideal, max: generated.max)
                     }

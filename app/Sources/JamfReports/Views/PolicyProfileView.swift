@@ -407,9 +407,11 @@ struct PolicyProfileView: View {
                     .width(min: 180, ideal: 180)
 
                     TableColumn("Device Type", sortUsing: profileToken(.deviceType)) { profile in
-                        Text(ManagementDetail.deviceTypeValue(profile.deviceType))
+                        let shown = ManagementDetail.deviceTypeValue(profile.deviceType)
+                        Text(shown)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
+                            .spokenDash(shown)
                     }
                     .width(min: deviceType.min, ideal: deviceType.ideal)
 
@@ -431,17 +433,21 @@ struct PolicyProfileView: View {
                     .width(min: devices.min, ideal: devices.ideal)
 
                     TableColumn("Last Error", sortUsing: profileToken(.lastError, order: .reverse)) { profile in
-                        Text(profile.lastError.isEmpty ? "—" : profile.lastError)
+                        let shown = profile.lastError.isEmpty ? "—" : profile.lastError
+                        Text(shown)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
+                            .spokenDash(shown)
                     }
                     .width(min: lastError.min, ideal: lastError.ideal)
 
                     TableColumn("Top Error", sortUsing: profileToken(.topError)) { profile in
-                        Text(profile.topError.isEmpty ? "—" : profile.topError)
+                        let shown = profile.topError.isEmpty ? "—" : profile.topError
+                        Text(shown)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .help(profile.topError)
+                            .spokenDash(shown)
                     }
                     .width(min: 180, ideal: 180)
                 }

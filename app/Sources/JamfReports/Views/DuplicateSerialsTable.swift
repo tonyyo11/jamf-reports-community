@@ -50,6 +50,7 @@ struct DuplicateSerialsTable: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .lineLimit(1)
                     .help(Self.lastContactDisplay(group))
+                    .spokenDash(Self.newestContactDisplay(group))
             }
         }
         .pageTableHeight(

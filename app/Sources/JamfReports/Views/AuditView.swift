@@ -755,6 +755,7 @@ struct AuditView: View {
                                 displayText: f.affectedDisplay
                             )
                             .countHelp(.auditAffected(f))
+                            .spokenDash(f.affectedDisplay)
                         }
                         .width(min: widths.affected, ideal: widths.affected,
                                max: max(120, widths.affected))
@@ -1182,6 +1183,7 @@ struct AuditView: View {
                                 "Members", sortUsing: hygieneToken(.members, order: .reverse)
                             ) { g in
                                 groupMemberPill(g.memberCount)
+                                    .spokenDash(UnusedGroup.memberPill(g.memberCount).text)
                             }
                             .width(min: counts.members, ideal: counts.members)
                             TableColumn("Why Flagged") { g in

@@ -283,9 +283,11 @@ struct GroupsView: View {
                     TableColumn(
                         "Display Fields", sortUsing: searchToken(.displayFields, order: .reverse)
                     ) { wrapper in
-                        Text(Self.displayFieldsText(wrapper.search.displayFields))
+                        let fields = Self.displayFieldsText(wrapper.search.displayFields)
+                        Text(fields)
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
+                            .spokenDash(fields)
                     }
                     .width(min: displayFields.min, ideal: displayFields.ideal)
 
@@ -490,29 +492,35 @@ private struct GroupTableCard: View {
             .width(min: status, ideal: status)
 
             TableColumn("Members", sortUsing: token(.members, order: .reverse)) { wrapper in
-                Text(wrapper.detail.memberCount.map(String.init) ?? "—")
+                let members = wrapper.detail.memberCount.map(String.init) ?? "—"
+                Text(members)
                     .countHelp(.groupMembers)
                     .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(Theme.Text.secondary)
+                    .spokenDash(members)
             }
             .width(min: members.min, ideal: members.ideal)
 
             TableColumn("Description", sortUsing: token(.description)) { wrapper in
                 let text = wrapper.detail.description ?? ""
-                Text(text.isEmpty ? "—" : text)
+                let shown = text.isEmpty ? "—" : text
+                Text(shown)
                     .font(.callout)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(text)
+                    .spokenDash(shown)
             }
             .width(min: description.min, ideal: description.ideal)
 
             TableColumn("ID", sortUsing: token(.id)) { wrapper in
-                Text(wrapper.group.id.map(String.init) ?? "—")
+                let id = wrapper.group.id.map(String.init) ?? "—"
+                Text(id)
                     .font(Theme.Fonts.mono(11))
                     .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .spokenDash(id)
             }
             .width(min: id.min, ideal: id.ideal)
         }
