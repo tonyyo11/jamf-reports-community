@@ -76,6 +76,15 @@ struct FleetRollup: Sendable, Equatable {
         // them (`scopeComparable(pairs)`), as a changed stale rule has none.
         let macsPrevious = macsComparable ? previous : []
         let securityPrevious = securityComparable ? previous : []
+        // A figure's population is `TrendSeries.Metric.scopeReach`, the one table: it decides both
+        // the weight of each day and which days' Previous the scope can withhold.
+        func previousOf(_ metric: TrendSeries.Metric) -> [DailySummary] {
+            switch metric.scopeReach {
+            case .macs: macsPrevious
+            case .security: securityPrevious
+            case .none, .mobile, .macsAndMobile: previous
+            }
+        }
         let metrics: [Metric] = [
             sumMetric("devices", "Macs", current, macsPrevious) { Double($0.totalDevices) },
             // Unknown stale counts are skipped, not coerced to 0 — a nil→measured
@@ -84,23 +93,24 @@ struct FleetRollup: Sendable, Equatable {
             sumMetric("stale", "Stale Macs", current, staleComparable ? previous : []) {
                 $0.staleCount.map(Double.init)
             },
-            weightedMetric("fileVault", "FileVault %", current, securityPrevious, \.fileVaultPct,
-                           reach: .security),
-            weightedMetric("sip", "SIP %", current, securityPrevious, \.sipPct, reach: .security),
-            weightedMetric("firewall", "Firewall %", current, securityPrevious, \.firewallPct,
-                           reach: .security),
-            weightedMetric("gatekeeper", "Gatekeeper %", current, securityPrevious,
-                           \.gatekeeperPct, reach: .security),
+            weightedMetric("fileVault", "FileVault %", current, previousOf(.fileVault),
+                           \.fileVaultPct, metric: .fileVault),
+            weightedMetric("sip", "SIP %", current, previousOf(.sip), \.sipPct, metric: .sip),
+            weightedMetric("firewall", "Firewall %", current, previousOf(.firewall),
+                           \.firewallPct, metric: .firewall),
+            weightedMetric("gatekeeper", "Gatekeeper %", current, previousOf(.gatekeeper),
+                           \.gatekeeperPct, metric: .gatekeeper),
             // Across the per-title mean and the device-weighted figure there is no prior. Patch
             // counts the whole fleet either way, so it weighs every Mac on both days.
             weightedMetric("patch", "Patch %", current,
-                           samePatchBasis(current + previous) ? previous : [], \.patchPct,
-                           reach: ScopeReach.none),
-            weightedMetric("osCurrent", "OS Current %", current, macsPrevious, \.osCurrentPct),
+                           samePatchBasis(current + previous) ? previousOf(.patch) : [],
+                           \.patchPct, metric: .patch),
+            weightedMetric("osCurrent", "OS Current %", current, previousOf(.osCurrent),
+                           \.osCurrentPct, metric: .osCurrent),
             // A changed `score_factors` list moves the score without the fleet changing.
             weightedMetric("securityScore", "Security Score", current,
-                           sameScoreBasis(current + previous) ? securityPrevious : [],
-                           \.securityScore, reach: .security),
+                           sameScoreBasis(current + previous) ? previousOf(.securityScore) : [],
+                           \.securityScore, metric: .securityScore),
         ]
         return FleetRollup(
             groupName: groupName,
@@ -207,12 +217,12 @@ struct FleetRollup: Sendable, Equatable {
     private static func weightedMetric(
         _ key: String, _ label: String,
         _ current: [DailySummary], _ previous: [DailySummary],
-        _ keyPath: KeyPath<DailySummary, Double?>, reach: ScopeReach = .macs
+        _ keyPath: KeyPath<DailySummary, Double?>, metric: TrendSeries.Metric
     ) -> Metric {
         Metric(
             key: key, label: label, unit: .percent,
-            value: deviceWeighted(current, keyPath, reach: reach),
-            previous: deviceWeighted(previous, keyPath, reach: reach)
+            value: deviceWeighted(current, keyPath, reach: metric.scopeReach),
+            previous: deviceWeighted(previous, keyPath, reach: metric.scopeReach)
         )
     }
 
@@ -242,7 +252,7 @@ struct FleetRollup: Sendable, Equatable {
     /// and for a `.security` share the Macs its aggregate held.
     static func deviceWeighted(
         _ summaries: [DailySummary], _ keyPath: KeyPath<DailySummary, Double?>,
-        reach: ScopeReach = .macs
+        reach: ScopeReach
     ) -> Double? {
         var weightedSum = 0.0
         var weight = 0

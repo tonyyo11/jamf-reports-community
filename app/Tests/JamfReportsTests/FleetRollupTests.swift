@@ -127,7 +127,7 @@ final class FleetRollupTests: XCTestCase {
             summary(date: "2026-06-01", devices: 100, fileVault: 90),
             summary(date: "2026-06-01", devices: 100, fileVault: 70),
         ]
-        let weighted = FleetRollup.deviceWeighted(summaries, \.fileVaultPct) ?? 0
+        let weighted = FleetRollup.deviceWeighted(summaries, \.fileVaultPct, reach: .macs) ?? 0
         XCTAssertEqual(weighted, 80, accuracy: 0.001)
     }
 

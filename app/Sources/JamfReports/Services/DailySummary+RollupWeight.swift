@@ -15,12 +15,16 @@ extension DailySummary {
     /// total, which is then the whole aggregate. The marker is peer-written: a wrong value moves
     /// a weight, nothing else.
     func rollupWeight(_ reach: ScopeReach) -> Int {
+        // No rollup weighs a mobile figure, and a Mac count would weigh it wrongly without a
+        // word. A caller that needs one adds its population's count here.
+        if reach == .mobile || reach == .macsAndMobile {
+            assertionFailure("rollupWeight has no weight for a \(reach) figure")
+            return totalDevices
+        }
         guard let scope = fleetScope, let leftOut = scope.macsLeftOut else { return totalDevices }
         let aggregate = scope.macsBase?.hasSuffix(Self.managedOnlyBaseSuffix) == true
             ? totalDevices : totalDevices + leftOut
         switch reach {
-        // No caller weighs a mobile figure by Macs; `.mobile` and `.macsAndMobile` (a Security
-        // Cloud share) complete the switch and weigh as they did when they read as `.macs`.
         case .macs, .mobile, .macsAndMobile:
             return totalDevices
         case .none:

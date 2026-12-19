@@ -168,7 +168,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 bands: summed,
                 // The benchmark's own figure counts every Mac, scope or not.
                 compliancePct: FleetRollup.deviceWeighted(
-                    group.map(\.latest), \.compliancePct, reach: ScopeReach.none),
+                    group.map(\.latest), \.compliancePct,
+                    reach: TrendSeries.Metric.compliance.scopeReach),
                 series: bandSeries(baseline: baseline, members: members)
             )
         }
@@ -241,15 +242,22 @@ struct FleetWorkbookModel: Sendable, Equatable {
             return TrendPoint(
                 date: date,
                 devices: onDate.reduce(0) { $0 + $1.totalDevices },
-                fileVaultPct: FleetRollup.deviceWeighted(onDate, \.fileVaultPct, reach: .security),
-                sipPct: FleetRollup.deviceWeighted(onDate, \.sipPct, reach: .security),
-                firewallPct: FleetRollup.deviceWeighted(onDate, \.firewallPct, reach: .security),
-                gatekeeperPct: FleetRollup.deviceWeighted(onDate, \.gatekeeperPct, reach: .security),
+                fileVaultPct: FleetRollup.deviceWeighted(
+                    onDate, \.fileVaultPct, reach: TrendSeries.Metric.fileVault.scopeReach),
+                sipPct: FleetRollup.deviceWeighted(
+                    onDate, \.sipPct, reach: TrendSeries.Metric.sip.scopeReach),
+                firewallPct: FleetRollup.deviceWeighted(
+                    onDate, \.firewallPct, reach: TrendSeries.Metric.firewall.scopeReach),
+                gatekeeperPct: FleetRollup.deviceWeighted(
+                    onDate, \.gatekeeperPct, reach: TrendSeries.Metric.gatekeeper.scopeReach),
                 patchPct: FleetRollup.samePatchBasis(onDate)
-                    ? FleetRollup.deviceWeighted(onDate, \.patchPct, reach: ScopeReach.none) : nil,
-                osCurrentPct: FleetRollup.deviceWeighted(onDate, \.osCurrentPct),
+                    ? FleetRollup.deviceWeighted(
+                        onDate, \.patchPct, reach: TrendSeries.Metric.patch.scopeReach) : nil,
+                osCurrentPct: FleetRollup.deviceWeighted(
+                    onDate, \.osCurrentPct, reach: TrendSeries.Metric.osCurrent.scopeReach),
                 // The rollup's score row weighs it the same way (see `rollupWeight`).
-                securityScore: FleetRollup.deviceWeighted(onDate, \.securityScore, reach: .security)
+                securityScore: FleetRollup.deviceWeighted(
+                    onDate, \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)
             )
         }
     }
