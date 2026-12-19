@@ -205,7 +205,7 @@ struct SchoolOverviewView: View {
     static func scopeNote(
         snapshot: SchoolFleetService.Snapshot, scope: FleetScope
     ) -> FleetScopeNote? {
-        if scope.unreadable { return FleetScopeNote(macsLeftOut: nil, mobileUncounted: true) }
+        if scope.unreadable { return snapshot.unreadableScopeNote }
         return scope.excludesUnmanaged ? snapshot.scoped(by: scope).scopeNote : nil
     }
 

@@ -81,6 +81,19 @@ extension SchoolFleetService {
     }
 }
 
+extension SchoolFleetService.Snapshot {
+    /// The note for a district whose config.yaml could not be read: the scope is unknown, so each
+    /// population the district has says its unmanaged devices could not be counted, and one it
+    /// has none of says nothing. Every surface that gets here with an unreadable scope builds
+    /// its note from this, so a Mac-less district is never told about its Macs.
+    var unreadableScopeNote: FleetScopeNote {
+        let platforms = Set(devices.map(\.platform))
+        return FleetScopeNote(
+            macsLeftOut: nil, macsAbsent: !platforms.contains("macOS"),
+            mobileUncounted: platforms.contains { $0 != "macOS" && $0 != "Unknown" })
+    }
+}
+
 extension SchoolFleetService.ScopedSnapshot {
     /// What the scope left out of the Overview's device tiles, Macs and mobile devices apart;
     /// the caller asks only with the switch on.

@@ -218,6 +218,27 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
              "Unmanaged mobile devices could not be counted this run."])
     }
 
+    /// A district with no Macs is not told its unmanaged Macs could not be counted, and one with
+    /// no mobile devices is not told of mobile ones; Present reads the same snapshot the same way.
+    func testAnUnreadableConfigNamesOnlyThePopulationsTheDistrictHas() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        var mobileOnly = DemoData.schoolSnapshot
+        mobileOnly.devices = mobileOnly.devices.filter { $0.platform != "macOS" }
+        XCTAssertFalse(mobileOnly.devices.isEmpty)
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: mobileOnly, scope: unreadable)?.sentences,
+            ["Unmanaged mobile devices could not be counted this run."])
+        var macsOnly = DemoData.schoolSnapshot
+        macsOnly.devices = macsOnly.devices.filter { $0.platform == "macOS" }
+        XCTAssertFalse(macsOnly.devices.isEmpty)
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: macsOnly, scope: unreadable)?.sentences,
+            ["Unmanaged Macs could not be counted this run."])
+        XCTAssertEqual(mobileOnly.unreadableScopeNote, SchoolOverviewView.scopeNote(
+            snapshot: mobileOnly, scope: unreadable), "one note for both surfaces")
+    }
+
     func testTheDemoReadsTheLiveSettingNotAFile() async {
         let store = WorkspaceStore(demoMode: true)
         store.configState.excludeUnmanaged = true
