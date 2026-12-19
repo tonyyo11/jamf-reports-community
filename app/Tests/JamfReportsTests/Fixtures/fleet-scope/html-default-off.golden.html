@@ -32,7 +32,7 @@
   --border: #2a3a5e;
   --green: #4caf50;
   --yellow: #ff9800;
-  --red: #f44336;
+  --red: #ff7070;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -105,6 +105,7 @@ details.show-all > summary { cursor: pointer; color: var(--accent-text); font-si
 .tile-value { font-size: 2rem; font-weight: 700; }
 .tile-label { font-size: 0.8rem; color: var(--subtext); margin-top: 0.3rem;
               overflow-wrap: anywhere; }
+.tile-status { font-size: 0.8rem; font-weight: 600; margin-top: 0.3rem; }
 table th, table td { padding: 0.6rem 1rem; text-align: left;
                      border-bottom: 1px solid var(--border); }
 table th { background: var(--bg2); font-weight: 600; }
@@ -233,6 +234,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
    before printing; the PDF export renders them open). */
 @media print {
   :root, [data-theme="dark"] {
+    --accent-text: #2D5EA2 !important;
     --bg: #ffffff !important;
     --bg2: #ffffff !important;
     --card: #ffffff !important;
@@ -377,28 +379,28 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 <div class="tile warn">
   <div class="tile-value">80.0%</div>
   <div class="tile-label">FileVault</div>
-  <div class="tile-label">Check</div>
+  <div class="tile-status">Check</div>
   <div class="tile-label">on for 24 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
 <div class="tile warn">
   <div class="tile-value">83.3%</div>
   <div class="tile-label">SIP</div>
-  <div class="tile-label">Check</div>
+  <div class="tile-status">Check</div>
   <div class="tile-label">on for 25 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
 <div class="tile bad">
   <div class="tile-value">40.0%</div>
   <div class="tile-label">Firewall</div>
-  <div class="tile-label">Needs action</div>
+  <div class="tile-status">Needs action</div>
   <div class="tile-label">on for 12 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
 <div class="tile warn">
   <div class="tile-value">83.3%</div>
   <div class="tile-label">Gatekeeper</div>
-  <div class="tile-label">Check</div>
+  <div class="tile-status">Check</div>
   <div class="tile-label">on for 25 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
