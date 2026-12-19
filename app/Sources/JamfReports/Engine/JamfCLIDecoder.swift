@@ -547,6 +547,30 @@ struct DeviceComplianceRow: Decodable, Sendable {
     ) -> StaleAge? {
         rule.age(of: staleInputs(rule, computers: computers), now: now)
     }
+
+    /// Whether this is a Mac `BinaryMissing` describes: it never checked in (no check-in date in
+    /// `computers`, no day count, no last contact on the row) and Jamf reports it unmanaged or
+    /// never inventoried. False without a `computers` match, because only a source that dates
+    /// every Mac can say a Mac never checked in. `DeviceInventoryRecord.isBinaryMissing` is the
+    /// same rule on the Devices list, so the card and the list agree. The never-inventoried
+    /// state is the row's own: `computers` carries it only for the sheets that ask for it.
+    func isBinaryMissing(computers: ComputerDateIndex?) -> Bool {
+        guard let match = computers?.match(jamfID: jamfID, serial: serial) else { return false }
+        return BinaryMissing.isMissing(
+            managedState: managed.map { $0 ? "true" : "false" } ?? match.managedFlag.text,
+            neverCheckedIn: match.checkIn == nil && resolvedDaysSinceContact == nil
+                && (lastContact ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            neverInventoried: isNeverInventoried)
+    }
+
+    /// Whether the Mac is in contact under `rule` (`StaleRule.isActive`): the verdict the
+    /// workbook and the score's `checked_in` factor ask, as the daily summary's ages answer it.
+    func isActive(_ rule: StaleRule, computers: ComputerDateIndex?, now: Date) -> Bool {
+        rule.isActive(
+            staleInputs(rule, computers: computers),
+            binaryMissing: isBinaryMissing(computers: rule.needsComputers ? computers : nil),
+            now: now)
+    }
 }
 
 // MARK: - EA results
