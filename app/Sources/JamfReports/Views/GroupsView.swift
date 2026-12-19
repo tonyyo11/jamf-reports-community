@@ -586,6 +586,12 @@ struct SearchRowWrapper: Identifiable, Sendable {
 }
 #if DEBUG
 #Preview("Groups & Searches") { sortedPagePreview(GroupsView(), sorts: [:], height: 2_000) }
+
+#Preview("Groups & Searches: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(GroupsView(), workspace: workspace)
+}
 #Preview("Groups & Searches, sorted") {
     sortedPagePreview(
         GroupsView(),

@@ -648,4 +648,10 @@ private struct UpdatesPlanStateDonutExport: View {
 }
 #if DEBUG
 #Preview("Updates") { pagePreview(UpdatesView()) }
+
+#Preview("Updates: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(UpdatesView(), workspace: workspace)
+}
 #endif

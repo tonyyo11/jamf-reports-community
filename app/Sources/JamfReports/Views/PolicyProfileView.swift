@@ -541,6 +541,12 @@ extension PolicyProfileView {
 
 #if DEBUG
 #Preview("Policy and profiles") { sortedPagePreview(PolicyProfileView(), sorts: [:]) }
+
+#Preview("Policy and profiles: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(PolicyProfileView(), workspace: workspace)
+}
 #Preview("Profile failures") {
     sortedPagePreview(PolicyProfileView(selectedTab: .profiles), sorts: [:])
 }
