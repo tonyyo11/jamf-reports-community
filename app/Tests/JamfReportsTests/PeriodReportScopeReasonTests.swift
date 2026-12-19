@@ -1,0 +1,96 @@
+import XCTest
+@testable import JamfReports
+
+/// A period report withholds a change between two ends counted over other devices, and says why:
+/// a switch change names the devices left out or counted, an end whose scope could not be
+/// established says so and claims nothing about counted devices.
+final class PeriodReportScopeReasonTests: XCTestCase {
+
+    private let cal = Calendar(identifier: .gregorian)
+    private func d(_ s: String) -> Date {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        f.calendar = cal; f.timeZone = .current
+        return f.date(from: s)!
+    }
+
+    private static let kept = RecordedFleetScope(
+        macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security", macsLeftOut: 5)
+    private static let uncounted = RecordedFleetScope(key: nil)
+
+    private func summary(_ date: String, scope: RecordedFleetScope?) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 10, fileVaultPct: 90, compliancePct: nil, staleCount: nil,
+            osCurrentPct: 80, crowdstrikePct: nil, patchPct: 70, source: "test",
+            fleetScope: scope)
+    }
+
+    private func model(start: RecordedFleetScope?, end: RecordedFleetScope?) -> PeriodReportModel {
+        let s = [summary("2026-04-01", scope: start), summary("2026-06-30", scope: end)]
+        let period = ReportPeriod.resolve(
+            kind: .explicit(start: d("2026-04-01"), end: d("2026-06-30")),
+            availableDates: s.map { d($0.date) }, now: d("2026-07-15"), calendar: cal)!
+        return PeriodReportModel.build(
+            period: period, metrics: PeriodMetricCatalog.fleetMetrics(in: s), summaries: s,
+            eaSnapshots: [], profile: "acme", generatedAt: d("2026-07-15"))
+    }
+
+    private func about(_ model: PeriodReportModel) throws -> [String] {
+        let sheet = try XCTUnwrap(PeriodReportEmitter.workbook(for: model).sheet(named: "About"))
+        return sheet.cells.compactMap { cell -> String? in
+            if case .string(let text) = cell.value { return text }
+            return nil
+        }
+    }
+
+    private func row(_ model: PeriodReportModel, _ id: String) throws -> PeriodReportModel.Row {
+        try XCTUnwrap(model.rows.first { $0.metricID == id })
+    }
+
+    // MARK: A switch change keeps its note
+
+    func testASwitchChangeKeepsTheLeftOutAndCountedNote() throws {
+        let built = model(start: nil, end: Self.kept)
+        for id in ["fileVaultPct", "osCurrentPct"] {
+            let r = try row(built, id)
+            XCTAssertTrue(r.scopeChanged, id)
+            XCTAssertNil(r.change, id)
+        }
+        let notes = try about(built)
+        XCTAssertTrue(notes.contains(PeriodReportModel.scopeDefinitionNote))
+        XCTAssertFalse(notes.contains { $0.contains("could not be established") })
+    }
+
+    // MARK: An end that could not be counted says so
+
+    func testAnEndThatCouldNotBeCountedDoesNotClaimDevicesWereCounted() throws {
+        for (start, end) in [(nil, Self.uncounted), (Self.uncounted, nil),
+                             (Self.kept, Self.uncounted), (Self.uncounted, Self.kept)] {
+            let built = model(start: start, end: end)
+            let r = try row(built, "osCurrentPct")
+            XCTAssertTrue(r.scopeChanged)
+            XCTAssertNil(r.change, "the suppressed change stays suppressed")
+            let notes = try about(built)
+            XCTAssertFalse(notes.contains(PeriodReportModel.scopeDefinitionNote),
+                           "an end with no count is not one that counted devices")
+            XCTAssertTrue(notes.contains { $0.contains("could not be established") },
+                          "\(String(describing: start)) -> \(String(describing: end))")
+        }
+    }
+
+    func testTheNoteForWholeFleetFiguresIsNotAddedWhenOnlyTheyAreCompared() throws {
+        let built = model(start: nil, end: Self.uncounted)
+        let patch = try row(built, "patchPct")
+        XCTAssertFalse(patch.scopeChanged, "patch counts the whole fleet either way")
+        XCTAssertNotNil(patch.change)
+    }
+
+    func testTheSameBasisAtBothEndsCarriesNoNote() throws {
+        for scope in [nil, Self.kept, Self.uncounted] {
+            let built = model(start: scope, end: scope)
+            XCTAssertFalse(built.rows.contains(where: \.scopeChanged))
+            let notes = try about(built)
+            XCTAssertFalse(notes.contains(PeriodReportModel.scopeDefinitionNote))
+            XCTAssertFalse(notes.contains { $0.contains("could not be established") })
+        }
+    }
+}
