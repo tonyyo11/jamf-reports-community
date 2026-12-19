@@ -224,6 +224,26 @@ final class ConfigSaveHardeningTests: XCTestCase {
         XCTAssertTrue(try text(profile, root).contains("secret-token"), "the live file keeps it")
     }
 
+    /// A webhook URL inside `{…}` is replaced in place, with no comment line; the notice still
+    /// says the copy leaves it out. (A quoted key such as `"url":` is not the setting the app
+    /// reads, so it is no omission.)
+    func testTheNoticeNamesAWebhookURLWrittenInBraces() throws {
+        let root = try workspaceRoot()
+        let profile = newProfile()
+        try write(
+            "devices:\n  hand_typed: keep me\ndevices:\n  exclude_unmanaged: true\n"
+                + "notify: {enabled: true, url: \"https://hooks.example.com/services/T0/B0/secret-token\"}\n",
+            profile: profile, root: root)
+
+        let result = try switchOff(profile: profile, root: root)
+
+        let name = try XCTUnwrap(result.report.backupName)
+        let folder = try configURL(profile, root).deletingLastPathComponent()
+        let copy = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+        XCTAssertFalse(copy.contains("secret-token"), copy)
+        XCTAssertEqual(result.report.backupOmitted, ["notify.url"], copy)
+    }
+
     func testTurningTheSwitchOffFromOneBlockWithNothingToLoseMakesNoCopy() throws {
         let root = try workspaceRoot()
         let profile = newProfile()

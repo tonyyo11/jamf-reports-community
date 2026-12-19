@@ -753,11 +753,17 @@ enum ConfigService {
         }
     }
 
-    /// The `<section>.<key>` names `scrubbedForBackup` removed from the copy at `backup`.
+    /// The `<section>.<key>` names `scrubbedForBackup` removed from the copy at `backup`: a key
+    /// written on its own line carries the comment, and one inside `{…}` or in quotes has its
+    /// address replaced in place, so the value reads `<removed>`.
     static func omittedKeys(in backup: URL) -> [String] {
         let text = (try? ConfigLoader.readText(at: backup, followSymlinks: false)) ?? ""
-        return ["notify.url", "output.timestamp_authority"]
-            .filter { text.contains("# \($0) removed from this copy") }
+        let root = try? ConfigLoader.rawMapping(fromYAML: text)
+        return ["notify.url", "output.timestamp_authority"].filter { name in
+            if text.contains("# \(name) removed from this copy") { return true }
+            let path = name.split(separator: ".").map(String.init)
+            return root.flatMap { ConfigLoader.rawValue(at: path, in: $0) as? String } == "<removed>"
+        }
     }
 
     /// `<prefix><yyyyMMdd-HHmmss>` names in `directory`; nothing else that shares the prefix.
