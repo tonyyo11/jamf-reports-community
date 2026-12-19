@@ -2765,8 +2765,9 @@ struct CoreDashboard: Sendable {
         row += 1
         // The ratio rescales every title's totals, so with no Mac in contact they all read 0.
         if activeCount == 0 {
-            ws.write("No Mac has a usable date, so each title's adjusted totals read 0.",
-                     row: row, col: 0, format: .subtitle)
+            let days = appliedStaleRule.days
+            ws.write("No Mac is in contact within \(days) days, so each title's adjusted totals "
+                     + "read 0.", row: row, col: 0, format: .subtitle)
             row += 1
         }
         row += 1
@@ -3349,10 +3350,10 @@ struct CoreDashboard: Sendable {
         var unaged = 0
         for item in items {
             let age = item.staleAge(applied, computers: computers, now: now)
-            // "Recent" is the Macs in contact: no usable date or a future date is in no tier.
-            if age == nil { unaged += 1; continue }
-            if case .days(let count)? = age, count < 0 { unaged += 1; continue }
             let tier = StaleDeviceService.Tier.tier(forAge: age, staleDays: rule.days)
+            // "Recent" is the Macs in contact, the verdict Active Devices gives: no usable date,
+            // a future date or no Jamf binary is in no tier.
+            if tier == .recent, !isActive(item, rule: rule) { unaged += 1; continue }
             tierCounts[tier, default: 0] += 1
         }
         m.unagedCount = unaged
@@ -3425,7 +3426,7 @@ struct CoreDashboard: Sendable {
         // The tiers hold the Macs in contact and the stale ones; say how many have no usable date.
         if let n = m.unagedCount, n > 0,
            let at = metricRows.firstIndex(where: { $0.0 == "Stale — Dormant (180d+)" }) {
-            metricRows.insert(("Not counted (no usable date)", "\(n)"), at: at + 1)
+            metricRows.insert((Self.notCountedLabel, "\(n)"), at: at + 1)
         }
         // A Mac whose value Jamf did not report is in neither P0 nor P1; say how many.
         for (after, label, count) in [

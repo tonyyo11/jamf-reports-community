@@ -271,6 +271,13 @@ final class StaleBasisReportsTests: XCTestCase {
         try dash.writeCheckinHealth()
         let labels = try cells(dash, "Check-in Health").map { text($0.value) }
         XCTAssertFalse(labels.contains(CoreDashboard.notCountedLabel))
+        let total = try XCTUnwrap(Int(try row(dash, "Check-in Health", "Total Computers")[1] ?? ""))
+        let overdue = try XCTUnwrap(
+            Int(try row(dash, "Check-in Health", "Overdue (>7 days)")[1] ?? ""))
+        XCTAssertEqual(
+            try row(dash, "Check-in Health", "Checked In (within 7 days)")[1],
+            String(total - overdue),
+            "every Mac dated: in contact is the total less the overdue, as it was")
     }
 
     /// "Recent" is the Macs in contact: one with no date or a future date is in no tier, and the
@@ -283,7 +290,31 @@ final class StaleBasisReportsTests: XCTestCase {
         let sheet = Workbook().addSheet("Executive Summary")
         dash.renderExecutiveSummaryRows(into: sheet, metrics: metrics)
         let labels = try XCTUnwrap(sheet.dedupedCells).map { text($0.value) }
-        XCTAssertTrue(labels.contains("Not counted (no usable date)"))
+        XCTAssertTrue(labels.contains(CoreDashboard.notCountedLabel))
+    }
+
+    /// The tiers hold the Macs in contact, as Active Devices counts them: a Mac `computers` calls
+    /// unmanaged that never checked in has no Jamf binary, so its recent contact date is not
+    /// Recent.
+    func testTheExecutiveSummaryRecentTierLeavesOutAMacWithNoJamfBinary() throws {
+        var noBinary = computer(5, checkIn: nil, inventory: nil, contact: 5)
+        var general = try XCTUnwrap(noBinary["general"] as? [String: Any])
+        general["remoteManagement"] = ["managed": false]
+        noBinary["general"] = general
+        let dash = try dashboard(
+            "thresholds:\n  stale_basis: [contact]\n  stale_device_days: 30\n",
+            computers: [computer(1, checkIn: 2, inventory: 2, contact: 1), noBinary],
+            compliance: [
+                complianceRow(1, days: 2),
+                ["name": "Mac-5", "serial": "SER5", "managed": true, "stale": false,
+                 "os_version": "26.0"],
+            ])
+        let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
+        XCTAssertEqual(metrics.recentCount, 1)
+        XCTAssertEqual(metrics.unagedCount, 1)
+        try dash.writeActiveDevices()
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "1",
+                       "the Active card and the tier hold the same Macs")
     }
 
     func testTheExecutiveSummaryHasNoNotCountedRowWhenEveryMacHasADate() throws {
@@ -293,7 +324,7 @@ final class StaleBasisReportsTests: XCTestCase {
         let sheet = Workbook().addSheet("Executive Summary")
         dash.renderExecutiveSummaryRows(into: sheet, metrics: metrics)
         let labels = try XCTUnwrap(sheet.dedupedCells).map { text($0.value) }
-        XCTAssertFalse(labels.contains("Not counted (no usable date)"))
+        XCTAssertFalse(labels.contains(CoreDashboard.notCountedLabel))
     }
 
     // MARK: - Sheets that read the stale helpers with no computers snapshot
@@ -347,9 +378,28 @@ final class StaleBasisReportsTests: XCTestCase {
             ])
         try dash.writePatchSummaryDashboard()
         XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Active Computers")[1], "0")
-        let notes = try cells(dash, "Patch Summary Dashboard").map { text($0.value) }
-            .filter { $0.hasPrefix("No Mac has a usable date") }
+        XCTAssertEqual(try patchSummaryNotes(dash).count, 1)
+    }
+
+    /// The note says what is true of both fleets that read 0: every Mac dated and stale, or none
+    /// dated. It names the window, not a cause only one of them has.
+    func testThePatchSummaryNoteDoesNotBlameMissingDatesOnAFleetThatIsAllStale() throws {
+        let allStale: [[String: Any]] = [complianceRow(1, days: 100), complianceRow(2, days: 200)]
+        let dash = try dashboard("", compliance: allStale)
+        try GoldenFleetWorkspace.writePatchStatus(
+            dataDir: dash.dataDir, at: GoldenFleetClock.anchorNoon(), rows: [
+                GoldenFleetWorkspace.patchRow(id: "1", title: "Chrome", onLatest: 8, total: 10),
+            ])
+        try dash.writePatchSummaryDashboard()
+        XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Active Computers")[1], "0")
+        let notes = try patchSummaryNotes(dash)
         XCTAssertEqual(notes.count, 1)
+        XCTAssertFalse(notes.contains { $0.contains("usable date") }, "every Mac has a date")
+    }
+
+    private func patchSummaryNotes(_ dash: CoreDashboard) throws -> [String] {
+        try cells(dash, "Patch Summary Dashboard").map { text($0.value) }
+            .filter { $0.hasPrefix("No Mac is in contact within") }
     }
 
     func testThePatchSummaryAddsNoNoteWhenAMacHasADate() throws {
@@ -359,9 +409,7 @@ final class StaleBasisReportsTests: XCTestCase {
                 GoldenFleetWorkspace.patchRow(id: "1", title: "Chrome", onLatest: 8, total: 10),
             ])
         try dash.writePatchSummaryDashboard()
-        let notes = try cells(dash, "Patch Summary Dashboard").map { text($0.value) }
-            .filter { $0.hasPrefix("No Mac has a usable date") }
-        XCTAssertTrue(notes.isEmpty)
+        XCTAssertTrue(try patchSummaryNotes(dash).isEmpty)
     }
 
     /// The score's rows name the dates the score counted: with no `computers` snapshot the

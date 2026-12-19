@@ -19,7 +19,7 @@ Recent (0–30d),25
 Stale — Offline (31–90d),0
 Stale — Inactive (91–180d),3
 Stale — Dormant (180d+),1
-Not counted (no usable date),1
+Not counted (no usable date or no Jamf binary),1
 P0 Action Items (FV/SIP/FW gaps),26
 P0 Not Reported (FV/SIP/FW values),3
 P1 Action Items (Gatekeeper gaps),4
