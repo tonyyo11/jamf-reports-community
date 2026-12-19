@@ -119,10 +119,10 @@ final class FleetScopeDemoTests: XCTestCase {
     func testSecurityCloudMatchesAgainstTheKeptInventory() throws {
         let whole = try XCTUnwrap(DemoData.securityCloudFigures(for: prod, scope: .whole)?.matched)
         let kept = try XCTUnwrap(DemoData.securityCloudFigures(for: prod, scope: Self.on)?.matched)
-        // The list is Security Cloud's own: the two rows of the left-out devices stay, and no
-        // longer match a device the app counts.
+        // A row of a left-out device is not a row no device owns, so it leaves both sides of the
+        // share with its device.
         XCTAssertEqual(whole.met - kept.met, 2)
-        XCTAssertEqual(whole.of, kept.of)
+        XCTAssertEqual(whole.of - kept.of, 2)
         XCTAssertEqual(
             DemoData.securityCloudFigures(for: prod, scope: Self.on)?.count,
             DemoData.securityCloudFigures(for: prod, scope: .whole)?.count)
