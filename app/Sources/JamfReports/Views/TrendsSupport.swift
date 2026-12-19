@@ -250,7 +250,10 @@ struct TrendLineEndLabel: ChartContent {
     var body: some ChartContent {
         PointMark(x: .value("Date", date), y: .value(text, value))
             .symbolSize(0)
-            .annotation(position: .trailing, alignment: .leading, spacing: Self.gap) {
+            // A value of 0 or 100 is on the plot's edge, which clips: fit the name into the plot
+            // vertically, so it sits a little off its point there instead of half cut.
+            .annotation(position: .trailing, alignment: .leading, spacing: Self.gap,
+                        overflowResolution: .init(x: .automatic, y: .fit(to: .plot))) {
                 Text(text)
                     .font(.caption2)
                     .foregroundStyle(colour)
