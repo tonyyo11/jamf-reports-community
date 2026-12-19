@@ -303,16 +303,16 @@ private func scheduledRunSingleBody(
     // School profile with exit 0 on every run.
     let configURL = workspace.appendingPathComponent("config.yaml")
     var configError: Error?
-    let routingConfig: ReportConfig?
+    var earlyConfig: ReportConfig?
     do {
-        routingConfig = ownsFolder ? try ConfigLoader.loadIfPresent(from: configURL) : nil
+        earlyConfig = ownsFolder ? try ConfigLoader.loadIfPresent(from: configURL) : nil
     } catch {
-        routingConfig = nil
+        earlyConfig = nil
         configError = error
     }
     // A config the full decode rejects still carries the webhook the failure card goes to.
     let routingNotify = configError == nil ? nil : NotifyConfigLoader.scoped(at: configURL)
-    if routingConfig == nil, configError == nil {
+    if earlyConfig == nil, configError == nil {
         AppLogger.schedule.warning(
             "[routing] no usable config for \(profile, privacy: .private) — treating as Jamf Pro")
     }
@@ -333,7 +333,7 @@ private func scheduledRunSingleBody(
     let productRefusal: () -> String? = {
         guard mode != .jamfCLIOnly, configError == nil else { return nil }
         return CollectRouter.runRefusal(
-            profile: profile, operation: "Scheduled \(mode.rawValue) run", config: routingConfig,
+            profile: profile, operation: "Scheduled \(mode.rawValue) run", config: earlyConfig,
             beforeWorkspaceSetup: true)
     }
     if let refusal = caseVariant ?? ProfileService.connectedProfileRefusal(of: profile)
@@ -353,7 +353,7 @@ private func scheduledRunSingleBody(
         // Exit 0 so the tick does not retry it, but not silence: one card a day. Never for a case
         // variant, whose webhook and stamp folder are another spelling's (`notifyTargets`).
         await ScheduledRunSignals.notifyScheduledRunFailure(
-            config: caseVariant == nil ? routingConfig : nil, profile: profile, mode: mode,
+            config: caseVariant == nil ? earlyConfig : nil, profile: profile, mode: mode,
             errorDescription: refusal, recorder: nil, scheduleKey: cardKey)
         return 0
     }
@@ -415,17 +415,35 @@ private func scheduledRunSingleBody(
             + "ran as jamf-cli-full"))
     }
 
+    // A School login nobody has collected has no config.yaml to say so, and the product check
+    // above let it through on the promise that its workspace is created next, as `collect` does.
+    // Routed from no file it would read as Jamf Pro and fail every tick.
+    var setupFailure: String?
+    if mode != .jamfCLIOnly, configError == nil, caseVariant == nil, ownsFolder,
+       CollectRouter.isUnpreparedSchoolLogin(profile: profile, config: earlyConfig) {
+        do {
+            try await CLIBridge().ensureWorkspace(profile: profile, onLine: onLine)
+            do { earlyConfig = try ConfigLoader.loadIfPresent(from: configURL) } catch {
+                configError = error
+            }
+        } catch {
+            setupFailure = "workspace setup failed: \(error.localizedDescription)"
+        }
+    }
+
+    let routingConfig = earlyConfig
+
     // Nothing that sends a command can be routed without the file: read as nil, a School profile
     // would back up and collect as Jamf Pro. The CLI `backup` fails the same way.
-    if mode != .jamfCLIOnly, let configError {
-        let message = LogRedactor.redact(
-            "[error] '\(profile)': " + ConfigLoader.undecodableText(configError))
+    if mode != .jamfCLIOnly,
+       let failure = setupFailure ?? configError.map(ConfigLoader.undecodableText) {
+        let message = LogRedactor.redact("[error] '\(profile)': " + failure)
         fputs(message + "\n", stderr)
         recorder?.record(message)
         finish(.failed, exitCode: 1)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: nil, profile: profile, mode: mode,
-            errorDescription: ConfigLoader.undecodableText(configError), recorder: nil,
+            errorDescription: failure, recorder: nil,
             fallbackNotify: routingNotify, scheduleKey: cardKey)
         return 1
     }
@@ -626,7 +644,7 @@ private func scheduledRunSingleBody(
             let trendsSuffix = detected.type == .jamfPro && !protectOnly
                 && honesty.advancedTrends
                 ? " — Trends updated" : ""
-            let outcome = honesty.outcome(exitCode: 0, skipped: honesty.stoodDown)
+            let outcome = honesty.reportOutcome()
             let message = honesty.stoodDown
                 ? "[ok] scheduled snapshot for '\(profile)' stood down — another machine "
                     + "in this shared workspace collected recently"
