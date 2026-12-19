@@ -52,7 +52,7 @@ struct ManagementHealthSection: View {
         caption(EnrollmentSafetyNet.title)
         if let note = net.sectionNote { noteText(note) }
         if case .notJudged(let reason) = net.noPrestage, net.section == .judged {
-            noteText(EnrollmentSafetyNet.noPrestageTitle + ": " + reason)
+            noteText(L("\(EnrollmentSafetyNet.noPrestageTitle): \(reason)"))
         } else if net.noPrestage == .judged {
             let count = net.noPrestageDevices.count
             let row = ManagementCard.Row(

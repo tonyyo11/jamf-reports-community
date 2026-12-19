@@ -443,7 +443,7 @@ enum CollectRouter {
             workspace: profile, dataDir: dataDir, sources: changeLogSources(isSchool: isSchool),
             policy: SecurityPolicyConfigLoader.load(profile: profile),
             staleRule: TrendStore.staleRule(for: config, profile: profile),
-            maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168,
+            maxCacheAgeHours: ReportConfig.cacheAgeHours(config),
             skipAboveBytes: nil, now: now, onLine: onLine)
         // False means the workspace is gone or the write failed: no build over it.
         guard ReportEngine.flushChangeLog(
@@ -494,7 +494,7 @@ enum CollectRouter {
             summariesDir: try? workspacePaths.summariesDir(for: profile),
             sources: changeLogSources(isSchool: isSchool),
             policy: SecurityPolicyConfigLoader.load(profile: profile),
-            maxCacheAgeHours: config?.jamfCli?.resolvedMaxCacheAgeHours ?? 168, now: now,
+            maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now,
             staleBackfill: staleBackfill, shouldStop: { budget.shouldStop }, onLine: onLine)
         ReportEngine.flushChangeLog(&pass, workspace: profile, dataDir: dataDir, onLine: onLine)
     }

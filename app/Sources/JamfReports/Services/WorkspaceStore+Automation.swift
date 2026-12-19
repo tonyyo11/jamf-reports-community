@@ -480,7 +480,7 @@ extension WorkspaceStore {
               let claim = SharedWorkspace.readClaim(profile: profile),
               claim.host.id != SharedWorkspace.currentHost.id,
               !claim.isExpired(at: now) else { return nil }
-        return L("\(claim.host.display) is running \(claim.operation) in this shared workspace \(ReportEngine.approximateAge(until: claim.expiresAt)). Scheduled runs here wait for it; Refresh still works.")
+        return L("\(claim.host.display) is running \(claim.operation) in this shared workspace \(Localization.approximateAge(until: claim.expiresAt)). Scheduled runs here wait for it; Refresh still works.")
     }
 
     /// Each schedule's placeholder last run and status replaced with its newest finished run in
@@ -1132,8 +1132,9 @@ extension WorkspaceStore {
         loadReportConfig(profile: profile)?.notify
     }
 
-    /// A profile's decoded config.yaml. Best-effort — nil when the workspace has
-    /// no config or it fails to decode.
+    /// A profile's decoded config.yaml, for the `notify:` webhook a card goes to. A display read,
+    /// best-effort: nil when the workspace has no config or it fails to decode, and then the card
+    /// goes nowhere. Routing reads use `routingConfig`, which throws.
     nonisolated static func loadReportConfig(profile: String) -> ReportConfig? {
         guard ProfileService.isValid(profile),
               let url = ProfileService.workspaceURL(for: profile)?

@@ -87,3 +87,36 @@ final class LocalizationValueTests: XCTestCase {
         XCTAssertEqual(Localization.english { Localization.joined([]) }, "")
     }
 }
+
+/// Words inside an `L` sentence follow `L`'s language, not the system locale.
+final class LocalizationSentenceWordsTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testRelativeTimeAndListReadEnglishWhereTextLeavesTheApp() {
+        Localization.english {
+            XCTAssertEqual(Localization.relative(now.addingTimeInterval(-2 * 86_400), to: now), "2 days ago")
+            XCTAssertEqual(Localization.relative(now.addingTimeInterval(-86_400), to: now), "yesterday")
+            XCTAssertEqual(Localization.joined(["Patch", "Updates"]), "Patch and Updates")
+            XCTAssertEqual(Localization.approximateAge(until: now.addingTimeInterval(1_200), now: now),
+                           "in 20 minutes")
+            XCTAssertEqual(Localization.approximateAge(since: now.addingTimeInterval(-1_200), now: now),
+                           "20 minutes ago")
+            // The second call reads a cached formatter and must say the same.
+            XCTAssertEqual(Localization.approximateAge(since: now.addingTimeInterval(-1_200), now: now),
+                           "20 minutes ago")
+        }
+    }
+
+    func testClaimExpiringWithinAMinuteReadsShortly() {
+        Localization.english {
+            XCTAssertEqual(Localization.approximateAge(until: now.addingTimeInterval(30), now: now), "shortly")
+        }
+    }
+
+    func testRelativeTimeIsMarkedAsLTextWhenNotEnglishOnly() {
+        let shown = Localization.$isPseudo.withValue(true) {
+            Localization.approximateAge(until: now.addingTimeInterval(30), now: now)
+        }
+        XCTAssertTrue(shown.contains("\u{27E6}"), shown)
+    }
+}

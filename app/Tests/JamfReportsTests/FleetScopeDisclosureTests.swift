@@ -77,13 +77,14 @@ final class FleetScopeDisclosureTests: XCTestCase {
         let marker = try XCTUnwrap(kept.fleetScope)
         let (dash, book) = try written(config: on)
         let macLines = try XCTUnwrap(dash.scopeNote).sentences.prefix {
-            $0.contains("Mac")
+            $0.contains("Mac") || $0.contains("Outreach")
         }
+        XCTAssertTrue(macLines.contains("1 of them has no Jamf binary and stays under Outreach."))
         // The marker does not record the Macs the join could not place; the run's note does.
         XCTAssertEqual(
             Array(macLines),
             try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: true)).sentences
-                .prefix { $0.contains("Mac") }.map { $0 }
+                .prefix { $0.contains("Mac") || $0.contains("Outreach") }.map { $0 }
                 + ["2 Macs could not be matched by serial or Jamf ID and are counted."])
         let text = try XCTUnwrap(dash.scopeNoteText)
         XCTAssertTrue(text.contains("\(try XCTUnwrap(marker.macsLeftOut)) unmanaged Macs are left out"))
@@ -167,7 +168,7 @@ extension FleetScopeDisclosureTests {
         let scoped = MetricAlertEvaluator.evaluate(rules: [rule], current: try day(marker), prior: nil)
         let whole = MetricAlertEvaluator.evaluate(rules: [rule], current: try day(nil), prior: nil)
         let hit = try XCTUnwrap(scoped.first)
-        XCTAssertTrue(hit.message.hasSuffix("(unmanaged left out)"), hit.message)
+        XCTAssertTrue(hit.message.hasSuffix("(4 unmanaged left out)"), hit.message)
         XCTAssertFalse(try XCTUnwrap(whole.first).message.contains("unmanaged"))
         XCTAssertEqual(
             MetricAlertEvaluator.dedupKey(for: hit),
@@ -183,7 +184,7 @@ extension FleetScopeDisclosureTests {
                 liveKinds: ["computers", "security", "mobile-devices-list"], day: Self.day,
                 onLine: { lines.append($0.text) })
             XCTAssertEqual(
-                lines.all.contains { $0 == "[info] unmanaged devices left out: Macs 4, mobile 2; kept with no managed state: Macs 2" },
+                lines.all.contains { $0 == "[info] unmanaged devices left out: Macs 4, mobile 2; kept with no managed state: Macs 2; of the Macs, no Jamf binary: 1" },
                 expected, "\(lines.all)")
         }
     }

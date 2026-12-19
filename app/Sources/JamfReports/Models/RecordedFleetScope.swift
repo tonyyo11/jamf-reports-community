@@ -24,6 +24,8 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
     var macsLeftOut: Int?
     var mobileLeftOut: Int?
     var macsUnknown: Int?
+    /// Of `macsLeftOut`, the Macs with no Jamf binary; nil when none or not counted.
+    var macsLeftOutNoBinary: Int?
     /// Mobile devices kept with no readable managed state, as `macsUnknown` for the Macs.
     var mobileUnknown: Int?
     /// The `computers` or `device-compliance` source the Mac count could not read (nil: both
@@ -34,8 +36,10 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         key: String? = RecordedFleetScope.unmanagedOut, macsKey: String? = nil,
         mobileKey: String? = nil, macsBase: String? = nil, securityWholeFleet: Bool = false,
         macsLeftOut: Int? = nil, mobileLeftOut: Int? = nil, macsUnknown: Int? = nil,
-        mobileUnknown: Int? = nil, unreadableSources: [String]? = nil
+        mobileUnknown: Int? = nil, unreadableSources: [String]? = nil,
+        macsLeftOutNoBinary: Int? = nil
     ) {
+        self.macsLeftOutNoBinary = macsLeftOutNoBinary
         self.key = key
         self.macsKey = macsKey
         self.mobileKey = mobileKey
@@ -50,7 +54,7 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case key, macsKey, mobileKey, macsBase, securityWholeFleet, macsLeftOut, mobileLeftOut,
-             macsUnknown, mobileUnknown, unreadableSources
+             macsUnknown, mobileUnknown, unreadableSources, macsLeftOutNoBinary
     }
 
     /// Never throws: a marker that does not read costs its day the comparison (every key reads
@@ -76,6 +80,7 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         macsLeftOut = count(.macsLeftOut)
         mobileLeftOut = count(.mobileLeftOut)
         macsUnknown = count(.macsUnknown)
+        macsLeftOutNoBinary = count(.macsLeftOutNoBinary)
         mobileUnknown = count(.mobileUnknown)
         // Only the two names the writer makes, once each: the list is shown, so it is bounded.
         let named = ((try? container?.decodeIfPresent([String].self, forKey: .unreadableSources))
@@ -94,13 +99,14 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         try container.encodeIfPresent(macsLeftOut, forKey: .macsLeftOut)
         try container.encodeIfPresent(mobileLeftOut, forKey: .mobileLeftOut)
         try container.encodeIfPresent(macsUnknown, forKey: .macsUnknown)
+        try container.encodeIfPresent(macsLeftOutNoBinary, forKey: .macsLeftOutNoBinary)
         try container.encodeIfPresent(mobileUnknown, forKey: .mobileUnknown)
         try container.encodeIfPresent(unreadableSources, forKey: .unreadableSources)
     }
 
     /// Every count, for the summary's range check.
     var counts: [Int] {
-        [macsLeftOut, mobileLeftOut, macsUnknown, mobileUnknown].compactMap { $0 }
+        [macsLeftOut, mobileLeftOut, macsUnknown, mobileUnknown, macsLeftOutNoBinary].compactMap { $0 }
     }
 }
 

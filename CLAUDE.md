@@ -225,6 +225,8 @@ The GUI ships in English, French, Spanish, German, Brazilian Portuguese, Italian
 
 After adding strings: `app/scripts/sync-strings.zsh --prune-stale`, then translate the new keys to every language using `app/Localization/glossary.md`. `LocalizationCatalogTests` fails on a missing or empty translation, a format specifier mismatch, a lost product name or config key, and a source literal not in the catalog. `HTMLWithWorkbookGUITests.testNoTranslatedTextReachesAReportOrItsLog` proves the report path stays English, and `JRC_PSEUDO_L10N=1 swift test` marks all `L` text for a wider look (most failures are tests asserting English wording). `JRC_L10N_LAYOUT=1 JRC_PREVIEW_OUT=<folder> swift test --filter LocalizationLayoutTests` renders every tab in demo mode under each language at `PageScaffold.minSupportedWidth` and fails on a page wider than both that and its English self. Until fluent reviewers take part, the `gt-check` project skill gives a second opinion from General Translation on the keys added since a ref, before an RC; it reports and never writes the catalog.
 
+A merge conflict in the catalog is resolved by the `catalog-union` merge driver (`.gitattributes` routes the file to it; the one-time `git config` is in `.claude/skills/catalog-union/SKILL.md`), which merges the JSON three-way and lists any key and language changed differently on both sides.
+
 ### Swift code conventions
 
 - Swift 6 strict concurrency (`@MainActor`, `Sendable`, `async/await` throughout).
@@ -288,6 +290,12 @@ and reads no `~/.config/jamf-cli/config.yaml`. A local run therefore finds no ja
 as on CI, whatever the Mac has installed. A test that needs a jamf-cli injects a stub
 that is not named `jamf-cli`, since `CLIBridge.codesignGate` keys on that filename
 (`ProfileServiceCodesignGateTests` covers all three guards).
+
+Parallel sessions run `swift test` and `swift build` through
+`zsh app/scripts/swift-test-slot.zsh -- swift test` (from anywhere in a worktree): one run per
+checkout, since two runs in one `app/.build` deadlock, and at most two per machine
+(`--slots N` or `JRC_SWIFT_SLOTS`). A run that cannot start waits and says so; `--status` shows
+who holds what.
 
 Verify the app compiles before committing any Swift change:
 

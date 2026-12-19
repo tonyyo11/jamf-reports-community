@@ -293,9 +293,10 @@ struct SecurityPolicyCard: View {
     static func unknownKeysCaption(_ issues: [SecurityPolicyIssue]) -> String? {
         let paths = issues.filter { $0.used.isEmpty }.map { shownPath($0.keyPath) }
         guard !paths.isEmpty else { return nil }
-        let noun = paths.count == 1 ? "setting" : "settings"
-        return L("config.yaml has \(paths.count) security_policy \(noun) the app does not read: ")
-            + paths.joined(separator: ", ") + "."
+        let list = paths.joined(separator: ", ")
+        return paths.count == 1
+            ? L("config.yaml has 1 security_policy setting the app does not read: \(list).")
+            : L("config.yaml has \(paths.count) security_policy settings the app does not read: \(list).")
     }
 
     /// Text taken from the user's file: control characters removed, length capped.

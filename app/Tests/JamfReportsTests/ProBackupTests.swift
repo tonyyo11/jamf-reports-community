@@ -323,7 +323,7 @@ final class ProBackupTests: XCTestCase {
             to: ctx.workspace.appendingPathComponent("config.yaml"),
             atomically: true, encoding: .utf8)
 
-        let run = try await backup(ctx, label: "scheduled-t")
+        let run = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
         XCTAssertEqual(try ctx.calls().count, 0, "\(run.lines)")
         let warn = try XCTUnwrap(run.lines.first { $0.hasPrefix("[warn] Jamf Pro not backed up") })
         XCTAssertTrue(warn.contains("config.yaml could not be read"), warn)
@@ -340,14 +340,14 @@ final class ProBackupTests: XCTestCase {
     func test_backup_anUndecodableConfigMarkedSharedSkipsWithNoPin() async throws {
         let broken = "thresholds: not-a-mapping\n"
         let marked = try makeContext(config: shared + broken)
-        let run = try await backup(marked, label: "scheduled-t")
+        let run = try await backup(marked, label: "scheduled-t", resolved: Self.resolvedAsPro)
         XCTAssertEqual(try marked.calls().count, 0, "\(run.lines)")
         let warn = try XCTUnwrap(run.lines.first { $0.hasPrefix("[warn] Jamf Pro not backed up") })
         XCTAssertTrue(warn.contains("config.yaml could not be read"), warn)
 
         for config in [broken, "shared_workspace:\n  enabled: false\n" + broken] {
             let local = try makeContext(config: config)
-            _ = try await backup(local, label: "scheduled-t")
+            _ = try await backup(local, label: "scheduled-t", resolved: Self.resolvedAsPro)
             XCTAssertEqual(try local.calls().count, 1, "no shared mark: local as before")
         }
     }
@@ -487,9 +487,20 @@ final class ProBackupTests: XCTestCase {
 
     func test_backup_aConfigThatDoesNotDecodeOnLocalStorageStillBacksUpJamfPro() async throws {
         let ctx = try makeContext(config: "thresholds: not-a-mapping\n")
-        let run = try await backup(ctx, label: "scheduled-t")
+        let run = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
         XCTAssertEqual(try ctx.calls().count, 1, "\(run.lines)")
         XCTAssertFalse(run.lines.contains { $0.contains("Jamf Pro not backed up") })
+    }
+
+    /// With no answer from jamf-cli the product is unknown, so an undecodable config.yaml keeps
+    /// the refusal and nothing runs.
+    func test_backup_aConfigThatDoesNotDecodeWithNoProductAnswerBacksUpNothing() async throws {
+        let ctx = try makeContext(config: "thresholds: not-a-mapping\n")
+        do {
+            _ = try await backup(ctx, label: "scheduled-t", resolved: { _ in nil })
+            XCTFail("an undecodable config.yaml with no product answer must not back up")
+        } catch CLIBridgeError.wrongProduct {}
+        XCTAssertEqual(try ctx.calls().count, 0)
     }
 
     func test_backup_theClosingLineKeepsTheProtectGapWhenJamfProIsDeclined() async throws {
@@ -807,12 +818,23 @@ final class ProBackupTests: XCTestCase {
         let changes: [AttentionCode: AttentionChange]
     }
 
-    private func backup(_ ctx: Context, label: String?) async throws -> Run {
+    private static let resolvedAsPro: @Sendable (String) -> ProfileAuthMethod.Resolved? = { _ in
+        var resolved = ProfileAuthMethod.Resolved(authMethod: "oauth2", isTenantLevel: false)
+        resolved.product = .pro
+        return resolved
+    }
+
+    private func backup(
+        _ ctx: Context, label: String?,
+        resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved? = {
+            ProfileAuthMethod.resolve(profile: $0)
+        }
+    ) async throws -> Run {
         let lines = Lines()
         let log = AttentionLog(profile: ctx.profile, usesAppRecord: false)
         let exit = try await AttentionLog.$current.withValue(log) {
             try await CLIBridge().backup(
-                profile: ctx.profile, label: label, _testExecutable: ctx.stub
+                profile: ctx.profile, label: label, _testExecutable: ctx.stub, resolved: resolved
             ) { lines.append($0) }
         }
         return Run(exit: exit, lines: lines.texts, changes: log.changes)

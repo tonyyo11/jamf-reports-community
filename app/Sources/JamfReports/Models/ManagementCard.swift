@@ -61,7 +61,7 @@ struct ManagementCard: Sendable, Equatable {
         // Those findings are absent, which reads as "not collected"; the card says it is not so.
         let unreadable = health.sections.unreadableKinds
         if !unreadable.isEmpty {
-            inventoryNote = L("Per-Mac snapshots could not be read, so these findings are not judged: \(unreadable.joined(separator: ", "))")
+            inventoryNote = L("Per-Mac snapshots could not be read, so these findings are not judged: \(Localization.joined(unreadable))")
         }
         for finding in ManagementHealth.Finding.allCases {
             guard let figure = health.figures[finding] else { continue }

@@ -31,13 +31,10 @@ extension TrendStore {
         guard summaries.contains(where: { $0.staleCount != nil || $0.mobile?.stale != nil }),
               let workspace = ProfileService.workspaceURL(for: profile) else { return summaries }
         let file = workspace.appendingPathComponent("config.yaml")
+        // `loadIfPresent`: nil only for no file; a file that does not load, a dangling link
+        // included, leaves history as recorded.
         let config: ReportConfig?
-        do {
-            config = try ConfigLoader.load(from: file)
-        } catch {
-            guard !FileManager.default.fileExists(atPath: file.path) else { return summaries }
-            config = nil
-        }
+        do { config = try ConfigLoader.loadIfPresent(from: file) } catch { return summaries }
         return resolvingStale(
             summaries, rule: staleRule(for: config, profile: profile),
             dataDir: WorkspacePaths.dataDirOrLog(for: profile, category: .report),
@@ -51,7 +48,8 @@ extension TrendStore {
     /// so the series changes definition once, not on every day a snapshot was missing.
     nonisolated static func resolvingStale(
         _ summaries: [DailySummary], rule: StaleRule, dataDir: URL?,
-        computersMaxAgeHours: Int = 168, budget: TimeInterval? = nil
+        computersMaxAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
+        budget: TimeInterval? = nil
     ) -> [DailySummary] {
         let oldestFirst = summaries.sorted { $0.date < $1.date }
         let upgradeRule = upgradeStaleRule(summaries)
@@ -139,7 +137,8 @@ extension TrendStore {
     /// made once per Mac (`StaleAgesStore`).
     nonisolated static func snapshotStaleAges(
         days: Set<String>, rule: StaleRule, dataDir: URL,
-        budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168,
+        budget: TimeInterval = staleMeasureBudget,
+        computersMaxAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         expected: [String: ExpectedStale] = [:]
     ) -> [String: StaleAgeCounts] {
         measureStaleDays(
@@ -151,7 +150,8 @@ extension TrendStore {
     /// `shouldStop` answered first.
     nonisolated static func measureStaleDays(
         days: Set<String>, rule: StaleRule, dataDir: URL,
-        budget: TimeInterval = staleMeasureBudget, computersMaxAgeHours: Int = 168,
+        budget: TimeInterval = staleMeasureBudget,
+        computersMaxAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         expected: [String: ExpectedStale] = [:], shouldStop: () -> Bool = { false }
     ) -> (ages: [String: StaleAgeCounts], finished: Bool) {
         guard !days.isEmpty else { return ([:], true) }

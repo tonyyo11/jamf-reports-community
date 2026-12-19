@@ -231,9 +231,7 @@ enum CLIRun {
     /// Why a config.yaml that exists could not be read as the routing config, redacted for a
     /// thrown `ValidationError`, which prints without going through `fail`.
     static func undecodableConfigText(_ error: Error) -> String {
-        LogRedactor.redact(
-            "config.yaml does not decode, so the product cannot be told and nothing ran: "
-                + error.englishDescription)
+        LogRedactor.redact(ConfigLoader.undecodableText(error))
     }
 
     /// `routingConfig(profile:)`, or exit 1 with the decode error.

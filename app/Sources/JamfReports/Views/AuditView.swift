@@ -111,18 +111,29 @@ struct UnusedGroup: Identifiable, Codable {
 }
 
 struct AuditView: View {
-    /// The findings table's Severity and Recommendation ideals. Severity holds its widest pill
-    /// and its title (French "AVERTISSEMENT", German "Schweregrad"); Recommendation takes what
-    /// Finding (130), Severity, Category (56), Affected (64) and the 28 pt details column leave
-    /// of the page's table width, so the table fits without a sideways scroll in every language.
+    /// The findings table's column ideals. Severity holds its widest pill and its title (French
+    /// "AVERTISSEMENT", German "Schweregrad"); Category and Affected hold their titles; and
+    /// Recommendation never goes below its own title (French "Recommandation" was cut to
+    /// "Recomman…"). Finding gives up width first, down to 110; Recommendation takes what is
+    /// then left of the page's table width, and in the longest languages the table scrolls
+    /// sideways instead of cutting a header.
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
-        title: String = L("Severity"), differentiate: Bool
-    ) -> (severity: CGFloat, recommendation: CGFloat) {
+        title: String = L("Severity"), categoryTitle: String = L("Category"),
+        affectedTitle: String = L("Affected"), recommendationTitle: String = L("Recommendation"),
+        differentiate: Bool
+    ) -> (finding: CGFloat, severity: CGFloat, category: CGFloat, affected: CGFloat,
+          recommendation: CGFloat) {
         let severity = PageTableMetrics.pillColumn(
             severities, floor: 72, title: title, glyph: differentiate)
-        return (severity, PageTableMetrics.pageTableWidth
-            - PageTableMetrics.columnsWidth([130, severity, 56, 64, 28, 0]))
+        let category = PageTableMetrics.headerFit(categoryTitle, min: 56, ideal: 56).ideal
+        let affected = PageTableMetrics.headerFit(affectedTitle, min: 64, ideal: 64).ideal
+        let title = PageTableMetrics.headerFit(recommendationTitle, min: 0, ideal: 0).ideal
+        let finding = min(130, max(110, PageTableMetrics.pageTableWidth
+            - PageTableMetrics.columnsWidth([0, severity, category, affected, 28, title])))
+        let recommendation = max(title, PageTableMetrics.pageTableWidth
+            - PageTableMetrics.columnsWidth([finding, severity, category, affected, 28, 0]))
+        return (finding, severity, category, affected, recommendation)
     }
 
     /// The Hygiene table's Type column: its widest pill (Spanish "INTELIGENTE") and its title.
@@ -663,7 +674,7 @@ struct AuditView: View {
                         // are capped and the two text columns take what is left. Recommendation's
                         // ideal is what the others leave of the page's table width, so the ideals
                         // and their spacing (`columnsWidth`) fit the card.
-                        .width(min: 110, ideal: 130, max: 220)
+                        .width(min: 110, ideal: widths.finding, max: 220)
                         TableColumn("Severity", value: \.severity) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
@@ -672,7 +683,8 @@ struct AuditView: View {
                         TableColumn("Category", value: \.category) { f in
                             Text(LShown(f.category).capitalized).font(.footnote)
                         }
-                        .width(min: 56, ideal: 56, max: 100)
+                        .width(min: widths.category, ideal: widths.category,
+                               max: max(100, widths.category))
                         TableColumn("Affected", value: \.affected) { f in
                             AffectedBar(
                                 value: f.affected,
@@ -682,7 +694,8 @@ struct AuditView: View {
                             )
                             .countHelp(.auditAffected(f))
                         }
-                        .width(min: 64, ideal: 64, max: 120)
+                        .width(min: widths.affected, ideal: widths.affected,
+                               max: max(120, widths.affected))
                         TableColumn("Recommendation") { f in
                             Text(f.recommendation)
                                 .font(.footnote)
@@ -690,7 +703,9 @@ struct AuditView: View {
                                 .lineLimit(2)
                                 .help(f.recommendation)
                         }
-                        .width(min: min(100, widths.recommendation), ideal: widths.recommendation)
+                        .width(min: PageTableMetrics.headerFit(
+                            L("Recommendation"), min: 0, ideal: 0).ideal,
+                            ideal: widths.recommendation)
                         TableColumn("") { f in
                             Button { selectedFinding = f } label: {
                                 Image(systemName: "info.circle")
@@ -702,7 +717,9 @@ struct AuditView: View {
                         .width(28)
                     }
                     .pageTableHeight(
-                        rows: filteredFindings.count, rowHeight: PageTableMetrics.wrappedRowHeight)
+                        rows: filteredFindings.count, rowHeight: PageTableMetrics.wrappedRowHeight,
+                        columns: [widths.finding, widths.severity, widths.category,
+                                  widths.affected, 28, widths.recommendation])
                     .popover(item: $selectedFinding) { finding in
                         FindingDetailPopover(finding: finding, tone: pillTone(finding.severity))
                     }

@@ -411,6 +411,13 @@ final class StaleRecountTests: XCTestCase {
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         let resolved = TrendStore.resolvingStale([summary], profile: "staleconfigprof")
         XCTAssertEqual(resolved.first?.staleCount, 5, "not recounted at the default 30 days")
+        // A dangling link is a config.yaml that does not load: also left as recorded.
+        try FileManager.default.removeItem(at: workspace.appendingPathComponent("config.yaml"))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("config.yaml").path,
+            withDestinationPath: root.appendingPathComponent("gone.yaml").path)
+        XCTAssertEqual(TrendStore.resolvingStale([summary], profile: "staleconfigprof")
+            .first?.staleCount, 5, "a dangling link is not the default rule")
         // No config.yaml at all: the default rule applies.
         try FileManager.default.removeItem(at: workspace.appendingPathComponent("config.yaml"))
         XCTAssertEqual(TrendStore.resolvingStale([summary], profile: "staleconfigprof")

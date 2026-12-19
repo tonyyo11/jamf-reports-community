@@ -48,7 +48,7 @@ struct ProvenanceBadge: View {
         var parts: [String] = []
         if cached > 0 { parts.append(L("\(cached) cached")) }
         if absent > 0 { parts.append(L("\(absent) missing")) }
-        return L("sources: \(parts.joined(separator: ", "))")
+        return L("sources: \(Localization.joined(parts))")
     }
 
     private var helpText: String { Self.helpText(sources) }

@@ -51,6 +51,10 @@ struct SummaryScopeRun {
     var allMacsLeftOut: Bool { keptMacs == 0 && (keys?.unmanagedCount ?? 0) > 0 }
     var macsLeftOut: Int? { macsScoped ? keys?.unmanagedCount : nil }
     var macsUnknown: Int? { macsScoped ? keys?.unknownCount : nil }
+    /// Of the Macs left out, those with no Jamf binary; nil when none (the marker omits a 0).
+    var macsLeftOutNoBinary: Int? {
+        macsScoped ? keys.flatMap { $0.unmanagedNoBinaryCount > 0 ? $0.unmanagedNoBinaryCount : nil } : nil
+    }
     /// Not in the marker: a display count for the surfaces that build their note from the run.
     var macsUnmatched: Int? { macsScoped ? keys?.unplacedCount : nil }
 
@@ -74,7 +78,8 @@ struct SummaryScopeRun {
             securityWholeFleet: securityWholeFleet,
             macsLeftOut: macsLeftOut, mobileLeftOut: mobileLeftOut, macsUnknown: macsUnknown,
             mobileUnknown: mobileUnknown,
-            unreadableSources: macsScoped ? keys.flatMap { Self.names(of: $0.unreadable) } : nil)
+            unreadableSources: macsScoped ? keys.flatMap { Self.names(of: $0.unreadable) } : nil,
+            macsLeftOutNoBinary: macsLeftOutNoBinary)
     }
 }
 

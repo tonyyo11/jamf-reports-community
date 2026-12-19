@@ -1,0 +1,113 @@
+#!/bin/zsh
+# Run a swift build/test command with this checkout's lock and one of N machine-wide slots.
+#   swift-test-slot.zsh [--slots N] -- <command...>   (cwd of the command: <worktree>/app)
+#   swift-test-slot.zsh --status
+# Two runs in one app/.build deadlock, and too many suites at once starve the CPU. The checkout
+# lock (checkout-<hash of toplevel>.lock in the slot folder) is taken first and held while waiting for a slot, so a slot is never held while queued.
+# The locks sit on file descriptors 8 (checkout) and 9 (slot) of this process, which then execs
+# the command: no helper process survives a kill, and the kernel drops both locks when the
+# command and its children exit. (`lockf file cmd` forks and does not forward signals, so a
+# killed lockf left the command running with the lock.)
+set -euo pipefail
+
+slot_dir="${JRC_SWIFT_SLOT_DIR:-/tmp/jrc-swift-slots-${UID}}"
+slots="${JRC_SWIFT_SLOTS:-2}"
+
+die() {
+  print -u2 -- "swift-test-slot: $*"
+  exit 2
+}
+
+# Held means some process has the lock file open (only holders keep it open).
+holders() { lsof -t -- "${1}" 2>/dev/null | sort -un | paste -sd' ' - || true; }
+
+app_dir() {
+  local top
+  top="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git worktree (cwd ${PWD})"
+  [[ -d "${top}/app" ]] || die "no app/ folder in worktree ${top}"
+  print -r -- "${top}/app"
+}
+
+# Lock names carry a hash of the checkout path; the path itself is stored in the file for --status.
+checkout_lock() { print -r -- "${slot_dir}/checkout-$(print -rn -- "${1}" | cksum | cut -d' ' -f1).lock"; }
+
+state() { if [[ -n "${1}" ]]; then print -r -- "held by pid ${1}"; else print -r -- free; fi; }
+
+show_status=0
+while (($#)); do
+  case "${1}" in
+  --status)
+    show_status=1
+    shift
+    ;;
+  --slots)
+    [[ -n "${2:-}" ]] || die "--slots needs a value"
+    slots="${2}"
+    shift 2
+    ;;
+  --)
+    shift
+    break
+    ;;
+  *) die "unknown argument '${1}'; usage: swift-test-slot.zsh [--slots N] -- <command...> | --status" ;;
+  esac
+done
+[[ "${slots}" =~ ^[1-9][0-9]*$ ]] || die "--slots / JRC_SWIFT_SLOTS must be a positive integer, got '${slots}'"
+
+if ((show_status)); then
+  print -- "slot dir: ${slot_dir}"
+  for ((i = 1; i <= slots; i++)); do
+    f="${slot_dir}/slot-${i}.lock"
+    [[ -e "${f}" ]] || continue
+    print -- "${f:t}: $(state "$(holders "${f}")")"
+  done
+  top="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+  found=0
+  setopt null_glob
+  for f in "${slot_dir}"/checkout-*.lock; do
+    found=1
+    owner="$(head -n 1 -- "${f}")"
+    here=""
+    [[ -n "${top}" && "${owner}" == "${top}" ]] && here=" (this checkout)"
+    print -- "checkout ${owner:t}${here}: $(state "$(holders "${f}")")"
+  done
+  ((found)) || print -- "checkout locks: none"
+  exit 0
+fi
+
+(($#)) || die "no command given; usage: swift-test-slot.zsh [--slots N] -- <command...>"
+
+app="$(app_dir)"
+mkdir -p "${slot_dir}" || die "cannot create slot folder ${slot_dir}"
+cd "${app}"
+
+# Before any lock, so a typo never queues behind a long run.
+# exec runs only programs, so a shell function or alias counts as missing.
+if [[ "${1}" == */* ]]; then [[ -x "${1}" && ! -d "${1}" ]] || missing=1; else whence -p -- "${1}" >/dev/null || missing=1; fi
+if ((${missing:-0})); then
+  print -u2 -- "swift-test-slot: command not found: ${1}"
+  exit 127
+fi
+
+# Outside app/.build so `swift package clean` or `rm -rf .build` cannot delete a held lock.
+checkout_file="$(checkout_lock "${app:h}")"
+exec 8>>"${checkout_file}" || die "cannot open checkout lock ${checkout_file}"
+lockf 8 || die "cannot lock ${checkout_file}"
+print -r -- "${app:h}" >|"${checkout_file}"
+
+waited=0
+while true; do
+  for ((i = 1; i <= slots; i++)); do
+    exec 9>>"${slot_dir}/slot-${i}.lock" || die "cannot open ${slot_dir}/slot-${i}.lock"
+    rc=0
+    lockf -s -t 0 9 || rc=$?
+    if ((rc == 0)); then exec "$@"; fi
+    exec 9>&-
+    ((rc == 75)) || die "lockf failed (exit ${rc}) on ${slot_dir}/slot-${i}.lock"
+  done
+  if ((! waited)); then
+    print -u2 -- "swift-test-slot: waiting for one of ${slots} swift slots (see --status)"
+    waited=1
+  fi
+  sleep 3
+done

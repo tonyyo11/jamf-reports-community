@@ -52,6 +52,11 @@ jobs:
           # No step pushes; keep the job token out of .git/config.
           persist-credentials: false
 
+      # lockf and lsof are macOS tools, so the slot script's test runs here, once.
+      - name: Test the swift test slot script
+        if: matrix.os == 'macos-15'
+        run: zsh app/scripts/test-swift-test-slot.zsh
+
       # Pin the Xcode bundle (not a standalone Swift via
       # swift-actions/setup-swift) so the toolchain and SDK stay in sync —
       # mixing them produces frontend crashes like the SIGABRT we hit on
@@ -137,6 +142,8 @@ jobs:
             app/scripts/sign-release.sh \
             app/scripts/sync-strings.zsh \
             app/scripts/capture-jamf-cli-catalog.zsh \
+            app/scripts/swift-test-slot.zsh \
+            app/scripts/test-swift-test-slot.zsh \
             scripts/build-release.sh \
             .claude/skills/bundle-wave/scripts/bundle-wave \
             .claude/skills/class-sweep/scripts/class-sweep \
@@ -154,6 +161,9 @@ jobs:
 
       - name: Test version, channel and artifact naming
         run: zsh app/scripts/test-versioning.zsh
+
+      - name: Test the string catalog merge driver
+        run: python3 -I .claude/skills/catalog-union/scripts/test_catalog_union.py
 
       # A type or func in app/Sources that only app/Tests reference is code the
       # tests keep alive. The check needs only zsh and awk, so it runs here too.

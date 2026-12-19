@@ -1261,8 +1261,8 @@ extension ConfigDoctorService {
                 guard let at = activity.lastCollectAt else {
                     return L("\(activity.host.display) (no collect recorded)")
                 }
-                let age = ReportEngine.approximateAge(since: at, now: inputs.now)
-                return "\(activity.host.display) \(age)"
+                let age = Localization.approximateAge(since: at, now: inputs.now)
+                return L("\(activity.host.display) \(age)")
             }
             .joined(separator: ", ")
         let lastCollects = inputs.otherHosts.count > 4
@@ -1290,7 +1290,7 @@ extension ConfigDoctorService {
                 id: "cloud.peerversions",
                 severity: .warn,
                 title: L("Other Macs are running different app versions"),
-                detail: L("This Mac runs \(SharedWorkspace.appVersion); others report \(mismatched.joined(separator: ", ")). Versions before 2.7.0 order snapshots by modification date, which a sync provider rewrites, and prune backups without checking whose they are."),
+                detail: L("This Mac runs \(SharedWorkspace.appVersion); others report \(Localization.joined(mismatched)). Versions before 2.7.0 order snapshots by modification date, which a sync provider rewrites, and prune backups without checking whose they are."),
                 hint: L("Update every Mac writing to this folder to the same version before relying on the shared history.")
             ))
         }
@@ -1306,7 +1306,7 @@ extension ConfigDoctorService {
                 id: "cloud.claim",
                 severity: .suggest,
                 title: L("Stale claim left by \(claim.host.display)"),
-                detail: L("\(claim.host.display) started \(claim.operation) \(ReportEngine.approximateAge(since: claim.startedAt, now: inputs.now)) and never released it — usually a Mac that slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."),
+                detail: L("\(claim.host.display) started \(claim.operation) \(Localization.approximateAge(since: claim.startedAt, now: inputs.now)) and never released it — usually a Mac that slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."),
                 hint: nil
             )]
         }
@@ -1315,7 +1315,7 @@ extension ConfigDoctorService {
             id: "cloud.claim",
             severity: .pass,
             title: L("\(claim.host.display) is running \(claim.operation)"),
-            detail: L("Its claim lasts \(ReportEngine.approximateAge(until: claim.expiresAt, now: inputs.now)). Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside."),
+            detail: L("Its claim expires \(Localization.approximateAge(until: claim.expiresAt, now: inputs.now)). Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside."),
             hint: nil
         )]
     }

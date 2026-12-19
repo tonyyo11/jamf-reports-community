@@ -50,7 +50,7 @@ final class ProvenanceBadgeTests: XCTestCase {
         XCTAssertNil(badge.degradedNote)
     }
 
-    /// 2 cached + 1 absent + 1 live → "sources: 2 cached, 1 missing"
+    /// 2 cached + 1 absent + 1 live → "sources: 2 cached and 1 missing"
     func testDegradedNoteMixedCacheAbsentAndLive() {
         let sources: [String: String] = [
             "computers": "cache",
@@ -59,7 +59,7 @@ final class ProvenanceBadgeTests: XCTestCase {
             "security": "live",
         ]
         let badge = ProvenanceBadge(asOf: "2026-06-01", sources: sources)
-        XCTAssertEqual(badge.degradedNote, "sources: 2 cached, 1 missing")
+        XCTAssertEqual(badge.degradedNote, "sources: 2 cached and 1 missing")
     }
 
     /// Single cached source, no absent → only cached part in note.

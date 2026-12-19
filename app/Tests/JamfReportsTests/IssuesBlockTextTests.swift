@@ -146,7 +146,7 @@ final class IssuesBlockTextTests: XCTestCase {
         XCTAssertEqual(
             IssuesBlockText.notCollected(result.notCollected),
             "Not collected in this workspace: Stale mobile devices · Mobile, On current OS · Mobile, "
-                + "Jailbroken devices · Mobile")
+                + "and Jailbroken devices · Mobile")
         XCTAssertNil(IssuesBlockText.notCollected([]))
     }
 

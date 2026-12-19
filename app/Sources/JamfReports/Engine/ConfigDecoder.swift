@@ -1561,13 +1561,27 @@ enum ConfigLoader {
         }
     }
 
+    /// The part of a load failure that is safe to show: the key path and problem of a decode
+    /// error, nil for anything else (a path, a system error), which the file may name.
+    static func displayDetail(of error: Error) -> String? {
+        (error as? LoadError)?.keyPathDetail ?? describeDecodingFailure(error)
+    }
+
+    /// The sentence a refused run, a run record or a webhook card carries for a config.yaml that
+    /// does not load: the decoder's key path and problem, or "the file may be corrupt". Never the
+    /// error's own text, which names the path (peers can read a run record) or quotes a line.
+    static func undecodableText(_ error: Error) -> String {
+        "config.yaml does not decode, so the product cannot be told and nothing ran: "
+            + (displayDetail(of: error) ?? "the file may be corrupt")
+    }
+
     /// A workspace's config for a screen that holds only its name. `unreadable` is true when
     /// config.yaml is there and does not load, so a screen can say so instead of reading the
     /// defaults as the user's choice.
     static func read(profile: String) -> (config: ReportConfig?, unreadable: Bool) {
         guard let url = ProfileService.workspaceURL(for: profile)?
             .appendingPathComponent("config.yaml") else { return (nil, false) }
-        guard FileManager.default.fileExists(atPath: url.path) else { return (nil, false) }
+        guard isPresent(url) else { return (nil, false) }
         guard let config = try? load(from: url) else { return (nil, true) }
         return (config, false)
     }
@@ -1612,9 +1626,13 @@ enum ConfigLoader {
 
     /// Load and decode `config.yaml` at `url`, merging defaults via `withDefaults()`.
     /// Something is at `url`, a link included, dangling or not: `fileExists` follows a link, so
-    /// a dangling one would read as no config.yaml, which routes as Jamf Pro.
+    /// a dangling one would read as no config.yaml, which routes as Jamf Pro. Absent only when
+    /// `lstat` says ENOENT or ENOTDIR: a folder this user cannot search (EACCES) holds a file
+    /// that cannot be read, not no file.
     static func isPresent(_ url: URL) -> Bool {
-        FileManager.default.fileExists(atPath: url.path) || FileManager.isLink(url)
+        var info = stat()
+        if lstat(url.path, &info) == 0 { return true }
+        return errno != ENOENT && errno != ENOTDIR
     }
 
     /// The config at `url`: nil when nothing is there, a throw for anything there that does not

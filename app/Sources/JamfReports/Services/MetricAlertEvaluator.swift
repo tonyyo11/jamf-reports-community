@@ -469,16 +469,20 @@ enum MetricAlertEvaluator {
     }
 
     /// The measured-value line says when the figure counted fewer devices than the fleet has
-    /// (`(unmanaged left out)`), beside the value, never in the label or rule that name the hit.
+    /// (`(4 unmanaged left out)`, or `(unmanaged left out)` when the day could not count them),
+    /// beside the value, never in the label or rule that name the hit. English: it is webhook text.
     private static func makeHit(
         metric: AlertMetric, current day: DailySummary, value: Double, prior: Double?,
         ruleDescription: String, message: String
     ) -> MetricAlertHit {
-        let leftOut = day.scopeBasis(metric.scopeReach) == RecordedFleetScope.unmanagedOut
+        let reach = metric.scopeReach
+        let leftOut = day.scopeBasis(reach) == RecordedFleetScope.unmanagedOut
+        let count = reach == .mobile ? day.fleetScope?.mobileLeftOut : day.fleetScope?.macsLeftOut
+        let suffix = count.map { " (\($0) unmanaged left out)" } ?? " (unmanaged left out)"
         return MetricAlertHit(
             metricLabel: metric.label, ruleDescription: ruleDescription,
             current: value, prior: prior,
-            message: leftOut ? message + " (unmanaged left out)" : message
+            message: leftOut ? message + suffix : message
         )
     }
 

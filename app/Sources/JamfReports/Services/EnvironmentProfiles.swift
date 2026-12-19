@@ -29,6 +29,15 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// sharing the folder, a copied folder); commands run as `jamfPro` or `jamfSchool`.
     var namedOwner: String?
     var source = Source.legacyKeys
+    /// Set by `read` when config.yaml is there and does not load. The slots above are then the
+    /// old-shape defaults (Jamf Pro on the workspace's own profile) and say nothing about the
+    /// product, so a command that would route on them refuses (`unreadableRefusal`).
+    var unreadable: UnreadableConfig?
+
+    /// `detail` is the decoder's key path and problem, nil when the failure names none.
+    struct UnreadableConfig: Equatable, Sendable {
+        let detail: String?
+    }
 
     static let none = EnvironmentProfiles()
 
@@ -120,6 +129,14 @@ struct EnvironmentProfiles: Equatable, Sendable {
             profile: workspace, name: protect ?? "", appSupport: appSupport)
     }
 
+    /// Why no command may route on this environment: its config.yaml does not load. The sentence
+    /// is the one a collect gives (`CLIBridgeError.configLoadFailed`), with no path in it.
+    var unreadableRefusal: String? {
+        unreadable.map {
+            CLIBridgeError.configLoadFailed(path: "", detail: $0.detail).englishDescription
+        }
+    }
+
     /// `refusal`, plus a refusal of a Protect-only environment for a command that needs Jamf Pro.
     func proCommandRefusal(workspace: String, operation: String) -> String? {
         if let refusal = refusal(workspace: workspace) { return refusal }
@@ -133,10 +150,18 @@ struct EnvironmentProfiles: Equatable, Sendable {
             + "\(operation) needs Jamf Pro."
     }
 
-    /// A config.yaml that is missing or does not decode reads as the old shape with no keys:
-    /// Jamf Pro on the workspace's own profile, nothing else.
+    /// A config.yaml that is missing reads as the old shape with no keys: Jamf Pro on the
+    /// workspace's own profile, nothing else. One that is there and does not load (a dangling
+    /// link included) reads the same but is marked `unreadable`.
     static func read(configURL: URL, workspace: String) -> EnvironmentProfiles {
-        resolve(config: try? ConfigLoader.load(from: configURL), workspace: workspace)
+        do {
+            return resolve(
+                config: try ConfigLoader.loadIfPresent(from: configURL), workspace: workspace)
+        } catch {
+            var environment = resolve(config: nil, workspace: workspace)
+            environment.unreadable = UnreadableConfig(detail: ConfigLoader.displayDetail(of: error))
+            return environment
+        }
     }
 
     static func read(

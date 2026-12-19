@@ -211,6 +211,14 @@ final class ProtectBackupTests: XCTestCase {
 
     // MARK: - Needs attention
 
+    /// jamf-cli's answer for the Jamf Pro login, which an undecodable config.yaml needs before a
+    /// backup runs.
+    private static let resolvedAsPro: @Sendable (String) -> ProfileAuthMethod.Resolved? = { _ in
+        var resolved = ProfileAuthMethod.Resolved(authMethod: "oauth2", isTenantLevel: false)
+        resolved.product = .pro
+        return resolved
+    }
+
     private func attention(
         config: String?, protect: ProtectMode
     ) async throws -> [AttentionCode: AttentionChange] {
@@ -218,7 +226,8 @@ final class ProtectBackupTests: XCTestCase {
         let log = AttentionLog(profile: ctx.profile, usesAppRecord: false)
         _ = try await AttentionLog.$current.withValue(log) {
             try await CLIBridge().backup(
-                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub) { _ in }
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+                resolved: Self.resolvedAsPro) { _ in }
         }
         return log.changes
     }
@@ -485,7 +494,8 @@ final class ProtectBackupTests: XCTestCase {
         let ctx = try makeContext(config: "thresholds: not-a-mapping\n", protect: .ok)
         let lines = Lines()
         let exit = try await CLIBridge().backup(
-            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub
+            profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub,
+            resolved: Self.resolvedAsPro
         ) { lines.append($0) }
 
         XCTAssertEqual(exit, 0, "the Jamf Pro backup stands")
