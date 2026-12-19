@@ -1026,28 +1026,52 @@ extension DeviceInventoryRecord {
 
 extension DeviceInventoryService {
 
+    /// What reading the newest `computers` snapshot gave. A file that is there and cannot be read
+    /// is not an empty inventory: a caller falls back to the match it already holds, where an
+    /// empty one would replace a good match with "no inventory".
+    enum ComputerRecordsRead {
+        case absent
+        case unreadable
+        case read(kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])
+    }
+
     /// The Macs in the newest `computers` snapshot alone, unmerged, for the Protect match; nil
-    /// when the workspace has no such snapshot. The merged Devices load reads far more. They
+    /// when the workspace has no such snapshot or it cannot be read (see `readComputerRecordsSplit`
+    /// to tell the two). The merged Devices load reads far more. They
     /// are split by the one rule that says who is left out (`UnmanagedKeys`, built from these
     /// rows and the newest `device-compliance` snapshot): a match keeps the left-out Macs to
     /// tell an add-on row of a left-out Mac from a row no Mac owns.
     static func cachedComputerRecordsSplit(
         profile: String, scope: FleetScope = .whole, keys resolved: UnmanagedKeys? = nil
     ) -> (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])? {
-        guard let root = validatedWorkspaceRoot(profile: profile) else { return nil }
+        guard case .read(let kept, let leftOut) = readComputerRecordsSplit(
+            profile: profile, scope: scope, keys: resolved) else { return nil }
+        return (kept, leftOut)
+    }
+
+    static func readComputerRecordsSplit(
+        profile: String, scope: FleetScope = .whole, keys resolved: UnmanagedKeys? = nil
+    ) -> ComputerRecordsRead {
+        guard let root = validatedWorkspaceRoot(profile: profile) else { return .absent }
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
         guard let url = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
             names: ["computers-list", "computers_list", "computers"],
             root: root
-        ) else { return nil }
+        ) else { return .absent }
         let locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
-        let rows = jsonArray(from: url, root: root, warnings: &warnings)
+        let before = warnings.count
+        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else {
+            AppLogger.event(.collect, .error,
+                "device inventory: could not read \(url.lastPathComponent) for the match "
+                    + "(\(refusal(warnings, since: before))); no inventory to match against")
+            return .unreadable
+        }
         let records = rows.map {
             recordFromComputer($0, source: url.lastPathComponent, locations: locations)
         }
-        guard scope.excludesUnmanaged else { return (records, []) }
+        guard scope.excludesUnmanaged else { return .read(kept: records, leftOut: []) }
         func complianceRows() -> [[String: Any]]? {
             latestCachedJSON(
                 dataDir: config.jamfCLIDataDir, names: CoreDashboard.complianceKinds, root: root
@@ -1071,7 +1095,7 @@ extension DeviceInventoryService {
         func isKept(_ record: DeviceInventoryRecord) -> Bool {
             scope.keeps(jamfID: record.jamfID, serial: record.serial, keys: keys).isKept
         }
-        return (records.filter(isKept), records.filter { !isKept($0) })
+        return .read(kept: records.filter(isKept), leftOut: records.filter { !isKept($0) })
     }
 
     /// The rows of the newest snapshot under any of `names`; empty when there is none or it

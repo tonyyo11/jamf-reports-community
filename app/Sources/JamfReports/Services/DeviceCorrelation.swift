@@ -349,8 +349,15 @@ struct SecurityCloudCorrelation: Sendable {
         rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot,
         scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> SecurityCloudCorrelation? {
-        let computers = DeviceInventoryService.cachedComputerRecordsSplit(
-            profile: profile, scope: scope, keys: keys)
+        // An unreadable `computers` file is not "no Macs": a match over the mobile devices alone
+        // would replace one that counts both, so the caller keeps the one it holds.
+        let computers: (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])?
+        switch DeviceInventoryService.readComputerRecordsSplit(
+            profile: profile, scope: scope, keys: keys) {
+        case .unreadable: return nil
+        case .absent: computers = nil
+        case .read(let kept, let leftOut): computers = (kept, leftOut)
+        }
         guard computers != nil || mobile.isDetected else { return nil }
         let split = mobileScope.partition(
             mobile.richDevices, managed: MobileSummary.managedFlag(of:))
