@@ -111,3 +111,24 @@ struct SchoolCopyItems: View {
         [(L("Copy Serial Number"), serial), (L("Copy Name"), name)].filter { !$0.value.isEmpty }
     }
 }
+
+#if DEBUG
+private func adePreview(sorts: [String: String] = [:]) -> some View {
+    let suite = "JRCPreview.ade"
+    let defaults = UserDefaults(suiteName: suite) ?? UserDefaults()
+    defaults.removePersistentDomain(forName: suite)
+    for (key, value) in sorts { defaults.set(value, forKey: key) }
+    return SchoolADECard(devices: DemoData.schoolSnapshot.depDevices)
+        .defaultAppStorage(defaults)
+        .padding(.horizontal, Theme.Metrics.pagePadH)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .padding(.vertical)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("School ADE") { adePreview() }
+#Preview("School ADE, sorted by status") {
+    adePreview(sorts: ["tableSort.school.ade": "status:asc"])
+}
+#endif

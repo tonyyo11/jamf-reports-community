@@ -523,3 +523,14 @@ private struct SearchRowWrapper: Identifiable {
         }
     }
 }
+#if DEBUG
+#Preview("Groups & Searches") { pagePreview(GroupsView()) }
+#Preview("Groups & Searches, sorted") {
+    sortedPagePreview(
+        GroupsView(),
+        sorts: [
+            "tableSort.groups.computer": "members:desc", "tableSort.groups.mobile": "name:asc",
+            "tableSort.groups.searches": "displayFields:desc",
+        ])
+}
+#endif

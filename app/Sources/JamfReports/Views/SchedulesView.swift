@@ -1184,4 +1184,7 @@ extension SchedulesView {
 
 #if DEBUG
 #Preview("Automation schedules") { pagePreview(SchedulesView()) }
+#Preview("Automation schedules, sorted by next run") {
+    sortedPagePreview(SchedulesView(), sorts: ["tableSort.schedules": "nextRun:asc"])
+}
 #endif

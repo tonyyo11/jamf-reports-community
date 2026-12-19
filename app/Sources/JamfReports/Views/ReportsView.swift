@@ -775,4 +775,7 @@ extension ReportsView {
 #if DEBUG
 #Preview("Reports") { pagePreview(ReportsView()) }
 #Preview("Reports: HTML only, two reports") { pagePreview(ReportsView(filter: "html")) }
+#Preview("Reports, sorted by size") {
+    sortedPagePreview(ReportsView(), sorts: ["tableSort.reports": "size:desc"])
+}
 #endif

@@ -511,4 +511,12 @@ extension PolicyProfileView {
 
 #if DEBUG
 #Preview("Policy and profiles") { pagePreview(PolicyProfileView()) }
+#Preview("Policy and profiles, sorted") {
+    sortedPagePreview(
+        PolicyProfileView(),
+        sorts: [
+            "tableSort.policies.findings": "policy:asc",
+            "tableSort.policies.profiles": "errors:desc",
+        ])
+}
 #endif
