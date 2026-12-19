@@ -164,7 +164,7 @@ final class PageTableMetricsTests: XCTestCase {
         let english = AuditView.findingWidths(differentiate: false)
         XCTAssertGreaterThanOrEqual(english.severity, 72, "English keeps its floor")
         XCTAssertGreaterThanOrEqual(english.severity, PageTableMetrics.pillWidth(keys))
-        XCTAssertGreaterThanOrEqual(english.finding, AuditView.findingMinWidth)
+        XCTAssertGreaterThanOrEqual(english.finding, AuditView.findingMinWidth())
         XCTAssertGreaterThanOrEqual(
             english.recommendation,
             PageTableMetrics.headerFit("Recommendation", min: 0, ideal: 0).ideal,
@@ -175,7 +175,8 @@ final class PageTableMetricsTests: XCTestCase {
         let englishTotal = PageTableMetrics.columnsWidth([
             english.finding, english.severity, english.category, english.affected, 28,
             english.recommendation])
-        XCTAssertEqual(english.finding, AuditView.findingMinWidth)
+        XCTAssertEqual(english.finding, AuditView.findingMinWidth())
+        XCTAssertEqual(AuditView.findingMinWidth(), 94, "English keeps the 94 pt floor")
         XCTAssertLessThanOrEqual(englishTotal, PageTableMetrics.pageTableWidth)
         for language in Self.languages {
             let labels = keys.map { Self.translated($0, language) }
@@ -183,8 +184,9 @@ final class PageTableMetricsTests: XCTestCase {
             for differentiate in [false, true] {
                 let recommendationTitle = PageTableMetrics.headerFit(
                     Self.translated("Recommendation", language), min: 0, ideal: 0).ideal
+                let findingTitle = Self.translated("Finding", language)
                 let widths = AuditView.findingWidths(
-                    severities: labels, title: title,
+                    severities: labels, findingTitle: findingTitle, title: title,
                     categoryTitle: Self.translated("Category", language),
                     affectedTitle: Self.translated("Affected", language),
                     recommendationTitle: Self.translated("Recommendation", language),
@@ -209,7 +211,13 @@ final class PageTableMetricsTests: XCTestCase {
                     PageTableMetrics.headerFit(
                         Self.translated("Affected", language), min: 0, ideal: 0,
                         sortable: true).ideal, tag)
-                XCTAssertGreaterThanOrEqual(widths.finding, AuditView.findingMinWidth, tag)
+                // Finding's bold title and chevron fit even where 94 pt does not hold them.
+                XCTAssertGreaterThanOrEqual(
+                    widths.finding,
+                    PageTableMetrics.headerFit(
+                        findingTitle, min: 0, ideal: 0, sortable: true).ideal, tag)
+                XCTAssertGreaterThanOrEqual(
+                    widths.finding, AuditView.findingMinWidth(title: findingTitle), tag)
                 XCTAssertLessThanOrEqual(widths.finding, 130, tag)
                 // The ideals fill the page exactly, or are wider (and the table scrolls
                 // sideways) only when Finding is already at its minimum.
@@ -217,7 +225,7 @@ final class PageTableMetricsTests: XCTestCase {
                     widths.finding, widths.severity, widths.category, widths.affected, 28,
                     widths.recommendation])
                 XCTAssertGreaterThanOrEqual(total, PageTableMetrics.pageTableWidth, tag)
-                if widths.finding > AuditView.findingMinWidth {
+                if widths.finding > AuditView.findingMinWidth(title: findingTitle) {
                     XCTAssertEqual(total, PageTableMetrics.pageTableWidth, tag)
                 }
                 let type = AuditView.groupTypeWidth(

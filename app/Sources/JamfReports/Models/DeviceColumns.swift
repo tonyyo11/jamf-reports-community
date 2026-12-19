@@ -102,13 +102,14 @@ enum DeviceColumns {
     }
 
     /// The Risk column: the widest level pill in the current language, and never narrower than
-    /// its header title. English "Critical" needs about 72 pt; a longer translation of a level
-    /// (French "Aucun problème" was 113) widens Risk and takes that width from Name.
+    /// its header title and the sort chevron beside it. English "Critical" needs about 72 pt; a
+    /// longer translation of a level (French "Aucun problème" was 113) widens Risk and takes that
+    /// width from Name.
     static func riskWidth(
         levels: [String] = DeviceRisk.Level.allCases.map(\.displayLabel),
         title: String = L("Risk"), differentiate: Bool = false
     ) -> CGFloat {
-        PageTableMetrics.pillColumn(levels, title: title, glyph: differentiate)
+        PageTableMetrics.pillColumn(levels, title: title, glyph: differentiate, sortable: true)
     }
 
     /// The name cell's second line: the model, then Shared iPad, Supervised or, for a Mac, Mac.

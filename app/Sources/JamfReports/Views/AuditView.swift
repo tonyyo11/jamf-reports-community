@@ -128,16 +128,20 @@ struct AuditView: View {
     /// "AVERTISSEMENT", German "Schweregrad"); Category and Affected hold their titles; and
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
     /// "Recomman…"). Severity, Category and Affected also keep room for the sort chevron their
-    /// bold title draws once sorted. Finding gives up width first, down to 94 (English at the
-    /// narrowest window, where the five columns fill the page exactly; at 110 they were 16 pt over
-    /// it and a scroller showed in the 2026-12-19 render); Recommendation takes what is then left
+    /// bold title draws once sorted. Finding gives up width first, down to 94 or its own bold
+    /// title and chevron where that is wider (Italian "Rilevamento"; English at the narrowest
+    /// window, where the five columns fill the page exactly; at 110 they were 16 pt over it and
+    /// a scroller showed in the 2026-12-19 render); Recommendation takes what is then left
     /// of the page's table width, and where that is not enough the table scrolls sideways instead
     /// of cutting a header: the longest languages. The table's `.width(min:)` reads
     /// `findingMinWidth` too: a column's minimum above its ideal puts the table back over the page.
-    nonisolated static let findingMinWidth: CGFloat = 94
+    nonisolated static func findingMinWidth(title: String = L("Finding")) -> CGFloat {
+        PageTableMetrics.headerFit(title, min: 94, ideal: 94, sortable: true).min
+    }
 
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
+        findingTitle: String = L("Finding"),
         title: String = L("Severity"), categoryTitle: String = L("Category"),
         affectedTitle: String = L("Affected"), recommendationTitle: String = L("Recommendation"),
         differentiate: Bool
@@ -150,7 +154,8 @@ struct AuditView: View {
         let affected = PageTableMetrics.headerFit(
             affectedTitle, min: 64, ideal: 64, sortable: true).ideal
         let title = PageTableMetrics.headerFit(recommendationTitle, min: 0, ideal: 0).ideal
-        let finding = min(130, max(findingMinWidth, PageTableMetrics.pageTableWidth
+        let floor = findingMinWidth(title: findingTitle)
+        let finding = min(130, max(floor, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([0, severity, category, affected, 28, title])))
         let recommendation = max(title, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([finding, severity, category, affected, 28, 0]))
@@ -738,7 +743,7 @@ struct AuditView: View {
                         // are capped and the two text columns take what is left. Recommendation's
                         // ideal is what the others leave of the page's table width, so the ideals
                         // and their spacing (`columnsWidth`) fit the card.
-                        .width(min: Self.findingMinWidth, ideal: widths.finding, max: 220)
+                        .width(min: Self.findingMinWidth(), ideal: widths.finding, max: 220)
                         TableColumn("Severity", sortUsing: findingToken(.severity)) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: f.pillTone)
                         }
