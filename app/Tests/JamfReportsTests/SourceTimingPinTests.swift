@@ -125,7 +125,8 @@ final class SourceTimingPinTests: XCTestCase {
             },
             directory: dependencies.directory, scopeIDs: dependencies.scopeIDs,
             serverHosts: dependencies.serverHosts, basePaths: dependencies.basePaths,
-            localWorkspaces: dependencies.localWorkspaces)
+            localWorkspaces: dependencies.localWorkspaces,
+            loginAllowed: dependencies.loginAllowed)
         let plan = try assembled().plan
         let protectKind = try XCTUnwrap(plan.sources.first { $0.product == .protect }).kind
         let securityKind = ReportEngine.securityRiskKind

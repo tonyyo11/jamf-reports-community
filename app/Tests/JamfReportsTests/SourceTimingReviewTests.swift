@@ -43,6 +43,21 @@ final class SourceTimingReviewTests: XCTestCase {
         XCTAssertTrue(holds.isSet, "the save ran after the hold ended")
     }
 
+    /// A wait line that adds up past any run's length is not saved: the file would load as
+    /// unreadable and replace the last good result.
+    func testARunWhoseWaitsAddUpPastAnyRunKeepsTheLastResult() async throws {
+        _ = useTemporaryTickLock()
+        let capture = timingCapture(
+            timingCall("/api/v4/computers-inventory")
+                + ["--- waited 999999h for the gateway rate-limit window"])
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: ["computers"],
+            executor: StubTimingExecutor(captures: ["computers": capture]),
+            dependencies: timingDependencies(directory: try timingTempFolder()))
+        XCTAssertFalse(result.record.isWithinBounds, "the wait is the record's own number")
+        XCTAssertEqual(result.saved, .notKept)
+    }
+
     /// Collect asks the pin at each step; so does timing, before each add-on row.
     func testARowWhoseLoginTheShareChangedMidRunIsSkippedAndNeverTimed() async throws {
         _ = useTemporaryTickLock()

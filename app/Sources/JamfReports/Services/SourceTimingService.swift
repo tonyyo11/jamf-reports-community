@@ -56,7 +56,7 @@ enum SourceTimingService {
         /// again before each row, as collect asks at each step: a peer can edit the shared
         /// config.yaml while an earlier row runs.
         var loginAllowed: @Sendable (_ profile: String, _ product: CollectSourcesPlan.Product,
-                                     _ login: String) -> Bool = { _, _, _ in true }
+                                     _ login: String) -> Bool
 
         static let live = Dependencies(
             installedVersion: {
@@ -181,11 +181,13 @@ enum SourceTimingService {
         let record = SourceTiming(
             startedAt: now, jamfCLIVersion: version, commands: commands)
         // A command that read no call and was not stopped at its limit measured nothing, so it
-        // does not replace the last good result.
+        // does not replace the last good result. Nor does a record `load` would refuse: a
+        // hostile wait line can add up past any time a run could last.
         let measured = record.commands.contains {
             $0.callsSeen > 0 || $0.outcome == .stoppedAtLimit
         }
-        let saved = measured ? save(record, profile: profile, dependencies: dependencies) : .notKept
+        let saved = measured && record.isWithinBounds
+            ? save(record, profile: profile, dependencies: dependencies) : .notKept
         log(record, saved: saved)
         return Result(record: record, saved: saved, skipReasons: skipReasons)
     }
