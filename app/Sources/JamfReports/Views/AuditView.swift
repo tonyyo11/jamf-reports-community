@@ -128,10 +128,11 @@ struct AuditView: View {
     /// "AVERTISSEMENT", German "Schweregrad"); Category and Affected hold their titles; and
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
     /// "Recomman…"). Severity, Category and Affected also keep room for the sort chevron their
-    /// bold title draws once sorted. Finding gives up width first, down to 110; Recommendation
-    /// takes what is then left of the page's table width, and where that is not enough the table
-    /// scrolls sideways instead of cutting a header: the longest languages, and English at the
-    /// narrowest window (16 pt over the page, 2026-12-19), where Finding is already at 110.
+    /// bold title draws once sorted. Finding gives up width first, down to 94 (English at the
+    /// narrowest window, where the five columns fill the page exactly; at 110 they were 16 pt over
+    /// it and a scroller showed in the 2026-12-19 render); Recommendation takes what is then left
+    /// of the page's table width, and where that is not enough the table scrolls sideways instead
+    /// of cutting a header: the longest languages.
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
         title: String = L("Severity"), categoryTitle: String = L("Category"),
@@ -146,7 +147,7 @@ struct AuditView: View {
         let affected = PageTableMetrics.headerFit(
             affectedTitle, min: 64, ideal: 64, sortable: true).ideal
         let title = PageTableMetrics.headerFit(recommendationTitle, min: 0, ideal: 0).ideal
-        let finding = min(130, max(110, PageTableMetrics.pageTableWidth
+        let finding = min(130, max(94, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([0, severity, category, affected, 28, title])))
         let recommendation = max(title, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([finding, severity, category, affected, 28, 0]))
