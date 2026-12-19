@@ -192,6 +192,25 @@ struct ConfigSaveReport: Equatable, Sendable {
     var removedRetiredKeys: [String] = []
     /// The copy of the file as it was, made before a save that dropped any of it.
     var backupName: String?
+    /// Settings (`notify.url`, `output.timestamp_authority`) `scrubbedForBackup` left out of that
+    /// copy, since either address can carry a token.
+    var backupOmitted: [String] = []
+
+    /// One sentence on what restoring the copy at `backupName` would not bring back; nil when it
+    /// holds everything. A site that says a copy was kept appends it, so none calls the copy whole.
+    var backupOmissionNote: String? {
+        guard backupName != nil else { return nil }
+        switch (backupOmitted.contains("notify.url"),
+                backupOmitted.contains("output.timestamp_authority")) {
+        case (true, true):
+            return L("The copy leaves out the webhook URL and the timestamp authority address, so enter them again after a restore.")
+        case (true, false):
+            return L("The copy leaves out the webhook URL, so enter it again after a restore.")
+        case (false, true):
+            return L("The copy leaves out the timestamp authority address, so enter it again after a restore.")
+        case (false, false): return nil
+        }
+    }
 
     /// One sentence for each thing the save left as typed or did not keep.
     var notes: [String] {
@@ -220,6 +239,7 @@ struct ConfigSaveReport: Equatable, Sendable {
         for key in droppedEarlierCopyOf {
             lines.append(L("An earlier copy of \(key) in config.yaml was removed with the last one. A copy of the file as it was is at \(copy)."))
         }
+        if let omitted = backupOmissionNote { lines.append(omitted) }
         return lines
     }
 
@@ -509,7 +529,10 @@ enum ConfigService {
             .filter { YAMLCodec.topLevelBlockRanges(of: $0, in: lines).count > 1 }.sorted()
         if report.droppedComments || report.droppedUnreadLines
             || !report.droppedEarlierCopyOf.isEmpty || !report.removedRetiredKeys.isEmpty {
-            report.backupName = try backUp(url)?.lastPathComponent
+            if let backup = try backUp(url) {
+                report.backupName = backup.lastPathComponent
+                report.backupOmitted = omittedKeys(in: backup)
+            }
         }
     }
 
@@ -725,10 +748,16 @@ enum ConfigService {
     /// What `scrubbedForBackup` took out of the copy at `backup`, worded for a note: the webhook
     /// URL and the timestamp authority address. Empty when neither was there.
     static func backupOmissions(_ backup: URL) -> [String] {
+        omittedKeys(in: backup).map {
+            $0 == "notify.url" ? L("webhook URL") : L("timestamp authority address")
+        }
+    }
+
+    /// The `<section>.<key>` names `scrubbedForBackup` removed from the copy at `backup`.
+    static func omittedKeys(in backup: URL) -> [String] {
         let text = (try? ConfigLoader.readText(at: backup, followSymlinks: false)) ?? ""
-        return [("notify.url", L("webhook URL")), ("output.timestamp_authority",
-                                                L("timestamp authority address"))]
-            .filter { text.contains("# \($0.0) removed from this copy") }.map(\.1)
+        return ["notify.url", "output.timestamp_authority"]
+            .filter { text.contains("# \($0) removed from this copy") }
     }
 
     /// `<prefix><yyyyMMdd-HHmmss>` names in `directory`; nothing else that shares the prefix.

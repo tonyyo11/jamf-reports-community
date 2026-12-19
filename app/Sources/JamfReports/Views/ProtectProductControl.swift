@@ -102,8 +102,8 @@ struct ProtectProductControl: View {
             let report = try ProtectConnection.disconnect(workspace: workspace)
             errorText = nil
             let disconnected = ProtectConnection.disconnectedNote(profile: profile, profileMissing: missing)
-            note = report.backupName.map { L("\(disconnected) A copy of config.yaml is in \($0).") }
-                ?? disconnected
+            note = [report.backupName.map { L("\(disconnected) A copy of config.yaml is in \($0).") }
+                    ?? disconnected, report.backupOmissionNote].compactMap { $0 }.joined(separator: " ")
             onDisconnected()
         } catch {
             errorText = L("Couldn't disconnect Jamf Protect: \(error.localizedDescription)")
