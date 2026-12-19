@@ -155131,88 +155131,128 @@
         }
       }
     },
-    "The Security Score is measured differently from %@: \"Checked in\" now leaves out Macs with no usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so the step there is the change, not the fleet." : {
+    "The Security Score is measured differently from %@: \"Checked in\" now counts Macs with no usable date, a date in the future or no Jamf binary as checked in, as an earlier version of the app did. The change can account for the step there." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Sicherheitswert wird seit %@ anders gemessen: „Eingecheckt“ lässt jetzt Macs ohne verwendbares Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary aus. Vorher zählten sie als eingecheckt; der Sprung dort kommt daher von dieser Änderung, nicht von der Flotte."
+            "value" : "Der Sicherheitswert wird seit %@ anders gemessen: „Eingecheckt“ zählt jetzt Macs ohne verwendbares Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary wieder als eingecheckt, wie es eine frühere Version der App tat. Diese Änderung kann den Sprung dort erklären."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La puntuación de seguridad se mide de otra forma desde el %@: «Registró actividad» ahora deja fuera los Mac sin fecha utilizable, con una fecha futura o sin binario de Jamf. Antes contaban como registrados, así que el salto ahí se debe al cambio, no a la flota."
+            "value" : "La puntuación de seguridad se mide de otra forma desde el %@: «Registró actividad» ahora cuenta como registrados los Mac sin fecha utilizable, con una fecha futura o sin binario de Jamf, como hacía una versión anterior de la app. El cambio puede explicar el salto ahí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le score de sécurité est mesuré autrement depuis le %@ : « Signalé » exclut désormais les Mac sans date exploitable, avec une date dans le futur ou sans binaire Jamf. Avant, ils comptaient comme signalés ; le saut à cet endroit vient donc de ce changement, pas du parc."
+            "value" : "Le score de sécurité est mesuré autrement depuis le %@ : « Signalé » compte désormais comme signalés les Mac sans date exploitable, avec une date dans le futur ou sans binaire Jamf, comme le faisait une version antérieure de l’app. Ce changement peut expliquer le saut à cet endroit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il punteggio di sicurezza è misurato diversamente dal %@: «Check-in» ora esclude i Mac senza data utilizzabile, con una data nel futuro o senza binario Jamf. Prima contavano come check-in eseguito, quindi il salto lì è dovuto al cambiamento, non al parco dispositivi."
+            "value" : "Il punteggio di sicurezza è misurato diversamente dal %@: «Check-in» ora conta come check-in eseguito i Mac senza data utilizzabile, con una data nel futuro o senza binario Jamf, come faceva una versione precedente dell’app. Il cambiamento può spiegare il salto lì."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ からセキュリティスコアの測定方法が変わりました。「チェックイン」は、利用できる日付がない、日付が未来、または Jamf バイナリがない Mac を除外するようになりました。以前はこれらもチェックイン済みとして数えていたため、その段差は変更によるもので、フリートの変化ではありません。"
+            "value" : "%@ からセキュリティスコアの測定方法が変わりました。「チェックイン」は、利用できる日付がない、日付が未来、または Jamf バイナリがない Mac を、以前のバージョンのアプリと同様にチェックイン済みとして数えるようになりました。その段差はこの変更で説明できる可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A pontuação de segurança é medida de outra forma desde %@: “Check-in” agora deixa de fora os Macs sem data utilizável, com data no futuro ou sem binário do Jamf. Antes, eles contavam como check-in feito, então o salto ali é a mudança, não a frota."
+            "value" : "A pontuação de segurança é medida de outra forma desde %@: “Check-in” agora conta como check-in feito os Macs sem data utilizável, com data no futuro ou sem binário do Jamf, como fazia uma versão anterior do app. A mudança pode explicar o salto ali."
           }
         }
       }
     },
-    "The Security Score is measured differently from %@: it now weighs %@. Before, it weighed %@. Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet." : {
+    "The Security Score is measured differently from %@: \"Checked in\" now leaves out Macs with no usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so the change can account for the step there." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Sicherheitswert wird seit %1$@ anders gemessen: Er gewichtet jetzt %2$@. Vorher gewichtete er %3$@. Seine Faktoren oder deren Gewichte wurden unter Konfiguration › Bewertung geändert; der Sprung dort kommt von dieser Änderung, nicht von der Flotte."
+            "value" : "Der Sicherheitswert wird seit %@ anders gemessen: „Eingecheckt“ lässt jetzt Macs ohne verwendbares Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary aus. Vorher zählten sie als eingecheckt; diese Änderung kann den Sprung dort erklären."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La puntuación de seguridad se mide de otra forma desde el %@: «Registró actividad» ahora deja fuera los Mac sin fecha utilizable, con una fecha futura o sin binario de Jamf. Antes contaban como registrados, así que el cambio puede explicar el salto ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le score de sécurité est mesuré autrement depuis le %@ : « Signalé » exclut désormais les Mac sans date exploitable, avec une date dans le futur ou sans binaire Jamf. Avant, ils comptaient comme signalés ; ce changement peut donc expliquer le saut à cet endroit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il punteggio di sicurezza è misurato diversamente dal %@: «Check-in» ora esclude i Mac senza data utilizzabile, con una data nel futuro o senza binario Jamf. Prima contavano come check-in eseguito, quindi il cambiamento può spiegare il salto lì."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ からセキュリティスコアの測定方法が変わりました。「チェックイン」は、利用できる日付がない、日付が未来、または Jamf バイナリがない Mac を除外するようになりました。以前はこれらもチェックイン済みとして数えていたため、その段差はこの変更で説明できる可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pontuação de segurança é medida de outra forma desde %@: “Check-in” agora deixa de fora os Macs sem data utilizável, com data no futuro ou sem binário do Jamf. Antes, eles contavam como check-in feito, então a mudança pode explicar o salto ali."
+          }
+        }
+      }
+    },
+    "The Security Score is measured differently from %@: it now weighs %@. Before, it weighed %@. Its factors or their weights changed in Config › Scoring, so the change can account for the step there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Sicherheitswert wird seit %1$@ anders gemessen: Er gewichtet jetzt %2$@. Vorher gewichtete er %3$@. Seine Faktoren oder deren Gewichte wurden unter Konfiguration › Bewertung geändert; diese Änderung kann den Sprung dort erklären."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The Security Score is measured differently from %1$@: it now weighs %2$@. Before, it weighed %3$@. Its factors or their weights changed in Config › Scoring, so the step there is the change, not the fleet."
+            "value" : "The Security Score is measured differently from %1$@: it now weighs %2$@. Before, it weighed %3$@. Its factors or their weights changed in Config › Scoring, so the change can account for the step there."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La puntuación de seguridad se mide de otra forma desde el %1$@: ahora pondera %2$@. Antes ponderaba %3$@. Sus factores o sus pesos cambiaron en Configuración › Puntuación, así que el salto ahí se debe al cambio, no a la flota."
+            "value" : "La puntuación de seguridad se mide de otra forma desde el %1$@: ahora pondera %2$@. Antes ponderaba %3$@. Sus factores o sus pesos cambiaron en Configuración › Puntuación, así que el cambio puede explicar el salto ahí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le score de sécurité est mesuré autrement depuis le %1$@ : il pondère désormais %2$@. Avant, il pondérait %3$@. Ses facteurs ou leurs poids ont changé dans Config › Scoring ; le saut à cet endroit vient de ce changement, pas du parc."
+            "value" : "Le score de sécurité est mesuré autrement depuis le %1$@ : il pondère désormais %2$@. Avant, il pondérait %3$@. Ses facteurs ou leurs poids ont changé dans Config › Scoring ; ce changement peut expliquer le saut à cet endroit."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il punteggio di sicurezza è misurato diversamente dal %1$@: ora pondera %2$@. Prima ponderava %3$@. I suoi fattori o i loro pesi sono cambiati in Config › Punteggio, quindi il salto lì è dovuto al cambiamento, non al parco dispositivi."
+            "value" : "Il punteggio di sicurezza è misurato diversamente dal %1$@: ora pondera %2$@. Prima ponderava %3$@. I suoi fattori o i loro pesi sono cambiati in Config › Punteggio, quindi il cambiamento può spiegare il salto lì."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ からセキュリティスコアの測定方法が変わりました。現在は %2$@ を重み付けしています。以前は %3$@ でした。構成 › スコアリングで要素または重みが変更されたため、その段差は変更によるもので、フリートの変化ではありません。"
+            "value" : "%1$@ からセキュリティスコアの測定方法が変わりました。現在は %2$@ を重み付けしています。以前は %3$@ でした。構成 › スコアリングで要素または重みが変更されたため、その段差はこの変更で説明できる可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A pontuação de segurança é medida de outra forma desde %1$@: agora pondera %2$@. Antes, ponderava %3$@. Seus fatores ou pesos mudaram em Config › Pontuação, então o salto ali é a mudança, não a frota."
+            "value" : "A pontuação de segurança é medida de outra forma desde %1$@: agora pondera %2$@. Antes, ponderava %3$@. Seus fatores ou pesos mudaram em Config › Pontuação, então a mudança pode explicar o salto ali."
           }
         }
       }
@@ -157287,48 +157327,48 @@
         }
       }
     },
-    "The levels changed on %@: rows are now at warning from %lld%% failed and at critical from %lld%%, with at least %lld Macs in scope. Earlier days keep the count they were judged with, so the step there is the rule, not the fleet." : {
+    "The levels changed on %@: rows are now at warning from %lld%% failed and at critical from %lld%%, with at least %lld Macs in scope. Earlier days keep the count they were judged with, so the rule can account for the step there." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Stufen haben sich am %@ geändert: Zeilen erreichen jetzt die Warnstufe ab %lld%% fehlgeschlagen und die kritische Stufe ab %lld%%, bei mindestens %lld Macs im Bereich. Frühere Tage behalten die Anzahl, mit der sie bewertet wurden; der Sprung dort ist die Regel, nicht die Flotte."
+            "value" : "Die Stufen haben sich am %@ geändert: Zeilen erreichen jetzt die Warnstufe ab %lld%% fehlgeschlagen und die kritische Stufe ab %lld%%, bei mindestens %lld Macs im Bereich. Frühere Tage behalten die Anzahl, mit der sie bewertet wurden; die Regel kann den Sprung dort erklären."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The levels changed on %1$@: rows are now at warning from %2$lld%% failed and at critical from %3$lld%%, with at least %4$lld Macs in scope. Earlier days keep the count they were judged with, so the step there is the rule, not the fleet."
+            "value" : "The levels changed on %1$@: rows are now at warning from %2$lld%% failed and at critical from %3$lld%%, with at least %4$lld Macs in scope. Earlier days keep the count they were judged with, so the rule can account for the step there."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los niveles cambiaron el %@: ahora una fila está en advertencia desde un %lld%% de fallos y en crítico desde un %lld%%, con al menos %lld Mac en el ámbito. Los días anteriores conservan el recuento con el que se evaluaron, así que el salto se debe a la regla, no a la flota."
+            "value" : "Los niveles cambiaron el %@: ahora una fila está en advertencia desde un %lld%% de fallos y en crítico desde un %lld%%, con al menos %lld Mac en el ámbito. Los días anteriores conservan el recuento con el que se evaluaron, así que la regla puede explicar el salto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les niveaux ont changé le %@ : une ligne est désormais en avertissement à partir de %lld %% d’échecs et en critique à partir de %lld %%, avec au moins %lld Mac dans la portée. Les jours précédents gardent le nombre avec lequel ils ont été évalués : le saut vient de la règle, pas du parc."
+            "value" : "Les niveaux ont changé le %@ : une ligne est désormais en avertissement à partir de %lld %% d’échecs et en critique à partir de %lld %%, avec au moins %lld Mac dans la portée. Les jours précédents gardent le nombre avec lequel ils ont été évalués : la règle peut expliquer le saut."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I livelli sono cambiati il %@: ora una riga è in avviso da %lld%% di errori e critica da %lld%%, con almeno %lld Mac nell'ambito. I giorni precedenti mantengono il conteggio con cui sono stati valutati, quindi il salto è dovuto alla regola, non al parco dispositivi."
+            "value" : "I livelli sono cambiati il %@: ora una riga è in avviso da %lld%% di errori e critica da %lld%%, con almeno %lld Mac nell'ambito. I giorni precedenti mantengono il conteggio con cui sono stati valutati, quindi la regola può spiegare il salto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ にレベルが変更されました。対象範囲に %4$lld 台以上の Mac がある行は、失敗が %2$lld%% 以上で警告、%3$lld%% 以上で重大になります。それより前の日は判定時の件数のままなので、そこでの変化はルールによるもので、フリートの変化ではありません。"
+            "value" : "%1$@ にレベルが変更されました。対象範囲に %4$lld 台以上の Mac がある行は、失敗が %2$lld%% 以上で警告、%3$lld%% 以上で重大になります。それより前の日は判定時の件数のままなので、そこでの変化はルールで説明できる可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os níveis mudaram em %@: agora uma linha fica em alerta a partir de %lld%% de falhas e em crítico a partir de %lld%%, com pelo menos %lld Macs no escopo. Os dias anteriores mantêm a contagem com que foram avaliados, então a mudança ali é da regra, não da frota."
+            "value" : "Os níveis mudaram em %@: agora uma linha fica em alerta a partir de %lld%% de falhas e em crítico a partir de %lld%%, com pelo menos %lld Macs no escopo. Os dias anteriores mantêm a contagem com que foram avaliados, então a regra pode explicar a mudança ali."
           }
         }
       }

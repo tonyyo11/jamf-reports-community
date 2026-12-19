@@ -80,6 +80,7 @@ final class TrendStoreDeploymentMetricsTests: XCTestCase {
         let note = try XCTUnwrap(
             TrendStore.deploymentLevelsNote(of: .patchPoliciesAtLevel, in: level))
         XCTAssertTrue(note.contains("2026-11-21") && note.contains("5%") && note.contains("30%"))
+        XCTAssertTrue(note.contains("the rule can account for the step there"), note)
         // A flip back to the first levels is itself the newest change.
         let back = level + [day("2026-11-22", patch: group(1, 0))]
         let backNote = try XCTUnwrap(
