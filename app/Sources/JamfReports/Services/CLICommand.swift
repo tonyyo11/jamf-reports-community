@@ -205,15 +205,19 @@ struct DefaultCLIExecutor: CLIExecutor {
     let timeout: TimeInterval
     /// Test seam: runs this binary instead of the located jamf-cli.
     private let executableOverride: URL?
+    /// Test seam: the stderr limits, small enough to reach with a few lines.
+    private let stderrLimits: (lines: Int, bytes: Int)
 
     init(
         bridge: CLIBridge,
         timeout: TimeInterval = DefaultCLIExecutor.defaultTimeout,
-        _testExecutable: URL? = nil
+        _testExecutable: URL? = nil,
+        _testStderrLimits: (lines: Int, bytes: Int)? = nil
     ) {
         self.bridge = bridge
         self.timeout = timeout
         self.executableOverride = _testExecutable
+        self.stderrLimits = _testStderrLimits ?? (Self.stderrLineCap, Self.stderrByteCap)
     }
 
     func execute(_ command: CLICommand) async throws -> Data {
@@ -246,22 +250,27 @@ struct DefaultCLIExecutor: CLIExecutor {
     /// stderr lines `executeCapturingStderr` keeps. A call prints two to four lines, so this
     /// is far more than the 1,000 calls the timing keeps; the rest are counted.
     static let stderrLineCap = 200_000
+    /// The same limit in bytes: a line may be a megabyte, so the line count alone bounds nothing.
+    /// The lines past either limit are counted, not kept.
+    static let stderrByteCap = 32 * 1024 * 1024
 
     func executeCapturingStderr(_ command: CLICommand, timeout: TimeInterval) async throws
         -> CLICapture {
         let (bin, argv) = try launch(for: command)
-        let buffer = StderrAccumulator(cap: Self.stderrLineCap)
+        let buffer = StderrAccumulator(cap: stderrLimits.lines, byteCap: stderrLimits.bytes)
         do {
+            // Only stderr is read, so stdout is not buffered at all.
             let (exitCode, _) = try await bridge.runAndCapture(
-                executable: bin, arguments: argv, timeout: timeout,
+                executable: bin, arguments: argv, timeout: timeout, keepStdout: false,
                 onLine: { line in buffer.append(line.text) }
             )
             let kept = buffer.capture()
             return CLICapture(exitCode: exitCode, stderr: kept.lines, droppedLines: kept.dropped)
         } catch let bridgeError as CLIBridgeError {
-            throw CLIExecutorError.nonZeroExit(code: -1, stderr: bridgeError.localizedDescription)
+            // The cause is logged by the caller, and a log line stays English.
+            throw CLIExecutorError.nonZeroExit(code: -1, stderr: bridgeError.englishDescription)
         } catch {
-            throw CLIExecutorError.nonZeroExit(code: -1, stderr: error.localizedDescription)
+            throw CLIExecutorError.nonZeroExit(code: -1, stderr: error.englishDescription)
         }
     }
 
@@ -272,7 +281,7 @@ struct DefaultCLIExecutor: CLIExecutor {
         // `runAndCapture` captures stdout into `data` and streams stderr via `onLine`.
         // We need stderr to classify auth/HTTP/network errors thrown by jamf-cli,
         // so accumulate it here rather than discarding it.
-        let stderrBuffer = StderrAccumulator()
+        let stderrBuffer = StderrAccumulator(byteCap: Self.stderrByteCap)
         let exitCode: Int32
         let data: Data
         do {
@@ -310,21 +319,33 @@ struct DefaultCLIExecutor: CLIExecutor {
 /// Thread-safe stderr line collector used by `DefaultCLIExecutor`. `runAndCapture`
 /// invokes `onLine` from a background `readabilityHandler` queue, so the buffer
 /// is locked on append. `snapshot()` joins lines back with newlines for pattern
-/// matching by the typed-error classifiers. A line past `cap` is counted, not kept.
-private final class StderrAccumulator: Sendable {
+/// matching by the typed-error classifiers. A line past `cap` lines, or past `byteCap` bytes in
+/// all, is counted, not kept.
+final class StderrAccumulator: Sendable {
     private struct State {
         var lines: [String] = []
+        var bytes = 0
         var dropped = 0
     }
 
     private let state = Mutex(State())
     private let cap: Int
+    private let byteCap: Int
 
-    init(cap: Int = .max) { self.cap = cap }
+    init(cap: Int = .max, byteCap: Int = .max) {
+        self.cap = cap
+        self.byteCap = byteCap
+    }
 
     func append(_ line: String) {
+        let size = line.utf8.count
         state.withLock {
-            if $0.lines.count < cap { $0.lines.append(line) } else { $0.dropped += 1 }
+            if $0.lines.count < cap, size <= byteCap - $0.bytes {
+                $0.lines.append(line)
+                $0.bytes += size
+            } else {
+                $0.dropped += 1
+            }
         }
     }
 

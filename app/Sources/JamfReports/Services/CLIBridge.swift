@@ -309,6 +309,8 @@ final class CLIBridge {
     /// the collected stdout + the process exit code.
     ///
     /// - Parameter environment: see ``run(executable:arguments:cwd:environment:onLine:)``.
+    /// - Parameter keepStdout: false drops stdout as it arrives, for a caller that reads only
+    ///   stderr; the returned data is then empty.
     /// - Parameter timeout: seconds before the child is terminated (SIGTERM, then SIGKILL after
     ///   ``timeoutKillGrace``) and the call returns ``exitCodeTimedOut`` with the stdout read
     ///   so far, without waiting for pipe EOF. `nil` waits as long as the child runs.
@@ -318,6 +320,7 @@ final class CLIBridge {
         cwd: URL? = nil,
         environment: [String: String] = CLIBridge.environmentForJamfCLI(),
         timeout: TimeInterval? = nil,
+        keepStdout: Bool = true,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> (Int32, Data) {
         let box = DataBox()
@@ -372,7 +375,7 @@ final class CLIBridge {
                     // stdout is the structured payload (typically JSON) consumed by the
                     // report engine — do NOT stream it to onLine, only capture it. Progress
                     // messages from jamf-cli arrive on stderr and are streamed below.
-                    box.append(data)
+                    if keepStdout { box.append(data) }
                 }
                 // A marker `StderrSignalWatcher` reads can straddle two reads, so lines are
                 // rebuilt from bytes; the handler is never called concurrently with itself.
