@@ -91,6 +91,9 @@ extension HtmlReport {
         var wholeFleetDevices: Int?
         /// `totalDevices` is the overview's server-wide count: no `security` summary to scope it.
         var totalIsWholeFleet = false
+        /// Whether the `security` rows recounted the shares over the kept Macs; nil with the
+        /// switch off or no `security` summary. False makes the note name Security Posture.
+        var securityRecounted: Bool?
         /// Mobile devices left out of the mobile section; nil with the switch off or when the
         /// rows cannot say.
         var mobileLeftOut: Int?
@@ -109,8 +112,13 @@ extension HtmlReport {
             return [macRows.count, totalDevices, summaries.last?.totalDevices ?? 0]
                 .first { $0 > 0 }
         }
-        /// The binary-missing Macs the stale figure includes.
-        var staleIncludedBinaryMissing: Int { keptBinaryMissingCount ?? binaryMissingCount }
+        /// The binary-missing Macs the stale figure includes. The figure is the newest summary's,
+        /// so its scope decides: a whole-fleet day holds every one, a scoped day only the kept
+        /// Macs', which this run can name only when it is scoped too (else none is claimed).
+        var staleIncludedBinaryMissing: Int {
+            guard summaries.last?.fleetScope?.macsKey != nil else { return binaryMissingCount }
+            return scopeRun?.macsScoped == true ? keptBinaryMissingCount ?? 0 : 0
+        }
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.
         var management: ManagementHealth?
         /// The enrollment safety net; read only for the Needs attention sentence.
@@ -226,6 +234,7 @@ extension HtmlReport {
         (inputs.fleet, inputs.wholeFleet, inputs.p0Gaps) = (
             security.fleet, security.whole, security.p0Gaps)
         if let run {
+            inputs.securityRecounted = security.recounted
             applyScope(run, security: security, to: &inputs)
         }
         inputs.staleMacCount = staleComputers(inputs.macRows, now: now).count

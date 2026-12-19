@@ -804,3 +804,20 @@ struct ScoreBreakdownList: View {
 
     static func points(_ value: Double) -> String { String(format: "%.1f pts", value) }
 }
+
+#if DEBUG
+/// The scope note under the header with every whole-fleet figure the page shows, at the
+/// minimum page width.
+#Preview("Scope note, whole-fleet figures") {
+    ScopeFootnote(note: FleetScopeNote(
+        macsLeftOut: 4, macsUnknown: 2,
+        wholeFleetFigures: [
+            L("Action Items"), L("Agent coverage"), L("macOS version distribution"),
+            L("Patch compliance"), L("Compliance benchmark"),
+        ]))
+        .padding()
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif

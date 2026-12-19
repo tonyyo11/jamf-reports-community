@@ -119,6 +119,12 @@ struct SecurityPostureService: Sendable {
             let factors = config?.resolvedScoreFactors
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
             snapshot.scoreFactors = factors
+            if var note = snapshot.scopeNote {
+                note.wholeFleetFigures = wholeFleetFigures(
+                    note.wholeFleetFigures, factors: factors,
+                    hasVersions: !snapshot.osVersions.isEmpty)
+                snapshot.scopeNote = note
+            }
             snapshot.scoreMeasures = measures(
                 for: factors, snapshot: snapshot, scope: scope, dataDir: dir, config: config)
             snapshot.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
@@ -133,6 +139,19 @@ struct SecurityPostureService: Sendable {
         } catch {
             return .failed(L("Couldn't read the latest security snapshot."))
         }
+    }
+
+    /// The figures the screen shows that count every Mac whatever the switch says: the note's own
+    /// (Action Items, Agent coverage), the version distribution (its `os_version` rows are an
+    /// aggregate) and the score's patch and benchmark factors. Each once, in that order.
+    private static func wholeFleetFigures(
+        _ named: [String], factors: [SecurityScoreFactor], hasVersions: Bool
+    ) -> [String] {
+        let kinds = Set(factors.map(\.kind))
+        let more = (hasVersions ? [L("macOS version distribution")] : [])
+            + (kinds.contains(.patchCompliance) ? [L("Patch compliance")] : [])
+            + (kinds.contains(.mscp) ? [L("Compliance benchmark")] : [])
+        return named + more.filter { !named.contains($0) }
     }
 
     /// What `factors` measured, the one read behind the Security Posture score and the Scoring
