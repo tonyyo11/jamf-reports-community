@@ -738,7 +738,7 @@ try await ReportEngine.schoolGenerateReport(
     ) async throws -> Int32 {
         // A config.yaml that does not load is the first thing said: it is local and cheap, and
         // no login answer changes it.
-        _ = try Self.routingConfigOrThrow(profile: profile, onLine: onLine)
+        _ = try await Self.routingConfigOffMain(profile: profile, onLine: onLine)
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
         }
@@ -749,7 +749,7 @@ try await ReportEngine.schoolGenerateReport(
         // unconditionally — the toggle only affects manual GUI refreshes.
         let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
         // Read again: a first collect had no config.yaml before `ensureWorkspace` wrote one.
-        let config = try Self.routingConfigOrThrow(profile: profile, onLine: onLine)
+        let config = try await Self.routingConfigOffMain(profile: profile, onLine: onLine)
         do {
             try await CollectRouter.run(
                 workspace: try WorkspaceID(validating: profile),
@@ -1028,6 +1028,14 @@ try await ReportEngine.schoolGenerateReport(
             ))
         }
         return false
+    }
+
+    /// `routingConfigOrThrow` run detached: a collect starts on the main actor, and the read of a
+    /// config.yaml on synced storage can take longer than a frame. Both reads of a collect use it.
+    private static func routingConfigOffMain(
+        profile: String, onLine: @Sendable @escaping (LogLine) -> Void
+    ) async throws -> ReportConfig? {
+        try await Task.detached { try routingConfigOrThrow(profile: profile, onLine: onLine) }.value
     }
 
     /// `routingConfig`, product-type routing's read of config.yaml. One that exists and does not
