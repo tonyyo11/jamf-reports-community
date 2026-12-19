@@ -169,11 +169,17 @@ final class PageTableMetricsTests: XCTestCase {
             english.recommendation,
             PageTableMetrics.headerFit("Recommendation", min: 0, ideal: 0).ideal,
             "English holds its header whole")
-        XCTAssertEqual(
-            PageTableMetrics.columnsWidth([
-                english.finding, english.severity, english.category, english.affected, 28,
-                english.recommendation]),
-            PageTableMetrics.pageTableWidth)
+        // Severity, Category and Affected each keep their bold title and its sort chevron, so
+        // at the narrowest window the table asks for more than the page and scrolls sideways;
+        // the Finding column is already at its 110 pt minimum.
+        let englishTotal = PageTableMetrics.columnsWidth([
+            english.finding, english.severity, english.category, english.affected, 28,
+            english.recommendation])
+        XCTAssertEqual(english.finding, 110)
+        XCTAssertGreaterThan(englishTotal, PageTableMetrics.pageTableWidth)
+        XCTAssertLessThanOrEqual(
+            englishTotal - PageTableMetrics.pageTableWidth, 3 * PageTableMetrics.sortIndicatorWidth,
+            "no more than the three chevrons' room")
         for language in Self.languages {
             let labels = keys.map { Self.translated($0, language) }
             let title = Self.translated("Severity", language)
@@ -192,18 +198,20 @@ final class PageTableMetricsTests: XCTestCase {
                     PageTableMetrics.pillWidth(labels, glyph: differentiate), tag)
                 XCTAssertGreaterThanOrEqual(
                     widths.severity,
-                    PageTableMetrics.headerFit(title, min: 0, ideal: 0).ideal, tag)
+                    PageTableMetrics.headerFit(title, min: 0, ideal: 0, sortable: true).ideal, tag)
                 // No header is cut: each column holds its title, and Finding gives up width
                 // only down to its 110 pt minimum.
                 XCTAssertGreaterThanOrEqual(widths.recommendation, recommendationTitle, tag)
                 XCTAssertGreaterThanOrEqual(
                     widths.category,
                     PageTableMetrics.headerFit(
-                        Self.translated("Category", language), min: 0, ideal: 0).ideal, tag)
+                        Self.translated("Category", language), min: 0, ideal: 0,
+                        sortable: true).ideal, tag)
                 XCTAssertGreaterThanOrEqual(
                     widths.affected,
                     PageTableMetrics.headerFit(
-                        Self.translated("Affected", language), min: 0, ideal: 0).ideal, tag)
+                        Self.translated("Affected", language), min: 0, ideal: 0,
+                        sortable: true).ideal, tag)
                 XCTAssertGreaterThanOrEqual(widths.finding, 110, tag)
                 XCTAssertLessThanOrEqual(widths.finding, 130, tag)
                 // The ideals fill the page exactly, or are wider (and the table scrolls

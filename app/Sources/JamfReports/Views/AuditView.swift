@@ -127,11 +127,11 @@ struct AuditView: View {
     /// The findings table's column ideals. Severity holds its widest pill and its title (French
     /// "AVERTISSEMENT", German "Schweregrad"); Category and Affected hold their titles; and
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
-    /// "Recomman…"). Finding gives up width first, down to 110; Recommendation takes what is
-    /// then left of the page's table width, and in the longest languages the table scrolls
-    /// sideways instead of cutting a header. No column keeps room for a sort chevron: in English
-    /// that is 26 pt more than the page has (Finding already at 110, Recommendation at its
-    /// title), so a sorted Category or Affected title can clip until the layout is chosen.
+    /// "Recomman…"). Severity, Category and Affected also keep room for the sort chevron their
+    /// bold title draws once sorted. Finding gives up width first, down to 110; Recommendation
+    /// takes what is then left of the page's table width, and where that is not enough the table
+    /// scrolls sideways instead of cutting a header: the longest languages, and English at the
+    /// narrowest window (16 pt over the page, 2026-12-19), where Finding is already at 110.
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
         title: String = L("Severity"), categoryTitle: String = L("Category"),
@@ -140,9 +140,11 @@ struct AuditView: View {
     ) -> (finding: CGFloat, severity: CGFloat, category: CGFloat, affected: CGFloat,
           recommendation: CGFloat) {
         let severity = PageTableMetrics.pillColumn(
-            severities, floor: 72, title: title, glyph: differentiate)
-        let category = PageTableMetrics.headerFit(categoryTitle, min: 56, ideal: 56).ideal
-        let affected = PageTableMetrics.headerFit(affectedTitle, min: 64, ideal: 64).ideal
+            severities, floor: 72, title: title, glyph: differentiate, sortable: true)
+        let category = PageTableMetrics.headerFit(
+            categoryTitle, min: 56, ideal: 56, sortable: true).ideal
+        let affected = PageTableMetrics.headerFit(
+            affectedTitle, min: 64, ideal: 64, sortable: true).ideal
         let title = PageTableMetrics.headerFit(recommendationTitle, min: 0, ideal: 0).ideal
         let finding = min(130, max(110, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([0, severity, category, affected, 28, title])))
