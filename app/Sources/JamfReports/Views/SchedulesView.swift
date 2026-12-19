@@ -58,11 +58,9 @@ struct SchedulesView: View {
     /// The table reads this copy. `filteredSchedules` keeps the stored order, which
     /// `nextUpSchedule` and the header counts read.
     private var sortedSchedules: [Schedule] {
-        let reference = clockNow
-        return AppLogger.signpost("table-sort") {
-            TableSort.sorted(filteredSchedules, by: sort.wrappedValue.first) {
-                Self.sortValue($0, $1, reference: reference)
-            }
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                filteredSchedules, by: sort.wrappedValue.first, value: Self.sortValue)
         }
     }
 
@@ -471,6 +469,9 @@ struct SchedulesView: View {
 
     private var schedulesTable: some View {
         let lastRun = Self.lastRunWidth()
+        // Headers keep room for the sort chevron beside their title.
+        let nextRun = PageTableMetrics.headerFit(L("Next Run"), min: 96, ideal: 96, sortable: true)
+        let outputs = PageTableMetrics.headerFit(L("Outputs"), min: 74, ideal: 74, sortable: true)
         return Card(padding: 0) {
             Table(sortedSchedules, sortOrder: sort) {
                 TableColumn("") { s in
@@ -519,7 +520,7 @@ struct SchedulesView: View {
                 TableColumn("Next Run", sortUsing: token(.nextRun)) { s in
                     Mono(text: s.next, color: s.enabled ? Theme.Colors.goldBright : Theme.Text.tertiary(contrast))
                 }
-                .width(min: 96, ideal: 96)
+                .width(min: nextRun.min, ideal: nextRun.ideal)
                 TableColumn("Last Run", sortUsing: token(.lastRun, order: .reverse)) { s in
                     VStack(alignment: .leading, spacing: 4) {
                         Mono(text: s.last)
@@ -537,7 +538,7 @@ struct SchedulesView: View {
                         }
                     }
                 }
-                .width(min: 74, ideal: 74)
+                .width(min: outputs.min, ideal: outputs.ideal)
                 TableColumn("") { s in
                     Menu {
                         Button {
@@ -571,7 +572,7 @@ struct SchedulesView: View {
             }
             .pageTableHeight(
                 rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
-                columns: [44, 180, 124, 96, lastRun, 74, 28])
+                columns: [44, 180, 124, nextRun.ideal, lastRun, outputs.ideal, 28])
             .scrollContentBackground(.hidden)
         }
     }
@@ -729,7 +730,7 @@ struct SchedulesView: View {
         let pills = [Schedule.LastStatus.ok, .warn, .fail, .partial, .inProgress].map(statusPill)
         return PageTableMetrics.pillColumn(
             pills.map(\.text), floor: 104, title: title, glyph: true,
-            icons: pills.compactMap(\.icon))
+            icons: pills.compactMap(\.icon), sortable: true)
     }
 
     private func labelText(for schedule: Schedule) -> String {
@@ -1162,20 +1163,13 @@ extension SchedulesView {
     static let sortColumns = Column.allCases.map(\.rawValue)
 
     /// Next Run and Last Run sort by their time, never their text. A schedule that is not
-    /// enabled or has never run has none (a dash in the cell), so it goes last; the demo's
-    /// schedules carry fixed text only, read against `reference` as the Next Up card reads it.
-    nonisolated static func sortValue(
-        _ schedule: Schedule, _ column: String, reference: Date
-    ) -> SortValue? {
+    /// enabled or has never run has none (a dash in the cell), so it goes last.
+    nonisolated static func sortValue(_ schedule: Schedule, _ column: String) -> SortValue? {
         switch Column(rawValue: column) {
         case .schedule: SortValue.nonEmpty(schedule.name)
         case .profile: SortValue.nonEmpty(schedule.profileDisplayLabel)
-        case .nextRun:
-            (schedule.nextDate ?? parseScheduleDate(schedule.next, reference: reference))
-                .map { .date($0) }
-        case .lastRun:
-            (schedule.lastDate ?? parseScheduleDate(schedule.last, reference: reference))
-                .map { .date($0) }
+        case .nextRun: schedule.nextDate.map { .date($0) }
+        case .lastRun: schedule.lastDate.map { .date($0) }
         case .outputs: schedule.artifacts.isEmpty ? nil : .number(Double(schedule.artifacts.count))
         case nil: nil
         }

@@ -223,25 +223,39 @@ enum DemoData {
         .init(ruleID: "icloud_drive_disable",                 fails:  29, baseline: "NIST 800-53r5 Mod"),
     ]
 
+    /// A local date in 2026, built like `referenceDate`. The demo's schedule text is fixed, so the
+    /// Next Run and Last Run columns sort by these, not by parsing the text.
+    private static func scheduleDate(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        Calendar(identifier: .gregorian).date(
+            from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute)
+        ) ?? referenceDate
+    }
+
     static let scheduledRuns: [Schedule] = [
         .init(name: "Weekly Executive Report", profile: "meridian-prod", schedule: "Monday · 07:00",
               cadence: "weekly", mode: .jamfCLIFull, next: "Apr 27, 07:00", last: "Apr 20, 07:02",
-              lastStatus: .ok, artifacts: ["xlsx", "html", "csv"], enabled: true),
+              lastStatus: .ok, artifacts: ["xlsx", "html", "csv"], enabled: true,
+              nextDate: scheduleDate(4, 27, 7, 0), lastDate: scheduleDate(4, 20, 7, 2)),
         .init(name: "Daily Snapshot Collection", profile: "meridian-prod", schedule: "Daily · 06:00",
               cadence: "daily", mode: .snapshotOnly, next: "Apr 26, 06:00", last: "Apr 25, 06:01",
-              lastStatus: .ok, artifacts: [], enabled: true),
+              lastStatus: .ok, artifacts: [], enabled: true,
+              nextDate: scheduleDate(4, 26, 6, 0), lastDate: scheduleDate(4, 25, 6, 1)),
         .init(name: "Monthly School Device Report", profile: "meridianedu", schedule: "1st · 06:00",
               cadence: "monthly", mode: .jamfCLIFull, next: "May 1, 06:00", last: "Apr 1, 06:03",
-              lastStatus: .ok, artifacts: ["xlsx"], enabled: true),
+              lastStatus: .ok, artifacts: ["xlsx"], enabled: true,
+              nextDate: scheduleDate(5, 1, 6, 0), lastDate: scheduleDate(4, 1, 6, 3)),
         .init(name: "Daily School Snapshot", profile: "meridianedu", schedule: "Daily · 05:30",
               cadence: "daily", mode: .snapshotOnly, next: "Apr 26, 05:30", last: "Apr 25, 05:30",
-              lastStatus: .ok, artifacts: [], enabled: true),
+              lastStatus: .ok, artifacts: [], enabled: true,
+              nextDate: scheduleDate(4, 26, 5, 30), lastDate: scheduleDate(4, 25, 5, 30)),
         .init(name: "Mobile Inventory (iPad)", profile: "meridian-prod", schedule: "Weekdays · 07:30",
               cadence: "weekdays", mode: .jamfCLIOnly, next: "Apr 27, 07:30", last: "Apr 24, 07:33",
-              lastStatus: .warn, artifacts: ["xlsx"], enabled: true),
+              lastStatus: .warn, artifacts: ["xlsx"], enabled: true,
+              nextDate: scheduleDate(4, 27, 7, 30), lastDate: scheduleDate(4, 24, 7, 33)),
         .init(name: "Quarterly Audit Pull", profile: "meridian-sandbox", schedule: "Disabled",
               cadence: "monthly", mode: .jamfCLIFull, next: "—", last: "Jan 1, 06:11",
-              lastStatus: .ok, artifacts: ["xlsx", "csv"], enabled: false),
+              lastStatus: .ok, artifacts: ["xlsx", "csv"], enabled: false,
+              nextDate: nil, lastDate: scheduleDate(1, 1, 6, 11)),
     ]
 
     static let cliProfiles: [JamfCLIProfile] = [

@@ -253,8 +253,7 @@ struct Schedule: Identifiable, Sendable {
     var enabled: Bool
     var launchAgentLabel: String? = nil
     /// The times `next` and `last` show as text, which the Next Run and Last Run columns sort by.
-    /// Nil where the text is a dash (a schedule not enabled, or never run) and for the
-    /// demo's fixed text, which the view reads against `DemoData.referenceDate`.
+    /// Nil where the text is a dash: a schedule not enabled, or never run.
     var nextDate: Date? = nil
     var lastDate: Date? = nil
     var multiTarget: MultiTarget? = nil

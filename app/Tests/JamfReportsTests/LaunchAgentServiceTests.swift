@@ -354,6 +354,10 @@ final class LaunchAgentServiceTests: XCTestCase {
 
         XCTAssertEqual(schedule.lastStatus, .fail)
         XCTAssertEqual(schedule.profile, "")
+        // The Last Run column sorts by this time, which is the one its text shows.
+        let finished = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-05-02T12:00:00Z"))
+        XCTAssertEqual(schedule.lastDate, finished)
+        XCTAssertEqual(schedule.last, FileDisplay.date(finished))
     }
 
     // MARK: - Partial-status detection (PR-8 follow-up)
