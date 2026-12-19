@@ -621,6 +621,12 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         guard let index = scored.indices.dropFirst().last(where: {
             scored[$0].securityScoreBasis != scored[$0 - 1].securityScoreBasis
         }), let basis = scored[index].securityScoreBasis else { return nil }
+        // Only the checked-in factor's definition changed: the factors and weights are the same.
+        if let before = scored[index - 1].securityScoreBasis,
+           before == SecurityScoreFactor.withoutDefinitionMarks(before),
+           SecurityScoreFactor.withoutDefinitionMarks(basis) == before {
+            return L("The Security Score is measured differently from \(scored[index].date): \"Checked in\" now leaves out Macs with no usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so the step there is the change, not the fleet.")
+        }
         let counted = SecurityScoreFactor.labels(inBasis: basis, edrAgentName: edrAgentName)
             .joined(separator: ", ")
         // A score from before the basis was recorded weighed these three alone.

@@ -178,10 +178,12 @@ enum SecurityScoreInputs {
             }
         case .checkedIn:
             let rule = config?.staleRule ?? StaleRule(days: 30)
+            // Active Macs pass and stale Macs fail; a Mac with no usable date, a date in the
+            // future or no Jamf binary is left out (`StaleRule.isActive`).
             return judged(sources.complianceRows) { row in
+                if row.isActive(rule, computers: sources.computerDates, now: now) { return true }
                 let inputs = row.staleInputs(rule, computers: sources.computerDates)
-                if rule.age(of: inputs, now: now) == nil && row.stale == nil { return nil }
-                return !rule.isStale(inputs, now: now)
+                return rule.isStale(inputs, now: now) ? false : nil
             }
         case .mscp:
             return mscpMeasure(factor, rows: sources.eaRows, config: config)

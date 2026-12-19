@@ -165,6 +165,21 @@ final class SecurityScoreFactorTests: XCTestCase {
              "macOS current (30-day grace)"])
     }
 
+    /// The checked-in factor's basis word carries `@2` (the Macs the Active card does not count
+    /// are left out); the label reads it as the factor, and a name after `:` is never trimmed.
+    func testTheCheckedInFactorMarksItsDefinitionInTheBasisOnly() {
+        let factors = [Factor(.fileVault, weight: 15), Factor(.checkedIn, weight: 5),
+                       Factor(.agent, weight: 5, target: "Falcon@2")]
+        XCTAssertEqual(Factor.basis(factors), "filevault=15,checked_in@2=5,agent:Falcon@2=5")
+        XCTAssertEqual(Factor(.checkedIn, weight: 5).id, "checked_in")
+        XCTAssertEqual(Factor(.checkedIn, weight: 5).key, "checked_in")
+        XCTAssertEqual(
+            Factor.labels(inBasis: "filevault=15,checked_in@2=5,agent:Falcon@2=5", staleDays: 45),
+            ["FileVault", "Checked in within 45 days", "Falcon@2 connected"])
+        XCTAssertEqual(Factor.withoutDefinitionMarks("filevault=15,checked_in@2=5,agent:Falcon@2=5"),
+                       "filevault=15,checked_in=5,agent:Falcon@2=5")
+    }
+
     /// An earlier build wrote metric names, whose `crowdstrike` was the EDR agent. Given the
     /// agent's name it reads as that agent; otherwise as a generic EDR agent. An unknown word
     /// is dropped.

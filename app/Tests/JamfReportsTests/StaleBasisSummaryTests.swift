@@ -188,6 +188,9 @@ final class StaleBasisSummaryTests: XCTestCase {
         XCTAssertEqual(SecurityScoreFactor.labels(
             inBasis: "checked_in=5", staleDays: rule.days, staleBasis: rule.basis),
             ["Checked in and inventoried within 21 days"])
+        XCTAssertEqual(SecurityScoreFactor.labels(
+            inBasis: "checked_in@2=5", staleDays: rule.days, staleBasis: rule.basis),
+            ["Checked in and inventoried within 21 days"])
     }
 
     // MARK: - Offline Outreach tiers
