@@ -55,6 +55,15 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
             "a fleet with no mobile devices has only the Mac population to compare")
     }
 
+    func testTheTrendsNoteOfATwoPopulationShareKeepsBothPopulations() throws {
+        let notes = FleetScopeNote.forMetric(
+            .securityCloudMatched, label: "Security Cloud",
+            summary: day("2026-12-01", scope: Self.bothOut), saved: nil)
+        let note = try XCTUnwrap(notes.first)
+        XCTAssertEqual(note.macsLeftOut, 4)
+        XCTAssertEqual(note.mobileLeftOut, 2, "narrowing to one population would drop the mobile count")
+    }
+
     /// A joined two-population basis (`unmanaged-out+uncounted`) is not the plain key, so the
     /// suffix is built from the populations and not from comparing the basis to one key.
     func testTheAlertSuffixOnATwoPopulationShareCountsEachPopulationItScoped() throws {
