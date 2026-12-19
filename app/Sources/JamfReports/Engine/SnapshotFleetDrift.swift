@@ -15,7 +15,7 @@ struct SnapshotFleetDrift {
     let joined: [ComputerDates]
     let left: [ComputerDates]
     /// Macs in both snapshots that the scope counted on one day only: unmanaged since the
-    /// baseline (`leftScope`) or managed again (`enteredScope`). They are neither joined nor
+    /// baseline (`leftScope`) or counted again (`enteredScope`). They are neither joined nor
     /// left, and empty with the switch off.
     let leftScope: [ComputerDates]
     let enteredScope: [ComputerDates]
@@ -328,7 +328,7 @@ extension CoreDashboard {
             // Not departures or enrollments: the Mac is still enrolled, and the setting leaves
             // unmanaged Macs out of every count.
             section("Left Scope (now unmanaged)", listHeaders, drift.leftScope.map(listing))
-            section("Back in Scope (managed again)", listHeaders, drift.enteredScope.map(listing))
+            section("Back in Scope", listHeaders, drift.enteredScope.map(listing))
         }
         let staleNote = drift.staleNotCompared
             ? "Not compared: a snapshot has no check-in or inventory dates" : nil

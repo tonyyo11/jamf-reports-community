@@ -77,7 +77,7 @@ struct ComputerChanges: Codable, Sendable, Equatable {
     var largeChangePercent: Int?
     var joined: Int?
     var left: Int?
-    /// Macs that turned unmanaged since the baseline, and Macs managed again: moved by the
+    /// Macs that turned unmanaged since the baseline, and Macs counted again: moved by the
     /// scope, neither enrolled nor removed. Nil with the switch off.
     var leftScope: Int?
     var enteredScope: Int?
