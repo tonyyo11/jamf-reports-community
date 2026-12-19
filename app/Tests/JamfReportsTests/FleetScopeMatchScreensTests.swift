@@ -70,7 +70,7 @@ final class FleetScopeMatchScreensTests: XCTestCase {
             protect: protect, profile: profile, demoMode: false)
         let matches = PartHostView.coverageMatches(
             stored: (protect: whole, securityCloud: nil), counted: [.protect],
-            inventory: .jamfPro, profile: profile, demoMode: false, scope: on,
+            inventory: .jamfPro, profile: profile, demoMode: false, scope: on, withheld: [:],
             protectRows: { protect }, securityCloudRead: nil)
         XCTAssertEqual(whole?.matchedShare, MobileSummary.Share(met: 2, of: 3))
         XCTAssertEqual(matches.protect?.matchedShare, MobileSummary.Share(met: 1, of: 2),
@@ -78,14 +78,51 @@ final class FleetScopeMatchScreensTests: XCTestCase {
     }
 
     func testTheCoverageRowKeepsTheStoresMatchWithTheSwitchOffAndReadsNoRows() throws {
-        let stored = ProtectProCorrelation.load(protect: [], profile: profile, demoMode: true)
+        try installComputers()
+        let protect = [try protectRow(uuid: "udid-left", serial: "SER301"),
+                       try protectRow(uuid: "udid-kept", serial: "SER302"),
+                       try protectRow(uuid: "udid-stranger", serial: "SER999")]
+        let stored = ProtectProCorrelation.load(protect: protect, profile: profile, demoMode: false)
+        XCTAssertEqual(stored?.matchedShare, MobileSummary.Share(met: 2, of: 3))
         var read = false
         let matches = PartHostView.coverageMatches(
             stored: (protect: stored, securityCloud: nil), counted: [.protect],
-            inventory: .jamfPro, profile: profile, demoMode: false, scope: .whole,
+            inventory: .jamfPro, profile: profile, demoMode: false, scope: .whole, withheld: [:],
             protectRows: { read = true; return [] }, securityCloudRead: nil)
-        XCTAssertEqual(matches.protect?.matchedShare, stored?.matchedShare)
+        XCTAssertEqual(matches.protect?.matchedShare, MobileSummary.Share(met: 2, of: 3))
         XCTAssertFalse(read, "no scope, nothing to rebuild")
+    }
+
+    /// The store builds no match for a withheld layer, so the row must not rebuild one: it
+    /// would print platform lines from a list the card says it is withholding.
+    func testTheCoverageRowRebuildsNoWithheldLayerAndReadsNoRowsForIt() throws {
+        try installComputers()
+        var read = false
+        let matches = PartHostView.coverageMatches(
+            stored: (protect: nil, securityCloud: nil), counted: [.protect, .securityCloud],
+            inventory: .jamfPro, profile: profile, demoMode: false, scope: on,
+            withheld: [.protect: 24, .securityCloud: 24],
+            protectRows: { read = true; return [] }, securityCloudRead: nil)
+        XCTAssertNil(matches.protect)
+        XCTAssertNil(matches.securityCloud)
+        XCTAssertFalse(read)
+    }
+
+    /// The row and the card are one function over one fixture: the same share, not a literal.
+    func testTheCoverageRowAndTheProtectCardShowOneShare() throws {
+        try installComputers()
+        let protect = [try protectRow(uuid: "udid-left", serial: "SER301"),
+                       try protectRow(uuid: "udid-kept", serial: "SER302"),
+                       try protectRow(uuid: "udid-stranger", serial: "SER999")]
+        let row = PartHostView.coverageMatches(
+            stored: (protect: nil, securityCloud: nil), counted: [.protect],
+            inventory: .jamfPro, profile: profile, demoMode: false, scope: on, withheld: [:],
+            protectRows: { protect }, securityCloudRead: nil).protect
+        let card = ProtectPartModel.matchUnderScope(
+            protect: protect, profile: profile, demoMode: false, school: false,
+            devices: [], scope: on).match
+        XCTAssertNotNil(row?.matchedShare)
+        XCTAssertEqual(row?.matchedShare, card?.matchedShare)
     }
 
     // MARK: What the Protect screen rebuilds the match from
@@ -99,6 +136,19 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         XCTAssertNotEqual(key(0), key(1),
                           "the counts copy the snapshot's rows when they start, so a later one restarts them")
         XCTAssertEqual(key(1), key(1))
+    }
+
+    /// The key function is pure; this pins that the screen raises the revision when its snapshot
+    /// lands and feeds it to the key, so deleting either line fails here.
+    func testTheProtectScreenFeedsItsSnapshotRevisionToTheKey() throws {
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/ProtectView.swift")
+        let text = try String(contentsOf: view, encoding: .utf8)
+        XCTAssertTrue(text.contains("loadedSource = source\n        snapshotRevision += 1"))
+        XCTAssertTrue(text.contains("snapshotRevision: snapshotRevision)"))
+        XCTAssertTrue(text.contains("loadedSource == dataSource"),
+                      "the counts wait for the snapshot they copy")
     }
 
     /// The demo Protect match is built from every demo Mac, scope or not; it is the kept share

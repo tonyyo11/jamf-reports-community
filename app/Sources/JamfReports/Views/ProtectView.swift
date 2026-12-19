@@ -230,7 +230,8 @@ struct ProtectView: View {
     /// the store has loaded there are no counts, since 0 would read as "none are missing".
     private func loadNoRecord() async {
         let store = workspace.fleetDevices
-        guard hasInventory, store.state == .loaded else {
+        // Counts made before the snapshot landed would copy its empty rows.
+        guard hasInventory, store.state == .loaded, loadedSource == dataSource else {
             noRecord = nil
             matchScopeNote = nil
             scopedMatch = nil

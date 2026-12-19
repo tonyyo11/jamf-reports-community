@@ -153,7 +153,7 @@ struct PartHostView: View {
                 let matches = Self.coverageMatches(
                     stored: (inputs.protect, inputs.securityCloud), counted: inputs.counted,
                     inventory: inputs.inventory, profile: inputs.profile,
-                    demoMode: inputs.demoMode, scope: inputs.scope,
+                    demoMode: inputs.demoMode, scope: inputs.scope, withheld: inputs.withheld,
                     protectRows: {
                         inputs.demoMode ? DemoData.protectSnapshot.computers
                             : ProtectDashboardService.load(profile: inputs.profile).computers
@@ -176,18 +176,20 @@ struct PartHostView: View {
     /// The matches the row counts. With the switch on they are the ones the Protect and Security
     /// Cloud screens below it show and the summary records, over the kept devices on both
     /// sides; the store's own count every device. A match that cannot be rebuilt (no inventory
-    /// to read) stays the store's. `protectRows` is read only when a Protect match is rebuilt.
+    /// to read) stays the store's. A withheld layer has no match to rebuild, as in the store.
+    /// `protectRows` is read only when a Protect match is rebuilt.
     nonisolated static func coverageMatches(
         stored: (protect: ProtectProCorrelation?, securityCloud: SecurityCloudCorrelation?),
         counted: Set<SecurityLayer>, inventory: ProtectProCorrelation.Inventory, profile: String,
-        demoMode: Bool, scope: FleetScope, protectRows: () -> [ProtectComputerRow],
-        securityCloudRead: SecurityRiskRead?
+        demoMode: Bool, scope: FleetScope, withheld: [SecurityLayer: Int],
+        protectRows: () -> [ProtectComputerRow], securityCloudRead: SecurityRiskRead?
     ) -> (protect: ProtectProCorrelation?, securityCloud: SecurityCloudCorrelation?) {
         guard scope.excludesUnmanaged else { return stored }
-        let protect = counted.contains(.protect) ? ProtectProCorrelation.load(
+        let protect = counted.contains(.protect) && withheld[.protect] == nil
+            ? ProtectProCorrelation.load(
             protect: protectRows(), profile: profile, demoMode: demoMode,
             school: inventory == .jamfSchool, scope: scope) : nil
-        let securityCloud = counted.contains(.securityCloud)
+        let securityCloud = counted.contains(.securityCloud) && withheld[.securityCloud] == nil
             ? SecurityCloudPartModel.correlationUnderScope(
                 read: securityCloudRead, profile: profile, demoMode: demoMode, scope: scope)
             : nil
