@@ -617,7 +617,8 @@ struct SecurityPostureView: View {
     nonisolated static func osFootnote(hasTotal: Bool, total: Int, demo: Bool) -> String {
         let source = FigureSource.named("pro report security", demo: demo)
         guard hasTotal else { return "Source: \(source)" }
-        return "Source: \(source) · " + (total == 1 ? "1 device" : "\(total) devices")
+        let devices = total == 1 ? "1 device" : "\(DashboardChartExport.count(total)) devices"
+        return "Source: \(source) · \(devices)"
     }
 
     private func exportOSChart() {

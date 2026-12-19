@@ -226,8 +226,9 @@ struct UpdatesView: View {
     }
 
     nonisolated static func planStateFootnote(planTotal: Int, demo: Bool) -> String {
-        "Source: \(FigureSource.named("pro report update-status", demo: demo)) · "
-            + (planTotal == 1 ? "1 plan tracked" : "\(planTotal) plans tracked")
+        let plans = planTotal == 1
+            ? "1 plan tracked" : "\(DashboardChartExport.count(planTotal)) plans tracked"
+        return "Source: \(FigureSource.named("pro report update-status", demo: demo)) · \(plans)"
     }
 
     private func exportPlanStateDonut() {

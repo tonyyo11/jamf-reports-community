@@ -539,7 +539,7 @@ struct ProtectView: View {
 
     nonisolated static func alertsFootnote(total: Int, demo: Bool) -> String {
         "Source: \(FigureSource.named("jamf-cli protect alerts", demo: demo)) · "
-            + (total == 1 ? "1 open alert" : "\(total) open alerts")
+            + (total == 1 ? "1 open alert" : "\(DashboardChartExport.count(total)) open alerts")
     }
 
     private func exportAlertSeverityChart() {

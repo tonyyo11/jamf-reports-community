@@ -48,9 +48,11 @@ final class TrendsChartExportTests: XCTestCase {
             // The whole export, as the Save image button writes it: the chart under its title,
             // range and source footer.
             let drawn = points
+            let range = SummaryJSONParser.dateFormatter.string(from: drawn.first!.date)
+                + " → " + SummaryJSONParser.dateFormatter.string(from: drawn.last!.date)
             let whole = DashboardChartExport.png(
                 DashboardExportCanvas(
-                    title: "Stale devices", subtitle: "2026-11-01 → 2026-11-12 · 12 snapshots",
+                    title: "Stale devices", subtitle: "\(range) · \(drawn.count) snapshots",
                     footnote: nil, source: FigureSource.jamfCLI) {
                         ChartExportView(
                             trendPoints: drawn, metric: .stale,

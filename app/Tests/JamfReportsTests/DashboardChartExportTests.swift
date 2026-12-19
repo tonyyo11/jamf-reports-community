@@ -237,6 +237,9 @@ final class DashboardChartExportTests: XCTestCase {
     /// The Extension Attributes value export's footer names its source and its rows, and its
     /// canvas renders live and in demo mode (written for a person to look at when asked).
     func testTheValueExportFooterNamesItsSourceAndRows() throws {
+        XCTAssertEqual(DashboardChartExport.count(1_234), "1,234")
+        XCTAssertEqual(DashboardChartExport.count(999), "999")
+        XCTAssertEqual(DashboardChartExport.count(1_234_567), "1,234,567")
         XCTAssertEqual(
             BarChartExportView.footerText(source: "ea-results", rows: 1_234),
             "Source: ea-results · Rows: 1,234")

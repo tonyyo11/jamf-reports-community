@@ -647,10 +647,10 @@ struct BarChartExportView: View {
     let source: String
 
     /// The footer's right end: where the figures came from and how many rows they read. The
-    /// image is English, so the count groups its digits as an en_US `Text` literal did before
-    /// this was a plain string (a `verbatim:` interpolation prints "1234").
+    /// count groups its digits as an en_US `Text` literal did before this was a plain string (a
+    /// `verbatim:` interpolation prints "1234").
     nonisolated static func footerText(source: String, rows: Int) -> String {
-        "Source: \(source) · Rows: \(rows.formatted(.number.locale(Locale(identifier: "en_US"))))"
+        "Source: \(source) · Rows: \(DashboardChartExport.count(rows))"
     }
 
     private struct ExportBar: Identifiable {
@@ -748,11 +748,11 @@ struct BarChartExportView: View {
             .accessibilityHidden(true)
 
             HStack(spacing: 14) {
-                exportStat(L("Distinct values"), "\(distribution.distinctValueCount)")
-                exportStat(L("Top shown"), "\(distribution.top.count)")
-                exportStat(L("Other bucket"), "\(distribution.otherCount)")
-                exportStat(L("Populated"), "\(totalPopulated)")
-                exportStat(L("Devices"), "\(totalDevices)")
+                exportStat(L("Distinct values"), distribution.distinctValueCount)
+                exportStat(L("Top shown"), distribution.top.count)
+                exportStat(L("Other bucket"), distribution.otherCount)
+                exportStat(L("Populated"), totalPopulated)
+                exportStat(L("Devices"), totalDevices)
                 Spacer()
                 Text(verbatim: Self.footerText(source: source, rows: totalRowCount))
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
@@ -764,12 +764,12 @@ struct BarChartExportView: View {
         .background(Theme.Chart.backgroundLight)
     }
 
-    private func exportStat(_ label: String, _ value: String) -> some View {
+    private func exportStat(_ label: String, _ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label.uppercased())
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.Chart.textTertiary)
-            Text(value)
+            Text(verbatim: DashboardChartExport.count(count))
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.Chart.textPrimary)
         }

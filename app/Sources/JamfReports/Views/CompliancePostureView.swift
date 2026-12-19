@@ -228,16 +228,17 @@ struct CompliancePostureView: View {
     /// and how many devices the bands count.
     nonisolated static func bandsFootnote(total: Int, demo: Bool) -> String {
         let source = FigureSource.named("pro report security", demo: demo)
-        return total == 1 ? "Source: \(source) · 1 device banded by control-gap count"
-            : "Source: \(source) · \(total) devices banded by control-gap count"
+        let devices = total == 1 ? "1 device" : "\(DashboardChartExport.count(total)) devices"
+        return "Source: \(source) · \(devices) banded by control-gap count"
     }
 
     nonisolated static func mscpFootnote(
         devicesWithData: Int, totalDevices: Int, demo: Bool
     ) -> String {
-        "Source: \(FigureSource.named("mSCP Extension Attribute", demo: demo))"
-            + " · \(devicesWithData) of "
-            + (totalDevices == 1 ? "1 device evaluated" : "\(totalDevices) devices evaluated")
+        let evaluated = totalDevices == 1
+            ? "1 device evaluated" : "\(DashboardChartExport.count(totalDevices)) devices evaluated"
+        return "Source: \(FigureSource.named("mSCP Extension Attribute", demo: demo))"
+            + " · \(DashboardChartExport.count(devicesWithData)) of \(evaluated)"
     }
 
     private func exportBandsDonut() {

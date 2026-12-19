@@ -99,6 +99,23 @@ final class FigureSourceTests: XCTestCase {
             "Source: jamf-cli protect alerts · 1 open alert")
         XCTAssertEqual(
             ProtectView.alertsFootnote(total: 3, demo: true), "Source: demo data · 3 open alerts")
+        // A large fleet groups its digits, as the bar labels beside them do.
+        XCTAssertEqual(
+            CompliancePostureView.bandsFootnote(total: 12_345, demo: false),
+            "Source: pro report security · 12,345 devices banded by control-gap count")
+        XCTAssertEqual(
+            CompliancePostureView.mscpFootnote(
+                devicesWithData: 1_200, totalDevices: 1_234, demo: false),
+            "Source: mSCP Extension Attribute · 1,200 of 1,234 devices evaluated")
+        XCTAssertEqual(
+            SecurityPostureView.osFootnote(hasTotal: true, total: 1_234, demo: false),
+            "Source: pro report security · 1,234 devices")
+        XCTAssertEqual(
+            UpdatesView.planStateFootnote(planTotal: 1_234, demo: false),
+            "Source: pro report update-status · 1,234 plans tracked")
+        XCTAssertEqual(
+            ProtectView.alertsFootnote(total: 1_234, demo: false),
+            "Source: jamf-cli protect alerts · 1,234 open alerts")
     }
 
     /// A footnote builder takes `demo:`, and only the call can pass the workspace's own flag, so
