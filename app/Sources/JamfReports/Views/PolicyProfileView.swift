@@ -11,10 +11,12 @@ struct PolicyProfileView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
-    @State private var selectedTab: Tab = .policies
+    @State private var selectedTab: Tab
     /// Each table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is its default.
     @AppStorage("tableSort.policies.findings") private var findingsSortRaw = ""
     @AppStorage("tableSort.policies.profiles") private var profilesSortRaw = ""
+
+    init(selectedTab: Tab = .policies) { _selectedTab = State(initialValue: selectedTab) }
 
     enum Tab: String, CaseIterable {
         case policies = "policies"
@@ -206,7 +208,8 @@ struct PolicyProfileView: View {
                     ManagementDetail.findingSeverityLabels, floor: 90, title: L("Severity"),
                     glyph: true, icons: [Theme.Severity.critical, .high, .low].map(\.systemImage),
                     sortable: true)
-                Table(sortedFindings, sortOrder: findingsSort) {
+                let rows = sortedFindings
+                Table(rows, sortOrder: findingsSort) {
                     TableColumn("Severity", sortUsing: findingToken(.severity)) { finding in
                         Pill(
                             text: ManagementDetail.severityValue(finding.severity),
@@ -236,13 +239,13 @@ struct PolicyProfileView: View {
                     .width(min: 200, ideal: 270)
                 }
                 .contextMenu(forSelectionType: String.self) { ids in
-                    if let finding = sortedFindings.first(where: { $0.id == ids.first }) {
+                    if let finding = rows.first(where: { $0.id == ids.first }) {
                         Button(L("Copy Policy Name")) { SystemActions.copyToClipboard(finding.policy) }
                         OpenInJamfProItem(
                             url: Int(finding.policyId).flatMap { workspace.consoleURL(forPolicyID: $0) })
                     }
                 }
-                .pageTableHeight(rows: sortedFindings.count, columns: [severity, 180, 270])
+                .pageTableHeight(rows: rows.count, columns: [severity, 180, 270])
             }
         }
     }
@@ -423,7 +426,7 @@ struct PolicyProfileView: View {
                     }
                     .width(min: devices.min, ideal: devices.ideal)
 
-                    TableColumn("Last Error", sortUsing: profileToken(.lastError)) { profile in
+                    TableColumn("Last Error", sortUsing: profileToken(.lastError, order: .reverse)) { profile in
                         Text(profile.lastError.isEmpty ? "—" : profile.lastError)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -485,13 +488,19 @@ extension PolicyProfileView {
         }
     }
 
-    /// An empty Last Error or Top Error is a dash in the cell, so it is absent here.
+    /// The text a cell shows, absent where it is the dash.
+    nonisolated private static func shownSortValue(_ shown: String) -> SortValue? {
+        shown == "—" ? nil : SortValue.nonEmpty(shown)
+    }
+
+    /// An empty Last Error or Top Error and an unreported Device Type are dashes in the cell, so
+    /// they are absent here.
     nonisolated static func profileSortValue(
         _ profile: PolicyHealthService.ProfileFailure, _ column: String
     ) -> SortValue? {
         switch ProfileColumn(rawValue: column) {
         case .profile: SortValue.nonEmpty(profile.name)
-        case .deviceType: SortValue.nonEmpty(ManagementDetail.deviceTypeValue(profile.deviceType))
+        case .deviceType: shownSortValue(ManagementDetail.deviceTypeValue(profile.deviceType))
         case .errors: .number(Double(profile.errors))
         case .devices: .number(Double(profile.devices))
         case .lastError: SortValue.nonEmpty(profile.lastError)
@@ -511,6 +520,12 @@ extension PolicyProfileView {
 
 #if DEBUG
 #Preview("Policy and profiles") { pagePreview(PolicyProfileView()) }
+#Preview("Profile failures") { pagePreview(PolicyProfileView(selectedTab: .profiles)) }
+#Preview("Profile failures, sorted by errors") {
+    sortedPagePreview(
+        PolicyProfileView(selectedTab: .profiles),
+        sorts: ["tableSort.policies.profiles": "errors:desc"])
+}
 #Preview("Policy and profiles, sorted") {
     sortedPagePreview(
         PolicyProfileView(),

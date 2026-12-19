@@ -247,6 +247,7 @@ struct GroupsView: View {
                 // Headers keep room for the sort chevron beside their title.
                 let displayFields = PageTableMetrics.headerFit(
                     L("Display Fields"), min: 80, ideal: 80, sortable: true)
+                let site = PageTableMetrics.headerFit(L("Site"), min: 60, ideal: 60, sortable: true)
                 Table(sortedSearches, sortOrder: searchesSort) {
                     TableColumn("Name", sortUsing: searchToken(.name)) { wrapper in
                         Text(wrapper.search.name ?? L("Untitled Search"))
@@ -269,8 +270,7 @@ struct GroupsView: View {
                     TableColumn(
                         "Display Fields", sortUsing: searchToken(.displayFields, order: .reverse)
                     ) { wrapper in
-                        let count = wrapper.search.displayFields?.count ?? 0
-                        Text(String(count))
+                        Text(wrapper.search.displayFields.map { String($0.count) } ?? "—")
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
@@ -281,11 +281,11 @@ struct GroupsView: View {
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
-                    .width(min: 60, ideal: 60)
+                    .width(min: site.min, ideal: site.ideal)
                 }
                 .pageTableHeight(
                     rows: snapshot.advancedSearchCount,
-                    columns: [160, 260, displayFields.ideal, 60])
+                    columns: [160, 260, displayFields.ideal, site.ideal])
                 .font(.callout)
             }
         }
@@ -302,19 +302,27 @@ extension GroupsView {
     static let searchColumns = SearchColumn.allCases.map(\.rawValue)
 
     /// A group with no member count (the groups snapshot was not collected) is absent in Members,
-    /// as its cell shows a dash. Status sorts as it reads: Empty, then Unused, then blank.
+    /// as its cell shows a dash. Status sorts as it reads: Empty, then Unused; blank is absent.
     nonisolated static func groupSortValue(
         _ group: ClassicGroupRow, _ detail: GroupInventoryService.GroupDetail, _ column: String
     ) -> SortValue? {
         switch GroupColumn(rawValue: column) {
         case .name: SortValue.nonEmpty(group.name)
         case .type: SortValue.nonEmpty(group.isSmart ? L("Smart") : L("Static"))
-        case .status: .number((detail.isEmpty ? 2 : 0) + (detail.unused == true ? 1 : 0))
+        case .status: statusRank(detail)
         case .members: detail.memberCount.map { .number(Double($0)) }
         case .description: SortValue.nonEmpty(detail.description)
         case .id: group.id.map { .number(Double($0)) }
         case nil: nil
         }
+    }
+
+    /// Empty counts 2 and Unused 1; a group that is neither has a blank cell, so it is absent.
+    nonisolated private static func statusRank(
+        _ detail: GroupInventoryService.GroupDetail
+    ) -> SortValue? {
+        let rank = (detail.isEmpty ? 2 : 0) + (detail.unused == true ? 1 : 0)
+        return rank == 0 ? nil : .number(Double(rank))
     }
 
     /// A search without a display-field list is absent, not a list of none.
@@ -529,8 +537,8 @@ private struct SearchRowWrapper: Identifiable {
     sortedPagePreview(
         GroupsView(),
         sorts: [
-            "tableSort.groups.computer": "members:desc", "tableSort.groups.mobile": "name:asc",
+            "tableSort.groups.computer": "type:desc", "tableSort.groups.mobile": "name:asc",
             "tableSort.groups.searches": "displayFields:desc",
-        ])
+        ], height: 2_000)
 }
 #endif
