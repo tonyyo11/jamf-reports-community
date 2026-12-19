@@ -39,8 +39,11 @@ extension FleetScopeNote {
     /// nil until the screen has read it, and then nothing is compared. Empty with the switch
     /// off on both sides.
     /// `reach` narrows both notes to one population (see `forMetric`); nil keeps every one.
+    /// `keepsWholeFleetFigures` leaves the day's list of figures that count every device in
+    /// (the security score mixes both kinds of input, so its note names them).
     static func forSummary(
-        _ summary: DailySummary?, saved: FleetScope?, reach: ScopeReach? = nil
+        _ summary: DailySummary?, saved: FleetScope?, reach: ScopeReach? = nil,
+        keepsWholeFleetFigures: Bool = false
     ) -> [FleetScopeNote] {
         var note = summary?.scopeNote
         if let saved, !saved.unreadable, let summary {
@@ -53,7 +56,7 @@ extension FleetScopeNote {
         }
         var unreadable = saved?.unreadableNote
         if let reach {
-            note = note.map { $0.narrowed(to: reach) }
+            note = note.map { $0.narrowed(to: reach, keepsWholeFleetFigures: keepsWholeFleetFigures) }
             if reach == .mobile, unreadable != nil {
                 unreadable = FleetScopeNote(macsAbsent: true, mobileUncounted: true)
             }
@@ -69,6 +72,7 @@ extension FleetScopeNote {
     static func forMetric(
         _ metric: TrendSeries.Metric, label: String, summary: DailySummary?, saved: FleetScope?
     ) -> [FleetScopeNote] {
+        guard metric.countsDevices else { return [] }
         let reach = metric.scopeReach
         let dayCountedWhole = reach == .security
             && summary?.fleetScope != nil && summary?.scopeBasis(.security) == ""
@@ -76,19 +80,20 @@ extension FleetScopeNote {
             let on = summary?.fleetScope != nil || saved?.excludesUnmanaged == true
             return on ? [wholeFleet([label])] : []
         }
-        return forSummary(summary, saved: saved, reach: reach)
+        return forSummary(
+            summary, saved: saved, reach: reach, keepsWholeFleetFigures: metric == .securityScore)
     }
 
     /// The note for one population: the Macs' or the mobile devices' sentences only, and none of
     /// the figure names the day's note lists for other screens.
-    func narrowed(to reach: ScopeReach) -> FleetScopeNote {
+    func narrowed(to reach: ScopeReach, keepsWholeFleetFigures: Bool = false) -> FleetScopeNote {
         var note = self
-        note.wholeFleetFigures = []
+        if !keepsWholeFleetFigures { note.wholeFleetFigures = [] }
         switch reach {
         case .mobile:
             note.macsAbsent = true
             note.unmatched = nil
-        default:
+        case .macs, .security, .none:
             note.mobileLeftOut = nil
             note.mobileUnknown = nil
             note.mobileUncounted = false
@@ -275,5 +280,18 @@ extension DailySummary {
         return FleetScopeNote(
             recorded: fleetScope, hasMacs: totalDevices > 0,
             hasMobile: mobile != nil || (mobileDeviceCount ?? 0) > 0, wholeFleet: figures)
+    }
+}
+
+extension TrendSeries.Metric {
+    /// False for a figure that counts nothing about devices (server credentials, notifications,
+    /// open alerts, installer titles, patch policies, ADE sync): no scope note applies to it. A
+    /// figure not listed here is taken to count devices, so it shows a note, not none.
+    var countsDevices: Bool {
+        switch self {
+        case .serverCredentialSoonestDays, .jamfProNotifications, .protectOpenAlerts,
+             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing: false
+        default: true
+        }
     }
 }

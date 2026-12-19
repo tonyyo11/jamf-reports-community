@@ -268,6 +268,32 @@ final class FleetScopeNoteTests: XCTestCase {
         XCTAssertEqual(text(.securityCloudDevices, day(marker: nil), unreadable), [])
     }
 
+    /// A figure that counts no device has no scope note, and the security score, which mixes both
+    /// kinds of input, still names the ones that count every device.
+    func testTheTrendsNoteIsForDeviceFiguresAndTheScoreNamesItsWholeFleetInputs() throws {
+        let on = FleetScope(excludesUnmanaged: true)
+        let json = #"{"date":"2026-12-01","totalDevices":3,"source":"jamf-cli","compliancePct":80,"#
+            + #""fleetScope":{"key":"unmanaged-out","macsKey":"unmanaged-out","macsLeftOut":5,"#
+            + #""macsUnknown":0}}"#
+        let marked = try SummaryJSONParser.decode(Data(json.utf8))
+        for metric in [TrendSeries.Metric.serverCredentialSoonestDays, .jamfProNotifications,
+                       .protectOpenAlerts, .appInstallersAtLevel, .patchPoliciesAtLevel,
+                       .adeSyncFailing] {
+            XCTAssertEqual(
+                FleetScopeNote.forMetric(metric, label: "L", summary: marked, saved: on), [],
+                "\(metric)")
+        }
+        func text(_ metric: TrendSeries.Metric) -> [String] {
+            FleetScopeNote.forMetric(metric, label: "L", summary: marked, saved: on)
+                .flatMap(\.sentences)
+        }
+        XCTAssertEqual(text(.stale), ["5 unmanaged Macs are left out of these figures."])
+        XCTAssertEqual(text(.securityScore), [
+            "5 unmanaged Macs are left out of these figures.",
+            "These figures count every device, unmanaged ones included: Compliance benchmark.",
+        ])
+    }
+
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {
         let marker = RecordedFleetScope(
             macsKey: "unmanaged-out", macsLeftOut: 1, mobileUnknown: 3,
