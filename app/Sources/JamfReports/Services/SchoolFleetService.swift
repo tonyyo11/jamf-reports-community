@@ -353,8 +353,14 @@ enum SchoolFleetService {
     }
 
     private static func decodedRows(at file: URL, inside root: URL? = nil) -> [[String: Any]]? {
-        guard let data = BoundedFile.readLogged(file, inside: root) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+        guard let data = BoundedFile.readLogged(file, inside: root),
+              let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+        else { return nil }
+        // jamf-cli prints an empty Go slice as `null` (`jamf-cli-json-shapes.md`); the School
+        // lists captured so far were bare arrays, so an empty tenant's real answer is unseen.
+        // An empty list is an answer, an undecodable one is not.
+        return object is NSNull ? [] : object as? [[String: Any]]
     }
 
     private static func snapshotDate(of file: URL) -> Date? {
