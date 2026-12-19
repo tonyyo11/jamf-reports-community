@@ -123,10 +123,20 @@ enum CLICommand: Sendable, Equatable {
         return ["-v"] + args + ["--no-hints", "--no-version-check"]
     }
 
+    /// The kinds with a row the timing can run, built once: Data Sources asks per row on every
+    /// body pass, and each ask would otherwise rebuild all four command matrices.
+    private static let timeableKinds: Set<String> = {
+        let rows = ReportEngine.collectCommandMatrix(profile: "probe", staleDays: 30)
+            + ReportEngine.schoolCommandMatrix(profile: "probe")
+            + ReportEngine.protectCommandMatrix(profile: "probe")
+            + ReportEngine.securityCommandMatrix(profile: "probe")
+        return Set(rows.map(\.kind).filter {
+            timingArgs(kind: $0, profile: "probe", staleDays: 30) != nil
+        })
+    }()
+
     /// Whether `kind` has a row the timing can run.
-    static func isTimeable(kind: String) -> Bool {
-        timingArgs(kind: kind, profile: "probe", staleDays: 30) != nil
-    }
+    static func isTimeable(kind: String) -> Bool { timeableKinds.contains(kind) }
 
     /// Cache key under which JSON results should be persisted, when applicable.
     /// Returns `nil` for commands whose output is transient (e.g. token status).

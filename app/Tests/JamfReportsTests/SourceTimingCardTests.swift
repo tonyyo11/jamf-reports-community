@@ -9,11 +9,11 @@ final class SourceTimingCardTests: XCTestCase {
     private func command(
         outcome: SourceTiming.Outcome = .finished, wall: Double? = 12.4, exit: Int? = 0,
         seen: Int = 0, calls: [SourceTiming.Call] = [], bytes: Int? = nil,
-        nonSuccess: Int? = nil, retried: Int? = nil, waited: Double? = nil
+        nonSuccess: Int? = nil, retried: Int? = nil, waited: Double? = nil, dropped: Int = 0
     ) -> SourceTiming.Command {
         SourceTiming.Command(
             kind: "computers", product: "pro", command: "pro computers list", outcome: outcome,
-            exitCode: exit, wallSeconds: wall, callsSeen: seen, droppedLines: 0,
+            exitCode: exit, wallSeconds: wall, callsSeen: seen, droppedLines: dropped,
             throttleWaitSeconds: waited, approxBytesTotal: bytes, nonSuccessCalls: nonSuccess,
             retriedCalls: retried, calls: calls)
     }
@@ -33,6 +33,23 @@ final class SourceTimingCardTests: XCTestCase {
         XCTAssertEqual(SourceTimingText.duration(seconds: nil), "—")
         XCTAssertEqual(SourceTimingText.size(bytes: nil), "—")
         XCTAssertEqual(SourceTimingText.duration(seconds: 0), "0 ms", "zero is a measurement")
+    }
+
+    func testALineCountAndTheToneOfANonZeroExitAreShown() {
+        XCTAssertTrue(SourceTimingText.summary(
+            command(seen: 0, nonSuccess: 0, retried: 0, dropped: 40), skipReason: nil)
+            .contains("40 other lines skipped"))
+        XCTAssertTrue(SourceTimingText.summary(command(seen: 1, dropped: 1), skipReason: nil)
+            .contains("1 other line skipped"))
+        XCTAssertFalse(SourceTimingText.summary(command(seen: 1), skipReason: nil)
+            .contains("skipped"))
+        let none = SourceTimingText.summary(
+            command(seen: 0, nonSuccess: 0, retried: 0), skipReason: nil)
+        XCTAssertTrue(none.contains("non-2xx —") && none.contains("retried —"),
+                      "nothing read is not none failed: \(none)")
+        XCTAssertEqual(SourceTimingText.tone(command(exit: 0)), .teal)
+        XCTAssertEqual(SourceTimingText.tone(command(exit: 4)), .warn)
+        XCTAssertEqual(SourceTimingText.tone(command(outcome: .launchFailed, exit: nil)), .danger)
     }
 
     func testCallsAreSingularPluralAndNOfMWhenTheCapKeptFewer() {

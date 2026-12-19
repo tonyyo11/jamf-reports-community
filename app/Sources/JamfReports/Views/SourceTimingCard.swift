@@ -34,6 +34,12 @@ enum SourceTimingText {
         }
     }
 
+    /// A command that ran to its end but exited non-zero is not shown as a success.
+    static func tone(_ command: SourceTiming.Command) -> Pill.Tone {
+        if command.outcome == .finished, let code = command.exitCode, code != 0 { return .warn }
+        return tone(command.outcome)
+    }
+
     static func tone(_ outcome: SourceTiming.Outcome) -> Pill.Tone {
         switch outcome {
         case .finished: .teal
@@ -97,8 +103,14 @@ enum SourceTimingText {
         pieces.append(calls(command))
         pieces.append(slowest(command))
         pieces.append(L("about \(size(bytes: command.approxBytesTotal))"))
-        pieces.append(L("non-2xx \(command.nonSuccessCalls.map(String.init) ?? dash)"))
-        pieces.append(L("retried \(command.retriedCalls.map(String.init) ?? dash)"))
+        // Nothing read is not "none failed": a dash, so a format change is not read as a clean run.
+        let seen = command.callsSeen > 0
+        pieces.append(L("non-2xx \(seen ? command.nonSuccessCalls.map(String.init) ?? dash : dash)"))
+        pieces.append(L("retried \(seen ? command.retriedCalls.map(String.init) ?? dash : dash)"))
+        if command.droppedLines > 0 {
+            pieces.append(command.droppedLines == 1 ? L("1 other line skipped")
+                          : L("\(command.droppedLines) other lines skipped"))
+        }
         if let waited = command.throttleWaitSeconds, waited > 0 {
             pieces.append(L("rate-limit wait \(duration(seconds: waited))"))
         }
@@ -313,7 +325,7 @@ struct SourceTimingCard: View {
                         }
                         .toggleStyle(.checkbox)
                         .disabled(model.running || (!model.selected.contains(row.kind)
-                            && model.selected.count >= SourceTiming.commandCap))
+                            && chosen.count >= SourceTiming.commandCap))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -382,7 +394,7 @@ struct SourceTimingCard: View {
                     .help(command.command)
                 Spacer(minLength: 8)
                 Pill(text: SourceTimingText.outcome(command.outcome),
-                     tone: SourceTimingText.tone(command.outcome))
+                     tone: SourceTimingText.tone(command))
             }
             Text(SourceTimingText.summary(command, skipReason: skipReason))
                 .font(.caption)
@@ -458,17 +470,18 @@ private let previewShown = SourceTimingCardModel.Shown(
         ]),
     saved: .file(URL(fileURLWithPath: "/tmp/source-timing.json")), skipReasons: [:])
 
-private func previewPlan() -> CollectSourcesPlan {
-    CollectSourcesPlan.build(.init(product: .jamfPro, profile: "demo", installedVersion: "1.38.0"))
+private func previewPlan(_ product: ProfileProductType = .jamfPro) -> CollectSourcesPlan {
+    CollectSourcesPlan.build(.init(product: product, profile: "demo", installedVersion: "1.38.0"))
 }
 
 @MainActor
 private func previewCard(
-    _ model: SourceTimingCardModel, version: String? = "1.38.0", demo: Bool = false
+    _ model: SourceTimingCardModel, version: String? = "1.38.0", demo: Bool = false,
+    product: ProfileProductType = .jamfPro
 ) -> some View {
     let workspace = WorkspaceStore(demoMode: demo)
     workspace.jamfCLIVersion = version
-    return SourceTimingCard(plan: previewPlan(), model: model)
+    return SourceTimingCard(plan: previewPlan(product), model: model)
         .environment(workspace)
         .padding(16)
         .preferredColorScheme(.dark)
@@ -489,5 +502,9 @@ private func previewCard(
 
 #Preview("Source timing: demo") {
     previewCard(SourceTimingCardModel(shown: nil), demo: true)
+}
+
+#Preview("Source timing: Jamf School") {
+    previewCard(SourceTimingCardModel(shown: nil), product: .jamfSchool)
 }
 #endif
