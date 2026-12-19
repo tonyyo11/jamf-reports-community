@@ -127,11 +127,15 @@ struct AuditView: View {
     /// The findings table's column ideals. Severity holds its widest pill and its title (French
     /// "AVERTISSEMENT", German "Schweregrad"); Category and Affected hold their titles; and
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
-    /// "Recomman…"). Finding gives up width first, down to 110; Recommendation takes what is
-    /// then left of the page's table width, and in the longest languages the table scrolls
-    /// sideways instead of cutting a header. No column keeps room for a sort chevron: in English
-    /// that is 26 pt more than the page has (Finding already at 110, Recommendation at its
-    /// title), so a sorted Category or Affected title can clip until the layout is chosen.
+    /// "Recomman…"). Severity, Category and Affected also keep room for the sort chevron their
+    /// bold title draws once sorted. Finding gives up width first, down to 94 (English at the
+    /// narrowest window, where the five columns fill the page exactly; at 110 they were 16 pt over
+    /// it and a scroller showed in the 2026-12-19 render); Recommendation takes what is then left
+    /// of the page's table width, and where that is not enough the table scrolls sideways instead
+    /// of cutting a header: the longest languages. The table's `.width(min:)` reads
+    /// `findingMinWidth` too: a column's minimum above its ideal puts the table back over the page.
+    nonisolated static let findingMinWidth: CGFloat = 94
+
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
         title: String = L("Severity"), categoryTitle: String = L("Category"),
@@ -140,11 +144,13 @@ struct AuditView: View {
     ) -> (finding: CGFloat, severity: CGFloat, category: CGFloat, affected: CGFloat,
           recommendation: CGFloat) {
         let severity = PageTableMetrics.pillColumn(
-            severities, floor: 72, title: title, glyph: differentiate)
-        let category = PageTableMetrics.headerFit(categoryTitle, min: 56, ideal: 56).ideal
-        let affected = PageTableMetrics.headerFit(affectedTitle, min: 64, ideal: 64).ideal
+            severities, floor: 72, title: title, glyph: differentiate, sortable: true)
+        let category = PageTableMetrics.headerFit(
+            categoryTitle, min: 56, ideal: 56, sortable: true).ideal
+        let affected = PageTableMetrics.headerFit(
+            affectedTitle, min: 64, ideal: 64, sortable: true).ideal
         let title = PageTableMetrics.headerFit(recommendationTitle, min: 0, ideal: 0).ideal
-        let finding = min(130, max(110, PageTableMetrics.pageTableWidth
+        let finding = min(130, max(findingMinWidth, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([0, severity, category, affected, 28, title])))
         let recommendation = max(title, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([finding, severity, category, affected, 28, 0]))
@@ -732,7 +738,7 @@ struct AuditView: View {
                         // are capped and the two text columns take what is left. Recommendation's
                         // ideal is what the others leave of the page's table width, so the ideals
                         // and their spacing (`columnsWidth`) fit the card.
-                        .width(min: 110, ideal: widths.finding, max: 220)
+                        .width(min: Self.findingMinWidth, ideal: widths.finding, max: 220)
                         TableColumn("Severity", sortUsing: findingToken(.severity)) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
@@ -753,6 +759,7 @@ struct AuditView: View {
                                 displayText: f.affectedDisplay
                             )
                             .countHelp(.auditAffected(f))
+                            .spokenDash(f.affectedDisplay)
                         }
                         .width(min: widths.affected, ideal: widths.affected,
                                max: max(120, widths.affected))
@@ -1180,6 +1187,7 @@ struct AuditView: View {
                                 "Members", sortUsing: hygieneToken(.members, order: .reverse)
                             ) { g in
                                 groupMemberPill(g.memberCount)
+                                    .spokenDash(UnusedGroup.memberPill(g.memberCount).text)
                             }
                             .width(min: counts.members, ideal: counts.members)
                             TableColumn("Why Flagged") { g in
@@ -2281,9 +2289,9 @@ struct AccountNameReduceProgress: View {
 }
 
 #if DEBUG
-#Preview("Instance Health Audit") { pagePreview(AuditView()) }
+#Preview("Instance Health Audit") { sortedPagePreview(AuditView(), sorts: [:]) }
 
-#Preview("Group hygiene") { pagePreview(AuditView(selectedTab: 1)) }
+#Preview("Group hygiene") { sortedPagePreview(AuditView(selectedTab: 1), sorts: [:]) }
 
 /// A narrow column sorted descending, to check its header keeps its title beside the chevron.
 #Preview("Group hygiene, sorted by Members") {
@@ -2294,11 +2302,9 @@ struct AccountNameReduceProgress: View {
     sortedAuditPreview(key: "tableSort.audit.findings", stored: "affected:desc", tab: 0)
 }
 
-/// The Audit page opened on a stored sort, read from a defaults suite of its own so the preview
-/// never writes the app's.
+/// The Audit page opened on a stored sort.
 @MainActor private func sortedAuditPreview(key: String, stored: String, tab: Int) -> some View {
-    let defaults = previewDefaults(suite: "JRCPreview.\(key)", sorts: [key: stored])
-    return pagePreview(AuditView(selectedTab: tab)).defaultAppStorage(defaults)
+    sortedPagePreview(AuditView(selectedTab: tab), sorts: [key: stored])
 }
 
 #Preview("Config Doctor, source not permitted") {

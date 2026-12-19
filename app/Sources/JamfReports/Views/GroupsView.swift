@@ -220,13 +220,26 @@ struct GroupsView: View {
 
     /// The wrappers are built, then sorted, so each row keeps its `index` id.
     private var sortedSearches: [SearchRowWrapper] {
-        let wrapped = snapshot.advancedMobileSearches.enumerated().map {
-            SearchRowWrapper(search: $0.element, index: $0.offset)
+        AppLogger.signpost("table-sort") {
+            Self.sortedSearches(snapshot.advancedMobileSearches, by: searchesSort.wrappedValue.first)
         }
-        return AppLogger.signpost("table-sort") {
-            TableSort.sorted(wrapped, by: searchesSort.wrappedValue.first) {
-                Self.searchSortValue($0.search, $1)
-            }
+    }
+
+    nonisolated static func sortedSearches(
+        _ searches: [AdvancedMobileSearchRow], by sort: TableSort<SearchRowWrapper>?
+    ) -> [SearchRowWrapper] {
+        let wrapped = searches.enumerated().map { SearchRowWrapper(search: $0.element, index: $0.offset) }
+        return TableSort.sorted(wrapped, by: sort) { searchSortValue($0.search, $1) }
+    }
+
+    /// One table row per group, built before any sort so each keeps its `index` id.
+    nonisolated static func groupRows(
+        _ groups: [ClassicGroupRow], snapshot: GroupInventoryService.Snapshot,
+        platform: GroupInventoryService.Platform
+    ) -> [GroupRowWrapper] {
+        groups.enumerated().map { offset, group in
+            GroupRowWrapper(
+                group: group, detail: snapshot.detail(for: group, platform), index: offset)
         }
     }
 
@@ -250,9 +263,11 @@ struct GroupsView: View {
                 let site = PageTableMetrics.headerFit(L("Site"), min: 60, ideal: 60, sortable: true)
                 Table(sortedSearches, sortOrder: searchesSort) {
                     TableColumn("Name", sortUsing: searchToken(.name)) { wrapper in
-                        Text(wrapper.search.name ?? L("Untitled Search"))
+                        let name = wrapper.search.name ?? L("Untitled Search")
+                        Text(name)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
+                            .help(name)
                     }
                     .width(min: 160, ideal: 160)
 
@@ -270,9 +285,11 @@ struct GroupsView: View {
                     TableColumn(
                         "Display Fields", sortUsing: searchToken(.displayFields, order: .reverse)
                     ) { wrapper in
-                        Text(Self.displayFieldsText(wrapper.search.displayFields))
+                        let fields = Self.displayFieldsText(wrapper.search.displayFields)
+                        Text(fields)
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
+                            .spokenDash(fields)
                     }
                     .width(min: displayFields.min, ideal: displayFields.ideal)
 
@@ -306,6 +323,11 @@ extension GroupsView {
     static let groupColumns = GroupColumn.allCases.map(\.rawValue)
     static let searchColumns = SearchColumn.allCases.map(\.rawValue)
 
+    /// What the Type cell shows and the column sorts by.
+    nonisolated static func typeLabel(_ group: ClassicGroupRow) -> String {
+        group.isSmart ? L("Smart") : L("Static")
+    }
+
     /// A group with no member count (the groups snapshot was not collected) is absent in Members,
     /// as its cell shows a dash. Status sorts as it reads: Empty, then Unused; blank is absent.
     nonisolated static func groupSortValue(
@@ -313,7 +335,7 @@ extension GroupsView {
     ) -> SortValue? {
         switch GroupColumn(rawValue: column) {
         case .name: SortValue.nonEmpty(group.name)
-        case .type: SortValue.nonEmpty(group.isSmart ? L("Smart") : L("Static"))
+        case .type: SortValue.nonEmpty(typeLabel(group))
         case .status: statusRank(detail)
         case .members: detail.memberCount.map { .number(Double($0)) }
         case .description: SortValue.nonEmpty(detail.description)
@@ -382,17 +404,29 @@ private struct GroupTableCard: View {
         TableSort.binding(raw: $sortRaw, default: nil, columns: GroupsView.groupColumns)
     }
 
-    /// The wrappers are built, then sorted, so each row keeps its `index` id.
-    private var rows: [GroupRowWrapper] {
-        let wrapped = groups.enumerated().map { offset, group in
-            GroupRowWrapper(
-                group: group, detail: snapshot.detail(for: group, platform), index: offset)
-        }
-        return AppLogger.signpost("table-sort") {
-            TableSort.sorted(wrapped, by: sort.wrappedValue.first) {
-                GroupsView.groupSortValue($0.group, $0.detail, $1)
-            }
-        }
+    /// A site's list of groups can run to thousands, so it sorts off the main actor and the table
+    /// shows the rows as they come until that lands (`SortedRows`).
+    @State private var sortedRows = SortedRows<GroupRowWrapper>()
+
+    private var sortStored: String { sort.wrappedValue.first?.stored ?? "" }
+
+    /// What the sorted rows were, or are to be, built from: either changing re-sorts.
+    private struct SortInput: Equatable {
+        let rows: [GroupRowWrapper]
+        let stored: String
+    }
+
+    private func resort(_ input: SortInput) async {
+        guard let built = await SortedRows.built(
+            source: input.rows, by: sort.wrappedValue.first, value: Self.sortValue)
+        else { return }
+        sortedRows = built
+    }
+
+    nonisolated private static func sortValue(
+        _ wrapper: GroupRowWrapper, _ column: String
+    ) -> SortValue? {
+        GroupsView.groupSortValue(wrapper.group, wrapper.detail, column)
     }
 
     /// The first click sorts in `order`: a count opens largest first.
@@ -403,7 +437,8 @@ private struct GroupTableCard: View {
     }
 
     var body: some View {
-        let visible = rows
+        let source = GroupsView.groupRows(groups, snapshot: snapshot, platform: platform)
+        let visible = sortedRows.shown(for: source, sort: sortStored)
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(
@@ -417,6 +452,9 @@ private struct GroupTableCard: View {
                     table(visible)
                 }
             }
+        }
+        .task(id: SortInput(rows: source, stored: sortStored)) {
+            await resort(SortInput(rows: source, stored: sortStored))
         }
     }
 
@@ -445,10 +483,10 @@ private struct GroupTableCard: View {
 
             TableColumn("Type", sortUsing: token(.type)) { wrapper in
                 Pill(
-                    text: wrapper.group.isSmart ? L("Smart") : L("Static"),
+                    text: GroupsView.typeLabel(wrapper.group),
                     tone: wrapper.group.isSmart ? .teal : .muted
                 )
-                .accessibilityLabel("\(wrapper.group.isSmart ? L("Smart") : L("Static")) group")
+                .accessibilityLabel("\(GroupsView.typeLabel(wrapper.group)) group")
             }
             .width(min: type, ideal: type)
 
@@ -461,29 +499,35 @@ private struct GroupTableCard: View {
             .width(min: status, ideal: status)
 
             TableColumn("Members", sortUsing: token(.members, order: .reverse)) { wrapper in
-                Text(wrapper.detail.memberCount.map(String.init) ?? "—")
+                let members = wrapper.detail.memberCount.map(String.init) ?? "—"
+                Text(members)
                     .countHelp(.groupMembers)
                     .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(Theme.Text.secondary)
+                    .spokenDash(members)
             }
             .width(min: members.min, ideal: members.ideal)
 
             TableColumn("Description", sortUsing: token(.description)) { wrapper in
                 let text = wrapper.detail.description ?? ""
-                Text(text.isEmpty ? "—" : text)
+                let shown = text.isEmpty ? "—" : text
+                Text(shown)
                     .font(.callout)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(text)
+                    .spokenDash(shown, nothing: true)
             }
             .width(min: description.min, ideal: description.ideal)
 
             TableColumn("ID", sortUsing: token(.id)) { wrapper in
-                Text(wrapper.group.id.map(String.init) ?? "—")
+                let id = wrapper.group.id.map(String.init) ?? "—"
+                Text(id)
                     .font(Theme.Fonts.mono(11))
                     .foregroundStyle(Theme.Text.tertiary(contrast))
+                    .spokenDash(id)
             }
             .width(min: id.min, ideal: id.ideal)
         }
@@ -509,7 +553,7 @@ private struct GroupTableCard: View {
 // MARK: - Table wrappers
 
 /// Wrapper to make ClassicGroupRow identifiable for Table
-private struct GroupRowWrapper: Identifiable {
+struct GroupRowWrapper: Identifiable, Equatable, Sendable {
     let group: ClassicGroupRow
     let detail: GroupInventoryService.GroupDetail
     let index: Int
@@ -524,7 +568,7 @@ private struct GroupRowWrapper: Identifiable {
 }
 
 /// Wrapper to make AdvancedMobileSearchRow identifiable for Table
-private struct SearchRowWrapper: Identifiable {
+struct SearchRowWrapper: Identifiable, Sendable {
     let search: AdvancedMobileSearchRow
     let index: Int
 
@@ -537,7 +581,7 @@ private struct SearchRowWrapper: Identifiable {
     }
 }
 #if DEBUG
-#Preview("Groups & Searches") { pagePreview(GroupsView()) }
+#Preview("Groups & Searches") { sortedPagePreview(GroupsView(), sorts: [:], height: 2_000) }
 #Preview("Groups & Searches, sorted") {
     sortedPagePreview(
         GroupsView(),

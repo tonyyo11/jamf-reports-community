@@ -467,7 +467,8 @@ struct TrendsHeroChart: View {
         for range: TrendRange, domain: ClosedRange<Date>, contrast: ColorSchemeContrast
     ) -> some AxisContent {
         let style = TrendAxis.labelStyle(for: range, in: domain)
-        AxisMarks(values: TrendAxis.labelledTicks(in: domain, step: style.step)) { value in
+        AxisMarks(values: TrendAxis.labelledTicks(
+            in: domain, step: style.step, format: style.format)) { value in
             let date = value.as(Date.self)
             let isFirst = date == domain.lowerBound && domain.lowerBound < domain.upperBound
             let isLast = date == domain.upperBound && domain.lowerBound < domain.upperBound

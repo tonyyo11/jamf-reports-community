@@ -69,16 +69,16 @@ struct SchoolADECard: View {
                         Text($0.serial).font(Theme.Fonts.mono(11))
                     }
                     .width(min: serial.min, ideal: serial.ideal)
-                    TableColumn("Name", sortUsing: token(.name)) { Text(Self.cell($0.name)) }
+                    TableColumn("Name", sortUsing: token(.name)) { dashedText(Self.cell($0.name)) }
                         .width(min: 120, ideal: 120)
-                    TableColumn("Model", sortUsing: token(.model)) { Text(Self.cell($0.model)) }
+                    TableColumn("Model", sortUsing: token(.model)) { dashedText(Self.cell($0.model)) }
                         .width(min: 90, ideal: 90)
                     TableColumn("Status", sortUsing: token(.status)) {
-                        Text(Self.statusText($0.status))
+                        dashedText(Self.statusText($0.status))
                     }
                     .width(min: status.min, ideal: status.ideal)
                     TableColumn("Profile", sortUsing: token(.profile)) {
-                        Text(Self.cell($0.profile))
+                        dashedText(Self.cell($0.profile))
                     }
                     .width(min: 100, ideal: 100)
                 }
@@ -99,6 +99,12 @@ struct SchoolADECard: View {
 
     /// A blank School value reads as a dash, not an empty cell.
     nonisolated static func cell(_ value: String) -> String { value.isEmpty ? "—" : value }
+
+    /// A cell's text with its dash spoken, and the whole value on hover where the narrowest
+    /// window cuts it ("Profile assig…", "iPad (10th ge…").
+    private func dashedText(_ shown: String) -> some View {
+        Text(shown).help(shown == "—" ? "" : shown).spokenDash(shown)
+    }
 
     /// Apple's ADE profile status as Jamf School passes it through (lowercase); any other
     /// value is shown as reported.
@@ -133,8 +139,7 @@ struct SchoolCopyItems: View {
 
 #if DEBUG
 private func adePreview(sorts: [String: String] = [:]) -> some View {
-    let defaults = previewDefaults(
-        suite: "JRCPreview.ade." + sorts.keys.sorted().joined(separator: ","), sorts: sorts)
+    let defaults = previewDefaults(suite: previewSuite("JRCPreview.ade", sorts), sorts: sorts)
     return SchoolADECard(devices: DemoData.schoolSnapshot.depDevices)
         .defaultAppStorage(defaults)
         .padding(.horizontal, Theme.Metrics.pagePadH)

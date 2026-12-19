@@ -60,6 +60,72 @@ final class ScheduleLastRunStatusTests: XCTestCase {
         XCTAssertEqual(updated[1].last, "—")
     }
 
+    /// Rows built from the policy or the schedule file have no next run, so Next Run and the
+    /// Next up callout read a dash on a live Mac until the health pass hands each its fire.
+    func testSchedulesTakeTheirNextFireAndKeepTheDashWithout() {
+        let label = "\(LaunchAgentWriter.labelPrefix).multi.managed-freshness"
+        let freshness = Schedule(
+            name: "f", profile: profile, schedule: "Daily 06:00", cadence: "daily",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: label)
+        var scan = freshness
+        scan.launchAgentLabel = "\(LaunchAgentWriter.labelPrefix).multi.managed-scan"
+        var unlabelled = freshness
+        unlabelled.launchAgentLabel = nil
+        let fire = Date(timeIntervalSince1970: 1_800_000_000)
+
+        let updated = WorkspaceStore.withLastRuns(
+            [freshness, scan, unlabelled], [:], nextFires: [label: fire])
+
+        XCTAssertEqual(updated[0].nextDate, fire)
+        XCTAssertEqual(updated[0].next, FileDisplay.date(fire))
+        XCTAssertNil(updated[1].nextDate)
+        XCTAssertEqual(updated[1].next, "—")
+        XCTAssertNil(updated[2].nextDate)
+        XCTAssertEqual(WorkspaceStore.withLastRuns([freshness], [:])[0].next, "—",
+                       "no fires given: the row is as built")
+
+        // A row a pass found no fire for (disabled, refused) loses the date an earlier pass
+        // gave it; a row the pass did not list is left as it is.
+        let dated = WorkspaceStore.withLastRuns([freshness, scan], [:], nextFires: [label: fire])
+        let cleared = WorkspaceStore.withLastRuns(dated, [:], nextFires: [label: nil])
+        XCTAssertNil(cleared[0].nextDate)
+        XCTAssertEqual(cleared[0].next, "—")
+        let untouched = WorkspaceStore.withLastRuns(dated, [:], nextFires: [:])
+        XCTAssertEqual(untouched[0].nextDate, fire)
+    }
+
+    /// A disabled schedule, or one the product guard refuses, fires nowhere, as the earliest
+    /// next run `nextScheduledRun` reads.
+    func testOnlyAnEnabledUnrefusedScheduleHasANextFire() {
+        let fire = Date(timeIntervalSince1970: 1_800_000_000)
+        func input(
+            _ label: String, enabled: Bool = true, refusal: String? = nil, fire: Date? = fire
+        ) -> LaunchAgentService.ScheduleHealthInput {
+            .init(label: label, displayName: label, enabled: enabled, profile: profile,
+                  expectedFire: nil, lastRunFinishedAt: nil, lastRunSuccess: nil,
+                  refusal: refusal, nextFire: fire)
+        }
+        let fires = WorkspaceStore.nextFires([
+            input("on"), input("off", enabled: false), input("refused", refusal: "no"),
+            input("manual", fire: nil),
+        ])
+        XCTAssertEqual(fires["on"], fire)
+        for label in ["off", "refused"] {
+            XCTAssertEqual(fires[label], .some(nil), "\(label) is listed with no date")
+        }
+        XCTAssertFalse(fires.keys.contains("manual"),
+                       "an enabled row whose fire does not parse keeps the date its plist gave it")
+        XCTAssertEqual(fires.count, 3)
+        // Two rows on one label: the earlier fire, and a row without one does not hide it.
+        let twice = WorkspaceStore.nextFires([
+            input("twice", fire: fire.addingTimeInterval(60)), input("twice"),
+            input("twice", fire: nil)])
+        XCTAssertEqual(twice["twice"], fire)
+        XCTAssertEqual(
+            WorkspaceStore.nextScheduledRun([input("on"), input("off", enabled: false)]), fire)
+    }
+
     func testSchedulesListPrintsTheStatusInEnglish() throws {
         let record = try XCTUnwrap(ScheduleRecord(schedule: Schedule(
             name: "nightly", profile: "ws", schedule: "Daily 06:00", cadence: "daily",

@@ -115,9 +115,9 @@ final class TrendAxisTests: XCTestCase {
 
     private func labelled(_ range: TrendRange, _ from: Date, _ to: Date) -> [Date] {
         let domain = from...to
+        let style = TrendAxis.labelStyle(for: range, in: domain)
         return TrendAxis.labelledTicks(
-            in: domain, step: TrendAxis.labelStyle(for: range, in: domain).step,
-            calendar: calendar)
+            in: domain, step: style.step, format: pinned(style.format), calendar: calendar)
     }
 
     private func names(_ dates: [Date], _ range: TrendRange, _ from: Date, _ to: Date) -> [String] {
@@ -164,6 +164,34 @@ final class TrendAxisTests: XCTestCase {
         let short = (a: date(2026, 11, 1), b: date(2026, 12, 4))
         XCTAssertEqual(TrendAxis.labelStyle(for: .all, in: short.a...short.b).step.component, .day)
         XCTAssertEqual(labelled(.all, short.a, short.b).first, short.a)
+    }
+
+    /// CodeRabbit on the 570 stack: 15% of a 26-week domain is 27 days, so Oct 1 is far enough
+    /// from Oct 31 to be kept and then prints "Oct 2026" beside the end's own "Oct 2026".
+    func testW26EndingOnAMonthsLastDayDoesNotLabelThatMonthTwice() {
+        let (a, b) = (date(2026, 5, 2), date(2026, 10, 31))
+        let ticks = labelled(.w26, a, b)
+        let labels = names(ticks, .w26, a, b)
+        XCTAssertEqual(labels,
+                       ["May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026"])
+        XCTAssertEqual(Set(labels).count, labels.count)
+        XCTAssertFalse(ticks.contains(date(2026, 10, 1)))
+    }
+
+    /// `.all` over about five months steps by month with the same 15% clearance.
+    func testAllOverAboutFiveMonthsEndingOnAMonthsLastDayDoesNotLabelThatMonthTwice() {
+        let (a, b) = (date(2026, 6, 3), date(2026, 10, 31))
+        XCTAssertEqual(TrendAxis.labelStyle(for: .all, in: a...b).step.component, .month)
+        let labels = names(labelled(.all, a, b), .all, a, b)
+        XCTAssertEqual(Set(labels).count, labels.count, "\(labels)")
+        XCTAssertEqual(labels.last, "Oct 2026")
+    }
+
+    /// A domain that starts on a month's last day cannot repeat its start's month either.
+    func testW26StartingOnAMonthsLastDayDoesNotLabelThatMonthTwice() {
+        let (a, b) = (date(2026, 4, 30), date(2026, 10, 28))
+        let labels = names(labelled(.w26, a, b), .w26, a, b)
+        XCTAssertEqual(Set(labels).count, labels.count, "\(labels)")
     }
 
     func testOneSnapshotIsOneLabel() {

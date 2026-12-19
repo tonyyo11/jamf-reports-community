@@ -34,6 +34,7 @@ behaviour is there but nothing checks it automatically.
 | Reduce Transparency: glass surfaces fall back to solid backgrounds, also on macOS 26 | Tested (`GlassSurfaceKind`) |
 | Icons beside text or inside a labelled control are hidden from VoiceOver | Tested against the views' source (`IconAccessibilityTests`), for the screens it lists (Schedules, Data Sources and its Source timing card, Backups, Config) |
 | Text contrast: the ratio of each text color against the dark surfaces is recorded in `ThemeSemanticTokens.swift` | In code |
+| Sortable tables (Policies, Groups, Backups, Reports, Automation schedules, Health Audit, School ADE): a cell with no value shows a dash and VoiceOver says "Not available" | In code (`spokenDash`) |
 
 ### HTML report and PDF
 
@@ -64,6 +65,11 @@ so there or open an issue.
 - **App:** a colored bar that shows a level (the Health Audit's "Affected" bar, compliance and
   policy bars) is colored by severity and carries its number, not a status word. Chart series
   are told apart by color.
+- **App:** the sortable tables sort by clicking a column heading, the system table's own header,
+  which VoiceOver announces as sortable. No second control sorts them, and nothing here checks
+  that VoiceOver or Full Keyboard Access reaches a heading and reads its direction: that needs a
+  person with VoiceOver on a Mac. The sort order is read from the table's stored sort, which the
+  tests cover.
 - **App:** SwiftUI views hosted in a unit test expose no labels to the accessibility API, so
   nothing checks a screen's spoken output end to end. `IconAccessibilityTests` reads the source of
   the screens it lists; an icon on another screen is not checked until someone adds a row.

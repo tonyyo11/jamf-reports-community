@@ -175,6 +175,33 @@ final class StaleHealthReadTests: XCTestCase {
         await store.refreshAutomationHealth(now: afterTheWindow)
         XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [.overdue])
     }
+
+    /// The pass hands each schedule row its next fire by label, across every workspace's rows
+    /// (the Schedules list shows them all), and takes the date from a row that no longer
+    /// qualifies: the join between the health inputs and `store.schedules` that Next Run reads.
+    func testAHealthReadGivesEachScheduleRowItsNextFire() async throws {
+        try useTemporaryRoot(creating: [])
+        let store = makeStore()
+        let mine = dailyScheduleFiringAtTen(profile: "alpha")
+        var off = dailyScheduleFiringAtTen(profile: "alpha")
+        off.launchAgentLabel = "\(LaunchAgentWriter.labelPrefix).alpha.off"
+        off.enabled = false
+        off.next = "Dec 1, 10:00"
+        off.nextDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let theirs = dailyScheduleFiringAtTen(profile: "beta")
+        store.schedules = [mine, off, theirs]
+        store.profile = "alpha"
+        let now = afterTheWindow
+
+        await store.refreshAutomationHealth(now: now)
+
+        let fire = try XCTUnwrap(store.schedules[0].nextDate)
+        XCTAssertGreaterThan(fire, now)
+        XCTAssertEqual(store.schedules[0].next, FileDisplay.date(fire))
+        XCTAssertNil(store.schedules[1].nextDate, "a disabled row loses the date it had")
+        XCTAssertEqual(store.schedules[1].next, "—")
+        XCTAssertNotNil(store.schedules[2].nextDate, "another workspace's row is dated too")
+    }
 }
 
 /// Holds a detached read at a known point until the test lets it go. The first caller blocks;

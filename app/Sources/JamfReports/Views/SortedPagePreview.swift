@@ -1,6 +1,13 @@
 #if DEBUG
 import SwiftUI
 
+/// A suite name for `sorts`: its keys and values, so two previews of one table sorted two ways
+/// never share a suite (the second would clear the first's keys).
+func previewSuite(_ base: String, _ sorts: [String: String]) -> String {
+    base + "." + sorts.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        .joined(separator: ",")
+}
+
 /// A defaults suite of its own holding `sorts` (a `tableSort.<table>` key to its
 /// `<column>:asc|desc` value), so a preview never writes the app's. Name the suite for the
 /// preview: two previews sharing one would clear each other's keys.
@@ -13,19 +20,29 @@ func previewDefaults(suite: String, sorts: [String: String]) -> UserDefaults {
     return defaults
 }
 
-/// A screen over the demo workspace opened on stored table sorts. `height` shows a page whose
-/// tables sit below the first screen.
+/// A screen over the demo workspace opened on stored table sorts; `sorts: [:]` opens every table
+/// unsorted, whatever the Mac running the preview has stored. `height` shows a page whose tables
+/// sit below the first screen.
 @MainActor
 func sortedPagePreview(
-    _ page: some View, sorts: [String: String], height: CGFloat = 900
+    _ page: some View, sorts: [String: String], height: CGFloat = 900,
+    workspace: WorkspaceStore = WorkspaceStore(demoMode: true)
 ) -> some View {
-    let suite = "JRCPreview.sortedPage." + sorts.keys.sorted().joined(separator: ",")
-    let defaults = previewDefaults(suite: suite, sorts: sorts)
+    let defaults = previewDefaults(suite: previewSuite("JRCPreview.sortedPage", sorts), sorts: sorts)
     return page
-        .environment(WorkspaceStore(demoMode: true))
+        .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
         .defaultAppStorage(defaults)
+}
+
+/// The demo Jamf School workspace, which a School screen reads: its demo products come from the
+/// profile, and the School district has no Jamf Protect.
+@MainActor
+func schoolPreviewWorkspace() -> WorkspaceStore {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.setProfile("meridianedu")
+    return workspace
 }
 #endif

@@ -238,6 +238,30 @@ extension TrendsView {
         .environment(\.colorScheme, .light)
 }
 
+/// A percent line whose newest value is `last`, in the export's own canvas: 0 and 100 sit on the
+/// plot's edges, where the end label (a text as tall as its centre point is high) must not be
+/// cut off.
+@MainActor private func endLabelEdgePreview(last: Double) -> some View {
+    let metric = TrendSeries.Metric.stability
+    let dates = Array(TrendDemoSeries.dates.suffix(8))
+    let values = Array(([62, 58, 71, 66, 80, 74, 69] as [Double]).prefix(dates.count - 1)) + [last]
+    let points = TrendDemoSeries.points(dates: dates, values: values, range: .w26)
+    let label = metric.displayLabel(
+        benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30)
+    return DashboardExportCanvas(
+        title: label, subtitle: "Newest value \(Int(last))", footnote: nil, source: "demo data"
+    ) {
+        ChartExportView(
+            trendPoints: points, metric: metric,
+            domain: (dates.first ?? Date())...(dates.last ?? Date()), axisLabel: label,
+            definitionChanges: [], alertLevels: [], shadesAlerts: true, labelsLineEnd: true)
+    }
+}
+
+#Preview("Trends: Exported chart, newest value 100") { endLabelEdgePreview(last: 100) }
+#Preview("Trends: Exported chart, newest value 50") { endLabelEdgePreview(last: 50) }
+#Preview("Trends: Exported chart, newest value 0") { endLabelEdgePreview(last: 0) }
+
 #Preview("Trends: Archive bars") {
     let metric = TrendSeries.Metric.stability
     let values = TrendDemoSeries.values(for: metric, scope: .whole)

@@ -426,9 +426,11 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
         return formatter
     }
 
+    /// The label when one was set, else the folder name: what the Backup column shows and sorts by.
+    var displayName: String { label.isEmpty ? name : label }
+
     /// VoiceOver label for a backup row: display name, file count, size, date.
     var accessibilityLabel: String {
-        let displayName = label.isEmpty ? name : label
         let failed = proFailed ? L(", Jamf Pro part failed")
             : proSkipped && !noJamfPro ? L(", Jamf Pro part skipped") : ""
         return L("\(displayName)\(failed), \(fileCount) files, \(sizeLabel), created \(createdLabel)")
@@ -436,7 +438,6 @@ struct BackupRecord: Identifiable, Sendable, Hashable {
 
     /// VoiceOver summary describing the backup's content and purpose.
     var accessibilitySummary: String {
-        let displayName = label.isEmpty ? name : label
         return L("Configuration backup: \(displayName), \(fileCount) files, created \(createdLabel)")
     }
 }
