@@ -3,9 +3,9 @@
 Most likely failure modes, what they mean, and the recovery path. Walk this list before
 opening an issue. The app's **Run History** screen streams full `jamf-cli` output for any
 run the app itself scheduled or ran — a schedule built in the Automation screen, or a
-manual Collect/Generate from the GUI. A `jamf-reports collect` or `generate` run
-records there as a `cli-collect` or `cli-generate` run; the other CLI commands (`html`,
-`backup`, `check`, `device`) and your own cron/launchd wrapper around them do not appear
+manual Collect/Generate from the GUI. A `jamf-reports collect`, `generate`, `html` or `backup` run
+records there as a `cli-collect`, `cli-generate`, `cli-html` or `cli-backup` run; the other CLI
+commands (`check`, `device`) and your own cron/launchd wrapper around them do not appear
 there, so use `log stream` (below) for those. Copy whichever output applies into an
 issue if a failure is not listed here.
 
@@ -345,7 +345,13 @@ The `jamf-reports` command-line tool also returns its own exit codes:
 
 | Code | Meaning |
 |---|---|
+| 0 | ok, or a scheduled run skipped on purpose |
+| 1 | failed, a collect where no source landed included |
+| 7 | partial: some sources, sheets or a scheduled backup's Protect part did not land; what landed is written |
 | 75 | Not run — a collect, a report or a scheduled run on this Mac holds the lock. Run it again when that finishes. |
+
+The full table, `backup`'s pass-through codes included, is in
+[Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line#exit-codes).
 
 Collecting and writing reports share one lock on each Mac, so they never overlap. If you
 run `jamf-reports collect`, `generate`, `html` or `backup`, or `--scheduled-run`, while the

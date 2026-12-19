@@ -30,6 +30,8 @@ final class CLIParsingTests: XCTestCase {
         for arg in ["-psn_0_12345", "-NSDocumentRevisionsDebugMode", "-AppleLanguages"] {
             XCTAssertFalse(JamfReportsCLI.routesToCLI(arg), arg)
         }
+        // Two dashes is never Launch Services: a mistyped `--word` fails in the CLI with 64.
+        for arg in ["--foo", "--verison"] { XCTAssertTrue(JamfReportsCLI.routesToCLI(arg), arg) }
         // A bare path is a word too: the app declares no document types, so the CLI rejects it.
         XCTAssertTrue(JamfReportsCLI.routesToCLI("/some/file.txt"))
     }
@@ -47,10 +49,71 @@ final class CLIParsingTests: XCTestCase {
     }
 
     func testTierParsing() {
-        XCTAssertEqual(CLIRun.parseTiers("refresh,inventory").count, 2)
-        XCTAssertEqual(CLIRun.parseTiers(nil), Set(CollectionTier.allCases))
-        XCTAssertEqual(CLIRun.parseTiers("garbage"), Set(CollectionTier.allCases))
-        XCTAssertEqual(CLIRun.parseTiers("refresh, scan"), [.refresh, .scan])
+        XCTAssertEqual(try CLIRun.parseTiers("refresh,inventory").count, 2)
+        XCTAssertEqual(try CLIRun.parseTiers(nil), Set(CollectionTier.allCases))
+        XCTAssertEqual(try CLIRun.parseTiers(""), Set(CollectionTier.allCases))
+        XCTAssertEqual(try CLIRun.parseTiers("refresh, scan"), [.refresh, .scan])
+    }
+
+    /// D13: a token that is not a tier is a usage error (exit 64), not a widened run.
+    func testUnknownTierTokenIsAUsageError() throws {
+        for csv in ["garbage", "refresh,bogus"] {
+            XCTAssertThrowsError(try CLIRun.parseTiers(csv), csv) { error in
+                XCTAssertTrue(error is ValidationError, csv)
+                XCTAssertEqual(JamfReportsCLI.exitCode(for: error).rawValue, 64, csv)
+            }
+        }
+        let cmd = try Collect.parse(["--profile", "dummy", "--tiers", "bogus"])
+        XCTAssertThrowsError(try CLIRun.parseTiers(cmd.tiers))
+    }
+
+    /// D13: `--version` prints the version and exits 0; a mistyped `--word` exits 64.
+    func testVersionAndMistypedFlag() {
+        XCTAssertThrowsError(try JamfReportsCLI.parseAsRoot(["--version"])) { error in
+            XCTAssertEqual(JamfReportsCLI.exitCode(for: error).rawValue, 0)
+            XCTAssertEqual(JamfReportsCLI.message(for: error), AppVersionState.currentVersion)
+        }
+        for arg in ["--verison", "--foo"] {
+            XCTAssertThrowsError(try JamfReportsCLI.parseAsRoot([arg]), arg) { error in
+                XCTAssertEqual(JamfReportsCLI.exitCode(for: error).rawValue, 64, arg)
+            }
+        }
+    }
+
+    /// D13: the one parser for the flags a schedule writes. A bad value is a usage error; the
+    /// arguments of a pre-2.8 plist (no `--mode`, `--tiers` or `--label`) still parse.
+    func testScheduledRunArguments() throws {
+        let base = ["jamf-reports", "--scheduled-run", "--profile", "dummy"]
+        let legacy = try ScheduledRunArguments.parse(base, allProfiles: false)
+        XCTAssertEqual(legacy.mode, .jamfCLIOnly)
+        XCTAssertNil(legacy.tiers)
+        XCTAssertNil(legacy.label)
+        let agent = "\(LaunchAgentWriter.labelPrefix).dummy.nightly"
+        let full = try ScheduledRunArguments.parse(
+            base + ["--mode", "jamf-cli-full", "--tiers", "refresh,scan",
+                    "--label", agent], allProfiles: false)
+        XCTAssertEqual(full.mode, .jamfCLIFull)
+        XCTAssertEqual(full.tiers, [.refresh, .scan])
+        XCTAssertEqual(full.label, agent)
+        XCTAssertEqual(
+            try ScheduledRunArguments.parse(base + ["--mode", "csv-assisted"], allProfiles: false)
+                .mode, .jamfCLIFull)
+        let bad: [[String]] = [
+            ["--mode", "bogus"], ["--mode"], ["--mode", "--verbose"], ["--tiers", "bogus"],
+            ["--label", "has space"], ["--label", ".."],
+        ]
+        for extra in bad {
+            XCTAssertThrowsError(try ScheduledRunArguments.parse(base + extra, allProfiles: false),
+                                 "\(extra)")
+        }
+        XCTAssertThrowsError(try ScheduledRunArguments.parse(
+            base + ["--all-profiles", "--exclude-profiles", "ok,a%0Ab"], allProfiles: true))
+        // Without --all-profiles the exclusion list is not read at all.
+        XCTAssertNoThrow(try ScheduledRunArguments.parse(
+            base + ["--exclude-profiles", "a%0Ab"], allProfiles: false))
+        XCTAssertEqual(try ScheduledRunArguments.parse(
+            base + ["--all-profiles", "--exclude-profiles", "ok, two,"], allProfiles: true)
+            .excludeProfiles, "ok, two,")
     }
 
     func testCollectParsesProfileAndTiers() throws {
@@ -99,17 +162,17 @@ final class CLIParsingTests: XCTestCase {
         XCTAssertThrowsError(try CLIRun.resolveTemplate("nonsense"))
     }
 
-    // MARK: - collectRoutingConfig (CLI `collect` → CollectRouter tolerant load)
+    // MARK: - routingConfig (the product-routing read every CLI collect, backup and schedule uses)
 
-    func testCollectRoutingConfigIsNilForMissingWorkspace() {
+    func testRoutingConfigIsNilForMissingWorkspace() throws {
         let slug = "no-such-workspace-\(UUID().uuidString.prefix(8).lowercased())"
         if let workspace = ProfileService.workspaceURL(for: slug) {
             try? FileManager.default.removeItem(at: workspace)
         }
-        XCTAssertNil(collectRoutingConfig(profile: slug))
+        XCTAssertNil(try routingConfig(profile: slug))
     }
 
-    func testCollectRoutingConfigDegradesToNilOnUnparseableYAML() throws {
+    func testRoutingConfigThrowsOnUnparseableYAML() throws {
         let slug = "collect-routing-bad-\(UUID().uuidString.prefix(8).lowercased())"
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: slug))
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
@@ -120,12 +183,11 @@ final class CLIParsingTests: XCTestCase {
         // just decode around.
         try "- one\n- two\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        // Must degrade to nil (→ CollectRouter defaults to Jamf Pro), not throw
-        // and abort the collect the way `CLIRun.loadProfile` would.
-        XCTAssertNil(collectRoutingConfig(profile: slug))
+        // Nil would route a School profile as Jamf Pro, so a file that exists fails.
+        XCTAssertThrowsError(try routingConfig(profile: slug))
     }
 
-    func testCollectRoutingConfigLoadsValidSchoolConfig() throws {
+    func testRoutingConfigLoadsValidSchoolConfig() throws {
         let slug = "collect-routing-school-\(UUID().uuidString.prefix(8).lowercased())"
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: slug))
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
@@ -133,7 +195,7 @@ final class CLIParsingTests: XCTestCase {
         let yaml = "school_cli:\n  enabled: true\n  profile: \"\(slug)\"\n"
         try yaml.write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        let config = try XCTUnwrap(collectRoutingConfig(profile: slug))
+        let config = try XCTUnwrap(try routingConfig(profile: slug))
         XCTAssertEqual(ProfileProductType.detect(from: config, profile: slug).type, .jamfSchool,
                         "a real config must route School — not the nil-degrades-to-Pro default")
     }
@@ -189,5 +251,34 @@ final class CLIParsingTests: XCTestCase {
         try pipe.fileHandleForWriting.close()
         let read = pipe.fileHandleForReading.readDataToEndOfFile()
         XCTAssertEqual(String(decoding: read, as: UTF8.self), "a\u{1B}[2Jb\n")
+    }
+}
+
+/// D7: the root guard and the bootstrap decision both read `argv[1]` through one predicate.
+final class RootGuardTests: XCTestCase {
+    private func refusal(_ uid: uid_t, _ args: [String]) -> String? {
+        JamfReportsCLI.rootRefusal(effectiveUID: uid, arguments: ["jamf-reports"] + args)
+    }
+
+    func testRootIsRefusedAtEveryEntryExceptHelpAndVersion() {
+        let refused = [["--tick"], ["--scheduled-run", "--profile", "x"], ["collect"],
+                       ["schedules", "--help"], ["genrate"], [], ["-psn_0_1"]]
+        for args in refused { XCTAssertNotNil(refusal(0, args), "\(args)") }
+        for args in [["--help"], ["-h"], ["help"], ["--version"], ["--version", "x"]] {
+            XCTAssertNil(refusal(0, args), "\(args)")
+        }
+    }
+
+    func testANonRootUserIsNeverRefused() {
+        for args in [["--tick"], ["collect"], []] { XCTAssertNil(refusal(501, args), "\(args)") }
+    }
+
+    func testOnlyASubcommandOtherThanVerifyRegistersTheBackgroundItem() {
+        for arg in JamfReportsCLI.subcommandNames where arg != "verify" {
+            XCTAssertTrue(JamfReportsCLI.registersBackgroundItem(arg), arg)
+        }
+        for arg in ["verify", "help", "--help", "-h", "--version", "genrate", nil] {
+            XCTAssertFalse(JamfReportsCLI.registersBackgroundItem(arg), arg ?? "nil")
+        }
     }
 }

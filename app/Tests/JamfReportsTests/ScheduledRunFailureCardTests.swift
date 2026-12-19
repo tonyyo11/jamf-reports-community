@@ -44,6 +44,34 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         JamfCLIInstaller.installedVersionProbe = { "1.28.0" }
         let outcome = await runSchedule(schedule(.snapshotOnly), verbose: false)
         XCTAssertEqual(outcome.exitCode, 1)
+        XCTAssertEqual(outcome.outcome, .failed, "progress.outcome reaches the carrier")
+        XCTAssertEqual(outcome.processExitCode, 1)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertTrue(WebhookCapture.posted.first?.contains("Failed") == true)
+    }
+
+    /// A CLI collect where no source landed is failed: record 1/false and one failure card.
+    func testACLICollectWhereNothingLandedPostsTheFailureCard() async throws {
+        let config = try XCTUnwrap(try routingConfig(profile: profile))
+        let outcome = try await Collect.perform(
+            profile: profile, tiers: [.refresh], force: true, config: config,
+            proCollect: { _, _, _, _, _, _, onLine in
+                onLine(.init(
+                    timestamp: Date(), level: .fail,
+                    text: "\(ReportEngine.summaryNotWrittenMarker) "
+                        + ReportEngine.noSourceLandedReason))
+                return .collected
+            })
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(outcome.exitCode(passthrough: 0), 1)
+        let label = CLIRunSignals.cliLabel(
+            workspace: try XCTUnwrap(WorkspaceID(profile)), kind: .collect)
+        let status = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+            .appendingPathComponent("automation/\(label)_status.json")
+        let json = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: status)) as? [String: Any])
+        XCTAssertEqual(json["exit_code"] as? Int, 1)
+        XCTAssertEqual(json["success"] as? Bool, false)
         XCTAssertEqual(WebhookCapture.posted.count, 1)
         XCTAssertTrue(WebhookCapture.posted.first?.contains("Failed") == true)
     }
@@ -150,7 +178,7 @@ final class ScheduledRunFailureCardTests: XCTestCase {
             config: try loadConfig(), profile: profile, mode: .snapshotOnly,
             errorDescription: "refused", recorder: recorder, scheduleKey: "a",
             stateRoot: root.appendingPathComponent("card-state"))
-        recorder.finish(exitCode: 1)
+        recorder.finish(outcome: .failed, exitCode: 1)
         let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
         XCTAssertTrue(text.contains("failure webhook notification failed for '\(profile)': HTTP 503"),
                       text)

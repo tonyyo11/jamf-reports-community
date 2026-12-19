@@ -14,9 +14,10 @@ Two of these features — metric alerts and webhook notifications — plus Run H
 fire from **any** run of the report machinery, whether it comes from the app's own
 schedules (managed or hand-built, run from the bundled background item) or from the
 included `jamf-reports` CLI. A `jamf-reports collect` evaluates metric alerts and posts the
-notify digest exactly like a snapshot-only scheduled run; a `jamf-reports generate` posts
-its digest like a jamf-cli-only run (it generates from cache, so it does not evaluate
-alerts). Both record to Run History under a distinct `cli-collect` / `cli-generate` label,
+notify digest exactly like a snapshot-only scheduled run; a `jamf-reports generate` or `html`
+posts its digest like a jamf-cli-only run (it generates from cache, so it does not evaluate
+alerts), and a complete `backup` posts its own. All record to Run History under a distinct
+`cli-collect` / `cli-generate` / `cli-html` / `cli-backup` label,
 so a self-scheduled cron/launchd job that calls the CLI is no longer invisible.
 
 Every scheduled run also records **failing config checks** in its own log. A run collects
@@ -37,9 +38,9 @@ dead-man coverage, add the schedule to the app instead — the Automation screen
 ## The data freshness strip
 
 The dead-man switch asks whether the schedule fired. This asks a different question:
-**did the data actually land?** A run can fire, exit 0, and still leave one source months
-stale — a per-source failure is a warning in the run log and never reaches the run's exit
-code. Before 2.7.0 that degradation was only visible on whichever screen happened to read
+**did the data actually land?** A run can fire, exit 7 (partial), and leave one source
+months stale: the run log names the source, and the exit code says only that something did
+not land. Before 2.7.0 that degradation was only visible on whichever screen happened to read
 that source.
 
 The strip sits across the top of the window on **every** screen, so you no longer have to
@@ -222,6 +223,11 @@ output directory) is the only cover. Once the item is registered and approved, t
 switch itself runs every five minutes regardless of the GUI, so this is now a narrower gap
 than "every scheduled run happened to stop" — it is specifically "the one thing that runs
 everything else was never allowed to run at all."
+
+The same gap opens when nobody is logged in. The background item is a per-user launch agent
+and the dead-man switch runs inside it, so a Mac at the login window runs nothing and reports
+nothing. Set `notify.heartbeat: true` and alert on a day with no heartbeat card; that is the
+only signal that works when the Mac cannot speak.
 
 ## Metric alerts
 

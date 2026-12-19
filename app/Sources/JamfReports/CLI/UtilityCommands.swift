@@ -8,42 +8,65 @@ struct Backup: AsyncParsableCommand {
             + "Jamf School workspace without Jamf Protect, or another product's profile.")
     @Option(help: "Workspace profile slug.") var profile: String
 
-    static func refusal(profile: String) -> String? {
-        CollectRouter.backupRefusal(
-            profile: profile, config: collectRoutingConfig(profile: profile))
+    static func refusal(profile: String) throws -> String? {
+        CollectRouter.backupRefusal(profile: profile, config: try routingConfig(profile: profile))
     }
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
         // Before the tick lock and before anything is written, once: the bridge would print
         // the same refusal and ArgumentParser would print it again as an error.
-        if let refusal = Self.refusal(profile: profile) { CLIRun.fail(refusal) }
-        let code = try await CLIRun.exclusively(profile: profile) { () -> Int32 in
+        let refusal: String?
+        do { refusal = try Self.refusal(profile: profile) } catch {
+            CLIRun.fail(CLIRun.undecodableConfigText(error))
+        }
+        if let refusal { CLIRun.fail(refusal) }
+        let (code, outcome) = try await CLIRun.exclusively(profile: profile) {
+            () -> (Int32, RunOutcome) in
+            try await Self.perform(profile: profile)
+        }
+        // After the lock is given back: `fail` and `finish` can end the process. jamf-cli's own
+        // code passes through; a timeout's -2 exits 1, not 254.
+        if code != 0 {
+            CLIRun.fail(
+                CLIBridge.explainExit(code, operation: "Backup for '\(profile)'"),
+                code: outcome.exitCode(passthrough: code))
+        }
+        try CLIRun.finish(
+            outcome,
+            partial: "backup for '\(profile)' is incomplete; the lines above say which "
+                + "product's part is missing",
+            failed: "backup for '\(profile)' failed")
+    }
+
+    /// The backup in a Run History record of its own, returning jamf-cli's exit and the outcome.
+    static func perform(profile: String) async throws -> (Int32, RunOutcome) {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
+        let onLine = signals.teeing(CLIRun.printLogLine)
+        do {
             let bridge = await MainActor.run { CLIBridge() }
             // Label like the GUI/scheduled path so a cron'd `backup` participates in
             // the same "keep newest 10" retention instead of growing unbounded.
             let label = "scheduled-\(BackupMaintenance.dateStamp())"
-            let run = try await bridge.backupRun(
-                profile: profile, label: label, onLine: CLIRun.printLogLine)
-            let code = run.exit
-            // Run housekeeping BEFORE the possible CLIRun.fail below (which exits the
-            // process) so an exit-7 partial export is pruned like any other backup —
-            // CLIRun.fail never returns, so housekeeping is otherwise unreachable.
-            // Second caller of the shared housekeeping (the scheduled run is the other):
-            // prune old scheduled backups and sweep abandoned `.tmp-*` staging dirs.
-            if CLIBridge.backupOutputIsPrunable(exit: code) {
+            let run = try await bridge.backupRun(profile: profile, label: label, onLine: onLine)
+            // Run housekeeping BEFORE the possible CLIRun.fail in `run()` (which exits the
+            // process) so an exit-7 partial export is pruned like any other backup. Second
+            // caller of the shared housekeeping (the scheduled run is the other): prune old
+            // scheduled backups and sweep abandoned `.tmp-*` staging dirs.
+            if CLIBridge.backupOutputIsPrunable(exit: run.exit) {
                 BackupMaintenance.performPostSuccessHousekeeping(
-                    profile: profile, justFinished: run.folder,
-                    onLine: CLIRun.printLogLine)
+                    profile: profile, justFinished: run.folder, onLine: onLine)
             }
-            return code
-        }
-        // Explain the exit code (cause + remediation) rather than printing a bare
-        // integer — same translation the GUI and the scheduled path use.
-        if code != 0 {
-            CLIRun.fail(
-                CLIBridge.explainExit(code, operation: "Backup for '\(profile)'"), code: code
-            )
+            // Explain the exit code (cause + remediation) rather than a bare integer: the same
+            // translation the GUI and the scheduled path use.
+            let detail = run.exit == 0 ? nil : CLIBridge.explainExit(
+                run.exit, operation: "Backup for '\(profile)'")
+            let outcome = await signals.finishBackup(
+                code: run.exit, keptNothing: run.folder == nil, failureDetail: detail)
+            return (run.exit, outcome)
+        } catch {
+            await signals.finishFailure(error)
+            throw error
         }
     }
 }
@@ -62,8 +85,6 @@ struct Scaffold: AsyncParsableCommand {
     func run() async throws {
         CLIRun.requireSafeOutput(out)
         let outURL = URL(fileURLWithPath: out)
-        try FileManager.default.createDirectory(
-            at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         // A workspace's own config.yaml gets its `profiles:` block (D3). Anywhere else the
         // file is profile-agnostic (`jamf_cli.profile: ""`), since a block must name the
         // workspace it serves. Like Python's `scaffold`, this OVERWRITES `--out` if it
@@ -73,8 +94,10 @@ struct Scaffold: AsyncParsableCommand {
         }
         let profile = workspace ?? ""
         let kind = workspace.map { ProfilesConfigWriter.NewWorkspace.of($0) }
+        let existed = FileManager.default.fileExists(atPath: outURL.path)
+        try prepareFolder(of: outURL, workspace: workspace, kind: kind)
         guard let csv else {
-            try keepCopy(of: outURL)
+            if existed { try keepCopy(of: outURL) }
             let written = try ScaffoldService.writeMinimalConfig(
                 to: outURL, profile: profile, workspace: kind)
             SharedConfigPin.confirmWrittenConfig(written, at: outURL)
@@ -84,11 +107,29 @@ struct Scaffold: AsyncParsableCommand {
         let sample = try ScaffoldService.readSample(from: URL(fileURLWithPath: csv))
         let eas = ScaffoldService.proposeEAs(
             headers: sample.headers, sampleRows: sample.rows, mappedHeaders: [])
-        try keepCopy(of: outURL)
+        if existed { try keepCopy(of: outURL) }
         let written = try ScaffoldService.writeConfig(
             to: outURL, eas: eas, profile: profile, workspace: kind)
         SharedConfigPin.confirmWrittenConfig(written, at: outURL)
         print(outURL.path)
+    }
+
+    /// A workspace folder is made through `initializeWorkspace`, the seam the GUI uses (owner-only
+    /// folders, the never-index marker), after the case-variant check it lacks. Any other folder
+    /// is made owner-only too.
+    private func prepareFolder(
+        of outURL: URL, workspace: String?, kind: ProfilesConfigWriter.NewWorkspace?
+    ) throws {
+        guard let workspace else {
+            try FileManager.default.createDirectory(
+                at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            return
+        }
+        if let refusal = CLIRun.profileRefusal(workspace) { CLIRun.fail(refusal) }
+        try ReportEngine.initializeWorkspace(
+            profile: workspace, workspacesRoot: ProfileService.workspacesRoot(), kind: kind,
+            onLine: { _ in })
     }
 
     /// On stderr, so stdout stays the one path a script reads.
@@ -96,12 +137,12 @@ struct Scaffold: AsyncParsableCommand {
         guard let backup = try ConfigService.backUp(url) else { return }
         let omitted = ConfigService.backupOmissions(backup)
         let restore = omitted.count > 1 ? "them" : "it"
-        FileHandle.standardError.write(
-            Data(("note: kept a copy of the existing file at \(backup.path)"
+        CLIRun.write(
+            "note: kept a copy of the existing file at \(backup.path)"
                 + (omitted.isEmpty ? "" : "; its \(omitted.joined(separator: " and ")) "
                     + "\(omitted.count > 1 ? "are" : "is") not kept, so enter \(restore) again "
                     + "after a restore")
-                + "\n").utf8))
+                + "\n", to: .standardError)
     }
 }
 
@@ -201,6 +242,7 @@ struct Capabilities: AsyncParsableCommand {
     @Flag(help: "Emit machine-readable JSON.") var json = false
 
     func run() async throws {
+        defer { TickerWakeCheck.report() }
         let bridge = await MainActor.run { CLIBridge() }
         let snapshot = await CapabilityService.probe(executor: DefaultCLIExecutor(bridge: bridge))
         if json {
@@ -249,9 +291,15 @@ struct Device: AsyncParsableCommand {
     @Option(help: "Workspace profile slug.") var profile: String
     @Option(help: "Device serial number or id.") var id: String
 
-    /// No onLine: `CLIRun.fail` is the one place the text is printed.
+    /// No onLine: `CLIRun.fail` is the one place the text is printed. A config.yaml that does not
+    /// decode cannot say which product this is, as for `collect` and `backup` (D10): the Pro
+    /// gate's own read would take it for Jamf Pro on its own profile.
     static func refusal(profile: String) async -> String? {
-        await CLIBridge.refusesProCommand(profile: profile, operation: "Device lookup", onLine: nil)
+        do { _ = try routingConfig(profile: profile) } catch {
+            return CLIRun.undecodableConfigText(error)
+        }
+        return await CLIBridge.refusesProCommand(
+            profile: profile, operation: "Device lookup", onLine: nil)
     }
 
     func run() async throws {
@@ -263,8 +311,9 @@ struct Device: AsyncParsableCommand {
             CLIRun.fail("device lookup failed for '\(id)' (auth, or device not found)", code: 1)
         }
         if result.fromCache {
-            FileHandle.standardError.write(
-                Data("warning: live lookup failed — returned last-known-good cache\n".utf8))
+            CLIRun.write(
+                "warning: live lookup failed — returned last-known-good cache\n",
+                to: .standardError)
         }
         CLIRun.write(String(decoding: result.data, as: UTF8.self) + "\n", to: .standardOutput)
     }

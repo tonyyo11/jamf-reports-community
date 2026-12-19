@@ -2,6 +2,81 @@ import Foundation
 import Synchronization
 import OSLog
 
+/// How a run ended, decided once where its record is finished (`decide`) and mapped to the
+/// process exit (`exitCode(passthrough:)`). The tick's retries keep reading the run's own exit
+/// code and `incomplete`, never this.
+enum RunOutcome: String, Codable, Sendable {
+    case ok, partial, failed, skipped
+
+    /// The first rule that applies: a skip on purpose, a non-zero exit, nothing landed with no
+    /// kind skipped as not due, anything missing, else ok.
+    static func decide(
+        exitCode: Int32, sheetFailures: Int = 0, incomplete: Bool, nothingLanded: Bool,
+        skipped: Bool
+    ) -> RunOutcome {
+        if skipped { return .skipped }
+        if exitCode != 0 || nothingLanded { return .failed }
+        return incomplete || sheetFailures > 0 ? .partial : .ok
+    }
+
+    /// A backup, for the CLI and the scheduled path alike: one that kept nothing (no Jamf Pro
+    /// part and no Protect part) with nothing short did what its configuration says, skipped.
+    /// Protect short beside a Jamf Pro backup that stood is partial; jamf-cli's own 7 is failed,
+    /// since a partial export is no restore point.
+    static func backup(code: Int32, keptNothing: Bool, incomplete: Bool) -> RunOutcome {
+        decide(
+            exitCode: code, incomplete: incomplete, nothingLanded: false,
+            skipped: code == 0 && keptNothing && !incomplete)
+    }
+
+    /// For a run stored without an outcome (an older build): never ok for a non-zero exit.
+    static func derived(exitCode: Int32, incomplete: Bool) -> RunOutcome {
+        decide(exitCode: exitCode, incomplete: incomplete, nothingLanded: false, skipped: false)
+    }
+
+    /// The process exit code. Partial is 7, jamf-cli's own "partial failure". Failed passes a
+    /// real code through (a backup's jamf-cli code) and is 1 otherwise, a timeout's -2 included.
+    func exitCode(passthrough: Int32) -> Int32 {
+        switch self {
+        case .ok, .skipped: return 0
+        case .partial: return 7
+        case .failed: return passthrough > 0 ? passthrough : 1
+        }
+    }
+
+    /// A multi-profile run's outcome: failed, then partial, then ok, then skipped.
+    static func worst(_ outcomes: [RunOutcome]) -> RunOutcome? {
+        let order: [RunOutcome] = [.failed, .partial, .ok, .skipped]
+        return order.first(where: outcomes.contains)
+    }
+}
+
+/// A run log's last line, `[info] exit N after Ns outcome=<outcome>`. Read only as a whole line:
+/// log lines carry tenant text with only control characters flattened, so a device named
+/// `outcome=ok` in a run killed before its footer must not read as one.
+enum RunFooter {
+    struct Parsed: Equatable {
+        let exitCode: Int32
+        let duration: String
+        /// Nil for a footer from before outcomes, or a word this build does not know.
+        let outcome: RunOutcome?
+    }
+
+    static func line(exitCode: Int32, seconds: Int, outcome: RunOutcome) -> String {
+        "[info] exit \(exitCode) after \(seconds)s outcome=\(outcome.rawValue)"
+    }
+
+    /// `3m 20s` is an older log's duration; an unknown outcome word keeps the exit code.
+    static func parse(_ line: String) -> Parsed? {
+        guard let match = line.wholeMatch(
+            of: #/\[info\] exit (-?\d+) after (\d+m \d+s|\d+s)(?: outcome=([a-z]+))?/#),
+            let code = Int32(match.1) else { return nil }
+        return Parsed(
+            exitCode: code, duration: String(match.2),
+            outcome: match.3.flatMap { RunOutcome(rawValue: String($0)) })
+    }
+}
+
 /// Writes the per-run artifacts that Run History and the Schedules screen read.
 ///
 /// The headless `--scheduled-run` path (the tick and the GUI's "Run now") once wrote its output
@@ -171,18 +246,25 @@ final class ScheduledRunRecorder: Sendable {
     ///
     /// `refused` marks a run the product guard ended before it began: exit 0 so the tick does
     /// not retry, but readers of the status file must not take it for a success.
+    ///
+    /// A failed run records its process exit code (`RunOutcome.exitCode`): the real code, or 1
+    /// for a collect where nothing landed (the tick still sees 0 for it) and for a timeout's -2;
+    /// every other outcome records exit 0 and success, as older
+    /// readers expect. `outcome` is written beside them for readers that know it.
     func finish(
-        exitCode: Int32, sheetFailures: Int = 0, artifacts: [URL] = [], refused: Bool = false
+        outcome: RunOutcome, exitCode: Int32 = 0, sheetFailures: Int = 0, artifacts: [URL] = [],
+        refused: Bool = false
     ) {
         let seconds = max(0, Int(Date().timeIntervalSince(started).rounded()))
+        let recorded: Int32 = outcome == .failed ? outcome.exitCode(passthrough: exitCode) : 0
         if refused { record(Self.refusedLine) }
-        record("[info] exit \(exitCode) after \(seconds)s")
+        record(RunFooter.line(exitCode: recorded, seconds: seconds, outcome: outcome))
 
         closeHandle()
 
         writeStatusJSON(
-            exitCode: exitCode, sheetFailures: sheetFailures, artifacts: artifacts,
-            refused: refused)
+            exitCode: recorded, outcome: outcome, sheetFailures: sheetFailures,
+            artifacts: artifacts, refused: refused)
         let logs = logURL.deletingLastPathComponent()
         Self.pruneRunLogs(in: logs, keep: Self.maxRunLogs, label: label)
         Self.pruneRunLogs(in: logs, keep: Self.maxWorkspaceRunLogs)
@@ -215,12 +297,13 @@ final class ScheduledRunRecorder: Sendable {
     // MARK: - Status JSON
 
     private func writeStatusJSON(
-        exitCode: Int32, sheetFailures: Int, artifacts: [URL], refused: Bool
+        exitCode: Int32, outcome: RunOutcome, sheetFailures: Int, artifacts: [URL], refused: Bool
     ) {
         var payload: [String: Any] = [
             "finished_at": ISO8601Time.string(Date()),
             "success": exitCode == 0,
             "exit_code": Int(exitCode),
+            "outcome": outcome.rawValue,
             "label": label,
             // Additive key — parsers that don't read it are unaffected.
             "sheet_failures": sheetFailures,

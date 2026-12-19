@@ -15,6 +15,7 @@ struct Schedules: AsyncParsableCommand {
         static let configuration = CommandConfiguration(abstract: "List stored schedules.")
         func run() async throws {
             let records = ScheduleStore().load()
+            defer { TickerWakeCheck.report() }
             if records.isEmpty { print("no hand-built schedules"); return }
             let discovered = records.contains(where: \.allWorkspaces)
                 ? ProfileService.discoverLocal() : []
@@ -122,7 +123,10 @@ struct Schedules: AsyncParsableCommand {
             }
             // A schedule for a base profile of another product would only ever be skipped.
             if !allProfiles, runMode != .jamfCLIOnly {
-                let config = collectRoutingConfig(profile: profile)
+                let config: ReportConfig?
+                do { config = try routingConfig(profile: profile) } catch {
+                    throw Invalid(description: CLIRun.undecodableConfigText(error))
+                }
                 // A School workspace has nothing for `pro backup`; with Protect it backs up
                 // Protect alone.
                 let refusal = runMode == .backup
@@ -132,7 +136,7 @@ struct Schedules: AsyncParsableCommand {
                         config: config)
                 if let refusal { throw Invalid(description: refusal) }
             }
-            let tierSet: Set<CollectionTier>? = tiers.map(CLIRun.parseTiers)
+            let tierSet: Set<CollectionTier>? = try tiers.map(CLIRun.parseTiers)
             let excluded = exclude?.split(separator: ",")
                 .map(ProfileName.name(fromListElement:)).filter { !$0.isEmpty }
             let schedule = Schedule(
@@ -159,6 +163,14 @@ struct Schedules: AsyncParsableCommand {
             // is idempotent and picks it up now instead of the next launch.
             WorkspaceStore.bootstrapTickerHeadless()
             print("saved \(record.label)")
+            CLIRun.write(
+                Self.statusLine(SMAppServiceRegistrar().status) + "\n", to: .standardError)
+        }
+
+        /// A wake is expected only from a registered, approved item.
+        static func statusLine(_ status: TickerStatus) -> String {
+            "[info] background item: \(status.rawValue)"
+                + (status.isRunning ? "; first wake expected within 5 minutes" : "")
         }
     }
 
@@ -184,18 +196,37 @@ struct Schedules: AsyncParsableCommand {
             let profiles = ProfileService.discoverLocal()
             let baseProfile = ManagedAutomation.managedBaseProfile(
                 profiles: profiles, policy: AutomationPolicy.current())
-            let known = WorkspaceStore.loadSchedules(baseProfile: baseProfile)
-                .compactMap(\.launchAgentLabel)
-            guard known.contains(label) else {
-                CLIRun.fail("no schedule with label '\(label)'")
-            }
+            let schedule = WorkspaceStore.loadSchedules(baseProfile: baseProfile)
+                .first { $0.launchAgentLabel == label }
+            guard let schedule else { CLIRun.fail("no schedule with label '\(label)'") }
+            // The child exits with the label's outcome code (`runDue`).
             let code = await TickRunner.spawnNow(
                 label: label, wait: true, onLine: CLIRun.printLogLine)
+            try Self.end(code: code, label: label, mode: schedule.mode)
+        }
+
+        /// The child's code as this command's: 75 queued, 7 partial, any other non-zero failed.
+        static func end(code: Int32, label: String, mode: Schedule.RunMode) throws {
             if code == TickRunner.queuedExitCode {
                 print("queued — another run is in progress; it runs on the next wake")
-                return
+                throw ExitCode(code)
+            }
+            if code == RunOutcome.partial.exitCode(passthrough: 0) {
+                CLIRun.write(partialLine(label: label, mode: mode) + "\n", to: .standardError)
+                throw ExitCode(code)
             }
             if code != 0 { CLIRun.fail("schedule exited \(code)", code: code) }
+        }
+
+        /// A backup's 7 is also jamf-cli's own partial export, which is recorded failed (Q5).
+        static func partialLine(label: String, mode: Schedule.RunMode) -> String {
+            guard mode == .backup else {
+                return "[partial] schedule '\(label)' finished partial; its Run History names "
+                    + "what is missing"
+            }
+            return "[partial] schedule '\(label)' exited 7: Jamf Protect fell short beside a "
+                + "Jamf Pro backup, or jamf-cli's export was partial (failed); its Run History "
+                + "says which"
         }
     }
 }

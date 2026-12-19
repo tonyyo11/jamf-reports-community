@@ -273,8 +273,14 @@ final class LaunchAgentServiceTests: XCTestCase {
 
         XCTAssertEqual(tail.exitCode, 127)
         XCTAssertFalse(tail.hasFailureMarker)
-        XCTAssertEqual(LaunchAgentService.exitCode(from: "[info] exit -1 after 0s"), -1)
-        XCTAssertEqual(LaunchAgentService.exitCode(from: "[info] exit 2 after 0s"), 2)
+        XCTAssertEqual(RunFooter.parse("[info] exit -1 after 0s")?.exitCode, -1)
+        XCTAssertEqual(RunFooter.parse("[info] exit 2 after 0s")?.exitCode, 2)
+    }
+
+    /// A run killed before its footer: a relayed line that reads exactly like one is not it.
+    func testLaunchAgentLogTailReadsTheFooterFromTheLastLineOnly() throws {
+        let logURL = try writeLog("[info] exit 0 after 1s\n[info] collecting computers\n")
+        XCTAssertNil(LaunchAgentService.parseLogTail(from: logURL).exitCode)
     }
 
     func testLaunchAgentLogTailDetectsMultiFailureMarkers() throws {
@@ -378,6 +384,26 @@ final class LaunchAgentServiceTests: XCTestCase {
 
         let schedule = try XCTUnwrap(LaunchAgentService.parse(scaffold.plistURL))
         XCTAssertEqual(schedule.lastStatus, .partial)
+    }
+
+    /// `outcome` is read first; a skip without `refused` and an unknown word keep today's rules.
+    func testOutcomeIsReadFirstAndFallsBackOtherwise() throws {
+        let cases: [(Bool, Int?, Bool, String?, Schedule.LastStatus)] = [
+            (false, nil, false, "failed", .fail),
+            (true, nil, false, "partial", .partial),
+            (true, nil, false, "ok", .ok),
+            (true, nil, true, "skipped", .warn),
+            (true, nil, false, "skipped", .ok),
+            (true, 2, false, "later", .partial),
+            (false, nil, false, "later", .fail),
+        ]
+        for (success, sheets, refused, outcome, expected) in cases {
+            let scaffold = try writeSheetFailuresStatusScaffold(
+                success: success, sheetFailures: sheets, refused: refused, outcome: outcome)
+            defer { scaffold.cleanup() }
+            let schedule = try XCTUnwrap(LaunchAgentService.parse(scaffold.plistURL))
+            XCTAssertEqual(schedule.lastStatus, expected, "\(outcome ?? "nil") refused \(refused)")
+        }
     }
 
     func testCleanLogWithSuccessfulStatusFileReadsOk() throws {
@@ -553,6 +579,7 @@ final class LaunchAgentServiceTests: XCTestCase {
         success: Bool,
         sheetFailures: Int?,
         refused: Bool = false,
+        outcome: String? = nil,
         logText: String? = nil
     ) throws -> SheetFailuresScaffold {
         let profile = "dummy"
@@ -570,6 +597,7 @@ final class LaunchAgentServiceTests: XCTestCase {
         var status: [String: Any] = ["success": success, "finished_at": "2026-07-27T12:00:00Z"]
         if let sheetFailures { status["sheet_failures"] = sheetFailures }
         if refused { status["refused"] = true }
+        if let outcome { status["outcome"] = outcome }
         let statusData = try JSONSerialization.data(withJSONObject: status)
         try statusData.write(to: automation.appendingPathComponent("\(label)_status.json"))
 

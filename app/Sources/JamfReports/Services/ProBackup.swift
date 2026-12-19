@@ -30,12 +30,11 @@ enum ProBackup {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return ConfigRead(config: nil, failure: nil)
         }
-        let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            return ConfigRead(config: nil, failure: nil)
-        }
         do {
-            return ConfigRead(config: try ConfigLoader.load(from: url), failure: nil)
+            return ConfigRead(
+                config: try ConfigLoader.loadIfPresent(
+                    from: workspace.appendingPathComponent("config.yaml")),
+                failure: nil)
         } catch {
             return ConfigRead(
                 config: nil, failure: LogRedactor.redact(error.localizedDescription))

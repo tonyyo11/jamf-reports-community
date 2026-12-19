@@ -15,6 +15,7 @@ struct JamfReportsCLI: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "jamf-reports",
         abstract: "Generate Jamf Pro and Jamf School fleet reports from the command line.",
+        version: AppVersionState.currentVersion,
         subcommands: [
             Generate.self, Collect.self, Html.self, Backup.self, Scaffold.self,
             Check.self, Capabilities.self, DiagnosticBundleCommand.self, Device.self,
@@ -36,25 +37,64 @@ struct JamfReportsCLI: AsyncParsableCommand {
         subcommandNames.contains(arg) || ["help", "--help", "-h", "--version"].contains(arg)
     }
 
-    /// `runJamfReports()`'s CLI-vs-GUI test for `argv[1]`: a known subcommand or help flag, or
-    /// any word that is not a flag, so ArgumentParser rejects a removed or mistyped subcommand
-    /// instead of the app opening (#207 G31). Launch Services arguments (`-psn_…`, `-NS…`,
-    /// `-Apple…`) start with `-` and still open the GUI.
+    /// `runJamfReports()`'s CLI-vs-GUI test for `argv[1]`: a known subcommand or help flag, any
+    /// word that is not a flag, or a double-dash flag, so ArgumentParser rejects a removed or
+    /// mistyped subcommand or `--word` with exit 64 instead of the app opening (#207 G31).
+    /// Launch Services arguments (`-psn_…`, `-NS…`, `-Apple…`) start with one dash and still
+    /// open the GUI; no GUI launch flag has two.
     static func routesToCLI(_ firstArgument: String) -> Bool {
         isKnownSubcommand(firstArgument) || !firstArgument.hasPrefix("-")
+            || firstArgument.hasPrefix("--")
+    }
+
+    /// `argv[1]` only: help and version are read-only and must work for a policy author or a
+    /// version extension attribute running as root. `sudo jamf-reports schedules --help` has
+    /// `schedules` in `argv[1]`, so it is not exempt.
+    static func isHelpOrVersion(_ firstArgument: String?) -> Bool {
+        guard let firstArgument else { return false }
+        return ["help", "-h", "--help", "--version"].contains(firstArgument)
+    }
+
+    /// Whether `runIncludedCLI` imports legacy plists and registers the background item: a
+    /// subcommand other than `verify`. Help, `--version` and a mistyped word register nothing.
+    static func registersBackgroundItem(_ firstArgument: String?) -> Bool {
+        guard let firstArgument, !isHelpOrVersion(firstArgument) else { return false }
+        return subcommandNames.contains(firstArgument) && firstArgument != "verify"
+    }
+
+    /// The root-guard message for euid 0, nil otherwise or when `argv[1]` is help or version.
+    /// Stays English: it is CLI output, outside the catalog.
+    static func rootRefusal(effectiveUID: uid_t, arguments: [String]) -> String? {
+        guard effectiveUID == 0, !isHelpOrVersion(arguments.dropFirst().first) else { return nil }
+        return "error: jamf-reports runs as the logged-in user, not root. From a Jamf policy, "
+            + "run it with: launchctl asuser <uid> sudo -H -u <user> jamf-reports …"
     }
 }
 
 /// Shared CLI helpers — tier parsing, log-line stream routing, fatal exit.
 enum CLIRun {
-    /// Parse a `--tiers refresh,inventory,scan` CSV into a `CollectionTier` set;
-    /// nil or all-unrecognized → every tier (the engine default).
-    static func parseTiers(_ csv: String?) -> Set<CollectionTier> {
-        guard let csv else { return Set(CollectionTier.allCases) }
-        let tiers = csv.split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .compactMap { CollectionTier(rawValue: $0) }
-        return tiers.isEmpty ? Set(CollectionTier.allCases) : Set(tiers)
+    /// Parse a `--tiers refresh,inventory,scan` CSV into a `CollectionTier` set; nil or no
+    /// tokens → every tier (the engine default). A token that is not a tier is a usage error
+    /// (exit 64), not a dropped word that widens the run.
+    static func parseTiers(_ csv: String?) throws -> Set<CollectionTier> {
+        let tiers = try tierTokens(csv)
+        return tiers.isEmpty ? Set(CollectionTier.allCases) : tiers
+    }
+
+    /// The tiers `csv` names, empty for nil or no tokens; throws on an unknown token. The one
+    /// reader for `collect --tiers`, `schedules add --tiers` and `--scheduled-run --tiers`.
+    static func tierTokens(_ csv: String?) throws -> Set<CollectionTier> {
+        var tiers: Set<CollectionTier> = []
+        for token in (csv ?? "").split(separator: ",") {
+            let name = token.trimmingCharacters(in: .whitespaces)
+            if name.isEmpty { continue }
+            guard let tier = CollectionTier(rawValue: name) else {
+                let valid = CollectionTier.allCases.map(\.rawValue).joined(separator: ", ")
+                throw ValidationError("Unknown tier '\(name)'. Valid tiers: \(valid).")
+            }
+            tiers.insert(tier)
+        }
+        return tiers
     }
 
     /// Route engine log lines: warnings/errors → stderr, progress/ok → stdout.
@@ -66,9 +106,32 @@ enum CLIRun {
 
     /// Writes `text`, made safe for a terminal when `stream` is one; a pipe or file gets the
     /// bytes unchanged, so a script reads the value as jamf-cli or the cache holds it.
+    ///
+    /// `write(2)`, not `FileHandle.write`: the headless entries ignore SIGPIPE, so a reader that
+    /// went away (`| head`) makes the write fail with EPIPE, and `FileHandle.write` turns that
+    /// into a raised exception. A failed write ends the output quietly; the run goes on.
     static func write(_ text: String, to stream: FileHandle) {
         let shown = isatty(stream.fileDescriptor) == 1 ? terminalSafe(text) : text
-        stream.write(Data(shown.utf8))
+        writeAll(Array(shown.utf8), to: stream.fileDescriptor)
+    }
+
+    /// Every byte of `bytes` to `descriptor`, resuming after a short write or EINTR, and after
+    /// EAGAIN once a non-blocking descriptor can take more. Stops at the first other error
+    /// (EPIPE: nobody is reading) without reporting it.
+    static func writeAll(_ bytes: [UInt8], to descriptor: Int32) {
+        bytes.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { return }
+            var offset = 0
+            while offset < buffer.count {
+                let n = Foundation.write(descriptor, base + offset, buffer.count - offset)
+                if n > 0 { offset += n; continue }
+                guard n < 0, errno == EINTR || errno == EAGAIN else { return }
+                if errno == EAGAIN {
+                    var ready = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
+                    _ = poll(&ready, 1, -1)
+                }
+            }
+        }
     }
 
     /// `text` with C0 controls other than tab and newline, DEL, C1 controls, the line and
@@ -100,6 +163,7 @@ enum CLIRun {
     /// it, nothing runs: one line on stderr and exit `TickRunner.queuedExitCode`, the code a
     /// tick turned away by the lock exits with. `fail` exits without unwinding, so a command
     /// that ends with a failure exit returns what it would have exited with and fails after.
+    /// After the body, returned or thrown, the profile's workspace is tightened to 0700/0600.
     /// Past the lock's time limit the process ends and `profile`'s Run History says why.
     static func exclusively<T: Sendable>(
         profile: String,
@@ -108,17 +172,75 @@ enum CLIRun {
         _ body: () async throws -> T
     ) async throws -> T {
         let giveUp = onGiveUp ?? lockGiveUp(.command, workspaces: { [profile] })
-        guard let result = try await lock.holdingForRun(onGiveUp: giveUp, body) else {
-            FileHandle.standardError.write(Data("error: \(TickLock.busyMessage)\n".utf8))
+        guard let result = try await lock.holdingForRun(onGiveUp: giveUp, {
+            // Whatever the body wrote, a failed run included, ends owner-only (a workspace
+            // `scaffold` made at 0755 included), as the scheduled path's sweep does.
+            do {
+                let value = try await body()
+                await WorkspacePermissionHardener.tightenOffMain(profile: profile)
+                return value
+            } catch {
+                await WorkspacePermissionHardener.tightenOffMain(profile: profile)
+                throw error
+            }
+        }) else {
+            write("error: \(TickLock.busyMessage)\n", to: .standardError)
             throw ExitCode(TickRunner.queuedExitCode)
         }
         return result
     }
 
+    /// Ends a command whose run finished with `outcome` (wiki 07 "Exit codes"): ok and skipped
+    /// return, partial writes `[partial] <partial>` to stderr and exits 7, failed fails with
+    /// `failed` and exits 1. Call after the tick lock is given back: it can end the process.
+    static func finish(_ outcome: RunOutcome, partial: String, failed: String) throws {
+        switch outcome {
+        case .ok, .skipped: return
+        case .partial:
+            write(LogRedactor.redact("[partial] " + partial) + "\n", to: .standardError)
+            throw ExitCode(outcome.exitCode(passthrough: 0))
+        case .failed:
+            fail(failed, code: outcome.exitCode(passthrough: 1))
+        }
+    }
+
+    /// What ArgumentParser prints for `error` thrown out of parsing or `run()`, and the code it
+    /// exits with; nil for a clean exit (help, `--version`), which it prints itself. The text is
+    /// credential-masked like `fail`'s.
+    static func failure(for error: Error) -> (text: String, code: Int32)? {
+        let code = JamfReportsCLI.exitCode(for: error)
+        guard code != .success else { return nil }
+        return (LogRedactor.redact(JamfReportsCLI.fullMessage(for: error)), code.rawValue)
+    }
+
+    /// Ends the process for `error` as ArgumentParser's `main` would, through `failure(for:)` and
+    /// `write`, so the text is redacted and terminal-safe.
+    static func end(with error: Error) -> Never {
+        guard let (text, code) = failure(for: error) else { JamfReportsCLI.exit(withError: error) }
+        if !text.isEmpty { write(text + "\n", to: .standardError) }
+        exit(code)
+    }
+
     /// Print an error to stderr and exit with the given code (jamf-cli convention).
     static func fail(_ message: String, code: Int32 = 1) -> Never {
-        write("error: " + message + "\n", to: .standardError)
+        // A Jamf policy recipe stores CLI stderr as a policy log on the server.
+        write("error: " + LogRedactor.redact(message) + "\n", to: .standardError)
         exit(code)
+    }
+
+    /// Why a config.yaml that exists could not be read as the routing config, redacted for a
+    /// thrown `ValidationError`, which prints without going through `fail`.
+    static func undecodableConfigText(_ error: Error) -> String {
+        LogRedactor.redact(
+            "config.yaml does not decode, so the product cannot be told and nothing ran: "
+                + error.englishDescription)
+    }
+
+    /// `routingConfig(profile:)`, or exit 1 with the decode error.
+    static func routingConfigOrFail(profile: String) -> ReportConfig? {
+        do { return try routingConfig(profile: profile) } catch {
+            fail(undecodableConfigText(error))
+        }
     }
 
     /// Exit unless `profile` is a name the app takes and its workspace folder is its own, before

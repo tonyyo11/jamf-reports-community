@@ -132,7 +132,7 @@ final class WorkspaceConfinementTests: XCTestCase {
         let alias = base.appendingPathComponent("alias")
         try fm.createSymbolicLink(at: alias, withDestinationURL: workspace)
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: alias, label: Self.label))
-        recorder.finish(exitCode: 0)
+        recorder.finish(outcome: .ok)
         let logs = workspace.appendingPathComponent("automation/logs")
         XCTAssertFalse(isEmpty(logs), "the log lands in the real folder behind the link")
     }

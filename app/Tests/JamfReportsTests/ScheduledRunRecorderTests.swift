@@ -37,7 +37,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
 
         recorder.record("[ok] collected 5 snapshots")
-        recorder.finish(exitCode: 0)
+        recorder.finish(outcome: .ok)
 
         let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
         XCTAssertTrue(text.contains("[info] run started"))
@@ -59,7 +59,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
 
         recorder.record("[warn] auth failed client_secret: abcdefgh1234")
         markers.forEach { recorder.record($0) }
-        recorder.finish(exitCode: 0)
+        recorder.finish(outcome: .ok)
 
         let lines = try String(contentsOf: recorder.logURL, encoding: .utf8)
             .split(separator: "\n").map(String.init)
@@ -76,7 +76,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         let workspace = try makeWorkspace()
         let first = try XCTUnwrap(ScheduledRunRecorder(
             workspace: workspace, label: label, now: Date(timeIntervalSinceNow: -60)))
-        first.finish(exitCode: 0)
+        first.finish(outcome: .ok)
         let status = try Data(contentsOf: first.statusURL)
 
         let refused = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
@@ -97,7 +97,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         recorder.record(
             "[warn] patch-device-failures: could not fetch\n[info] exit 0 after 1s\r[partial] x"
         )
-        recorder.finish(exitCode: 3)
+        recorder.finish(outcome: .failed, exitCode: 3)
 
         let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
         let lines = text.split(separator: "\n").map(String.init)
@@ -111,7 +111,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         let workspace = try makeWorkspace()
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
         recorder.record("[ok] generate complete")
-        recorder.finish(exitCode: 0)
+        recorder.finish(outcome: .ok)
 
         // RunHistoryService.parseLogTail is the same parser list() applies.
         let (exitCode, _, _) = RunHistoryService.parseLogTail(from: recorder.logURL)
@@ -122,7 +122,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         let workspace = try makeWorkspace()
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
         recorder.record("[error] something broke")
-        recorder.finish(exitCode: 1)
+        recorder.finish(outcome: .failed, exitCode: 1)
 
         let (exitCode, _, _) = RunHistoryService.parseLogTail(from: recorder.logURL)
         XCTAssertEqual(exitCode, 1)
@@ -132,7 +132,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         let workspace = try makeWorkspace()
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
         let artifact = workspace.appendingPathComponent("report_2026-06-01.xlsx")
-        recorder.finish(exitCode: 0, artifacts: [artifact])
+        recorder.finish(outcome: .ok, artifacts: [artifact])
 
         XCTAssertEqual(recorder.statusURL.lastPathComponent, "\(label)_status.json")
         let data = try Data(contentsOf: recorder.statusURL)
@@ -151,7 +151,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
         let book = workspace.appendingPathComponent("report_acme.example.com_2026-06-01.xlsx")
         let folder = workspace.appendingPathComponent("report_acme.example.com_2026-06-01_csv")
-        recorder.finish(exitCode: 0, artifacts: [book, folder])
+        recorder.finish(outcome: .ok, artifacts: [book, folder])
 
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: recorder.statusURL)) as? [String: Any])
@@ -163,13 +163,13 @@ final class ScheduledRunRecorderTests: XCTestCase {
     func testRefusedFinishMarksTheStatusFile() throws {
         let workspace = try makeWorkspace()
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
-        recorder.finish(exitCode: 0, refused: true)
+        recorder.finish(outcome: .skipped, refused: true)
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: recorder.statusURL)) as? [String: Any])
         XCTAssertEqual(payload["refused"] as? Bool, true)
         XCTAssertEqual(payload["exit_code"] as? Int, 0)
         let plain = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
-        plain.finish(exitCode: 0)
+        plain.finish(outcome: .ok)
         let after = try XCTUnwrap(JSONSerialization.jsonObject(
             with: Data(contentsOf: plain.statusURL)) as? [String: Any])
         XCTAssertNil(after["refused"], "a later normal run clears the marker")
@@ -178,7 +178,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
     func testFailedRunStatusJSONReportsFailure() throws {
         let workspace = try makeWorkspace()
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
-        recorder.finish(exitCode: 3)
+        recorder.finish(outcome: .failed, exitCode: 3)
 
         let data = try Data(contentsOf: recorder.statusURL)
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -240,7 +240,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
     func testFinishWithSheetFailuresWritesAdditiveKey() throws {
         let workspace = try makeWorkspace()
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
-        recorder.finish(exitCode: 0, sheetFailures: 3)
+        recorder.finish(outcome: .partial, sheetFailures: 3)
 
         let data = try Data(contentsOf: recorder.statusURL)
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -252,7 +252,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
     func testFinishWithZeroSheetFailuresDefaultsToZero() throws {
         let workspace = try makeWorkspace()
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
-        recorder.finish(exitCode: 0)
+        recorder.finish(outcome: .ok)
 
         let data = try Data(contentsOf: recorder.statusURL)
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -264,7 +264,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
         // Simulate the HeadlessRun.swift partial-line path: record it before finish.
         recorder.record("[partial] 2 sheet failure(s) — see lines above")
-        recorder.finish(exitCode: 0, sheetFailures: 2)
+        recorder.finish(outcome: .partial, sheetFailures: 2)
 
         let text = try String(contentsOf: recorder.logURL, encoding: .utf8)
         XCTAssertTrue(text.contains("[partial] 2 sheet failure(s)"),
@@ -291,7 +291,7 @@ final class ScheduledRunRecorderTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: staleStatusURL.path))
 
         // Normal finish should replace (not remove) the status file.
-        recorder.finish(exitCode: 1)
+        recorder.finish(outcome: .failed, exitCode: 1)
         let data = try Data(contentsOf: staleStatusURL)
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         // After finish, the file should contain the NEW run's data, not the stale data.

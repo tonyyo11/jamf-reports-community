@@ -254,23 +254,31 @@ final class ScheduledRunUndecodableConfigTests: XCTestCase {
         }
     }
 
-    /// A backup needs only the profile: it runs, and a profile of another
-    /// product is refused as it is with no config.yaml.
-    func testABackupStillRuns() async throws {
+    /// Read as nil, a School profile would back up as Jamf Pro, so a backup fails like the
+    /// other modes; a profile of another product is still refused once the file decodes.
+    func testABackupFailsLikeTheOtherModes() async throws {
         try writeConfig("thresholds: not-a-mapping\n")
-        _ = await runSchedule(schedule(.backup), verbose: false)
+        let failed = await runSchedule(schedule(.backup), verbose: false)
+        XCTAssertEqual(failed.exitCode, 1)
+        XCTAssertFalse(failed.endsRetries, "the tick must retry it")
         let logs = try WorkspacePaths.runHistoryDir(for: profile)
         let log = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: logs.path)
             .first { $0.hasSuffix(".log") })
         let text = try String(contentsOf: logs.appendingPathComponent(log), encoding: .utf8)
-        // The decode warning now comes from the Protect step (ProtectBackupTests), once.
-        XCTAssertFalse(text.contains("nothing ran"), text)
-        XCTAssertTrue(text.contains("backup"), text)
+        XCTAssertTrue(text.contains("config.yaml does not decode"), text)
 
+        try writeConfig("jamf_cli:\n  profile: \(profile)\n")
         try ProductGuardSeed.seed(profile: profile, product: "protect", in: root)
         let refused = await runSchedule(schedule(.backup), verbose: false)
         XCTAssertEqual(refused.exitCode, 0)
         XCTAssertTrue(refused.endsRetries)
+    }
+
+    /// A refusal gate: on a decode error it stands aside so the run's body fails with its
+    /// record and card, instead of refusing against a config read as nil.
+    func testScheduleRunRefusalStandsAsideForAnUndecodableConfig() throws {
+        try writeConfig("school_cli:\n  enabled: true\nthresholds: not-a-mapping\n")
+        XCTAssertNil(CollectRouter.scheduleRunRefusal(schedule(.snapshotOnly)))
     }
 
     func testTheFailureIsInRunHistoryWithTheDecodeError() async throws {

@@ -432,6 +432,13 @@ enum ProfileService {
         return Set(names.filter(isValid))
     }
 
+    /// The `--exclude-profiles` elements `parseExclusions` would drop as invalid; empty
+    /// elements are not names and are not reported.
+    static func invalidExclusions(_ raw: String?) -> [String] {
+        (raw ?? "").split(separator: ",").map(ProfileName.name(fromListElement:))
+            .filter { !$0.isEmpty && !isValid($0) }
+    }
+
     /// Drop `excluded` profiles from `profiles` (run-time exclusion).
     ///
     /// The managed `--all-profiles` runner discovers the full profile set at

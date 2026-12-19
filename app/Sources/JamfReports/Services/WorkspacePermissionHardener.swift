@@ -161,6 +161,12 @@ enum WorkspacePermissionHardener {
                 )
             }
         }
+        // The walk lists what is below the root, not the root: a workspace folder an older
+        // `scaffold` made at 0755 would stay readable by every local user.
+        var rootInfo = stat()
+        if fstat(rootFD, &rootInfo) == 0, rootInfo.st_mode & 0o7777 != dirMode {
+            if fchmod(rootFD, dirMode) == 0 { changed += 1 } else { failed += 1 }
+        }
         return SweepResult(touched: touched, failed: failed, enumerated: true, changed: changed)
     }
 

@@ -209,7 +209,7 @@ final class TickLoopTests: XCTestCase {
         let outcome = ScheduleRunOutcome(exitCode: 0, incomplete: true, retryCouldHelp: false)
         XCTAssertEqual(
             tickResultLine(label: "x", reason: .fire, outcome: outcome, retries: 0),
-            "[info] tick: x exit 0 (incomplete)")
+            "[info] tick: x exit 7 (incomplete)")
     }
 
     // MARK: - Run-now markers

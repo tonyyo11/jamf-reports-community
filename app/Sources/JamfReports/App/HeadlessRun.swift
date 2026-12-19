@@ -332,7 +332,7 @@ private func scheduledRunSingleBody(
     // record marked refused; a leftover folder, a login with none (Protect) and another
     // spelling's folder get nothing written into them.
     let productRefusal: () -> String? = {
-        guard mode != .jamfCLIOnly, configError == nil || mode == .backup else { return nil }
+        guard mode != .jamfCLIOnly, configError == nil else { return nil }
         return CollectRouter.runRefusal(
             profile: profile, operation: "Scheduled \(mode.rawValue) run", config: routingConfig)
     }
@@ -346,9 +346,10 @@ private func scheduledRunSingleBody(
         if ownsFolder, FileManager.default.fileExists(atPath: configURL.path),
            let refusedRecorder = ScheduledRunRecorder(workspace: workspace, label: runLabel) {
             refusedRecorder.record(message)
-            refusedRecorder.finish(exitCode: 0, refused: true)
+            refusedRecorder.finish(outcome: .skipped, refused: true)
         }
         progress.refused = true
+        progress.outcome = .skipped
         // Exit 0 so the tick does not retry it, but not silence: one card a day. Never for a case
         // variant, whose webhook and stamp folder are another spelling's (`notifyTargets`).
         await ScheduledRunSignals.notifyScheduledRunFailure(
@@ -368,6 +369,24 @@ private func scheduledRunSingleBody(
             into: recorder.statusURL, runLog: recorder.logURL.lastPathComponent)
     } else {
         fputs("[warn] could not open run record in automation/logs — run will not appear in Run History\n", stderr)
+    }
+    // Every finish below goes through here, so the record and the outcome the tick carries to
+    // the process exit agree, a run with no record included.
+    func finish(
+        _ outcome: RunOutcome, exitCode: Int32 = 0, sheetFailures: Int = 0, artifacts: [URL] = []
+    ) {
+        progress.outcome = outcome
+        recorder?.finish(
+            outcome: outcome, exitCode: exitCode, sheetFailures: sheetFailures,
+            artifacts: artifacts)
+    }
+    // A collect where no source landed exits 0 to the tick but failed: its card, through the
+    // same one-a-day key as any failure.
+    func notifyNothingLanded(_ config: ReportConfig?) async {
+        await ScheduledRunSignals.notifyScheduledRunFailure(
+            config: config, profile: profile, mode: mode,
+            errorDescription: ReportEngine.noSourceLandedReason, recorder: nil,
+            fallbackNotify: routingNotify, scheduleKey: cardKey)
     }
 
     // `ReportEngine.collect` returns Void — CollectRouter's typealias and its
@@ -396,15 +415,15 @@ private func scheduledRunSingleBody(
             + "ran as jamf-cli-full"))
     }
 
-    // A backup needs only the profile, so it runs; a collect cannot be routed without the file.
-    // A backup that reaches Protect warns about the file itself (`backupProtect`).
-    if mode != .jamfCLIOnly, mode != .backup, let configError {
+    // Nothing that sends a command can be routed without the file: read as nil, a School profile
+    // would back up and collect as Jamf Pro. The CLI `backup` fails the same way.
+    if mode != .jamfCLIOnly, let configError {
         let message = LogRedactor.redact(
             "[error] '\(profile)': config.yaml does not decode, so the product cannot be told "
                 + "and nothing ran: \(configError.englishDescription)")
         fputs(message + "\n", stderr)
         recorder?.record(message)
-        recorder?.finish(exitCode: 1)
+        finish(.failed, exitCode: 1)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: nil, profile: profile, mode: mode,
             errorDescription: configError.localizedDescription, recorder: nil,
@@ -424,7 +443,7 @@ private func scheduledRunSingleBody(
         let line = JamfCLIInstaller.floorLine(installed: belowVersion, profile: profile)
         fputs(line + "\n", stderr)
         recorder?.record(line)
-        recorder?.finish(exitCode: 1)
+        finish(.failed, exitCode: 1)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: routingConfig, profile: profile, mode: mode,
             errorDescription: line, recorder: nil, fallbackNotify: routingNotify,
@@ -465,7 +484,7 @@ private func scheduledRunSingleBody(
                 + "scheduling it."
             print(message)
             recorder?.record(message)
-            recorder?.finish(exitCode: 0)
+            finish(.skipped)
             progress.refused = true
             return 0
         }
@@ -505,7 +524,11 @@ private func scheduledRunSingleBody(
                     : "[ok] scheduled backup complete for '\(profile)'")
             if failureDetail == nil { print(message) } else { fputs(message + "\n", stderr) }
             recorder?.record(message)
-            recorder?.finish(exitCode: exit)
+            // The CLI's rule. The tick's retries read the raw `exit` returned below.
+            finish(
+                RunOutcome.backup(
+                    code: exit, keptNothing: run.folder == nil, incomplete: honesty.incomplete),
+                exitCode: exit)
             // Post the failure digest — backup returns before the outer catch, so
             // without this an operator watching the notify webhook gets silence
             // for every unattended backup failure and reads it as success.
@@ -525,7 +548,7 @@ private func scheduledRunSingleBody(
                 "[error] scheduled backup failed for '\(profile)': \(errorDesc)")
             fputs(message + "\n", stderr)
             recorder?.record(message)
-            recorder?.finish(exitCode: 1)
+            finish(.failed, exitCode: 1)
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: routingConfig, profile: profile, mode: mode,
                 errorDescription: errorDesc, recorder: nil, fallbackNotify: routingNotify,
@@ -604,11 +627,15 @@ private func scheduledRunSingleBody(
             let trendsSuffix = detected.type == .jamfPro && !protectOnly
                 && honesty.advancedTrends
                 ? " — Trends updated" : ""
+            let outcome = honesty.outcome(exitCode: 0, skipped: honesty.stoodDown)
             let message = honesty.stoodDown
                 ? "[ok] scheduled snapshot for '\(profile)' stood down — another machine "
                     + "in this shared workspace collected recently"
+                : outcome == .failed
+                ? "[error] scheduled snapshot for '\(profile)' failed: "
+                    + ReportEngine.noSourceLandedReason
                 : "[ok] scheduled snapshot complete for '\(profile)'\(trendsSuffix)"
-            print(message)
+            if outcome == .failed { fputs(message + "\n", stderr) } else { print(message) }
             recorder?.record(message)
             // A snapshot-only run's entire product is the day's summary — it
             // renders no workbook — so a success card from a run that wrote no
@@ -631,7 +658,8 @@ private func scheduledRunSingleBody(
                 )
             }
             ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
-            recorder?.finish(exitCode: 0)
+            finish(outcome)
+            if outcome == .failed { await notifyNothingLanded(routingConfig) }
             // A stand-down collected nothing: skipped on purpose, like a refusal.
             progress.ranToEnd = !honesty.stoodDown
             progress.refused = honesty.stoodDown
@@ -642,7 +670,8 @@ private func scheduledRunSingleBody(
             let line = "[info] report not generated: today's collect is still being continued"
             print(line)
             recorder?.record(line)
-            recorder?.finish(exitCode: 0)
+            // D2/D4: the slice that ran is ok, exit 0; the day's last slice gives the verdict.
+            finish(.ok)
             return 0
         }
         let config = try routingConfig ?? ConfigLoader.load(from: configURL)
@@ -667,7 +696,7 @@ private func scheduledRunSingleBody(
             let line = ReportEngine.standDownLine(reason: reason)
             print(line)
             recorder?.record(line)
-            recorder?.finish(exitCode: 0)
+            finish(.skipped)
             // Nothing rendered: skipped on purpose, like a refusal.
             progress.refused = true
             return 0
@@ -723,7 +752,11 @@ private func scheduledRunSingleBody(
         recorder?.record(message)
         // Tighten permissions on generated report and any newly written files.
         await WorkspacePermissionHardener.tightenOffMain(profile: profile)
-        if postsCard {
+        // Decided before the cards: a collect that landed nothing posts the failure card, not
+        // the success card for a report rendered from the cache. A stand-down keeps today's row.
+        let outcome = honesty.outcome(
+            exitCode: 0, sheetFailures: failures.count, skipped: honesty.stoodDown)
+        if postsCard, outcome != .failed {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
                 artifact: outputURL.lastPathComponent,
@@ -743,10 +776,11 @@ private func scheduledRunSingleBody(
             )
         }
         ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
-        recorder?.finish(
-            exitCode: 0, sheetFailures: failures.count,
+        finish(
+            outcome, sheetFailures: failures.count,
             artifacts: [outputURL] + (htmlURL.map { [$0] } ?? [])
                 + (generated.csvFolder.map { [$0] } ?? []))
+        if outcome == .failed { await notifyNothingLanded(config) }
         progress.ranToEnd = true
         return 0
     } catch {
@@ -754,7 +788,7 @@ private func scheduledRunSingleBody(
         let message = LogRedactor.redact("[error] '\(profile)': \(errorDesc)")
         fputs(message + "\n", stderr)
         recorder?.record(message)
-        recorder?.finish(exitCode: 1)
+        finish(.failed, exitCode: 1)
         // Post failure digest — best-effort, after recorder is finished so the
         // webhook send latency never blocks the exit path.
         await ScheduledRunSignals.notifyScheduledRunFailure(
@@ -766,60 +800,68 @@ private func scheduledRunSingleBody(
     }
 }
 
+/// The flags the app writes into a schedule's `--scheduled-run` arguments, read in one place.
+/// A bad value means a hand-written caller, so it is a usage error (exit 64), not a default.
+/// Flags a plist written before 2.8 omits (`--mode`, `--tiers`, `--label`) stay optional.
+struct ScheduledRunArguments {
+    var modeArg: String?
+    var mode: Schedule.RunMode = .jamfCLIOnly
+    var tiers: Set<CollectionTier>?
+    var label: String?
+    var excludeProfiles: String?
+
+    static func parse(_ args: [String], allProfiles: Bool) throws -> ScheduledRunArguments {
+        var parsed = ScheduledRunArguments()
+        if let raw = try value(of: "--mode", in: args) {
+            guard let mode = Schedule.RunMode(stored: raw) else {
+                throw ValidationError("--mode '\(raw)' is not a run mode.")
+            }
+            parsed.modeArg = raw
+            parsed.mode = mode
+        }
+        if let raw = try value(of: "--tiers", in: args) {
+            let tiers = try CLIRun.tierTokens(raw)
+            parsed.tiers = tiers.isEmpty ? nil : tiers
+        }
+        if let raw = try value(of: "--label", in: args) {
+            guard LaunchAgentWriter.isValidLabel(raw) else {
+                throw ValidationError("--label '\(raw)' is not a valid agent label.")
+            }
+            parsed.label = raw
+        }
+        if allProfiles, let raw = try value(of: "--exclude-profiles", in: args) {
+            if let bad = ProfileService.invalidExclusions(raw).first {
+                throw ValidationError("--exclude-profiles name '\(bad)' is not a valid profile.")
+            }
+            parsed.excludeProfiles = raw
+        }
+        return parsed
+    }
+
+    /// The value after `flag`; nil when the flag is absent, an error when it has none.
+    private static func value(of flag: String, in args: [String]) throws -> String? {
+        guard let idx = args.firstIndex(of: flag) else { return nil }
+        guard idx + 1 < args.count, isFlagValue(args[idx + 1]) else {
+            throw ValidationError("\(flag) needs a value.")
+        }
+        return args[idx + 1]
+    }
+}
+
 @Sendable
 private func scheduledRun(profile: String) async -> Int32 {
     let args = CommandLine.arguments
     let verbose = args.contains("--verbose")
     let allProfiles = args.contains("--all-profiles")
-    // Legacy plists (pre-PR-20) omit --mode; fall back to jamf-cli-only so the
-    // existing behavior is preserved verbatim. The retired csv-assisted reads as jamf-cli-full.
-    let modeArg: String? = {
-        guard let idx = args.firstIndex(of: "--mode"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]) else { return nil }
-        return args[idx + 1]
-    }()
-    let mode = modeArg.flatMap(Schedule.RunMode.init(stored:)) ?? .jamfCLIOnly
-
-    // PR-23 T-20: --tiers <csv> pins the collect tier set. Absent (pre-PR-23
-    // plists) → nil, and scheduledRunSingle falls back to the mode default.
-    // Unknown tokens are dropped; an all-unknown CSV resolves to nil.
-    let tiers: Set<CollectionTier>? = {
-        guard let idx = args.firstIndex(of: "--tiers"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]) else {
-            return nil
-        }
-        var parsed: Set<CollectionTier> = []
-        for token in args[idx + 1].split(separator: ",") {
-            let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-            if let tier = CollectionTier(rawValue: trimmed) { parsed.insert(tier) }
-        }
-        return parsed.isEmpty ? nil : parsed
-    }()
-
-    // --label <agent-label> names the per-run record in automation/ so Run
-    // History and the Schedules screen attribute the run to its schedule.
-    // Absent on plists written before the recorder existed; the run is then
-    // recorded under a profile+mode fallback label.
-    let label: String? = {
-        guard let idx = args.firstIndex(of: "--label"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]),
-              LaunchAgentWriter.isValidLabel(args[idx + 1]) else {
-            return nil
-        }
-        return args[idx + 1]
-    }()
-
-    // --exclude-profiles <csv> drops profiles from the run-time-discovered set
-    // (run-time exclusion — never a positive --multi-profiles list, so a
-    // managed all-profiles agent still picks up profiles added later).
-    let excludeArg: String? = {
-        guard allProfiles,
-              let idx = args.firstIndex(of: "--exclude-profiles"), idx + 1 < args.count,
-              isFlagValue(args[idx + 1]) else {
-            return nil
-        }
-        return args[idx + 1]
-    }()
+    let parsed: ScheduledRunArguments
+    do {
+        parsed = try ScheduledRunArguments.parse(args, allProfiles: allProfiles)
+    } catch {
+        CLIRun.write("error: " + LogRedactor.redact("\(error)") + "\n", to: .standardError)
+        return 64
+    }
+    let (modeArg, mode, tiers, label, excludeArg) =
+        (parsed.modeArg, parsed.mode, parsed.tiers, parsed.label, parsed.excludeProfiles)
     let schedule = Schedule(
         name: label ?? mode.rawValue, profile: profile, schedule: "manual", cadence: "custom",
         mode: mode, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
@@ -834,7 +876,8 @@ private func scheduledRun(profile: String) async -> Int32 {
     guard let outcome = await runScheduleExclusively(schedule, verbose: verbose) else {
         return TickRunner.queuedExitCode
     }
-    let code = outcome.exitCode
+    // The run's outcome, not the value the tick's retries read (`ScheduleRunOutcome.exitCode`).
+    let code = outcome.processExitCode
     // External-scheduler path only: the tick posts its own digest once per wake.
     await notifyOverdueSchedulesHeadless(
         profiles: allProfiles ? ProfileService.discoverLocal().map(\.name) : [profile],
@@ -862,7 +905,8 @@ func runSchedule(
         if await skippedForMissingProfile(schedule.profile, missing: missing) {
             let verdict = ScheduleRunOutcome.retireVerdict([(schedule.profile, .refused)])
             return ScheduleRunOutcome(
-                exitCode: 0, incomplete: false, notRetiredReason: verdict.reason)
+                exitCode: 0, incomplete: false, notRetiredReason: verdict.reason,
+                outcome: .skipped)
         }
         let honesty = CollectHonestyWatcher()
         let progress = ReportEngine.RunProgress()
@@ -882,7 +926,8 @@ func runSchedule(
             planned: progress.planned, left: progress.left,
             failureRetryCouldHelp: honesty.retryCouldHelp(
                 profile: schedule.profile, exitCode: code, since: start, countingStop: false),
-            ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason)
+            ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason,
+            outcome: progress.outcome)
     }
     let excluded = Set(schedule.excludedProfiles ?? [])
     let discovered = ProfileService.discoverLocal()
@@ -945,7 +990,7 @@ func runSchedule(
                 progress.stop, mode: schedule.mode, protectOnly: progress.protectOnly),
             failureRetryCouldHelp: honesty.retryCouldHelp(
                 profile: name, exitCode: code, since: start, countingStop: false),
-            planned: progress.planned, left: progress.left)
+            planned: progress.planned, left: progress.left, outcome: progress.outcome)
     }
     if [.jamfCLIOnly, .jamfCLIFull].contains(schedule.mode) {
         emitConsolidatedReports()
@@ -1044,6 +1089,11 @@ func printDoctorReport(_ report: DoctorReport) -> Int32 {
         if let hint = row.hint {
             print("        fix: \(hint)")
         }
+        // Confirming a shared-config change is the operator's look at the values, so the command
+        // line has no confirm of its own.
+        if row.id == "shared_config.drift" {
+            print("        confirm in the app: Config Doctor")
+        }
     }
 
     if report.failCount > 0 {
@@ -1136,12 +1186,23 @@ func schoolSnapshotLines(
 @available(macOS 14, *)
 func runIncludedCLI(_ arguments: [String]) async {
     // A host driven only by the CLI has no GUI launch to import legacy plists
-    // or register the background item, so every `jamf-reports` invocation does
-    // both. Both steps are idempotent.
-    // `verify` and help are read-only: they register nothing.
-    let readOnly = ["verify", "help", "--help", "-h"].contains(arguments.first ?? "--help")
-    if !readOnly { WorkspaceStore.bootstrapTickerHeadless() }
-    await JamfReportsCLI.main(arguments)
+    // or register the background item, so a subcommand does both. Both steps are idempotent.
+    // `verify`, help, `--version` and a mistyped word are read-only: they register nothing.
+    if JamfReportsCLI.registersBackgroundItem(arguments.first) {
+        WorkspaceStore.bootstrapTickerHeadless()
+    }
+    // `main`'s own body, with the error printed through `CLIRun.end`: ArgumentParser would print
+    // an error thrown out of `run()` (a decode error quoting a config line) unredacted.
+    do {
+        var command = try await JamfReportsCLI.asyncParseAsRoot(arguments)
+        if var asyncCommand = command as? AsyncParsableCommand {
+            try await asyncCommand.run()
+        } else {
+            try command.run()
+        }
+    } catch {
+        CLIRun.end(with: error)
+    }
 }
 
 // MARK: - Entry point
@@ -1162,19 +1223,28 @@ package func runJamfReports() async {
             + "preferences are read from the jamf-reports domain\n", stderr)
     }
 
+    // Every entry resolves the workspace root and AppSupport for the running user, so root would
+    // write under /var/root. After the re-exec so the re-executed process is checked too.
+    if let refusal = JamfReportsCLI.rootRefusal(
+        effectiveUID: geteuid(), arguments: CommandLine.arguments) {
+        fputs(refusal + "\n", stderr)
+        exit(1)
+    }
+
     // Install uncaught-exception handler before any UI or CLI work. Crash logs land at
     // ~/Library/Logs/JamfReports/crash_<timestamp>.log.
     CrashReporter.install()
 
     let cliArgs = CommandLine.arguments
+    // Every headless entry (the tick, a scheduled run, the CLI) ignores SIGPIPE: a reader that goes
+    // away (the GUI quitting mid Run now, `| head`) makes a write fail with EPIPE instead of
+    // killing the run with 141 mid-collect and the tick lock held. The GUI keeps the default.
+    if cliArgs.count > 1, JamfReportsCLI.routesToCLI(cliArgs[1]) { signal(SIGPIPE, SIG_IGN) }
     // Anchored to position (not a whole-array `contains`) so an option VALUE that
     // happens to equal "--scheduled-run" can't divert the process — mirrors
     // LaunchAgentWriter's plist parser (`args[1] == "--scheduled-run"`) and the
     // routesToCLI check below (`cliArgs[1]`).
     if cliArgs.count > 1, cliArgs[1] == "--tick" {
-        // Run now streams this process's output through a pipe; if the GUI quits mid-run, a write
-        // must fail with EPIPE instead of killing the tick (and the collect) with SIGPIPE.
-        signal(SIGPIPE, SIG_IGN)
         SystemProxy.installForScheduledRun()
         let code = Task.detached { await runTick(arguments: cliArgs) }
         exit(await code.value)
@@ -1184,6 +1254,10 @@ package func runJamfReports() async {
         let code = Task.detached { await scheduledRun(profile: profile) }
         let exitCode = await code.value
         exit(exitCode)
+    } else if cliArgs.count > 1, cliArgs[1] == "--scheduled-run" {
+        // Falling through would open the GUI in an unattended run.
+        fputs("error: --scheduled-run needs --profile <slug>\n", stderr)
+        exit(64)
     } else if cliArgs.count > 1, JamfReportsCLI.routesToCLI(cliArgs[1]) {
         // Included CLI: `jamf-reports <subcommand> …` (Sources/JamfReports/CLI/). Any word
         // lands here, so ArgumentParser rejects a removed or mistyped subcommand.

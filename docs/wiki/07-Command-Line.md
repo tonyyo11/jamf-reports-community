@@ -160,6 +160,15 @@ A few behaviors worth knowing:
   file is created. `school-check` refuses a workspace that is not a Jamf School one the same way.
   A scheduled run of such a profile (`--scheduled-run` or the background item) instead prints a
   `[skip]` line and exits `0`, so nothing retries it and no failure webhook is sent.
+- A `config.yaml` that exists but does not decode, or a `config.yaml` link that leads nowhere,
+  fails `collect`, `backup`, `device` and `schedules add` with exit `1` and the decode error, before any lock, Run History record or card, and fails a
+  scheduled run with its record and card: without the file the product cannot be told, and a Jamf
+  School profile would run as Jamf Pro. A missing `config.yaml` still collects (the first collect
+  creates it). Error text on stderr is redacted, including an error a command throws that the
+  argument parser prints.
+- A shared-config change (another Mac edited `config.yaml`) is shown by `check` with the line
+  `confirm in the app: Config Doctor`. The command line has no confirm: the pin is the look at the
+  values, and a script that could confirm would take it away.
 - On storage other Macs reach (a sync provider, a network volume, a shared workspace), the
   Jamf Pro part of `backup` runs only when `backup.pro_on_synced_storage: true`. Without it the
   command prints `Jamf Pro not backed up: <reason>`, exits `0`, and writes no folder when
@@ -179,24 +188,47 @@ A few behaviors worth knowing:
 - `scaffold --csv <path>` reads the export once and writes only `custom_eas` for its
   columns Jamf Reports does not already know. No `columns` mapping is written, and the CSV is
   not read again by `generate`, `collect` or any schedule.
-- `collect` tolerates a missing `config.yaml` and proceeds with defaults; `generate`
-  and `html` require one to exist and fail without it. `scaffold --out <path>` with
+- `collect` on a profile with no workspace creates it, as the app does: the folders, a
+  minimal `config.yaml` for what jamf-cli says the profile is (Jamf Pro or Jamf School), and
+  the never-index marker. `generate` and `html` require a `config.yaml` to exist and fail
+  without it. `scaffold --out <path>` inside `~/Jamf-Reports/<profile>/` creates the
+  workspace the same way; any other folder it creates is owner-only (0700). Every
+  command that writes in a workspace (`collect`, `generate`, `html`, `backup`) leaves it
+  owner-only (0700 folders, 0600 files) when it ends, including a workspace an older
+  `scaffold` left at 0755. `scaffold --out <path>` with
   `--csv` omitted writes a minimal jamf-cli-only `config.yaml` — the same starting
   point the GUI onboarding's Workspace step writes — so a `config.yaml` can
   be created headlessly with no CSV export at all.
-- `collect` and `generate` surface the app's automation-trust signals. A successful
-  `collect` evaluates metric alerts and posts the `notify:` webhook digest (just like a
-  snapshot-only scheduled run); `generate` posts its digest like a jamf-cli-only run (from
-  cache, so no alerts). Both record to Run History under a `cli-collect` / `cli-generate`
-  label, and a failure posts the failure card. These signals are best-effort and additive —
-  a webhook or recording failure never changes the exit code or the command's stdout. `html`
-  does not emit these signals.
-- Every `jamf-reports` command, read-only ones like `check`, `capabilities` and `--version`
-  included, first does the background-item setup an app launch does: the one-time import of
-  schedules from an older install's `~/Library/LaunchAgents` files (archiving and removing
-  the managed ones), then registering the background item if **Manage automation** is on or
-  a hand-built schedule exists. A command never unregisters the item, and never turns one
-  back on that was switched off under **Login Items › Allow in the Background**.
+- `collect`, `generate`, `html` and `backup` surface the app's automation-trust signals. A
+  successful `collect` evaluates metric alerts and posts the `notify:` webhook digest (just
+  like a snapshot-only scheduled run); `generate` and `html` post their digest like a
+  jamf-cli-only run (from cache, so no alerts); a complete `backup` posts its digest, and one
+  that kept nothing (no Jamf Pro part and no Protect part) is recorded as skipped and posts
+  none. All four record to Run History under a `cli-collect` / `cli-generate` / `cli-html` /
+  `cli-backup` label, and a failure, or a collect where no source landed, posts the failure
+  card. A `config.yaml` that does not decode stops `html` and `backup` before the record opens,
+  so they write no record and post no card; `generate` and `html` print the decode error. A
+  scheduled backup that kept nothing is recorded as skipped too. A `backup` where
+  Protect fell short beside a Jamf Pro backup that stood is partial and exits `7`. These
+  signals are best-effort and additive — a webhook or recording failure never changes the exit
+  code or the command's stdout.
+- A reader that goes away (`jamf-reports collect … | head`) does not end the run: output
+  written after it is dropped, and the run finishes, records its outcome and gives the lock
+  back, where it used to die with exit `141` mid-run.
+- Every `jamf-reports` subcommand except `verify` first does the background-item setup an app
+  launch does: the one-time import of schedules from an older install's
+  `~/Library/LaunchAgents` files (archiving and removing the managed ones), then registering the
+  background item if **Manage automation** is on or a hand-built schedule exists. Read-only
+  subcommands like `check` and `capabilities` do it too. `verify`, help (`help`, `--help`,
+  `-h`), `--version` and a mistyped first word register nothing. A command never unregisters
+  the item, and never turns one back on that was switched off under **Login Items › Allow in
+  the Background**.
+- `jamf-reports` refuses to run as root, on every command, and exits 1. Its workspaces,
+  credentials and background item belong to a user. Only `help`, `--help`, `-h` and `--version`
+  as the first word are allowed, so a version extension attribute still works. From a Jamf
+  policy, run it as the logged-in user: `launchctl asuser <uid> sudo -H -u <user> jamf-reports
+  …` (`-H` sets `HOME` to that user's, which jamf-cli reads). `sudo jamf-reports schedules
+  --help` is refused, because `schedules` is the first word.
 
 ### Templates
 
@@ -248,6 +280,15 @@ for what each mode does. A schedule added this way is
 picked up by the bundled background item on its next wake, gets the same missed-run
 catch-up as one built in the GUI, and shows up in the dead-man switch.
 
+`schedules add` prints `[info] background item: <status>`, followed by `; first wake expected
+within 5 minutes` when the status is `enabled`, and `schedules list` and `capabilities` print one
+`ticker:` line, all on stderr, so the tab-separated list on stdout is unchanged. The line names the
+last time the background item woke; a wake that a long run holding the lock turned away counts.
+It starts with `[warn]` when no wake is recorded, the stored schedules are older than ten
+minutes and nothing else has run them: macOS has registered the item but not started it, and
+logging out and in (or restarting) is the fix. A schedule just added has had no chance to wake,
+so it does not warn.
+
 ## Examples
 
 ```sh
@@ -273,23 +314,48 @@ jamf-reports check --profile prod
 
 ## Exit codes
 
-Commands exit `0` on success and non-zero on failure, following the `jamf-cli`
-convention where the command passes jamf-cli's exit code through: `backup` exits with
-jamf-cli's own code, so `3` means expired or invalid credentials (re-authenticate the
-profile). `collect`, `generate`, `html`, `device` and the other commands exit `1` on any
-failure, expired credentials included, and print `error: …` or `Error: …` with the cause
-and the re-authentication command. Argument and usage errors exit `64`. Exit code `75` means the command did
-not run because a collect, a report or a scheduled run on this Mac holds the lock; run it
-again when that finishes. This makes the commands safe
-to gate on in a shell script:
+Every command and scheduled run ends with one outcome (ok, partial, failed or skipped), and the
+exit code says which:
+
+| Code | Meaning |
+|---|---|
+| 0 | ok, or skipped (a scheduled run that its configuration says not to do: another product's profile, a peer collected recently, a School backup with no Protect part) |
+| 1 | failed (a collect where no source landed included), or a direct command refused for another product, or run as root |
+| 2-6, 8 | `backup` only: jamf-cli's own code (3 = expired or invalid credentials; re-authenticate the profile) |
+| 7 | partial: some sources, sheets or a backup's Protect part (`backup` or a scheduled backup) did not land, and what did land is written. From a backup, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point; `schedules run` of a backup names both. |
+| 64 | usage |
+| 75 | not run: another collect, report or scheduled run holds the lock (`schedules run`: queued for the next wake) |
+
+A partial run prints a `[partial] …` line on stderr. `collect` prints `[ok] collect complete for
+<profile>` on stdout only when it is ok or skipped. A failed run prints `error: …` with the
+cause and, for expired credentials, the re-authentication command; a `backup` that timed out
+exits `1`. Usage errors (`64`) are a mistyped `--word`, an unknown `--tiers` token on `collect`
+or `schedules add`, and, on `--scheduled-run`, a missing `--profile` or a `--mode`, `--tiers`,
+`--label` or `--exclude-profiles` value that does not parse. `jamf-reports --version` prints the
+version and exits `0`.
+
+`collect`, `generate`, `html`, `backup` and `--scheduled-run` take the lock and exit `75` when it
+is held. `schedules run` prints a "queued" line and exits `75`; the run happens at the background
+item's next wake. `schedules run <label>`, `--scheduled-run` and `--tick --now <label>` exit with
+the run's own code. A plain `--tick` wake keeps `0`, `1` (a tick-state stamp could not be written)
+and `75`, since launchd is its only reader. Read-only commands such as `check` and `device` take
+no lock.
+
+Every run with a record also writes `outcome` to `<workspace>/automation/<label>_status.json`,
+and the last line of its log ends with `outcome=<value>`. Scripts that need more than the code
+read `outcome`, not `success`.
+
+Run a report after a collect that landed something, partial included:
 
 ```sh
-jamf-reports collect --profile prod && jamf-reports generate --profile prod
+jamf-reports collect --profile my-tenant; rc=$?
+[ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] && jamf-reports generate --profile my-tenant
 ```
 
-`collect`, `generate`, `html`, `backup` and `--scheduled-run` take the lock and exit `75`
-when it is held; `schedules run` instead prints a "queued" line and exits `0` when another run holds
-the lock, and the run happens at the background item's next wake. Read-only commands such as `check` and `device` take no lock.
+From a Jamf policy, which runs as root, run the CLI as the logged-in user with
+`launchctl asuser <uid> sudo -H -u <user> jamf-reports …` and exit with its code. A `7` then
+shows as a failed policy with the `[partial]` line in the policy log; that is intended. A
+script that wants partial to pass maps `7` to `0` itself.
 
 ## Scheduling
 
@@ -308,10 +374,24 @@ The background item is registered when something is scheduled: **Manage automati
 on, or a hand-built schedule exists. Launching the app from its bundle registers or
 unregisters it to match; a `jamf-reports` command only ever registers it, as noted above.
 If the CLI was installed as a symlink, confirm under **Login Items › Allow in the
-Background** that JamfReports is listed. A schedule you instead build yourself
+Background** that JamfReports is listed.
+
+The background item is a per-user launch agent: it runs only while that person is logged in,
+and the dead-man switch runs inside the same process. A Mac sitting at the login window runs
+no schedule and reports nothing. Turn on `notify.heartbeat: true` and have the webhook
+receiver alert when a day's heartbeat card is missing; it is the one signal that still works
+when the Mac cannot speak.
+
+An organisation that runs its own agent instead of the bundled item calls `jamf-reports
+--tick` (not `--scheduled-run`) every five minutes. That gets the item's own catch-up, overdue
+digest and heartbeat. The agent must be a per-user LaunchAgent, not a LaunchDaemon: the
+app's workspaces and credentials belong to a user, not to root. `--scheduled-run` sends no heartbeat, since it would fire on
+every run of every schedule and answer "the scheduler ran" rather than "the app's own
+scheduler is alive". A schedule you instead build yourself
 around the CLI — a `launchd` job or `cron` entry calling `collect`/`generate` directly —
 **does** get most of the app's automation-trust machinery: metric alerts (collect only),
-the `notify:` webhook digests, and Run History under a `cli-collect` / `cli-generate` label.
+the `notify:` webhook digests, and Run History under a `cli-collect`, `cli-generate`,
+`cli-html` or `cli-backup` label.
 The one exception is the **dead-man switch**, which can only measure "overdue" against a
 schedule the app itself knows about; a cron/launchd job you write yourself is not one, so it
 cannot tell that your own timer stopped. Likewise, an external scheduler calling

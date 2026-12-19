@@ -858,6 +858,8 @@ enum LaunchAgentService {
         let sheetFailures: Int?
         /// The product guard ended the run before it began (exit 0, not a success).
         let refused: Bool
+        /// `outcome`, read first when present; nil for an older record or an unknown word.
+        let outcome: RunOutcome?
         let artifacts: [String]
     }
 
@@ -912,6 +914,7 @@ enum LaunchAgentService {
             sheetFailures: payload["sheet_failures"] as? Int,
             // Absent means not refused: only a refused run writes the key.
             refused: payload["refused"] as? Bool ?? false,
+            outcome: (payload["outcome"] as? String).flatMap(RunOutcome.init(rawValue:)),
             artifacts: artifactLabels(from: payload, root: root)
         )
     }
@@ -931,6 +934,7 @@ enum LaunchAgentService {
             sheetFailures: payload["sheet_failures"] as? Int,
             // Absent means not refused: only a refused run writes the key.
             refused: payload["refused"] as? Bool ?? false,
+            outcome: (payload["outcome"] as? String).flatMap(RunOutcome.init(rawValue:)),
             artifacts: []
         )
     }
@@ -997,6 +1001,13 @@ enum LaunchAgentService {
         from runStatus: ParsedRunStatus?,
         logSummary: ParsedLogSummary
     ) -> Schedule.LastStatus {
+        // A skip other than a refusal (a stand-down, a School backup skip) keeps today's rules.
+        switch runStatus?.outcome {
+        case .ok: return .ok
+        case .partial: return .partial
+        case .failed: return .fail
+        case .skipped, nil: break
+        }
         if runStatus?.refused == true { return .warn }
         if let success = runStatus?.success {
             // A successful run can still have failed to render some sheets —
@@ -1122,7 +1133,9 @@ enum LaunchAgentService {
 
         var hasFailureMarker = false
         var hasPartialMarker = false
-        var parsedExitCode: Int32? = nil
+        // The footer is the last non-empty line only: a relayed line in a run killed before its
+        // footer can read exactly like one.
+        let parsedExitCode = RunHistoryService.footer(in: text)?.exitCode
         for line in text.components(separatedBy: "\n").reversed() {
             let lower = line.lowercased()
             hasFailureMarker = hasFailureMarker
@@ -1132,26 +1145,8 @@ enum LaunchAgentService {
                 || lower.contains("error:")
                 || lower.contains("traceback")
             hasPartialMarker = hasPartialMarker || RunHistoryService.isPartialRun(logTailText: line)
-            if parsedExitCode == nil {
-                parsedExitCode = exitCode(from: line)
-            }
         }
         return (parsedExitCode, hasFailureMarker, hasPartialMarker)
-    }
-
-    static func exitCode(from line: String) -> Int32? {
-        guard let range = line.range(
-            of: #"exit\s+(-?\d+)"#,
-            options: [.regularExpression, .caseInsensitive]
-        ) else {
-            return nil
-        }
-        let match = String(line[range])
-        guard let codeRange = match.range(of: #"-?\d+"#, options: .regularExpression),
-              let value = Int32(match[codeRange]) else {
-            return nil
-        }
-        return value
     }
 
     private static func fileSize(_ url: URL) -> Int {

@@ -19,6 +19,10 @@ struct TickState: Codable, Sendable {
     /// When the previous wake that took the lock ran. A long gap before the next wake means the
     /// Mac was off or asleep, which lets a daily schedule run on the first wake of a day.
     var lastTick: Date?
+    /// When the background item last woke: stamped by a wake without `--now` only, since a Run now
+    /// or `schedules run` also stamps `lastTick` and says nothing about the agent. Nil on a store
+    /// from before it; `TickerWakeCheck` reads it.
+    var lastWake: Date?
     /// Labels whose last run failed in a way a retry repeats (`ScheduleRunOutcome.retryCouldHelp`
     /// false): the hourly retries after the backoffs skip them.
     var retryWouldRepeat: Set<String> = []
@@ -43,6 +47,7 @@ struct TickState: Codable, Sendable {
             [String: Date].self, forKey: .dayFirstStarted)) ?? [:]
         retryCount = try c.decodeIfPresent([String: Int].self, forKey: .retryCount) ?? [:]
         lastTick = try c.decodeIfPresent(Date.self, forKey: .lastTick)
+        lastWake = try c.decodeIfPresent(Date.self, forKey: .lastWake)
         retryWouldRepeat = try c.decodeIfPresent(Set<String>.self, forKey: .retryWouldRepeat) ?? []
         // An unreadable entry reads as no outcome (the retry runs every profile); it must not
         // cost the stamps above, which would re-run every schedule.
@@ -141,11 +146,14 @@ struct ProfileOutcome: Codable, Sendable, Equatable {
     /// Source names the run planned, and those it left (`ReportEngine.RunProgress`).
     let planned: [String]
     let left: [String]
+    /// The decided outcome; nil in a `tick-state.json` an older build wrote (`resolvedOutcome`).
+    let outcome: RunOutcome?
 
     init(
         profile: String, exitCode: Int32, incomplete: Bool, retryCouldHelp: Bool,
         started: Date, finished: Date, stop: SplitStop? = nil,
-        failureRetryCouldHelp: Bool? = nil, planned: [String] = [], left: [String] = []
+        failureRetryCouldHelp: Bool? = nil, planned: [String] = [], left: [String] = [],
+        outcome: RunOutcome? = nil
     ) {
         self.profile = profile
         self.exitCode = exitCode
@@ -157,6 +165,7 @@ struct ProfileOutcome: Codable, Sendable, Equatable {
         self.failureRetryCouldHelp = failureRetryCouldHelp ?? retryCouldHelp
         self.planned = planned
         self.left = left
+        self.outcome = outcome
     }
 
     init(from decoder: Decoder) throws {
@@ -173,11 +182,12 @@ struct ProfileOutcome: Codable, Sendable, Equatable {
             failureRetryCouldHelp: try? c.decodeIfPresent(
                 Bool.self, forKey: .failureRetryCouldHelp),
             planned: (try? c.decodeIfPresent([String].self, forKey: .planned)) ?? [],
-            left: (try? c.decodeIfPresent([String].self, forKey: .left)) ?? [])
+            left: (try? c.decodeIfPresent([String].self, forKey: .left)) ?? [],
+            outcome: try? c.decodeIfPresent(RunOutcome.self, forKey: .outcome))
     }
 
     private enum CodingKeys: String, CodingKey {
-        case profile, incomplete, started, finished, stop, planned, left
+        case profile, incomplete, started, finished, stop, planned, left, outcome
         case exitCode = "exit"
         case retryCouldHelp = "retry_could_help"
         case failureRetryCouldHelp = "failure_retry_could_help"
@@ -187,6 +197,12 @@ struct ProfileOutcome: Codable, Sendable, Equatable {
 extension ProfileOutcome {
     /// Exit 0 and complete: nothing to fetch and nothing standing.
     var isClean: Bool { exitCode == 0 && !incomplete }
+
+    /// `outcome`, or for an entry stored without one the outcome its exit code and `incomplete`
+    /// give, never ok for a non-zero exit.
+    var resolvedOutcome: RunOutcome {
+        outcome ?? .derived(exitCode: exitCode, incomplete: incomplete)
+    }
 }
 
 /// One label's split day: the local day its collect stopped at the budget, and per profile
@@ -305,6 +321,9 @@ struct ScheduleRunOutcome: Sendable {
     let ranToEnd: Bool
     /// Why `ranToEnd` is false, for the line `legacy-cleanup.log` keeps about a plist kept.
     let notRetiredReason: String?
+    /// How the run ended for its records and the process exit (`RunOutcome.exitCode`); the
+    /// retry verdicts above read `exitCode` and `incomplete` instead.
+    let outcome: RunOutcome
 
     /// How one profile's scheduled run ended, for the legacy-plist retire.
     enum RunEnd: Sendable { case finished, refused, unfinished }
@@ -331,8 +350,9 @@ struct ScheduleRunOutcome: Sendable {
         profiles: [ProfileOutcome] = [], considered: Set<String>? = nil,
         stop: SplitStop? = nil, planned: [String] = [], left: [String] = [],
         failureRetryCouldHelp: Bool? = nil, ranToEnd: Bool = false,
-        notRetiredReason: String? = nil
+        notRetiredReason: String? = nil, outcome: RunOutcome? = nil
     ) {
+        self.outcome = outcome ?? .derived(exitCode: exitCode, incomplete: incomplete)
         self.exitCode = exitCode
         self.incomplete = incomplete
         self.retryCouldHelp = retryCouldHelp ?? incomplete
@@ -358,8 +378,12 @@ struct ScheduleRunOutcome: Sendable {
             retryCouldHelp: all.contains(where: \.retryCouldHelp), profiles: ran,
             considered: considered,
             failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp), ranToEnd: ranToEnd,
-            notRetiredReason: notRetiredReason)
+            notRetiredReason: notRetiredReason,
+            outcome: RunOutcome.worst(all.map(\.resolvedOutcome)))
     }
+
+    /// The code the process exits with for this run (`RunOutcome.exitCode(passthrough:)`).
+    var processExitCode: Int32 { outcome.exitCode(passthrough: exitCode) }
 
     /// Exit 0 with nothing left on the table.
     var succeeded: Bool { exitCode == 0 && !incomplete }
@@ -1014,6 +1038,13 @@ struct TickLock: Sendable {
             warn("tick refusal stamp \(url.lastPathComponent) could not be written "
                 + "(\(error.englishDescription)); the next run cannot tell it was queued")
         }
+    }
+
+    /// The latest refused wake, leaving the stamp for the run that gets in: a wake a long run
+    /// turned away is still a wake (`TickerWakeCheck`).
+    static func latestBlocked(url: URL = defaultBlockedURL) -> Date? {
+        guard let lines = stampLines(at: url, warn: { _ in }) else { return nil }
+        return (lines.count > 1 ? lines[1] : lines.first).flatMap(ISO8601Time.parse)
     }
 
     /// Read and clear the stamp; nil when no wake was blocked since the last wake that took the

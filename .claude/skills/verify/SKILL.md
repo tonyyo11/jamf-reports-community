@@ -14,7 +14,8 @@ with `JRC_WORKSPACES_ROOT`, and checks a non-empty `.xlsx` and `.html` land in i
 `Generated Reports`. It prints one line per command and exits 0 only when both passed.
 
 - Exit 75 from the CLI means a scheduled run holds the tick lock (the debug binary takes the real
-  one). The line reads as skipped; run it again when that run ends.
+  one). The line reads as skipped; run it again when that run ends. Exit 7 is a partial run (a
+  sheet failed to write) and counts as a failure here.
 - The CLI refuses a workspaces root under the temp folder, which is why the root is in
   `app/.build`.
 - Copy the printed lines into the reply as they are. After three failed fix rounds on the same

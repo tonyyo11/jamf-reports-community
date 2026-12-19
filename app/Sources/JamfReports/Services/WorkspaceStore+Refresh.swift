@@ -530,14 +530,16 @@ extension WorkspaceStore {
                     CLIBridge.bufferingOnLine(line)
                     recorder?.record(line.text)
                 }))
-                recorder?.finish(exitCode: exit)
+                recorder?.finish(
+                    outcome: honesty.outcome(exitCode: exit, skipped: honesty.stoodDown),
+                    exitCode: exit)
                 return (exit, recorder != nil)
             } catch {
                 if CLIBridgeError.isCollectRefusal(error) {
                     recorder?.discard()
                 } else {
                     recorder?.record("[error] \(error.englishDescription)")
-                    recorder?.finish(exitCode: 1)
+                    recorder?.finish(outcome: .failed, exitCode: 1)
                 }
                 throw error
             }

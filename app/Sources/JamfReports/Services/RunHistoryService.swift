@@ -52,21 +52,7 @@ enum RunHistoryService {
                 let started = ScheduledRunRecorder.startDate(fromLogName: url.lastPathComponent)
                 let isRunning = exitCode == nil
                     && ScheduledRunRecorder.isRunInProgress(logURL: resolved)
-                let status: Schedule.LastStatus
-                if let code = exitCode {
-                    if code == 0 && logText.contains(ScheduledRunRecorder.refusedLine) {
-                        status = .warn
-                    } else if code == 0 && isPartialRun(logTailText: logText) {
-                        status = .partial
-                    } else {
-                        status = code == 0 ? .ok : .fail
-                    }
-                } else {
-                    // No exit footer and no failure marker: still running, or the run
-                    // never recorded an outcome (e.g. killed mid-flight). Do not read
-                    // that as success.
-                    status = .warn
-                }
+                let status = runStatus(exitCode: exitCode, logText: logText)
                 return RunSummary(
                     logURL: resolved,
                     label: label,
@@ -197,6 +183,28 @@ enum RunHistoryService {
         }.joined(separator: " ")
     }
 
+    /// The row's status: the footer's `outcome` first, then the exit code and the tail's markers.
+    /// A skip other than a refusal (a stand-down, a School backup skip) keeps those rules.
+    static func runStatus(exitCode: Int32?, logText: String) -> Schedule.LastStatus {
+        switch footer(in: logText)?.outcome {
+        case .ok: return .ok
+        case .partial: return .partial
+        case .failed: return .fail
+        case .skipped, nil: break
+        }
+        // No exit footer and no failure marker: still running, or the run never recorded an
+        // outcome (e.g. killed mid-flight). Do not read that as success.
+        guard let code = exitCode else { return .warn }
+        if code == 0 && logText.contains(ScheduledRunRecorder.refusedLine) { return .warn }
+        if code == 0 && isPartialRun(logTailText: logText) { return .partial }
+        return code == 0 ? .ok : .fail
+    }
+
+    /// The recorder's footer, read only from the tail's last non-empty line (`RunFooter`).
+    static func footer(in tail: String) -> RunFooter.Parsed? {
+        tail.components(separatedBy: "\n").last(where: { !$0.isEmpty }).flatMap(RunFooter.parse)
+    }
+
     /// Read the last 1 KB of a log to infer exit code, duration, and tail text
     /// (returned for `isPartialRun` log-marker fallback). Exit code is `nil`
     /// when no `exit N` footer or failure marker was found — a crashed run
@@ -207,32 +215,13 @@ enum RunHistoryService {
         }
         guard let text = String(data: data, encoding: .utf8) else { return (nil, nil, "") }
 
-        var hasFatal = false
-        var duration: String? = nil
-        var parsedExitCode: Int32? = nil
-
-        for line in text.components(separatedBy: "\n").reversed() {
-            let level = CLIBridge.LogLevel.from(line: line)
-            if level == .fail { hasFatal = true }
-            // Anchor on the recorder's own footer ("exit N after 205s") rather
-            // than any `\d+s` in the tail. The loose pattern matched the cadence
-            // label inside a `[skip] <kind>: not due (…, cadence: 172800s)` line,
-            // so a run that skipped everything reported a two-day duration.
-            if duration == nil,
-               let r = line.range(
-                   of: #"(?<=after )\d+m \d+s|(?<=after )\d+s"#,
-                   options: .regularExpression
-               ) {
-                duration = String(line[r])
-            }
-            if parsedExitCode == nil,
-               let parsed = exitCode(from: line) {
-                parsedExitCode = parsed
-                if duration != nil { break }
-            }
-        }
-        let exitCode: Int32? = parsedExitCode ?? (hasFatal ? 1 : nil)
-        return (exitCode, duration, text)
+        // Exit code and duration come from the footer alone, never from a `\d+s` or an `exit N`
+        // elsewhere in the tail: a cadence label in a `[skip] … not due` line once read as a
+        // two-day duration, and server text can carry an `exit 0`.
+        if let footer = footer(in: text) { return (footer.exitCode, footer.duration, text) }
+        let hasFatal = text.components(separatedBy: "\n")
+            .contains { CLIBridge.LogLevel.from(line: $0) == .fail }
+        return (hasFatal ? 1 : nil, nil, text)
     }
 
     /// A `[partial]` line in a run's log tail: the one signal Run History and the schedule list
@@ -241,20 +230,4 @@ enum RunHistoryService {
         logTailText.contains("[partial]")
     }
 
-    /// Matches only the recorder's footer (`exit N after 5s`), never an `exit N`
-    /// that jamf-cli or Jamf Pro put inside a warning line.
-    static func exitCode(from line: String) -> Int32? {
-        guard let range = line.range(
-            of: #"exit\s+(-?\d+)(?=\s+after\b)"#,
-            options: [.regularExpression, .caseInsensitive]
-        ) else {
-            return nil
-        }
-        let match = String(line[range])
-        guard let codeRange = match.range(of: #"-?\d+"#, options: .regularExpression),
-              let value = Int32(match[codeRange]) else {
-            return nil
-        }
-        return value
-    }
 }

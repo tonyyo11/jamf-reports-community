@@ -1,14 +1,14 @@
 import ArgumentParser
 import Foundation
 
-/// Load `profile`'s config tolerantly for `CollectRouter`'s product-type
-/// routing: a missing workspace or unparseable `config.yaml` degrades to nil
-/// (which `CollectRouter` treats as Jamf Pro) rather than failing the command,
-/// mirroring `CLIBridge.collect`'s identical fallback.
-func collectRoutingConfig(profile: String) -> ReportConfig? {
-    ProfileService.workspaceURL(for: profile).flatMap {
-        try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-    }
+/// Load `profile`'s config for `CollectRouter`'s product-type routing. A missing workspace or
+/// config.yaml is nil (a first collect creates it); a file that exists and does not decode
+/// throws, because nil routes as Jamf Pro and would collect a School profile as the wrong product.
+func routingConfig(profile: String) throws -> ReportConfig? {
+    guard let url = ProfileService.workspaceURL(for: profile)?
+        .appendingPathComponent("config.yaml")
+    else { return nil }
+    return try ConfigLoader.loadIfPresent(from: url)
 }
 
 struct Generate: AsyncParsableCommand {
@@ -30,21 +30,22 @@ struct Generate: AsyncParsableCommand {
         if let output { CLIRun.requireSafeOutput(output) }
         let resolved = try CLIRun.resolveTemplate(template)
         let (config, dataDir) = try CLIRun.loadProfile(profile)
-        let sheetFailures = try await CLIRun.exclusively(profile: profile) {
+        let outcome = try await CLIRun.exclusively(profile: profile) {
             try await write(config: config, dataDir: dataDir, template: resolved)
         }
-        // After the lock is given back: `fail` exits the process.
-        if sheetFailures > 0 {
-            CLIRun.fail(
-                "\(sheetFailures) sheet(s) failed to write (workbook still written)", code: 1)
-        }
+        // After the lock is given back: `finish` can end the process. Sheet failures are
+        // partial (exit 7): the workbook is still written and its path printed.
+        try CLIRun.finish(
+            outcome,
+            partial: "report for '\(profile)' is incomplete; the lines above say which sheets "
+                + "failed (workbook still written)",
+            failed: "report for '\(profile)' failed")
     }
 
-    /// Returns how many sheets failed to write. Internal for tests, which reach it without the
-    /// tick lock.
+    /// Returns the run's outcome. Internal for tests, which reach it without the tick lock.
     func write(
         config: ReportConfig, dataDir: URL, template resolved: any ReportTemplate
-    ) async throws -> Int {
+    ) async throws -> RunOutcome {
         try await AttentionLog.recording(profile: profile) {
             try await writeRecording(config: config, dataDir: dataDir, template: resolved)
         }
@@ -52,7 +53,7 @@ struct Generate: AsyncParsableCommand {
 
     private func writeRecording(
         config: ReportConfig, dataDir: URL, template resolved: any ReportTemplate
-    ) async throws -> Int {
+    ) async throws -> RunOutcome {
         let engine = ReportEngine(
             config: config, dataDir: dataDir, workspace: try WorkspaceID(validating: profile))
         // A School workspace writes the School workbook whatever the template: the Pro
@@ -95,8 +96,7 @@ struct Generate: AsyncParsableCommand {
                 artifacts: [outputURL, htmlURL, generated.csvFolder].compactMap { $0 },
                 config: config, profile: profile, onLine: onLine)
             // The workbook is written even when some sheets error, so always emit
-            // the path (scripts can still find the artifact); exit non-zero to
-            // flag partial.
+            // the path (scripts can still find the artifact); the outcome flags partial.
             print(outputURL.path)
             if !failures.isEmpty {
                 // Same marker text the scheduled path records (HeadlessRun.swift), so
@@ -104,8 +104,7 @@ struct Generate: AsyncParsableCommand {
                 // CLI generate the same way it does a scheduled one.
                 signals.recorder?.record(partialRunMarker(sheetFailures: failures.count))
             }
-            await signals.finishSuccess(artifact: outputURL, sheetFailures: failures.count)
-            return failures.count
+            return await signals.finishSuccess(artifact: outputURL, sheetFailures: failures.count)
         } catch {
             await signals.finishFailure(error)
             throw error
@@ -130,25 +129,58 @@ struct Collect: AsyncParsableCommand {
 
     func run() async throws {
         CLIRun.requireValidProfile(profile)
-        let config = collectRoutingConfig(profile: profile)
+        let config = CLIRun.routingConfigOrFail(profile: profile)
         // Before the run record, the signals and the tick lock: nothing is created for a
         // profile that belongs to another product.
         if let refusal = Self.refusal(profile: profile, config: config) { CLIRun.fail(refusal) }
-        let tiers = CLIRun.parseTiers(tiers)
-        try await CLIRun.exclusively(profile: profile) {
-            try await Self.perform(profile: profile, tiers: tiers, force: force, config: config)
+        let tiers = try CLIRun.parseTiers(tiers)
+        let (stop, outcome) = try await CLIRun.exclusively(profile: profile) {
+            () -> (String?, RunOutcome) in
+            // The same seam the GUI's collect creates a new profile's workspace through. Its
+            // config.yaml decides the route, so it is read again afterwards: a first collect
+            // of a School profile would otherwise route as Jamf Pro (D9).
+            let created: ReportConfig?
+            do { created = try await Self.prepared(profile: profile) } catch let error
+                as UndecodableConfig { return (error.description, .failed) }
+            if let refusal = Self.refusal(profile: profile, config: created) {
+                return (refusal, .skipped)
+            }
+            return (nil, try await Self.perform(
+                profile: profile, tiers: tiers, force: force, config: created))
+        }
+        // After the lock is given back: `fail` and `finish` can end the process. A refusal and
+        // an undecodable config exit 1 (a thrown `ValidationError` would exit 64 with usage).
+        if let stop { CLIRun.fail(stop) }
+        try CLIRun.finish(
+            outcome,
+            partial: "collect for '\(profile)' is incomplete; the lines above say which sources "
+                + "did not land",
+            failed: "collect for '\(profile)' failed: \(ReportEngine.noSourceLandedReason)")
+    }
+
+    /// Creates the workspace on first use, then reads the routing config the route follows.
+    static func prepared(profile: String) async throws -> ReportConfig? {
+        let bridge = await MainActor.run { CLIBridge() }
+        try await bridge.ensureWorkspace(profile: profile, onLine: CLIRun.printLogLine)
+        do { return try routingConfig(profile: profile) } catch {
+            throw UndecodableConfig(description: CLIRun.undecodableConfigText(error))
         }
     }
 
-    /// The collect itself, in a Needs attention scope of its own. `proCollect` is the test seam.
+    /// The workspace's config.yaml exists and does not decode; `run()` fails it with exit 1.
+    struct UndecodableConfig: Error, CustomStringConvertible { let description: String }
+
+    /// The collect itself, in a Needs attention scope of its own, returning its outcome.
+    /// `proCollect` is the test seam.
+    @discardableResult
     static func perform(
         profile: String, tiers: Set<CollectionTier>, force: Bool, config: ReportConfig?,
         proCollect: CollectRouter.ProCollect? = nil
-    ) async throws {
+    ) async throws -> RunOutcome {
         try await AttentionLog.recording(profile: profile) {
-            // Trust signals — a CLI collect now records to Run History, evaluates
-            // metric alerts, and posts the notify digest exactly like a snapshot-only
-            // scheduled run. All best-effort; the exit code and stdout are unchanged.
+            // Trust signals — a CLI collect records to Run History, evaluates metric alerts,
+            // and posts the notify digest exactly like a snapshot-only scheduled run. The
+            // outcome `finishSuccess` decides is the command's exit code.
             let signals = CLIRunSignals.begin(profile: profile, kind: .collect, config: config)
             signals.bindAttention()
             do {
@@ -166,8 +198,11 @@ struct Collect: AsyncParsableCommand {
                     proCollect: proCollect,
                     onLine: signals.teeing(CLIRun.printLogLine)
                 )
-                print("[ok] collect complete for \(profile)")
-                await signals.finishSuccess()
+                let outcome = await signals.finishSuccess()
+                if outcome == .ok || outcome == .skipped {
+                    print("[ok] collect complete for \(profile)")
+                }
+                return outcome
             } catch {
                 await signals.finishFailure(error)
                 throw error
@@ -205,18 +240,36 @@ struct Html: AsyncParsableCommand {
                               onLine: output == nil ? CLIRun.printLogLine : nil)
             .deletingPathExtension().appendingPathExtension("html")
         let outputURL = output.map { URL(fileURLWithPath: $0) } ?? defaultURL
-        try await CLIRun.exclusively(profile: profile) {
-            // No run record opens here, so its items land in the app record with no run log,
-            // like the GUI's manual collect.
+        let outcome = try await CLIRun.exclusively(profile: profile) {
             try await AttentionLog.recording(profile: profile) {
-                _ = try await ReportEngine.generateHTML(
-                    config: config, dataDir: dataDir, outputURL: outputURL,
-                    workspace: try WorkspaceID(validating: profile), onLine: CLIRun.printLogLine)
-                await ReportEngine.sealRun(
-                    artifacts: [outputURL], config: config, profile: profile,
-                    onLine: CLIRun.printLogLine)
+                try await Self.write(
+                    config: config, dataDir: dataDir, outputURL: outputURL, profile: profile)
             }
         }
         print(outputURL.path)
+        try CLIRun.finish(
+            outcome, partial: "report for '\(profile)' is incomplete; the lines above say why",
+            failed: "report for '\(profile)' failed")
+    }
+
+    /// The report in a Run History record of its own, returning its outcome. The HTML file is
+    /// the artifact, so a stood-down run is the only one that posts no success card.
+    static func write(
+        config: ReportConfig, dataDir: URL, outputURL: URL, profile: String
+    ) async throws -> RunOutcome {
+        let signals = CLIRunSignals.begin(profile: profile, kind: .html, config: config)
+        signals.bindAttention()
+        let onLine = signals.teeing(CLIRun.printLogLine)
+        do {
+            _ = try await ReportEngine.generateHTML(
+                config: config, dataDir: dataDir, outputURL: outputURL,
+                workspace: try WorkspaceID(validating: profile), onLine: onLine)
+            await ReportEngine.sealRun(
+                artifacts: [outputURL], config: config, profile: profile, onLine: onLine)
+            return await signals.finishSuccess(artifact: outputURL)
+        } catch {
+            await signals.finishFailure(error)
+            throw error
+        }
     }
 }

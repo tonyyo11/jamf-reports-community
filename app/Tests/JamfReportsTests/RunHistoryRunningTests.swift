@@ -46,7 +46,7 @@ final class RunHistoryRunningTests: XCTestCase {
         XCTAssertNil(run.duration)
         XCTAssertEqual(run.date, started, "the row is dated at the start, not the last write")
 
-        recorder.finish(exitCode: 0)
+        recorder.finish(outcome: .ok)
         let done = try XCTUnwrap(RunHistoryService.list(profile: profile).first)
         XCTAssertFalse(done.isRunning)
         XCTAssertEqual(done.status, .ok)
@@ -79,8 +79,8 @@ final class RunHistoryRunningTests: XCTestCase {
             workspace: workspace, label: label, now: hoursAgo(3)))
         let newer = try XCTUnwrap(ScheduledRunRecorder(
             workspace: workspace, label: label, now: hoursAgo(1)))
-        newer.finish(exitCode: 0)
-        older.finish(exitCode: 0)
+        newer.finish(outcome: .ok)
+        older.finish(outcome: .ok)
 
         let runs = RunHistoryService.list(profile: profile)
         XCTAssertEqual(runs.map(\.date), [hoursAgo(1), hoursAgo(3)])

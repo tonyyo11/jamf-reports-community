@@ -896,12 +896,13 @@ extension WorkspaceStore {
         tiers: Set<CollectionTier>,
         collect: RemediationCollector = defaultRemediationCollector
     ) async -> Bool {
-        let config: ReportConfig? = {
-            guard let url = ProfileService.workspaceURL(for: profile)?
-                .appendingPathComponent("config.yaml"),
-                  FileManager.default.fileExists(atPath: url.path) else { return nil }
-            return try? ConfigLoader.load(from: url)
-        }()
+        // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
+        let config: ReportConfig?
+        do { config = try routingConfig(profile: profile) } catch {
+            AppLogger.collect.warning(
+                "Auto-remediation skipped for \(profile, privacy: .private): config.yaml does not decode")
+            return false
+        }
         // One collect call PER TIER, never the full set at once: passing all
         // three tiers together equals CollectionTier.allCases, which trips
         // ReportEngine.collect's once-per-day FULL-collect guard and silently
@@ -1136,11 +1137,10 @@ extension WorkspaceStore {
     nonisolated static func loadReportConfig(profile: String) -> ReportConfig? {
         guard ProfileService.isValid(profile),
               let url = ProfileService.workspaceURL(for: profile)?
-                .appendingPathComponent("config.yaml"),
-              FileManager.default.fileExists(atPath: url.path) else {
+                .appendingPathComponent("config.yaml") else {
             return nil
         }
-        return try? ConfigLoader.load(from: url)
+        return try? ConfigLoader.loadIfPresent(from: url)
     }
 
     // MARK: - Catch-up-on-wake
@@ -1251,15 +1251,17 @@ extension WorkspaceStore {
     }
 
     /// True when the collect was refused, which is standing down rather than a failure.
-    nonisolated private static func catchUpOne(
+    /// Internal for tests.
+    nonisolated static func catchUpOne(
         _ profile: String, collect: CatchUpCollector
     ) async -> Bool {
-        let config: ReportConfig? = {
-            guard let url = ProfileService.workspaceURL(for: profile)?
-                .appendingPathComponent("config.yaml"),
-                  FileManager.default.fileExists(atPath: url.path) else { return nil }
-            return try? ConfigLoader.load(from: url)
-        }()
+        // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
+        let config: ReportConfig?
+        do { config = try routingConfig(profile: profile) } catch {
+            AppLogger.collect.warning(
+                "Catch-up skipped for \(profile, privacy: .private): config.yaml does not decode")
+            return false
+        }
         do {
             try await collect(profile, config)
         } catch {

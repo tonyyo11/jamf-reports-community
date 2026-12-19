@@ -190,7 +190,7 @@ final class BoundedReadsTests: XCTestCase {
         let logs = try logsDir()
         try fm.createDirectory(at: logs, withIntermediateDirectories: true)
         let real = logs.appendingPathComponent("real.log")
-        try Data("exit 0 after 1s\n".utf8).write(to: real)
+        try Data("[info] exit 0 after 1s\n".utf8).write(to: real)
         XCTAssertEqual(RunHistoryService.parseLogTail(from: real).0, 0)
 
         let linked = logs.appendingPathComponent("linked.log")
@@ -208,7 +208,7 @@ final class BoundedReadsTests: XCTestCase {
         let logs = try logsDir()
         try fm.createDirectory(at: logs, withIntermediateDirectories: true)
         let real = logs.appendingPathComponent("real.log")
-        try Data("[ok] done\nexit 0 after 1s\n".utf8).write(to: real)
+        try Data("[ok] done\n[info] exit 0 after 1s\n".utf8).write(to: real)
         XCTAssertFalse(RunHistoryService.loadLog(real).isEmpty)
 
         let linked = logs.appendingPathComponent("linked.log")
@@ -239,7 +239,7 @@ final class BoundedReadsTests: XCTestCase {
         let logs = try logsDir()
         try fm.createDirectory(at: logs, withIntermediateDirectories: true)
         let real = logs.appendingPathComponent("real.log")
-        try Data("exit 0 after 1s\n".utf8).write(to: real)
+        try Data("[info] exit 0 after 1s\n".utf8).write(to: real)
         XCTAssertEqual(LaunchAgentService.parseLogTail(from: real).exitCode, 0)
 
         let linked = logs.appendingPathComponent("linked.log")

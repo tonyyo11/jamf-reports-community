@@ -200,7 +200,7 @@ final class AttentionLogTests: XCTestCase {
         let recorder = try XCTUnwrap(
             ScheduledRunRecorder(workspace: workspace, label: WorkspaceStore.appCollectRunLabel))
         try run(now: at(0)) { AttentionLog.raise(.lostModeStripFailed, "not saved") }
-        recorder.finish(exitCode: 0)
+        recorder.finish(outcome: .ok)
         XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.lostModeStripFailed])
         let json = try JSONSerialization.jsonObject(
             with: Data(contentsOf: recorder.statusURL)) as? [String: Any]

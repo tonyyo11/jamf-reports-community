@@ -70,8 +70,9 @@ struct TickEnvironment: Sendable {
 
 /// The bundled agent's entry: `JamfReports --tick [--now <label>]`.
 /// Exit 0 unless the lock or a tick-state stamp cannot be written, 75 when another run holds
-/// the lock. Each schedule's own outcome lands in its Run History record, not in this code,
-/// and a lock or stamp failure in a "Background item" record (`TickFailureLog`).
+/// the lock. Each schedule's own outcome lands in its Run History record, and a lock or stamp
+/// failure in a "Background item" record (`TickFailureLog`). With `--now` the code is the named
+/// label's outcome code instead of 0, so `schedules run` and Run now see how the run ended.
 @Sendable
 func runTick(
     arguments: [String],
@@ -79,8 +80,10 @@ func runTick(
 ) async -> Int32 {
     let now = environment.clock()
     let lock = environment.lock
+    var nowLabel: String?
     if let idx = arguments.firstIndex(of: "--now"), idx + 1 < arguments.count,
        !arguments[idx + 1].hasPrefix("--") {
+        nowLabel = arguments[idx + 1]
         do {
             try TickRunner.requestRunNow(label: arguments[idx + 1], dir: environment.markerDir)
         } catch {
@@ -139,11 +142,12 @@ func runTick(
     // schedule just waits for its fire. A wake a long run turns away stamps `.tick.blocked`,
     // so the run's own length never reads as the Mac being off.
     state.lastTick = now
+    if nowLabel == nil { state.lastWake = now }
     saveLastTick(state, to: environment.stateURL)
     let failures = TickFailureLog(profiles: profiles)
     defer { failures.finish() }
     let result = await TickLoop.runDue(
-        due, state: state, runNowLabels: runNowLabels,
+        due, state: state, runNowLabels: runNowLabels, nowLabel: nowLabel,
         clock: environment.clock,
         save: { try $0.save(url: environment.stateURL) },
         clearRunNowMarker: { TickRunner.clearRunNowMarker(label: $0, dir: environment.markerDir) },
@@ -327,7 +331,8 @@ func runScheduleExclusively(
 /// marker ordering can be tested without the lock, the state file or a real run.
 enum TickLoop {
     /// Runs `due` in order, then the overdue digest. Returns 1 when any tick-state
-    /// stamp could not be written, else 0.
+    /// stamp could not be written, else `nowLabel`'s outcome code when it ran (a `--tick
+    /// --now`), else 0. Other schedules on the same wake report only through their records.
     ///
     /// A start that cannot be stamped skips only that schedule: a run the state
     /// file cannot remember would repeat on every wake. The in-memory state goes
@@ -345,6 +350,7 @@ enum TickLoop {
         _ due: [TickScheduler.DueRun],
         state initial: TickState,
         runNowLabels: Set<String>,
+        nowLabel: String? = nil,
         clock: () -> Date = Date.init,
         save: (TickState) throws -> Void,
         clearRunNowMarker: (String) -> Void,
@@ -356,6 +362,7 @@ enum TickLoop {
     ) async -> Int32 {
         var state = initial
         var failed = false
+        var labelCode: Int32?
         for run in due {
             guard holdsLock() else {
                 // A run that outlasted the lock's time limit gave it up: the rest wait, still
@@ -444,21 +451,30 @@ enum TickLoop {
             print(tickResultLine(
                 label: label, reason: run.reason, outcome: outcome,
                 retries: state.retryCount[label] ?? 0))
+            if label == nowLabel { labelCode = outcome.processExitCode }
         }
         await notifyOverdue()
-        return failed ? 1 : 0
+        // A stamp that could not be saved wins: the tick's own state is wrong.
+        return failed ? 1 : labelCode ?? 0
     }
 }
 
-/// `[info] tick: <label>[ retry N] exit <code>[ (incomplete|failed)]` — the
-/// line the GUI's Run now streams back, so it names the attempt and the verdict.
+/// `[info] tick: <label>[ retry N] exit <code>[ (incomplete|failed|skipped)]` — the
+/// line the GUI's Run now streams back, so it names the attempt and the verdict. The code is the
+/// outcome's process code (7 for partial), not the value the retries read.
 func tickResultLine(
     label: String, reason: TickScheduler.Reason, outcome: ScheduleRunOutcome, retries: Int
 ) -> String {
     let attempt = reason == .retry ? " retry \(retries)"
         : reason == .continuation ? " continuation" : ""
-    let verdict = outcome.succeeded ? "" : (outcome.incomplete ? " (incomplete)" : " (failed)")
-    return "[info] tick: \(label)\(attempt) exit \(outcome.exitCode)\(verdict)"
+    let verdict: String
+    switch outcome.outcome {
+    case .ok: verdict = ""
+    case .partial: verdict = " (incomplete)"
+    case .failed: verdict = " (failed)"
+    case .skipped: verdict = " (skipped)"
+    }
+    return "[info] tick: \(label)\(attempt) exit \(outcome.processExitCode)\(verdict)"
 }
 
 /// Run History for tick-level failures: one record per workspace per wake, under the
@@ -501,7 +517,7 @@ final class TickFailureLog {
 
     /// Ends each record as a failed run.
     func finish() {
-        for recorder in recorders.values { recorder.finish(exitCode: 1) }
+        for recorder in recorders.values { recorder.finish(outcome: .failed, exitCode: 1) }
         recorders = [:]
     }
 
