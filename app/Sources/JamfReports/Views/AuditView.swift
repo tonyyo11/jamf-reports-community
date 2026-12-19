@@ -97,21 +97,24 @@ struct UnusedGroup: Identifiable, Codable {
     /// id → count map from the supplied groups-list JSON and rewrites each
     /// `UnusedGroup`'s `memberCount` to match. With no platform record for an id the count
     /// stays unknown (nil), unless the analyzer printed a non-zero one: its 0 means nothing.
+    /// Only COMPUTER rows count: the analyzer lists computer groups, and a mobile group can
+    /// share an id (`GroupInventoryService` splits the snapshot the same way).
     static func merging(_ unused: [UnusedGroup], withGroupCounts groupsJSON: Data?) -> [UnusedGroup] {
-        guard let data = groupsJSON,
-              let array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
-            return unused.map { $0.withMemberCount(analyzerCount($0)) }
-        }
+        guard let data = groupsJSON, let parsed = LenientElement<GroupsListRow>.rows(in: data)
+        else { return unused.map { $0.withMemberCount(analyzerCount($0)) } }
         var counts: [String: Int] = [:]
-        for entry in array {
-            guard let id = entry["groupJamfProId"] as? String else { continue }
-            if let n = entry["membershipCount"] as? Int {
-                counts[id] = n
-            } else if let n = entry["membershipCount"] as? NSNumber {
-                counts[id] = n.intValue
-            }
+        for row in parsed.rows where row.type?.uppercased() == "COMPUTER" {
+            if let id = row.jamfProID, let count = row.membershipCount { counts[id] = count }
         }
         return unused.map { $0.withMemberCount(counts[$0.id] ?? analyzerCount($0)) }
+    }
+
+    /// The Members pill: a dash for a group nobody counted, red for an empty one, amber up to
+    /// five members, grey above.
+    static func memberPill(_ count: Int?) -> (text: String, tone: Pill.Tone) {
+        guard let count else { return ("—", .muted) }
+        if count == 0 { return ("0", .danger) }
+        return ("\(count)", count <= 5 ? .warn : .muted)
     }
 
     /// The analyzer's count when it is not its default 0.
@@ -1274,10 +1277,8 @@ struct AuditView: View {
     }
 
     private func groupMemberPill(_ count: Int?) -> Pill {
-        guard let count else { return Pill(text: "—", tone: .muted) }
-        if count == 0 { return Pill(text: "0", tone: .danger) }
-        if count <= 5 { return Pill(text: "\(count)", tone: .warn) }
-        return Pill(text: "\(count)", tone: .muted)
+        let pill = UnusedGroup.memberPill(count)
+        return Pill(text: pill.text, tone: pill.tone)
     }
 
     private func lastRunLabel(_ date: Date?, empty: String) -> String {

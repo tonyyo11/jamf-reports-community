@@ -142,7 +142,8 @@ final class AuditHygieneTests: XCTestCase {
         }
         let analyzed = [group("1", 0), group("2", 0), group("3", 4)]
         let snapshot = Data(#"""
-        [{"groupJamfProId": "1", "membershipCount": 0}, {"groupJamfProId": "9", "membershipCount": 5}]
+        [{"groupJamfProId": "1", "groupType": "COMPUTER", "membershipCount": 0},
+         {"groupJamfProId": "9", "groupType": "COMPUTER", "membershipCount": 5}]
         """#.utf8)
         let merged = UnusedGroup.merging(analyzed, withGroupCounts: snapshot)
         XCTAssertEqual(merged.map(\.memberCount), [0, nil, 4], "1 is a real empty group")
@@ -150,6 +151,36 @@ final class AuditHygieneTests: XCTestCase {
         XCTAssertEqual(none.map(\.memberCount), [nil, nil, 4])
         let unreadable = UnusedGroup.merging(analyzed, withGroupCounts: Data("not json".utf8))
         XCTAssertEqual(unreadable.map(\.memberCount), [nil, nil, 4])
+    }
+
+    /// A computer and a mobile group can share an id; the analyzer lists computer groups, so
+    /// the mobile group's count is never the computer group's, in either row order.
+    func testMergingJoinsOnTheComputerRowWhenAMobileGroupSharesTheId() {
+        let analyzed = [UnusedGroup(id: "12", name: "g", memberCount: 0, type: "smart", reason: nil)]
+        for rows in [
+            #"[{"groupJamfProId":"12","groupType":"COMPUTER","membershipCount":0},"#
+                + #"{"groupJamfProId":"12","groupType":"MOBILE","membershipCount":40}]"#,
+            #"[{"groupJamfProId":"12","groupType":"MOBILE","membershipCount":40},"#
+                + #"{"groupJamfProId":"12","groupType":"COMPUTER","membershipCount":0}]"#,
+        ] {
+            let merged = UnusedGroup.merging(analyzed, withGroupCounts: Data(rows.utf8))
+            XCTAssertEqual(merged.map(\.memberCount), [0], rows)
+        }
+        let mobileOnly = Data(
+            #"[{"groupJamfProId":"12","groupType":"MOBILE","membershipCount":40}]"#.utf8)
+        XCTAssertEqual(UnusedGroup.merging(analyzed, withGroupCounts: mobileOnly).map(\.memberCount),
+                       [nil])
+    }
+
+    func testTheMembersPillSaysDashForUncountedRedForEmptyAndAmberUpToFive() {
+        func pill(_ count: Int?) -> String {
+            let pill = UnusedGroup.memberPill(count)
+            return "\(pill.text) \(pill.tone)"
+        }
+        XCTAssertEqual(pill(nil), "— muted")
+        XCTAssertEqual(pill(0), "0 danger")
+        XCTAssertEqual(pill(5), "5 warn")
+        XCTAssertEqual(pill(6), "6 muted")
     }
 
     // MARK: - Take-action routing (#184 follow-on)
