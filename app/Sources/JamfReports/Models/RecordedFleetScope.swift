@@ -106,11 +106,13 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         try container.encodeIfPresent(unreadableSources, forKey: .unreadableSources)
     }
 
-    /// Whether the marker confirms that unmanaged devices were left out. One with no `key` is an
-    /// unknown scope (a run that could not read the setting, or scope no population): never
-    /// evidence of exclusion, so wording that says devices were left out, or that the setting
-    /// changed since, needs this. A comparison does not: such a day is a basis of its own.
-    var confirmsExclusion: Bool { key != nil }
+    /// Whether the marker confirms that unmanaged devices were left out: it names a key, its own
+    /// or a population's (a peer-written `key` that does not read drops to nil while the
+    /// population keys survive). One with none is an unknown scope (a run that could not read the
+    /// setting, or scope no population): never evidence of exclusion, so wording that says devices
+    /// were left out, or that the setting changed since, needs this. A comparison does not: such
+    /// a day is a basis of its own.
+    var confirmsExclusion: Bool { key != nil || macsKey != nil || mobileKey != nil }
 
     /// Every count, for the summary's range check.
     var counts: [Int] {

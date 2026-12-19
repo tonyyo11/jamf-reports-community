@@ -31,6 +31,11 @@ final class UnknownScopeMarkerTests: XCTestCase {
             try JSONDecoder().decode(RecordedFleetScope.self, from: Data(json.utf8))
         }
         XCTAssertTrue(try decoded(#"{"key":"unmanaged-out"}"#).confirmsExclusion)
+        // A population's key confirms it too: a `key` that does not read drops to nil while the
+        // population keys survive.
+        for json in [#"{"key":"","macsKey":"unmanaged-out"}"#, #"{"mobileKey":"unmanaged-out"}"#] {
+            XCTAssertTrue(try decoded(json).confirmsExclusion, json)
+        }
         // No key, an empty one and an over-long one all read nil: unknown, never excluded.
         for json in ["{}", #"{"key":""}"#, #"{"key":"\#(String(repeating: "k", count: 65))"}"#,
                      #"{"macsLeftOut":4}"#, "7"] {
@@ -63,11 +68,24 @@ final class UnknownScopeMarkerTests: XCTestCase {
             "mixed basis: 1 of 3 workspaces leave unmanaged devices out, 1 could not say")
     }
 
-    /// Nothing is mixed when every workspace says the same thing.
+    /// Nothing is mixed when every workspace says the same thing, or there is one.
     func testWorkspacesThatAllSayTheSameThingAreNotMixed() {
         XCTAssertNil(FleetRollup.mixedScopeNote([day(Self.unknown), day(Self.unknown)]))
         XCTAssertNil(FleetRollup.mixedScopeNote([day(Self.kept), day(Self.kept)]))
         XCTAssertNil(FleetRollup.mixedScopeNote([day(nil), day(nil)]))
+        for scope in [Self.unknown, Self.kept, nil] {
+            XCTAssertNil(FleetRollup.mixedScopeNote([day(scope)]))
+        }
+        XCTAssertNil(FleetRollup.mixedScopeNote([]))
+    }
+
+    /// A workspace that scoped only its mobile devices leaves unmanaged devices out, which the
+    /// note says of it; the Macs' own comparability is carried by the scope comparison.
+    func testAWorkspaceThatScopedOnlyItsMobileDevicesStillLeavesDevicesOut() {
+        let mobileOnly = RecordedFleetScope(mobileKey: RecordedFleetScope.unmanagedOut)
+        XCTAssertEqual(
+            FleetRollup.mixedScopeNote([day(mobileOnly), day(nil)]),
+            "mixed basis: 1 of 2 workspaces leave unmanaged devices out")
     }
 
     /// The note is the one the fleet CSV and the Fleet Summary sheet carry.
@@ -88,6 +106,26 @@ final class UnknownScopeMarkerTests: XCTestCase {
             return nil
         }
         XCTAssertEqual(notes, ["Note: \(Self.unknownOnly)"])
+    }
+
+    /// The note with a comma in it is quoted in the CSV, and is one cell of the sheet.
+    func testTheCountedApartNoteReachesTheFleetCSVAndTheFleetSummarySheet() throws {
+        let note = "mixed basis: 1 of 2 workspaces leave unmanaged devices out, 1 could not say"
+        let days = [day(Self.kept), day(Self.unknown)]
+        let rollup = FleetRollup.compute(groupName: "g", current: days, previous: [])
+        XCTAssertTrue(
+            FleetReportEmitter.csv(for: rollup).split(separator: "\n")
+                .contains("\"Note: \(note)\""))
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: [("a", [days[0]]), ("b", [days[1]])],
+            lookbackDays: 1, timestamp: "t"))
+        let sheet = try XCTUnwrap(
+            FleetWorkbookEmitter.workbook(for: model).sheet(named: "Fleet Summary"))
+        let cells = sheet.cells.compactMap { cell -> String? in
+            if case .string(let text) = cell.value { return text }
+            return nil
+        }
+        XCTAssertTrue(cells.contains("Note: \(note)"), "\(cells)")
     }
 
     // MARK: Comparisons stay as they were

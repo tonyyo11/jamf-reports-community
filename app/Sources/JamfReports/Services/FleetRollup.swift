@@ -96,7 +96,8 @@ struct FleetRollup: Sendable, Equatable {
         let unknown = current.filter { $0.fleetScope?.confirmsExclusion == false }.count
         if leaving > 0, leaving < total {
             let apart = unknown > 0 ? ", \(unknown) could not say" : ""
-            return "mixed basis: \(leaving) of \(total) workspaces leave unmanaged devices out" + apart
+            return "mixed basis: \(leaving) of \(total) workspaces leave unmanaged devices out"
+                + apart
         }
         guard leaving == 0, unknown > 0, unknown < total else { return nil }
         return "scope unknown: \(unknown) of \(total) workspaces could not say whether "

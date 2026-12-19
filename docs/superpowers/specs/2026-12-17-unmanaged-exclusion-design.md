@@ -807,8 +807,11 @@ A = unaffected.
     `comparable:` closures; `PeriodReportModel.definitionChanged` and `PeriodReportEmitter`;
     `OverviewChanges`; `TrendsHeroModel`, `TrendsView+Charts`, `TrendsSupport`, `SlideImage`,
     `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`, `FleetWorkbookModel`.
-*   `FleetRollup`: a rollup over workspaces with different markers adds "mixed basis: N of M
-    workspaces leave unmanaged devices out"; a conditional share on a `securityWholeFleet` day is
+*   `FleetRollup`: a rollup over workspaces that do not all leave unmanaged devices out adds
+    "mixed basis: N of M workspaces leave unmanaged devices out" (a marker that confirms exclusion
+    counts; one that does not is said apart, ", K could not say", and "scope unknown: K of M
+    workspaces could not say whether unmanaged devices were left out" when none confirms); a
+    conditional share on a `securityWholeFleet` day is
     weighted by the aggregate it was counted over: `totalDevices + macsLeftOut`, or `totalDevices`
     alone when the day's `macsBase` ends in `:managed-only` (Decision 4, rollup weights).
 *   `DailySummary.forPresenting()` classifies the field for Present (counts, no names);
