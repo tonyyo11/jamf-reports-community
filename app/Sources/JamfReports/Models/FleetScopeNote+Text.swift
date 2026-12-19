@@ -38,7 +38,10 @@ extension FleetScopeNote {
     /// replaces: the live figures follow the file, the day's note follows the run. `saved` is
     /// nil until the screen has read it, and then nothing is compared. Empty with the switch
     /// off on both sides.
-    static func forSummary(_ summary: DailySummary?, saved: FleetScope?) -> [FleetScopeNote] {
+    /// `reach` narrows both notes to one population (see `forMetric`); nil keeps every one.
+    static func forSummary(
+        _ summary: DailySummary?, saved: FleetScope?, reach: ScopeReach? = nil
+    ) -> [FleetScopeNote] {
         var note = summary?.scopeNote
         if let saved, !saved.unreadable, let summary {
             let counted = summary.fleetScope != nil
@@ -48,9 +51,50 @@ extension FleetScopeNote {
                 note?.switchedSinceRun = saved.excludesUnmanaged
             }
         }
-        return [note, saved?.unreadableNote].compactMap { $0 }
+        var unreadable = saved?.unreadableNote
+        if let reach {
+            note = note.map { $0.narrowed(to: reach) }
+            if reach == .mobile, unreadable != nil {
+                unreadable = FleetScopeNote(macsAbsent: true, mobileUncounted: true)
+            }
+        }
+        return [note, unreadable].compactMap { $0 }
     }
 
+    /// The notes for one Trends metric: the page's, narrowed to the population the metric counts
+    /// (`TrendSeries.Metric.scopeReach`), so a Mac figure says the Macs left out and a mobile
+    /// figure the mobile devices. A figure that counts every device whatever the switch says (a
+    /// product's own count, an aggregate, a security share the day could not recount) says that
+    /// instead, and only while the switch is or was on.
+    static func forMetric(
+        _ metric: TrendSeries.Metric, label: String, summary: DailySummary?, saved: FleetScope?
+    ) -> [FleetScopeNote] {
+        let reach = metric.scopeReach
+        let dayCountedWhole = reach == .security
+            && summary?.fleetScope != nil && summary?.scopeBasis(.security) == ""
+        if reach == .none || dayCountedWhole {
+            let on = summary?.fleetScope != nil || saved?.excludesUnmanaged == true
+            return on ? [wholeFleet([label])] : []
+        }
+        return forSummary(summary, saved: saved, reach: reach)
+    }
+
+    /// The note for one population: the Macs' or the mobile devices' sentences only, and none of
+    /// the figure names the day's note lists for other screens.
+    func narrowed(to reach: ScopeReach) -> FleetScopeNote {
+        var note = self
+        note.wholeFleetFigures = []
+        switch reach {
+        case .mobile:
+            note.macsAbsent = true
+            note.unmatched = nil
+        default:
+            note.mobileLeftOut = nil
+            note.mobileUnknown = nil
+            note.mobileUncounted = false
+        }
+        return note
+    }
 
     /// The note for a list of mobile devices the scope partitioned (the Audit's mobile
     /// findings): its left-out count, or that it could not be counted when no device reports a

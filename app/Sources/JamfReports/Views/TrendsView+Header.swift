@@ -25,14 +25,21 @@ extension TrendsView {
     var heroHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
             heroPageHeader
-            ScopeFootnote(
-                notes: workspaceStore.demoMode
-                    ? [DemoData.scopeNote(
-                        for: workspaceStore.profile, scope: workspaceStore.demoFleetScope)]
-                        .compactMap { $0 }
-                    : FleetScopeNote.forSummary(
-                        trendStore.filteredSummaries.last, saved: savedScope))
+            ScopeFootnote(notes: scopeNotes)
         }
+    }
+
+    /// What the newest day left out of the metric shown: the note follows the population the
+    /// metric counts, so a product's own count does not claim unmanaged devices were left out.
+    private var scopeNotes: [FleetScopeNote] {
+        let demo = workspaceStore.demoMode
+        return FleetScopeNote.forMetric(
+            metric, label: metricLabel(metric),
+            summary: demo
+                ? DemoData.scopeSummary(
+                    for: workspaceStore.profile, scope: workspaceStore.demoFleetScope)
+                : trendStore.filteredSummaries.last,
+            saved: demo ? workspaceStore.demoFleetScope : savedScope)
     }
 
     private var heroPageHeader: some View {

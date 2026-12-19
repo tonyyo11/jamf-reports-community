@@ -230,6 +230,44 @@ final class FleetScopeNoteTests: XCTestCase {
                 + "Unmanaged Macs could not be counted this run.")
     }
 
+    /// Trends draws one note over whichever metric is shown: it follows that metric's population.
+    func testTheTrendsNoteFollowsThePopulationOfTheMetricShown() throws {
+        let on = FleetScope(excludesUnmanaged: true)
+        let marked = day(marker: RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, mobileKey: RecordedFleetScope.unmanagedOut,
+            macsLeftOut: 4, mobileLeftOut: 2, macsUnknown: 0, mobileUnknown: 0))
+        func text(_ metric: TrendSeries.Metric, _ summary: DailySummary?, _ saved: FleetScope?)
+            -> [String] {
+            FleetScopeNote.forMetric(metric, label: "Label", summary: summary, saved: saved)
+                .flatMap(\.sentences)
+        }
+        XCTAssertEqual(text(.stale, marked, on), ["4 unmanaged Macs are left out of these figures."])
+        XCTAssertEqual(
+            text(.mobileManaged, marked, on), ["2 unmanaged mobile devices are left out of these figures."])
+        // A product's own count is not recounted: no left-out claim, the whole-fleet caption.
+        XCTAssertEqual(
+            text(.securityCloudDevices, marked, on),
+            ["These figures count every device, unmanaged ones included: Label."])
+        // The switch off on both sides says nothing about any metric.
+        XCTAssertEqual(text(.securityCloudDevices, day(marker: nil), .whole), [])
+        XCTAssertEqual(text(.stale, day(marker: nil), .whole), [])
+        // A security share the day could not recount is whole fleet; one it recounted is not.
+        let wholeSecurity = day(marker: RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, securityWholeFleet: true,
+            macsLeftOut: 4, macsUnknown: 0))
+        XCTAssertEqual(
+            text(.fileVault, wholeSecurity, on),
+            ["These figures count every device, unmanaged ones included: Label."])
+        XCTAssertEqual(text(.fileVault, marked, on), ["4 unmanaged Macs are left out of these figures."])
+        // An unreadable config follows the population too.
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        XCTAssertEqual(
+            text(.mobileManaged, day(marker: nil), unreadable),
+            ["Unmanaged mobile devices could not be counted this run."])
+        XCTAssertEqual(text(.securityCloudDevices, day(marker: nil), unreadable), [])
+    }
+
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {
         let marker = RecordedFleetScope(
             macsKey: "unmanaged-out", macsLeftOut: 1, mobileUnknown: 3,

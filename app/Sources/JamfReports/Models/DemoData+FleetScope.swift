@@ -48,15 +48,21 @@ extension DemoData {
     /// What the newest demo summary of `workspace` says it left out, for the footnote; nil with
     /// the switch off. Kept per workspace and scope, since a page body asks on every render.
     static func scopeNote(for workspace: String, scope: FleetScope) -> FleetScopeNote? {
-        guard scope.excludesUnmanaged else { return nil }
-        if let kept = scopeNotes.withLock({ $0[workspace] }) { return kept.note }
-        let note = fleetSummaries(for: workspace, scope: scope).last?.scopeNote
-        scopeNotes.withLock { $0[workspace] = Kept(note: note) }
-        return note
+        scopeSummary(for: workspace, scope: scope)?.scopeNote
     }
 
-    private struct Kept: Sendable { let note: FleetScopeNote? }
-    private static let scopeNotes = OSAllocatedUnfairLock(initialState: [String: Kept]())
+    /// The newest demo summary of `workspace` under `scope`, which carries the marker the note is
+    /// made from; nil with the switch off.
+    static func scopeSummary(for workspace: String, scope: FleetScope) -> DailySummary? {
+        guard scope.excludesUnmanaged else { return nil }
+        if let kept = scopeSummaries.withLock({ $0[workspace] }) { return kept.summary }
+        let summary = fleetSummaries(for: workspace, scope: scope).last
+        scopeSummaries.withLock { $0[workspace] = Kept(summary: summary) }
+        return summary
+    }
+
+    private struct Kept: Sendable { let summary: DailySummary? }
+    private static let scopeSummaries = OSAllocatedUnfairLock(initialState: [String: Kept]())
 
     private static let wholeFleet = makeScopedFleet(.whole)
     private static let unmanagedOutFleet = makeScopedFleet(FleetScope(excludesUnmanaged: true))
