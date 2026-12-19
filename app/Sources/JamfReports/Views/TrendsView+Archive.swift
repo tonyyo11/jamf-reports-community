@@ -149,11 +149,7 @@ extension TrendsView {
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
-            source: FigureSource.name(
-                of: trendStore.filteredSummaries,
-                drawnOn: m == .mscpBandTrend
-                    ? hero.bandSeries.flatMap { $0.points.map(\.date) } : pts.map(\.date),
-                demo: workspaceStore.demoMode),
+            source: hero.figureSource(in: trendStore, demo: workspaceStore.demoMode),
             suggestedFilename: DashboardChartExport.filename(
                 for: Localization.english { metricLabel(m) }, profile: workspaceStore.profile),
             percentFormat: percentFormat

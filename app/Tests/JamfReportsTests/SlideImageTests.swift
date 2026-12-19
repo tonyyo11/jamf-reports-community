@@ -217,6 +217,16 @@ final class SlideImageTests: XCTestCase {
         XCTAssertTrue(first.hasSuffix("Source: jamf-cli snapshots"), first)
     }
 
+    /// The band chart is drawn from ea-results days, which carry no summary figure of their own:
+    /// it names the range's sources, not "saved summaries" for want of a date match.
+    func testTheBandChartNamesTheSourcesOfTheRange() throws {
+        let band = session(metric: .mscpBandTrend)
+        let model = try XCTUnwrap(band.heroModel)
+        let store = try XCTUnwrap(band.snapshot).store
+        XCTAssertEqual(model.figureSource(in: store, demo: false), "jamf-cli snapshots")
+        XCTAssertEqual(model.figureSource(in: store, demo: true), "demo data")
+    }
+
     func testADemoImageSaysItIsDemoData() throws {
         let chart = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(), demo: true)))
         XCTAssertTrue(try XCTUnwrap(SlideImage.notes(for: chart).first).hasSuffix("Source: demo data"))

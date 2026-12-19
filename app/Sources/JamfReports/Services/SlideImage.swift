@@ -68,9 +68,7 @@ enum SlideImage {
                 yAxis: metric.unit == "%" ? .percent : .count,
                 definitionChangeDays: model.definitionChanges, definitionChangeReason: reason,
                 takeaway: model.takeawayText,
-                source: FigureSource.name(
-                    of: store.filteredSummaries, drawnOn: series.flatMap { $0.points.map(\.date) },
-                    demo: snapshot.isDemo),
+                source: model.figureSource(in: store, demo: snapshot.isDemo),
                 asOf: asOf, story: snapshot.story))
         }
     }
