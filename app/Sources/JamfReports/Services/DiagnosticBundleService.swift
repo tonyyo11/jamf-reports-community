@@ -1166,15 +1166,22 @@ enum DiagnosticBundleService {
                 "DiagnosticBundle: config.yaml is not a mapping; exception text not replaced")
             return yaml
         }
-        var lines = document.originalText.components(separatedBy: .newlines)
+        let lines = document.originalText.components(separatedBy: .newlines)
+        // One forward pass: the ranges are in line order and do not overlap, and a
+        // `replaceSubrange` per copy would shift the rest of the file each time.
+        var out: [String] = []
+        var next = 0
         var changed = false
-        for range in YAMLCodec.topLevelBlockRanges(of: "exceptions", in: lines).reversed() {
+        for range in YAMLCodec.topLevelBlockRanges(of: "exceptions", in: lines) {
             let block = lines[range].joined(separator: "\n")
             guard let edited = try redactingExceptionBlock(block, with: redactor) else { continue }
-            lines.replaceSubrange(range, with: edited)
+            out += lines[next..<range.lowerBound]
+            out += edited
+            next = range.upperBound
             changed = true
         }
-        return changed ? lines.joined(separator: "\n") : yaml
+        out += lines[next...]
+        return changed ? out.joined(separator: "\n") : yaml
     }
 
     /// Keys whose text is a fixed vocabulary (a provider, a level, a mode, a kind), kept as

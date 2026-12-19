@@ -1148,6 +1148,48 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         }
     }
 
+    /// The copies are re-emitted in one pass, so a copy that grows or shrinks leaves the lines
+    /// around it, and the copies after it, where they were.
+    func testCopiesOfDifferentSizeLeaveTheLinesBetweenThemInPlace() throws {
+        let yaml = """
+        exceptions:
+          - id: EX-A
+            description: First waiver
+            signed_off_by: Pat Doe
+          - id: EX-B
+            description: Second waiver in the same copy
+            signed_off_by: Pat Doe
+        first_between:
+          one: 1
+        exceptions:
+          - id: EX-C
+        second_between:
+          two: 2
+        exceptions:
+          - id: EX-D
+            description: Third waiver
+        tail:
+          three: 3
+        """
+        let out = try DiagnosticBundleService.redactingExceptionText(
+            in: yaml, with: DiagnosticRedactor())
+
+        let lines = out.components(separatedBy: "\n")
+        let between = ["first_between:", "  one: 1", "second_between:", "  two: 2", "tail:",
+                       "  three: 3"]
+        XCTAssertEqual(lines.filter { between.contains($0) }, between, out)
+        XCTAssertEqual(lines.filter { $0 == "exceptions:" }.count, 3, out)
+        for leaked in ["EX-A", "EX-B", "EX-C", "EX-D", "Pat Doe", "waiver"] {
+            XCTAssertFalse(out.contains(leaked), "\(leaked) leaked into: \(out)")
+        }
+        // Each copy keeps its place: a copy, then the key that followed it.
+        let order = lines.enumerated().filter {
+            $0.element == "exceptions:" || between.contains($0.element)
+        }.map(\.element)
+        XCTAssertEqual(order, ["exceptions:", "first_between:", "  one: 1", "exceptions:",
+                               "second_between:", "  two: 2", "exceptions:", "tail:", "  three: 3"])
+    }
+
     /// A comment is free text too, wherever it sits; a `#` inside a value is not a comment.
     func testStagedConfigHasNoComments() throws {
         let config = try stagedConfig("""
