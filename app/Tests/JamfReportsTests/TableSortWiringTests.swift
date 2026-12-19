@@ -94,6 +94,18 @@ final class TableSortWiringTests: XCTestCase {
         }
     }
 
+    func testAnUnreportedDeviceTypeIsAbsentAndSortsLastEitherWay() {
+        let rows = [
+            profile("a", deviceType: "—"), profile("b", deviceType: "Computer"),
+            profile("c", deviceType: "Mobile"),
+        ]
+        for order in [SortOrder.forward, .reverse] {
+            XCTAssertEqual(
+                sorted(rows, "deviceType", order, value: PolicyProfileView.profileSortValue)
+                    .last?.name, "a", "a dash in the cell sorts last either way")
+        }
+    }
+
     // MARK: - Groups & Searches
 
     private func detail(
@@ -137,6 +149,13 @@ final class TableSortWiringTests: XCTestCase {
         }
         XCTAssertEqual(names("id", .forward), ["two", "nine", "ten"])
         XCTAssertEqual(names("status", .reverse), ["nine", "ten", "two"], "Empty, Unused, blank")
+        XCTAssertEqual(names("status", .forward), ["ten", "nine", "two"], "blank is last, not first")
+    }
+
+    func testNoListOfFieldsShowsADashNotZero() {
+        XCTAssertEqual(GroupsView.displayFieldsText(nil), "—")
+        XCTAssertEqual(GroupsView.displayFieldsText([]), "0", "a list of none is a real 0")
+        XCTAssertEqual(GroupsView.displayFieldsText(["a", "b"]), "2")
     }
 
     func testSearchesSortByTheirListLengthAndNoListIsAbsent() {
@@ -285,6 +304,12 @@ final class TableSortWiringTests: XCTestCase {
         ])
         XCTAssertEqual(names("nextRun", .forward).last, "Quarterly Audit Pull", "no next run: last")
         XCTAssertEqual(names("nextRun", .forward).first, "Daily School Snapshot")
+        for schedule in demo {
+            XCTAssertEqual(
+                schedule.nextDate.map(FileDisplay.date) ?? "—", schedule.next, schedule.name)
+            XCTAssertEqual(
+                schedule.lastDate.map(FileDisplay.date) ?? "—", schedule.last, schedule.name)
+        }
         for column in SchedulesView.Column.allCases {
             XCTAssertTrue(
                 demo.contains { SchedulesView.sortValue($0, column.rawValue) != nil },
@@ -397,5 +422,25 @@ final class TableSortWiringTests: XCTestCase {
         XCTAssertEqual(held.shown(for: rows, sort: "n:desc"), rows, "another sort: as they come")
         XCTAssertEqual(held.shown(for: [3, 1], sort: "n:asc"), [3, 1], "other rows: as they come")
         XCTAssertEqual(SortedRows<Int>().shown(for: rows, sort: ""), rows)
+    }
+
+    /// `built` tags its result with the sort's own stored form, which is what a view compares
+    /// against its `@AppStorage` value, and returns nothing once the task is cancelled.
+    func testBuiltSortedRowsCarryTheSortsStoredForm() async {
+        let value: @Sendable (Int, String) -> SortValue? = { n, _ in .number(Double(n)) }
+        let rows = [3, 1, 2]
+        let sort = TableSort<Int>(column: "n")
+        let built = await SortedRows<Int>.built(source: rows, by: sort, value: value)
+        XCTAssertEqual(built?.shown(for: rows, sort: sort.stored), [1, 2, 3])
+        XCTAssertEqual(built?.shown(for: rows, sort: ""), rows, "tagged with the sort, not blank")
+        let none = await SortedRows<Int>.built(source: rows, by: nil, value: value)
+        XCTAssertEqual(none?.shown(for: rows, sort: ""), rows)
+        let cancelled = Task { () -> SortedRows<Int>? in
+            while !Task.isCancelled { await Task.yield() }
+            return await SortedRows<Int>.built(source: rows, by: sort, value: value)
+        }
+        cancelled.cancel()
+        let result = await cancelled.value
+        XCTAssertNil(result, "a cancelled build is dropped")
     }
 }

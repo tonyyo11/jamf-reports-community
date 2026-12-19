@@ -152,6 +152,15 @@ struct ReportsView: View {
         return (min(240, max(filenameFloor, left - type)), type)
     }
 
+    /// The Sheets and Devices columns: 44 and 52 pt, or their title in bold with the sort chevron.
+    nonisolated static func sheetsFit(title: String) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(title, min: 44, ideal: 44, max: 72, sortable: true)
+    }
+
+    nonisolated static func devicesFit(title: String) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
+        PageTableMetrics.headerFit(title, min: 52, ideal: 52, max: 84, sortable: true)
+    }
+
     /// At 220 English Type was 169 pt and cut "Workbook · Mobile Inventory (iPad)" (170 pt in
     /// footnote); Type keeps 174 at 178, with the Sheets and Devices headers each holding their
     /// bold title and the sort chevron. The filename's middle gives way by design.
@@ -179,10 +188,8 @@ struct ReportsView: View {
                 } else {
                     // A translated header keeps its width ("Tabellenblätter", "Appareils"), with
                     // room for the sort chevron beside it.
-                    let sheets = PageTableMetrics.headerFit(
-                        L("Sheets"), min: 44, ideal: 44, max: 72, sortable: true)
-                    let devices = PageTableMetrics.headerFit(
-                        L("Devices"), min: 52, ideal: 52, max: 84, sortable: true)
+                    let sheets = Self.sheetsFit(title: L("Sheets"))
+                    let devices = Self.devicesFit(title: L("Devices"))
                     let size = PageTableMetrics.headerFit(
                         L("Size"), min: 56, ideal: 56, max: 90, sortable: true)
                     let generated = PageTableMetrics.headerFit(

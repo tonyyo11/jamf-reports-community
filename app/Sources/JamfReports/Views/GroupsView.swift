@@ -270,7 +270,7 @@ struct GroupsView: View {
                     TableColumn(
                         "Display Fields", sortUsing: searchToken(.displayFields, order: .reverse)
                     ) { wrapper in
-                        Text(wrapper.search.displayFields.map { String($0.count) } ?? "—")
+                        Text(Self.displayFieldsText(wrapper.search.displayFields))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
@@ -297,6 +297,11 @@ struct GroupsView: View {
 extension GroupsView {
     enum GroupColumn: String, CaseIterable { case name, type, status, members, description, id }
     enum SearchColumn: String, CaseIterable { case name, criteria, displayFields, site }
+
+    /// How many fields a search lists, or a dash where jamf-cli gave no list (not 0).
+    nonisolated static func displayFieldsText(_ fields: [String]?) -> String {
+        fields.map { String($0.count) } ?? "—"
+    }
 
     static let groupColumns = GroupColumn.allCases.map(\.rawValue)
     static let searchColumns = SearchColumn.allCases.map(\.rawValue)
