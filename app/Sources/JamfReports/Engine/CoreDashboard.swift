@@ -3273,7 +3273,7 @@ struct CoreDashboard: Sendable {
             factors: factors,
             measures: SecurityScoreInputs.measures(
                 for: factors, fleet: basis.shares, wholeFleet: basis.recounted ? basis.whole : nil,
-                sources: sources, config: config, now: now))
+                wholeFleetMacs: scopeRun?.wholeMacs, sources: sources, config: config, now: now))
         m.securityScoreParts = score.parts
         if !score.parts.isEmpty {
             m.securityScore = score.value

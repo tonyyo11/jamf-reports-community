@@ -578,7 +578,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             || metric.isServerHealth || metric.isDeployment {
             return allSummaries.contains { value(for: metric, in: $0) != nil }
         }
-        return allSummaries.isEmpty || allSummaries.contains { $0.totalDevices > 0 }
+        // Presence is the whole fleet: a day that left every Mac out still has Macs.
+        return allSummaries.isEmpty || allSummaries.contains { $0.measuredMacs }
     }
 
     /// The newest summary and the one before it, by date, from everything loaded rather than

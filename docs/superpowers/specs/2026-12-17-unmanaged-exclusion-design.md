@@ -363,6 +363,16 @@ Each decision gives the options, the recommendation first, and where the recomme
     Step 1 adds a branch: if `total_devices` already excludes unmanaged Macs (it equals Managed
     Computers), the function subtracts nothing, the left-out count is still shown, and the caption
     says the aggregate was already managed-only; subtracting would remove them twice.
+    The aggregate and the name of its base are chosen together by `SummaryScopeRun.macAggregate`,
+    for the summary and every reader after it: a `security` total of zero beside an inventory
+    that counts Macs is no total, and the base is then `inventory-summary`, so the `security`
+    rows are recounted only when `security` is the base. When the aggregate is managed-only the
+    whole-fleet Mac count is the overview's managed plus unmanaged, not the aggregate plus the
+    rows this login sees; with the overview unreadable and Macs left out it is the aggregate,
+    the count the switch off uses. An agent's installed share, standalone and in the score, divides
+    by that one whole-fleet count. The `security` rows recount only when they hold a distinct row
+    (serial and name) for every kept Mac the run counts; a list that is partial or repeats one Mac
+    goes to the whole-fleet fallback.
 *   **Security on-counts (FileVault, SIP, firewall, Gatekeeper, and the other `security` shares:
     secure boot, bootstrap, XProtect, CVE).** Conditional on Step 1. If the `security` `device`
     rows list every Mac lacking a control and join to the keys, `SecurityFleetCounts.build(items:,
@@ -420,6 +430,25 @@ Each decision gives the options, the recommendation first, and where the recomme
 *   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
     identifier several of its records share is counted as ambiguous, not as moved by the scope,
     as the counted list already treats it.
+*   **One placement rule.** A Mac is placed when a row carrying all of its own identifiers finds
+    it (`ComputerDateIndex.match` over its Jamf ID and serial), and the left-out, unknown and
+    no-binary counts, `unplacedCount` and the row filter all use that rule, so the Macs a day
+    subtracts are the Macs its rows drop. A Mac whose serial another shares but whose ID is its
+    own is placed; a row keyed by the shared serial alone is still unmatched and kept, and a Mac
+    with neither identifier unique is unplaced. The matched shares finalize adds (Protect,
+    Security Cloud) take the keys the day's summary resolved (`LandedSources.scopeKeys`, held in
+    memory for the run, never stored) instead of rebuilding them from the newest files, so a
+    compliance file the summary ignored for its age cannot leave a different Mac out. A collect
+    run on its own, or a day the run kept as it was, has no keys to hand over and rebuilds them as
+    before.
+*   **A left-out Mac that only an ID can find.** A Mac whose serial another shares but whose ID is
+    its own is left out of the Mac total, because the `computers` rows carry its ID. The `security`
+    rows carry no ID and look it up by serial alone, which a shared serial never matches, so they
+    keep its row. The control shares are then not recounted over the kept Macs (their on-counts
+    would still hold that Mac): they stay whole fleet and the marker says so
+    (`securityWholeFleet`), and the stale count over `device-compliance` rows, which also have
+    no ID there, still holds it. The alternative, a second count of the left-out Macs a
+    serial-only row can find, would let the shares pass their own kept total. A test pins it.
 *   A mobile snapshot with no inventory rows carrying the flag (an old flat snapshot) excludes
     nothing, and the surface says "mobile management state was not collected" (class 16), not zero.
 
@@ -454,6 +483,28 @@ Each decision gives the options, the recommendation first, and where the recomme
         nothing in place of the whole fleet's counts, and the coverage line, the mobile section and
         the stale screen still say how many were left out. Whether an environment has Macs is a
         whole-fleet fact, so a fleet whose Macs are all unmanaged is never read as mobile only.
+    *   **A measured-empty population is measured, so `filling(from:)` takes nothing of it from an
+        older day.** A population is measured empty when the fresh day's own marker names its key,
+        its kept count is 0 and its left-out count is above 0 (the run read the devices and left
+        every one out). No field is stored for it. A kept 0 with nothing left out, a nil key and
+        the switch off (no marker) are not measured empty, and fill as before. The same test, one
+        predicate on `DailySummary`, answers the same-day rewrite gate for the existing and the
+        fresh summary (`measuredMacs`: some Mac kept or every one left out) and the mobile gate
+        (the recorded mobile key, since the fresh run has a count of 0 and no figure).
+
+        | Figures | Taken from the older day when |
+        |---|---|
+        | OS-current, stale count with its rule, ages and source, Protect matched, model-family counts, the `macOS` keys of both OS maps, the computers last-seen buckets, the computers change part | the scopes agree and the Macs were not measured empty |
+        | the eight `security` shares, the security score and its basis | the same, for the security reach |
+        | `mobile`, `mobileDeviceCount`, form-factor counts, the other keys of both OS maps, the mobile last-seen buckets and platforms | the scopes agree and the mobile devices were not measured empty |
+        | Security Cloud matched share (it counts Macs and mobile devices) | neither population measured empty and neither scope differs |
+        | every whole-fleet figure (patch, agent coverage, mSCP bands and score, compliance, EDR, P0/P1/P2, deployment health, the Mac-named management counts, the benchmark and patch change parts) | as before: when this run did not measure it |
+
+        A platform map or last-seen block left with no key is nil, never `{}`. Whole-fleet figures
+        count no kept Mac, so a day whose Macs are all left out still measures patch coverage, agent
+        coverage and the mSCP results (the control-gap compliance proxy reads the Mac rows and has
+        none to read). The workspace merge calls the same `filling`, with the target's marker. With
+        the switch off nothing here applies.
 *   **B.** Show 0 or 100%. Fails "absent is not zero".
 
 ### Decision 7: collect planning and scans stay unfiltered
@@ -492,6 +543,16 @@ Each decision gives the options, the recommendation first, and where the recomme
 *   **C. Recount past days.** No past summary recorded Mac managed counts and retention may have
     removed the snapshots. Not now.
 *   Day-bound consumers read the day's recorded marker, not today's setting (Design, section 6).
+*   **A scope change is a boundary wherever a figure is drawn or compared (review of the engine
+    layer).** The Charts sheet's Fleet Size, FileVault and Stale lines carry the same marked days
+    as Patch and Trends, from one builder. The Security Cloud matched share counts the rows of
+    the Macs and of the mobile devices, so it reads as a different figure when either
+    population's key changes; Protect matches Macs only. Whether the workspace has Macs is the
+    whole fleet (`measuredMacs`), so a history of days that left every Mac out still offers the
+    Mac metrics. The Mac lines carry a mark only where a day carries the marker, so a workspace
+    with the switch off draws the sheet as before, whatever its stale rule did; Patch keeps its own
+    basis mark. An alert on a figure over two populations says how many it left out from the
+    populations the day scoped (`leftOutCounts`), not from comparing a joined basis with one key.
 
 ### Decision 9: default off, and what "unchanged" covers
 

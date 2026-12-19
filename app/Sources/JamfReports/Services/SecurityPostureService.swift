@@ -36,6 +36,9 @@ struct SecurityPostureService: Sendable {
         /// Every Mac's counts, for P0 and P1 (a product's own counts); nil unless the scope
         /// recounted the shares over the kept Macs, when `fleetCounts` is not them.
         var wholeFleetCounts: SecurityFleetCounts?
+        /// Every Mac the scope counts, the agent factor's denominator (a product's own count
+        /// covers them all); nil with the switch off, where the fleet's own total is that.
+        var wholeFleetMacs: Int?
         /// What the scope left out of the shares, and which figures stay whole fleet (P0 and P1,
         /// and the shares themselves when the rows could not recount them); nil with the switch
         /// off.
@@ -164,7 +167,7 @@ struct SecurityPostureService: Sendable {
         let recounted = snapshot.wholeFleetCounts != nil
         return SecurityScoreInputs.measures(
             for: factors, fleet: snapshot.fleetCounts, wholeFleet: snapshot.wholeFleetCounts,
-            sources: SecurityScoreInputs.load(
+            wholeFleetMacs: snapshot.wholeFleetMacs, sources: SecurityScoreInputs.load(
                 dataDir: dataDir, factors: factors,
                 staleRule: config?.staleRule ?? StaleRule(days: 30),
                 scope: recounted ? scope : .whole,
@@ -275,6 +278,7 @@ struct SecurityPostureService: Sendable {
             hasTotal: summary?.totalDevices != nil,
             fleetCounts: fleet,
             wholeFleetCounts: basis?.recounted == true ? basis?.whole : nil,
+            wholeFleetMacs: run?.macsScoped == true ? run?.wholeMacs : nil,
             scopeNote: scopeNote(run: run, basis: basis, scope: scope),
             policy: policy
         )

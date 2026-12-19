@@ -13,6 +13,14 @@ final class LandedSources: Sendable {
 
     var all: [EnvironmentProducts.Product: Set<String>] { kinds.withLock { $0 } }
 
+    private let keys = Mutex<UnmanagedKeys?>(nil)
+    /// The unmanaged Macs the day's summary resolved (switch on, a source read), so the matched
+    /// shares finalize adds leave out the same Macs, whatever the newest files say by then.
+    var scopeKeys: UnmanagedKeys? {
+        get { keys.withLock { $0 } }
+        set { keys.withLock { $0 = newValue } }
+    }
+
     private let devices = Mutex<Data?>(nil)
     /// The `school-devices` bytes this run saved: the Jamf School device scan's input, never a
     /// re-read of the newest file, which on a shared folder could be a peer's.
@@ -102,7 +110,7 @@ extension ReportEngine {
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date = Date(),
-        scope: FleetScope = .whole,
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> ProtectSummaryFigures? {
         func readable(_ kind: String) -> Bool {
@@ -121,7 +129,7 @@ extension ReportEngine {
             let matched = hasInventory && stale == nil
                 ? ProtectProCorrelation.load(
                     protect: snapshot.computers, profile: workspace.name, demoMode: false,
-                    school: school, scope: scope)?.matchedShare
+                    school: school, scope: scope, keys: keys)?.matchedShare
                 : nil
             figures.computers = .init(count: snapshot.computers.count, matched: matched)
         }
@@ -219,7 +227,7 @@ extension ReportEngine {
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date = Date(),
-        scope: FleetScope = .whole, mobileScope: FleetScope = .whole,
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> SecurityCloudSummaryFigures? {
         guard landed.contains(securityRiskKind),
@@ -236,7 +244,7 @@ extension ReportEngine {
             } else {
                 correlation = SecurityCloudCorrelation.load(
                     rows: rows, profile: workspace.name, mobile: mobile, scope: scope,
-                    mobileScope: mobileScope)
+                    mobileScope: mobileScope, keys: keys)
             }
         }
         return .init(rows: rows, correlation: correlation)
@@ -253,6 +261,7 @@ extension ReportEngine {
         maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         deploymentLevels: DeploymentHealth.Levels = .defaults,
         thresholds: ThresholdsConfig = ThresholdsConfig(),
+        scopeKeys: UnmanagedKeys? = nil,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) -> SummaryEmitOutcome {
         let date = SummaryJSONParser.dateFormatter.string(from: day)
@@ -298,12 +307,13 @@ extension ReportEngine {
             ? nil : protectSummaryFigures(
                 dataDir: dataDir, workspace: workspace, landed: protectKinds,
                 school: environment.isSchool, hasInventory: environment.mdm != nil,
-                maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope, onLine: onLine)
+                maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope, keys: scopeKeys,
+                onLine: onLine)
         let securityFigures = securityCloudSummaryFigures(
             dataDir: dataDir, workspace: workspace, landed: landed[.securityCloud] ?? [],
             school: environment.isSchool, hasInventory: environment.mdm != nil,
             maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope,
-            mobileScope: mobileScope, onLine: onLine)
+            mobileScope: mobileScope, keys: scopeKeys, onLine: onLine)
         // Server health is a Jamf Pro matrix source: School and Protect-only environments run none.
         let serverFigures = environment.jamfPro == nil ? nil : serverHealthSummaryFigures(
             dataDir: dataDir, landed: landed[.jamfPro] ?? [],

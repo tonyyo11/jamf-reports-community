@@ -139,9 +139,11 @@ struct FleetScope: Sendable, Equatable {
             return MacTotals(kept: nil, wholeFleet: aggregate, aggregateAlreadyExcluded: false)
         }
         let alreadyExcluded = unmanaged.map { $0 > 0 } == true && managed == aggregate
-        if alreadyExcluded {
+        if let unmanaged, alreadyExcluded {
+            // Managed plus unmanaged, both the overview's own counts: a login that sees only some
+            // of the unmanaged Macs would otherwise undercount the fleet its agents report over.
             return MacTotals(
-                kept: aggregate, wholeFleet: aggregate + macsLeftOut, aggregateAlreadyExcluded: true)
+                kept: aggregate, wholeFleet: aggregate + unmanaged, aggregateAlreadyExcluded: true)
         }
         return MacTotals(
             kept: macsLeftOut > aggregate ? nil : aggregate - macsLeftOut,
@@ -152,10 +154,13 @@ struct FleetScope: Sendable, Equatable {
     struct MacTotals: Sendable, Equatable {
         /// What a Mac figure counts; nil when the rows left out outnumber the aggregate.
         let kept: Int?
-        /// Kept plus left out. The denominator of a figure whose numerator counts every Mac
-        /// (agent coverage), never `kept`.
+        /// Every Mac the fleet holds: the aggregate when it counts them all, else (managed-only)
+        /// the overview's managed plus unmanaged. The denominator of a figure whose numerator
+        /// counts every Mac (agent coverage), never `kept`. With Macs left out and no readable
+        /// overview the base is unknown and it is the aggregate, the count the switch off uses.
         let wholeFleet: Int
-        /// Display only: the aggregate was Managed Computers, so the scope subtracted nothing.
+        /// The aggregate was Managed Computers, so the scope subtracted nothing. Recorded as the
+        /// `:managed-only` suffix of `macsBase`, which a rollup weight reads.
         let aggregateAlreadyExcluded: Bool
     }
 
@@ -205,9 +210,9 @@ struct UnmanagedKeys: Sendable {
 
     /// Every Mac either source lists.
     let macCount: Int
-    /// Macs the join can place by each identifier they carry. The two counts below cover these
-    /// only: a Mac that shares an identifier is `.unmatched` and kept by the rows keyed on it,
-    /// so counting it as left out would make the figures disagree.
+    /// Macs a row carrying their own identifiers can place (`isPlaced`). The counts below cover
+    /// these only: a Mac no row can place is `.unmatched` and kept, so counting it as left out
+    /// would make the figures disagree.
     let placedCount: Int
     /// Placed Macs whose flag is false, by `computers` first and `device-compliance` second.
     let unmanagedCount: Int
@@ -217,8 +222,8 @@ struct UnmanagedKeys: Sendable {
     /// binary (`BinaryMissing.isMissing(computer:)`), which stay under Outreach whatever the scope
     /// says. A Mac only `device-compliance` lists has no dates and is not counted.
     let unmanagedNoBinaryCount: Int
-    /// Macs the join cannot place (no identifier, or one another Mac shares): kept whatever
-    /// their flag says, so a note names them.
+    /// Macs the join cannot place (no identifier of their own that no other Mac shares): kept
+    /// whatever their flag says, so a note names them.
     var unplacedCount: Int { macCount - placedCount }
     /// A source the caller could not read: the counts come from the other one alone, and the
     /// screen says they could not be fully counted.
@@ -273,14 +278,12 @@ struct UnmanagedKeys: Sendable {
         }.count
     }
 
-    /// Every identifier the Mac carries resolves to it alone, so a row keyed by either one
-    /// finds it; a Mac with a shared serial is `.unmatched` for a serial-keyed row and stays out
-    /// of the counts.
+    /// A row carrying all of the Mac's own identifiers finds it. This is the lookup `result`
+    /// makes for every row, so the Macs the counts subtract are the Macs the rows drop; a Mac
+    /// whose serial another shares but whose ID is its own is placed, and a row keyed by the
+    /// shared serial alone is still `.unmatched` and kept.
     private static func isPlaced(_ mac: ComputerDates, in index: ComputerDateIndex) -> Bool {
-        let id = key(mac.jamfID), serial = key(mac.serial)
-        guard id != nil || serial != nil else { return false }
-        return (id == nil || index.match(jamfID: id, serial: nil) != nil)
-            && (serial == nil || index.match(jamfID: nil, serial: serial) != nil)
+        index.match(jamfID: mac.jamfID, serial: mac.serial) != nil
     }
 
     fileprivate func result(jamfID: String?, serial: String?) -> FleetScope.KeepResult {

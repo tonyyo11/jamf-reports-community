@@ -3,7 +3,8 @@ import Foundation
 /// The scope one day's figures were counted under, written to the daily summary only while
 /// `devices.exclude_unmanaged` is on. A summary with no marker counted the whole fleet; the
 /// marker is never back-filled. Only the keys and `securityWholeFleet` are a basis: a day-to-day
-/// change of a left-out count is the fleet moving, never a change of definition.
+/// change of a left-out count is the fleet moving, never a change of definition. `macsBase` and
+/// `macsLeftOut` also set the day's weight in a rollup.
 struct RecordedFleetScope: Codable, Sendable, Equatable {
     /// `key` and the population keys when the figures leave unmanaged devices out.
     static let unmanagedOut = "unmanaged-out"
@@ -15,7 +16,8 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
     var macsKey: String?
     /// The mobile population's key; nil where the mobile devices could not be scoped.
     var mobileKey: String?
-    /// Which total the Mac count was made from (Decision 4); display only, never compared.
+    /// Which total the Mac count was made from (Decision 4); never a basis. A `securityWholeFleet`
+    /// day's rollup weight reads its `:managed-only` suffix (`DailySummary.rollupWeight`).
     var macsBase: String?
     /// True when the `security` shares are whole fleet on this day because the rows could not be
     /// recounted, so a security figure compares with an unmarked day.
@@ -120,6 +122,10 @@ enum ScopeReach: Sendable {
     case mobile
     /// A `security` share: scoped unless the day recorded `securityWholeFleet`.
     case security
+    /// Counted over Macs and mobile devices both (a Security Cloud share matches the rows of
+    /// each): a flip of either population is a boundary. A day with no mobile devices has only
+    /// the Mac population, so it reads as `macs`.
+    case macsAndMobile
     /// Whole fleet either way (an aggregate, an agent, mSCP, a product's own count, and the
     /// compliance figure: the real one counts `ea-results` rows and the proxy counts every
     /// `security` device row, so neither is recounted over the kept Macs).
@@ -142,6 +148,26 @@ extension DailySummary {
         case .macs: return macs
         case .mobile: return scope.mobileKey ?? Self.uncountedScope
         case .security: return scope.securityWholeFleet ? "" : macs
+        case .macsAndMobile:
+            guard mobileDeviceCount != nil || scope.mobileKey != nil else { return macs }
+            let mobile = scope.mobileKey ?? Self.uncountedScope
+            return macs == mobile ? macs : macs + "+" + mobile
+        }
+    }
+
+    /// The left-out count of each population of `reach` this day scoped (nil: left out, not
+    /// counted). Empty for a whole-fleet figure. The populations are read one by one because a
+    /// two-population basis is a joined string, never the plain key.
+    func leftOutCounts(_ reach: ScopeReach) -> [Int?] {
+        guard let scope = fleetScope else { return [] }
+        let macs = scope.macsKey == RecordedFleetScope.unmanagedOut ? [scope.macsLeftOut] : []
+        let mobile = scope.mobileKey == RecordedFleetScope.unmanagedOut ? [scope.mobileLeftOut] : []
+        switch reach {
+        case .none: return []
+        case .macs: return macs
+        case .security: return scope.securityWholeFleet ? [] : macs
+        case .mobile: return mobile
+        case .macsAndMobile: return macs + mobile
         }
     }
 
@@ -160,15 +186,43 @@ extension DailySummary {
          scopeBasis(.mobile) != other.scopeBasis(.mobile),
          scopeBasis(.security) != other.scopeBasis(.security))
     }
+
+    /// Whether the day read the Macs at all: some kept, or every one left out. Presence is the
+    /// whole fleet, so a day whose kept count is zero still has Macs. The one test for the
+    /// existing and the fresh summary of the rewrite gate and for the trend offers.
+    var measuredMacs: Bool { totalDevices > 0 || (fleetScope?.macsLeftOut ?? 0) > 0 }
+
+    /// The day read the Macs and left every one out (Decision 6): it has a Mac key, no kept Mac
+    /// and a left-out count above 0. Read from the day's own marker, so no field is stored for it.
+    var macsMeasuredEmpty: Bool {
+        fleetScope?.macsKey != nil && totalDevices == 0 && (fleetScope?.macsLeftOut ?? 0) > 0
+    }
+
+    /// The day read the mobile devices and left every one out: a mobile key, a kept count of 0
+    /// and a left-out count above 0. The figures are nil, as a population with no kept row has
+    /// none, which `filling` must not read as "not measured".
+    var mobileMeasuredEmpty: Bool {
+        fleetScope?.mobileKey != nil && mobileDeviceCount == 0
+            && (fleetScope?.mobileLeftOut ?? 0) > 0
+    }
+
+    /// The populations `filling` takes nothing of from `other`: the two days counted them over
+    /// different devices (`scopeDiffers`), or this day measured the population as empty, so its
+    /// missing figures are the measurement and not a gap.
+    func withholds(from other: DailySummary) -> (macs: Bool, mobile: Bool, security: Bool) {
+        let differs = scopeDiffers(from: other)
+        return (differs.macs || macsMeasuredEmpty, differs.mobile || mobileMeasuredEmpty,
+                differs.security || macsMeasuredEmpty)
+    }
 }
 
 extension TrendSeries.Metric {
     /// The population this figure counts. No default: a new figure must say.
     var scopeReach: ScopeReach {
         switch self {
-        case .stability, .activeDevices, .stale, .managedDevices, .osCurrent,
-             .protectMatched, .securityCloudMatched:
+        case .stability, .activeDevices, .stale, .managedDevices, .osCurrent, .protectMatched:
             .macs
+        case .securityCloudMatched: .macsAndMobile
         case .fileVault, .sip, .firewall, .gatekeeper, .securityScore: .security
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
              .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform:
@@ -187,9 +241,9 @@ extension AlertMetric {
     /// The population this figure counts, as `TrendSeries.Metric.scopeReach`. No default.
     var scopeReach: ScopeReach {
         switch self {
-        case .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct,
-             .securityCloudMatchedPct:
+        case .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct:
             .macs
+        case .securityCloudMatchedPct: .macsAndMobile
         case .fileVaultPct, .sipPct, .firewallPct, .gatekeeperPct, .secureBootPct,
              .bootstrapPct, .xprotectPct, .cvePct, .securityScore:
             .security
@@ -211,7 +265,8 @@ extension FleetScope {
     /// The caption beside a chart marker where a figure's scope changed between two measured
     /// days (`from` and `to` are `DailySummary.scopeBasis` values).
     static func changeReason(from: String, to: String) -> String {
-        if from == DailySummary.uncountedScope || to == DailySummary.uncountedScope {
+        // A figure over two populations names the one it could not count after a "+".
+        if from.contains(DailySummary.uncountedScope) || to.contains(DailySummary.uncountedScope) {
             return L("Unmanaged devices could not be counted on one of these days, so it is not compared with the day beside it.")
         }
         if to.isEmpty {

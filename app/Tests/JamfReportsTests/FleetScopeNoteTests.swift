@@ -154,9 +154,22 @@ final class FleetScopeNoteTests: XCTestCase {
             return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
         }
         let on = FleetScope(excludesUnmanaged: true)
+        // Macs 7 and 8 share a serial but each has its own Jamf ID, so a row carrying both
+        // identifiers finds them: the fixture alone leaves none unplaced.
+        let placed = SummaryScopeRun(
+            scope: on,
+            keys: on.unmanagedKeys(
+                computers: try rows("computers"), compliance: try rows("device-compliance")),
+            aggregate: 30, base: "security", overview: try rows("overview"))
+        XCTAssertEqual(placed.macsUnmatched, 0)
+        XCTAssertFalse(try XCTUnwrap(FleetScopeNote(run: placed)).text.contains("matched"))
+        // Two records with no Jamf ID and one serial between them resolve to nothing.
+        let twins: [[String: Any]] = [
+            ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
+            ["general": [String: Any](), "hardware": ["serialNumber": "TWIN"]],
+        ]
         let keys = on.unmanagedKeys(
-            computers: try rows("computers"), compliance: try rows("device-compliance"))
-        // Macs 7 and 8 share a serial, so the join places neither by it.
+            computers: try rows("computers") + twins, compliance: try rows("device-compliance"))
         let run = SummaryScopeRun(
             scope: on, keys: keys, aggregate: 30, base: "security", overview: try rows("overview"))
         let note = try XCTUnwrap(FleetScopeNote(run: run))

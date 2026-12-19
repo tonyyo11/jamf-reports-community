@@ -194,7 +194,7 @@ struct ProtectProCorrelation: Sendable {
     /// `school-devices` snapshot) to match against.
     static func load(
         protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool = false,
-        scope: FleetScope = .whole
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> ProtectProCorrelation? {
         if school, !demoMode {
             let snapshot = SchoolFleetService.load(profile: profile)
@@ -202,8 +202,9 @@ struct ProtectProCorrelation: Sendable {
             return build(protect: protect, school: snapshot.devices, scope: scope)
         }
         if demoMode { return build(protect: protect, pro: DemoData.outreachRecords) }
-        return DeviceInventoryService.cachedComputerRecordsSplit(profile: profile, scope: scope)
-            .map { build(protect: protect, pro: $0.kept, leftOut: $0.leftOut) }
+        return DeviceInventoryService.cachedComputerRecordsSplit(
+            profile: profile, scope: scope, keys: keys
+        ).map { build(protect: protect, pro: $0.kept, leftOut: $0.leftOut) }
     }
 }
 
@@ -346,10 +347,10 @@ struct SecurityCloudCorrelation: Sendable {
     /// when neither snapshot exists. Protect's match stays computers only.
     static func load(
         rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot,
-        scope: FleetScope = .whole, mobileScope: FleetScope = .whole
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> SecurityCloudCorrelation? {
         let computers = DeviceInventoryService.cachedComputerRecordsSplit(
-            profile: profile, scope: scope)
+            profile: profile, scope: scope, keys: keys)
         guard computers != nil || mobile.isDetected else { return nil }
         let split = mobileScope.partition(
             mobile.richDevices, managed: MobileSummary.managedFlag(of:))

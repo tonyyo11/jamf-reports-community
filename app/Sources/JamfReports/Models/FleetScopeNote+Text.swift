@@ -97,6 +97,9 @@ extension FleetScopeNote {
             note.mobileLeftOut = nil
             note.mobileUnknown = nil
             note.mobileUncounted = false
+        case .macsAndMobile:
+            // A share over both populations says what it left out of each.
+            break
         }
         return note
     }
