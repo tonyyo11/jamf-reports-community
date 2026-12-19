@@ -15833,48 +15833,42 @@
         }
       }
     },
-    "%lld calls, %lld kept" : {
+    "%lld calls without a response" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Anfragen, %lld behalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld calls, %2$lld kept"
+            "value" : "%lld Anfragen ohne Antwort"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld solicitudes, %lld conservadas"
+            "value" : "%lld solicitudes sin respuesta"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld requêtes, %lld conservées"
+            "value" : "%lld requêtes sans réponse"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld richieste, %lld conservate"
+            "value" : "%lld richieste senza risposta"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リクエスト %lld 件（%lld 件を保持）"
+            "value" : "応答のないリクエスト %lld 件"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld solicitações, %lld mantidas"
+            "value" : "%lld solicitações sem resposta"
           }
         }
       }
@@ -21149,6 +21143,52 @@
         }
       }
     },
+    "%lld of %lld commands ticked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Befehlen markiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld commands ticked"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld comandos marcados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur %lld commandes cochées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld comandi selezionati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 個のコマンドをチェック済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld comandos marcados"
+          }
+        }
+      }
+    },
     "%lld of %lld computers" : {
       "localizations" : {
         "de" : {
@@ -22253,52 +22293,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld resumos"
-          }
-        }
-      }
-    },
-    "%lld of %lld ticked" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld von %lld markiert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld ticked"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld marcados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sur %lld cochées"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld di %lld selezionati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld / %lld 件チェック済み"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld marcados"
           }
         }
       }
@@ -29124,6 +29118,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 solicitação"
+          }
+        }
+      }
+    },
+    "1 call without a response" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Anfrage ohne Antwort"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 solicitud sin respuesta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 requête sans réponse"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 richiesta senza risposta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "応答のないリクエスト 1 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 solicitação sem resposta"
           }
         }
       }
@@ -77160,6 +77194,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Concluído"
+          }
+        }
+      }
+    },
+    "Finished with an error" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Fehler abgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalizado con un error"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé avec une erreur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completato con un errore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エラーで完了"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluído com erro"
           }
         }
       }
@@ -166595,6 +166669,46 @@
         }
       }
     },
+    "Up to %lld commands at once; untick one first" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu %lld Befehle gleichzeitig; entfernen Sie zuerst eine Markierung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta %lld comandos a la vez; desmarque uno primero"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu'à %lld commandes à la fois ; décochez-en une d'abord"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fino a %lld comandi alla volta; deselezionarne prima uno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時に最大 %lld 個まで。先にどれか 1 つのチェックを外してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Até %lld comandos por vez; desmarque um primeiro"
+          }
+        }
+      }
+    },
     "Up to date: %@. Last checked %@." : {
       "localizations" : {
         "de" : {
@@ -171927,6 +172041,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quais camadas de coleta este agendamento busca."
+          }
+        }
+      }
+    },
+    "While it runs, no collect can start. A command can take up to %lld minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange der Lauf andauert, kann keine Erfassung gestartet werden. Ein Befehl kann bis zu %lld Minuten dauern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras se ejecuta, no puede iniciarse ninguna recopilación. Un comando puede tardar hasta %lld minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant l'exécution, aucune collecte ne peut démarrer. Une commande peut durer jusqu'à %lld minutes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante l'esecuzione non può partire alcuna raccolta. Un comando può richiedere fino a %lld minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中は収集を開始できません。1 つのコマンドに最大 %lld 分かかることがあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto ela estiver em execução, nenhuma coleta pode ser iniciada. Um comando pode levar até %lld minutos."
           }
         }
       }
@@ -189097,6 +189251,52 @@
         }
       }
     },
+    "the %lld slowest of %lld calls" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die %lld langsamsten von %lld Anfragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the %1$lld slowest of %2$lld calls"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "las %lld solicitudes más lentas de %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "les %lld requêtes les plus lentes sur %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le %lld richieste più lente su %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最も遅い %lld 件（リクエスト %lld 件中）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "as %lld solicitações mais lentas de %lld"
+          }
+        }
+      }
+    },
     "the FileVault level" : {
       "localizations" : {
         "de" : {
@@ -190099,6 +190299,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o perfil usa o host de gateway descontinuado apigw.jamf.com"
+          }
+        }
+      }
+    },
+    "the slowest of %lld calls" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die langsamste von %lld Anfragen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la más lenta de %lld solicitudes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la plus lente des %lld requêtes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la più lenta su %lld richieste"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエスト %lld 件中、最も遅い 1 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a mais lenta de %lld solicitações"
           }
         }
       }

@@ -9,13 +9,14 @@ final class SourceTimingCardTests: XCTestCase {
     private func command(
         outcome: SourceTiming.Outcome = .finished, wall: Double? = 12.4, exit: Int? = 0,
         seen: Int = 0, calls: [SourceTiming.Call] = [], bytes: Int? = nil,
-        nonSuccess: Int? = nil, retried: Int? = nil, waited: Double? = nil, dropped: Int = 0
+        nonSuccess: Int? = nil, retried: Int? = nil, waited: Double? = nil, dropped: Int = 0,
+        unanswered: Int? = nil
     ) -> SourceTiming.Command {
         SourceTiming.Command(
             kind: "computers", product: "pro", command: "pro computers list", outcome: outcome,
             exitCode: exit, wallSeconds: wall, callsSeen: seen, droppedLines: dropped,
             throttleWaitSeconds: waited, approxBytesTotal: bytes, nonSuccessCalls: nonSuccess,
-            retriedCalls: retried, calls: calls)
+            retriedCalls: retried, callsWithoutResponse: unanswered, calls: calls)
     }
 
     private func call(_ path: String?, headers: Int? = nil, total: Int? = nil) -> SourceTiming.Call {
@@ -52,6 +53,32 @@ final class SourceTimingCardTests: XCTestCase {
         XCTAssertEqual(SourceTimingText.tone(command(outcome: .launchFailed, exit: nil)), .danger)
     }
 
+    func testAFinishedCommandThatFailedOrReadNothingIsNotACleanFinish() {
+        XCTAssertEqual(SourceTimingText.outcome(command(exit: 0, seen: 2)), "Finished")
+        XCTAssertEqual(SourceTimingText.outcome(command(exit: 4, seen: 2)), "Finished with an error")
+        XCTAssertEqual(SourceTimingText.outcome(command(outcome: .cancelled, exit: 4)), "Stopped",
+                       "only a finished command reads as an error")
+        XCTAssertEqual(SourceTimingText.tone(command(exit: 0, seen: 0, dropped: 12)), .warn,
+                       "exit 0 with log lines and no call is what a format change looks like")
+        XCTAssertEqual(SourceTimingText.tone(command(exit: 0, seen: 0)), .teal,
+                       "a command that printed nothing is not flagged by the lines")
+        XCTAssertEqual(SourceTimingText.tone(command(outcome: .stoppedAtLimit, exit: nil, seen: 0, dropped: 3)),
+                       .warn, "the limit's own tone, unchanged")
+    }
+
+    func testSizesAreBase1024AndACallWithoutAResponseIsCounted() {
+        XCTAssertEqual(SourceTimingText.size(bytes: 3_355_443), "3.2 MB")
+        let text = SourceTimingText.summary(
+            command(seen: 3, bytes: 10, nonSuccess: 0, retried: 0, unanswered: 2), skipReason: nil)
+        XCTAssertTrue(text.contains("2 calls without a response"), text)
+        XCTAssertTrue(SourceTimingText.summary(
+            command(seen: 3, nonSuccess: 0, retried: 0, unanswered: 1), skipReason: nil)
+            .contains("1 call without a response"))
+        XCTAssertFalse(SourceTimingText.summary(
+            command(seen: 3, nonSuccess: 0, retried: 0, unanswered: 0), skipReason: nil)
+            .contains("without a response"))
+    }
+
     func testTheRunButtonSaysHowManyCommandsItWillTime() {
         XCTAssertEqual(SourceTimingText.timeButton(ticked: 0), "Time selected")
         XCTAssertEqual(SourceTimingText.timeButton(ticked: 1), "Time 1 command")
@@ -63,8 +90,10 @@ final class SourceTimingCardTests: XCTestCase {
         XCTAssertEqual(SourceTimingText.calls(command(seen: 0)), "0 calls")
         let kept = Array(repeating: call("/a"), count: 3)
         XCTAssertEqual(SourceTimingText.calls(command(seen: 3, calls: kept)), "3 calls")
-        XCTAssertEqual(SourceTimingText.calls(command(seen: 1_400, calls: kept)), "1400 calls, 3 kept",
-                       "numbers format under POSIX: no separator")
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 1_400, calls: kept)),
+                       "the 3 slowest of 1400 calls", "numbers format under POSIX: no separator")
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 9, calls: [call("/a")])),
+                       "the slowest of 9 calls")
     }
 
     func testTheSlowestCallNamesItsPathOrSaysTheCallsRanInParallel() {
@@ -189,6 +218,30 @@ final class SourceTimingCardTests: XCTestCase {
         try await waitUntilIdle(cardModel)
         XCTAssertEqual(cardModel.shown?.record.commands.map(\.outcome), [.cancelled, .cancelled])
         XCTAssertEqual(executor.asks.map(\.kind), ["computers"])
+    }
+
+    func testARunThatIsNotKeptLeavesTheUnreadableFileNote() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        try Data("not json".utf8).write(to: folder.appendingPathComponent("source-timing.json"))
+        let cardModel = model(
+            executor: StubTimingExecutor(captures: ["computers": timingCapture([], exit: 3)]),
+            directory: folder)
+        await cardModel.loadSaved(profile: "lab")
+        XCTAssertTrue(cardModel.savedUnreadable)
+        cardModel.start(profile: "lab", kinds: ["computers"])
+        try await waitUntilIdle(cardModel)
+        XCTAssertEqual(cardModel.shown?.saved, .notKept)
+        XCTAssertTrue(cardModel.savedUnreadable, "the unreadable file is still there")
+
+        let kept = model(
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]), directory: folder)
+        await kept.loadSaved(profile: "lab")
+        kept.start(profile: "lab", kinds: ["computers"])
+        try await waitUntilIdle(kept)
+        XCTAssertFalse(kept.savedUnreadable, "a new file replaces the unreadable one")
     }
 
     func testASecondStartWhileRunningDoesNothing() async throws {

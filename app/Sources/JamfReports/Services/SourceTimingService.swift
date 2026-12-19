@@ -58,7 +58,9 @@ enum SourceTimingService {
                 guard let binary = ExecutableLocator.locate("jamf-cli") else { return nil }
                 return await JamfCLIInstaller.installedVersionOffMain(at: binary)
             },
-            current: { profile, version in liveCurrent(profile: profile, installedVersion: version) },
+            current: { profile, version in
+                liveCurrent(profile: profile, installedVersion: version)
+            },
             directory: { try WorkspacePaths.diagnosticsDir(for: $0) },
             scopeIDs: { DiagnosticBundleService.scopeIDs(profile: $0) },
             serverHosts: { DiagnosticBundleService.serverHosts(profile: $0) },
@@ -111,7 +113,8 @@ enum SourceTimingService {
         let (refusal, current) = dependencies.current(profile, version)
         if let refusal { throw Refusal.blocked(refusal) }
         let timeable = Dictionary(
-            current.plan.timeableSources.map { ($0.kind, $0) }, uniquingKeysWith: { first, _ in first })
+            current.plan.timeableSources.map { ($0.kind, $0) },
+            uniquingKeysWith: { first, _ in first })
         let rows = kinds.compactMap { timeable[$0] }
         guard !rows.isEmpty else { throw Refusal.nothingToTime }
 
@@ -127,7 +130,8 @@ enum SourceTimingService {
                     results[source.kind] = empty(source, outcome: .cancelled)
                     continue
                 }
-                onProgress(Progress(position: offset + 1, total: rows.count, command: source.command))
+                onProgress(Progress(
+                    position: offset + 1, total: rows.count, command: source.command))
                 results[source.kind] = await time(
                     source, login: login, staleDays: current.staleDays, executor: executor,
                     redact: { redactor.redact($0, login: login) })
@@ -161,7 +165,8 @@ enum SourceTimingService {
         executor: any CLIExecutor, redact: @Sendable (String) -> String
     ) async -> SourceTiming.Command {
         let command = CLICommand.timing(kind: source.kind, profile: login, staleDays: staleDays)
-        let limit = ReportEngine.callTimeout(for: source.kind, kindTimeout: ReportEngine.collectKindTimeout)
+        let limit = ReportEngine.callTimeout(
+            for: source.kind, kindTimeout: ReportEngine.collectKindTimeout)
         let started = ContinuousClock.now
         let capture: CLICapture
         do {
@@ -203,8 +208,8 @@ enum SourceTimingService {
             kind: source?.kind ?? kind ?? "", product: source?.product.rawValue ?? "",
             command: source?.command ?? kind ?? "", outcome: outcome, exitCode: nil,
             wallSeconds: nil, callsSeen: 0, droppedLines: 0, throttleWaitSeconds: nil,
-            approxBytesTotal: nil, nonSuccessCalls: nil, retriedCalls: nil, callsWithoutResponse: nil,
-            calls: [])
+            approxBytesTotal: nil, nonSuccessCalls: nil, retriedCalls: nil,
+            callsWithoutResponse: nil, calls: [])
     }
 
     // MARK: - Redaction
@@ -230,12 +235,14 @@ enum SourceTimingService {
              dependencies: Dependencies) {
             var names = [profile]
             for source in rows {
-                if let login = current.login(for: source, workspace: profile), !names.contains(login) {
+                if let login = current.login(for: source, workspace: profile),
+                   !names.contains(login) {
                     names.append(login)
                 }
             }
             profiles = names
-            scopeIDs = Dictionary(uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
+            scopeIDs = Dictionary(
+                uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
             serverHosts = Dictionary(
                 uniqueKeysWithValues: names.map { ($0, dependencies.serverHosts($0)) })
             let basePaths = Dictionary(
@@ -328,9 +335,14 @@ enum SourceTimingService {
         let counts = Dictionary(grouping: record.commands, by: \.outcome).mapValues(\.count)
         let words = counts.sorted { $0.key.rawValue < $1.key.rawValue }
             .map { "\($0.value) \($0.key.rawValue)" }.joined(separator: ", ")
+        let kept = switch saved {
+        case .failed: "not saved"
+        case .notKept: "not kept"
+        case .file: "saved"
+        }
         AppLogger.event(
             .collect, .info,
-            "Source timing: \(record.commands.count) commands (\(words)); \(saved == .failed ? "not saved" : saved == .notKept ? "not kept" : "saved")")
+            "Source timing: \(record.commands.count) commands (\(words)); \(kept)")
     }
 
     /// Removes the saved result of `profile`, for a workspace that is removed. A missing file is

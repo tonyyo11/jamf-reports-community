@@ -56,6 +56,10 @@ final class IconAccessibilityTests: XCTestCase {
         .init(file: "SourcesView.swift", argument: "\"bolt.fill\"", treatment: .hidden),
         .init(file: "SourcesView.swift", argument: "\"externaldrive\"", treatment: .hidden),
 
+        // SourceTimingCard (on Data Sources)
+        .init(file: "SourceTimingCard.swift", argument: "\"stopwatch\")", treatment: .hidden),
+        .init(file: "SourceTimingCard.swift", argument: "icon)", treatment: .hidden),
+
         // BackupsView
         .init(file: "BackupsView.swift", argument: "\"tag\"", treatment: .hidden),
         .init(file: "BackupsView.swift", argument: "\"terminal\"", treatment: .hidden),
