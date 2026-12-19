@@ -895,7 +895,24 @@ struct CoreDashboard: Sendable {
     }
 
     private func isStale(_ row: DeviceComplianceRow, rule: StaleRule) -> Bool {
-        row.isStale(rule, computers: computerDates(for: rule), now: now)
+        let index = computerDates(for: rule)
+        return row.isStale(rule.applied(computers: index), computers: index, now: now)
+    }
+
+    /// Whether a Mac is in contact within `stale_device_days` and has a Jamf binary: the
+    /// verdict the Active card and the `checked_in` score factor give (`StaleRule.isActive`).
+    /// A Mac with no usable date, a date in the future or no Jamf binary is neither active nor
+    /// stale.
+    private func isActiveDevice(_ row: DeviceComplianceRow) -> Bool {
+        let index = computerDates(for: config.staleRule)
+        return row.isActive(config.staleRule.applied(computers: index), computers: index, now: now)
+    }
+
+    /// The configured stale rule as the counts above apply it: the check-in alone when the
+    /// basis reads dates only `computers` has and the snapshot is missing. A subtitle names this,
+    /// so it never states a basis the figures did not use.
+    private var appliedStaleRule: StaleRule {
+        config.staleRule.applied(computers: computerDates(for: config.staleRule))
     }
 
     /// The dates of each Mac in `computers`, only when `rule` counts a date the
@@ -1711,7 +1728,7 @@ struct CoreDashboard: Sendable {
     }
 
     // MARK: - Active Devices
-    // Source: device-compliance rows; counts non-stale devices.
+    // Source: device-compliance rows; counts the Macs in contact, the stale ones, and the rest.
 
     func writeActiveDevices() throws {
         let all = try loadAllDeviceComplianceRows()
@@ -1722,22 +1739,23 @@ struct CoreDashboard: Sendable {
 
         let total = items.count
         let stale = items.filter(isStaleDevice).count
-        let active = total - stale
+        let active = items.filter(isActiveDevice).count
         let managed = items.filter { $0.managed == true }.count
 
         let ws = workbook.addSheet("Active Devices")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Active Devices"),
-            subtitle: "\(ruleSubtitle(config.staleRule)) | Generated: \(ts)", ncols: 2,
+            subtitle: "\(ruleSubtitle(appliedStaleRule)) | Generated: \(ts)", ncols: 2,
             scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 14)
 
         var pairs: [(String, Int)] = [
             ("Total Computers", total),
-            ("Active (non-stale)", active),
+            ("Active (in contact)", active),
             ("Stale Devices", stale),
+            ("Not counted (no usable date)", total - active - stale),
         ]
         // With the fleet scope on, the managed share has no meaning: every counted Mac is
         // managed or unknown, so the two rows would print a measured 0 unmanaged.
@@ -2656,7 +2674,7 @@ struct CoreDashboard: Sendable {
         }
 
         let totalEnrolled = dcList.count
-        let activeCount = dcList.filter { !isStaleDevice($0) }.count
+        let activeCount = dcList.filter(isActiveDevice).count
         let inactiveCount = totalEnrolled - activeCount
         let activeRatio = totalEnrolled > 0 ? Double(activeCount) / Double(totalEnrolled) : 0.0
 
@@ -2703,7 +2721,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(
             title: t("Patch Summary Dashboard"),
             subtitle: "Source: patch-status + device-compliance | "
-                + "\(ruleSubtitle(config.staleRule, window: "Active window")) | Generated: \(ts)",
+                + "\(ruleSubtitle(appliedStaleRule, window: "Active window")) | Generated: \(ts)",
             ncols: 9
         )
         ws.setColumnWidth(0, 0, 32)

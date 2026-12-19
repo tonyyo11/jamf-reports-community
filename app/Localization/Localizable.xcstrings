@@ -14105,6 +14105,46 @@
         }
       }
     },
+    "%lld Mac not counted: no usable date or no Jamf binary" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac nicht gezählt: kein verwendbares Datum oder keine Jamf-Binary"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no contado: sin fecha utilizable o sin binario de Jamf"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non compté : aucune date exploitable ou pas de binaire Jamf"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non conteggiato: nessuna data utilizzabile o nessun binario Jamf"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld台の Mac を除外: 利用できる日付または Jamf バイナリがありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac não contado: sem data utilizável ou sem binário do Jamf"
+          }
+        }
+      }
+    },
     "%lld Mac reports no managed state and is counted." : {
       "localizations" : {
         "de" : {
@@ -14679,6 +14719,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Macs saíram desde então; eles não estão na lista atual"
+          }
+        }
+      }
+    },
+    "%lld Macs not counted: no usable date or no Jamf binary" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs nicht gezählt: kein verwendbares Datum oder keine Jamf-Binary"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac no contados: sin fecha utilizable o sin binario de Jamf"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non comptés : aucune date exploitable ou pas de binaire Jamf"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Mac non conteggiati: nessuna data utilizzabile o nessun binario Jamf"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld台の Mac を除外: 利用できる日付または Jamf バイナリがありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Macs não contados: sem data utilizável ou sem binário do Jamf"
           }
         }
       }
@@ -19745,46 +19825,6 @@
         }
       }
     },
-    "%lld more has no usable contact date: none, one in the future, or no Jamf binary." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld weiterer hat kein verwendbares Kontaktdatum: keines, eines in der Zukunft oder kein Jamf-Binary."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld más no tiene una fecha de contacto utilizable: ninguna, una en el futuro o sin el binario de Jamf."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld autre n’a pas de date de contact exploitable : aucune, une date future ou pas de binaire Jamf."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld altro non ha una data di contatto utilizzabile: nessuna, una nel futuro o nessun binario Jamf."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかに %lld 台は使用できる接続日がありません（日付なし、未来の日付、または Jamf バイナリなし）。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mais %lld não tem uma data de contato utilizável: nenhuma, uma no futuro ou sem o binário do Jamf."
-          }
-        }
-      }
-    },
     "%lld more have no Jamf binary and are listed under that reason." : {
       "localizations" : {
         "de" : {
@@ -19821,46 +19861,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais %lld não têm o binário do Jamf e aparecem sob esse motivo."
-          }
-        }
-      }
-    },
-    "%lld more have no usable contact date: none, one in the future, or no Jamf binary." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld weitere haben kein verwendbares Kontaktdatum: keines, eines in der Zukunft oder kein Jamf-Binary."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld más no tienen una fecha de contacto utilizable: ninguna, una en el futuro o sin el binario de Jamf."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld autres n’ont pas de date de contact exploitable : aucune, une date future ou pas de binaire Jamf."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altri %lld non hanno una data di contatto utilizzabile: nessuna, una nel futuro o nessun binario Jamf."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかに %lld 台は使用できる接続日がありません（日付なし、未来の日付、または Jamf バイナリなし）。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mais %lld não têm uma data de contato utilizável: nenhuma, uma no futuro ou sem o binário do Jamf."
           }
         }
       }
@@ -35186,6 +35186,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Computadores Ativos"
+          }
+        }
+      }
+    },
+    "Active now counts the Macs with a date within %lld day. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Aktiv“ zählt jetzt die Macs mit einem Datum innerhalb des letzten %lld Tages. Vorher zählte es jeden Mac, der nicht veraltet war; ein Mac ohne Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary zählte also als aktiv."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Activo» ahora cuenta los Mac con una fecha de hace menos de %lld día. Antes contaba todos los Mac que no estaban obsoletos, así que un Mac sin fecha, con una fecha futura o sin binario de Jamf contaba como activo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Actif » compte désormais les Mac dont la date remonte à moins de %lld jour. Avant, il comptait chaque Mac non obsolète : un Mac sans date, avec une date dans le futur ou sans binaire Jamf comptait donc comme actif."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Attivo» ora conta i Mac con una data entro %lld giorno. Prima contava ogni Mac non obsoleto, quindi un Mac senza data, con una data nel futuro o senza binario Jamf contava come attivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「アクティブ」は、%lld日以内の日付がある Mac を数えるようになりました。以前は長期未接続でないすべての Mac を数えていたため、日付がない、日付が未来、または Jamf バイナリがない Mac もアクティブとして数えられていました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Ativo” agora conta os Macs com data dentro de %lld dia. Antes, contava todo Mac que não estava desatualizado, então um Mac sem data, com data no futuro ou sem binário do Jamf contava como ativo."
+          }
+        }
+      }
+    },
+    "Active now counts the Macs with a date within %lld days. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Aktiv“ zählt jetzt die Macs mit einem Datum innerhalb der letzten %lld Tage. Vorher zählte es jeden Mac, der nicht veraltet war; ein Mac ohne Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary zählte also als aktiv."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Activo» ahora cuenta los Mac con una fecha de hace menos de %lld días. Antes contaba todos los Mac que no estaban obsoletos, así que un Mac sin fecha, con una fecha futura o sin binario de Jamf contaba como activo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Actif » compte désormais les Mac dont la date remonte à moins de %lld jours. Avant, il comptait chaque Mac non obsolète : un Mac sans date, avec une date dans le futur ou sans binaire Jamf comptait donc comme actif."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Attivo» ora conta i Mac con una data entro %lld giorni. Prima contava ogni Mac non obsoleto, quindi un Mac senza data, con una data nel futuro o senza binario Jamf contava come attivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「アクティブ」は、%lld日以内の日付がある Mac を数えるようになりました。以前は長期未接続でないすべての Mac を数えていたため、日付がない、日付が未来、または Jamf バイナリがない Mac もアクティブとして数えられていました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Ativo” agora conta os Macs com data dentro de %lld dias. Antes, contava todo Mac que não estava desatualizado, então um Mac sem data, com data no futuro ou sem binário do Jamf contava como ativo."
           }
         }
       }
@@ -71380,92 +71460,6 @@
         }
       }
     },
-    "Excludes devices stale beyond %lldd (%@). Open Devices to inspect records contributing to this count." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schließt Geräte aus, die länger als %lld T veraltet sind (%@). Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Excludes devices stale beyond %1$lldd (%2$@). Open Devices to inspect records contributing to this count."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Excluye los dispositivos obsoletos desde hace más de %lld d (%@). Abra Dispositivos para revisar los registros que forman este recuento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exclut les appareils obsolètes depuis plus de %lld j (%@). Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esclude i dispositivi obsoleti da oltre %lld g (%@). Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld日を超えて長期未接続のデバイスを除外します（%@）。この件数に含まれるレコードは「デバイス」で確認できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exclui dispositivos desatualizados há mais de %lld d (%@). Abra Dispositivos para inspecionar os registros que compõem esta contagem."
-          }
-        }
-      }
-    },
-    "Excludes devices stale beyond %lldd. Open Devices to inspect records contributing to this count." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schließt Geräte aus, die länger als %lld T veraltet sind. Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Excluye los dispositivos obsoletos desde hace más de %lld d. Abra Dispositivos para revisar los registros que forman este recuento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exclut les appareils obsolètes depuis plus de %lld j. Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esclude i dispositivi obsoleti da oltre %lld g. Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld日を超えて長期未接続のデバイスを除外します。この件数に含まれるレコードは「デバイス」で確認できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exclui dispositivos desatualizados há mais de %lld d. Abra Dispositivos para inspecionar os registros que compõem esta contagem."
-          }
-        }
-      }
-    },
     "Executive" : {
       "localizations" : {
         "de" : {
@@ -96575,6 +96569,92 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Macs que foram registrados, saíram, ficaram inativos ou desativaram o FileVault, falhas de políticas de patch e contagens de dispositivos móveis, desde a coleta de um dia anterior."
+          }
+        }
+      }
+    },
+    "Macs with a date within %lldd (%@). Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs mit einem Datum innerhalb der letzten %lld T (%@). Macs ohne verwendbares Datum oder ohne Jamf-Binary werden nicht gezählt. Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Macs with a date within %1$lldd (%2$@). Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac con una fecha de hace %lld d o menos (%@). No se cuentan los Mac sin fecha utilizable o sin binario de Jamf. Abra Dispositivos para revisar los registros que forman este recuento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac dont la date remonte à %lld j au plus (%@). Les Mac sans date exploitable ou sans binaire Jamf ne sont pas comptés. Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac con una data entro %lld g (%@). I Mac senza data utilizzabile o senza binario Jamf non vengono conteggiati. Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日以内の日付がある Mac（%@）。利用できる日付または Jamf バイナリがない Mac は数えません。この件数に含まれるレコードは「デバイス」で確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs com data dentro de %lld d (%@). Macs sem data utilizável ou sem binário do Jamf não são contados. Abra Dispositivos para inspecionar os registros que compõem esta contagem."
+          }
+        }
+      }
+    },
+    "Macs with a date within %lldd. Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs mit einem Datum innerhalb der letzten %lld T. Macs ohne verwendbares Datum oder ohne Jamf-Binary werden nicht gezählt. Öffnen Sie „Geräte“, um die in diese Zahl eingehenden Datensätze zu prüfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac con una fecha de hace %lld d o menos. No se cuentan los Mac sin fecha utilizable o sin binario de Jamf. Abra Dispositivos para revisar los registros que forman este recuento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac dont la date remonte à %lld j au plus. Les Mac sans date exploitable ou sans binaire Jamf ne sont pas comptés. Ouvrez Appareils pour examiner les enregistrements qui composent ce total."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac con una data entro %lld g. I Mac senza data utilizzabile o senza binario Jamf non vengono conteggiati. Aprire Dispositivi per esaminare i record che contribuiscono a questo conteggio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld日以内の日付がある Mac。利用できる日付または Jamf バイナリがない Mac は数えません。この件数に含まれるレコードは「デバイス」で確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs com data dentro de %lld d. Macs sem data utilizável ou sem binário do Jamf não são contados. Abra Dispositivos para inspecionar os registros que compõem esta contagem."
           }
         }
       }
@@ -153307,46 +153387,6 @@
         }
       }
     },
-    "The Overview counts %lld as active, every Mac that is not stale." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Übersicht zählt %lld als aktiv, also jeden Mac, der nicht veraltet ist."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La vista general cuenta %lld como activos: todos los Mac que no están obsoletos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’aperçu compte %lld actifs : chaque Mac qui n’est pas obsolète."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La panoramica conta %lld come attivi: ogni Mac che non è obsoleto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "概要では、長期未接続でないすべての Mac を %lld 台のアクティブとして数えています。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A visão geral conta %lld como ativos: todo Mac que não está desatualizado."
-          }
-        }
-      }
-    },
     "The Overview counts %lld from compliance data, including Macs with no Jamf binary." : {
       "localizations" : {
         "de" : {
@@ -153863,6 +153903,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler a lista de riscos do Security Cloud: %@."
+          }
+        }
+      }
+    },
+    "The Security Score is measured differently from %@: \"Checked in\" now leaves out Macs with no usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so the step there is the change, not the fleet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Sicherheitswert wird seit %@ anders gemessen: „Eingecheckt“ lässt jetzt Macs ohne verwendbares Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary aus. Vorher zählten sie als eingecheckt; der Sprung dort kommt daher von dieser Änderung, nicht von der Flotte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La puntuación de seguridad se mide de otra forma desde el %@: «Registró actividad» ahora deja fuera los Mac sin fecha utilizable, con una fecha futura o sin binario de Jamf. Antes contaban como registrados, así que el salto ahí se debe al cambio, no a la flota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le score de sécurité est mesuré autrement depuis le %@ : « Signalé » exclut désormais les Mac sans date exploitable, avec une date dans le futur ou sans binaire Jamf. Avant, ils comptaient comme signalés ; le saut à cet endroit vient donc de ce changement, pas du parc."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il punteggio di sicurezza è misurato diversamente dal %@: «Check-in» ora esclude i Mac senza data utilizzabile, con una data nel futuro o senza binario Jamf. Prima contavano come check-in eseguito, quindi il salto lì è dovuto al cambiamento, non al parco dispositivi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ からセキュリティスコアの測定方法が変わりました。「チェックイン」は、利用できる日付がない、日付が未来、または Jamf バイナリがない Mac を除外するようになりました。以前はこれらもチェックイン済みとして数えていたため、その段差は変更によるもので、フリートの変化ではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pontuação de segurança é medida de outra forma desde %@: “Check-in” agora deixa de fora os Macs sem data utilizável, com data no futuro ou sem binário do Jamf. Antes, eles contavam como check-in feito, então o salto ali é a mudança, não a frota."
           }
         }
       }
@@ -158975,86 +159055,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este é o backup mais recente com arquivos."
-          }
-        }
-      }
-    },
-    "This list shows %lld Mac with a contact date in that time." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Liste zeigt %lld Mac mit einem Kontaktdatum in diesem Zeitraum."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta lista muestra %lld Mac con una fecha de contacto en ese periodo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette liste affiche %lld Mac avec une date de contact dans cette période."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo elenco mostra %lld Mac con una data di contatto in quel periodo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この一覧には、その期間内に接続日がある Mac が %lld 台表示されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta lista mostra %lld Mac com uma data de contato nesse período."
-          }
-        }
-      }
-    },
-    "This list shows %lld Macs with a contact date in that time." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Liste zeigt %lld Macs mit einem Kontaktdatum in diesem Zeitraum."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta lista muestra %lld Mac con una fecha de contacto en ese periodo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette liste affiche %lld Mac avec une date de contact dans cette période."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo elenco mostra %lld Mac con una data di contatto in quel periodo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この一覧には、その期間内に接続日がある Mac が %lld 台表示されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta lista mostra %lld Macs com uma data de contato nesse período."
           }
         }
       }

@@ -154,16 +154,21 @@
   },
   "patchPctBasis" : "device",
   "securityScore" : 75.099999999999994,
-  "securityScoreBasis" : "filevault=15,sip=10,firewall=10,gatekeeper=5,checked_in=5",
+  "securityScoreBasis" : "filevault=15,sip=10,firewall=10,gatekeeper=5,checked_in@2=5",
   "sipPct" : 83.299999999999997,
   "source" : "jamf-cli",
   "staleAges" : {
+    "binaryMissing" : {
+
+    },
     "days" : {
       "3" : 25,
       "100" : 3
     },
     "flagged" : 0,
-    "older" : 1
+    "future" : 0,
+    "older" : 1,
+    "undated" : 1
   },
   "staleCount" : 4,
   "staleRule" : {

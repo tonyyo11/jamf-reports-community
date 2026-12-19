@@ -96,6 +96,8 @@ final class StaleHistoryBackfillTests: XCTestCase {
         let days = parsed(dir)
         XCTAssertEqual(days.map { $0.staleRule?.rule }, Array(repeating: StaleRule(days: 30), count: 4))
         XCTAssertEqual(days.prefix(3).map { $0.staleAges?.count(atDays: 30) }, [3, 3, 3])
+        XCTAssertTrue(days.allSatisfy { $0.activeDefinition == .dated },
+                      "the backfill measures through the split, so a pre-3.0 day reads dated")
         XCTAssertEqual(try bytes("2026-02-27", in: dir), newest, "a day with a rule is not touched")
         XCTAssertEqual(days[0].fileVaultPct, 50, "every other field stays")
         // Retention removed the snapshots: a new threshold still recounts every day.
@@ -105,6 +107,8 @@ final class StaleHistoryBackfillTests: XCTestCase {
             .sorted { $0.date < $1.date }
         XCTAssertEqual(recounted.map(\.staleCount), [2, 2, 2, 2])
         XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: recounted).isEmpty)
+        XCTAssertTrue(TrendStore.definitionChangeDates(of: .activeDevices, in: recounted).isEmpty)
+        XCTAssertTrue(recounted.allSatisfy { $0.activeDefinition == .dated })
     }
 
     func testTheMarkerHoldsTheRunsDayNotTheClock() throws {

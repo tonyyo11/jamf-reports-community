@@ -281,6 +281,16 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return recounted
     }
 
+    /// This day with its ages as a build before the active verdict recorded them: the stale
+    /// figures stay, and Active reads `totalDevices` minus `staleCount`
+    /// (`TrendStore.resolvingStale`'s once-only walk).
+    func withoutActivity() -> DailySummary {
+        guard let ages = staleAges, ages != ages.withoutActivity else { return self }
+        var older = self
+        older.staleAges = ages.withoutActivity
+        return older
+    }
+
     /// This day on the device-weighted patch definition, with `patchPct` replaced by the
     /// figure re-derived from its `patch-status` snapshot (`TrendStore.resolvingPatch`).
     func withDeviceWeightedPatch(_ pct: Double) -> DailySummary {

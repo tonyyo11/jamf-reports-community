@@ -8,7 +8,7 @@ Score — FileVault,82.8% · 27.6 pts
 Score — SIP,86.2% · 19.2 pts
 Score — Firewall,41.4% · 9.2 pts
 Score — Gatekeeper,86.2% · 9.6 pts
-Score — Checked in within 30 days,86.7% · 9.6 pts
+Score — Checked in within 30 days,86.2% · 9.6 pts
 Total Computers,30
 Managed Devices,24
 Patch Fleet Compliance,—
@@ -286,8 +286,9 @@ Active Devices,
 Stale threshold: 30 days | Generated: <run>,
 ,
 Total Computers,30
-Active (non-stale),26
+Active (in contact),25
 Stale Devices,4
+Not counted (no usable date),1
 Managed,24
 Unmanaged,6
 == Patch Velocity

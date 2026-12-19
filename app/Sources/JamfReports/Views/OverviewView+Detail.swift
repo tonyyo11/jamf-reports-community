@@ -336,8 +336,8 @@ extension OverviewView {
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
             workspace.configState.staleRule.usesDefaultBasis
-                ? L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d. Open Devices to inspect records contributing to this count.")
-                : L("Excludes devices stale beyond \(workspace.configState.staleRule.days)d (\(workspace.configState.staleRule.basisPhrase)). Open Devices to inspect records contributing to this count.")
+                ? L("Macs with a date within \(workspace.configState.staleRule.days)d. Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
+                : L("Macs with a date within \(workspace.configState.staleRule.days)d (\(workspace.configState.staleRule.basisPhrase)). Macs with no usable date or no Jamf binary are not counted. Open Devices to inspect records contributing to this count.")
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")
@@ -461,9 +461,12 @@ extension OverviewView {
         case .fileVault:
             return [devices([.macOS], off(.fileVault))]
         case .activeDevices:
-            // The tile counts the Macs in contact within the stale days, not every Mac.
+            // The tile counts the Macs in contact within the stale days, not every Mac: the
+            // band `StaleRule` names, which the list reads on the same ages.
+            let recent = StaleRule(days: staleDays).bounds(of: .recent)
             return [devices(
-                [.macOS], .ageBand(overDays: -1, upToDays: staleDays), counted: .activeMacs)]
+                [.macOS], .ageBand(overDays: recent.over, upToDays: recent.upTo),
+                counted: .activeMacs)]
         case .osCurrent, .managedDevices:
             return [devices([.macOS])]
         case .compliance, .securityScore, .mscpBandTrend:

@@ -130,8 +130,7 @@ struct DeviceListView: View {
             filterBar(computed)
             if let shown = computed.query.shown, Self.isAsLinked(computed.query, linked),
                let line = DeviceListText.difference(
-                shown, listed: computed.result.total, noBinary: computed.noBinary,
-                undated: computed.undated) {
+                shown, listed: computed.result.total, noBinary: computed.noBinary) {
                 Text(line)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg2)
@@ -431,8 +430,6 @@ struct DeviceListComputed: Sendable {
     /// Devices the fleet scope's chip keeps off the list that every other filter keeps; nil
     /// when the query has no chip.
     let leftOut: Int?
-    /// Macs with no usable contact date, for the Active tile's difference sentence.
-    let undated: Int
     /// Facts some listed device holds as not collected, when no column draws them.
     let deviceNotCollected: [DeviceFact: NotCollectedReason]
     /// The store's revision this was worked out from.
@@ -444,7 +441,6 @@ struct DeviceListComputed: Sendable {
         self.revision = revision
         self.inputs = inputs
         self.noBinary = noBinary
-        undated = query.shown?.figure == .activeMacs ? Self.undatedMacs(devices) : 0
         result = query.apply(to: devices, resolved: inputs)
         leftOut = query.predicates.contains(FleetScope.keptPredicate)
             ? DeviceListView.withoutScope(query).apply(to: devices, resolved: inputs).total
@@ -470,16 +466,6 @@ struct DeviceListComputed: Sendable {
         sources = Set(devices.lazy
             .filter { query.platforms.isEmpty || query.platforms.contains($0.platform) }
             .map(\.source))
-    }
-
-    /// Macs the stale rule cannot age: no contact date, a date in the future, or no Jamf binary.
-    /// The Overview's Active tile counts them (they are not stale); the list's age band cannot.
-    static func undatedMacs(_ devices: [FleetDevice]) -> Int {
-        devices.filter { device in
-            guard device.platform == .macOS else { return false }
-            if case .days(let days)? = device.staleAge { return days < 0 }
-            return device.staleAge == nil
-        }.count
     }
 }
 

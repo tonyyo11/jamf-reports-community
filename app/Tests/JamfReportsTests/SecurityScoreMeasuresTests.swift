@@ -277,13 +277,69 @@ final class SecurityScoreMeasuresTests: XCTestCase {
         }
     }
 
-    /// `isStale(atDays:)` decides: the day count when there is one (30 days is not stale at a
-    /// 30-day window, 31 is), else the server's `stale` flag. A row with neither is left out.
-    /// a, d, f pass; b, c fail; e is not judged.
-    func testCheckedInUsesTheStaleRuleAndLeavesOutRowsWithNeitherFigure() throws {
+    /// The stale rule decides: the day count when there is one (30 days is not stale at a
+    /// 30-day window, 31 is), else the server's `stale` flag. A Mac with no day count and a flag
+    /// that says it is not stale has no usable date, so it is left out, as is one with neither.
+    /// a and f pass; b and c fail; d and e are not judged.
+    func testCheckedInUsesTheStaleRuleAndLeavesOutRowsWithNoUsableDate() throws {
         let sources = Sources(complianceRows: try complianceRows)
         let result = try measures([Factor(.checkedIn, weight: 5)], sources: sources)
-        XCTAssertEqual(result["checked_in"], Measure(passing: 3, evaluated: 5))
+        XCTAssertEqual(result["checked_in"], Measure(passing: 2, evaluated: 4))
+    }
+
+    /// The factor is the Active card's verdict: active Macs pass, stale Macs fail, and a Mac
+    /// with a date in the future, no usable date or no Jamf binary is left out.
+    func testCheckedInPassesTheActiveMacsAndLeavesOutTheOnesTheCardDoesNotCount() throws {
+        let rows = try decode([DeviceComplianceRow].self, """
+            [{"name": "in", "days_since_contact": "5"},
+             {"name": "stale", "days_since_contact": "40"},
+             {"name": "future", "days_since_contact": "-5"},
+             {"name": "undated", "stale": false},
+             {"name": "flagged", "stale": true}]
+            """)
+        let result = try measures(
+            [Factor(.checkedIn, weight: 5)], sources: Sources(complianceRows: rows))
+        XCTAssertEqual(result["checked_in"], Measure(passing: 1, evaluated: 3))
+    }
+
+    func testCheckedInLeavesOutAMacWithNoJamfBinaryAndAgreesWithTheCardsCount() throws {
+        let rows = try decode([DeviceComplianceRow].self, """
+            [{"id": 1, "name": "in", "serial": "S1", "managed": true, "stale": false,
+              "days_since_contact": "5"},
+             {"id": 2, "name": "no-binary", "serial": "S2", "managed": false, "stale": false},
+             {"id": 3, "name": "stale", "serial": "S3", "managed": true, "stale": false,
+              "days_since_contact": "40"}]
+            """)
+        let now = Self.now
+        func dates(_ id: Int, _ days: Double) -> ComputerDates {
+            ComputerDates(jamfID: String(id), serial: "S\(id)", checkIn: nil,
+                          contact: now.addingTimeInterval(-days * 86_400))
+        }
+        let index = ComputerDateIndex([dates(1, 5), dates(2, 2), dates(3, 40)])
+        let yaml = "thresholds:\n  stale_basis: [contact]\n"
+        let result = try measures(
+            [Factor(.checkedIn, weight: 5)],
+            sources: Sources(complianceRows: rows, computerDates: index), yaml: yaml)
+        XCTAssertEqual(result["checked_in"], Measure(passing: 1, evaluated: 2),
+                       "the Mac with a contact date but no Jamf binary is not judged")
+        let rule = try ConfigLoader.loadFromString(yaml).staleRule
+        let ages = StaleAgeCounts.measure(rows, rule: rule, computers: index, now: now).ages
+        XCTAssertEqual(ages.active(atDays: rule.days), 1)
+        XCTAssertEqual(ages.count(atDays: rule.days), 1)
+        XCTAssertEqual(ages.unaged(atDays: rule.days), 1)
+    }
+
+    /// A basis that reads `computers` dates, with no `computers` snapshot, counts the check-in
+    /// alone, as the daily summary does: the factor still judges the rows it has.
+    func testCheckedInWithNoComputersSnapshotCountsTheCheckInAlone() throws {
+        let rows = try decode([DeviceComplianceRow].self, """
+            [{"name": "a", "days_since_contact": "2"}, {"name": "b", "days_since_contact": "25"},
+             {"name": "c", "days_since_contact": "20"}]
+            """)
+        let result = try measures(
+            [Factor(.checkedIn, weight: 5)], sources: Sources(complianceRows: rows),
+            yaml: "thresholds:\n  stale_basis: [contact]\n  stale_device_days: 21\n")
+        XCTAssertEqual(result["checked_in"], Measure(passing: 2, evaluated: 3))
     }
 
     func testCheckedInPassesAtExactlyTheWindowAndFailsOneDayLater() throws {
@@ -302,8 +358,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
         let result = try measures(
             [Factor(.checkedIn, weight: 5)], sources: sources,
             yaml: "thresholds:\n  stale_device_days: 45\n")
-        // b (40 days) now passes too; c still fails on the stale flag.
-        XCTAssertEqual(result["checked_in"], Measure(passing: 4, evaluated: 5))
+        // b (40 days) now passes too; c still fails on the stale flag; d and e are not judged.
+        XCTAssertEqual(result["checked_in"], Measure(passing: 3, evaluated: 4))
     }
 
     func testCheckedInHasNoDataWithoutDeviceComplianceRows() throws {

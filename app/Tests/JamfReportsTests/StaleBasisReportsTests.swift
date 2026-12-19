@@ -115,12 +115,51 @@ final class StaleBasisReportsTests: XCTestCase {
             .hasPrefix("Stale threshold: 30 days |"), true)
     }
 
+    /// With no `computers` snapshot a contact basis counts the check-in alone, as the daily summary
+    /// does (`StaleRule.applied`), so the three rows still add up to the fleet.
+    func testActiveDevicesWithNoComputersSnapshotCountsTheCheckInAlone() throws {
+        let dash = try dashboard(
+            "thresholds:\n  stale_basis: [contact]\n  stale_device_days: 21\n")
+        try dash.writeActiveDevices()
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "3",
+                       "2, 2 and 20 days; M2 is 25")
+        XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "1")
+        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "0")
+        XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "4")
+        XCTAssertEqual(try subtitle(dash, "Active Devices", prefix: "Stale threshold")?
+            .hasPrefix("Stale threshold: 21 days |"), true,
+                       "the subtitle names the rule that was applied, not the one configured")
+    }
+
+    /// A Mac `computers` calls unmanaged that never checked in has no Jamf binary, so its recent
+    /// contact date does not make it active. The `computers` text wins over the compliance row's
+    /// own flag, as it does on the Devices list.
+    func testAMacWithNoJamfBinaryIsNotCountedActiveOrStale() throws {
+        var noBinary = computer(5, checkIn: nil, inventory: nil, contact: 5)
+        var general = try XCTUnwrap(noBinary["general"] as? [String: Any])
+        general["remoteManagement"] = ["managed": false]
+        noBinary["general"] = general
+        let dash = try dashboard(
+            "thresholds:\n  stale_basis: [contact]\n  stale_device_days: 30\n",
+            computers: [computer(1, checkIn: 2, inventory: 2, contact: 1), noBinary],
+            compliance: [
+                complianceRow(1, days: 2),
+                ["name": "Mac-5", "serial": "SER5", "managed": true, "stale": false,
+                 "os_version": "26.0"],
+            ])
+        try dash.writeActiveDevices()
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "1")
+        XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "0")
+        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "1")
+        XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "2")
+    }
+
     func testActiveDevicesCountsTheInventoryDateWhenTheBasisListsIt() throws {
         let dash = try dashboard(both, computers: computers)
         try dash.writeActiveDevices()
         XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "1",
                        "M3: checked in, but inventoried 40 days ago")
-        XCTAssertEqual(try row(dash, "Active Devices", "Active (non-stale)")[1], "3")
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "3")
     }
 
     func testTheSubtitleNamesTheCountedDates() throws {

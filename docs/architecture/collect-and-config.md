@@ -204,6 +204,30 @@ are not backfilled. Not recounted: the score's `checked_in`
 factor, `lastSeenBuckets` and the `changes` stale transitions. jamf-cli's own `stale` flag is a 14-day cut and is
 used only for a row with no day count. The Compliance Posture table shows each Mac's day count
 and lists the longest silence first.
+**Active is not "not stale" (3.0).** A Mac is active when its stale age is a day count from 0 to
+`stale_device_days` and it is not binary missing (`StaleRule.isActive`), so a Mac with no counted
+date, a date in the future or, under a basis without `check_in`, no Jamf binary is neither active
+nor stale ("unaged"). The two `isStale` forms differ on the last of them (the summary form counts a
+binary-missing Mac, `isStale(_:binaryMissing:now:)` does not); do not mix them. `StaleAgeCounts`
+keeps its stale buckets and adds three optional overlays: `future` (a subset of `days["0"]`),
+`binaryMissing` (a subset of `days` by key; a future binary-missing Mac counts in `future` only) and
+`undated` (no counted date, no flag). `active(atDays:)` and `unaged(atDays:)` are nil when an overlay
+is absent, the threshold is outside 0 to 1000 or an overlay is larger than its bucket, and a day
+that cannot say reads `DailySummary.activeDeviceCount` as the total less the stale Macs, marked
+`activeDefinition` `notStale`. Four feeders agree: the summary (`StaleAgeCounts.measure` over the
+kept rows), the recount (`TrendStore.measureStaleDays`: a per-Mac cache entry without `future` is
+measured again, or served as it is when the load has no budget left), the workbook's Active Devices
+and Patch Summary Dashboard (`CoreDashboard.isActiveDevice`) and the `checked_in` score factor
+(`SecurityScoreInputs`: active passes, stale fails, unaged is left out; its basis word is
+`checked_in@2`, which `SecurityScoreFactor.labels(inBasis:)` reads as the same factor). History
+marks the Active definition once: `TrendStore.MetricBasis.definition` (`dated` or `notStale`) for
+that metric only, and `TrendStore.endingTheDatedRun` clears the activity fields of every day older
+than the first not-stale one. The Devices list already gave a binary-missing Mac no stale age
+(`FleetDeviceStore`), so its "Active" link and the verdict list the same Macs. A `stale_basis` that
+reads dates only `computers` has, with no `computers` snapshot, counts the check-in alone;
+`StaleRule.applied(computers:)` is that fallback for all four feeders, and the workbook's shared
+`isStale` helper uses it too. `DeviceComplianceRow.isBinaryMissing` reads the `computers` managed
+text first and the row's own flag second, as the Devices record does.
 
 **Site-limited login (2.12).** A Jamf Pro user account limited to some sites reaches jamf-cli only through a `token` profile; its lists and reports then cover those sites alone, exit 0, while `pro overview`'s Fleet counts stay server-wide. `SiteScope.evaluate` (`Models/SiteScope.swift`) compares Fleet › Managed Computers / Managed Devices (exact section and resource, whole numbers; anything else is nil) with the managed rows of the `computers` and `mobile-devices-list` payloads (`DeviceInventoryService.managedFlag(ofComputer:)`, `MobileSummary.device`; a row of unknown state makes that type nil): fewer rows than the total is `limited`, `oauth2`, `platform`, `apikey` and `security` logins are `notApplicable` (an API client has no site), a nil auth method is `unknown`. `collect` judges it once, after `finalizeCollect`, for an API-client, Platform, School or Security Cloud login always (`notApplicable`, whatever was saved), and for any other login only when the run saved `computers` and `overview` was saved this run or is stamped the same local day (overview is the 12 h tier, computers the 48 h one); the mobile half needs `mobile-devices-list` saved this run, and keeps the verdict in `state/site-scope.json` (`SiteScopeRecord`, `AtomicInstall.write` 0600, read through `BoundedFile`; missing, unreadable or a link reads `unknown`). A run that cannot judge, a nil auth method and an `unknown` verdict leave the file and the item as they are; `whole` and `notApplicable` clear the item only after the file is saved. Report-time code reads the file and never re-derives it. `limited` logs one `[warn] this login sees N of M managed computers in Jamf Pro (a site-limited user account); reports cover only what it sees` (never `[partial]`), raises `AttentionCode.siteLimitedLogin` and adds Config Doctor's `accuracy.site_scope` warn row; `whole` and `notApplicable` clear the item. Every consumer reads that file: the HTML report's first Needs attention sentence (also with no daily summary), row 3 of every workbook tab (`Worksheet.siteScopeNote`, set once by `ReportEngine.generate` and written by `writeSheetHeader`; Cover writes row 2; Fleet Drift's large-change note follows the sentence in the same cell; the Charts tab has no header and carries none), a `Scope` fact on the success digest and metric-alert cards (full detail only), a note per limited profile below the metrics on the fleet workbook's summary sheet (the fleet CSV keeps its plain shape), and a line on the period report's About sheet.
 

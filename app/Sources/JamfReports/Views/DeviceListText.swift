@@ -409,7 +409,7 @@ enum DeviceListText {
 
     /// Shown under the filter line when a link's summary figure and the list's count differ.
     static func difference(
-        _ shown: ShownFigure, listed: Int, noBinary: Int, undated: Int = 0
+        _ shown: ShownFigure, listed: Int, noBinary: Int
     ) -> String? {
         guard shown.count != listed else { return nil }
         switch shown.figure {
@@ -421,17 +421,6 @@ enum DeviceListText {
             let more = noBinary == 1
                 ? L("\(noBinary) more is out of contact with no Jamf binary and is listed under that reason.")
                 : L("\(noBinary) more are out of contact with no Jamf binary and are listed under that reason.")
-            return [overview, list, more].joined(separator: " ")
-        case .activeMacs where undated > 0:
-            // The tile is every Mac that is not stale, so a Mac the rule cannot age counts there
-            // and not here.
-            let overview = L("The Overview counts \(shown.count) as active, every Mac that is not stale.")
-            let list = listed == 1
-                ? L("This list shows \(listed) Mac with a contact date in that time.")
-                : L("This list shows \(listed) Macs with a contact date in that time.")
-            let more = undated == 1
-                ? L("\(undated) more has no usable contact date: none, one in the future, or no Jamf binary.")
-                : L("\(undated) more have no usable contact date: none, one in the future, or no Jamf binary.")
             return [overview, list, more].joined(separator: " ")
         case .fleet:
             let fleet = [L("Fleet shows \(shown.count), counted when data was collected."),

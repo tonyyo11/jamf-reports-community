@@ -13,6 +13,17 @@ final class StaleRuleTests: XCTestCase {
         StaleRule(days: days, basis: basis)
     }
 
+    /// The rule a count applies: itself, or check-in alone where it reads dates only `computers`
+    /// has and none is there, so the summary, the workbook and the score agree.
+    func testAppliedFallsBackToTheCheckInWhenComputersAreMissing() {
+        let contact = rule([.contact], days: 21)
+        XCTAssertEqual(contact.applied(computers: nil).basis, [.checkIn])
+        XCTAssertEqual(contact.applied(computers: nil).days, 21)
+        let index = ComputerDateIndex([ComputerDates(jamfID: "1", serial: "S1")])
+        XCTAssertEqual(contact.applied(computers: index).basis, [.contact])
+        XCTAssertEqual(rule([.checkIn]).applied(computers: nil).basis, [.checkIn])
+    }
+
     // MARK: - Words and ordering
 
     func testBasisWordsAreReadIgnoringCaseAndSeparators() {
@@ -42,6 +53,26 @@ final class StaleRuleTests: XCTestCase {
         XCTAssertEqual(StaleRule.wholeDays(from: ago(0.5), to: now), 0)
         XCTAssertLessThan(StaleRule.wholeDays(from: ago(-2), to: now), 0,
                           "a future date is negative")
+    }
+
+    func testActiveIsADayCountFromZeroThroughTheThreshold() {
+        let r = rule([.checkIn])
+        XCTAssertTrue(r.isActive(.days(0)))
+        XCTAssertTrue(r.isActive(.days(30)), "a Mac at exactly the threshold is not stale")
+        XCTAssertFalse(r.isActive(.days(31)))
+        XCTAssertFalse(r.isActive(.days(-1)), "a date in the future has no age to judge")
+        XCTAssertFalse(r.isActive(.never))
+        XCTAssertFalse(r.isActive(nil), "no counted date is unknown, not active")
+        XCTAssertFalse(rule([.checkIn], days: -1).isActive(.days(0)), "a bad threshold is no trap")
+    }
+
+    func testAMacWithoutItsJamfBinaryIsNeverActiveAndNeverStaleOnTheMacVerdict() {
+        let r = rule([.contact])
+        let inputs = StaleInputs(contact: ago(2))
+        XCTAssertTrue(r.isActive(inputs, binaryMissing: false, now: now))
+        XCTAssertFalse(r.isActive(inputs, binaryMissing: true, now: now))
+        XCTAssertFalse(r.isStale(inputs, binaryMissing: true, now: now))
+        XCTAssertFalse(r.isActive(StaleInputs(contact: ago(-3)), binaryMissing: false, now: now))
     }
 
     func testAMacAtExactlyTheThresholdIsNotStaleAndOneWholeDayLaterIs() {

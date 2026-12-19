@@ -456,8 +456,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         switch metric {
         case .mscpBandTrend: return nil
         case .stability:     return summary.stabilityIndex
-        // Redefined 2.6: active = totalDevices - staleCount, not totalDevices
-        // (was redundant with .managedDevices). Nil when staleness is
+        // Active is the Macs with a date within the stale days (`DailySummary.activeDeviceCount`);
+        // a day recorded before that read the fleet less its stale Macs. Nil when staleness is
         // unmeasured — the point is skipped, never overstated as the total.
         case .activeDevices: return summary.activeDeviceCount.map(Double.init)
         case .compliance:    return summary.compliancePct
@@ -621,6 +621,12 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         guard let index = scored.indices.dropFirst().last(where: {
             scored[$0].securityScoreBasis != scored[$0 - 1].securityScoreBasis
         }), let basis = scored[index].securityScoreBasis else { return nil }
+        // Only the checked-in factor's definition changed: the factors and weights are the same.
+        if let before = scored[index - 1].securityScoreBasis,
+           before == SecurityScoreFactor.withoutDefinitionMarks(before),
+           SecurityScoreFactor.withoutDefinitionMarks(basis) == before {
+            return L("The Security Score is measured differently from \(scored[index].date): \"Checked in\" now leaves out Macs with no usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so the step there is the change, not the fleet.")
+        }
         let counted = SecurityScoreFactor.labels(inBasis: basis, edrAgentName: edrAgentName)
             .joined(separator: ", ")
         // A score from before the basis was recorded weighed these three alone.
@@ -738,6 +744,14 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         case .compliance where now == "false":
             return L("Compliance now reads the benchmark's own results, which were first read that day. Before, it was an estimate: the share of Macs with FileVault, SIP, Firewall and Gatekeeper all on.")
         case .stale, .activeDevices:
+            if metric == .activeDevices,
+               change.0.basis.definition == ActiveDefinition.dated.rawValue,
+               change.1.basis.definition != change.0.basis.definition {
+                guard let days = now.flatMap(RecordedStaleRule.init(key:))?.days else { return nil }
+                return days == 1
+                    ? L("Active now counts the Macs with a date within \(days) day. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active.")
+                    : L("Active now counts the Macs with a date within \(days) days. Before, it counted every Mac that was not stale, so a Mac with no date, a date in the future or no Jamf binary counted as active.")
+            }
             return staleRuleChangeReason(
                 from: change.1.basis.metric.flatMap(RecordedStaleRule.init(key:))?.rule,
                 to: now.flatMap(RecordedStaleRule.init(key:))?.rule)
@@ -754,11 +768,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     /// What a measured day's value was defined by: the devices it counted (`scope`, "" for the
-    /// whole fleet) and the metric's own basis. Two days compare only when both are equal, the
-    /// scope first. Never one joined string: the stale basis is parsed back into a rule.
+    /// whole fleet), the metric's own basis, and for Active the count it is (`definition`, an
+    /// `ActiveDefinition`; nil for every other metric). Two days compare only when all are equal,
+    /// the scope first. Never one joined string: the stale basis is parsed back into a rule.
     struct MetricBasis: Equatable {
         var scope: String
         var metric: String?
+        var definition: String?
     }
 
     /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
@@ -805,7 +821,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             return reading.value.map {
                 (point: TrendPoint(
                     date: day.parsedDate, value: $0, share: share(metric, in: day)),
-                 basis: MetricBasis(scope: day.scopeBasis(reach), metric: reading.basis))
+                 basis: MetricBasis(
+                    scope: day.scopeBasis(reach), metric: reading.basis,
+                    definition: metric == .activeDevices ? day.activeDefinition.rawValue : nil))
             }
         }
         switch metric {
@@ -817,7 +835,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
 
     /// A stale count from before 2.13 records no rule: it takes the rule of the day before it
     /// (or, at the start, the first day that records one), so an unknown rule never reads as a
-    /// definition change.
+    /// definition change. The `definition` is never filled: a day with no ages is `notStale`
+    /// whichever rule it inherits.
     private nonisolated static func withUnknownRulesFilled(
         _ points: [(point: TrendPoint, basis: MetricBasis)]
     ) -> [(point: TrendPoint, basis: MetricBasis)] {
@@ -825,7 +844,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         return points.map { entry in
             if let rule = entry.basis.metric { known = rule }
             return (point: entry.point,
-                    basis: MetricBasis(scope: entry.basis.scope, metric: entry.basis.metric ?? known))
+                    basis: MetricBasis(
+                        scope: entry.basis.scope, metric: entry.basis.metric ?? known,
+                        definition: entry.basis.definition))
         }
     }
 
@@ -833,7 +854,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     private nonisolated static func staleRuleChangeReason(
         from before: StaleRule?, to after: StaleRule?
     ) -> String? {
-        guard let before, let after else { return nil }
+        guard let before, let after, before != after else { return nil }
         return L("A Mac is now stale after more than \(after.days) days since its last \(after.basisPhrase). Before, it was more than \(before.days) days since its last \(before.basisPhrase), and those days could not be counted again from their snapshots.")
     }
 
