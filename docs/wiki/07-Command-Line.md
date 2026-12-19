@@ -177,7 +177,7 @@ A few behaviors worth knowing:
 - `backup` also backs up Jamf Protect into the same backup folder when the workspace has
   Protect connected.
   When only the Protect part falls short, the Jamf Pro backup stands: the command prints
-  warnings and exits `0`. On a Jamf School workspace (2.12) the backup is the Protect part
+  warnings and exits `7` (partial). On a Jamf School workspace (2.12) the backup is the Protect part
   alone, `products.pro` in `manifest.json` reads skipped ("no Jamf Pro"), and the command
   exits with Protect's own exit code when that part failed or came back partial.
 - `scaffold` **overwrites** the `--out` file if it already exists — it's an
@@ -283,11 +283,12 @@ catch-up as one built in the GUI, and shows up in the dead-man switch.
 `schedules add` prints `[info] background item: <status>`, followed by `; first wake expected
 within 5 minutes` when the status is `enabled`, and `schedules list` and `capabilities` print one
 `ticker:` line, all on stderr, so the tab-separated list on stdout is unchanged. The line names the
-last time the background item woke; a wake that a long run holding the lock turned away counts.
-It starts with `[warn]` when no wake is recorded, the stored schedules are older than ten
-minutes and nothing else has run them: macOS has registered the item but not started it, and
-logging out and in (or restarting) is the fix. A schedule just added has had no chance to wake,
-so it does not warn.
+last time the background item woke; a wake that a long run holding the lock turned away counts,
+a Run now (`schedules run`) that it turned away does not. It starts with `[warn]` when no wake
+is recorded, the stored schedules are older than ten minutes and nothing else has run them:
+macOS has registered the item but not started it, and logging out and in (or restarting) is the
+fix. A schedule just added has had no chance to wake, so it does not warn. With no hand-built
+schedule and managed automation off, nothing needs the item, so the line is only its status.
 
 ## Examples
 

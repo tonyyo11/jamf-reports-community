@@ -576,7 +576,7 @@ Records write `outcome`, and a failed one `success` false with its code; the foo
 `[info] exit N after Ns outcome=<x>` is read by whole-line match only (`RunFooter`). Readers
 take `outcome` first and keep the older rules for a record without one. A collect where no
 source landed (`CollectHonestyWatcher.nothingLanded`: the `noSourceLandedReason` marker with no
-`not due (last: ` skip in the run; School writes the marker too) is failed. A Platform kind's
+`not due (last: ` skip in the run; School writes the marker too, and prints its not-due skips only when every source it attempts never landed, the value `isCollectDead` reads) is failed. A Platform kind's
 not-due skip counts only when it ran as the Jamf Pro login: the `[plan] Platform API kinds run as`
 line says it did not, and the engine's `judgedNotDue` leaves it out the same way; a Jamf Protect or Jamf Security Cloud kind's skip (`ReportEngine.addOnKinds`) counts for neither. Only exit codes the
 bridge returns (`backup` passes jamf-cli's) reach the shell; an error thrown out of `run()`,
