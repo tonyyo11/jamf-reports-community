@@ -874,6 +874,7 @@ private struct Parser {
     private mutating func parseFlowMapping(_ value: String) -> YAMLCodec.YAMLValue? {
         let inner = String(value.dropFirst().dropLast())
         var entries: [YAMLCodec.YAMLEntry] = []
+        var seen = Set<String>()
         // Notes for a mapping that degrades to a string are taken back with it.
         let notesBefore = notes.count
         for part in splitFlowParts(inner) {
@@ -884,7 +885,7 @@ private struct Parser {
                 return nil
             }
             let key = unquoteFlowKey(parsed.key)
-            if entries.contains(where: { $0.key == key }) {
+            if !seen.insert(key).inserted {
                 note(valueLine, .duplicateKey(key, readLine: valueLine))
             }
             entries.append(.init(key: key, value: parseScalar(parsed.value)))
