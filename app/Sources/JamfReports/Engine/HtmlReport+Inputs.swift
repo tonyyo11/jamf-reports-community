@@ -108,15 +108,15 @@ extension HtmlReport {
         var complianceRows: [[String: Any]] { keptDeviceCompliance ?? deviceCompliance }
         var interventionRows: [[String: Any]] { interventionComputers ?? computers }
         var agentFleetDevices: Int { wholeFleetDevices ?? totalDevices }
-        /// The Macs the header names. With the switch on and a count this run, the kept total, a
-        /// measured zero included (Decision 6); else the first positive source, the stored
-        /// summary's total last.
         /// True when the header's count (the `computers` rows) and the fleet total differ, which
         /// the header and the Computers tile then name by source (Decision 2026-12-14).
         var macCountsDiffer: Bool {
             scopeRun?.keptMacs == nil && !macRows.isEmpty && totalDevices > 0
                 && macRows.count != totalDevices
         }
+        /// The Macs the header names. With the switch on and a count this run, the kept total, a
+        /// measured zero included (Decision 6); else the first positive source, the stored
+        /// summary's total last.
         var macCount: Int? {
             if let kept = scopeRun?.keptMacs { return kept }
             return [macRows.count, totalDevices, summaries.last?.totalDevices ?? 0]

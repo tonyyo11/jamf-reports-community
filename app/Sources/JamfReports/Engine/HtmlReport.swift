@@ -167,26 +167,27 @@ struct HtmlReport: Sendable {
             let hardwareMacs = control == .fileVault ? fleet?.fileVaultOffHardwareEncrypted ?? 0 : 0
             let counts = control.flatMap { fleet?.controls[$0] }
             let unreported = ignored ? 0 : counts?.notReported ?? 0
-            // The share's base is the Macs that reported, not the whole fleet.
-            let base = control.flatMap { fleet?.reporting($0) }
-            let reportedLine = counts.flatMap { counts in
-                base.map { "on for \(counts.on) of \($0) reporting Macs" }
-            }
+            // The tile's share is the summary's, so the note names its base; the colour reads
+            // the Macs that reported (`not reported: N`).
+            let baseLine = counts.map { "on for \($0.on) of \(total) Macs" }
             let notes = [
-                label == "Computers" ? totalSource.map { "from the \($0)" } : nil,
-                Self.tileStatusWord(statusClass),
+                control == nil ? totalSource.map { "from the \($0)" } : nil,
                 hardwareMacs > 0
                     ? "\(hardwareMacs) more hardware-encrypted, FileVault off" : nil,
-                unreported > 0 ? reportedLine : nil,
+                unreported > 0 ? baseLine : nil,
                 unreported > 0 ? "not reported: \(unreported)" : nil,
             ].compactMap { $0 }
             let note = notes.map {
                 "\n  <div class=\"tile-label\">" + HtmlSectionFormatters.escapeHTML($0) + "</div>"
             }.joined()
+            // Its own element, so a reader of a tile's notes never mistakes it for one.
+            let status = Self.tileStatusWord(statusClass).map {
+                "\n  <div class=\"tile-status\">\($0)</div>"
+            } ?? ""
             return """
             <div class="tile \(statusClass)">
               <div class="tile-value">\(HtmlSectionFormatters.escapeHTML(value))</div>
-              <div class="tile-label">\(HtmlSectionFormatters.escapeHTML(label))</div>\(note)
+              <div class="tile-label">\(HtmlSectionFormatters.escapeHTML(label))</div>\(status)\(note)
             </div>
             """
         }.joined(separator: "\n")
@@ -233,11 +234,8 @@ struct HtmlReport: Sendable {
         // Through the fleet counts, so a control no Mac reported shows no share.
         func share(_ control: SecurityControl, _ key: String) -> Double? {
             let reported = asInt(secData[key])
-            // Over the Macs that reported it, as the tile's colour is: a share over every Mac
-            // would read 1.0% beside a green "1 of 1".
-            let base = inputs.fleet?.reporting(control) ?? total
             return (inputs.fleet.map { $0.onCount(control, reported: reported) } ?? reported)
-                .map { computePct($0, total: base) }
+                .map { computePct($0, total: total) }
         }
         let tiles = buildSummaryTiles(
             total: total,

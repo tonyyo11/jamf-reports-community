@@ -113,14 +113,6 @@ struct SecurityFleetCounts: Sendable, Equatable {
         return counts.notReported < totalDevices ? counts.on : nil
     }
 
-    /// The Macs that reported a control: the base of its tile's share, so the number shown and
-    /// the colour (`nonFailingPct`) read the same Macs. Every Mac at `ignore`, where
-    /// `notReported` is informational. Nil when the report has no count for the control.
-    func reporting(_ control: SecurityControl) -> Int? {
-        guard let counts = controls[control] else { return nil }
-        return counts.level == .ignore ? totalDevices : max(totalDevices - counts.notReported, 0)
-    }
-
     /// FileVault-off Macs in no bucket and not unreported: the ones the hardware rule dropped
     /// at `ignore`.
     var fileVaultNotCountedByHardware: Int {
