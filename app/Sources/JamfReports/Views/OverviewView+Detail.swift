@@ -179,11 +179,12 @@ extension OverviewView {
 
     /// A macOS Distribution row's Devices link: the Macs on that release, carrying the row's
     /// count. The row counts the inventory summary, the list the device store, so a gap gets
-    /// the list's usual sentence. Nil for a pooled row or with no device list.
+    /// the list's usual sentence. Nil for a pooled row or with no device list. The distribution
+    /// counts every Mac whatever the switch says, so the list opens with unmanaged ones included.
     static func osReleaseQuery(_ row: OSDistribution, opensDeviceList: Bool) -> DeviceQuery? {
         guard opensDeviceList, let release = row.release else { return nil }
         return DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, release)],
-                           shown: ShownFigure(count: row.count, figure: .other))
+                           shown: ShownFigure(count: row.count, figure: .other, wholeFleet: true))
     }
 
     private var failingRulesDetail: some View {

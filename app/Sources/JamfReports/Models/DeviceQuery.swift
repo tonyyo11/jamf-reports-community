@@ -308,9 +308,18 @@ struct DeviceSort: Codable, Sendable, Equatable {
 struct ShownFigure: Codable, Sendable, Equatable {
     var count: Int
     var figure: Figure
+    /// The figure counts every device whatever `devices.exclude_unmanaged` says, so the list it
+    /// opens starts with unmanaged devices included and shows the figure's devices.
+    var wholeFleet = false
 
     /// `fleet`: a Fleet count, from the summary written at collect time.
     enum Figure: String, Codable, Sendable, Equatable { case staleMacs, activeMacs, fleet, other }
+}
+
+extension DeviceQuery {
+    /// The link comes from a figure that counts every device: the list opens with unmanaged
+    /// devices included (the list's own "Leave unmanaged devices out" button undoes it).
+    var listsWholeFleet: Bool { shown?.wholeFleet == true }
 }
 
 struct DeviceQueryResult: Sendable, Equatable {

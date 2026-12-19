@@ -104,6 +104,13 @@ extension FleetScopeNote {
         FleetScopeNote(wholeFleetFigures: figures, macsAbsent: true)
     }
 
+    /// The note a screen draws whose figures count every device whatever the switch says: the
+    /// whole-fleet caption with the switch on, that the Macs could not be counted when
+    /// config.yaml could not be read, nil otherwise. One decision for every such screen.
+    static func wholeFleetScreen(_ figures: [String], scope: FleetScope) -> FleetScopeNote? {
+        scope.excludesUnmanaged ? wholeFleet(figures) : scope.unreadableNote
+    }
+
     /// One whole sentence per fact, Macs first. A count that could not be read says so; a
     /// measured 0 is a 0. Plurals are two whole strings, never a suffix.
     var sentences: [String] {

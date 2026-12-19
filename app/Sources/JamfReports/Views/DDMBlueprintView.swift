@@ -34,6 +34,7 @@ struct DDMBlueprintView: View {
         PageScaffold {
             DDMBlueprintView.header(kicker: showsPlatformSections
                 ? "Platform API" : "Declarative Device Management")
+            WholeFleetFootnote(figures: [L("DDM Blueprints")])
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("declarative device management data"))
             } else {

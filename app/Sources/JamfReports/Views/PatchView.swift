@@ -40,6 +40,7 @@ struct PatchView: View {
                 // The demo dataset is frozen on purpose; an age warning on it is noise.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            WholeFleetFootnote(figures: [L("Patch Compliance")])
             // Shared StaleDataBanner surfaces snapshot freshness above the main content.
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("patch compliance"))
@@ -224,10 +225,11 @@ struct PatchView: View {
         }
     }
 
-    /// The Macs with a failed patch, carrying the count the tile shows.
+    /// The Macs with a failed patch, carrying the count the tile shows. The tile counts every
+    /// Mac whatever the switch says, so the list opens with unmanaged ones included.
     nonisolated static func failuresQuery(_ count: Int) -> DeviceQuery {
         DeviceQuery(platforms: [.macOS], predicates: [.reading(.patchFailures, .some)],
-                    shown: ShownFigure(count: count, figure: .other))
+                    shown: ShownFigure(count: count, figure: .other, wholeFleet: true))
     }
 
     /// Rows in the PNG export, which draws every row it is given into a fixed-height image.

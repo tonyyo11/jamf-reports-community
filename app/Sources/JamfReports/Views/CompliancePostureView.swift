@@ -124,10 +124,13 @@ struct CompliancePostureView: View {
             snapshot = .empty
             mscpResults = []
             mscpUnreadable = false
+            scopeNote = nil
         }
-        let scope = await workspace.fleetScopeForDevices()
-        scopeNote = scope.excludesUnmanaged
-            ? .wholeFleet([L("Compliance Posture")]) : scope.unreadableNote
+        // A read that outlived its profile is dropped: another workspace's scope is not this
+        // screen's note.
+        guard let scope = await ScreenLoad.scope(
+            of: workspace, stillCurrent: { source == dataSource }) else { return }
+        scopeNote = FleetScopeNote.wholeFleetScreen([L("Compliance Posture")], scope: scope)
         guard !workspace.demoMode else {
             snapshot = DemoData.compliancePostureSnapshot
             mscpResults = DemoData.complianceBaselineResults

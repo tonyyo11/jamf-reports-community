@@ -76,7 +76,7 @@ struct DeviceListView: View {
             workspace.pendingDeviceQuery = nil
             query = pending
             linked = pending
-            includesUnmanaged = false
+            includesUnmanaged = pending.listsWholeFleet
             page = nil
         }
     }
@@ -98,6 +98,8 @@ struct DeviceListView: View {
                 }
             }
             unreadableBanners
+            // An unreadable config.yaml lists every device; say the Macs could not be counted.
+            ScopeFootnote(note: store.fleetScope.unreadableNote)
             content
         }
     }

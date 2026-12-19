@@ -409,7 +409,17 @@ struct TrendsView: View {
         }
         // A config save raises the key, so a flip of the switch before the next run is said.
         .task(id: workspaceStore.overviewHealthLoadKey) {
-            savedScope = workspaceStore.demoMode ? nil : await workspaceStore.fleetScopeForDevices()
+            guard !workspaceStore.demoMode else {
+                savedScope = nil
+                return
+            }
+            let profile = workspaceStore.profile
+            // A read that outlived its profile must not become another workspace's flip note.
+            if let scope = await ScreenLoad.scope(
+                of: workspaceStore,
+                stillCurrent: { workspaceStore.profile == profile && !workspaceStore.demoMode }) {
+                savedScope = scope
+            }
         }
         // Off-main scan so entering Trends never freezes the UI. One keyed task: a profile or
         // demo flip (a flip under one profile name still needs its scan) or a reload request

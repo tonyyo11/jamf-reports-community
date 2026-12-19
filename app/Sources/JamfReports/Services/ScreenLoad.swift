@@ -24,6 +24,20 @@ enum ScreenLoad {
         return value
     }
 
+    /// The saved fleet scope a screen counts and captions under, read off the main actor. nil
+    /// when the screen's task was cancelled or `stillCurrent` is false once the read returns:
+    /// the profile or demo mode moved on while the file was read, and another workspace's
+    /// scope must not become this screen's note. The scope is the one read every screen makes
+    /// (`WorkspaceStore.fleetScopeForDevices`).
+    @MainActor
+    static func scope(
+        of workspace: WorkspaceStore, stillCurrent: @MainActor () -> Bool
+    ) async -> FleetScope? {
+        let scope = await workspace.fleetScopeForDevices()
+        guard !Task.isCancelled, stillCurrent() else { return nil }
+        return scope
+    }
+
     private nonisolated static func offMain<T: Sendable>(
         _ read: @Sendable () -> T
     ) async throws -> T {

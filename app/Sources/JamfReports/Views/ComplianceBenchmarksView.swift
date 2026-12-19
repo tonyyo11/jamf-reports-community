@@ -43,6 +43,7 @@ struct ComplianceBenchmarksView: View {
     var body: some View {
         PageScaffold {
             ComplianceBenchmarksView.header()
+            WholeFleetFootnote(figures: [L("Compliance Benchmarks")])
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("compliance benchmarks"))
             } else {

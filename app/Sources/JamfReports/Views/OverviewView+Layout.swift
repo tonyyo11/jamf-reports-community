@@ -252,6 +252,10 @@ extension OverviewView {
         do {
             // An unreadable config.yaml counts the whole fleet (the read logs it); the screen says so.
             let scope = await Task.detached { FleetScope.load(profile: profile) }.value
+            // A read that outlived its profile must not become another workspace's note.
+            guard !Task.isCancelled, profile == workspace.profile, !workspace.demoMode else {
+                return
+            }
             savedScope = scope
             data = try await OverviewLiveDataLoader.load(
                 profile: profile, sections: sections, scope: scope)

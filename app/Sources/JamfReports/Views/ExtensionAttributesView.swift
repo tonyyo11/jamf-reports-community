@@ -59,6 +59,7 @@ struct ExtensionAttributesView: View {
                       ? DemoData.liveOnlyHelp
                       : L("Pick collected Extension Attributes to track in config.yaml."))
             }
+            WholeFleetFootnote(figures: [L("Extension Attributes")])
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("extension attributes"))
             } else {
