@@ -44,6 +44,26 @@ final class StaleRuleTests: XCTestCase {
                           "a future date is negative")
     }
 
+    func testActiveIsADayCountFromZeroThroughTheThreshold() {
+        let r = rule([.checkIn])
+        XCTAssertTrue(r.isActive(.days(0)))
+        XCTAssertTrue(r.isActive(.days(30)), "a Mac at exactly the threshold is not stale")
+        XCTAssertFalse(r.isActive(.days(31)))
+        XCTAssertFalse(r.isActive(.days(-1)), "a date in the future has no age to judge")
+        XCTAssertFalse(r.isActive(.never))
+        XCTAssertFalse(r.isActive(nil), "no counted date is unknown, not active")
+        XCTAssertFalse(rule([.checkIn], days: -1).isActive(.days(0)), "a bad threshold is no trap")
+    }
+
+    func testAMacWithoutItsJamfBinaryIsNeverActiveAndNeverStaleOnTheMacVerdict() {
+        let r = rule([.contact])
+        let inputs = StaleInputs(contact: ago(2))
+        XCTAssertTrue(r.isActive(inputs, binaryMissing: false, now: now))
+        XCTAssertFalse(r.isActive(inputs, binaryMissing: true, now: now))
+        XCTAssertFalse(r.isStale(inputs, binaryMissing: true, now: now))
+        XCTAssertFalse(r.isActive(StaleInputs(contact: ago(-3)), binaryMissing: false, now: now))
+    }
+
     func testAMacAtExactlyTheThresholdIsNotStaleAndOneWholeDayLaterIs() {
         let r = rule([.checkIn])
         XCTAssertFalse(r.isStale(StaleInputs(checkIn: ago(30)), now: now))
