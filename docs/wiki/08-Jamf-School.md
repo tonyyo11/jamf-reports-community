@@ -183,4 +183,6 @@ Jamf School CSV exports are not read. The School workbook is built from the data
 
 A School collect calls `school overview`, `school devices list`, `school device-groups
 list`, `school users list`, `school classes list`, `school apps list`, `school profiles
-list`, `school locations list`, `school ibeacons list`, and `school dep-devices list`.
+list`, `school locations list`, `school ibeacons list`, and `school dep-devices list`. With
+jamf-cli 1.38.0 or later it also calls `school groups list` (user groups); an older jamf-cli skips
+that source and says so in the log.

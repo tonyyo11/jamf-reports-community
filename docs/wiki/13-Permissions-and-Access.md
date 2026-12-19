@@ -12,7 +12,7 @@ that.
 | Jamf Platform API (recommended for Jamf Cloud) | Through Jamf's gateway: the Jamf Pro and Classic APIs of the Jamf Pro tenant in the integration's environment, plus Compliance Benchmarks, blueprint status and DDM status | Jamf Account: **Integrations** | The integration's scope level and permissions |
 | Jamf Protect | Protect overview, alerts, computers, plans, published signature versions and the installer version | Jamf Protect console: **API Clients** | The role assigned to the API client |
 | Jamf Security Cloud | The device risk list only (`security risk list`); the app never runs a Security Cloud command that changes anything | `jamf-cli security setup` in Terminal, then **Add to this environment** on the Data Sources screen | The access of the credential you give `security setup`; read access to device risk is enough |
-| Jamf School | School overview, devices, device groups, users, classes, apps, profiles, locations, iBeacons and DEP devices | Jamf School console: **Organization > Settings > API** | The API methods allowed for the key |
+| Jamf School | School overview, devices, device groups, users, user groups, classes, apps, profiles, locations, iBeacons and DEP devices | Jamf School console: **Organization > Settings > API** | The API methods allowed for the key, including the one for user groups (a key without it fails that one source; the rest still collect, and **Data Sources** can turn it off) |
 
 Create the Jamf Account integration at the **environment** level. A tenant-level integration
 is legacy, and an organization-level one reaches only Jamf Account, so Jamf Reports will not

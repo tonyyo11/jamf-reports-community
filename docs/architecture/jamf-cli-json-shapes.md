@@ -140,6 +140,10 @@ The School shapes were captured on 2026-10-28 from jamf-cli 1.33.0 (`school <res
 array. `school-ibeacons` returned no rows, and `school-blueprints` exits 1 without Platform fields,
 so neither has a captured row shape. `app/Tests/JamfReportsTests/SchoolRows.swift` holds the
 captured keys and types, and School test rows come from it, never from documentation.
+`school groups list` (a user group list, jamf-cli 1.38.0, captured 2026-12-18 the same way) is a
+bare array of `{description, id, locationId, modified, name, userCount}`: `id`, `locationId` and
+`userCount` are integers, the rest strings. `description` is free text an admin typed; the app
+reads `name`, `userCount` and `locationId` and shows no description.
 `protect overview` and `school overview` print `{section, resource, value}` rows. The keys are the
 same at 1.18.0 and 1.29.0, except a plan's `unifiedLoggingFilterSets`, which 1.18.0 lacks.
 

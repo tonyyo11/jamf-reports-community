@@ -127,6 +127,9 @@ passes no `-v`, but `-v` on a reporter's diagnostic now times each call without 
 `protect threat-prevention-versions list` (alias `tpv`; the signature versions the tenant
 publishes, newest first), collected since 2.13 as `protect-signature-versions` (see **Protect
 sources added in 2.13**). Output shapes and exit codes of the commands the app runs are unchanged.
+`school groups list` (user groups) is in this catalog; the app collects it as `school-user-groups`
+and gates it at this version in `ReportEngine.minimumJamfCLI`, so an older or unknown jamf-cli
+skips it with the `[skip]` line and Data Sources lists it with the floor.
 The catalog (1,798 rows) adds that command's two rows and lists `--list-file` on 287; it is the
 fixture since 2.13 (`commands-1.38.0.json`, replacing `commands-1.35.0.json`).
 
