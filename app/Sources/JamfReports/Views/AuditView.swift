@@ -728,7 +728,8 @@ struct AuditView: View {
                                     .frame(width: 3)
                                     .frame(maxHeight: .infinity)
                                 severityIcon(f.level)
-                                Text(f.label).font(.callout.weight(.semibold)).lineLimit(2).help(f.label)
+                                Text(f.label).font(.callout.weight(.semibold)).lineLimit(2)
+                                    .tableCellText(f.label)
                                 if newFindingKeys.contains(f.driftKey) {
                                     Pill(text: L("New"), tone: .gold, icon: "sparkle")
                                         .transition(.scale.combined(with: .opacity))
@@ -750,7 +751,8 @@ struct AuditView: View {
                         .width(min: widths.severity, ideal: widths.severity,
                                max: max(90, widths.severity))
                         TableColumn("Category", sortUsing: findingToken(.category)) { f in
-                            Text(LShown(f.category).capitalized).font(.footnote)
+                            let category = LShown(f.category).capitalized
+                            Text(category).font(.footnote).tableCellText(category)
                         }
                         .width(min: widths.category, ideal: widths.category,
                                max: max(100, widths.category))
@@ -763,7 +765,7 @@ struct AuditView: View {
                                 tone: f.pillTone,
                                 displayText: f.affectedDisplay
                             )
-                            .countHelp(.auditAffected(f))
+                            .countHelp(.auditAffected(f), shown: f.affectedDisplay)
                             .spokenDash(f.affectedDisplay)
                         }
                         .width(min: widths.affected, ideal: widths.affected,
@@ -773,7 +775,7 @@ struct AuditView: View {
                                 .font(.footnote)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                                 .lineLimit(2)
-                                .help(f.recommendation)
+                                .tableCellText(f.recommendation)
                         }
                         .width(min: PageTableMetrics.headerFit(
                             L("Recommendation"), min: 0, ideal: 0).ideal,
@@ -1177,7 +1179,7 @@ struct AuditView: View {
                         let counts = Self.hygieneCountWidths()
                         Table(sortedHygiene, sortOrder: hygieneSort) {
                             TableColumn("Group Name", sortUsing: hygieneToken(.name)) { g in
-                                Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
+                                Text(g.name).font(.footnote.weight(.semibold)).tableCellText(g.name)
                             }
                             .width(min: 160, ideal: 260)
                             TableColumn("Type", sortUsing: hygieneToken(.type)) { g in
@@ -1200,7 +1202,7 @@ struct AuditView: View {
                                     .font(.footnote)
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                                     .lineLimit(2)
-                                    .help(g.reasonLabel)
+                                    .tableCellText(g.reasonLabel)
                             }
                             .width(min: 140, ideal: 170)
                             TableColumn("Actions") { g in

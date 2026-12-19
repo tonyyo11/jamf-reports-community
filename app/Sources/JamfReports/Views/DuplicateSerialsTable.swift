@@ -40,18 +40,20 @@ struct DuplicateSerialsTable: View {
             }
             .width(min: serial.min, ideal: serial.ideal)
             TableColumn("Record IDs") { group in
-                Text(group.records.map(\.recordId).joined(separator: ", "))
+                let ids = group.records.map(\.recordId).joined(separator: ", ")
+                Text(ids)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg)
+                    .tableCellText(ids)
             }
             .width(min: recordIDs.min, ideal: recordIDs.ideal)
             TableColumn("Names", sortUsing: token(.names)) { group in
-                let names = group.records.map(\.name).joined(separator: ", ")
-                Text(names)
+                let joined = group.records.map(\.name).joined(separator: ", ")
+                Text(joined)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg)
                     .lineLimit(1)
-                    .help(names)
+                    .tableCellText(joined)
             }
             .width(min: names.min, ideal: names.ideal)
             TableColumn("Last Contact", sortUsing: token(.lastContact, order: .reverse)) { group in
@@ -59,8 +61,8 @@ struct DuplicateSerialsTable: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .lineLimit(1)
-                    .help(Self.lastContactDisplay(group))
-                    .spokenDash(Self.newestContactDisplay(group))
+                    .tableCellText(
+                        Self.newestContactDisplay(group), whole: Self.lastContactDisplay(group))
             }
             .width(min: lastContact.min, ideal: lastContact.ideal)
         }

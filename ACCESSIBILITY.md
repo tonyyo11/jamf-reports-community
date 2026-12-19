@@ -34,7 +34,7 @@ behaviour is there but nothing checks it automatically.
 | Reduce Transparency: glass surfaces fall back to solid backgrounds, also on macOS 26 | Tested (`GlassSurfaceKind`) |
 | Icons beside text or inside a labelled control are hidden from VoiceOver | Tested against the views' source (`IconAccessibilityTests`), for the screens it lists (Schedules, Data Sources and its Source timing card, Backups, Config) |
 | Text contrast: the ratio of each text color against the dark surfaces is recorded in `ThemeSemanticTokens.swift` | In code |
-| Sortable tables (Policies, Groups, Backups, Reports, Automation schedules, Health Audit, School ADE): a cell with no value shows a dash and VoiceOver says "Not available" | In code (`spokenDash`) |
+| Sortable tables (Devices, Policies, Groups, Reports, Automation schedules, Health Audit, School ADE): a cell with no value shows a dash and VoiceOver says "Not available", or "None" where nothing is set | In code (`TableCellText`, `spokenDash`) |
 
 ### HTML report and PDF
 

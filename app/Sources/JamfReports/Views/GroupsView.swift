@@ -271,7 +271,7 @@ struct GroupsView: View {
                         Text(name)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
-                            .help(name)
+                            .tableCellText(name)
                     }
                     .width(min: 160, ideal: 160)
 
@@ -282,7 +282,7 @@ struct GroupsView: View {
                             .foregroundStyle(Theme.Text.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                            .help(text)
+                            .tableCellText(text)
                     }
                     .width(min: 260, ideal: 260)
 
@@ -293,14 +293,16 @@ struct GroupsView: View {
                         Text(fields)
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .spokenDash(fields)
+                            .tableCellText(fields)
                     }
                     .width(min: displayFields.min, ideal: displayFields.ideal)
 
                     TableColumn("Site", sortUsing: searchToken(.site)) { wrapper in
-                        Text(Self.siteLabel(wrapper.search.siteId))
+                        let label = Self.siteLabel(wrapper.search.siteId)
+                        Text(label)
                             .font(Theme.Fonts.mono(11))
                             .foregroundStyle(Theme.Text.tertiary(contrast))
+                            .tableCellText(label)
                     }
                     .width(min: site.min, ideal: site.ideal)
                 }
@@ -479,7 +481,8 @@ private struct GroupTableCard: View {
                 Text(wrapper.group.name ?? L("Untitled Group"))
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.Colors.fg)
-                    .help(wrapper.group.name ?? "")
+                    .tableCellText(
+                        wrapper.group.name ?? L("Untitled Group"), whole: wrapper.group.name ?? "")
             }
             // Names carry a prefix and a long tail ("… CIS Level 1 (monitor only) – Sequoia"),
             // so the name gets the width a mostly empty Description had.
@@ -505,7 +508,7 @@ private struct GroupTableCard: View {
             TableColumn("Members", sortUsing: token(.members, order: .reverse)) { wrapper in
                 let members = wrapper.detail.memberCount.map(String.init) ?? "—"
                 Text(members)
-                    .countHelp(.groupMembers)
+                    .countHelp(.groupMembers, shown: members)
                     .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(Theme.Text.secondary)
@@ -521,8 +524,7 @@ private struct GroupTableCard: View {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .help(text)
-                    .spokenDash(shown, nothing: true)
+                    .tableCellText(shown, nothing: wrapper.detail.memberCount != nil)
             }
             .width(min: description.min, ideal: description.ideal)
 

@@ -20,10 +20,12 @@ struct DeviceCell: View {
             Text(verbatim: "")
                 .accessibilityLabel(L("Does not apply to this platform"))
         default:
-            Text(Self.shownText(column, of: device, fileVaultNoted: fileVaultNoted))
+            let shown = Self.shownText(column, of: device, fileVaultNoted: fileVaultNoted)
+            let reason = Self.notCollectedHelp(column, device)
+            Text(shown)
                 .lineLimit(1)
                 .foregroundStyle(column == .name ? Theme.Colors.fg : Theme.Text.secondary)
-                .help(Self.notCollectedHelp(column, device))
+                .tableCellText(shown, whole: reason.isEmpty ? nil : reason)
         }
     }
 
@@ -31,15 +33,18 @@ struct DeviceCell: View {
         HStack(spacing: 8) {
             DevicePlatformGlyph(platform: device.platform)
             VStack(alignment: .leading, spacing: 1) {
-                Text(DeviceColumns.text(.name, of: device, fileVaultNoted: fileVaultNoted))
+                let name = DeviceColumns.text(.name, of: device, fileVaultNoted: fileVaultNoted)
+                Text(name)
                     .lineLimit(1)
                     .foregroundStyle(Theme.Colors.fg)
+                    .tableCellText(name)
                 let detail = DeviceColumns.nameDetail(device)
                 if !detail.isEmpty {
                     Text(detail)
                         .font(.footnote)
                         .lineLimit(1)
                         .foregroundStyle(Theme.Text.secondary)
+                        .tableCellText(detail)
                 }
             }
         }

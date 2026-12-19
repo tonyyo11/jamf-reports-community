@@ -228,7 +228,7 @@ struct PolicyProfileView: View {
                         Text(finding.policy)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
-                            .help(finding.policy)
+                            .tableCellText(finding.policy)
                             .accessibilityLabel("\(finding.policy), policy name")
                     }
                     .width(min: 180, ideal: 180)
@@ -236,10 +236,11 @@ struct PolicyProfileView: View {
                     // jamf-cli's detail restates the check ("No scope" beside "No targets in
                     // scope"), so one column shows its sentence, or the check's name without one.
                     TableColumn("Finding", sortUsing: findingToken(.finding)) { finding in
-                        Text(Self.findingText(finding))
+                        let text = Self.findingText(finding)
+                        Text(text)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .help(ManagementDetail.policyCheckValue(finding.check))
+                            .tableCellText(text)
                     }
                     .width(min: 200, ideal: 270)
                 }
@@ -411,7 +412,7 @@ struct PolicyProfileView: View {
                         Text(profile.name)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(profile.errors > 0 ? Theme.Colors.danger : Theme.Colors.fg)
-                            .help(profile.name)
+                            .tableCellText(profile.name)
                             .accessibilityLabel("\(profile.name), profile name")
                     }
                     .width(min: 180, ideal: 180)
@@ -421,7 +422,7 @@ struct PolicyProfileView: View {
                         Text(shown)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .spokenDash(shown)
+                            .tableCellText(shown)
                     }
                     .width(min: deviceType.min, ideal: deviceType.ideal)
 
@@ -447,8 +448,7 @@ struct PolicyProfileView: View {
                         Text(shown)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .help(profile.lastError)
-                            .spokenDash(shown, nothing: true)
+                            .tableCellText(shown, nothing: profile.errors == 0)
                     }
                     .width(min: lastError.min, ideal: lastError.ideal)
 
@@ -457,8 +457,7 @@ struct PolicyProfileView: View {
                         Text(shown)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .help(profile.topError)
-                            .spokenDash(shown, nothing: true)
+                            .tableCellText(shown, nothing: profile.errors == 0)
                     }
                     .width(min: 180, ideal: 180)
                 }

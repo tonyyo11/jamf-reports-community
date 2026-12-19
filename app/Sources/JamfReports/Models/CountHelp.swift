@@ -66,4 +66,10 @@ extension View {
     func countHelp(_ help: CountHelp?) -> some View {
         self.help(help?.text ?? "").accessibilityHint(help?.text ?? "")
     }
+
+    /// `countHelp` for a table cell: a dash carries none, as `TableCellText.hover` says, so
+    /// VoiceOver does not read a hint after "Not available".
+    func countHelp(_ help: CountHelp?, shown: String) -> some View {
+        countHelp(shown == TableCellText.dash ? nil : help)
+    }
 }

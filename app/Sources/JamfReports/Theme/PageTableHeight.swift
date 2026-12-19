@@ -188,16 +188,45 @@ private struct PageTableHeightModifier: ViewModifier {
     }
 }
 
+/// What a table cell says to a person who cannot read its dash or its cut-off text. One place
+/// decides both, so a cell that gains a tooltip or a dash label cannot drift from its siblings.
+enum TableCellText {
+    static let dash = "—"
+
+    /// VoiceOver's label for a cell showing `shown`: "Not available" for the dash, "None" where
+    /// the dash means there is nothing to report (no error, nothing set), nil for any other text,
+    /// which reads as it is. `nothing` comes from the row's own evidence, not a literal: a
+    /// value missing because the source did not give it is unknown, not absent.
+    static func spoken(_ shown: String, nothing: Bool = false) -> String? {
+        guard shown == dash else { return nil }
+        return nothing ? L("None") : L("Not available")
+    }
+
+    /// The tooltip of a cell showing `shown`: the whole value, where the cell cuts or shortens
+    /// it (`whole`, else the text itself). A dash has none, so VoiceOver does not read a
+    /// tooltip after "Not available".
+    static func hover(_ shown: String, whole: String? = nil) -> String {
+        shown == dash ? "" : whole ?? shown
+    }
+}
+
 extension View {
     /// A table cell that shows "—" where it has no value: VoiceOver says "Not available", not
     /// the name of the dash, or "None" where the dash means there is nothing to report (no
     /// error, nothing set). Any other text is left to read as it is.
     @ViewBuilder
     func spokenDash(_ shown: String, nothing: Bool = false) -> some View {
-        if shown == "—" {
-            accessibilityLabel(nothing ? L("None") : L("Not available"))
+        if let label = TableCellText.spoken(shown, nothing: nothing) {
+            accessibilityLabel(label)
         } else {
             self
         }
+    }
+
+    /// A text cell of a table: its whole value on hover, which the narrowest window may cut,
+    /// and its dash spoken. Every text cell of a sortable table goes through this.
+    func tableCellText(_ shown: String, whole: String? = nil, nothing: Bool = false)
+        -> some View {
+        help(TableCellText.hover(shown, whole: whole)).spokenDash(shown, nothing: nothing)
     }
 }
