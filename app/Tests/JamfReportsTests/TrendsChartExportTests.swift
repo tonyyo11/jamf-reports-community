@@ -13,11 +13,14 @@ final class TrendsChartExportTests: XCTestCase {
                    value: $0 < 6 ? 1 : 3)
     }
 
-    private func render(changes: [Date], levels: [AlertLevel]) throws -> NSBitmapImageRep {
+    private func render(
+        changes: [Date], levels: [AlertLevel], labelsLineEnd: Bool = false
+    ) throws -> NSBitmapImageRep {
         let view = ChartExportView(
             trendPoints: points, metric: .stale,
             domain: points.first!.date...points.last!.date, axisLabel: "Stale",
-            definitionChanges: changes, alertLevels: levels, shadesAlerts: true)
+            definitionChanges: changes, alertLevels: levels, shadesAlerts: true,
+            labelsLineEnd: labelsLineEnd)
             .frame(width: 848, height: 448)
             .environment(\.colorScheme, .light)
         let renderer = ImageRenderer(content: view)
@@ -36,6 +39,25 @@ final class TrendsChartExportTests: XCTestCase {
             let url = URL(fileURLWithPath: dir).appendingPathComponent("trends-export-marked.png")
             try marked.representation(using: .png, properties: [:])?.write(to: url)
         }
+    }
+
+    /// Guided and above name the line at its end; Plain draws the export as it always did.
+    func testTheEndLabelChangesTheExportOnlyWhenOn() throws {
+        func png(_ rep: NSBitmapImageRep) -> Data? {
+            rep.representation(using: .png, properties: [:])
+        }
+        let plain = try png(render(changes: [], levels: []))
+        XCTAssertEqual(plain, try png(render(changes: [], levels: [], labelsLineEnd: false)))
+        XCTAssertNotEqual(plain, try png(render(changes: [], levels: [], labelsLineEnd: true)))
+    }
+
+    /// The room the plot gives the name grows with it and stops at the cap, so a long
+    /// organization-set name is cut instead of squeezing the line.
+    func testEndLabelRoomGrowsWithTheNameAndStopsAtTheCap() {
+        let short = TrendLineEndLabel.padding(for: "Stale")
+        let long = TrendLineEndLabel.padding(for: String(repeating: "Management ", count: 12))
+        XCTAssertLessThan(short, long)
+        XCTAssertEqual(long, TrendLineEndLabel.maxWidth + 6)
     }
 
     /// The exported image's title and subtitle, the takeaway's day included, are English while

@@ -204,6 +204,13 @@ struct TrendsHeroChart: View {
 
     // MARK: Chart
 
+    /// What the plot leaves at its right: the date label's room, or the line's end label's.
+    private var lineEndPadding: CGFloat {
+        model.labelsLineEnd
+            ? max(TrendAxis.endLabelPadding, TrendLineEndLabel.padding(for: model.label))
+            : TrendAxis.endLabelPadding
+    }
+
     /// Swift Charts line + area mark OR stacked area for mSCP bands
     @ViewBuilder
     private func chart(selected selectedPoint: TrendPoint?) -> some View {
@@ -228,7 +235,7 @@ struct TrendsHeroChart: View {
                 domain: domain,
                 range: metric == .mscpBandTrend
                     ? .plotDimension(padding: 0)
-                    : .plotDimension(startPadding: 10, endPadding: TrendAxis.endLabelPadding)
+                    : .plotDimension(startPadding: 10, endPadding: lineEndPadding)
             )
             .chartYScale(domain: model.plotDomain)
             .chartXSelection(value: $selection)
@@ -353,6 +360,10 @@ struct TrendsHeroChart: View {
                 // Always-visible dots; a one-day segment has no line
                 // but keeps its dot.
                 .filledSymbol(.circle, color: colour, area: 36)
+        }
+        if model.labelsLineEnd, let newest = model.points.last {
+            TrendLineEndLabel(date: newest.date, value: newest.value, text: label,
+                              colour: colour)
         }
     }
 

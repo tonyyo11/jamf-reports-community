@@ -159,7 +159,8 @@ extension TrendsView {
             ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
                             definitionChanges: changes, gapBreaks: hero.gapBreaks,
                             alertLevels: levels,
-                            shadesAlerts: hero.shadesAlerts)
+                            shadesAlerts: hero.shadesAlerts,
+                            labelsLineEnd: hero.labelsLineEnd)
         }
 
         if case .failure(let error) = exportResult {
@@ -213,7 +214,22 @@ extension TrendsView {
         domain: TrendDemoSeries.chartDomain(for: metric, range: .w26, scope: .whole),
         axisLabel: metric.displayLabel(
             benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30),
-        definitionChanges: [], alertLevels: [], shadesAlerts: true)
+        definitionChanges: [], alertLevels: [], shadesAlerts: true, labelsLineEnd: true)
+        .frame(width: 800, height: 340)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+}
+
+// The longest name a workspace can give a figure (a configured benchmark, an EDR agent), cut
+// at the label's cap instead of squeezing the line.
+#Preview("Trends: Exported chart, long name") {
+    let metric = TrendSeries.Metric.stability
+    ChartExportView(
+        trendPoints: TrendDemoSeries.points(for: metric, range: .w26, scope: .whole),
+        metric: metric,
+        domain: TrendDemoSeries.chartDomain(for: metric, range: .w26, scope: .whole),
+        axisLabel: "Devices passing the Example Level 1 Workstation Benchmark, Rev. 4",
+        definitionChanges: [], alertLevels: [], shadesAlerts: true, labelsLineEnd: true)
         .frame(width: 800, height: 340)
         .background(.white)
         .environment(\.colorScheme, .light)
