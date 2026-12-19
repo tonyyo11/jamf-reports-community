@@ -54,15 +54,18 @@ final class UnmanagedPlacementTests: XCTestCase {
         ]
         let keys = try XCTUnwrap(on.unmanagedKeys(computers: computers, compliance: []))
         let kept = on.keptComputers(computers, keys: keys)
+        // Counted by hand from the rows, not through the index the code under test uses: an id or
+        // a serial that no other row shares places a Mac (rows 1 to 8 and 10); the last
+        // serial-only "S" row shares its serial and the last row has neither, so neither is
+        // placed. Of the nine placed, rows 1 and 3 to 8 are flagged false, row 2 true, row 10 unset.
+        XCTAssertEqual(keys.macCount, 11)
+        XCTAssertEqual(keys.placedCount, 9)
+        XCTAssertEqual(keys.unplacedCount, 2)
+        XCTAssertEqual(keys.unmanagedCount, 7)
+        XCTAssertEqual(keys.unknownCount, 1)
         XCTAssertEqual(
             computers.count - kept.count, keys.unmanagedCount,
             "the Macs the rows drop are the Macs the day subtracts")
-        XCTAssertEqual(keys.macCount, computers.count)
-        XCTAssertEqual(keys.unknownCount + keys.unmanagedCount + managedPlaced(keys), keys.placedCount)
-    }
-
-    private func managedPlaced(_ keys: UnmanagedKeys) -> Int {
-        keys.placedCount - keys.unmanagedCount - keys.unknownCount
     }
 
     func testAnUnplacedMacIsKeptWhateverItsFlagSays() throws {
