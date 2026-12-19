@@ -293,6 +293,41 @@ final class RunTickTests: XCTestCase {
             "ticker: notRegistered")
     }
 
+    /// `report` is the line's one caller: it asks the policy and the stored schedules whether
+    /// anything needs a ticker, so the warning goes only where the silence is a fault.
+    func testTheTickerTextAsksThePolicyAndTheStoredSchedules() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ticker-text-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("schedules.json")
+        var state = TickState()
+        state.lastWake = now.addingTimeInterval(-3_600)
+        state.lastTick = state.lastWake
+        // The store is older than two intervals, so a silent ticker would warn.
+        try Data("[]".utf8).write(to: url)
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-7_200)], ofItemAtPath: url.path)
+        func text(managed: Bool) -> String {
+            var policy = AutomationPolicy()
+            policy.isManaged = managed
+            return TickerWakeCheck.text(
+                registrar: StubTickerRegistrar(status: .enabled), state: state, storeURL: url,
+                blocked: nil, now: now, policy: policy)
+        }
+        XCTAssertEqual(text(managed: false), "ticker: enabled", "no schedule, nothing needs it")
+        XCTAssertTrue(text(managed: true).hasPrefix("[warn]"), "managed automation needs it")
+
+        let schedule = Schedule(
+            name: "n", profile: "alpha", schedule: "Daily 06:20", cadence: "custom",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true)
+        try ScheduleStore(url: url).save([try XCTUnwrap(ScheduleRecord(schedule: schedule))])
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-7_200)], ofItemAtPath: url.path)
+        XCTAssertTrue(text(managed: false).hasPrefix("[warn]"), "a hand-built schedule needs it")
+    }
+
     /// A run that outlasts the heartbeat limit gives the lock up and the tick ends itself,
     /// leaving the reason in the Run History of the workspace the stalled schedule is for, and
     /// of no other workspace.

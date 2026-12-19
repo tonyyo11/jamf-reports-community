@@ -308,9 +308,17 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertTrue(linkSurvives())
     }
 
-    /// Both save entry points check for a link with lstat before their `fileExists`, so a
-    /// dangling link is refused and kept, never replaced by a write.
+    /// `save` and `saveBlock` (which `ProfilesConfigWriter.save` goes through) check for a link
+    /// with lstat before their `fileExists`, so a dangling link is refused and kept, never
+    /// replaced by a write.
     func testTheConfigSavesRefuseADanglingLinkAndKeepIt() throws {
+        let other = "other"
+        let otherFolder = root.appendingPathComponent(other, isDirectory: true)
+        try FileManager.default.createDirectory(at: otherFolder, withIntermediateDirectories: true)
+        try "columns: {}\nthresholds: {}\noutput:\n  output_dir: Reports\n".write(
+            to: otherFolder.appendingPathComponent("config.yaml"), atomically: true,
+            encoding: .utf8)
+        let loaded = try ConfigService.load(profile: other, workspaceRoot: root)
         try linkDangling()
         func refusedAsALink(_ body: () throws -> Void, _ what: String) {
             XCTAssertThrowsError(try body(), what) { error in
@@ -319,6 +327,11 @@ final class UndecodableConfigGUITests: XCTestCase {
                 }
             }
         }
+        refusedAsALink({
+            _ = try ConfigService.save(
+                profile: profile, state: loaded.state, existingDocument: loaded.document,
+                workspaceRoot: root)
+        }, "save")
         refusedAsALink({
             _ = try ConfigService.saveBlock(key: "notify", profile: profile) { _ in }
         }, "saveBlock")

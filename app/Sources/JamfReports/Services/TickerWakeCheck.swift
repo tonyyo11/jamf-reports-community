@@ -38,22 +38,26 @@ enum TickerWakeCheck {
             + "so macOS starts the background item"
     }
 
-    /// Prints `line` to stderr, so `schedules list`'s stdout stays what scripts read.
-    static func report(
+    /// Prints `text` to stderr, so `schedules list`'s stdout stays what scripts read.
+    static func report() {
+        CLIRun.write(text() + "\n", to: .standardError)
+    }
+
+    /// The line for the stored schedules and the policy: it warns only where a ticker is wanted.
+    static func text(
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         state: TickState = TickState.load(),
         storeURL: URL = ScheduleStore.defaultURL,
         blocked: Date? = TickLock.latestBlocked(),
         now: Date = Date(),
         policy: AutomationPolicy = AutomationPolicy.current()
-    ) {
+    ) -> String {
         let modified = (try? FileManager.default.attributesOfItem(atPath: storeURL.path))?[
             .modificationDate] as? Date
         let wants = WorkspaceStore.wantsTicker(
             policy: policy, hasHandBuilt: !ScheduleStore(url: storeURL).load().isEmpty)
-        let text = line(
+        return line(
             status: registrar.status, state: state, storeModified: modified, now: now,
             blocked: blocked, wantsTicker: wants)
-        CLIRun.write(text + "\n", to: .standardError)
     }
 }
