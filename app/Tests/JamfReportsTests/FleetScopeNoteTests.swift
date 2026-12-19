@@ -309,6 +309,17 @@ final class FleetScopeNoteTests: XCTestCase {
             ScopeFootnote.text(notes), "Unmanaged Macs could not be counted this run.")
     }
 
+    func testTheTrendsSavedScopeIsReadAgainAfterARefresh() throws {
+        XCTAssertNotEqual(
+            TrendsView.savedScopeKey("k", reloads: 0), TrendsView.savedScopeKey("k", reloads: 1))
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/TrendsView.swift"),
+            encoding: .utf8)
+        XCTAssertTrue(source.contains(".task(id: Self.savedScopeKey("))
+    }
+
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {
         let marker = RecordedFleetScope(
             macsKey: "unmanaged-out", macsLeftOut: 1, mobileUnknown: 3,

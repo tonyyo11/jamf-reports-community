@@ -23,6 +23,11 @@ struct TrendsView: View {
     @State var opening = OpeningFigureState()
     /// Bumped to re-run the keyed load task (refresh, archive).
     @State var reloadCount = 0
+
+    /// The saved scope is read again after a config save and after Refresh (Cmd-R).
+    nonisolated static func savedScopeKey(_ loadKey: String, reloads: Int) -> String {
+        "\(loadKey)|\(reloads)"
+    }
     /// The saved fleet scope, for the footnote's flip-since-the-run sentence; nil until read.
     @State var savedScope: FleetScope?
     @State var range: TrendRange = .w4
@@ -408,7 +413,7 @@ struct TrendsView: View {
             }
         }
         // A config save raises the key, so a flip of the switch before the next run is said.
-        .task(id: workspaceStore.overviewHealthLoadKey) {
+        .task(id: Self.savedScopeKey(workspaceStore.overviewHealthLoadKey, reloads: reloadCount)) {
             guard !workspaceStore.demoMode else {
                 savedScope = nil
                 return
