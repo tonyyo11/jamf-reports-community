@@ -70,6 +70,7 @@ struct SecurityPostureView: View {
             }
         } else if snapshot.hasTotal, snapshot.totalDevices == 0 {
             emptyState
+            if Self.showsActionItemsWithNoKeptMac(snapshot) { actionItemsCard }
         } else {
             heroScoreCard
             kpiGrid
@@ -484,6 +485,13 @@ struct SecurityPostureView: View {
         let head = cves.prefix(shown).joined(separator: ", ")
         let more = cves.count - shown
         return more > 0 ? L("\(head) and \(more) more") : head
+    }
+
+    /// Whether the empty state also draws Action Items. With every Mac left out nothing is kept,
+    /// but P0 and P1 are a product's own counts over every Mac, so they still stand.
+    static func showsActionItemsWithNoKeptMac(_ snapshot: SecurityPostureService.Snapshot) -> Bool {
+        SecurityPostureService.allMacsLeftOutLine(snapshot.scopeNote) != nil
+            && snapshot.wholeFleetCounts != nil
     }
 
     nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {

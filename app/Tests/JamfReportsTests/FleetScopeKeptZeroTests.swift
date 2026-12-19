@@ -176,6 +176,25 @@ final class FleetScopeKeptZeroTests: XCTestCase {
         XCTAssertNil(SecurityPostureService.allMacsLeftOutLine(whole.scopeNote))
     }
 
+    /// P0 and P1 are a product's own counts over every Mac, so they stand with no kept Mac; the
+    /// empty state cannot hide them behind a line about the Macs it counted.
+    func testThePostureEmptyStateKeepsTheWholeFleetActionItems() throws {
+        try fixture.install(allMacsOut: true)
+        let posture = SecurityPostureService.load(profile: profile, scope: FleetScopeWorkspace.on)
+        XCTAssertEqual(posture.totalDevices, 0, "set up: no Mac is kept")
+        XCTAssertNotNil(posture.wholeFleetCounts, "set up: the rows recounted the shares")
+        XCTAssertTrue(SecurityPostureView.showsActionItemsWithNoKeptMac(posture))
+        let items = SecurityPostureView.actionItems(posture)
+        let off = SecurityPostureService.load(profile: profile, scope: .whole)
+        let whole = SecurityPostureView.actionItems(off)
+        XCTAssertNotNil(whole.p0, "set up: the whole fleet has P0 gaps to show")
+        XCTAssertEqual(items.p0, whole.p0)
+        XCTAssertEqual(items.p1, whole.p1)
+        // No Mac was left out, or no snapshot at all: the empty state stands alone.
+        XCTAssertFalse(SecurityPostureView.showsActionItemsWithNoKeptMac(off))
+        XCTAssertFalse(SecurityPostureView.showsActionItemsWithNoKeptMac(.empty))
+    }
+
     func testTheWholeFleetCountsStillReadWhenTheSwitchIsOff() throws {
         try fixture.install(allMacsOut: true)
         let posture = SecurityPostureService.load(profile: profile, scope: .whole)

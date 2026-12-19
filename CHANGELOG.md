@@ -135,6 +135,7 @@ versions in this repository map to git tags.
 - After a Jamf School run that could not read `config.yaml`, Fleet, Trends and the Overview no longer say unmanaged devices were left out of that day's figures or that **Leave unmanaged devices out** was turned off since: that day's scope is unknown, and the note says the devices could not be counted. The same holds for a Mac or mobile figure whose own population could not be scoped.
 - Config's Scoring tab shows the warning that `config.yaml` could not be read, as the other screens do, instead of showing nothing, and says the unmanaged Macs could not be counted when **Leave unmanaged devices out** is on but the shares behind the tab cannot be read.
 - The Overview reads the saved **Leave unmanaged devices out** setting again after a save in Config or the end of a collect, so its note follows the setting without a restart.
+- With every Mac left out of the count, Security Posture still shows Action Items, which count every Mac, below the notice that no Macs were counted, instead of hiding them.
 - On a day recorded before Active counted only the Macs in contact, the Active tile's detail line says it counted every Mac that was not stale, instead of saying Macs with no usable date were not counted.
 - Management health's second line under a row now starts under the row's title in the languages whose status labels are longer than English.
 - In the HTML report, a security control that no Mac reported, counted over zero Macs, now shows a dash instead of 0%, with the switch on or off.
