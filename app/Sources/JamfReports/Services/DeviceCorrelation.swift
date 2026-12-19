@@ -115,17 +115,23 @@ struct ProtectProCorrelation: Sendable {
         return inventorySize > 0 && of > 0 ? .init(met: matched, of: of) : nil
     }
 
+    /// `leftOut` are the Macs the scope leaves out of `pro`. They are matched too, so a Protect
+    /// row that is one of them is not counted: it is a left-out Mac's, not a Protect Mac no
+    /// inventory knows. A row two Macs could be, or none, stays, as the one rule keeps it.
     static func build(
-        protect: [ProtectComputerRow], pro: [DeviceInventoryRecord]
+        protect: [ProtectComputerRow], pro: [DeviceInventoryRecord],
+        leftOut: [DeviceInventoryRecord] = []
     ) -> ProtectProCorrelation {
-        let correlation = DeviceCorrelation(records: pro)
+        let correlation = DeviceCorrelation(records: pro + leftOut)
         var result = ProtectProCorrelation(protectCount: protect.count)
         var claimed = Set<Int>()
+        var dropped = 0
         for (index, row) in protect.enumerated() {
             var probe = DeviceInventoryRecord.empty(id: "protect", source: "protect")
             probe.udid = row.uuid
             probe.serial = row.serial ?? ""
             switch correlation.match(probe) {
+            case .matched(let position, _) where position >= pro.count: dropped += 1
             case .matched(let position, _):
                 if claimed.insert(position).inserted {
                     result.matched += 1
@@ -137,11 +143,13 @@ struct ProtectProCorrelation: Sendable {
             case .unmatched: result.notInPro.append(row)
             case .ambiguous(let positions):
                 result.ambiguous += 1
-                result.ambiguousRecords.formUnion(positions)
+                result.ambiguousRecords.formUnion(positions.filter { $0 < pro.count })
             case .noIdentifier: result.noIdentifier += 1
             }
         }
+        result.protectCount -= dropped
         result.noIdentifierRecords = correlation.positionsWithoutUsable([.udid, .serial])
+            .filter { $0 < pro.count }
         // A record with no UDID or serial can never match, so it is not inventory to match against.
         result.inventorySize = pro.filter {
             $0.identifier(.udid) != nil || $0.identifier(.serial) != nil
@@ -162,8 +170,9 @@ struct ProtectProCorrelation: Sendable {
         scope: FleetScope = .whole
     ) -> ProtectProCorrelation {
         let school = all.filter { $0.platform != "macOS" || scope.keeps(managed: $0.isManaged) }
+        let leftOut = all.filter { $0.platform == "macOS" && !scope.keeps(managed: $0.isManaged) }
         // The position is the id: two School rows can share an `id` when neither has a udid.
-        let records = school.enumerated().map { position, device in
+        func record(_ device: SchoolFleetService.Device, _ position: Int) -> DeviceInventoryRecord {
             var record = DeviceInventoryRecord.empty(id: "\(position)", source: "school")
             record.name = device.name
             record.serial = device.serial
@@ -171,8 +180,11 @@ struct ProtectProCorrelation: Sendable {
             record.osVersion = device.os
             return record
         }
+        let records = school.enumerated().map { record($1, $0) }
         let macs = Set(school.indices.filter { school[$0].platform == "macOS" }.map { "\($0)" })
-        var result = build(protect: protect, pro: records)
+        var result = build(
+            protect: protect, pro: records,
+            leftOut: leftOut.enumerated().map { record($1, school.count + $0) })
         result.inventory = .jamfSchool
         result.proWithoutProtect.removeAll { !macs.contains($0.id) }
         return result
@@ -189,10 +201,9 @@ struct ProtectProCorrelation: Sendable {
             guard snapshot.devicesDate != nil else { return nil }
             return build(protect: protect, school: snapshot.devices, scope: scope)
         }
-        let pro = demoMode
-            ? DemoData.outreachRecords
-            : DeviceInventoryService.cachedComputerRecords(profile: profile, scope: scope)
-        return pro.map { build(protect: protect, pro: $0) }
+        if demoMode { return build(protect: protect, pro: DemoData.outreachRecords) }
+        return DeviceInventoryService.cachedComputerRecordsSplit(profile: profile, scope: scope)
+            .map { build(protect: protect, pro: $0.kept, leftOut: $0.leftOut) }
     }
 }
 
@@ -250,21 +261,30 @@ struct SecurityCloudCorrelation: Sendable {
         return inventorySize > 0 && of > 0 ? .init(met: appleMatched, of: of) : nil
     }
 
+    /// `leftOut` are the devices the scope leaves out of `records`; a row that is one of them is
+    /// not counted (see `ProtectProCorrelation.build`).
     static func build(
-        rows: [SecurityRiskRow], inventory records: [DeviceInventoryRecord]
+        rows: [SecurityRiskRow], inventory records: [DeviceInventoryRecord],
+        leftOut: [DeviceInventoryRecord] = []
     ) -> SecurityCloudCorrelation {
-        let correlation = DeviceCorrelation(records: records)
+        let correlation = DeviceCorrelation(records: records + leftOut)
         // Only a UDID can match, so a record with none is not inventory to match against.
         var result = SecurityCloudCorrelation(
-            securityCount: rows.count,
             inventorySize: records.filter { $0.identifier(.udid) != nil }.count)
         result.noIdentifierRecords = correlation.positionsWithoutUsable([.udid])
+            .filter { $0 < records.count }
         var claimed = Set<Int>()
+        var counted = 0
         for index in visitOrder(rows) {
             let row = rows[index]
             let match = correlation.match(udidRecord(row.externalId, source: "security-cloud"))
-            result.tally(match, rowIndex: index, osType: row.osType, claimed: &claimed)
+            if case .matched(let position, _) = match, position >= records.count { continue }
+            counted += 1
+            result.tally(
+                match, rowIndex: index, osType: row.osType, claimed: &claimed,
+                keptCount: records.count)
         }
+        result.securityCount = counted
         return result
     }
 
@@ -282,7 +302,8 @@ struct SecurityCloudCorrelation: Sendable {
     }
 
     private mutating func tally(
-        _ match: DeviceCorrelation.Match, rowIndex: Int, osType: String?, claimed: inout Set<Int>
+        _ match: DeviceCorrelation.Match, rowIndex: Int, osType: String?, claimed: inout Set<Int>,
+        keptCount: Int
     ) {
         if case .noIdentifier = match {
             noIdentifier += 1
@@ -309,7 +330,7 @@ struct SecurityCloudCorrelation: Sendable {
             }
         case .ambiguous(let positions):
             ambiguous += 1
-            ambiguousRecords.formUnion(positions)
+            ambiguousRecords.formUnion(positions.filter { $0 < keptCount })
         case .unmatched, .noIdentifier: break
         }
     }
@@ -327,11 +348,19 @@ struct SecurityCloudCorrelation: Sendable {
         rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot,
         scope: FleetScope = .whole, mobileScope: FleetScope = .whole
     ) -> SecurityCloudCorrelation? {
-        let computers = DeviceInventoryService.cachedComputerRecords(profile: profile, scope: scope)
+        let computers = DeviceInventoryService.cachedComputerRecordsSplit(
+            profile: profile, scope: scope)
         guard computers != nil || mobile.isDetected else { return nil }
-        let devices = mobileScope.partition(
-            mobile.richDevices, managed: MobileSummary.managedFlag(of:)).kept
-            .map { udidRecord($0.general?.udid, source: "mobile") }
-        return build(rows: rows, inventory: (computers ?? []) + devices)
+        let split = mobileScope.partition(
+            mobile.richDevices, managed: MobileSummary.managedFlag(of:))
+        let leftOutMobile = mobile.richDevices.filter {
+            !mobileScope.keeps(managed: MobileSummary.managedFlag(of: $0))
+        }
+        func udid(_ device: MobileDeviceInventoryItem) -> DeviceInventoryRecord {
+            udidRecord(device.general?.udid, source: "mobile")
+        }
+        return build(
+            rows: rows, inventory: (computers?.kept ?? []) + split.kept.map(udid),
+            leftOut: (computers?.leftOut ?? []) + leftOutMobile.map(udid))
     }
 }

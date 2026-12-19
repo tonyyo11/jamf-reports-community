@@ -1021,10 +1021,20 @@ extension DeviceInventoryRecord {
 extension DeviceInventoryService {
 
     /// The Macs in the newest `computers` snapshot alone, unmerged, for the Protect match; nil
-    /// when the workspace has no such snapshot. The merged Devices load reads far more.
+    /// when the workspace has no such snapshot. The merged Devices load reads far more. Under a
+    /// scope these are the kept Macs; `cachedComputerRecordsSplit` also returns the rest.
     static func cachedComputerRecords(
         profile: String, scope: FleetScope = .whole
     ) -> [DeviceInventoryRecord]? {
+        cachedComputerRecordsSplit(profile: profile, scope: scope)?.kept
+    }
+
+    /// The same Macs split by the one rule that says who is left out (`UnmanagedKeys`, built from
+    /// these rows and the newest `device-compliance` snapshot): a match keeps the left-out Macs
+    /// to tell an add-on row of a left-out Mac from a row no Mac owns.
+    static func cachedComputerRecordsSplit(
+        profile: String, scope: FleetScope = .whole
+    ) -> (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])? {
         guard let root = validatedWorkspaceRoot(profile: profile) else { return nil }
         var warnings: [String] = []
         let config = loadConfigHints(root: root, warnings: &warnings)
@@ -1034,9 +1044,19 @@ extension DeviceInventoryService {
             root: root
         ) else { return nil }
         let locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
-        return jsonArray(from: url, root: root, warnings: &warnings)
-            .map { recordFromComputer($0, source: url.lastPathComponent, locations: locations) }
-            .filter { scope.keeps(managedText: $0.managedState) }
+        let rows = jsonArray(from: url, root: root, warnings: &warnings)
+        let records = rows.map {
+            recordFromComputer($0, source: url.lastPathComponent, locations: locations)
+        }
+        guard scope.excludesUnmanaged else { return (records, []) }
+        let compliance = latestCachedJSON(
+            dataDir: config.jamfCLIDataDir, names: CoreDashboard.complianceKinds, root: root
+        ).flatMap { jsonRows(from: $0, root: root, warnings: &warnings) }
+        let keys = scope.unmanagedKeys(computers: rows, compliance: compliance)
+        func isKept(_ record: DeviceInventoryRecord) -> Bool {
+            scope.keeps(jamfID: record.jamfID, serial: record.serial, keys: keys).isKept
+        }
+        return (records.filter(isKept), records.filter { !isKept($0) })
     }
 
     /// The rows of the newest snapshot under any of `names`; empty when there is none or it

@@ -382,6 +382,10 @@ Each decision gives the options, the recommendation first, and where the recomme
     is the one place raw rows get the rule. Mobile and School use `general.managed` / `isManaged`.
     Step 1 only measures how often the two sources differ.
 *   **B. Either says false.** A re-enrolled Mac would stay out on a stale row.
+*   **The rule reaches the readers that match or compare rows (review of the engine layer).**
+    The Protect and Security Cloud matches take the left-out devices as well as the kept ones: a
+    row that matches one of them by a unique identifier is that device's row and is not counted,
+    and a row that matches none or more than one stays.
 *   A mobile snapshot with no inventory rows carrying the flag (an old flat snapshot) excludes
     nothing, and the surface says "mobile management state was not collected" (class 16), not zero.
 

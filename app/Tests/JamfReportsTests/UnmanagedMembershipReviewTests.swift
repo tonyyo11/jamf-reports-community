@@ -1,0 +1,206 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The membership findings of the review of the unmanaged-exclusion engine layer (findings 13, 14,
+/// 27, 30 and 31): every reader that decides who is left out asks `UnmanagedKeys`, and a matched
+/// share counts the kept devices on both sides.
+@MainActor
+final class UnmanagedMembershipReviewTests: XCTestCase {
+    private let profile = "membershipreview"
+    private let on = FleetScope(excludesUnmanaged: true)
+    private nonisolated(unsafe) var dataDir: URL!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-Membership-\(UUID().uuidString)", isDirectory: true)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let workspace = workspaces.appendingPathComponent(profile, isDirectory: true)
+        dataDir = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        try "jamf_cli:\n  data_dir: \"jamf-cli-data\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    // MARK: - Fixtures
+
+    @discardableResult
+    private func install(
+        _ kind: String, _ rows: [[String: Any]], stamp: String = "20261217T060000"
+    ) throws -> URL {
+        let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("\(kind)_\(stamp).json")
+        try JSONSerialization.data(withJSONObject: rows).write(to: url)
+        return url
+    }
+
+    /// A `computers` row; `managed` nil leaves the flag out, `id` nil leaves the Jamf ID out.
+    private func mac(
+        _ name: String, id: String? = nil, serial: String? = nil, managed: Bool? = nil
+    ) -> [String: Any] {
+        var general: [String: Any] = ["name": name]
+        if let managed { general["remoteManagement"] = ["managed": managed] }
+        var row: [String: Any] = ["general": general, "udid": "UDID-\(name)"]
+        if let id { row["id"] = id }
+        if let serial { row["hardware"] = ["serialNumber": serial] }
+        return row
+    }
+
+    private func complianceRow(_ serial: String, managed: Bool) -> [String: Any] {
+        ["name": "row-\(serial)", "serial": serial, "managed": managed]
+    }
+
+    private func protectRow(uuid: String?, serial: String? = nil) throws -> ProtectComputerRow {
+        var object: [String: Any] = ["hostname": "host"]
+        object["uuid"] = uuid
+        object["serial"] = serial
+        let data = try JSONSerialization.data(withJSONObject: [object])
+        return try XCTUnwrap(JSONDecoder().decode([ProtectComputerRow].self, from: data).first)
+    }
+
+    private func mobileItem(_ id: String, udid: String, managed: Bool?) throws
+        -> MobileDeviceInventoryItem {
+        let flag = managed.map { #","managed":\#($0)"# } ?? ""
+        let json = #"{"mobileDeviceId":"\#(id)","deviceType":"iPadOS","general":{"udid":"\#(udid)"\#(flag)}}"#
+        return try JSONDecoder().decode(MobileDeviceInventoryItem.self, from: Data(json.utf8))
+    }
+
+    private func name(_ record: DeviceInventoryRecord) -> String { record.name }
+
+    // MARK: - Finding 13: the Protect inventory is made by the one rule
+
+    func testAMacWithNoFlagOfItsOwnIsLeftOutByItsComplianceFlag() throws {
+        let rows = [
+            mac("Blank-false", id: "301", serial: "SER301"),
+            mac("Blank-true", id: "302", serial: "SER302"),
+            mac("Own-true", id: "303", serial: "SER303", managed: true),
+        ]
+        let compliance = [
+            complianceRow("SER301", managed: false), complianceRow("SER302", managed: true),
+        ]
+        try install("computers", rows)
+        try install("device-compliance", compliance)
+
+        let kept = try XCTUnwrap(DeviceInventoryService.cachedComputerRecords(
+            profile: profile, scope: on))
+        XCTAssertEqual(Set(kept.map(name)), ["Blank-true", "Own-true"],
+                       "Blank-false is unmanaged by device-compliance: left out")
+        let keys = on.unmanagedKeys(computers: rows, compliance: compliance)
+        let expected = on.keptComputers(rows, keys: keys)
+            .compactMap { ($0["general"] as? [String: Any])?["name"] as? String }
+        XCTAssertEqual(Set(kept.map(name)), Set(expected), "the Devices rule and the Protect inventory agree")
+        XCTAssertEqual(
+            try XCTUnwrap(DeviceInventoryService.cachedComputerRecords(profile: profile)).count, 3,
+            "the switch off keeps every Mac")
+    }
+
+    func testMacsThatShareASerialAndCarryNoIDAreKeptNotGuessedAt() throws {
+        let rows = [
+            mac("Twin-A", serial: "SHARED", managed: false),
+            mac("Twin-B", serial: "SHARED", managed: false),
+            mac("Plain", id: "320", serial: "SER320", managed: false),
+        ]
+        try install("computers", rows)
+        let kept = try XCTUnwrap(DeviceInventoryService.cachedComputerRecords(
+            profile: profile, scope: on))
+        let keys = on.unmanagedKeys(computers: rows, compliance: nil)
+        let expected = on.keptComputers(rows, keys: keys)
+            .compactMap { ($0["general"] as? [String: Any])?["name"] as? String }
+        XCTAssertEqual(Set(kept.map(name)), Set(expected))
+        XCTAssertTrue(
+            kept.map(name).contains("Twin-A") && kept.map(name).contains("Twin-B"),
+            "a serial two records share places neither: both stay")
+        XCTAssertFalse(kept.map(name).contains("Plain"))
+    }
+
+    // MARK: - Finding 31: a matched share counts kept devices on both sides
+
+    func testProtectDoesNotCountAProtectRowOfALeftOutMac() throws {
+        try install("computers", [
+            mac("Left", id: "301", serial: "SER301", managed: false),
+            mac("Kept", id: "302", serial: "SER302", managed: true),
+        ])
+        let protect = [
+            try protectRow(uuid: "udid-left", serial: "SER301"),
+            try protectRow(uuid: "udid-kept", serial: "SER302"),
+            try protectRow(uuid: "udid-stranger", serial: "SER999"),
+        ]
+        let off = try XCTUnwrap(ProtectProCorrelation.load(
+            protect: protect, profile: profile, demoMode: false))
+        XCTAssertEqual(off.protectCount, 3)
+        XCTAssertEqual(off.matchedShare, .init(met: 2, of: 3))
+
+        let scoped = try XCTUnwrap(ProtectProCorrelation.load(
+            protect: protect, profile: profile, demoMode: false, scope: on))
+        XCTAssertEqual(scoped.protectCount, 2, "the row of the left-out Mac is not a Protect Mac here")
+        XCTAssertEqual(scoped.matchedShare, .init(met: 1, of: 2))
+        XCTAssertEqual(scoped.notInPro.count, 1)
+        XCTAssertEqual(scoped.pairs.map(\.protectIndex), [1],
+                       "a pair keeps the position of its row in the list it was given")
+    }
+
+    func testSchoolProtectDoesNotCountAProtectRowOfALeftOutSchoolMac() throws {
+        func school(_ id: String, udid: String, managed: Bool) -> SchoolFleetService.Device {
+            var device = SchoolFleetService.Device(
+                id: id, name: "Mac \(id)", serial: "S\(id)", model: "MacBook", os: "macOS 26",
+                isManaged: managed, isSupervised: true, lastCheckin: nil, inTrash: false)
+            device.udid = udid
+            return device
+        }
+        let devices = [school("1", udid: "sch-left", managed: false),
+                       school("2", udid: "sch-kept", managed: true)]
+        let protect = [try protectRow(uuid: "sch-left"), try protectRow(uuid: "sch-kept"),
+                       try protectRow(uuid: "sch-stranger")]
+        XCTAssertEqual(
+            ProtectProCorrelation.build(protect: protect, school: devices).matchedShare,
+            .init(met: 2, of: 3))
+        let scoped = ProtectProCorrelation.build(protect: protect, school: devices, scope: on)
+        XCTAssertEqual(scoped.protectCount, 2)
+        XCTAssertEqual(scoped.matchedShare, .init(met: 1, of: 2))
+        XCTAssertEqual(scoped.pairs.map(\.protectIndex), [1])
+    }
+
+    func testSecurityCloudDoesNotCountARowOfALeftOutMacOrMobileDevice() throws {
+        try install("computers", [
+            mac("Left", id: "301", serial: "SER301", managed: false),
+            mac("Kept", id: "302", serial: "SER302", managed: true),
+        ])
+        let mobile = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: [],
+            richDevices: [try mobileItem("1", udid: "MU1", managed: false),
+                          try mobileItem("2", udid: "MU2", managed: true)],
+            profiles: [], sourceFile: nil, snapshotDate: nil)
+        // Security Cloud writes the UDID lowercased; the rows are in this order.
+        let rows = ["udid-left", "udid-kept", "mu1", "mu2", "stranger"].map {
+            SecurityRiskRow(externalId: $0, osType: "macOS")
+        }
+        let off = try XCTUnwrap(SecurityCloudCorrelation.load(
+            rows: rows, profile: profile, mobile: mobile))
+        XCTAssertEqual(off.securityCount, 5)
+        XCTAssertEqual(off.matched, 4)
+
+        let scoped = try XCTUnwrap(SecurityCloudCorrelation.load(
+            rows: rows, profile: profile, mobile: mobile, scope: on, mobileScope: on))
+        XCTAssertEqual(scoped.securityCount, 3, "the two rows of left-out devices are not counted")
+        XCTAssertEqual(scoped.matched, 2)
+        XCTAssertEqual(scoped.matchedShare, .init(met: 2, of: 3))
+        XCTAssertEqual(scoped.pairs.map(\.rowIndex).sorted(), [1, 3],
+                       "a pair keeps the position of its row in the list it was given")
+    }
+
+    func testTheDemoSecurityCloudMatchDropsTheRowsOfLeftOutDevices() throws {
+        let prod = "meridian-prod"
+        let whole = try XCTUnwrap(DemoData.securityCloudFigures(for: prod, scope: .whole)?.matched)
+        let kept = try XCTUnwrap(DemoData.securityCloudFigures(for: prod, scope: on)?.matched)
+        XCTAssertLessThan(kept.of, whole.of,
+                          "the demo's unmanaged devices have Security Cloud rows, which leave the match")
+    }
+
+}
