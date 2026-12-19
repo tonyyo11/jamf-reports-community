@@ -120,6 +120,10 @@ enum ScopeReach: Sendable {
     case mobile
     /// A `security` share: scoped unless the day recorded `securityWholeFleet`.
     case security
+    /// Counted over Macs and mobile devices both (a Security Cloud share matches the rows of
+    /// each): a flip of either population is a boundary. A day with no mobile devices has only
+    /// the Mac population, so it reads as `macs`.
+    case macsAndMobile
     /// Whole fleet either way (an aggregate, an agent, mSCP, a product's own count, and the
     /// compliance figure: the real one counts `ea-results` rows and the proxy counts every
     /// `security` device row, so neither is recounted over the kept Macs).
@@ -142,6 +146,10 @@ extension DailySummary {
         case .macs: return macs
         case .mobile: return scope.mobileKey ?? Self.uncountedScope
         case .security: return scope.securityWholeFleet ? "" : macs
+        case .macsAndMobile:
+            guard mobileDeviceCount != nil || scope.mobileKey != nil else { return macs }
+            let mobile = scope.mobileKey ?? Self.uncountedScope
+            return macs == mobile ? macs : macs + "+" + mobile
         }
     }
 
@@ -194,9 +202,9 @@ extension TrendSeries.Metric {
     /// The population this figure counts. No default: a new figure must say.
     var scopeReach: ScopeReach {
         switch self {
-        case .stability, .activeDevices, .stale, .managedDevices, .osCurrent,
-             .protectMatched, .securityCloudMatched:
+        case .stability, .activeDevices, .stale, .managedDevices, .osCurrent, .protectMatched:
             .macs
+        case .securityCloudMatched: .macsAndMobile
         case .fileVault, .sip, .firewall, .gatekeeper, .securityScore: .security
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
              .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform:
@@ -215,9 +223,9 @@ extension AlertMetric {
     /// The population this figure counts, as `TrendSeries.Metric.scopeReach`. No default.
     var scopeReach: ScopeReach {
         switch self {
-        case .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct,
-             .securityCloudMatchedPct:
+        case .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct:
             .macs
+        case .securityCloudMatchedPct: .macsAndMobile
         case .fileVaultPct, .sipPct, .firewallPct, .gatekeeperPct, .secureBootPct,
              .bootstrapPct, .xprotectPct, .cvePct, .securityScore:
             .security
@@ -239,7 +247,8 @@ extension FleetScope {
     /// The caption beside a chart marker where a figure's scope changed between two measured
     /// days (`from` and `to` are `DailySummary.scopeBasis` values).
     static func changeReason(from: String, to: String) -> String {
-        if from == DailySummary.uncountedScope || to == DailySummary.uncountedScope {
+        // A figure over two populations names the one it could not count after a "+".
+        if from.contains(DailySummary.uncountedScope) || to.contains(DailySummary.uncountedScope) {
             return L("Unmanaged devices could not be counted on one of these days, so it is not compared with the day beside it.")
         }
         if to.isEmpty {

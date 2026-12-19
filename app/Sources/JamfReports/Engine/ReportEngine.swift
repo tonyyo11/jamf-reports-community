@@ -1668,9 +1668,8 @@ struct ReportEngine: Sendable {
                 return (s.parsedDate, Double(s.totalDevices))
             }
             if !fleetPoints.isEmpty {
-                let series = ChartSeries(
-                    label: "Total Computers",
-                    color: ChartPalette.cgColor(forMetric: .managedDevices), points: fleetPoints)
+                let series = Self.chartSeries(
+                    "Total Computers", .managedDevices, points: fleetPoints, in: summaries)
                 if let png = ChartRenderer.lineChart(
                     series: [series], yAxis: .count, title: "Fleet Size Trend", yLabel: "Macs",
                     footnote: ChartRenderer.storyNote([series], yAxis: .count,
@@ -1695,16 +1694,12 @@ struct ReportEngine: Sendable {
             }
             var secSeries: [ChartSeries] = []
             if !fvPoints.isEmpty {
-                secSeries.append(ChartSeries(
-                    label: "FileVault %",
-                    color: ChartPalette.cgColor(forMetric: .fileVault), points: fvPoints))
+                secSeries.append(Self.chartSeries(
+                    "FileVault %", .fileVault, points: fvPoints, in: summaries))
             }
             if !patchPoints.isEmpty {
-                secSeries.append(ChartSeries(
-                    label: "Patch %",
-                    color: ChartPalette.cgColor(forMetric: .patch), points: patchPoints,
-                    definitionChanges: TrendStore.definitionChangeDates(of: .patch, in: summaries),
-                    definitionChangeReason: TrendStore.definitionChangeReason(of: .patch, in: summaries)))
+                secSeries.append(Self.chartSeries(
+                    "Patch %", .patch, points: patchPoints, in: summaries))
             }
             if !secSeries.isEmpty {
                 if let png = ChartRenderer.lineChart(
@@ -1728,9 +1723,8 @@ struct ReportEngine: Sendable {
                     s.staleCount.map { (s.parsedDate, Double($0)) }
                 }
                 if !stalePoints.isEmpty {
-                    let series = ChartSeries(
-                        label: "Stale Devices",
-                        color: ChartPalette.cgColor(forMetric: .stale), points: stalePoints)
+                    let series = Self.chartSeries(
+                        "Stale Devices", .stale, points: stalePoints, in: summaries)
                     if let png = ChartRenderer.lineChart(
                         series: [series], yAxis: .count, title: "Stale Device Count Trend",
                         yLabel: "Macs",
@@ -1771,6 +1765,19 @@ struct ReportEngine: Sendable {
             profile: profile, pngOutputDir: pngOutputDir
         )
         _ = embedRow  // final row count not needed outside this scope
+    }
+
+    /// A Charts-sheet line with the days its definition changed, as the Trends screen marks
+    /// them: a flip of the scope switch steps the Mac and security figures, and a patch day
+    /// recorded under another basis steps patch. Every line of the sheet is made here.
+    static func chartSeries(
+        _ label: String, _ metric: TrendSeries.Metric, points: [(date: Date, value: Double)],
+        in summaries: [DailySummary]
+    ) -> ChartSeries {
+        ChartSeries(
+            label: label, color: ChartPalette.cgColor(forMetric: metric), points: points,
+            definitionChanges: TrendStore.definitionChangeDates(of: metric, in: summaries),
+            definitionChangeReason: TrendStore.definitionChangeReason(of: metric, in: summaries))
     }
 
     /// The OS adoption chart's bars: one per macOS major from the newest `inventory-summary`,

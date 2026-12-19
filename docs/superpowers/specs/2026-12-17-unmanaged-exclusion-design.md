@@ -535,6 +535,13 @@ Each decision gives the options, the recommendation first, and where the recomme
 *   **C. Recount past days.** No past summary recorded Mac managed counts and retention may have
     removed the snapshots. Not now.
 *   Day-bound consumers read the day's recorded marker, not today's setting (Design, section 6).
+*   **A scope change is a boundary wherever a figure is drawn or compared (review of the engine
+    layer).** The Charts sheet's Fleet Size, FileVault and Stale lines carry the same marked days
+    as Patch and Trends, from one builder. The Security Cloud matched share counts the rows of
+    the Macs and of the mobile devices, so it reads as a different figure when either
+    population's key changes; Protect matches Macs only. Whether the workspace has Macs is the
+    whole fleet (`measuredMacs`), so a history of days that left every Mac out still offers the
+    Mac metrics.
 
 ### Decision 9: default off, and what "unchanged" covers
 

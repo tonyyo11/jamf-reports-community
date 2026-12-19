@@ -93,7 +93,6 @@ final class FleetScopeHistoryTests: XCTestCase {
     func testEveryTrendMetricHasTheClassTheSpecTableGivesIt() {
         let scoped: [TrendSeries.Metric] = [
             .stability, .activeDevices, .stale, .managedDevices, .osCurrent, .protectMatched,
-            .securityCloudMatched,
         ] + TrendSeries.Metric.mobileMetrics
             + TrendSeries.MobileFigure.allCases.map { .mobilePlatform("iOS", $0) }
         let conditional: [TrendSeries.Metric] = [
@@ -101,7 +100,10 @@ final class FleetScopeHistoryTests: XCTestCase {
         ]
         for metric in everyMetric {
             let expected: ScopeReach
-            if scoped.contains(metric) {
+            if metric == .securityCloudMatched {
+                // It matches the rows of the Macs and of the mobile devices both.
+                expected = .macsAndMobile
+            } else if scoped.contains(metric) {
                 expected = metric.isMobile || metric.isPlatformLine ? .mobile : .macs
             } else if conditional.contains(metric) {
                 expected = .security
@@ -114,7 +116,7 @@ final class FleetScopeHistoryTests: XCTestCase {
 
     func testEveryAlertMetricHasTheClassTheSpecTableGivesIt() {
         let macs: Set<AlertMetric> = [
-            .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct, .securityCloudMatchedPct,
+            .osCurrentPct, .staleCount, .totalDevices, .protectMatchedPct,
         ]
         let security: Set<AlertMetric> = [
             .fileVaultPct, .sipPct, .firewallPct, .gatekeeperPct, .secureBootPct, .bootstrapPct,
@@ -126,6 +128,7 @@ final class FleetScopeHistoryTests: XCTestCase {
         ]
         for metric in AlertMetric.allCases {
             let expected: ScopeReach = macs.contains(metric) ? .macs
+                : metric == .securityCloudMatchedPct ? .macsAndMobile
                 : security.contains(metric) ? .security
                 : mobile.contains(metric) ? .mobile
                 : .none

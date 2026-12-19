@@ -19,7 +19,9 @@ extension DailySummary {
         let aggregate = scope.macsBase?.hasSuffix(Self.managedOnlyBaseSuffix) == true
             ? totalDevices : totalDevices + leftOut
         switch reach {
-        case .macs, .mobile:  // no caller weighs a mobile figure by Macs; `.mobile` completes the switch
+        // No caller weighs a mobile figure by Macs; `.mobile` and `.macsAndMobile` (a Security
+        // Cloud share) complete the switch and weigh as they did when they read as `.macs`.
+        case .macs, .mobile, .macsAndMobile:
             return totalDevices
         case .none:
             return aggregate
