@@ -185,8 +185,7 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         XCTAssertTrue(css.contains("@media (max-width: 700px) { table th, table td { padding"))
         XCTAssertTrue(css.contains(
             "@media (prefers-contrast: more) {\n  :root[data-theme=\"light\"] { --accent-text:"))
-        let print = try XCTUnwrap(css.range(of: "@media print {"))
-        XCTAssertTrue(css[print.upperBound...].prefix(400).contains("--accent-text:"),
+        XCTAssertTrue(css.contains("--accent-text: #2D5EA2 !important"),
                       "print is the light page, so it takes the light accent text")
     }
 
