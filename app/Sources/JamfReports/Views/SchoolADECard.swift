@@ -100,7 +100,11 @@ struct SchoolADECard: View {
     /// A blank School value reads as a dash, not an empty cell.
     nonisolated static func cell(_ value: String) -> String { value.isEmpty ? "—" : value }
 
-    private func dashedText(_ shown: String) -> some View { Text(shown).spokenDash(shown) }
+    /// A cell's text with its dash spoken, and the whole value on hover where the narrowest
+    /// window cuts it ("Profile assig…", "iPad (10th ge…").
+    private func dashedText(_ shown: String) -> some View {
+        Text(shown).help(shown).spokenDash(shown)
+    }
 
     /// Apple's ADE profile status as Jamf School passes it through (lowercase); any other
     /// value is shown as reported.
