@@ -719,8 +719,9 @@ enum DiagnosticBundleService {
     }
 
     /// The path components of each URL `profile` reaches (its jamf-cli config entry and any
-    /// connection member's Jamf Pro URL), non-empty only: a self-hosted server under `/acmecorp`
-    /// puts `acmecorp` in front of every request jamf-cli logs.
+    /// connection member's Jamf Pro URL): a self-hosted server under `/acmecorp` puts `acmecorp`
+    /// in front of every request jamf-cli logs. A URL with no path is an empty list, so that no
+    /// URL read at all (`[]`) and a URL read with nothing in front of the API differ.
     static func serverBasePaths(
         profile: String,
         configURL: URL = ProfileService.jamfCLIConfigFileURL(),
@@ -730,7 +731,7 @@ enum DiagnosticBundleService {
             .filter { $0.name == profile }.compactMap(\.url)
         let members = connections.load().flatMap(\.members)
             .filter { $0.profile == profile }.compactMap(\.jamfProURL)
-        return (configured + members).map(basePathSegments(ofURL:)).filter { !$0.isEmpty }
+        return (configured + members).map(basePathSegments(ofURL:))
     }
 
     /// Pure: the path components of a configured server URL, query and fragment removed.

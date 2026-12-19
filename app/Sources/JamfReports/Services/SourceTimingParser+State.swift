@@ -72,7 +72,7 @@ extension SourceTimingParser {
         }
     }
 
-    private static func isVersion(_ segment: Substring) -> Bool {
+    static func isVersion(_ segment: Substring) -> Bool {
         segment.first == "v" && isDigits(segment.dropFirst())
     }
 

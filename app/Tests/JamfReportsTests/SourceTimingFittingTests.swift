@@ -135,6 +135,49 @@ final class SourceTimingFittingTests: XCTestCase {
             [["acmecorp"]])
         XCTAssertEqual(
             DiagnosticBundleService.serverBasePaths(profile: "cloud", configURL: file, connections: none),
-            [])
+            [[]], "a URL was read and has no path in front of the API")
+        XCTAssertEqual(
+            DiagnosticBundleService.serverBasePaths(profile: "other", configURL: file, connections: none),
+            [], "no URL was read for this login")
+        XCTAssertEqual(
+            DiagnosticBundleService.serverBasePaths(
+                profile: "lab", configURL: file.appendingPathExtension("missing"), connections: none),
+            [], "an unreadable config reads no URL")
+    }
+
+    /// Without a URL to strip, the words in front of the API are the server's own context and may
+    /// read like any word: only what follows a known root is kept.
+    func testAPathBehindAnUnreadServerURLKeepsOnlyWhatFollowsAKnownRoot() async throws {
+        _ = useTemporaryTickLock()
+        let diagnostics = try timingTempFolder().appendingPathComponent("lab")
+        let lines = timingCall("/acmecorp/api/v1/computers-inventory")
+            + timingCall("/acmecorp/zone/JSSResource/policies/id/7")
+            + timingCall("/someword/lookup")
+            + timingCall("/api/v1/scripts")
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: ["computers"],
+            executor: StubTimingExecutor(captures: ["computers": timingCapture(lines)]),
+            dependencies: timingDependencies(directory: diagnostics, basePaths: { _ in [] }))
+        XCTAssertEqual(
+            result.record.commands[0].calls.map(\.path),
+            ["/api/v1/computers-inventory", "/JSSResource/policies/id/{id}", "/{id}",
+             "/api/v1/scripts"])
+        let json = try String(
+            contentsOf: diagnostics.appendingPathComponent("source-timing.json"), encoding: .utf8)
+        XCTAssertFalse(json.contains("acmecorp"))
+        XCTAssertFalse(json.contains("zone"))
+        XCTAssertFalse(json.contains("someword"))
+    }
+
+    func testAURLReadWithNoPathLeavesTheStoredPathsAsTheyAre() async throws {
+        _ = useTemporaryTickLock()
+        let diagnostics = try timingTempFolder().appendingPathComponent("lab")
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/lookup/things")),
+            ]),
+            dependencies: timingDependencies(directory: diagnostics, basePaths: { _ in [[]] }))
+        XCTAssertEqual(result.record.commands[0].calls.map(\.path), ["/lookup/things"])
     }
 }

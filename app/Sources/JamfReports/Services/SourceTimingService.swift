@@ -218,6 +218,10 @@ enum SourceTimingService {
         private let serverHosts: [String: [String]]
         /// Per login, the templated form of its server URL's path, longest first.
         private let basePrefixes: [String: [String]]
+        /// Logins whose configured server URL was read. For any other the path in front of the
+        /// API is unknown, and a self-hosted context such as `/acmecorp` would pass for a word,
+        /// so only what follows a known API root is kept.
+        private let urlRead: Set<String>
         private let localWorkspaces: [String]
         private let cache = NSLock()
         private var seen: [String: String] = [:]
@@ -234,25 +238,52 @@ enum SourceTimingService {
             scopeIDs = Dictionary(uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
             serverHosts = Dictionary(
                 uniqueKeysWithValues: names.map { ($0, dependencies.serverHosts($0)) })
-            basePrefixes = Dictionary(uniqueKeysWithValues: names.map { name in
-                let prefixes = Set(dependencies.basePaths(name).map {
+            let basePaths = Dictionary(
+                uniqueKeysWithValues: names.map { ($0, dependencies.basePaths($0)) })
+            urlRead = Set(basePaths.filter { !$0.value.isEmpty }.keys)
+            basePrefixes = basePaths.mapValues { paths in
+                let prefixes = Set(paths.filter { !$0.isEmpty }.map {
                     SourceTimingParser.templated($0.map { Substring($0) })
                 })
-                return (name, prefixes.sorted { $0.count > $1.count })
-            })
+                return prefixes.sorted { $0.count > $1.count }
+            }
             localWorkspaces = dependencies.localWorkspaces()
+            if urlRead.count < names.count {
+                AppLogger.event(
+                    .collect, .info,
+                    "Source timing: a server URL was not read, so its stored paths keep only "
+                        + "what follows a known API root")
+            }
         }
 
         func redact(_ text: String, login: String) -> String {
             let key = login + "\u{0}" + text
             if let known = cache.withLock({ seen[key] }) { return known }
+            let stripped = Self.strippingBase(text, prefixes: basePrefixes[login] ?? [])
             let value = LogRedactor.redactedForSharing(
-                Self.strippingBase(text, prefixes: basePrefixes[login] ?? []),
+                urlRead.contains(login) ? stripped : Self.fromKnownRoot(stripped),
                 profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
                 localWorkspaces: { localWorkspaces })
             cache.withLock { seen[key] = value }
             return value
+        }
+
+        /// The API roots jamf-cli requests start with (the Classic root, `/api`, the Protect and
+        /// Security Cloud roots, a bare version).
+        private static let knownRoots: Set<String> = [
+            "api", "app", "risk", "graphql", "uapi", "JSSResource",
+        ]
+
+        /// `path` from its first known API root, or `/{id}` when it has none: the segments in
+        /// front are the server's own, whatever they read like.
+        static func fromKnownRoot(_ path: String) -> String {
+            let segments = path.split(separator: "/", omittingEmptySubsequences: true)
+            guard !segments.isEmpty else { return path }
+            guard let start = segments.firstIndex(where: {
+                knownRoots.contains(String($0)) || SourceTimingParser.isVersion($0)
+            }) else { return "/{id}" }
+            return "/" + segments[start...].joined(separator: "/")
         }
 
         /// jamf-cli builds each request as the configured URL plus the path, so the URL's own
