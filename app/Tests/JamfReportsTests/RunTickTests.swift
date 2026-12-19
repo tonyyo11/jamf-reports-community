@@ -252,7 +252,45 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(exit, TickRunner.queuedExitCode)
         XCTAssertTrue(ran.values.isEmpty)
         XCTAssertEqual(TickRunner.pendingRunNowLabels(dir: env.markerDir), [label])
-        XCTAssertNotNil(TickLock.takeBlockedSince(url: env.blockedURL))
+    }
+
+    /// A wake the lock turned away is evidence the agent woke; a Run now (`schedules run`, the
+    /// GUI's button) turned away is not one, so it must not stamp `.tick.blocked`: that file
+    /// feeds the `ticker:` line and the off-gap and non-catch-up measures (as `lastWake` is
+    /// only stamped without `--now`).
+    func testOnlyAPlainWakeTheLockTurnedAwayStampsBlocked() async throws {
+        let env = try environment(perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        guard case .acquired(let held) = env.lock.claim() else { return XCTFail("no lock") }
+        defer { held.release() }
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+        XCTAssertNil(TickLock.latestBlocked(url: env.blockedURL), "a Run now is not a wake")
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(TickLock.latestBlocked(url: env.blockedURL), now)
+    }
+
+    /// Nothing in the store or the policy wants a ticker, so a silent one is not a fault: no
+    /// log-out advice for a Mac whose last schedule was removed (a removal does not unregister).
+    func testTickerLineDoesNotWarnWhenNoScheduleWantsATicker() {
+        var state = TickState()
+        state.lastWake = now.addingTimeInterval(-3_600)
+        state.lastTick = state.lastWake
+        let old = now.addingTimeInterval(-7_200)
+        XCTAssertTrue(TickerWakeCheck.line(
+            status: .enabled, state: state, storeModified: old, now: now).hasPrefix("[warn]"))
+        XCTAssertEqual(
+            TickerWakeCheck.line(
+                status: .enabled, state: state, storeModified: old, now: now,
+                wantsTicker: false),
+            "ticker: enabled")
+        XCTAssertEqual(
+            TickerWakeCheck.line(
+                status: .notRegistered, state: TickState(), storeModified: nil, now: now,
+                wantsTicker: false),
+            "ticker: notRegistered")
     }
 
     /// A run that outlasts the heartbeat limit gives the lock up and the tick ends itself,

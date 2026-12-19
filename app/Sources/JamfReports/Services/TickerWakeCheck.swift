@@ -12,15 +12,18 @@ enum TickerWakeCheck {
     /// `schedules run` stamps it and an upgrade leaves `lastWake` nil on a working agent. A Mac
     /// with managed schedules only has no store to date, so it warns only on two stale stamps.
     /// `blocked` is the latest wake a run holding the lock turned away (`.tick.blocked`), which
-    /// stamps neither: during a long collect it is the wake.
+    /// stamps neither: during a long collect it is the wake. With `wantsTicker` false (no managed
+    /// policy and no hand-built schedule, as `WorkspaceStore.wantsTicker`) a silent ticker is no
+    /// fault, so there is no warning; removing the last schedule does not unregister it.
     static func line(
         status: TickerStatus, state: TickState, storeModified: Date?, now: Date,
-        blocked: Date? = nil
+        blocked: Date? = nil, wantsTicker: Bool = true
     ) -> String {
         func stale(_ stamp: Date?) -> Bool {
             stamp.map { now.timeIntervalSince($0) > staleAfter } ?? true
         }
         let prefix = "ticker: \(status.rawValue)"
+        guard wantsTicker else { return prefix }
         let lastWake = [state.lastWake, blocked].compactMap { $0 }.max()
         let wake = lastWake.map { "last wake \($0.formatted(.iso8601))" }
         if let wake, !stale(lastWake) { return "\(prefix), \(wake)" }
@@ -41,13 +44,16 @@ enum TickerWakeCheck {
         state: TickState = TickState.load(),
         storeURL: URL = ScheduleStore.defaultURL,
         blocked: Date? = TickLock.latestBlocked(),
-        now: Date = Date()
+        now: Date = Date(),
+        policy: AutomationPolicy = AutomationPolicy.current()
     ) {
         let modified = (try? FileManager.default.attributesOfItem(atPath: storeURL.path))?[
             .modificationDate] as? Date
+        let wants = WorkspaceStore.wantsTicker(
+            policy: policy, hasHandBuilt: !ScheduleStore(url: storeURL).load().isEmpty)
         let text = line(
             status: registrar.status, state: state, storeModified: modified, now: now,
-            blocked: blocked)
+            blocked: blocked, wantsTicker: wants)
         CLIRun.write(text + "\n", to: .standardError)
     }
 }
