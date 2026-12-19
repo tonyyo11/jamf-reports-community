@@ -203,4 +203,30 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
                           "the demo's unmanaged devices have Security Cloud rows, which leave the match")
     }
 
+    // MARK: - Finding 14: the list rows follow the inventory rows
+
+    func testAnUnmanagedDevicesListRowDoesNotClassifyTheKeptOnes() throws {
+        let rich = [try mobileItem("1", udid: "U1", managed: true),
+                    try mobileItem("2", udid: "U2", managed: false)]
+        let light = try ["1", "2", "9"].map { id in
+            let json = #"{"id":"\#(id)","name":"iPad \#(id)","hardware":{"model":"iPad Air"},"#
+                + #""deviceType":"iPadOS"}"#
+            return try JSONDecoder().decode(MobileDeviceListRow.self, from: Data(json.utf8))
+        }
+        let snapshot = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: light, richDevices: rich, profiles: [],
+            sourceFile: nil, snapshotDate: nil)
+        let (scoped, leftOut) = snapshot.scoped(by: on)
+        XCTAssertEqual(leftOut, 1)
+        XCTAssertEqual(scoped.totalDevices, 1)
+        XCTAssertEqual(scoped.lightDevices.compactMap(\.id).sorted(), ["1", "9"],
+                       "the list row of the left-out device goes; a row the inventory does not join stays")
+        // The row 9 is no part of the finding: with it out of the list, the form factors agree.
+        let (twoRows, _) = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: Array(light.prefix(2)), richDevices: rich, profiles: [],
+            sourceFile: nil, snapshotDate: nil).scoped(by: on)
+        XCTAssertEqual(twoRows.totalDevices, 1)
+        XCTAssertEqual(twoRows.iPadCount, 1, "a left-out iPad's list row does not count as a kept iPad")
+    }
+
 }

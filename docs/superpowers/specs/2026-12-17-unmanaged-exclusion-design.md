@@ -385,7 +385,8 @@ Each decision gives the options, the recommendation first, and where the recomme
 *   **The rule reaches the readers that match or compare rows (review of the engine layer).**
     The Protect and Security Cloud matches take the left-out devices as well as the kept ones: a
     row that matches one of them by a unique identifier is that device's row and is not counted,
-    and a row that matches none or more than one stays.
+    and a row that matches none or more than one stays. The list rows of a mobile snapshot, which
+    carry no flag, leave with the inventory device they join to; a list row nothing joins stays.
 *   A mobile snapshot with no inventory rows carrying the flag (an old flat snapshot) excludes
     nothing, and the surface says "mobile management state was not collected" (class 16), not zero.
 
