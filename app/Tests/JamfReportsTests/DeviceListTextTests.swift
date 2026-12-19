@@ -401,4 +401,21 @@ final class DeviceListTextTests: XCTestCase {
         let more = DeviceListText.changeLogNotes(match, sources: [])
         XCTAssertEqual(more.count, notes.count + 2)
     }
+
+    /// A day the older definition counted holds Macs the Active list leaves out, and says so;
+    /// a dated day's difference has nothing to add.
+    func testAnOlderActiveCountSaysItHoldsMacsTheListLeavesOut() throws {
+        let link = try XCTUnwrap(OverviewView.relatedDestinations(
+            for: .activeDevices, shown: 3, staleDays: 30, olderActive: true).first?.query)
+        let shown = try XCTUnwrap(link.shown)
+        XCTAssertEqual(shown, ShownFigure(count: 3, figure: .activeMacsNotStale))
+        let older = try XCTUnwrap(DeviceListText.difference(shown, listed: 2, noBinary: 0))
+        XCTAssertTrue(older.contains("The Overview shows 3"), older)
+        XCTAssertTrue(older.contains("includes Macs with no usable date"), older)
+        let dated = try XCTUnwrap(DeviceListText.difference(
+            ShownFigure(count: 3, figure: .activeMacs), listed: 2, noBinary: 0))
+        XCTAssertFalse(dated.contains("older one"), dated)
+        XCTAssertEqual(OverviewView.relatedDestinations(for: .activeDevices, shown: 3)
+            .first?.query?.shown, ShownFigure(count: 3, figure: .activeMacs))
+    }
 }

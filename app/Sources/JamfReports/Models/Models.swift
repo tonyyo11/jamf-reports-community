@@ -1627,6 +1627,9 @@ extension DailySummary {
         datedActive == nil ? .notStale : .dated
     }
 
+    /// Whether `activeDeviceCount` is the older count, every Mac that was not stale.
+    var activeCountIsOlder: Bool { activeDeviceCount != nil && activeDefinition == .notStale }
+
     /// The Macs counted neither active nor stale: no usable date, a date in the future, or no
     /// Jamf binary. Nil on a day that cannot say, which shows nothing rather than "0".
     var unagedMacs: Int? {

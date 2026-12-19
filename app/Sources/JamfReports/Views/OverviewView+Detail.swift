@@ -448,22 +448,26 @@ extension OverviewView {
     ) -> [RelatedDestination] {
         Self.relatedDestinations(
             metric, latest: latest, opensDeviceList: workspace.opensDeviceList,
-            staleDays: workspace.configState.staleRule.days)
+            staleDays: workspace.configState.staleRule.days,
+            olderActive: trendStore.filteredSummaries.last?.activeCountIsOlder ?? false)
     }
 
     /// The drill-down's buttons on a workspace: no device list where it has none.
     nonisolated static func relatedDestinations(
-        _ metric: TrendSeries.Metric, latest: Double?, opensDeviceList: Bool, staleDays: Int
+        _ metric: TrendSeries.Metric, latest: Double?, opensDeviceList: Bool, staleDays: Int,
+        olderActive: Bool = false
     ) -> [RelatedDestination] {
         relatedDestinations(
-            for: metric, shown: latest.map { Int($0.rounded()) }, staleDays: staleDays)
+            for: metric, shown: latest.map { Int($0.rounded()) }, staleDays: staleDays,
+            olderActive: olderActive)
             .filter { $0.query == nil || opensDeviceList }
     }
 
     /// Every list here holds the devices the metric is about or its complement, and the button's
     /// title names the condition. A count carries the figure shown (`shown`); a share does not.
     nonisolated static func relatedDestinations(
-        for metric: TrendSeries.Metric, shown: Int? = nil, staleDays: Int = 30
+        for metric: TrendSeries.Metric, shown: Int? = nil, staleDays: Int = 30,
+        olderActive: Bool = false
     ) -> [RelatedDestination] {
         let mobile = DevicePlatform.mobile
         func devices(
@@ -493,7 +497,7 @@ extension OverviewView {
             let recent = StaleRule(days: staleDays).bounds(of: .recent)
             return [devices(
                 [.macOS], .ageBand(overDays: recent.over, upToDays: recent.upTo),
-                counted: .activeMacs)]
+                counted: olderActive ? .activeMacsNotStale : .activeMacs)]
         case .osCurrent, .managedDevices:
             return [devices([.macOS])]
         case .compliance, .securityScore, .mscpBandTrend:

@@ -153645,6 +153645,46 @@
         }
       }
     },
+    "That day's count is the older one, which includes Macs with no usable date, a date in the future or no Jamf binary; this list leaves them out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zahl dieses Tages ist die ältere: Sie enthält Macs ohne verwendbares Datum, mit einem Datum in der Zukunft oder ohne Jamf-Binary; diese Liste lässt sie aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El recuento de ese día es el anterior, que incluye los Mac sin fecha utilizable, con una fecha futura o sin binario de Jamf; esta lista los deja fuera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nombre de ce jour est l’ancien : il inclut les Mac sans date exploitable, avec une date dans le futur ou sans binaire Jamf ; cette liste les exclut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il conteggio di quel giorno è quello precedente, che include i Mac senza data utilizzabile, con una data nel futuro o senza binario Jamf; questo elenco li esclude."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その日の件数は以前の定義によるもので、利用できる日付がない、日付が未来、または Jamf バイナリがない Mac を含みます。このリストではそれらを除外しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A contagem desse dia é a anterior, que inclui os Macs sem data utilizável, com data no futuro ou sem binário do Jamf; esta lista os deixa de fora."
+          }
+        }
+      }
+    },
     "That folder belongs to another account. Pick a folder you own." : {
       "localizations" : {
         "de" : {

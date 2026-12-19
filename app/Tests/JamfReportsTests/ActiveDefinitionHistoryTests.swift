@@ -42,6 +42,8 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         let days = [day("2026-12-01", ages: nil), day("2026-12-02", ages: .tenMacs)]
         XCTAssertEqual(days[0].activeDefinition, .notStale)
         XCTAssertEqual(days[0].activeDeviceCount, 6)
+        XCTAssertTrue(days[0].activeCountIsOlder)
+        XCTAssertFalse(days[1].activeCountIsOlder)
         XCTAssertEqual(marked(days), ["2026-12-02"])
     }
 
