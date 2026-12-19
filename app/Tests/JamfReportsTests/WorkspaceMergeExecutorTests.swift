@@ -453,6 +453,22 @@ extension WorkspaceMergeExecutorTests {
         XCTAssertEqual(read(url(tgt, "config.yaml")),
                        "platform:\n  compliance_benchmarks:\n    - \"Mine\"\n")
     }
+
+    /// A link at the source's config.yaml would copy another file's list into the target.
+    func testCopyBenchmarksRefusesALinkedSourceConfig() throws {
+        try write("platform:\n  compliance_benchmarks:\n    - \"Elsewhere\"\n", src, "other.yaml")
+        try? FileManager.default.removeItem(at: url(src, "config.yaml"))
+        try FileManager.default.createSymbolicLink(
+            at: url(src, "config.yaml"), withDestinationURL: url(src, "other.yaml"))
+        try? FileManager.default.removeItem(at: url(tgt, "config.yaml"))
+
+        XCTAssertThrowsError(try WorkspaceMergeExecutor.copyBenchmarks(src, tgt)) {
+            guard case ConfigLoader.LoadError.linked = $0 else {
+                return XCTFail("expected linked, got \($0)")
+            }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url(tgt, "config.yaml").path))
+    }
 }
 
 // MARK: - Fix round 1

@@ -461,7 +461,7 @@ enum WorkspaceMergeExecutor {
     private static func platformSlot(of workspace: String) -> String? {
         guard let url = ProfileService.workspaceURL(for: workspace)?
             .appendingPathComponent("config.yaml"),
-            let text = try? ConfigLoader.readText(at: url),
+            let text = try? ConfigLoader.readText(at: url, followSymlinks: false),
             let root = try? ConfigLoader.rawMapping(fromYAML: text),
             let slots = root["profiles"] as? [String: Any] else { return nil }
         return (slots["platform"] as? String)?.trimmingCharacters(in: .whitespaces)
@@ -472,7 +472,9 @@ enum WorkspaceMergeExecutor {
         func benchmarks(_ name: String) throws -> YAMLCodec.YAMLValue? {
             let url = try workspace(name).appendingPathComponent("config.yaml")
             guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-            let document = try YAMLCodec.decode(ConfigLoader.readText(at: url))
+            // The list is copied into the target, so a link at the name is refused, not followed.
+            let document = try YAMLCodec.decode(
+                ConfigLoader.readText(at: url, followSymlinks: false))
             guard case .mapping(let root) = document.root else { return nil }
             let value = root.value(for: "platform")?.mapping?.value(for: "compliance_benchmarks")
             return value?.sequence?.isEmpty == false ? value : nil
