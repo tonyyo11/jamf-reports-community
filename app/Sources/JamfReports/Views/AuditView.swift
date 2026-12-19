@@ -119,7 +119,9 @@ struct AuditView: View {
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
     /// "Recomman…"). Finding gives up width first, down to 110; Recommendation takes what is
     /// then left of the page's table width, and in the longest languages the table scrolls
-    /// sideways instead of cutting a header.
+    /// sideways instead of cutting a header. No column keeps room for a sort chevron: in English
+    /// that is 26 pt more than the page has (Finding already at 110, Recommendation at its
+    /// title), so a sorted Category or Affected title can clip until the layout is chosen.
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
         title: String = L("Severity"), categoryTitle: String = L("Category"),
@@ -144,7 +146,16 @@ struct AuditView: View {
         labels: [String] = [L("Static"), L("Smart")], title: String = L("Type"),
         differentiate: Bool
     ) -> CGFloat {
-        PageTableMetrics.pillColumn(labels, floor: 64, title: title, glyph: differentiate)
+        PageTableMetrics.pillColumn(
+            labels, floor: 64, title: title, glyph: differentiate, sortable: true)
+    }
+
+    /// The Hygiene table's ID and Members columns: each holds its title and the sort chevron.
+    nonisolated static func hygieneCountWidths(
+        idTitle: String = L("ID"), membersTitle: String = L("Members")
+    ) -> (id: CGFloat, members: CGFloat) {
+        (PageTableMetrics.headerFit(idTitle, min: 44, ideal: 44, sortable: true).ideal,
+         PageTableMetrics.headerFit(membersTitle, min: 64, ideal: 64, sortable: true).ideal)
     }
 
     @Environment(WorkspaceStore.self) private var workspace
@@ -1141,6 +1152,7 @@ struct AuditView: View {
                         Divider().background(Theme.Colors.hairline)
 
                         let typeWidth = Self.groupTypeWidth(differentiate: differentiate)
+                        let counts = Self.hygieneCountWidths()
                         Table(sortedHygiene, sortOrder: hygieneSort) {
                             TableColumn("Group Name", sortUsing: hygieneToken(.name)) { g in
                                 Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
@@ -1153,13 +1165,13 @@ struct AuditView: View {
                             TableColumn("ID", sortUsing: hygieneToken(.id)) { g in
                                 Mono(text: g.id)
                             }
-                            .width(min: 44, ideal: 44)
+                            .width(min: counts.id, ideal: counts.id)
                             TableColumn(
                                 "Members", sortUsing: hygieneToken(.members, order: .reverse)
                             ) { g in
                                 groupMemberPill(g.memberCount)
                             }
-                            .width(min: 64, ideal: 64)
+                            .width(min: counts.members, ideal: counts.members)
                             TableColumn("Why Flagged") { g in
                                 Text(g.reasonLabel)
                                     .font(.footnote)
@@ -1182,7 +1194,7 @@ struct AuditView: View {
                         }
                         .pageTableHeight(
                             rows: unusedGroups.count, rowHeight: PageTableMetrics.wrappedRowHeight,
-                            columns: [260, typeWidth, 44, 64, 170, 64])
+                            columns: [260, typeWidth, counts.id, counts.members, 170, 64])
                     }
                 }
             }
@@ -2266,9 +2278,19 @@ struct AccountNameReduceProgress: View {
 
 /// A narrow column sorted descending, to check its header keeps its title beside the chevron.
 #Preview("Group hygiene, sorted by Members") {
-    let defaults = UserDefaults(suiteName: "JRCPreviewSort") ?? .standard
-    defaults.set("members:desc", forKey: "tableSort.audit.hygiene")
-    return pagePreview(AuditView(selectedTab: 1)).defaultAppStorage(defaults)
+    sortedAuditPreview(key: "tableSort.audit.hygiene", stored: "members:desc", tab: 1)
+}
+
+#Preview("Findings, sorted by Affected") {
+    sortedAuditPreview(key: "tableSort.audit.findings", stored: "affected:desc", tab: 0)
+}
+
+/// The Audit page opened on a stored sort, read from a defaults suite of its own so the preview
+/// never writes the app's.
+@MainActor private func sortedAuditPreview(key: String, stored: String, tab: Int) -> some View {
+    let defaults = UserDefaults(suiteName: "JRCPreview.\(key)") ?? UserDefaults()
+    defaults.set(stored, forKey: key)
+    return pagePreview(AuditView(selectedTab: tab)).defaultAppStorage(defaults)
 }
 
 #Preview("Account-name removal running") {

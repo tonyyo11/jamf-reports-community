@@ -109,10 +109,10 @@ extension PageTableMetrics {
     /// than `floor` (the width set for English, which stays) nor, with a `title`, than its header.
     static func pillColumn(
         _ labels: [String], floor: CGFloat = 0, title: String? = nil, glyph: Bool,
-        icons: [String] = []
+        icons: [String] = [], sortable: Bool = false
     ) -> CGFloat {
         let pill = max(floor, pillWidth(labels, glyph: glyph, icons: icons))
-        return title.map { headerFit($0, min: pill, ideal: pill).ideal } ?? pill
+        return title.map { headerFit($0, min: pill, ideal: pill, sortable: sortable).ideal } ?? pill
     }
 
     /// The widest of the Pill's status glyphs and `icons` at 9 pt semibold.
@@ -127,14 +127,20 @@ extension PageTableMetrics {
             .max().map(ceil) ?? 9
     }
 
+    /// What a header's sort chevron takes beside the title.
+    static let sortIndicatorWidth: CGFloat = 16
+
     /// A column's width range with its header title kept whole: the title's width at the table
     /// header's 11 pt plus 12 pt of cell margin is the least any bound may be. The ranges were
     /// set for the English titles, which this leaves alone; a longer translation ("Veröffentlicht",
-    /// "コンプライアンス") widens the column instead of ending in an ellipsis.
+    /// "コンプライアンス") widens the column instead of ending in an ellipsis. A `sortable`
+    /// column also keeps room for the sort chevron its header draws once it is the sorted one:
+    /// "Members" ended in "Memb…" at 64 pt (2026-12-18 render).
     static func headerFit(
-        _ title: String, min: CGFloat, ideal: CGFloat, max: CGFloat? = nil
+        _ title: String, min: CGFloat, ideal: CGFloat, max: CGFloat? = nil, sortable: Bool = false
     ) -> (min: CGFloat, ideal: CGFloat, max: CGFloat?) {
         let needed = textWidth(title, font: .systemFont(ofSize: 11)) + 12
+            + (sortable ? sortIndicatorWidth : 0)
         return (Swift.max(min, needed), Swift.max(ideal, needed), max.map { Swift.max($0, needed) })
     }
 
