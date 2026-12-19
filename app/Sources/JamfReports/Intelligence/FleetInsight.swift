@@ -211,7 +211,9 @@ extension FleetInsightInput {
                        prior: nil, polarity: .neutral)
                 : current.mobile != nil ? nil : current.mobileDeviceCount.map {
                     Fact(label: "Mobile devices (no Macs in this fleet)",
-                         value: .count($0), prior: previous?.mobileDeviceCount.map(Value.count),
+                         value: .count($0),
+                         prior: DailySummary.scopeComparable(.mobile, current, previous)
+                             ? previous?.mobileDeviceCount.map(Value.count) : nil,
                          polarity: .neutral)
                 },
             share("FileVault encrypted", \.fileVaultPct, "not encrypted",

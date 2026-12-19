@@ -134,6 +134,24 @@ final class FleetRollupWeightTests: XCTestCase {
 
     // MARK: The score
 
+    /// The workbook's score row has no prior, and no change, across a day on which the switch
+    /// changed which Macs the score counts.
+    func testTheScorePriorIsWithheldAcrossAFlipOfTheSwitchAndKeptWithoutOne() throws {
+        let recounted = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security", macsLeftOut: 90)
+        func score(_ days: [DailySummary]) throws -> FleetRollup.Metric {
+            try XCTUnwrap(model([("a", days)]).universal.first { $0.key == "securityScore" })
+        }
+        let flipped = try score([day("2026-12-01", devices: 100, score: 60),
+                                 day("2026-12-02", devices: 10, score: 80, scope: recounted)])
+        XCTAssertEqual(try XCTUnwrap(flipped.value), 80, accuracy: 0.0001)
+        XCTAssertNil(flipped.previous)
+        XCTAssertNil(flipped.delta)
+        let steady = try score([day("2026-12-01", devices: 10, score: 60, scope: recounted),
+                                day("2026-12-02", devices: 10, score: 80, scope: recounted)])
+        XCTAssertEqual(try XCTUnwrap(steady.previous), 60, accuracy: 0.0001)
+    }
+
     /// A recounted day's score reads the kept Macs for its security factors and every Mac for
     /// the patch, agent and mSCP factors: no one population, so it weighs the kept Macs.
     func testARecountedScoreWeighsTheKeptMacs() throws {
