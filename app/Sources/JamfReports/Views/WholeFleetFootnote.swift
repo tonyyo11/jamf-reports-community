@@ -36,20 +36,21 @@ struct WholeFleetFootnote: View {
 #Preview("Whole-fleet caption, switch on") {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true
-    return WholeFleetFootnote(figures: ["Patch Compliance"])
-        .environment(workspace)
-        .padding()
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
-        .background(Theme.Colors.winBG)
-        .preferredColorScheme(.dark)
+    return pagePreview(
+        VStack(alignment: .leading) {
+            PageHeader(kicker: "Operations", title: "Patch Compliance")
+            WholeFleetFootnote(figures: ["Patch Compliance"])
+            Spacer()
+        }.padding(24),
+        workspace: workspace)
 }
 
 #Preview("Whole-fleet caption, switch off") {
-    WholeFleetFootnote(figures: ["Patch Compliance"])
-        .environment(WorkspaceStore(demoMode: true))
-        .padding()
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 40)
-        .background(Theme.Colors.winBG)
-        .preferredColorScheme(.dark)
+    pagePreview(
+        VStack(alignment: .leading) {
+            PageHeader(kicker: "Operations", title: "Patch Compliance")
+            WholeFleetFootnote(figures: ["Patch Compliance"])
+            Spacer()
+        }.padding(24))
 }
 #endif
