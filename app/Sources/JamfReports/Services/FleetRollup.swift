@@ -31,8 +31,8 @@ struct FleetRollup: Sendable, Equatable {
     let profileCount: Int
     let totalDevices: Int
     let metrics: [Metric]
-    /// Set when some of the group's workspaces leave unmanaged devices out and others do not:
-    /// the figures then mix two bases. Nil when every workspace counts alike.
+    /// Set when some of the group's workspaces leave unmanaged devices out and others do not,
+    /// or some could not say: the figures then mix bases. Nil when every workspace counts alike.
     var mixedScope: String? = nil
 
     /// Aggregate `current` summaries (and `previous` for deltas). The caller
@@ -87,11 +87,20 @@ struct FleetRollup: Sendable, Equatable {
     }
 
     /// "mixed basis: N of M workspaces leave unmanaged devices out", when some do and some do
-    /// not; nil when all of them count alike (a marker on every day, or on none).
+    /// not; nil when all of them count alike (a confirmed marker on every day, or on none). A
+    /// marker that does not confirm exclusion is an unknown scope, never counted as leaving
+    /// devices out: it is said apart, as ", K could not say".
     static func mixedScopeNote(_ current: [DailySummary]) -> String? {
-        let leaving = current.filter { $0.fleetScope != nil }.count
-        guard leaving > 0, leaving < current.count else { return nil }
-        return "mixed basis: \(leaving) of \(current.count) workspaces leave unmanaged devices out"
+        let total = current.count
+        let leaving = current.filter { $0.fleetScope?.confirmsExclusion == true }.count
+        let unknown = current.filter { $0.fleetScope?.confirmsExclusion == false }.count
+        if leaving > 0, leaving < total {
+            let apart = unknown > 0 ? ", \(unknown) could not say" : ""
+            return "mixed basis: \(leaving) of \(total) workspaces leave unmanaged devices out" + apart
+        }
+        guard leaving == 0, unknown > 0, unknown < total else { return nil }
+        return "scope unknown: \(unknown) of \(total) workspaces could not say whether "
+            + "unmanaged devices were left out"
     }
 
     /// Whether each profile's newest day and its prior counted the Macs alike, and the
