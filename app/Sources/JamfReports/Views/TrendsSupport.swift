@@ -223,6 +223,46 @@ struct TrendStoryMarks: ChartContent {
     }
 }
 
+/// The line's name at its last point (`charts.story` guided and above), as Patch velocity names
+/// its titles: an unseen point with the name as a trailing annotation. The chart's x scale
+/// leaves `padding(for:)` to the right of the line for it. The hero and its PNG export share it.
+struct TrendLineEndLabel: ChartContent {
+    let date: Date
+    let value: Double
+    let text: String
+    let colour: Color
+
+    /// The longest the name runs before it is cut with an ellipsis.
+    static let maxWidth: CGFloat = 140
+    /// From the point's centre, not the dot's edge: the mark is zero-size, so this clears the
+    /// dot (radius 3 to 6 pt) and the high marker with air to spare.
+    static let gap: CGFloat = 12
+
+    /// How wide the name draws: `caption2` is 10 pt, and Helvetica measures a little narrower
+    /// than the system font, so the estimate is padded.
+    static func width(for text: String) -> CGFloat {
+        min(maxWidth, (ChartRenderer.textWidth(text, fontSize: 10) * 1.1).rounded(.up) + 2)
+    }
+
+    /// What the plot gives up on its right for the name and the gap before it.
+    static func padding(for text: String) -> CGFloat { width(for: text) + gap }
+
+    var body: some ChartContent {
+        PointMark(x: .value("Date", date), y: .value(text, value))
+            .symbolSize(0)
+            .annotation(position: .trailing, alignment: .leading, spacing: Self.gap) {
+                Text(text)
+                    .font(.caption2)
+                    .foregroundStyle(colour)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: Self.width(for: text), alignment: .leading)
+            }
+            // The chart's own description already names the line.
+            .accessibilityHidden(true)
+    }
+}
+
 struct ChartExportView: View {
     @Environment(\.percentFormat) private var percentFormat
     let trendPoints: [TrendPoint]
@@ -236,6 +276,8 @@ struct ChartExportView: View {
     var gapBreaks: [Date] = []
     let alertLevels: [AlertLevel]
     let shadesAlerts: Bool
+    /// `charts.story` guided and above: the line is named at its end.
+    var labelsLineEnd = false
 
     private struct ExportPoint: Identifiable {
         let index: Int
@@ -256,6 +298,9 @@ struct ChartExportView: View {
     }
 
     private var isPercentMetric: Bool { metric.unit == "%" }
+    private var endPadding: CGFloat {
+        labelsLineEnd ? 12 + TrendLineEndLabel.padding(for: axisLabel) : 12
+    }
     private var lastPoint: ExportPoint? { points.last }
     private var values: [Double] { points.map(\.value) }
     private var maxValue: Double { values.max() ?? 0 }
@@ -352,10 +397,17 @@ struct ChartExportView: View {
                         .overlay(RoundedRectangle(cornerRadius: 5)
                             .stroke(Color(hex: metric.colorHex), lineWidth: 1))
                 }
+
+                if labelsLineEnd {
+                    TrendLineEndLabel(date: lastPoint.date, value: lastPoint.value,
+                                      text: axisLabel, colour: Theme.Chart.textPrimary)
+                }
             }
         }
-        // Inset so the first and last points are not cut in half by the clipped plot.
-        .chartXScale(domain: yDomain, range: .plotDimension(padding: 12))
+        // Inset so the first and last points are not cut in half by the clipped plot; the end
+        // label sits inside it, to the right of the last point.
+        .chartXScale(domain: yDomain,
+                     range: .plotDimension(startPadding: 12, endPadding: endPadding))
         .chartYScale(domain: yValueDomain)
         .chartXAxis {
             AxisMarks(values: tickDates) { value in

@@ -28,6 +28,11 @@ struct TrendsHeroModel {
     /// The workspace's `alerts:` levels on the shown figure; none in demo mode.
     let alertLevels: [AlertLevel]
     let shadesAlerts: Bool
+    /// `charts.story` guided and above: a line chart names its line at the line's end.
+    let labelsLineEnd: Bool
+    /// What the plot leaves at its right: the date label's room, or the line's end label's.
+    /// Measured once here, not on every redraw of a hover.
+    let plotEndPadding: CGFloat
     /// The points Min · Max · Avg reads: the newest run measured one way (all of them when the
     /// figure's definition did not change in range).
     let statsRun: [TrendPoint]
@@ -155,7 +160,11 @@ struct TrendsHeroModel {
             definitionChanges: changes, gapBreaks: gapBreaks, domain: domain, yDomain: yDomain,
             percentTicks: TrendsView.percentTicks(for: yDomain),
             countTicks: TrendsView.countTicks(for: yDomain), alertLevels: levels,
-            shadesAlerts: story.tellsTakeaway, statsRun: statsRun,
+            shadesAlerts: story.tellsTakeaway, labelsLineEnd: story.tellsTakeaway,
+            plotEndPadding: story.tellsTakeaway
+                ? max(TrendAxis.endLabelPadding, TrendLineEndLabel.padding(for: label))
+                : TrendAxis.endLabelPadding,
+            statsRun: statsRun,
             currentPoint: demo ? points.last : store.currentPoints(metric: metric).last,
             delta: (changeValues.last ?? 0) - (changeValues.first ?? 0),
             takeawayText: takeaway(metric: metric, label: label, run: statsRun, story: story),

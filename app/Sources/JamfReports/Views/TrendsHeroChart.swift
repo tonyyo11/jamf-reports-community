@@ -228,7 +228,7 @@ struct TrendsHeroChart: View {
                 domain: domain,
                 range: metric == .mscpBandTrend
                     ? .plotDimension(padding: 0)
-                    : .plotDimension(startPadding: 10, endPadding: TrendAxis.endLabelPadding)
+                    : .plotDimension(startPadding: 10, endPadding: model.plotEndPadding)
             )
             .chartYScale(domain: model.plotDomain)
             .chartXSelection(value: $selection)
@@ -353,6 +353,10 @@ struct TrendsHeroChart: View {
                 // Always-visible dots; a one-day segment has no line
                 // but keeps its dot.
                 .filledSymbol(.circle, color: colour, area: 36)
+        }
+        if model.labelsLineEnd, let newest = model.points.last {
+            TrendLineEndLabel(date: newest.date, value: newest.value, text: label,
+                              colour: colour)
         }
     }
 
