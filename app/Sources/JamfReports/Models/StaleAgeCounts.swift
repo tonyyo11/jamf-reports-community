@@ -195,8 +195,7 @@ struct StaleAgeCounts: Codable, Sendable, Equatable {
     static func measure(
         _ rows: [DeviceComplianceRow], rule: StaleRule, computers: ComputerDateIndex?, now: Date
     ) -> (ages: StaleAgeCounts, rule: StaleRule) {
-        let applied = rule.needsComputers && computers == nil
-            ? StaleRule(days: rule.days, basis: [.checkIn]) : rule
+        let applied = rule.applied(computers: computers)
         // A Mac's missing Jamf binary is read only where the rule reads `computers` (its dates).
         let index = applied.needsComputers ? computers : nil
         let ages = StaleAgeCounts(measured: rows.map { row in

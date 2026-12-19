@@ -13,6 +13,17 @@ final class StaleRuleTests: XCTestCase {
         StaleRule(days: days, basis: basis)
     }
 
+    /// The rule a count applies: itself, or check-in alone where it reads dates only `computers`
+    /// has and none is there, so the summary, the workbook and the score agree.
+    func testAppliedFallsBackToTheCheckInWhenComputersAreMissing() {
+        let contact = rule([.contact], days: 21)
+        XCTAssertEqual(contact.applied(computers: nil).basis, [.checkIn])
+        XCTAssertEqual(contact.applied(computers: nil).days, 21)
+        let index = ComputerDateIndex([ComputerDates(jamfID: "1", serial: "S1")])
+        XCTAssertEqual(contact.applied(computers: index).basis, [.contact])
+        XCTAssertEqual(rule([.checkIn]).applied(computers: nil).basis, [.checkIn])
+    }
+
     // MARK: - Words and ordering
 
     func testBasisWordsAreReadIgnoringCaseAndSeparators() {

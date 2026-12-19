@@ -329,6 +329,19 @@ final class SecurityScoreMeasuresTests: XCTestCase {
         XCTAssertEqual(ages.unaged(atDays: rule.days), 1)
     }
 
+    /// A basis that reads `computers` dates, with no `computers` snapshot, counts the check-in
+    /// alone, as the daily summary does: the factor still judges the rows it has.
+    func testCheckedInWithNoComputersSnapshotCountsTheCheckInAlone() throws {
+        let rows = try decode([DeviceComplianceRow].self, """
+            [{"name": "a", "days_since_contact": "2"}, {"name": "b", "days_since_contact": "25"},
+             {"name": "c", "days_since_contact": "20"}]
+            """)
+        let result = try measures(
+            [Factor(.checkedIn, weight: 5)], sources: Sources(complianceRows: rows),
+            yaml: "thresholds:\n  stale_basis: [contact]\n  stale_device_days: 21\n")
+        XCTAssertEqual(result["checked_in"], Measure(passing: 2, evaluated: 3))
+    }
+
     func testCheckedInPassesAtExactlyTheWindowAndFailsOneDayLater() throws {
         let rows = try decode([DeviceComplianceRow].self, """
             [{"name": "at", "days_since_contact": "30"},

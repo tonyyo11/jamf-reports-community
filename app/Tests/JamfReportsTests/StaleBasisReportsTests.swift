@@ -115,6 +115,19 @@ final class StaleBasisReportsTests: XCTestCase {
             .hasPrefix("Stale threshold: 30 days |"), true)
     }
 
+    /// With no `computers` snapshot a contact basis counts the check-in alone, as the daily summary
+    /// does (`StaleRule.applied`), so the three rows still add up to the fleet.
+    func testActiveDevicesWithNoComputersSnapshotCountsTheCheckInAlone() throws {
+        let dash = try dashboard(
+            "thresholds:\n  stale_basis: [contact]\n  stale_device_days: 21\n")
+        try dash.writeActiveDevices()
+        XCTAssertEqual(try row(dash, "Active Devices", "Active (in contact)")[1], "3",
+                       "2, 2 and 20 days; M2 is 25")
+        XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "1")
+        XCTAssertEqual(try row(dash, "Active Devices", "Not counted (no usable date)")[1], "0")
+        XCTAssertEqual(try row(dash, "Active Devices", "Total Computers")[1], "4")
+    }
+
     func testActiveDevicesCountsTheInventoryDateWhenTheBasisListsIt() throws {
         let dash = try dashboard(both, computers: computers)
         try dash.writeActiveDevices()

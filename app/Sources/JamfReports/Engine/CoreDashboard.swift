@@ -895,7 +895,8 @@ struct CoreDashboard: Sendable {
     }
 
     private func isStale(_ row: DeviceComplianceRow, rule: StaleRule) -> Bool {
-        row.isStale(rule, computers: computerDates(for: rule), now: now)
+        let index = computerDates(for: rule)
+        return row.isStale(rule.applied(computers: index), computers: index, now: now)
     }
 
     /// Whether a Mac is in contact within `stale_device_days` and has a Jamf binary: the
@@ -903,7 +904,8 @@ struct CoreDashboard: Sendable {
     /// A Mac with no usable date, a date in the future or no Jamf binary is neither active nor
     /// stale.
     private func isActiveDevice(_ row: DeviceComplianceRow) -> Bool {
-        row.isActive(config.staleRule, computers: computerDates(for: config.staleRule), now: now)
+        let index = computerDates(for: config.staleRule)
+        return row.isActive(config.staleRule.applied(computers: index), computers: index, now: now)
     }
 
     /// The dates of each Mac in `computers`, only when `rule` counts a date the

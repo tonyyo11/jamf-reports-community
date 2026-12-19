@@ -190,6 +190,14 @@ struct StaleRule: Sendable, Equatable {
         !binaryMissing && isActive(age(of: inputs, now: now))
     }
 
+    /// The rule a count can apply: this one, or check-in alone when it reads dates only
+    /// `computers` has and there is no `computers` snapshot. The summary's ages, the workbook and
+    /// the score's `checked_in` factor all judge under it, so they agree where the snapshot is
+    /// missing.
+    func applied(computers: ComputerDateIndex?) -> StaleRule {
+        needsComputers && computers == nil ? StaleRule(days: days, basis: [.checkIn]) : self
+    }
+
     // MARK: - Age bands
 
     /// The band of a day count: recent up to 1x `days`, stale over 1x up to 3x, older over 3x

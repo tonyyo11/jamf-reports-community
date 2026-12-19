@@ -177,7 +177,8 @@ enum SecurityScoreInputs {
                 SecurityScoreMeasure(passing: $0.onLatest, evaluated: $0.devices)
             }
         case .checkedIn:
-            let rule = config?.staleRule ?? StaleRule(days: 30)
+            let rule = (config?.staleRule ?? StaleRule(days: 30))
+                .applied(computers: sources.computerDates)
             // Active Macs pass and stale Macs fail; a Mac with no usable date, a date in the
             // future or no Jamf binary is left out (`StaleRule.isActive`).
             return judged(sources.complianceRows) { row in
