@@ -2301,6 +2301,23 @@ struct AccountNameReduceProgress: View {
     return pagePreview(AuditView(selectedTab: tab)).defaultAppStorage(defaults)
 }
 
+#Preview("Config Doctor, source not permitted") {
+    let bare = FailureCause(kind: .missingPermission, names: [], hint: nil, exitCode: 5)
+    let rows = ConfigDoctorService.serverHealthRows(
+        refused: [ReportEngine.restrictedSoftwareKind: bare],
+        catalogPrivileges: CommandCatalog.supplementalNames(forKind:))
+    return Card(padding: 0) {
+        VStack(spacing: 0) {
+            ForEach(rows, id: \.id) { DoctorRowView(row: $0, onAction: { _ in }) }
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
 #Preview("Account-name removal running") {
     AccountNameReduceProgress(
         run: ReportEngine.AccountNameReduceRun(profile: "Example"), onStop: {})
