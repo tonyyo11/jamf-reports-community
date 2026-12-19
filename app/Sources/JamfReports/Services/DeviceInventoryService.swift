@@ -1023,17 +1023,10 @@ extension DeviceInventoryRecord {
 extension DeviceInventoryService {
 
     /// The Macs in the newest `computers` snapshot alone, unmerged, for the Protect match; nil
-    /// when the workspace has no such snapshot. The merged Devices load reads far more. Under a
-    /// scope these are the kept Macs; `cachedComputerRecordsSplit` also returns the rest.
-    static func cachedComputerRecords(
-        profile: String, scope: FleetScope = .whole
-    ) -> [DeviceInventoryRecord]? {
-        cachedComputerRecordsSplit(profile: profile, scope: scope)?.kept
-    }
-
-    /// The same Macs split by the one rule that says who is left out (`UnmanagedKeys`, built from
-    /// these rows and the newest `device-compliance` snapshot): a match keeps the left-out Macs
-    /// to tell an add-on row of a left-out Mac from a row no Mac owns.
+    /// when the workspace has no such snapshot. The merged Devices load reads far more. They
+    /// are split by the one rule that says who is left out (`UnmanagedKeys`, built from these
+    /// rows and the newest `device-compliance` snapshot): a match keeps the left-out Macs to
+    /// tell an add-on row of a left-out Mac from a row no Mac owns.
     static func cachedComputerRecordsSplit(
         profile: String, scope: FleetScope = .whole
     ) -> (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])? {
