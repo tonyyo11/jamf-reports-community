@@ -1669,7 +1669,8 @@ enum ConfigLoader {
         do {
             return try loadIfPresent(from: url)
         } catch {
-            warn(defaultsEffect, error.englishDescription)
+            // Not the error's own text: it names the path, and a run log can be read by peers.
+            warn(defaultsEffect, displayDetail(of: error) ?? "the file may be corrupt")
             return nil
         }
     }

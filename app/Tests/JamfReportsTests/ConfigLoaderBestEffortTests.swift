@@ -58,6 +58,22 @@ final class ConfigLoaderBestEffortTests: XCTestCase {
         XCTAssertTrue(result.warnings.first?.hasPrefix("the effect: ") == true)
     }
 
+    /// The reason lands in run logs peers can read, so it never carries the file's path.
+    func testTheWarningNamesNoPath() throws {
+        let url = folder.appendingPathComponent("config.yaml")
+        try latin1("thresholds:\n  stale_device_days: 45\n# caf\u{E9}\n").write(to: url)
+        let dangling = folder.appendingPathComponent("linked", isDirectory: true)
+        try FileManager.default.createDirectory(at: dangling, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: dangling.appendingPathComponent("config.yaml"),
+            withDestinationURL: folder.appendingPathComponent("gone.yaml"))
+        for file in [url, dangling.appendingPathComponent("config.yaml")] {
+            let seen = load(file).warnings.joined(separator: "\n")
+            XCTAssertFalse(seen.contains(folder.lastPathComponent), seen)
+            XCTAssertFalse(seen.contains(NSUserName()), seen)
+        }
+    }
+
     func testADanglingLinkIsAFileThatDoesNotLoad() throws {
         let url = folder.appendingPathComponent("config.yaml")
         try FileManager.default.createSymbolicLink(
@@ -97,5 +113,6 @@ final class ConfigLoaderBestEffortTests: XCTestCase {
         XCTAssertEqual(
             lines.all.filter { $0.hasPrefix("[warn] retention: config.yaml could not be read") }.count,
             1, "\(lines.all)")
+        XCTAssertFalse(lines.all.joined().contains(root.lastPathComponent), "\(lines.all)")
     }
 }
