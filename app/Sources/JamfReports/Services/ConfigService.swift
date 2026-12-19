@@ -386,13 +386,14 @@ enum ConfigService {
         }
         // `devices:` is emptied by turning its one key off; the encoder only rewrites a block the
         // root still has, so the old lines are removed here. The copy of the file is judged over
-        // the same blocks, so a comment that leaves with an emptied block is reported and kept.
+        // the emptied block too, so a comment that leaves with it is reported and kept. A retired
+        // block already makes its own copy and note (`removedRetiredKeys`).
         let emptied: Set<String> = document.root.mapping?.value(for: "devices") == nil
             ? ["devices"] : []
         let removed = Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
             .union(emptied)
         try backUpDropped(
-            from: document, rewriting: keys, removing: removed, at: url, into: &report)
+            from: document, rewriting: keys, removing: emptied, at: url, into: &report)
         let encoded = try YAMLCodec.encode(
             document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed)
         let writtenStamp = try replace(url, with: encoded)

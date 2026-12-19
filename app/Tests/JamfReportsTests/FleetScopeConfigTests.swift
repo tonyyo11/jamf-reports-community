@@ -166,23 +166,6 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertNil(result.report.backupName)
     }
 
-    /// A retired top-level block (`columns`) goes when a save rewrites the file, and its comments
-    /// go with it: the copy was already made, and the report now says what it holds.
-    func testARetiredBlocksCommentsAreReportedAsDropped() throws {
-        let root = try workspaceRoot()
-        let profile = "scope-\(UUID().uuidString.lowercased())"
-        let typed = "columns:\n  # the old column map\n  name: Computer Name\n"
-        try write(typed, profile: profile, root: root)
-        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
-        let result = try ConfigService.save(
-            profile: profile, state: loaded.state, existingDocument: loaded.document,
-            workspaceRoot: root)
-        XCTAssertFalse(try saved(profile: profile, root: root).contains("columns"))
-        XCTAssertEqual(result.report.removedRetiredKeys, ["columns"])
-        XCTAssertTrue(result.report.droppedComments, "the comment left with the block")
-        XCTAssertNotNil(result.report.backupName)
-    }
-
     // MARK: - The saved-file reader
 
     func testTheSavedFileReaderTellsAMissingFileFromOneItCannotRead() throws {
