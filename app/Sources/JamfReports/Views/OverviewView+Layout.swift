@@ -236,8 +236,15 @@ extension OverviewView {
 
     var liveTaskID: String {
         let sections = visibleLiveSections.map(\.rawValue).sorted().joined(separator: ",")
-        let loaded = workspace.summariesLoaded
-        return "\(workspace.profile)|\(workspace.demoMode)|\(loaded)|\(sections)"
+        return Self.liveTaskKey(
+            health: workspace.overviewHealthLoadKey, loaded: workspace.summariesLoaded,
+            sections: sections)
+    }
+
+    /// The live read's id: `health` is the key the other screens reload on, so a save in Config
+    /// or the end of a collect reads the saved scope and the sections again.
+    static func liveTaskKey(health: String, loaded: Bool, sections: String) -> String {
+        "\(health)|\(loaded)|\(sections)"
     }
 
     /// Reads the data-driven sections off the main thread, in the calling task:
