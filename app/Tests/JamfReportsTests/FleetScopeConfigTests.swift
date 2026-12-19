@@ -196,6 +196,25 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertEqual(warnings.count, 1, "the size refusal is named once")
     }
 
+    /// The loader reads UTF-8 only, so the screens and the report must refuse a config in another
+    /// encoding too, not read a scope the loader would never have loaded.
+    func testAConfigThatIsNotUTF8IsRefusedByTheSavedFileReaderAsTheLoaderRefusesIt() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        let file = root.appendingPathComponent("config.yaml")
+        let yaml = "devices:\n  exclude_unmanaged: true\n"
+        for (label, data) in [
+            ("UTF-16", try XCTUnwrap(yaml.data(using: .utf16))),
+            ("Latin-1", try XCTUnwrap(("# caf\u{E9}\n" + yaml).data(using: .isoLatin1))),
+        ] {
+            try data.write(to: file)
+            XCTAssertThrowsError(try ConfigLoader.readText(at: file), label)
+            var warnings: [String] = []
+            XCTAssertNil(
+                DeviceInventoryService.configMapping(root: root, warnings: &warnings), label)
+            XCTAssertEqual(warnings, ["Skipped config.yaml; it is not UTF-8 text"], label)
+        }
+    }
+
     /// The report reads a config up to `ConfigLoader.maxConfigBytes`; the screens must read the
     /// same file the same way, not call it unreadable from 256 KiB.
     func testAFileTheLoaderReadsIsReadByTheSavedFileReader() throws {

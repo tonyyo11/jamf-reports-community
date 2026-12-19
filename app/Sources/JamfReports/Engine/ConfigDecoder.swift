@@ -1503,6 +1503,9 @@ enum ConfigLoader {
         case decodeError(String, Error)
         case fileTooLarge(URL, bytes: Int)
         case notRegularFile(URL)
+        /// A link, or a file with another hard link, where a copy or a rewrite needs the file
+        /// itself: what is read through it may be another file.
+        case linked(URL)
 
         var errorDescription: String? {
             switch self {
@@ -1510,6 +1513,9 @@ enum ConfigLoader {
             case .encodingError(let u): return "Could not read config.yaml at \(u.path)"
             case .notRegularFile(let u):
                 return "config.yaml at \(u.path) is not a regular file"
+            case .linked(let u):
+                return "config.yaml at \(u.path) is a link, or has another hard link, so it was "
+                    + "not read and nothing was copied or written"
             case .fileTooLarge(let u, let bytes):
                 return "config.yaml at \(u.path) is \(bytes) bytes, over the "
                     + "\(ConfigLoader.maxConfigBytes / 1_048_576) MB limit"
@@ -1602,25 +1608,30 @@ enum ConfigLoader {
     /// The bytes of a config.yaml, read from one descriptor that was checked to be a regular
     /// file (a FIFO at the name cannot hang the read) and never past the cap: a file that grows
     /// between a size check and a read is still caught. Every read of a workspace's
-    /// config.yaml goes through here or `readText(at:)`.
-    static func readData(at url: URL) throws -> Data {
+    /// config.yaml goes through here or `readText(at:)`. A link at the name is read through
+    /// (the loader's recorded behaviour); a read whose bytes are copied or rewritten passes
+    /// `followSymlinks: false`, which refuses a link and a file with another hard link
+    /// (`LoadError.linked`), so what is copied is the file itself and not another file's text.
+    static func readData(at url: URL, followSymlinks: Bool = true) throws -> Data {
         do {
-            return try BoundedFile.read(url, limit: maxConfigBytes)
+            return try BoundedFile.read(url, limit: maxConfigBytes, followSymlinks: followSymlinks)
         } catch BoundedFile.Failure.tooLarge {
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
             throw LoadError.fileTooLarge(url, bytes: size ?? maxConfigBytes + 1)
         } catch BoundedFile.Failure.notRegular {
             throw LoadError.notRegularFile(url)
         } catch BoundedFile.Failure.unreadable(let code) {
+            if !followSymlinks, code == ELOOP || code == EMLINK { throw LoadError.linked(url) }
             throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         }
     }
 
-    /// `readData(at:)` as UTF-8 text; bytes that are not UTF-8 throw `LoadError.encodingError`.
-    static func readText(at url: URL) throws -> String {
-        guard let text = String(data: try readData(at: url), encoding: .utf8) else {
-            throw LoadError.encodingError(url)
-        }
+    /// `readData(at:followSymlinks:)` as UTF-8 text; bytes that are not UTF-8 throw
+    /// `LoadError.encodingError`.
+    static func readText(at url: URL, followSymlinks: Bool = true) throws -> String {
+        guard let text = String(
+            data: try readData(at: url, followSymlinks: followSymlinks), encoding: .utf8)
+        else { throw LoadError.encodingError(url) }
         return text
     }
 

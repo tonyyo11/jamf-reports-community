@@ -759,9 +759,13 @@ private extension DeviceInventoryService {
         guard let data = readData(url, root: root, maxBytes: maxBytes, warnings: &warnings) else {
             return nil
         }
-        return String(data: data, encoding: .utf8)
-            ?? String(data: data, encoding: .utf16)
-            ?? String(data: data, encoding: .isoLatin1)
+        // UTF-8 only, as `ConfigLoader.readText` reads a config.yaml: a file the loader refuses
+        // must not give the screens and the report a scope.
+        guard let text = String(data: data, encoding: .utf8) else {
+            warnings.append("Skipped \(url.lastPathComponent); it is not UTF-8 text")
+            return nil
+        }
+        return text
     }
 
     static func readData(
@@ -1046,7 +1050,18 @@ extension DeviceInventoryService {
         guard scope.excludesUnmanaged else { return (records, []) }
         let compliance = latestCachedJSON(
             dataDir: config.jamfCLIDataDir, names: CoreDashboard.complianceKinds, root: root
-        ).flatMap { jsonRows(from: $0, root: root, warnings: &warnings) }
+        ).flatMap { file -> [[String: Any]]? in
+            let before = warnings.count
+            let rows = jsonRows(from: file, root: root, warnings: &warnings)
+            if rows == nil {
+                // There, but not readable: the Macs are placed by the `computers` rows alone.
+                let why = warnings.dropFirst(before).last ?? "it could not be read"
+                AppLogger.event(.collect, .error,
+                    "device inventory: could not read \(file.lastPathComponent) for the left-out "
+                        + "Macs (\(why)); placed by the computers rows alone")
+            }
+            return rows
+        }
         let keys = scope.unmanagedKeys(computers: rows, compliance: compliance)
         func isKept(_ record: DeviceInventoryRecord) -> Bool {
             scope.keeps(jamfID: record.jamfID, serial: record.serial, keys: keys).isKept

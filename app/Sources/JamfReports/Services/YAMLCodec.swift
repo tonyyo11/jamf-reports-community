@@ -352,6 +352,7 @@ enum YAMLCodec {
     }
 
     private static func emitTopLevel(key: String, value: YAMLValue) -> [String] {
+        let key = emitKey(key)
         switch value {
         case .scalar(let scalar):
             return ["\(key): \(emitScalar(scalar))"]
@@ -368,21 +369,22 @@ enum YAMLCodec {
         let spaces = String(repeating: " ", count: indent)
         var lines: [String] = []
         for entry in mapping.entries {
+            let key = emitKey(entry.key)
             switch entry.value {
             case .scalar(let scalar):
-                lines.append("\(spaces)\(entry.key): \(emitScalar(scalar))")
+                lines.append("\(spaces)\(key): \(emitScalar(scalar))")
             case .mapping(let nested):
                 if nested.entries.isEmpty {
-                    lines.append("\(spaces)\(entry.key): {}")
+                    lines.append("\(spaces)\(key): {}")
                 } else {
-                    lines.append("\(spaces)\(entry.key):")
+                    lines.append("\(spaces)\(key):")
                     lines.append(contentsOf: emitMapping(nested, indent: indent + 2))
                 }
             case .sequence(let values):
                 if values.isEmpty {
-                    lines.append("\(spaces)\(entry.key): []")
+                    lines.append("\(spaces)\(key): []")
                 } else {
-                    lines.append("\(spaces)\(entry.key):")
+                    lines.append("\(spaces)\(key):")
                     lines.append(contentsOf: emitSequence(values, indent: indent + 2))
                 }
             }
@@ -422,17 +424,34 @@ enum YAMLCodec {
         spaces: String,
         indent: Int
     ) -> [String] {
+        let key = emitKey(entry.key)
         switch entry.value {
         case .scalar(let scalar):
-            return ["\(spaces)- \(entry.key): \(emitScalar(scalar))"]
+            return ["\(spaces)- \(key): \(emitScalar(scalar))"]
         case .mapping(let nested):
             // Two past the item's keys, which sit at indent + 2.
-            if nested.entries.isEmpty { return ["\(spaces)- \(entry.key): {}"] }
-            return ["\(spaces)- \(entry.key):"] + emitMapping(nested, indent: indent + 4)
+            if nested.entries.isEmpty { return ["\(spaces)- \(key): {}"] }
+            return ["\(spaces)- \(key):"] + emitMapping(nested, indent: indent + 4)
         case .sequence(let values):
-            if values.isEmpty { return ["\(spaces)- \(entry.key): []"] }
-            return ["\(spaces)- \(entry.key):"] + emitSequence(values, indent: indent + 2)
+            if values.isEmpty { return ["\(spaces)- \(key): []"] }
+            return ["\(spaces)- \(key):"] + emitSequence(values, indent: indent + 2)
         }
+    }
+
+    /// `key` as the block reader gets it back whole: as it is when its line splits at the key's
+    /// end and starts no list item or flow collection, else single-quoted, which the reader's
+    /// quote tracking steps over (a `: `, a ` #`, a quote or a backslash in the key). The reader
+    /// keeps a quoted key's quotes as part of the key (only flow keys are unquoted), so a key it
+    /// read in quotes is written as it is and a second save changes nothing.
+    private static func emitKey(_ key: String) -> String {
+        // `singleLine` leaves LF and CR, which a value escapes inside quotes but a key cannot.
+        let key = String(String.UnicodeScalarView(singleLine(key).unicodeScalars.map {
+            $0 == "\n" || $0 == "\r" ? " " : $0
+        }))
+        let probe = parseKeyValue(stripInlineComment(key + ": x"))
+        let startsStructure = key.hasPrefix("- ") || key.first == "{" || key.first == "["
+        if probe?.key == key, probe?.value == "x", !startsStructure { return key }
+        return "'" + key.replacingOccurrences(of: "'", with: "''") + "'"
     }
 
     private static func emitScalar(_ scalar: YAMLScalar) -> String {

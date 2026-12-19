@@ -181,15 +181,29 @@ struct SnapshotFleetDrift {
             .filter { Calendar.current.isDate($0.date, inSameDayAs: date) }
             .max { $0.date < $1.date }
             .flatMap { file -> [[String: Any]]? in
-                guard case .success(let bytes) = SnapshotPair.read(
+                switch SnapshotPair.read(
                     file.url, limit: BoundedFile.limit(forKind: "device-compliance"),
-                    dataDir: dataDir) else { return nil }
-                return ReportEngine.snapshotRows(bytes)
+                    dataDir: dataDir) {
+                case .success(let bytes):
+                    if let rows = ReportEngine.snapshotRows(bytes) { return rows }
+                    logUnreadableCompliance(SnapshotReadFailure(.undecodable, file: file.url))
+                case .failure(let failure):
+                    logUnreadableCompliance(failure)
+                }
+                return nil
             }
         let keys = scope.unmanagedKeys(
             computers: ReportEngine.snapshotRows(data), compliance: compliance)
         return ComputerSnapshot(
             rows: plain.rows, fileVaultReported: plain.fileVaultReported, keys: keys)
+    }
+
+    /// A compliance file that is there but cannot be read keys the day by its `computers` rows
+    /// alone, as a day with no file does; the log names the file, so the two are told apart.
+    private static func logUnreadableCompliance(_ failure: SnapshotReadFailure) {
+        AppLogger.event(.report, .error,
+            "fleet drift: could not read \(failure.file ?? "a device-compliance snapshot") for the "
+                + "left-out Macs (\(failure.text)); placed by the computers rows alone")
     }
 
     enum FileVaultChange: Equatable { case turnedOff, stoppedReporting }
