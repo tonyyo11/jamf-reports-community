@@ -96,44 +96,69 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
 
     // MARK: 4: the workbook's chart series
 
-    private func chartFiles(of days: [DailySummary], charts: Bool = true) throws -> [String: Data] {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("jrc-boundary-\(UUID().uuidString)", isDirectory: true)
-        let summaries = root.appendingPathComponent("summaries", isDirectory: true)
-        let pngs = root.appendingPathComponent("pngs", isDirectory: true)
-        for folder in [summaries, pngs] {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-        for summary in days {
-            try JSONEncoder().encode(summary)
-                .write(to: summaries.appendingPathComponent("summary_\(summary.date).json"))
-        }
-        let config = try ConfigLoader.loadFromString(
-            "charts:\n  device_state_trend:\n    enabled: true\n")
-        ReportEngine(config: config, dataDir: root).renderChartSheet(
-            workbook: Workbook(), summariesDir: summaries, pngOutputDir: pngs, profile: "p")
-        var files: [String: Data] = [:]
-        for name in try FileManager.default.contentsOfDirectory(atPath: pngs.path) {
-            for kind in ["fleet-trend", "security-trend", "stale-trend"] where name.contains(kind) {
-                files[kind] = try Data(contentsOf: pngs.appendingPathComponent(name))
-            }
-        }
-        return files
+    private func chartDay(
+        _ date: String, scope: RecordedFleetScope? = nil, staleDays: Int = 30,
+        patchBasis: String = DailySummary.deviceWeightedPatchBasis
+    ) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 100, fileVaultPct: 90, compliancePct: nil,
+            staleCount: 5, osCurrentPct: 70, crowdstrikePct: nil, patchPct: 80,
+            source: "jamf-cli", patchPctBasis: patchBasis,
+            staleRule: RecordedStaleRule(StaleRule(days: staleDays)), fleetScope: scope)
     }
 
-    func testTheChartSheetMarksAFlipOfTheSwitchOnEveryMacSeries() throws {
-        let values = ["2026-12-01", "2026-12-02", "2026-12-03"]
-        let flipped = try chartFiles(of: values.enumerated().map { index, date in
-            day(date, scope: index == 0 ? nil : Self.bothOut)
-        })
-        let steady = try chartFiles(of: values.map { day($0, scope: Self.bothOut) })
-        for kind in ["fleet-trend", "security-trend", "stale-trend"] {
-            XCTAssertNotNil(flipped[kind], "\(kind) was drawn")
-            XCTAssertNotEqual(
-                flipped[kind], steady[kind],
-                "\(kind): the line steps where the switch flipped, so it must be marked")
+    /// The three Mac lines the sheet draws beside Patch, as `renderChartSheet` builds them.
+    private func macLines(_ days: [DailySummary]) -> [ChartSeries] {
+        [ReportEngine.chartSeries(
+            "Total Computers", .managedDevices, points: [], in: days, scopeOnly: true),
+         ReportEngine.chartSeries("FileVault %", .fileVault, points: [], in: days, scopeOnly: true),
+         ReportEngine.chartSeries("Stale Devices", .stale, points: [], in: days, scopeOnly: true)]
+    }
+
+    func testTheChartSheetMarksAFlipOfTheSwitchOnEveryMacLine() {
+        let days = [chartDay("2026-12-01"), chartDay("2026-12-02", scope: Self.bothOut),
+                    chartDay("2026-12-03", scope: Self.bothOut)]
+        for line in macLines(days) {
+            XCTAssertEqual(line.definitionChanges, [days[1].parsedDate], line.label)
+            XCTAssertNotNil(line.definitionChangeReason, line.label)
         }
+    }
+
+    func testTheChartSheetMarksNothingOnDaysCountedTheSameWay() {
+        let days = [chartDay("2026-12-01", scope: Self.bothOut),
+                    chartDay("2026-12-02", scope: Self.bothOut)]
+        for line in macLines(days) {
+            XCTAssertTrue(line.definitionChanges.isEmpty, line.label)
+            XCTAssertNil(line.definitionChangeReason, line.label)
+        }
+    }
+
+    /// Decision 9: with the switch off the sheet is as before, so a stale rule that changed
+    /// between two days (a basis `TrendStore` marks on its own screen) is not drawn here.
+    func testTheChartSheetIsAsBeforeWithTheSwitchOffAcrossAStaleRuleChange() {
+        let days = [chartDay("2026-12-01"), chartDay("2026-12-02", staleDays: 45)]
+        for line in macLines(days) {
+            XCTAssertTrue(line.definitionChanges.isEmpty, line.label)
+            XCTAssertNil(line.definitionChangeReason, line.label)
+        }
+    }
+
+    func testPatchKeepsItsOwnBasisMarkWhateverTheSwitchSays() {
+        let days = [chartDay("2026-12-01", patchBasis: "per-title"), chartDay("2026-12-02")]
+        let patch = ReportEngine.chartSeries("Patch %", .patch, points: [], in: days)
+        XCTAssertEqual(patch.definitionChanges, [days[1].parsedDate])
+    }
+
+    func testTheSheetBuildsEveryLineThroughTheOneBuilder() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Engine/ReportEngine.swift"),
+            encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "func renderChartSheet"))
+        let end = try XCTUnwrap(source.range(of: "static func chartSeries"))
+        let body = String(source[start.lowerBound..<end.lowerBound])
+        XCTAssertFalse(body.contains("ChartSeries("), "a line built by hand skips the scope marks")
     }
 }
 

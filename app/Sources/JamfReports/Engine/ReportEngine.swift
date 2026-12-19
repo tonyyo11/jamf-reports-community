@@ -1669,7 +1669,8 @@ struct ReportEngine: Sendable {
             }
             if !fleetPoints.isEmpty {
                 let series = Self.chartSeries(
-                    "Total Computers", .managedDevices, points: fleetPoints, in: summaries)
+                    "Total Computers", .managedDevices, points: fleetPoints, in: summaries,
+                    scopeOnly: true)
                 if let png = ChartRenderer.lineChart(
                     series: [series], yAxis: .count, title: "Fleet Size Trend", yLabel: "Macs",
                     footnote: ChartRenderer.storyNote([series], yAxis: .count,
@@ -1695,7 +1696,7 @@ struct ReportEngine: Sendable {
             var secSeries: [ChartSeries] = []
             if !fvPoints.isEmpty {
                 secSeries.append(Self.chartSeries(
-                    "FileVault %", .fileVault, points: fvPoints, in: summaries))
+                    "FileVault %", .fileVault, points: fvPoints, in: summaries, scopeOnly: true))
             }
             if !patchPoints.isEmpty {
                 secSeries.append(Self.chartSeries(
@@ -1724,7 +1725,7 @@ struct ReportEngine: Sendable {
                 }
                 if !stalePoints.isEmpty {
                     let series = Self.chartSeries(
-                        "Stale Devices", .stale, points: stalePoints, in: summaries)
+                        "Stale Devices", .stale, points: stalePoints, in: summaries, scopeOnly: true)
                     if let png = ChartRenderer.lineChart(
                         series: [series], yAxis: .count, title: "Stale Device Count Trend",
                         yLabel: "Macs",
@@ -1768,16 +1769,21 @@ struct ReportEngine: Sendable {
     }
 
     /// A Charts-sheet line with the days its definition changed, as the Trends screen marks
-    /// them: a flip of the scope switch steps the Mac and security figures, and a patch day
-    /// recorded under another basis steps patch. Every line of the sheet is made here.
+    /// them. Patch carries every basis change it always did. A Mac line (`scopeOnly`) is marked
+    /// only where a day carries the scope marker, so a workspace with the switch off draws the
+    /// sheet as before even across a stale-rule change, which Trends marks on its own screen.
+    /// Every line of the sheet is made here.
     static func chartSeries(
         _ label: String, _ metric: TrendSeries.Metric, points: [(date: Date, value: Double)],
-        in summaries: [DailySummary]
+        in summaries: [DailySummary], scopeOnly: Bool = false
     ) -> ChartSeries {
-        ChartSeries(
+        let marked = !scopeOnly || summaries.contains { $0.fleetScope != nil }
+        return ChartSeries(
             label: label, color: ChartPalette.cgColor(forMetric: metric), points: points,
-            definitionChanges: TrendStore.definitionChangeDates(of: metric, in: summaries),
-            definitionChangeReason: TrendStore.definitionChangeReason(of: metric, in: summaries))
+            definitionChanges: marked
+                ? TrendStore.definitionChangeDates(of: metric, in: summaries) : [],
+            definitionChangeReason: marked
+                ? TrendStore.definitionChangeReason(of: metric, in: summaries) : nil)
     }
 
     /// The OS adoption chart's bars: one per macOS major from the newest `inventory-summary`,
