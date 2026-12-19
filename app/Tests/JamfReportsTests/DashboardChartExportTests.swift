@@ -128,6 +128,17 @@ final class DashboardChartExportTests: XCTestCase {
                     source: source) { Color.clear })
             try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
         }
+        // The explicit footnote of an export that names a report command, live and in demo mode.
+        for (name, demo) in [("footnote-live", false), ("footnote-demo", true)] {
+            let source = FigureSource.named("pro report security", demo: demo)
+            let png = DashboardChartExport.png(
+                DashboardExportCanvas(
+                    title: "Compliance Bands", subtitle: "Compliance Posture",
+                    footnote: "Source: \(source) · 12 devices banded by control-gap count") {
+                        Color.clear
+                    })
+            try XCTUnwrap(png).write(to: out.appendingPathComponent("export-canvas-\(name).png"))
+        }
     }
 
     // MARK: - An exported image is output, so it is English
