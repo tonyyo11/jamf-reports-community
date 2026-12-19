@@ -641,7 +641,7 @@ final class FleetScopeHistoryTests: XCTestCase {
         let wholeFleet = day("2026-12-02", scope: Self.wholeSecurity, devices: 90)  // 4 left out
         let other = day("2026-12-02", devices: 10)
         let weighted = try XCTUnwrap(
-            FleetRollup.deviceWeighted([wholeFleet, other], \.fileVaultPct, security: true))
+            FleetRollup.deviceWeighted([wholeFleet, other], \.fileVaultPct, reach: .security))
         XCTAssertEqual(weighted, 90, accuracy: 0.0001)
         // Different shares make the weight visible: 94 weighs 94 Macs, not 90.
         let low = DailySummary(
@@ -653,7 +653,7 @@ final class FleetScopeHistoryTests: XCTestCase {
             staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
             source: "jamf-cli")
         let mixed = try XCTUnwrap(
-            FleetRollup.deviceWeighted([low, high], \.fileVaultPct, security: true))
+            FleetRollup.deviceWeighted([low, high], \.fileVaultPct, reach: .security))
         XCTAssertEqual(mixed, (50.0 * 94 + 100.0 * 6) / 100, accuracy: 0.0001)
         XCTAssertEqual(
             try XCTUnwrap(FleetRollup.deviceWeighted([low, high], \.fileVaultPct)),

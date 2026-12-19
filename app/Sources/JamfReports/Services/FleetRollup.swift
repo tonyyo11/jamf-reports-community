@@ -60,20 +60,22 @@ struct FleetRollup: Sendable, Equatable {
                 $0.staleCount.map(Double.init)
             },
             weightedMetric("fileVault", "FileVault %", current, securityPrevious, \.fileVaultPct,
-                           security: true),
-            weightedMetric("sip", "SIP %", current, securityPrevious, \.sipPct, security: true),
+                           reach: .security),
+            weightedMetric("sip", "SIP %", current, securityPrevious, \.sipPct, reach: .security),
             weightedMetric("firewall", "Firewall %", current, securityPrevious, \.firewallPct,
-                           security: true),
+                           reach: .security),
             weightedMetric("gatekeeper", "Gatekeeper %", current, securityPrevious,
-                           \.gatekeeperPct, security: true),
-            // Across the per-title mean and the device-weighted figure there is no prior.
+                           \.gatekeeperPct, reach: .security),
+            // Across the per-title mean and the device-weighted figure there is no prior. Patch
+            // counts the whole fleet either way, so it weighs every Mac on both days.
             weightedMetric("patch", "Patch %", current,
-                           samePatchBasis(current + previous) ? previous : [], \.patchPct),
+                           samePatchBasis(current + previous) ? previous : [], \.patchPct,
+                           reach: ScopeReach.none),
             weightedMetric("osCurrent", "OS Current %", current, macsPrevious, \.osCurrentPct),
             // A changed `score_factors` list moves the score without the fleet changing.
             weightedMetric("securityScore", "Security Score", current,
                            sameScoreBasis(current + previous) ? securityPrevious : [],
-                           \.securityScore, security: true),
+                           \.securityScore, reach: .security),
         ]
         return FleetRollup(
             groupName: groupName,
@@ -128,12 +130,12 @@ struct FleetRollup: Sendable, Equatable {
     private static func weightedMetric(
         _ key: String, _ label: String,
         _ current: [DailySummary], _ previous: [DailySummary],
-        _ keyPath: KeyPath<DailySummary, Double?>, security: Bool = false
+        _ keyPath: KeyPath<DailySummary, Double?>, reach: ScopeReach = .macs
     ) -> Metric {
         Metric(
             key: key, label: label, unit: .percent,
-            value: deviceWeighted(current, keyPath, security: security),
-            previous: deviceWeighted(previous, keyPath, security: security)
+            value: deviceWeighted(current, keyPath, reach: reach),
+            previous: deviceWeighted(previous, keyPath, reach: reach)
         )
     }
 
@@ -158,19 +160,18 @@ struct FleetRollup: Sendable, Equatable {
     /// reporting profiles have zero devices). Internal (not private) — reused by
     /// `FleetWorkbookModel` for per-date and per-baseline weighting.
     ///
-    /// A `security` share of a day that recorded `securityWholeFleet` is over every Mac, so it
-    /// is weighted by the kept total plus the Macs left out; any other day by its kept total.
+    /// Each day weighs by the Macs its figure was measured over (`DailySummary.rollupWeight`):
+    /// the kept Macs for a scoped figure (`.macs`), every Mac for a whole-fleet one (`.none`),
+    /// and for a `.security` share the Macs its aggregate held.
     static func deviceWeighted(
         _ summaries: [DailySummary], _ keyPath: KeyPath<DailySummary, Double?>,
-        security: Bool = false
+        reach: ScopeReach = .macs
     ) -> Double? {
         var weightedSum = 0.0
         var weight = 0
         for summary in summaries {
             guard let pct = summary[keyPath: keyPath] else { continue }
-            let devices = security && summary.fleetScope?.securityWholeFleet == true
-                ? summary.totalDevices + (summary.fleetScope?.macsLeftOut ?? 0)
-                : summary.totalDevices
+            let devices = summary.rollupWeight(reach)
             weightedSum += pct * Double(devices)
             weight += devices
         }
