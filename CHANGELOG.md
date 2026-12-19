@@ -87,6 +87,8 @@ versions in this repository map to git tags.
 - Each mobile platform has its own lines on Trends, from the first collect that recorded per-platform figures.
 - The Overview can show one platform: a control in the header limits the Devices tile, the score cards and the mobile section to it, and names what it leaves out. The Jamf School Overview shows that platform's card alone. The choice lasts until you switch workspace or quit.
 - A switch to leave unmanaged devices out of the app's figures: **Config > Output > Device scope > Leave unmanaged devices out** (`devices.exclude_unmanaged`, off by default, Jamf Pro and Jamf School). With it on, Macs and mobile devices whose managed flag is false leave the totals, shares, charts, scores and tiles in the daily summary, the Overview, Trends, the workbook and CSV folder, the HTML report and PDF and the alerts, and every one of those says how many it left out. A device with no readable managed state is kept and counted apart. The Devices list, Jamf binary missing, the enrollment safety net, Management Health and the weekly device scan keep seeing every Mac; the Devices list opens with a removable "Unmanaged devices left out" filter. Figures Jamf computes for the whole server and figures whose rows carry no device ID (agent coverage, mSCP compliance) keep counting every device. Trends and the alerts read a flip of the switch as a change of definition, never a fall in the fleet, and the daily summary records which basis each day was counted on. With the switch off nothing changes.
+- Health Audit's tables sort when you click a column header, and clicking again reverses the order. Each table remembers its sort on this Mac. The findings table sorts by the name it shows, Severity sorts from Critical down instead of by its raw text, a count shown as a dash sorts last in both directions, and group IDs sort as numbers.
+- Management settings show how many restricted-software records the Jamf Pro login can read: one line on the Health Audit's Management settings card and a Restricted software section in the Management Settings tab, collected with jamf-cli 1.38.0 or later. Only the count is saved, never a record's name. A login without the *Read Restricted Software* privilege sees "Not permitted" there, and the app still works.
 
 ### Changed
 
@@ -206,6 +208,8 @@ versions in this repository map to git tags.
 - A share on Trends shows how many devices it counts, for example 120 of 210 reporting managed devices.
 - A figure that covers more than the chosen platform stays on the Overview, labelled with what it covers.
 - The Overview's Security Agents tiles say where their count comes from: "47 of 100 Macs · connected, per Jamf Pro". Security › Security coverage names its rows "In Jamf Protect" and "In Jamf Security Cloud", since they count the Macs each product lists, so the two figures for Jamf Protect no longer look like a disagreement.
+- The Management Settings tab gains a Restricted software section: the number of restricted-software records the login can read.
+- Group hygiene shows a dash in Members for a group the app has no member count for, where it showed a red 0, and sorts it last. A group the platform inventory lists with 0 members still shows 0.
 
 ### Removed
 

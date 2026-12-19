@@ -342,6 +342,7 @@ extension DemoData {
             let group = unused[String(id)]
             return GroupSpec(
                 id: id, name: group?.name ?? "", smart: group?.type == "smart",
+                // Every demo unused group carries a count (`DemoDataSecurityTests` unwraps them).
                 members: group?.memberCount ?? 0, description: description)
         }
         return [

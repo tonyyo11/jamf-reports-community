@@ -212,6 +212,20 @@ final class PageTableMetricsTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(type, PageTableMetrics.pillWidth(
                     ["Static", "Smart"].map { Self.translated($0, language) },
                     glyph: differentiate), tag)
+                XCTAssertGreaterThanOrEqual(type, PageTableMetrics.headerFit(
+                    Self.translated("Type", language), min: 0, ideal: 0, sortable: true).ideal, tag)
+                let counts = AuditView.hygieneCountWidths(
+                    idTitle: Self.translated("ID", language),
+                    membersTitle: Self.translated("Members", language))
+                let membersTitle = Self.translated("Members", language)
+                XCTAssertEqual(
+                    PageTableMetrics.headerFit(membersTitle, min: 0, ideal: 0, sortable: true)
+                        .ideal,
+                    PageTableMetrics.headerFit(membersTitle, min: 0, ideal: 0).ideal
+                        + PageTableMetrics.sortIndicatorWidth, tag)
+                XCTAssertGreaterThanOrEqual(counts.members, PageTableMetrics.headerFit(
+                    membersTitle, min: 0, ideal: 0, sortable: true).ideal, tag)
+                XCTAssertGreaterThanOrEqual(counts.id, 44, tag)
                 print("width \(tag) finding \(widths.finding) severity \(widths.severity) "
                       + "recommendation \(widths.recommendation) "
                       + "(title \(recommendationTitle)) total \(total) type \(type)")

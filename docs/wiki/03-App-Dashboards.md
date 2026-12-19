@@ -198,8 +198,9 @@ Overview, Fleet, Devices, Trends and Health Audit: where the fleet stands and ho
   **Management health** below.
   A **Management settings** card lists which of the server's SSO, client check-in,
   re-enrollment and log retention settings changed in the last 30 days, and when; it judges no
-  setting. The workbook's **Management Settings** tab has every saved value. On a fleet with no
-  Macs the card leaves out check-in.
+  setting. It also counts the server's restricted-software records (when the login can read
+  them). The workbook's **Management Settings** tab has every saved value. On a fleet with no
+  Macs the card leaves out check-in and restricted software.
   A **Server and admin health** card (Jamf Pro workspaces, jamf-cli 1.38.0 or later) shows the
   server's own credentials with the days left: the built-in certificate authority, the SSO
   signing certificate and each volume purchasing token, marked **EXPIRING** inside

@@ -22,6 +22,7 @@ enum ServerHealthReduction {
         case ReportEngine.patchTitleConfigurationsKind: return patchTitles(object)
         case ReportEngine.adeDevicesKind: return adeDevices(object)
         case ReportEngine.prestageScopeKind: return prestageScope(object)
+        case ReportEngine.restrictedSoftwareKind: return restrictedSoftware(object)
         default:
             guard let fields = settingsFields[kind] else { return nil }
             return settings(object, fields: fields)
@@ -377,5 +378,13 @@ extension ServerHealthReduction {
         let kept = map.mapValues { ($0 as? String) ?? ($0 as? Int).map(String.init) ?? "" }
         return try? JSONSerialization.data(
             withJSONObject: ["serialsByPrestageId": kept], options: [.sortedKeys])
+    }
+
+    /// `{total}`: how many restricted-software records the server holds. The names, ids and
+    /// process names name the software an organization blocks and are not saved. `null` and `[]`
+    /// are a real zero; an answer that is not a list saves nothing, so it reads as unreadable.
+    fileprivate static func restrictedSoftware(_ object: Any) -> Data? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        return try? JSONSerialization.data(withJSONObject: ["total": rows.count])
     }
 }

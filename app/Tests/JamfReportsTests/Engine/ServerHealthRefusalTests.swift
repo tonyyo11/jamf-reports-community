@@ -8,7 +8,7 @@ final class ServerHealthRefusalTests: XCTestCase {
     private var root: URL!
     private var answers: URL!
     private let profile = "healthcapture"
-    private let kind = "certificate-authority"
+    private var kind = "certificate-authority"
     private let envelope = """
         {"error":"request failed","message":"permission denied (HTTP 403)","exitCode":5,\
         "hint":"Required privilege(s): Read Example Things."}
@@ -118,6 +118,17 @@ final class ServerHealthRefusalTests: XCTestCase {
         let (log, _) = try await collect(stdout: bare, exit: 5)
         XCTAssertTrue(log.contains(
             "[info] \(kind): not permitted for this login; see Config Doctor"), "\(log)")
+    }
+
+    /// A Classic list row lists no privilege, so the refusal names none; the log line still
+    /// names the one the app's supplement holds, as the Management settings card does.
+    func testABareRestrictedSoftwareRefusalLogsTheSupplementedPrivilege() async throws {
+        kind = ReportEngine.restrictedSoftwareKind
+        let bare = #"{"error":"request failed","message":"forbidden","exitCode":5}"#
+        let (log, _) = try await collect(stdout: bare, exit: 5)
+        XCTAssertTrue(log.contains(
+            "[info] \(kind): not permitted for this login (Read Restricted Software); "
+                + "see Config Doctor"), "\(log)")
     }
 
     func testARefusalDoesNotFailARunThatAsksForLiveDataOnly() async throws {

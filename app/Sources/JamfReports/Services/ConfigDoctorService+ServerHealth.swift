@@ -4,7 +4,8 @@ extension ConfigDoctorService {
 
     /// `.suggest`: the API role is refused a server-health source. Not-set-up kinds are no
     /// finding. Privilege names come from jamf-cli's hint, else from jamf-cli's command list
-    /// (`catalogPrivileges`); with neither the row says so.
+    /// (`catalogPrivileges`, which falls back to the app's own supplement); with none the row
+    /// says so.
     static func serverHealthRows(
         refused: [String: FailureCause], catalogPrivileges: (String) -> [String] = { _ in [] }
     ) -> [DoctorRow] {
@@ -52,8 +53,14 @@ extension ConfigDoctorService {
         // Reading jamf-cli's command list runs jamf-cli, so only with probes and a refusal.
         let catalog = includeProbes && !refused.isEmpty ? CommandCatalog.installed() : nil
         return serverHealthRows(
-            refused: refused, catalogPrivileges: { catalog?.privileges(forKind: $0) ?? [] })
+            refused: refused, catalogPrivileges: { privilegeNames(forKind: $0, catalog: catalog) })
             + optInRows(profile: profile, config: config)
+    }
+
+    /// The names a refused source needs: the catalog's, else (no catalog read) the app's own
+    /// supplement.
+    static func privilegeNames(forKind kind: String, catalog: CommandCatalog?) -> [String] {
+        catalog?.privileges(forKind: kind) ?? CommandCatalog.supplementalNames(forKind: kind)
     }
 
     /// `collect_opt_in` read from the file as typed (the decoder reads a non-list as empty), and

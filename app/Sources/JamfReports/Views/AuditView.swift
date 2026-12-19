@@ -44,9 +44,12 @@ struct AuditFinding: Identifiable, Codable {
     ///
     /// OK findings legitimately carry `affected: 0` (the control passed)
     /// and are excluded from this substitution.
-    var affectedDisplay: String {
-        if affected == 0 && severity.uppercased() != "OK" { return "—" }
-        return "\(affected)"
+    var affectedDisplay: String { reportedAffected.map(String.init) ?? "—" }
+
+    /// The count, or nil where "0" means "not reported" (the rule above); the Affected column
+    /// sorts such a finding last, never as 0.
+    var reportedAffected: Int? {
+        affected == 0 && severity.uppercased() != "OK" ? nil : affected
     }
 
     enum CodingKeys: String, CodingKey {
@@ -72,9 +75,15 @@ struct AuditFinding: Identifiable, Codable {
 struct UnusedGroup: Identifiable, Codable {
     let id: String
     let name: String
-    let memberCount: Int
+    /// nil when no source reported it: jamf-cli's analyzer prints 0 for every group, so a 0 it
+    /// printed is no count and `merging` drops it.
+    let memberCount: Int?
     let type: String
     let reason: String?
+
+    fileprivate func withMemberCount(_ count: Int?) -> UnusedGroup {
+        UnusedGroup(id: id, name: name, memberCount: count, type: type, reason: reason)
+    }
 
     var reasonLabel: String {
         let trimmed = reason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -86,27 +95,31 @@ struct UnusedGroup: Identifiable, Codable {
     /// limitation). The platform-API `groups` snapshot has the correct value
     /// in `membershipCount`, keyed by `groupJamfProId`. This helper builds the
     /// id → count map from the supplied groups-list JSON and rewrites each
-    /// `UnusedGroup`'s `memberCount` to match. Falls back to the analyzer's
-    /// value (typically 0) when no platform record exists for that id.
+    /// `UnusedGroup`'s `memberCount` to match. With no platform record for an id the count
+    /// stays unknown (nil), unless the analyzer printed a non-zero one: its 0 means nothing.
+    /// Only COMPUTER rows count: the analyzer lists computer groups, and a mobile group can
+    /// share an id (`GroupInventoryService` splits the snapshot the same way).
     static func merging(_ unused: [UnusedGroup], withGroupCounts groupsJSON: Data?) -> [UnusedGroup] {
-        guard let data = groupsJSON,
-              let array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
-            return unused
-        }
+        guard let data = groupsJSON, let parsed = LenientElement<GroupsListRow>.rows(in: data)
+        else { return unused.map { $0.withMemberCount(analyzerCount($0)) } }
         var counts: [String: Int] = [:]
-        for entry in array {
-            guard let id = entry["groupJamfProId"] as? String else { continue }
-            if let n = entry["membershipCount"] as? Int {
-                counts[id] = n
-            } else if let n = entry["membershipCount"] as? NSNumber {
-                counts[id] = n.intValue
-            }
+        for row in parsed.rows where row.type?.uppercased() == "COMPUTER" {
+            if let id = row.jamfProID, let count = row.membershipCount { counts[id] = count }
         }
-        return unused.map { g in
-            guard let real = counts[g.id], real != g.memberCount else { return g }
-            return UnusedGroup(id: g.id, name: g.name, memberCount: real,
-                               type: g.type, reason: g.reason)
-        }
+        return unused.map { $0.withMemberCount(counts[$0.id] ?? analyzerCount($0)) }
+    }
+
+    /// The Members pill: a dash for a group nobody counted, red for an empty one, amber up to
+    /// five members, grey above.
+    static func memberPill(_ count: Int?) -> (text: String, tone: Pill.Tone) {
+        guard let count else { return ("—", .muted) }
+        if count == 0 { return ("0", .danger) }
+        return ("\(count)", count <= 5 ? .warn : .muted)
+    }
+
+    /// The analyzer's count when it is not its default 0.
+    private static func analyzerCount(_ group: UnusedGroup) -> Int? {
+        group.memberCount.flatMap { $0 > 0 ? $0 : nil }
     }
 }
 
@@ -116,7 +129,9 @@ struct AuditView: View {
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
     /// "Recomman…"). Finding gives up width first, down to 110; Recommendation takes what is
     /// then left of the page's table width, and in the longest languages the table scrolls
-    /// sideways instead of cutting a header.
+    /// sideways instead of cutting a header. No column keeps room for a sort chevron: in English
+    /// that is 26 pt more than the page has (Finding already at 110, Recommendation at its
+    /// title), so a sorted Category or Affected title can clip until the layout is chosen.
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
         title: String = L("Severity"), categoryTitle: String = L("Category"),
@@ -141,7 +156,16 @@ struct AuditView: View {
         labels: [String] = [L("Static"), L("Smart")], title: String = L("Type"),
         differentiate: Bool
     ) -> CGFloat {
-        PageTableMetrics.pillColumn(labels, floor: 64, title: title, glyph: differentiate)
+        PageTableMetrics.pillColumn(
+            labels, floor: 64, title: title, glyph: differentiate, sortable: true)
+    }
+
+    /// The Hygiene table's ID and Members columns: each holds its title and the sort chevron.
+    nonisolated static func hygieneCountWidths(
+        idTitle: String = L("ID"), membersTitle: String = L("Members")
+    ) -> (id: CGFloat, members: CGFloat) {
+        (PageTableMetrics.headerFit(idTitle, min: 44, ideal: 44, sortable: true).ideal,
+         PageTableMetrics.headerFit(membersTitle, min: 64, ideal: 64, sortable: true).ideal)
     }
 
     @Environment(WorkspaceStore.self) private var workspace
@@ -187,8 +211,9 @@ struct AuditView: View {
 
     @State private var selectedTab = 0
     @State private var query = ""
-    @State private var sortOrderAudit = [KeyPathComparator(\AuditFinding.name)]
-    @State private var sortOrderHygiene = [KeyPathComparator(\UnusedGroup.name)]
+    /// Each table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is the default.
+    @AppStorage("tableSort.audit.findings") private var findingsSortRaw = ""
+    @AppStorage("tableSort.audit.hygiene") private var hygieneSortRaw = ""
     @State private var showExportError = false
     @State private var exportError: String? = nil
     @FocusState private var isSearchFocused: Bool
@@ -199,14 +224,47 @@ struct AuditView: View {
     // Config Doctor (EPIC #182) — third "Config" segment.
     @State private var doctorReport: DoctorReport?
 
-    private var filteredFindings: [AuditFinding] {
+    /// `selectedTab` lets a preview open the Hygiene tab.
+    init(selectedTab: Int = 0) { _selectedTab = State(initialValue: selectedTab) }
+
+    private var findingsSort: Binding<[TableSort<AuditFinding>]> {
+        TableSort.binding(
+            raw: $findingsSortRaw,
+            default: Self.findingDefaultSort,
+            columns: Self.findingColumns)
+    }
+
+    /// The default is the order the table has always opened in; a source-ordered table has none.
+    private var hygieneSort: Binding<[TableSort<UnusedGroup>]> {
+        TableSort.binding(
+            raw: $hygieneSortRaw,
+            default: Self.hygieneDefaultSort,
+            columns: Self.hygieneColumns)
+    }
+
+    /// The findings that match the search, in the order the source gave them.
+    private var matchingFindings: [AuditFinding] {
         findings.filter { finding in
             query.isEmpty || finding.label.lowercased().contains(query.lowercased()) || finding.category.lowercased().contains(query.lowercased())
-        }.sorted(using: sortOrderAudit)
+        }
+    }
+
+    /// The matches in the table's sort. The tables sort in `body`: they hold tens of rows, and
+    /// `table-sort` shows in Instruments if one ever grows. Read it once per table, and count
+    /// rows from `matchingFindings` or `unusedGroups`, which do not sort.
+    private var filteredFindings: [AuditFinding] {
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                matchingFindings, by: findingsSort.wrappedValue.first,
+                value: Self.findingSortValue)
+        }
     }
 
     private var sortedHygiene: [UnusedGroup] {
-        unusedGroups.sorted(using: sortOrderHygiene)
+        AppLogger.signpost("table-sort") {
+            TableSort.sorted(
+                unusedGroups, by: hygieneSort.wrappedValue.first, value: Self.hygieneSortValue)
+        }
     }
 
     private var maxAffected: Int {
@@ -399,7 +457,7 @@ struct AuditView: View {
                         PNPButton(title: L("Copy All"), icon: "doc.on.clipboard", style: .neutral) {
                             copyAllGroups()
                         }
-                        .disabled(sortedHygiene.isEmpty)
+                        .disabled(unusedGroups.isEmpty)
                         .help("Copy all unused group IDs and names as tab-separated values")
                         PNPButton(
                             title: isRunningHygiene ? L("Analyzing…") : L("Analyze Groups"),
@@ -649,8 +707,8 @@ struct AuditView: View {
                 aiInsightCard
                 let widths = Self.findingWidths(differentiate: differentiate)
                 Card(padding: 0) {
-                    Table(filteredFindings, sortOrder: $sortOrderAudit) {
-                        TableColumn("Finding", value: \.name) { f in
+                    Table(filteredFindings, sortOrder: findingsSort) {
+                        TableColumn("Finding", sortUsing: findingToken(.finding)) { f in
                             HStack(spacing: 8) {
                                 Rectangle()
                                     .fill(f.severity.uppercased() == "CRITICAL"
@@ -675,17 +733,19 @@ struct AuditView: View {
                         // ideal is what the others leave of the page's table width, so the ideals
                         // and their spacing (`columnsWidth`) fit the card.
                         .width(min: 110, ideal: widths.finding, max: 220)
-                        TableColumn("Severity", value: \.severity) { f in
+                        TableColumn("Severity", sortUsing: findingToken(.severity)) { f in
                             Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
                         }
                         .width(min: widths.severity, ideal: widths.severity,
                                max: max(90, widths.severity))
-                        TableColumn("Category", value: \.category) { f in
+                        TableColumn("Category", sortUsing: findingToken(.category)) { f in
                             Text(LShown(f.category).capitalized).font(.footnote)
                         }
                         .width(min: widths.category, ideal: widths.category,
                                max: max(100, widths.category))
-                        TableColumn("Affected", value: \.affected) { f in
+                        TableColumn(
+                            "Affected", sortUsing: findingToken(.affected, order: .reverse)
+                        ) { f in
                             AffectedBar(
                                 value: f.affected,
                                 maxValue: maxAffected,
@@ -717,7 +777,7 @@ struct AuditView: View {
                         .width(28)
                     }
                     .pageTableHeight(
-                        rows: filteredFindings.count, rowHeight: PageTableMetrics.wrappedRowHeight,
+                        rows: matchingFindings.count, rowHeight: PageTableMetrics.wrappedRowHeight,
                         columns: [widths.finding, widths.severity, widths.category,
                                   widths.affected, 28, widths.recommendation])
                     .popover(item: $selectedFinding) { finding in
@@ -816,42 +876,10 @@ struct AuditView: View {
                     }
                     .padding(16)
                     Divider().background(Theme.Colors.hairline)
-                    Table(duplicateSerials.groups) {
-                        TableColumn("Serial") { group in
-                            Mono(text: group.serial)
-                        }
-                        .width(min: 110, ideal: 140)
-                        TableColumn("Record IDs") { group in
-                            Text(group.records.map(\.recordId).joined(separator: ", "))
-                                .font(.footnote)
-                                .foregroundStyle(Theme.Colors.fg)
-                        }
-                        .width(min: 90, ideal: 120)
-                        TableColumn("Names") { group in
-                            Text(group.records.map(\.name).joined(separator: ", "))
-                                .font(.footnote)
-                                .foregroundStyle(Theme.Colors.fg)
-                                .lineLimit(1)
-                        }
-                        TableColumn("Last Contact") { group in
-                            Text(duplicateLastContactDisplay(group))
-                                .font(.footnote)
-                                .foregroundStyle(Theme.Text.tertiary(contrast))
-                                .lineLimit(1)
-                        }
-                    }
-                    .pageTableHeight(
-                        rows: duplicateSerials.groups.count, rowHeight: PageTableMetrics.textRowHeight,
-                        columns: [140, 120, 160, 120])
+                    DuplicateSerialsTable(groups: duplicateSerials.groups)
                 }
             }
         }
-    }
-
-    private func duplicateLastContactDisplay(_ group: DuplicateSerialService.SerialGroup) -> String {
-        group.records
-            .map { $0.lastContact.isEmpty ? "—" : $0.lastContact }
-            .joined(separator: ", ")
     }
 
     /// Per-device MDM command health from the scan snapshot. Independent of
@@ -1134,23 +1162,26 @@ struct AuditView: View {
                         Divider().background(Theme.Colors.hairline)
 
                         let typeWidth = Self.groupTypeWidth(differentiate: differentiate)
-                        Table(sortedHygiene, sortOrder: $sortOrderHygiene) {
-                            TableColumn("Group Name", value: \.name) { g in
+                        let counts = Self.hygieneCountWidths()
+                        Table(sortedHygiene, sortOrder: hygieneSort) {
+                            TableColumn("Group Name", sortUsing: hygieneToken(.name)) { g in
                                 Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
                             }
                             .width(min: 160, ideal: 260)
-                            TableColumn("Type", value: \.type) { g in
+                            TableColumn("Type", sortUsing: hygieneToken(.type)) { g in
                                 groupTypePill(g.type)
                             }
                             .width(min: typeWidth, ideal: typeWidth)
-                            TableColumn("ID", value: \.id) { g in
+                            TableColumn("ID", sortUsing: hygieneToken(.id)) { g in
                                 Mono(text: g.id)
                             }
-                            .width(min: 44, ideal: 44)
-                            TableColumn("Members", value: \.memberCount) { g in
+                            .width(min: counts.id, ideal: counts.id)
+                            TableColumn(
+                                "Members", sortUsing: hygieneToken(.members, order: .reverse)
+                            ) { g in
                                 groupMemberPill(g.memberCount)
                             }
-                            .width(min: 64, ideal: 64)
+                            .width(min: counts.members, ideal: counts.members)
                             TableColumn("Why Flagged") { g in
                                 Text(g.reasonLabel)
                                     .font(.footnote)
@@ -1172,8 +1203,8 @@ struct AuditView: View {
                             .width(min: 64, ideal: 64)
                         }
                         .pageTableHeight(
-                            rows: sortedHygiene.count, rowHeight: PageTableMetrics.wrappedRowHeight,
-                            columns: [260, typeWidth, 44, 64, 170, 64])
+                            rows: unusedGroups.count, rowHeight: PageTableMetrics.wrappedRowHeight,
+                            columns: [260, typeWidth, counts.id, counts.members, 170, 64])
                     }
                 }
             }
@@ -1228,15 +1259,26 @@ struct AuditView: View {
     }
 
     private func groupTypePill(_ type: String) -> Pill {
-        type.lowercased() == "static"
-            ? Pill(text: L("Static"), tone: .gold)
-            : Pill(text: L("Smart"), tone: .teal)
+        Pill(text: Self.groupTypeLabel(type), tone: type.lowercased() == "static" ? .gold : .teal)
     }
 
-    private func groupMemberPill(_ count: Int) -> Pill {
-        if count == 0 { return Pill(text: "0", tone: .danger) }
-        if count <= 5 { return Pill(text: "\(count)", tone: .warn) }
-        return Pill(text: "\(count)", tone: .muted)
+    /// A column's token as the header declares it: the first click sorts in `order`, and a
+    /// count or a date opens newest or largest first.
+    private func findingToken(
+        _ column: FindingColumn, order: SortOrder = .forward
+    ) -> TableSort<AuditFinding> {
+        TableSort(column: column.rawValue, order: order)
+    }
+
+    private func hygieneToken(
+        _ column: HygieneColumn, order: SortOrder = .forward
+    ) -> TableSort<UnusedGroup> {
+        TableSort(column: column.rawValue, order: order)
+    }
+
+    private func groupMemberPill(_ count: Int?) -> Pill {
+        let pill = UnusedGroup.memberPill(count)
+        return Pill(text: pill.text, tone: pill.tone)
     }
 
     private func lastRunLabel(_ date: Date?, empty: String) -> String {
@@ -2001,15 +2043,22 @@ extension FleetInsightInput {
 
 /// The severity buckets the insight speaks in. The snapshot's own severity text is free
 /// text, so it is mapped to one of these words and never sent itself.
-private enum AuditSeverity: Int, Comparable {
+enum AuditSeverity: Int, Comparable {
     case critical, warning, informational, passing
 
     init(_ raw: String) {
+        self = Self(known: raw) ?? .informational
+    }
+
+    /// nil for text that is none of the four words `pro audit` prints; a sort leaves it absent
+    /// instead of ranking it as Info.
+    init?(known raw: String) {
         switch raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
         case "CRITICAL": self = .critical
         case "WARNING": self = .warning
+        case "INFO": self = .informational
         case "OK": self = .passing
-        default: self = .informational
+        default: return nil
         }
     }
 
@@ -2233,6 +2282,42 @@ struct AccountNameReduceProgress: View {
 
 #if DEBUG
 #Preview("Instance Health Audit") { pagePreview(AuditView()) }
+
+#Preview("Group hygiene") { pagePreview(AuditView(selectedTab: 1)) }
+
+/// A narrow column sorted descending, to check its header keeps its title beside the chevron.
+#Preview("Group hygiene, sorted by Members") {
+    sortedAuditPreview(key: "tableSort.audit.hygiene", stored: "members:desc", tab: 1)
+}
+
+#Preview("Findings, sorted by Affected") {
+    sortedAuditPreview(key: "tableSort.audit.findings", stored: "affected:desc", tab: 0)
+}
+
+/// The Audit page opened on a stored sort, read from a defaults suite of its own so the preview
+/// never writes the app's.
+@MainActor private func sortedAuditPreview(key: String, stored: String, tab: Int) -> some View {
+    let defaults = UserDefaults(suiteName: "JRCPreview.\(key)") ?? UserDefaults()
+    defaults.set(stored, forKey: key)
+    return pagePreview(AuditView(selectedTab: tab)).defaultAppStorage(defaults)
+}
+
+#Preview("Config Doctor, source not permitted") {
+    let bare = FailureCause(kind: .missingPermission, names: [], hint: nil, exitCode: 5)
+    let rows = ConfigDoctorService.serverHealthRows(
+        refused: [ReportEngine.restrictedSoftwareKind: bare],
+        catalogPrivileges: CommandCatalog.supplementalNames(forKind:))
+    return Card(padding: 0) {
+        VStack(spacing: 0) {
+            ForEach(rows, id: \.id) { DoctorRowView(row: $0, onAction: { _ in }) }
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 
 #Preview("Account-name removal running") {
     AccountNameReduceProgress(

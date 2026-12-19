@@ -2150,6 +2150,8 @@ struct ReportEngine: Sendable {
         // The enrollment safety net (jamf-cli 1.38.0+): ADE assignments and prestage membership.
         "ade-devices",
         "computer-prestage-scope",
+        // How many apps the server restricts (jamf-cli 1.38.0+); the count only is saved.
+        "restricted-software",
         // Admin hygiene counts (jamf-cli 1.38.0+), collected only when opted in.
         "laps-pending-rotations",
         "admin-accounts",
@@ -2214,7 +2216,7 @@ struct ReportEngine: Sendable {
     static let serverStateKinds: Set<String> = [
         "sso-settings", "sso-certificate", "client-check-in", "re-enrollment", "log-flushing",
         patchTitleConfigurationsKind,
-        "ade-devices", "computer-prestage-scope",
+        "ade-devices", "computer-prestage-scope", restrictedSoftwareKind,
     ]
     /// Patch titles with their packages, read beside `patch-policies` (2.13 amendment, part 2).
     static let patchTitleConfigurationsKind = "patch-title-configurations"
@@ -3593,6 +3595,8 @@ struct ReportEngine: Sendable {
              adeDevicesKind),
             (["-p", profile, "pro", "computer-prestages", "scope", "--output", "json"],
              "computer-prestage-scope"),
+            (["-p", profile, "pro", "classic-restricted-software", "list", "--output", "json"],
+             restrictedSoftwareKind),
             // Opt-in (`collect_opt_in`): counts only, reduced before they are saved.
             (["-p", profile, "pro", "local-admin-password", "pending-rotations",
               "--output", "json"], "laps-pending-rotations"),
@@ -3863,8 +3867,11 @@ struct ReportEngine: Sendable {
         if cause.kind == .notConfiguredOnServer {
             return "[info] \(kind): not set up on this Jamf Pro server"
         }
-        // Names come only from jamf-cli's hint; with none, the line says only that it is refused.
-        let names = cause.names.isEmpty ? "" : " (\(cause.names.joined(separator: ", ")))"
+        // jamf-cli's hint names the privilege; with none, the app's own supplement does, and with
+        // neither the line says only that it is refused.
+        let named = cause.names.isEmpty
+            ? CommandCatalog.supplementalNames(forKind: kind) : cause.names
+        let names = named.isEmpty ? "" : " (\(named.joined(separator: ", ")))"
         return "[info] \(kind): not permitted for this login\(names); see Config Doctor"
     }
 

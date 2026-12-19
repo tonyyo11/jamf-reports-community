@@ -70,3 +70,4 @@ config.yaml and every config key, command, flag, path and file name, anything in
 | left out (of the figures) | exclu | excluido | ausgeschlossen | excluído | escluso | 除外 |
 | no managed state | aucun état de gestion | sin estado de gestión | kein Verwaltungsstatus | sem estado de gerenciamento | nessuno stato di gestione | 管理状態なし |
 | whole fleet | ensemble du parc | toda la flota | gesamte Flotte | toda a frota | intero parco dispositivi | フリート全体 |
+| restricted software | logiciels restreints | software restringido | eingeschränkte Software | software restrito | software con restrizioni | 制限付きソフトウェア |

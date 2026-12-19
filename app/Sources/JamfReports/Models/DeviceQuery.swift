@@ -263,35 +263,19 @@ struct DeviceSort: Codable, Sendable, Equatable {
         _ devices: [FleetDevice], reasonOrder: [AttentionReason] = AttentionReason.allInOrder
     ) -> [FleetDevice] {
         devices.sorted { lhs, rhs in
-            let (a, b) = (sortValue(lhs, reasonOrder), sortValue(rhs, reasonOrder))
-            switch (a, b) {
-            case (nil, nil): break
-            case (nil, _): return false
-            case (_, nil): return true
-            case let (a?, b?):
-                let order = a.compare(b)
-                if order != .orderedSame { return ascending == (order == .orderedAscending) }
+            if let before = SortValue.precedes(
+                sortValue(lhs, reasonOrder), sortValue(rhs, reasonOrder), ascending: ascending) {
+                return before
             }
             let names = (lhs.name ?? "").localizedStandardCompare(rhs.name ?? "")
             return names == .orderedSame ? lhs.key < rhs.key : names == .orderedAscending
         }
     }
 
-    private enum Value {
-        case text(String), number(Double)
-
-        func compare(_ other: Value) -> ComparisonResult {
-            switch (self, other) {
-            case let (.number(a), .number(b)):
-                a == b ? .orderedSame : (a < b ? .orderedAscending : .orderedDescending)
-            case let (.text(a), .text(b)): a.localizedStandardCompare(b)
-            default: .orderedSame
-            }
-        }
-    }
-
-    private func sortValue(_ device: FleetDevice, _ reasonOrder: [AttentionReason]) -> Value? {
-        func text(_ value: String?) -> Value? { value.flatMap { $0.isEmpty ? nil : .text($0) } }
+    private func sortValue(
+        _ device: FleetDevice, _ reasonOrder: [AttentionReason]
+    ) -> SortValue? {
+        func text(_ value: String?) -> SortValue? { SortValue.nonEmpty(value) }
         switch column {
         case Self.name: return text(device.name)
         case Self.platform: return .text(device.platform.rawValue)
@@ -313,7 +297,9 @@ struct DeviceSort: Codable, Sendable, Equatable {
             }
         default:
             guard let fact = DeviceFact(rawValue: column) else { return nil }
-            return device.readings[fact]?.value.map { Double($0).map(Value.number) ?? .text($0) }
+            return device.readings[fact]?.value.map {
+                Double($0).map(SortValue.number) ?? .text($0)
+            }
         }
     }
 }

@@ -203,14 +203,14 @@ final class DemoDataSecurityTests: XCTestCase {
         XCTAssertEqual(DemoData.auditFindings.filter { $0.severity == "WARNING" }.count, 3)
     }
 
-    func testAuditDemoRunsPrecedeTheReferenceDate() {
+    func testAuditDemoRunsPrecedeTheReferenceDate() throws {
         XCTAssertLessThan(DemoData.auditRunDate, DemoData.referenceDate)
         XCTAssertLessThan(DemoData.groupAnalysisRunDate, DemoData.referenceDate)
         XCTAssertTrue(DemoData.duplicateSerialsSnapshot.isDetected)
         XCTAssertTrue(DemoData.duplicateSerialsSnapshot.groups.isEmpty)
         for group in DemoData.unusedGroups {
             XCTAssertNotNil(Int(group.id), group.id)
-            XCTAssertLessThan(group.memberCount, DemoData.totalDevices)
+            XCTAssertLessThan(try XCTUnwrap(group.memberCount, group.id), DemoData.totalDevices)
         }
     }
 

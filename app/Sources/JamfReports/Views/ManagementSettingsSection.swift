@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The "Management settings" card on the Audit screen: which setting groups changed in the
-/// last 30 days, how many did not, and why any other group says nothing. It shows no values
-/// (the workbook tab has them) and judges none. Copy is a DRAFT for the visual pass.
+/// last 30 days, how many did not, and why any other group says nothing. It shows no setting
+/// values (the workbook tab has them), only the restricted-software record count, and judges
+/// none. Copy is a DRAFT for the visual pass.
 struct ManagementSettingsSection: View {
     let settings: ManagementSettings?
     let mobileOnly: Bool
@@ -30,6 +31,14 @@ struct ManagementSettingsSection: View {
         }
     }
 
+    /// A count group's one line; nil for a group that is not one.
+    nonisolated private static func countLine(_ state: ManagementSettings.GroupState) -> String? {
+        guard let count = state.recordCount else { return nil }
+        return count == 1
+            ? L("Restricted software: \(count) record")
+            : L("Restricted software: \(count) records")
+    }
+
     /// Changed groups first, then the unchanged count, then every other group's state.
     nonisolated static func lines(
         _ settings: ManagementSettings, mobileOnly: Bool, now: Date
@@ -49,7 +58,9 @@ struct ManagementSettingsSection: View {
                 other.append(L("\(name): \(ServerHealth.text(for: state.fact))") + asOf)
                 continue
             }
-            if !state.group.hasHistory {
+            if let line = countLine(state) {
+                other.append(line + asOf)
+            } else if !state.group.hasHistory {
                 other.append(L("\(name): no change history for this group") + asOf)
             } else if !values.historyRead {
                 other.append(L("\(name): change history not read") + asOf)
@@ -77,7 +88,7 @@ struct ManagementSettingsSection: View {
 #Preview("Management settings") {
     ManagementSettingsSection(
         settings: DemoData.managementSettings, mobileOnly: false, now: DemoData.referenceDate)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .frame(width: PageTableMetrics.pageTableWidth)
         .padding()
         .preferredColorScheme(.dark)
 }

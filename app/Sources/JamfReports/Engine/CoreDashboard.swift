@@ -3579,7 +3579,7 @@ struct CoreDashboard: Sendable {
                 + "critical levels; deployed versus latest version, pinned or lagging.",
             "Management Settings": "The server's SSO, check-in, re-enrollment and log "
                 + "retention settings as Jamf Pro reports them, with when each group last "
-                + "changed; not judged.",
+                + "changed, and its restricted-software record count; not judged.",
             "Compliance Trend": "Historical band counts per snapshot date for the "
                 + "primary configured baseline.",
             "Fleet Drift": "Macs that joined or left, changed macOS, or became or stopped being "

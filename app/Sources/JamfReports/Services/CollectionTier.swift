@@ -159,6 +159,8 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         // The enrollment safety net: phased with `computers` (`planCollect`).
         "ade-devices":                    .inventory,
         "computer-prestage-scope":        .inventory,
+        // The restricted-software list: one small call, edited by hand now and then.
+        "restricted-software":            .inventory,
         // Opt-in admin hygiene counts: a small call each, daily-safe.
         "laps-pending-rotations":         .inventory,
         "admin-accounts":                 .inventory,

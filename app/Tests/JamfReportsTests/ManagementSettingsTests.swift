@@ -20,9 +20,9 @@ final class ManagementSettingsTests: XCTestCase {
         _ group: ManagementSettings.Group, history: Any? = nil, historyError: String? = nil
     ) throws -> Data {
         let kind = group.rawValue
-        if group == .logRetention {
+        if group == .logRetention || group == .restrictedSoftware {
             let raw = try Data(
-                contentsOf: TestFixtures.dir("server-health/log-flushing-list.json"))
+                contentsOf: TestFixtures.dir("server-health/\(kind)-list.json"))
             return try XCTUnwrap(ServerHealthReduction.reduce(kind: kind, payload: raw))
         }
         let get = try JSONSerialization.jsonObject(
@@ -115,14 +115,16 @@ final class ManagementSettingsTests: XCTestCase {
     func testTheCardListsChangedGroupsThenTheUnchangedCount() throws {
         let lines = ManagementSettingsSection.lines(
             DemoData.managementSettings, mobileOnly: false, now: DemoData.referenceDate)
-        XCTAssertEqual(lines.count, 4)
+        XCTAssertEqual(lines.count, 5)
         XCTAssertTrue(lines[0].hasPrefix("SSO changed on "), lines[0])
         XCTAssertEqual(lines[1], "1 group unchanged in 30 days")
         XCTAssertTrue(lines.contains { $0.hasPrefix("Re-enrollment: Not permitted") }, "\(lines)")
         XCTAssertTrue(lines.contains("Log retention: no change history for this group"))
+        XCTAssertTrue(lines.contains("Restricted software: 3 records"), "\(lines)")
         let mobile = ManagementSettingsSection.lines(
             DemoData.managementSettings, mobileOnly: true, now: DemoData.referenceDate)
         XCTAssertFalse(mobile.contains("1 group unchanged in 30 days"), "check-in is Mac-only")
+        XCTAssertFalse(mobile.contains { $0.hasPrefix("Restricted software") }, "Mac-only")
     }
 
     func testAStaleGroupSaysWhenItLastChangedAndAFutureDateShowsAsToday() {
@@ -143,8 +145,102 @@ final class ManagementSettingsTests: XCTestCase {
                      "no ISO date on the card")
     }
 
-    func testOnlyCheckInIsMacOnlyAsTheCollectSays() {
-        XCTAssertEqual(ManagementSettings.Group.allCases.filter { !$0.isServerWide }, [.checkIn])
+    func testOnlyCheckInAndRestrictedSoftwareAreMacOnlyAsTheCollectSays() {
+        XCTAssertEqual(ManagementSettings.Group.allCases.filter { !$0.isServerWide },
+                       [.checkIn, .restrictedSoftware])
+    }
+
+    // MARK: - Restricted software
+
+    private func restricted(_ fact: ServerHealth.FactState) -> ManagementSettings {
+        ManagementSettings(groups: [.init(group: .restrictedSoftware, fact: fact)])
+    }
+
+    private func counted(_ total: Int) -> ServerHealth.FactState {
+        .value(.settings(.init(rows: [.init(label: "Records", value: .count(total))],
+                               lastChanged: nil, historyRead: false)), stale: nil)
+    }
+
+    func testALandedCountReadsFromTheFixtureAndShowsAsRecords() throws {
+        let dir = try dataDir()
+        try Self.land(try Self.reduced(.restrictedSoftware), kind: "restricted-software", in: dir)
+        let state = try XCTUnwrap(ManagementSettings.load(
+            dataDir: dir, maxCacheAgeHours: nil, now: now).groups
+            .first { $0.group == .restrictedSoftware })
+        XCTAssertEqual(state.recordCount, 2)
+        XCTAssertEqual(state.values?.rows, [.init(label: "Records", value: .count(2))])
+        XCTAssertFalse(state.group.hasHistory)
+        XCTAssertEqual(ManagementSettings.historyText(state), "No change history for this group")
+    }
+
+    func testAZeroCountIsAMeasuredZeroNeverADash() {
+        XCTAssertEqual(ManagementSettings.text(.count(0)), "0 records")
+        let lines = ManagementSettingsSection.lines(
+            restricted(counted(0)), mobileOnly: false, now: now)
+        XCTAssertEqual(lines, ["Restricted software: 0 records"])
+    }
+
+    func testTheCardLineUsesTheOneAndTheManyForms() {
+        XCTAssertEqual(ManagementSettings.text(.count(1)), "1 record")
+        XCTAssertEqual(ManagementSettings.text(.count(2)), "2 records")
+        XCTAssertEqual(ManagementSettingsSection.lines(
+            restricted(counted(1)), mobileOnly: false, now: now), ["Restricted software: 1 record"])
+        XCTAssertEqual(ManagementSettingsSection.lines(
+            restricted(counted(2)), mobileOnly: false, now: now),
+                       ["Restricted software: 2 records"])
+    }
+
+    func testASnapshotWithoutAWholeTotalIsUnreadableNeverZero() throws {
+        for raw: [String: Any] in [[:], ["total": "2"], ["total": 2.5], ["total": true]] {
+            XCTAssertNil(ManagementSettings.decode(raw, group: .restrictedSoftware), "\(raw)")
+        }
+        let dir = try dataDir()
+        try Self.land(Data(#"{"other":1}"#.utf8), kind: "restricted-software", in: dir)
+        let state = ManagementSettings.load(dataDir: dir, maxCacheAgeHours: nil, now: now).groups
+            .first { $0.group == .restrictedSoftware }
+        XCTAssertEqual(state?.fact, .unreadable)
+        XCTAssertEqual(ServerHealth.text(for: .unreadable), "Could not be read")
+    }
+
+    func testARefusalOnTheCardNamesThePrivilege() {
+        let lines = ManagementSettingsSection.lines(
+            restricted(.notPermitted(["Read Restricted Software"])), mobileOnly: false, now: now)
+        XCTAssertEqual(lines, ["Restricted software: Not permitted: Read Restricted Software"])
+    }
+
+    /// A Classic row lists no privilege, so jamf-cli's refusal may name none; the card and
+    /// Config Doctor still say which one the login needs.
+    func testARefusalThatNamesNoPrivilegeStillNamesTheSupplementedOne() throws {
+        let dir = try dataDir()
+        let store = StateFileStore(directory: dir.appendingPathComponent("state"))
+        store.record(
+            .failed(exitCode: 5), report: ReportEngine.restrictedSoftwareKind, at: now,
+            cause: FailureCause(kind: .missingPermission, names: [], hint: nil, exitCode: 5))
+        let state = ManagementSettings.load(dataDir: dir, maxCacheAgeHours: nil, now: now).groups
+            .first { $0.group == .restrictedSoftware }
+        XCTAssertEqual(state?.fact, .notPermitted(["Read Restricted Software"]))
+        XCTAssertEqual(
+            CommandCatalog.supplementalNames(forKind: ReportEngine.restrictedSoftwareKind),
+            ["Read Restricted Software"])
+        XCTAssertEqual(CommandCatalog.supplementalNames(forKind: "no-such-kind"), [])
+        // The closure Doctor passes: with no catalog read it is the supplement, never empty.
+        XCTAssertEqual(
+            ConfigDoctorService.privilegeNames(
+                forKind: ReportEngine.restrictedSoftwareKind, catalog: nil),
+            ["Read Restricted Software"])
+        let bare = FailureCause(kind: .missingPermission, names: [], hint: nil, exitCode: 5)
+        let row = ConfigDoctorService.serverHealthRows(
+            refused: [ReportEngine.restrictedSoftwareKind: bare],
+            catalogPrivileges: CommandCatalog.supplementalNames(forKind:)).first
+        XCTAssertEqual(row?.detail, "Restricted software needs Read Restricted Software")
+    }
+
+    func testTheCountLeavesAMobileOnlyFleetAndNeverFeedsTheUnchangedCount() {
+        let settings = restricted(counted(2))
+        XCTAssertTrue(settings.shown(mobileOnly: true).isEmpty)
+        XCTAssertEqual(settings.shown(mobileOnly: false).count, 1)
+        XCTAssertFalse(ManagementSettingsSection.lines(settings, mobileOnly: false, now: now)
+            .contains { $0.contains("unchanged") })
     }
 
     func testDemoDataIsWithinItsReferenceDate() {

@@ -740,6 +740,28 @@ final class CollectPlanTests: XCTestCase {
         XCTAssertEqual(ReportEngine.callTimeout(for: ReportEngine.prestageScopeKind,
                                                 kindTimeout: 3_600), 180)
     }
+
+    // MARK: - Restricted software
+
+    /// A Mac-only server-state source: quiet, short, inventory-tier, off on a mobile-only fleet.
+    func testTheRestrictedSoftwareCountFollowsTheServerStateRules() {
+        let kind = ReportEngine.restrictedSoftwareKind
+        XCTAssertEqual(kind, "restricted-software")
+        XCTAssertTrue(ReportEngine.serverStateKinds.contains(kind))
+        XCTAssertEqual(ReportEngine.sourceSides[kind], .mac)
+        XCTAssertEqual(CollectionTier.tier(forReport: kind), .inventory)
+        XCTAssertEqual(ReportEngine.minimumJamfCLI[kind], "1.38.0")
+        XCTAssertEqual(ReportEngine.callTimeout(for: kind, kindTimeout: 3_600), 180)
+        var planInputs = inputs(tiers: [.inventory], force: true)
+        XCTAssertNil(skip(kind, in: ReportEngine.planCollect(
+            commands: matrix, inputs: planInputs, lastRun: { _ in nil })))
+        planInputs.skippedSides = [.mac]
+        XCTAssertEqual(skip(kind, in: ReportEngine.planCollect(
+            commands: matrix, inputs: planInputs, lastRun: { _ in nil })), .noDevices(.mac))
+        XCTAssertEqual(matrix.first { $0.kind == kind }?.args,
+                       ["-p", profile, "pro", "classic-restricted-software", "list",
+                        "--output", "json"])
+    }
 }
 
 private final class LineCollector: @unchecked Sendable {
