@@ -155,6 +155,9 @@ jobs:
       - name: Test version, channel and artifact naming
         run: zsh app/scripts/test-versioning.zsh
 
+      - name: Test the string catalog merge driver
+        run: python3 -I .claude/skills/catalog-union/scripts/test_catalog_union.py
+
       # A type or func in app/Sources that only app/Tests reference is code the
       # tests keep alive. The check needs only zsh and awk, so it runs here too.
       # Deliberate test seams go in app/scripts/test-only-symbols.allow.
