@@ -4,16 +4,7 @@ import XCTest
 /// `DailySummary.activeDeviceCount`: the Macs in contact within the recorded threshold when the
 /// day's ages can say, and every Mac that was not stale when they cannot.
 final class ActiveDeviceCountTests: XCTestCase {
-    /// Ten Macs at 30 days: 3 active (0, 5 and 30 days), 4 stale (31, 90, never, flagged),
-    /// 3 unaged (a future date, no date, and a 3-day contact with no Jamf binary).
-    private var ages: StaleAgeCounts {
-        StaleAgeCounts(measured: [
-            (.days(0), false, false), (.days(5), false, false), (.days(30), false, false),
-            (.days(31), false, false), (.days(90), false, false), (.never, false, false),
-            (nil, true, false), (.days(-2), false, false), (nil, false, false),
-            (.days(3), false, true),
-        ])
-    }
+    private var ages: StaleAgeCounts { .tenMacs }
 
     private func day(
         stale: Int? = 4, total: Int = 10, rule recorded: StaleRule? = StaleRule(days: 30),
@@ -72,5 +63,18 @@ final class ActiveDeviceCountTests: XCTestCase {
         XCTAssertEqual(kept.total, before.total)
         XCTAssertNil(kept.active(atDays: 30))
         XCTAssertEqual(older.withoutActivity().staleAges, older.staleAges)
+    }
+}
+
+extension StaleAgeCounts {
+    /// Ten Macs at 30 days: 3 active (0, 5 and 30 days), 4 stale (31, 90, never, flagged),
+    /// 3 unaged (a future date, no date, and a 3-day contact with no Jamf binary).
+    static var tenMacs: StaleAgeCounts {
+        StaleAgeCounts(measured: [
+            (.days(0), false, false), (.days(5), false, false), (.days(30), false, false),
+            (.days(31), false, false), (.days(90), false, false), (.never, false, false),
+            (nil, true, false), (.days(-2), false, false), (nil, false, false),
+            (.days(3), false, true),
+        ])
     }
 }

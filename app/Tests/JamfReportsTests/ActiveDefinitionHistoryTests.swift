@@ -1,0 +1,157 @@
+import XCTest
+@testable import JamfReports
+
+/// The Active series across the change of definition: one marker where `total - stale` becomes
+/// the Macs in contact, the note that names it, the once-only walk, and the cached ages a
+/// development build wrote without the split.
+final class ActiveDefinitionHistoryTests: XCTestCase {
+    private let thirty = StaleRule(days: 30)
+
+    /// A day counted under `rule` from `ages` (4 stale and 3 active at 30 days), or a day from
+    /// before 2.13 with the count alone when `ages` is nil.
+    private func day(
+        _ date: String, ages: StaleAgeCounts?, rule: StaleRule? = nil,
+        scope: RecordedFleetScope? = nil
+    ) -> DailySummary {
+        let counted = rule ?? thirty
+        return DailySummary(
+            date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: ages.flatMap { $0.count(atDays: counted.days) } ?? 4,
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli",
+            staleRule: ages == nil ? nil : RecordedStaleRule(counted), staleAges: ages,
+            fleetScope: scope)
+    }
+
+    private func marked(_ days: [DailySummary]) -> [String] {
+        TrendStore.definitionChangeDates(of: .activeDevices, in: days).map {
+            SummaryJSONParser.dateFormatter.string(from: $0)
+        }
+    }
+
+    func testTheChangeToTheMacsInContactIsOneMarkerWithItsNote() throws {
+        let days = [day("2026-12-01", ages: nil), day("2026-12-02", ages: nil),
+                    day("2026-12-03", ages: .tenMacs), day("2026-12-04", ages: .tenMacs)]
+        XCTAssertEqual(marked(days), ["2026-12-03"])
+        let reason = try XCTUnwrap(TrendStore.definitionChangeReason(of: .activeDevices, in: days))
+        XCTAssertTrue(reason.contains("Active now counts the Macs with a date within 30 days"), reason)
+        XCTAssertTrue(TrendStore.definitionChangeDates(of: .stale, in: days).isEmpty,
+                      "the stale line does not break: its figures are unchanged")
+    }
+
+    func testADayBeforeTheRuleWasRecordedReadsTheOldDefinitionWhateverRuleItInherits() {
+        let days = [day("2026-12-01", ages: nil), day("2026-12-02", ages: .tenMacs)]
+        XCTAssertEqual(days[0].activeDefinition, .notStale)
+        XCTAssertEqual(days[0].activeDeviceCount, 6)
+        XCTAssertEqual(marked(days), ["2026-12-02"])
+    }
+
+    func testTheDefinitionNoteIsShownWhenTheRuleChangesOnTheSameDay() throws {
+        let forty = StaleRule(days: 45)
+        let days = [day("2026-12-01", ages: StaleAgeCounts.tenMacs.withoutActivity),
+                    day("2026-12-02", ages: .tenMacs, rule: forty)]
+        let reason = try XCTUnwrap(TrendStore.definitionChangeReason(of: .activeDevices, in: days))
+        XCTAssertTrue(reason.contains("Active now counts"), reason)
+        XCTAssertTrue(reason.contains("45 days"), reason)
+        XCTAssertFalse(reason.contains("A Mac is now stale"), reason)
+    }
+
+    func testTheScopeNoteComesBeforeTheDefinitionNote() throws {
+        let scoped = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, mobileKey: RecordedFleetScope.unmanagedOut,
+            macsBase: "security", macsLeftOut: 4, mobileLeftOut: 2, macsUnknown: 1)
+        let days = [day("2026-12-01", ages: nil), day("2026-12-02", ages: .tenMacs, scope: scoped)]
+        let reason = try XCTUnwrap(TrendStore.definitionChangeReason(of: .activeDevices, in: days))
+        XCTAssertFalse(reason.contains("Active now counts"), reason)
+    }
+
+    func testTheWalkChangesTheDefinitionOnceAndMovesNoStaleFigure() {
+        let days = [day("2026-12-01", ages: .tenMacs), day("2026-12-02", ages: StaleAgeCounts.tenMacs.withoutActivity),
+                    day("2026-12-03", ages: .tenMacs)]
+        XCTAssertEqual(marked(days), ["2026-12-02", "2026-12-03"], "unwalked: two changes")
+        let walked = TrendStore.endingTheDatedRun(days)
+        XCTAssertEqual(walked.map(\.activeDefinition), [.notStale, .notStale, .dated])
+        XCTAssertEqual(walked.map(\.activeDeviceCount), [6, 6, 3])
+        XCTAssertEqual(marked(walked), ["2026-12-03"])
+        for (before, after) in zip(days, walked) {
+            XCTAssertEqual(after.staleCount, before.staleCount)
+            XCTAssertEqual(after.staleAges?.total, before.staleAges?.total)
+            for threshold in [0, 30, 45, 1000] {
+                XCTAssertEqual(after.staleAges?.count(atDays: threshold),
+                               before.staleAges?.count(atDays: threshold))
+            }
+        }
+    }
+
+    func testTheWalkCoversAScopedDayAndSkipsADayWithNoStaleCount() {
+        let scoped = RecordedFleetScope(macsKey: RecordedFleetScope.unmanagedOut, mobileKey: nil)
+        let mobileOnly = DailySummary(
+            date: "2026-12-02", totalDevices: 3, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli")
+        let days = [day("2026-12-01", ages: .tenMacs, scope: scoped), mobileOnly,
+                    day("2026-12-03", ages: .tenMacs)]
+        XCTAssertEqual(TrendStore.endingTheDatedRun(days).map(\.activeDefinition),
+                       [.dated, .notStale, .dated],
+                       "a day with no stale count has no Active to disagree")
+        let withLegacy = days + [day("2026-12-04", ages: nil)]
+        XCTAssertEqual(TrendStore.endingTheDatedRun(withLegacy).map(\.activeDefinition),
+                       [.notStale, .notStale, .notStale, .notStale])
+    }
+
+    // MARK: The cache of measured ages
+
+    private var roots: [URL] = []
+
+    override func tearDown() {
+        for root in roots { try? FileManager.default.removeItem(at: root) }
+        roots.removeAll()
+        super.tearDown()
+    }
+
+    /// A data folder with one device-compliance snapshot on 2026-12-01: Macs at 3, 40 and 90
+    /// days.
+    private func dataDir() throws -> (dir: URL, snapshot: URL) {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-active-\(UUID().uuidString)", isDirectory: true)
+        roots.append(dir)
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let rows: [[String: Any]] = [3, 40, 90].enumerated().map { index, age in
+            ["name": "Mac-\(index)", "serial": "S\(index)", "managed": true, "stale": false,
+             "days_since_contact": "\(age)"]
+        }
+        let file = folder.appendingPathComponent("device-compliance_20261201T120000.json")
+        try JSONSerialization.data(withJSONObject: rows).write(to: file)
+        return (dir, file)
+    }
+
+    /// The stale-ages memory of `dir` with one entry for `snapshot` as a build before the
+    /// active verdict wrote it: one Mac at 5 days, none of the three new keys.
+    private func plantOldShapeEntry(for snapshot: URL, in dir: URL) throws {
+        let size = try XCTUnwrap(snapshot.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+        let key = "\(snapshot.lastPathComponent):\(size)||\(StaleBasis.checkIn.rawValue)"
+        let entry: [String: Any] = ["days": ["5": 1], "older": 0, "flagged": 0]
+        let folder = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(PerMacStoreKey.forDataDir(dir) + ".json")
+        try JSONSerialization.data(withJSONObject: [key: entry]).write(to: file)
+        roots.append(file)
+    }
+
+    func testACachedMeasurementWithoutTheSplitIsMeasuredAgainWhenThereIsTime() throws {
+        let (dir, snapshot) = try dataDir()
+        try plantOldShapeEntry(for: snapshot, in: dir)
+        let rule = StaleRule(days: 30)
+        let served = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: rule, dataDir: dir, budget: 0)["2026-12-01"])
+        XCTAssertEqual(served.total, 1, "no time: the old entry serves, so a screen never waits")
+        XCTAssertNil(served.future)
+        let measured = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: rule, dataDir: dir)["2026-12-01"])
+        XCTAssertEqual(measured.total, 3)
+        XCTAssertEqual(measured.active(atDays: 30), 1)
+        let kept = try XCTUnwrap(TrendStore.snapshotStaleAges(
+            days: ["2026-12-01"], rule: rule, dataDir: dir, budget: 0)["2026-12-01"])
+        XCTAssertEqual(kept, measured, "the new measurement replaced the old entry")
+    }
+}

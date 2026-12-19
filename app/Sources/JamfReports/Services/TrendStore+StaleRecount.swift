@@ -28,13 +28,19 @@ extension TrendStore {
     nonisolated static func resolvingStale(
         _ summaries: [DailySummary], profile: String
     ) -> [DailySummary] {
-        guard summaries.contains(where: { $0.staleCount != nil || $0.mobile?.stale != nil }),
-              let workspace = ProfileService.workspaceURL(for: profile) else { return summaries }
+        guard summaries.contains(where: { $0.staleCount != nil || $0.mobile?.stale != nil })
+        else { return summaries }
+        // The Active walk needs no rule, so a day it cannot recount still gets it.
+        guard let workspace = ProfileService.workspaceURL(for: profile) else {
+            return endingTheDatedRun(summaries)
+        }
         let file = workspace.appendingPathComponent("config.yaml")
         // `loadIfPresent`: nil only for no file; a file that does not load, a dangling link
         // included, leaves history as recorded.
         let config: ReportConfig?
-        do { config = try ConfigLoader.loadIfPresent(from: file) } catch { return summaries }
+        do { config = try ConfigLoader.loadIfPresent(from: file) } catch {
+            return endingTheDatedRun(summaries)
+        }
         return resolvingStale(
             summaries, rule: staleRule(for: config, profile: profile),
             dataDir: WorkspacePaths.dataDirOrLog(for: profile, category: .report),
@@ -77,7 +83,7 @@ extension TrendStore {
             recounted[summary.date] = day
         }
         let mobileDays = upgradeMobileStaleDays(oldestFirst)
-        return summaries.map { summary in
+        return endingTheDatedRun(summaries.map { summary in
             var resolved = summary
             if let day = recounted[summary.date] {
                 resolved = day
@@ -87,7 +93,27 @@ extension TrendStore {
             }
             if let mobileDays { resolved = resolved.assumingMobileStaleDays(mobileDays) }
             return resolved.recountingMobileStale(atDays: rule.days) ?? resolved
+        })
+    }
+
+    /// Active reads `dated` from the newest day back until the first day with a stale count
+    /// that cannot say; every day older than it then reads `notStale` (its Active split
+    /// cleared), so the series changes definition once, even when development-build days sit
+    /// between backfilled ones. It reads no snapshot and moves no stale figure: only the three
+    /// Active fields of `staleAges` are cleared. A scoped day is covered, which the recount
+    /// skips.
+    nonisolated static func endingTheDatedRun(_ summaries: [DailySummary]) -> [DailySummary] {
+        var resolved = summaries
+        var ended = false
+        for index in summaries.indices.sorted(by: { summaries[$0].date > summaries[$1].date }) {
+            guard summaries[index].staleCount != nil else { continue }
+            if ended {
+                resolved[index] = summaries[index].withoutActivity()
+            } else if summaries[index].activeDefinition == .notStale {
+                ended = true
+            }
         }
+        return resolved
     }
 
     /// The threshold the first day that records one counted mobile devices under: a mobile
@@ -173,7 +199,17 @@ extension TrendStore {
             let key = StaleAgesStore.key(
                 snapshot.url, computers: computersFile?.url, basis: rule.basis,
                 at: instant == snapshot.date ? nil : instant)
-            if let hit = store.entry(key) { return hit }
+            if let hit = store.entry(key) {
+                // An entry from before the active verdict lacks `future`: it is measured again
+                // while there is time, so a cached development-build measurement never pins a
+                // day to `notStale`; with none left it serves as it is.
+                guard let old = hit, old.future == nil else { return hit }
+                if shouldStop() {
+                    outOfTime = true
+                    return nil
+                }
+                if Date().timeIntervalSince(started) >= budget { return old }
+            }
             guard Date().timeIntervalSince(started) < budget, !shouldStop() else {
                 outOfTime = true
                 return nil
