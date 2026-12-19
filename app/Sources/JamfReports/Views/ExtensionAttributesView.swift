@@ -92,12 +92,7 @@ struct ExtensionAttributesView: View {
             CSVEAWalkthroughSheet(profile: workspace.profile)
         }
         .task(id: "\(dataSource)|\(reloads)") { await load() }
-        .task(id: "\(dataSource)|\(reloads)") {
-            let source = dataSource
-            guard let scope = await ScreenLoad.scope(
-                of: workspace, stillCurrent: { source == dataSource }) else { return }
-            wholeFleetNote = FleetScopeNote.wholeFleetScreen([L("Extension Attributes")], scope: scope)
-        }
+        .wholeFleetCaption([L("Extension Attributes")], note: $wholeFleetNote)
         .onChange(of: dataSource) { _, _ in
             // The picked attribute belongs to the old source; the load picks the new default.
             selectedEA = nil

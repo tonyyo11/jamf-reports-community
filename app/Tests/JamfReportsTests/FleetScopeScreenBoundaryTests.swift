@@ -74,18 +74,12 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertNil(result, "the profile moved on while the file was read")
     }
 
-    func testAReadForAProfileThatChangedDuringTheAwaitIsDropped() async {
-        let store = liveStore()
-        let started = store.profile
-        let result = await ScreenLoad.scope(of: store, stillCurrent: {
-            // The check runs after the read lands: the sidebar has moved to another workspace.
-            store.profile = "another-workspace"
-            return store.profile == started
-        })
-        XCTAssertNil(result)
-    }
-
     // MARK: Every screen goes through that read
+
+    private static let paintedReaders: Set<String> = [
+        "OutreachView.swift", "AuditView.swift", "SecurityPostureView.swift",
+        "ConfigScoreFactorsCard.swift",
+    ]
 
     /// The class guard: a screen that read the scope itself would assign it after the await with
     /// no check that its profile is still the one it asked for.
@@ -98,6 +92,11 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
             at: views, includingPropertiesForKeys: nil)) where url.pathExtension == "swift" {
             let text = try String(contentsOf: url, encoding: .utf8)
             if text.contains(".fleetScopeForDevices()") { offenders.append(url.lastPathComponent) }
+            // A screen that loads the file itself skips the check; these read it inside a
+            // `ScreenLoad.paint` read that checks its own key, or are a loader.
+            if text.contains("FleetScope.load("), !Self.paintedReaders.contains(url.lastPathComponent) {
+                offenders.append(url.lastPathComponent)
+            }
         }
         XCTAssertEqual(offenders, [], "read the scope through ScreenLoad.scope(of:stillCurrent:)")
     }
@@ -119,6 +118,16 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertFalse(DeviceQuery().listsWholeFleet)
         XCTAssertFalse(DeviceQuery(shown: ShownFigure(count: 2, figure: .fleet)).listsWholeFleet)
         XCTAssertFalse(SecurityPostureView.securityGapQuery.listsWholeFleet)
+    }
+
+    /// The exposure rows count the `os_version` rows of `security`, which the Security Posture
+    /// note names as whole fleet.
+    func testAnExposureRowLinkOpensTheListWithUnmanagedDevicesIncluded() {
+        let row = ExploitedExposure.Version(
+            version: "15.3", macs: 4, cves: ["CVE-2026-0001"], fixedIn: "15.7")
+        let query = SecurityPostureView.exposureQuery(row)
+        XCTAssertTrue(query.listsWholeFleet)
+        XCTAssertEqual(query.shown?.count, 4)
     }
 
     // MARK: The School Overview's note

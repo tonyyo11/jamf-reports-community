@@ -420,7 +420,8 @@ final class CountLinkParityTests: XCTestCase {
         let row = ExploitedExposure.Version(version: "15.6", macs: 4, cves: [], fixedIn: nil)
         XCTAssertEqual(SecurityPostureView.exposureQuery(row), DeviceQuery(
             platforms: [.macOS], predicates: [.field(.osRelease, "15.6")],
-            shown: ShownFigure(count: 4, figure: .other)))
+            shown: ShownFigure(count: 4, figure: .other, wholeFleet: true)),
+            "the exposure rows are the `os_version` rows, a whole-fleet figure")
     }
 
     /// A Mac spelled "26.7.0" is on the merged "26.7" row, so the row's link lists it too.

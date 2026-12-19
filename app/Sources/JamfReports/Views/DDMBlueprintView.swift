@@ -52,12 +52,7 @@ struct DDMBlueprintView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
-        .task(id: "\(dataSource)|\(reloads)") {
-            let source = dataSource
-            guard let scope = await ScreenLoad.scope(
-                of: workspace, stillCurrent: { source == dataSource }) else { return }
-            wholeFleetNote = FleetScopeNote.wholeFleetScreen([L("DDM Blueprints")], scope: scope)
-        }
+        .wholeFleetCaption([L("DDM Blueprints")], note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }

@@ -526,7 +526,7 @@ struct SecurityPostureView: View {
     /// ("26.7.0" folded into "26.7"), so the list matches the release, not the raw spelling.
     nonisolated static func exposureQuery(_ row: ExploitedExposure.Version) -> DeviceQuery {
         DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, row.version)],
-                    shown: ShownFigure(count: row.macs, figure: .other))
+                    shown: ShownFigure(count: row.macs, figure: .other, wholeFleet: true))
     }
 
     private func actionTile(level: String, count: Int?, caption: String,
