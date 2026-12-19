@@ -156,6 +156,10 @@ struct Schedules: AsyncParsableCommand {
                 record = try Self.record(
                     name: name, profile: profile, allProfiles: allProfiles, exclude: exclude,
                     mode: mode, cadence: cadence, tiers: tiers, disabled: disabled)
+            } catch let usage as ValidationError {
+                // An unknown tier is usage, exit 64, as with `collect --tiers`; every other
+                // refusal is exit 1.
+                throw usage
             } catch { CLIRun.fail("\(error)") }
             try ScheduleStore().upsert(record)
             // The launch-time bootstrap ran before this record existed, so on

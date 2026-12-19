@@ -76,6 +76,23 @@ final class ScheduleCommandsTests: XCTestCase {
         }
     }
 
+    /// The spec's usage code: an unknown `--tiers` token is a mistyped word, exit 64 as for
+    /// `collect --tiers`, not the 1 of a refused schedule. `run()` ends the process for the
+    /// refusals it words itself (`Invalid`), so a bad token must leave it as the thrown error.
+    func testAddWithAnUnknownTierTokenThrowsUsageForExitSixtyFour() async throws {
+        let add = try Schedules.Add.parse([
+            "--name", "nightly", "--profile", "alpha", "--mode", "snapshot-only",
+            "--cadence", "Daily 06:20", "--tiers", "bogus",
+        ])
+        do {
+            try await add.run()
+            XCTFail("an unknown tier must not save a schedule")
+        } catch {
+            XCTAssertTrue(error is ValidationError, "\(error)")
+            XCTAssertEqual(CLIRun.failure(for: error)?.code, 64)
+        }
+    }
+
     /// `schedules run`, the Schedules screen, and the health-card button all
     /// branch on this exact value to say "queued" instead of reporting a run
     /// that has not happened. It is a shared contract, not an internal detail.
