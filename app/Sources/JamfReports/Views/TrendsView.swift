@@ -534,14 +534,23 @@ struct TrendsView: View {
 #if DEBUG
 /// The demo Trends screen with `metric` as the hero, dark, at the minimum page width. Its
 /// sections read the screen's own state, so a preview shows the whole page, not one section.
+/// `unmanagedLeftOut` turns the device-scope switch on, so the header's note shows.
 @MainActor
-func trendsPreview(_ metric: TrendSeries.Metric = .stability) -> some View {
-    TrendsView(metric: metric, opening: OpeningFigureState(done: true))
-        .environment(WorkspaceStore(demoMode: true))
+func trendsPreview(
+    _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false
+) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = unmanagedLeftOut
+    return TrendsView(metric: metric, opening: OpeningFigureState(done: true))
+        .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Trends: Stability hero") { trendsPreview() }
+#Preview("Trends: Macs left out") { trendsPreview(unmanagedLeftOut: true) }
+#Preview("Trends: a product's own count") {
+    trendsPreview(.securityCloudDevices, unmanagedLeftOut: true)
+}
 #endif
