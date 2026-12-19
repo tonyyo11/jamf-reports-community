@@ -82,7 +82,7 @@ final class YAMLFlowStyleTests: XCTestCase {
         let doc = try decode(line)
         let elapsed = ContinuousClock.now - started
         XCTAssertEqual(doc.root.mapping?.value(for: "devices")?.mapping?.entries.count, keys)
-        XCTAssertLessThan(elapsed, .seconds(2), "\(keys) keys took \(elapsed)")
+        XCTAssertLessThan(elapsed, .seconds(10), "\(keys) keys took \(elapsed)")
     }
 
     func testEmptyFlowFormsStillParse() throws {

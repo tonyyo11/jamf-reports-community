@@ -387,11 +387,18 @@ Each decision gives the options, the recommendation first, and where the recomme
     row that matches one of them by a unique identifier is that device's row and is not counted,
     and a row that matches none or more than one stays. The list rows of a mobile snapshot, which
     carry no flag, leave with the inventory device they join to; a list row nothing joins stays.
+    The match reads the newest `device-compliance` file of any age, as the score's sources do;
+    the summary reads it within `max_cache_age_hours` and treats a skipped kind as absent, so a
+    run whose compliance file is stale or skipped keys the summary by `computers` alone while
+    the match still uses the old file. The two agree whenever the compliance file is fresh.
 *   **Fleet Drift keys each day by the summary's rule.** The drift, its drill-down and the change
     counts read each `computers` file with that file's own rows and the `device-compliance` file
     stamped on the same local day, since a collect saves the two kinds seconds apart; a day with
     no such file is keyed by its `computers` rows alone. Limits: a second collect on one day or a
-    pruned file can move a Mac with no flag of its own between Left Scope and Back in Scope.
+    pruned file can move a Mac with no flag of its own between Left Scope and Back in Scope, and a
+    day whose compliance collect failed is keyed by `computers` alone where the summary may have
+    used an older compliance file within the cache age. The drift says nothing when a day's
+    compliance file will not read; the keys carry it as `unreadable` and no surface shows it yet.
 *   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
     identifier several of its records share is counted as ambiguous, not as moved by the scope,
     as the counted list already treats it.
