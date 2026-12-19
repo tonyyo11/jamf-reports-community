@@ -257,7 +257,8 @@ extension OverviewView {
                     for: workspace.profile, scope: workspace.demoFleetScope)[metric] ?? [] : nil,
             comparable: scoreCardComparable(metric), labels: metricLabelInputs,
             format: percentFormat, staleRule: workspace.configState.staleRule,
-            crossed: ScoreCardFigures.crossedRow(for: metric, in: health))
+            crossed: ScoreCardFigures.crossedRow(for: metric, in: health),
+            unaged: workspace.demoMode ? nil : trendStore.filteredSummaries.last?.unagedMacs)
     }
 
     private func scoreCard(_ figure: ScoreCardFigure, note: OverviewLens.Note? = nil) -> some View {

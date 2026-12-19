@@ -24,12 +24,13 @@ enum ScoreCardFigures {
     /// `TrendStore.latestValuesComparable(metric:)` (true in demo mode). `crossed` is the issues
     /// block's row for this figure (`crossedRow(for:in:)`); its level and age replace the
     /// comparison caption, so the card and the block never disagree. Present passes none: it
-    /// reads no `OverviewHealth`.
+    /// reads no `OverviewHealth`. `unaged` is the newest day's Macs counted neither active nor
+    /// stale (`DailySummary.unagedMacs`); the Active card names them when there are any.
     @MainActor
     static func make(
         metric: TrendSeries.Metric, points: [TrendPoint], demoValues: [Double]?,
         comparable: Bool, labels: MetricLabelInputs, format: PercentFormat, staleRule: StaleRule,
-        crossed: IssueRow? = nil
+        crossed: IssueRow? = nil, unaged: Int? = nil
     ) -> ScoreCardFigure {
         // points(), not values(): the delta compares the two most recent
         // samples, and the tile has to name WHICH day the older one is. That
@@ -52,7 +53,7 @@ enum ScoreCardFigures {
             valueText: valueText,
             subText: crossed.flatMap { IssuesBlockText.cardCaption($0, format: format) }
                 ?? subText(metric: metric, values: values, comparisonDate: comparisonDate,
-                           staleRule: staleRule),
+                           staleRule: staleRule, unaged: unaged),
             deltaText: values.count >= 2
                 ? deltaText(metric: metric, current: current, previous: prev,
                             comparable: comparable, format: format)
@@ -87,9 +88,9 @@ enum ScoreCardFigures {
         }
     }
 
-    // Two captions share this line: the Active Devices clarification (redefined 2.6 to
-    // exclude stale devices, so it is not the same count as Managed Devices), and the delta's
-    // comparison date.
+    // Three captions share this line: the Active Devices clarification (the Macs in contact
+    // within the stale days, so it is not the same count as Managed Devices), the Macs it does
+    // not count, and the delta's comparison date.
     //
     // The date is spelled out rather than described as "week over week" because the
     // comparison is against the previous COLLECT, not a fixed period: a missed run makes the
@@ -99,12 +100,18 @@ enum ScoreCardFigures {
     // A card with no value says so rather than showing a bare "--".
     @MainActor
     private static func subText(
-        metric: TrendSeries.Metric, values: [Double], comparisonDate: Date?, staleRule: StaleRule
+        metric: TrendSeries.Metric, values: [Double], comparisonDate: Date?, staleRule: StaleRule,
+        unaged: Int?
     ) -> String? {
         guard values.last != nil else { return L("Not reported by this profile") }
         var parts: [String] = []
         if metric == .activeDevices {
             parts.append(staleRule.checkedInLabel(shortUnit: true))
+            if let unaged, unaged > 0 {
+                parts.append(unaged == 1
+                    ? L("\(unaged) Mac not counted: no usable date or no Jamf binary")
+                    : L("\(unaged) Macs not counted: no usable date or no Jamf binary"))
+            }
         }
         if values.count >= 2, let comparisonDate {
             let day = IssuesBlockText.day(comparisonDate)
