@@ -646,8 +646,17 @@ final class CollectHonestyWatcher: Sendable {
         var summaryWritten = false
         /// The summary was not written because no source at all landed (`noSourceLandedReason`).
         var noSourceLanded = false
-        /// A kind was skipped as not due: recent proof the server and jamf-cli work.
+        /// A Jamf Pro kind (or a Platform kind that runs as the Jamf Pro profile) was skipped as
+        /// not due: recent proof the server and the login work.
         var sawNotDue = false
+        /// A Platform-only kind was skipped as not due.
+        var sawPlatformNotDue = false
+        /// The log named a profile of its own for the Platform kinds
+        /// (`ReportEngine.platformRunsAsPlanPrefix`).
+        var platformRunsApart = false
+        /// A not-due skip proved the Jamf Pro login: a Platform kind's skip proves only its own
+        /// profile when that is another one, as the engine's verdict counts it (`judgedNotDue`).
+        var provesJamfPro: Bool { sawNotDue || (sawPlatformNotDue && !platformRunsApart) }
     }
     private let flags = Mutex(Flags())
 
@@ -655,9 +664,17 @@ final class CollectHonestyWatcher: Sendable {
 
     /// Feed one log line. Cheap enough to call on every line of a collect.
     func observe(_ line: String) {
+        if line.hasPrefix(ReportEngine.platformRunsAsPlanPrefix) {
+            flags.withLock { $0.platformRunsApart = true }
+            return
+        }
         if line.hasPrefix("[skip] "),
            line.contains(": \(ReportEngine.CollectSkipReason.notDueDetailPrefix)") {
-            flags.withLock { $0.sawNotDue = true }
+            let kind = line.dropFirst("[skip] ".count).prefix { $0 != ":" }
+            let platform = ReportEngine.platformOnlyKinds.contains(String(kind))
+            flags.withLock {
+                if platform { $0.sawPlatformNotDue = true } else { $0.sawNotDue = true }
+            }
             return
         }
         if line.hasPrefix(ReportEngine.summaryWrittenMarker)
@@ -722,8 +739,9 @@ final class CollectHonestyWatcher: Sendable {
     }
 
     /// No source landed and no kind was skipped as not due, the same veto `isCollectDead`
-    /// applies: the run failed though it exits 0. A not-due skip leaves it partial.
-    var nothingLanded: Bool { flags.withLock { $0.noSourceLanded && !$0.sawNotDue } }
+    /// applies: the run failed though it exits 0. A not-due skip of a kind that ran as the Jamf
+    /// Pro login leaves it partial; a Platform kind's skip does only when it runs as that login.
+    var nothingLanded: Bool { flags.withLock { $0.noSourceLanded && !$0.provesJamfPro } }
 
     /// The run's outcome from what this watcher saw (`RunOutcome.decide`).
     func outcome(exitCode: Int32, sheetFailures: Int = 0, skipped: Bool) -> RunOutcome {
