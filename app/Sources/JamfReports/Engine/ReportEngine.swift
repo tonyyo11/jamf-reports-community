@@ -5463,7 +5463,8 @@ struct ReportEngine: Sendable {
         let workspace = WorkspacePaths.workspaceURL(
             for: try WorkspaceID(validating: profile), under: workspacesRoot)
         let fm = FileManager.default
-        let isNew = !fm.fileExists(atPath: workspace.path)
+        // New until its config.yaml is written: a run's log folder can be made first.
+        let isNew = !fm.fileExists(atPath: workspace.appendingPathComponent("config.yaml").path)
         let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
         let paths = [
             workspace,
