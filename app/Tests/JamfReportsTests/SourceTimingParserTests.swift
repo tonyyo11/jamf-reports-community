@@ -1,0 +1,248 @@
+import XCTest
+@testable import JamfReports
+
+/// The `-v` line shapes `SourceTimingParser` reads. The fixtures under
+/// `Fixtures/jamf-cli/verbose-1.38.0/` are real 1.38.0 captures (scrubbed); the retry, throttle,
+/// not-drained and request-framing shapes were not seen in any capture, so those tests use lines
+/// written from the 1.38.0 format strings (`internal/client/client.go`, `wirestats.go`) and say so.
+final class SourceTimingParserTests: XCTestCase {
+
+    private func fixtureLines(_ name: String) throws -> [String] {
+        let url = TestFixtures.dir("jamf-cli/verbose-1.38.0/\(name).txt")
+        return try String(contentsOf: url, encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    }
+
+    private func parse(_ lines: String...) -> SourceTimingParser.Result {
+        SourceTimingParser.parse(lines: lines)
+    }
+
+    // MARK: - Captured shapes
+
+    func testAJamfProListAnswersChunkedAndTheSizeComesOnTheBodyLine() throws {
+        let result = SourceTimingParser.parse(lines: try fixtureLines("pro-computers-list"))
+        XCTAssertEqual(result.callsSeen, 1)
+        XCTAssertEqual(result.calls, [SourceTiming.Call(
+            method: "GET", path: "/api/v4/computers-inventory", page: 0, pageSize: 2000,
+            status: 200, headersMs: 184, totalMs: 228, size: "73.3 KB", approxBytes: 75_059,
+            drained: true)])
+        XCTAssertEqual(result.droppedLines, 1, "the page_fetch progress event is not a call")
+        XCTAssertEqual(result.approxBytesTotal, 75_059)
+        XCTAssertEqual(result.nonSuccessCalls, 0)
+    }
+
+    func testProtectAnnouncesItsLengthSoThereIsNoBodyLine() throws {
+        let result = SourceTimingParser.parse(lines: try fixtureLines("protect-computers-list"))
+        XCTAssertEqual(result.calls, [SourceTiming.Call(
+            method: "POST", path: "/app", status: 200, headersMs: 475, size: "5.0 KB",
+            approxBytes: 5_120)])
+        XCTAssertNil(result.calls[0].totalMs, "no body line, so no end-of-body time")
+        XCTAssertNil(result.calls[0].drained)
+        XCTAssertEqual(result.droppedLines, 0)
+    }
+
+    func testSecurityCloudLogsInThenPagesWithPageSizeInCamelCase() throws {
+        let result = SourceTimingParser.parse(lines: try fixtureLines("security-risk-list"))
+        XCTAssertEqual(result.calls.map(\.path), ["/v1/login", "/risk/v2/devices"])
+        XCTAssertEqual(result.calls.map(\.method), ["POST", "GET"])
+        XCTAssertEqual(result.calls[1].page, 0)
+        XCTAssertEqual(result.calls[1].pageSize, 100)
+        XCTAssertEqual(result.calls.map(\.headersMs), [365, 113])
+        XCTAssertEqual(result.calls.map(\.totalMs), [365, 114])
+        XCTAssertEqual(result.calls.map(\.approxBytes), [325, 5_734])
+    }
+
+    func testASchoolListIsOneCall() throws {
+        let result = SourceTimingParser.parse(lines: try fixtureLines("school-devices-list"))
+        XCTAssertEqual(result.calls, [SourceTiming.Call(
+            method: "GET", path: "/api/devices", status: 200, headersMs: 527, totalMs: 528,
+            size: "15.2 KB", approxBytes: 15_565, drained: true)])
+    }
+
+    /// Requests come in clusters before their responses, and a response names no URL (P6). The
+    /// totals stay right and no call claims a path it cannot know.
+    func testAParallelReportKeepsItsTotalsAndNamesNoPathItCannotKnow() throws {
+        let lines = try fixtureLines("pro-report-patch-status")
+        let result = SourceTimingParser.parse(lines: lines)
+        let requests = lines.filter { $0.hasPrefix("--> ") }.count
+        XCTAssertEqual(result.callsSeen, requests)
+        XCTAssertEqual(lines.filter { $0.hasPrefix("<-- ") }.count, requests, "every call answered")
+        XCTAssertEqual(result.calls.count, requests)
+        XCTAssertEqual(result.droppedLines, 1, "the 'Fetching summaries' progress line")
+        XCTAssertEqual(result.nonSuccessCalls, 0)
+        XCTAssertTrue(result.calls.allSatisfy { $0.status == 200 })
+        let paths = result.calls.compactMap(\.path)
+        XCTAssertEqual(paths.first, "/api/v3/patch-software-title-configurations",
+                       "the first call was alone when its response came")
+        XCTAssertLessThan(paths.count, requests / 2, "most calls overlapped, so most have no path")
+        XCTAssertEqual(result.approxBytesTotal, bodyBytes(in: lines),
+                       "every body line counts toward the total, attributed or not")
+        let encoded = try String(
+            data: SourceTiming.encoder().encode(result.calls), encoding: .utf8) ?? ""
+        XCTAssertFalse(encoded.contains("example.jamfcloud.com"))
+        XCTAssertFalse(encoded.contains("9001"), "a path ID never reaches the record")
+    }
+
+    /// The sum of the `[resp body SIZE UNIT, …]` figures, read with a separate scan.
+    private func bodyBytes(in lines: [String]) -> Int {
+        let scale = ["B": 1.0, "KB": 1024.0, "MB": 1024.0 * 1024]
+        return lines.filter { $0.contains("[resp body ") }.reduce(0) { sum, line in
+            let words = line.split(separator: " ")
+            let value = Double(words[2]) ?? 0
+            return sum + Int((value * (scale[String(words[3].dropLast(words[3].hasSuffix(",") ? 1 : 0))] ?? 0)).rounded())
+        }
+    }
+
+    // MARK: - Pairing
+
+    func testTwoOutstandingRequestsLoseTheirPathsAndTheirBodiesCountOnlyInTheTotal() {
+        let result = parse(
+            "--> GET https://h.example/api/v1/a?page=0&page-size=10",
+            "--> GET https://h.example/api/v1/b",
+            "<-- HTTP/2.0 200 OK (10ms)",
+            "    [resp body 1.0 KB, 12ms total]",
+            "<-- HTTP/2.0 200 OK (20ms)",
+            "    [resp body 2.0 KB, 22ms total]")
+        XCTAssertEqual(result.callsSeen, 2)
+        XCTAssertEqual(result.calls.map(\.path), [nil, nil])
+        XCTAssertEqual(result.calls.map(\.page), [nil, nil])
+        XCTAssertEqual(result.calls.map(\.status), [200, 200])
+        XCTAssertEqual(result.calls.map(\.headersMs), [10, 20])
+        XCTAssertEqual(result.calls.map(\.totalMs), [nil, nil])
+        XCTAssertEqual(result.calls.map(\.size), [nil, nil])
+        XCTAssertEqual(result.approxBytesTotal, 3_072)
+    }
+
+    func testARequestWithNoReplyHasNoStatusAndNoTime() {
+        let result = parse("--> GET https://h.example/api/v1/jamf-pro-version")
+        XCTAssertEqual(result.callsSeen, 1)
+        XCTAssertNil(result.calls[0].status)
+        XCTAssertNil(result.calls[0].headersMs)
+        XCTAssertEqual(result.calls[0].path, "/api/v1/jamf-pro-version")
+        XCTAssertEqual(result.nonSuccessCalls, 0, "no reply is not a non-2xx reply")
+    }
+
+    func testAResponseWithNoRequestIsStillACall() {
+        let result = parse("<-- HTTP/1.1 503 Service Unavailable (2.31s)")
+        XCTAssertEqual(result.callsSeen, 1)
+        XCTAssertNil(result.calls[0].method)
+        XCTAssertNil(result.calls[0].path)
+        XCTAssertEqual(result.calls[0].status, 503)
+        XCTAssertEqual(result.calls[0].headersMs, 2_310)
+        XCTAssertEqual(result.nonSuccessCalls, 1)
+    }
+
+    // MARK: - Shapes written from the 1.38.0 format strings (not in any capture)
+
+    func testAProRetryKeepsOneCallAndCountsTheRetry() {
+        let result = parse(
+            "--> GET https://h.example/api/v1/scripts",
+            "<-- HTTP/2.0 429 Too Many Requests, retrying in 1s (95ms)",
+            "<-- HTTP/2.0 200 OK (210ms)",
+            "    [resp body 4.5 KB, 215ms total]")
+        XCTAssertEqual(result.callsSeen, 1)
+        XCTAssertEqual(result.calls[0].retry, 1)
+        XCTAssertEqual(result.calls[0].status, 200)
+        XCTAssertEqual(result.calls[0].headersMs, 210)
+        XCTAssertEqual(result.calls[0].totalMs, 215)
+        XCTAssertEqual(result.retriedCalls, 1)
+        XCTAssertEqual(result.nonSuccessCalls, 0)
+    }
+
+    func testAnSDKRetryIsAFreshRequestCarryingItsRetryNumber() {
+        let result = parse(
+            "--> GET https://h.example/api/devices",
+            "<-- HTTP/2.0 429 Too Many Requests (50ms)",
+            "--> GET https://h.example/api/devices (retry 1, waited 2s)",
+            "<-- HTTP/2.0 200 OK (60ms)")
+        XCTAssertEqual(result.calls.map(\.status), [429, 200])
+        XCTAssertEqual(result.calls.map(\.retry), [nil, 1])
+        XCTAssertEqual(result.nonSuccessCalls, 1)
+        XCTAssertEqual(result.retriedCalls, 1)
+    }
+
+    func testRequestFramingNotesAreAcceptedAndAnyOtherNoteDropsTheLine() {
+        let accepted = parse(
+            "--> POST https://h.example/app (req 1.5 KB)",
+            "--> POST https://h.example/upload (chunked, attempt 2/3)",
+            "--> POST https://h.example/upload (1024 bytes)",
+            "--> POST https://h.example/app (req 1.5 KB) (retry 2, waited 1s)")
+        XCTAssertEqual(accepted.callsSeen, 4)
+        XCTAssertEqual(accepted.droppedLines, 0)
+        XCTAssertEqual(accepted.calls.map(\.retry), [nil, nil, nil, 2])
+
+        let refused = parse(
+            "--> GET https://h.example/api/v1/a (token abc123)",
+            "--> GET https://h.example/api/v1/a (req lots)",
+            "--> GET https://h.example/api/v1/a (retry x, waited 1s)")
+        XCTAssertEqual(refused.callsSeen, 0)
+        XCTAssertEqual(refused.droppedLines, 3)
+    }
+
+    func testAThrottleWaitIsSummedAndABodyThatWasNotDrainedSaysSo() {
+        let result = parse(
+            "--- waited 1.5s for the gateway rate-limit window",
+            "--> GET https://h.example/api/v1/a",
+            "--- waited 1m2s for the gateway rate-limit window",
+            "<-- HTTP/2.0 200 OK (80ms)",
+            "    [resp body 1.2 KB read, not drained, 3.1s total]")
+        XCTAssertEqual(result.throttleWaitSeconds ?? 0, 63.5, accuracy: 0.001)
+        XCTAssertEqual(result.calls[0].drained, false)
+        XCTAssertEqual(result.calls[0].totalMs, 3_100)
+        XCTAssertEqual(result.calls[0].size, "1.2 KB")
+    }
+
+    func testNoThrottleLineMeansNoThrottleFigure() {
+        XCTAssertNil(parse("--> GET https://h.example/api/v1/a").throttleWaitSeconds)
+    }
+
+    // MARK: - Unknown lines and the cap
+
+    func testALineOfAnyOtherShapeIsCountedAndNeverStored() {
+        let result = parse(
+            "[warn] timed out after 60s — stopped",
+            "Error: 401 Unauthorized for https://secret.example/api/v1/x",
+            "{\"event\":\"page_fetch\",\"fetched\":5,\"total\":5}",
+            "--> GET not-a-url",
+            "--> get https://h.example/api/v1/a",
+            "<-- garbage",
+            "<-- HTTP/2.0 200 OK (soon)",
+            "    [resp body lots]",
+            "--- waited a while",
+            "",
+            "   ")
+        XCTAssertEqual(result.callsSeen, 0)
+        XCTAssertEqual(result.droppedLines, 9, "blank lines are not counted")
+        XCTAssertTrue(result.calls.isEmpty)
+    }
+
+    func testAThousandAndOneCallsKeepTheThousandSlowestInArrivalOrder() {
+        var lines: [String] = []
+        for index in 1...1_001 {
+            let ms = index == 500 ? 9_999 : index
+            lines.append("--> GET https://h.example/api/v1/scripts")
+            lines.append("<-- HTTP/2.0 200 OK (\(ms)ms)")
+        }
+        let result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.callsSeen, 1_001)
+        XCTAssertEqual(result.calls.count, SourceTiming.callCap)
+        XCTAssertTrue(result.calls.contains { $0.headersMs == 9_999 }, "the slowest survives")
+        XCTAssertFalse(result.calls.contains { $0.headersMs == 1 }, "the fastest is the one cut")
+        let times = result.calls.compactMap(\.headersMs)
+        XCTAssertEqual(times, times.filter { $0 != 1 }, "arrival order is kept")
+        XCTAssertEqual(times.first, 2)
+    }
+
+    func testTheCapDoesNotChangeTheTotals() {
+        var lines: [String] = []
+        for _ in 1...1_001 {
+            lines.append("--> GET https://h.example/api/v1/scripts")
+            lines.append("<-- HTTP/2.0 404 Not Found (5ms)")
+            lines.append("    [resp body 1.0 KB, 5ms total]")
+        }
+        let result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.nonSuccessCalls, 1_001)
+        XCTAssertEqual(result.approxBytesTotal, 1_001 * 1_024)
+        XCTAssertEqual(result.calls.count, SourceTiming.callCap)
+    }
+}
