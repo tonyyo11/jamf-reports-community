@@ -53,13 +53,17 @@ enum SourceTimingParser {
         var totalMs: Int?
     }
 
+    /// The HTTP methods jamf-cli sends; a word before the URL that is none of them is free text.
+    private static let methods: Set<Substring> = [
+        "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS",
+    ]
+
     /// `METHOD URL` plus any of the notes jamf-cli appends: `(req SIZE)`, `(retry N, waited D)`,
     /// `(N bytes|chunked[, attempt N/M])`. A note of another shape drops the line.
     static func parseRequest(_ text: Substring) -> Request? {
         guard let space = text.firstIndex(of: " ") else { return nil }
         let method = text[..<space]
-        guard (1...10).contains(method.count), method.allSatisfy({ $0.isASCII && $0.isUppercase })
-        else { return nil }
+        guard methods.contains(method) else { return nil }
         let afterMethod = text[text.index(after: space)...]
         let urlEnd = afterMethod.firstIndex(of: " ") ?? afterMethod.endIndex
         guard let target = target(of: afterMethod[..<urlEnd]) else { return nil }
@@ -100,7 +104,10 @@ enum SourceTimingParser {
 
     /// `req SIZE`, `chunked`, `N bytes`, each with an optional `, attempt N/M`.
     private static func isRequestNote(_ note: Substring) -> Bool {
-        if note.hasPrefix("req ") { return size(note.dropFirst("req ".count)) != nil }
+        if note.hasPrefix("req ") {
+            let rest = note.dropFirst("req ".count)
+            return rest == "chunked" || size(rest) != nil
+        }
         let parts = note.components(separatedBy: ", attempt ")
         if parts.count == 2 {
             let counts = parts[1].split(separator: "/", omittingEmptySubsequences: false)

@@ -48,6 +48,9 @@ enum SourceTimingService {
         /// Every server host and tenant ID the redactor must hide for `profile`.
         var scopeIDs: @Sendable (_ profile: String) -> [String]
         var serverHosts: @Sendable (_ profile: String) -> [String]
+        /// The path components of `profile`'s configured server URL (`/acmecorp` of a self-hosted
+        /// `https://host/acmecorp`), which jamf-cli puts in front of every request path.
+        var basePaths: @Sendable (_ profile: String) -> [[String]]
         var localWorkspaces: @Sendable () -> [String]
 
         static let live = Dependencies(
@@ -59,6 +62,7 @@ enum SourceTimingService {
             directory: { try WorkspacePaths.diagnosticsDir(for: $0) },
             scopeIDs: { DiagnosticBundleService.scopeIDs(profile: $0) },
             serverHosts: { DiagnosticBundleService.serverHosts(profile: $0) },
+            basePaths: { DiagnosticBundleService.serverBasePaths(profile: $0) },
             localWorkspaces: { LogRedactor.localWorkspaceNameForms() })
     }
 
@@ -124,7 +128,7 @@ enum SourceTimingService {
                 onProgress(Progress(position: offset + 1, total: rows.count, command: source.command))
                 results[source.kind] = await time(
                     source, login: login, staleDays: current.staleDays, executor: executor,
-                    redact: redactor.redact)
+                    redact: { redactor.redact($0, login: login) })
             }
             return results
         }
@@ -157,6 +161,9 @@ enum SourceTimingService {
         do {
             capture = try await executor.executeCapturingStderr(command, timeout: limit)
         } catch {
+            AppLogger.event(
+                .collect, .error,
+                "Source timing: \(source.kind) did not start: \(error.englishDescription)")
             return empty(source, outcome: .launchFailed)
         }
         let wall = started.duration(to: .now)
@@ -193,12 +200,15 @@ enum SourceTimingService {
 
     // MARK: - Redaction
 
-    /// The second layer after the parser's templating: `redactedForSharing` over each stored
-    /// path, seeded once with every login the run used, since one call builds a redactor.
+    /// The second layer after the parser's templating: the configured server URL's own path
+    /// removed from the front, then `redactedForSharing` over each stored path, seeded once with
+    /// every login the run used, since one call builds a redactor.
     final class PathRedactor: @unchecked Sendable {
         private let profiles: [String]
         private let scopeIDs: [String: [String]]
         private let serverHosts: [String: [String]]
+        /// Per login, the templated form of its server URL's path, longest first.
+        private let basePrefixes: [String: [String]]
         private let localWorkspaces: [String]
         private let cache = NSLock()
         private var seen: [String: String] = [:]
@@ -215,17 +225,35 @@ enum SourceTimingService {
             scopeIDs = Dictionary(uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
             serverHosts = Dictionary(
                 uniqueKeysWithValues: names.map { ($0, dependencies.serverHosts($0)) })
+            basePrefixes = Dictionary(uniqueKeysWithValues: names.map { name in
+                let prefixes = Set(dependencies.basePaths(name).map {
+                    SourceTimingParser.templated($0.map { Substring($0) })
+                })
+                return (name, prefixes.sorted { $0.count > $1.count })
+            })
             localWorkspaces = dependencies.localWorkspaces()
         }
 
-        func redact(_ text: String) -> String {
-            if let known = cache.withLock({ seen[text] }) { return known }
+        func redact(_ text: String, login: String) -> String {
+            let key = login + "\u{0}" + text
+            if let known = cache.withLock({ seen[key] }) { return known }
             let value = LogRedactor.redactedForSharing(
-                text, profiles: profiles,
+                Self.strippingBase(text, prefixes: basePrefixes[login] ?? []),
+                profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
                 localWorkspaces: { localWorkspaces })
-            cache.withLock { seen[text] = value }
+            cache.withLock { seen[key] = value }
             return value
+        }
+
+        /// jamf-cli builds each request as the configured URL plus the path, so the URL's own
+        /// path (a self-hosted context such as `/acmecorp`) leads every one and names the server.
+        static func strippingBase(_ path: String, prefixes: [String]) -> String {
+            for prefix in prefixes where path == prefix || path.hasPrefix(prefix + "/") {
+                let rest = String(path.dropFirst(prefix.count))
+                return rest.isEmpty ? "/" : rest
+            }
+            return path
         }
     }
 
@@ -244,8 +272,9 @@ enum SourceTimingService {
             let folder = try dependencies.directory(profile)
             try WorkspacePaths.makeOwnerOnlyFolder(folder)
             let url = folder.appendingPathComponent(fileName)
+            let fitted = try record.fitting(limit: BoundedFile.documentLimit)
             try AtomicInstall.write(
-                SourceTiming.encoder().encode(record), to: url, mode: 0o600, sweeping: nil)
+                SourceTiming.encoder().encode(fitted), to: url, mode: 0o600, sweeping: nil)
             return .file(url)
         } catch {
             AppLogger.event(

@@ -7,7 +7,13 @@ extension SourceTimingParser {
     /// name even when it reads as a plain word (`/computers/name/lab-mac`).
     private static let selectorSegments: Set<String> = [
         "id", "name", "serialnumber", "udid", "macaddress", "username", "email",
+        "match", "groupname", "user", "group", "application",
     ]
+
+    /// A kept word is at most this long and a path at most this deep, so one hostile line cannot
+    /// make the record outgrow the file's read cap.
+    private static let maxWordLength = 64
+    private static let maxSegments = 16
 
     /// The Classic API's root, the one fixed capitalised segment (open question Q1: kept, since
     /// it is a constant of the API and names nobody).
@@ -45,12 +51,13 @@ extension SourceTimingParser {
     static func templated(_ segments: [Substring]) -> String {
         var parts: [String] = []
         var previous = ""
-        for segment in segments {
-            let keep = !selectorSegments.contains(previous)
+        for segment in segments.prefix(maxSegments) {
+            let keep = !selectorSegments.contains(previous) && segment.count <= maxWordLength
                 && (isPlainWord(segment) || isVersion(segment) || segment == classicRoot)
             parts.append(keep ? String(segment) : "{id}")
             previous = segment.lowercased()
         }
+        if segments.count > maxSegments { parts.append("{id}") }
         return "/" + parts.joined(separator: "/")
     }
 
@@ -176,15 +183,8 @@ extension SourceTimingParser {
                 retriedCalls: calls.filter { ($0.retry ?? 0) > 0 }.count)
         }
 
-        /// The `callCap` slowest calls, in arrival order. The cut is made on elapsed time, so a
-        /// long run never drops the call a reader is looking for.
         private func capped(_ all: [SourceTiming.Call]) -> [SourceTiming.Call] {
-            guard all.count > SourceTiming.callCap else { return all }
-            let slowest = all.indices.sorted {
-                let (a, b) = (all[$0].elapsedMs ?? -1, all[$1].elapsedMs ?? -1)
-                return a != b ? a > b : $0 < $1
-            }.prefix(SourceTiming.callCap)
-            return slowest.sorted().map { all[$0] }
+            SourceTiming.slowest(all, keeping: SourceTiming.callCap)
         }
     }
 }

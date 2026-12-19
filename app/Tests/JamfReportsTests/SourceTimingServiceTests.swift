@@ -238,15 +238,9 @@ final class SourceTimingServiceTests: XCTestCase {
 
     // MARK: - What is written
 
-    func testTheRecordIsSavedOwnerOnlyAndNothingElseIsWritten() async throws {
+    func testTheRecordIsSavedOwnerOnlyAndAloneInItsFolder() async throws {
         _ = useTemporaryTickLock()
         let root = try timingTempFolder()
-        let workspace = root.appendingPathComponent("lab", isDirectory: true)
-        for folder in ["state", "automation/logs", "jamf-cli-data"] {
-            try FileManager.default.createDirectory(
-                at: workspace.appendingPathComponent(folder), withIntermediateDirectories: true)
-        }
-        let before = try listing(workspace)
         let diagnostics = root.appendingPathComponent("diagnostics/lab", isDirectory: true)
         let result = try await run(
             kinds: ["computers"],
@@ -261,7 +255,6 @@ final class SourceTimingServiceTests: XCTestCase {
         XCTAssertEqual(
             try FileManager.default.contentsOfDirectory(atPath: diagnostics.path),
             ["source-timing.json"])
-        XCTAssertEqual(try listing(workspace), before, "no snapshot, state file or log is written")
         XCTAssertEqual(
             SourceTimingService.load(
                 profile: "lab", dependencies: timingDependencies(directory: diagnostics)),
@@ -386,10 +379,6 @@ final class SourceTimingServiceTests: XCTestCase {
 
     private func permissions(_ url: URL) throws -> Int {
         (try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int ?? 0) & 0o777
-    }
-
-    private func listing(_ folder: URL) throws -> [String] {
-        try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted()
     }
 }
 

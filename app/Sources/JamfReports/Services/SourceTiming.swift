@@ -73,6 +73,32 @@ struct SourceTiming: Codable, Equatable, Sendable {
         var elapsedMs: Int? { totalMs ?? headersMs }
     }
 
+    /// The `count` slowest calls, in arrival order. The cut is made on elapsed time, so a long
+    /// run never drops the call a reader is looking for; a tie keeps the earlier call.
+    static func slowest(_ all: [Call], keeping count: Int) -> [Call] {
+        guard all.count > count else { return all }
+        let kept = all.indices.sorted {
+            let (a, b) = (all[$0].elapsedMs ?? -1, all[$1].elapsedMs ?? -1)
+            return a != b ? a > b : $0 < $1
+        }.prefix(count)
+        return kept.sorted().map { all[$0] }
+    }
+
+    /// The record cut to encode within `limit` bytes: every command's fastest calls go first, and
+    /// `callsSeen` still says how many there were. Five saturated commands pass the 1 MB read cap
+    /// otherwise, and the card and the bundle would refuse the file the run just saved.
+    func fitting(limit: Int) throws -> SourceTiming {
+        var record = self
+        while try Self.encoder().encode(record).count > limit,
+              record.commands.contains(where: { !$0.calls.isEmpty }) {
+            for index in record.commands.indices {
+                let calls = record.commands[index].calls
+                record.commands[index].calls = Self.slowest(calls, keeping: calls.count / 2)
+            }
+        }
+        return record
+    }
+
     static func encoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

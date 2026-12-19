@@ -718,6 +718,29 @@ enum DiagnosticBundleService {
         } + timestampAuthorityHosts(profile: profile) + proxyHosts(proxy)
     }
 
+    /// The path components of each URL `profile` reaches (its jamf-cli config entry and any
+    /// connection member's Jamf Pro URL), non-empty only: a self-hosted server under `/acmecorp`
+    /// puts `acmecorp` in front of every request jamf-cli logs.
+    static func serverBasePaths(
+        profile: String,
+        configURL: URL = ProfileService.jamfCLIConfigFileURL(),
+        connections: ConnectionStore = ConnectionStore()
+    ) -> [[String]] {
+        let configured = (ProfileService.readConfigFile(at: configURL) ?? [])
+            .filter { $0.name == profile }.compactMap(\.url)
+        let members = connections.load().flatMap(\.members)
+            .filter { $0.profile == profile }.compactMap(\.jamfProURL)
+        return (configured + members).map(basePathSegments(ofURL:)).filter { !$0.isEmpty }
+    }
+
+    /// Pure: the path components of a configured server URL, query and fragment removed.
+    static func basePathSegments(ofURL url: String) -> [String] {
+        var rest = Substring(url.trimmingCharacters(in: .whitespacesAndNewlines))
+        if let scheme = rest.range(of: "://") { rest = rest[scheme.upperBound...] }
+        rest = rest.prefix { !"?#".contains($0) }
+        return rest.drop { $0 != "/" }.split(separator: "/").map(String.init)
+    }
+
     /// `host:port` and `host` of a proxy jamf-cli is given; a skipped one never reaches it.
     static func proxyHosts(_ proxy: SystemProxy.Reading) -> [String] {
         guard case .use(let used) = proxy else { return [] }
@@ -934,12 +957,17 @@ enum DiagnosticBundleService {
         case .success(let bytes):
             data = bytes
         }
-        guard let obj = try? JSONSerialization.jsonObject(with: data) else {
+        // Decoded and encoded again, so what is staged is the record's own fields and nothing
+        // else, redacted or not.
+        guard let record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
+              let obj = try? JSONSerialization.jsonObject(
+                with: SourceTiming.encoder().encode(record)) else {
             return [.skipped(path: arcname, reason: "could not parse source timing")]
         }
         let redacted = redactor?.redactJSON(obj) ?? obj
         guard let out = try? JSONSerialization.data(
-            withJSONObject: redacted, options: [.prettyPrinted, .sortedKeys]),
+            withJSONObject: redacted,
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
             (try? writeData(out, to: staging.appendingPathComponent(arcname))) != nil else {
             return [.skipped(path: arcname, reason: "could not stage source timing")]
         }

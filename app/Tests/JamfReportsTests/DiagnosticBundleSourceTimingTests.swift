@@ -34,6 +34,23 @@ final class DiagnosticBundleSourceTimingTests: XCTestCase {
         return url
     }
 
+    func testOnlyTheRecordsOwnFieldsAreStagedEvenWithoutRedaction() throws {
+        let dir = try folder()
+        var object = try JSONSerialization.jsonObject(
+            with: SourceTiming.encoder().encode(record(path: "/api/v1/scripts"))) as? [String: Any] ?? [:]
+        object["notes"] = "jsmith at the Ridgeline office"
+        let url = dir.appendingPathComponent(SourceTimingService.fileName)
+        try JSONSerialization.data(withJSONObject: object).write(to: url)
+        let staging = try folder()
+        let entries = DiagnosticBundleService.collectSourceTiming(
+            from: url, into: staging, redactor: nil)
+        XCTAssertEqual(entries.first?.redacted, false)
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("source-timing.json"), encoding: .utf8)
+        XCTAssertFalse(staged.contains("jsmith"), "a field the record does not have is not staged")
+        XCTAssertTrue(staged.contains("/api/v1/scripts"))
+    }
+
     func testNoFileIsNoEntryAndNothingIsStaged() throws {
         let staging = try folder()
         XCTAssertTrue(DiagnosticBundleService.collectSourceTiming(

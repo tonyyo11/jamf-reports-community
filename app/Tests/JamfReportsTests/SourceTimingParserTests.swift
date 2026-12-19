@@ -245,4 +245,45 @@ final class SourceTimingParserTests: XCTestCase {
         XCTAssertEqual(result.approxBytesTotal, 1_001 * 1_024)
         XCTAssertEqual(result.calls.count, SourceTiming.callCap)
     }
+
+    // MARK: - Hostile and odd input
+
+    func testARequestWithUndeclaredLengthIsStillARequest() {
+        // Written from wirestats.go's `RequestNote` (` (req chunked)`); no capture shows it.
+        let result = parse(
+            "--> POST https://h.example/api/v1/scripts (req chunked)",
+            "<-- HTTP/2.0 201 Created (30ms)")
+        XCTAssertEqual(result.calls.map(\.method), ["POST"])
+        XCTAssertEqual(result.calls.map(\.path), ["/api/v1/scripts"])
+    }
+
+    func testAWordThatIsNotAnHTTPMethodIsNotARequest() {
+        let result = parse("--> JOHNSMITH https://h.example/JSSResource/computers/match/jsmith")
+        XCTAssertEqual(result.callsSeen, 0)
+        XCTAssertEqual(result.droppedLines, 1)
+    }
+
+    func testMoreClassicSelectorsTemplateTheirValue() {
+        let paths = [
+            "/JSSResource/computers/match/jsmith",
+            "/JSSResource/accounts/groupname/site-admins",
+            "/JSSResource/ldapservers/id/3/user/jsmith",
+        ].map { SourceTimingParser.target(of: "https://h.example\($0)"[...])?.path }
+        XCTAssertEqual(paths, [
+            "/JSSResource/computers/match/{id}",
+            "/JSSResource/accounts/groupname/{id}",
+            "/JSSResource/ldapservers/id/{id}/user/{id}",
+        ])
+    }
+
+    func testAKeptWordIsCappedAndSoIsThePathDepth() {
+        let word64 = String(repeating: "a", count: 64)
+        XCTAssertEqual(
+            SourceTimingParser.target(of: "https://h/\(word64)"[...])?.path, "/\(word64)")
+        XCTAssertEqual(
+            SourceTimingParser.target(of: "https://h/\(word64)a"[...])?.path, "/{id}")
+        let deep = (1...40).map { _ in "a" }.joined(separator: "/")
+        let path = SourceTimingParser.target(of: "https://h/\(deep)"[...])?.path
+        XCTAssertEqual(path, "/" + Array(repeating: "a", count: 16).joined(separator: "/") + "/{id}")
+    }
 }
