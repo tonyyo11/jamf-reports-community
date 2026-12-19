@@ -523,7 +523,8 @@ The **Customize** screen holds the report options that are not in Config:
   (`charts.os_adoption.per_major_charts`).
 - **Chart style**, saved with Apply. **Story** (`charts.story`): **Plain** shows the data and a
   legend; **Guided** (the default) adds a one-line takeaway, shading where a line passes an
-  `alerts:` level and labels at the ends of lines; **Annotated** also labels each line's high,
+  `alerts:` level and each line named at its end (on screen and in Present's images; the
+  workbook's charts keep their legend); **Annotated** also labels each line's high,
   low and largest change, and how much of all failures the Overview's top failing rules hold.
   A day a figure started being measured differently is marked at every level, with what changed and why, and
   a break in the line because no snapshots were taken is named as a gap. At Guided and Annotated a

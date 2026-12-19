@@ -12,7 +12,7 @@ that.
 | Jamf Platform API (recommended for Jamf Cloud) | Through Jamf's gateway: the Jamf Pro and Classic APIs of the Jamf Pro tenant in the integration's environment, plus Compliance Benchmarks, blueprint status and DDM status | Jamf Account: **Integrations** | The integration's scope level and permissions |
 | Jamf Protect | Protect overview, alerts, computers, plans, published signature versions and the installer version | Jamf Protect console: **API Clients** | The role assigned to the API client |
 | Jamf Security Cloud | The device risk list only (`security risk list`); the app never runs a Security Cloud command that changes anything | `jamf-cli security setup` in Terminal, then **Add to this environment** on the Data Sources screen | The access of the credential you give `security setup`; read access to device risk is enough |
-| Jamf School | School overview, devices, device groups, users, classes, apps, profiles, locations, iBeacons and DEP devices | Jamf School console: **Organization > Settings > API** | The API methods allowed for the key |
+| Jamf School | School overview, devices, device groups, users, user groups, classes, apps, profiles, locations, iBeacons and DEP devices | Jamf School console: **Organization > Settings > API** | The API methods allowed for the key, including the one for user groups (a key without it fails that one source; the rest still collect, and **Data Sources** can turn it off) |
 
 Create the Jamf Account integration at the **environment** level. A tenant-level integration
 is legacy, and an organization-level one reaches only Jamf Account, so Jamf Reports will not
@@ -187,7 +187,7 @@ names are the ones Run History and the health strip use.
 | Health Audit | `audit` | Read Policies; Read Categories; Read Self Service; Read Smart Computer Groups; Read Static Computer Groups; Read Device Enrollment Program Instances; Read Computer PreStage Enrollments; View MDM command information in Jamf Pro API; Read Computers | Deployment > Policies; Organizational context > Categories; Global settings > Self Service configuration; Inventory > Device groups; Infrastructure > Automated Device Enrollment connection; Enrollment > PreStage enrollments; Device actions > Device actions; Inventory > Devices; for its platform checks, Deployment > Blueprints; Compliance > Compliance Benchmarks; Deployment > Declarations reporting |
 | Server health (jamf-cli 1.38.0 or later) | `certificate-authority`, `jamf-pro-notifications` | None needed: both read with a role that has no privilege for them. Jamf shows each login only the notifications for its own user and site | Not collected through a Platform API profile yet |
 | Admin hygiene (optional, off by default; Data Sources switches or `jamf_cli.collect_opt_in`) | `laps-pending-rotations`, `admin-accounts`, `api-integrations` | View Local Admin Password; Read Accounts; Read API Integrations | Not collected through a Platform API profile yet |
-| Management settings (jamf-cli 1.38.0 or later; used when granted) | `sso-settings`, `sso-certificate`, `client-check-in`, `re-enrollment`, `log-flushing` | Read SSO Settings; Read Computer Check-In; Read Re-enrollment; Read Retention Policy | Not collected through a Platform API profile |
+| Management settings (jamf-cli 1.38.0 or later; used when granted) | `sso-settings`, `sso-certificate`, `client-check-in`, `re-enrollment`, `log-flushing`, `restricted-software` | Read SSO Settings; Read Computer Check-In; Read Re-enrollment; Read Retention Policy; Read Restricted Software | Not collected through a Platform API profile |
 | Enrollment safety net (jamf-cli 1.38.0 or later) | `ade-devices`, `computer-prestage-scope` | Read Device Enrollment Program Instances; Read Computer PreStage Enrollments (both already needed by `device-enrollment-instances` and `audit`) | Not collected through a Platform API profile |
 | Deployment health (jamf-cli 1.35.0 or later) | `app-installers-deployments`, `patch-policies` | Read Mac Applications; Read Patch Policies | App lifecycle management > Apps (`applications:read`); App lifecycle management > Patch policies (`patch-policies:read`) |
 | Group hygiene (Health Audit, on demand) | `group-tools-analyze` | Read Smart Computer Groups; Read Static Computer Groups; Read Policies; Read macOS Configuration Profiles; Read Patch Policies; Read Patch Management Software Titles; Read Restricted Software; Read eBooks; Read Computer PreStage Enrollments | Inventory > Device groups; Deployment > Policies; Deployment > Configuration profiles; App lifecycle management > Patch policies; App lifecycle management > Patch titles; App lifecycle management > Restricted software; App lifecycle management > eBooks; Enrollment > PreStage enrollments |
@@ -228,11 +228,12 @@ Platform API permissions come from jamf-cli's command catalog and Jamf's Platfor
 no Platform API profile has collected these two sources yet.
 
 **Management settings are used when granted.** The SSO, check-in, re-enrollment and log
-retention settings are collected on every Jamf Pro workspace, but a role without their privilege
+retention settings, and the restricted-software count, are collected on every Jamf Pro workspace, but a role without their privilege
 is shown as not permitted and checked again weekly, and never fails a run, so a role can leave
 them out. Each history call uses its group's own Read privilege. The app saves the settings and
 the date of the newest change only: never the SSO configuration's SAML or OIDC details, the
-group enrollment access name, or who made a change and their note.
+group enrollment access name, or who made a change and their note. For restricted software it
+saves how many records the login can read, and no record name or id.
 
 **The `overview` source** checks about 40 settings and inventory objects in one pass. It
 shows N/A for any line the credential cannot read and keeps the rest. The areas above cover

@@ -15,12 +15,13 @@ final class TrendHeroRenderTests: XCTestCase {
         benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30)
 
     private func model(
-        _ summaries: [DailySummary], _ metric: TrendSeries.Metric
+        _ summaries: [DailySummary], _ metric: TrendSeries.Metric, story: ChartStory = .annotated,
+        labels: MetricLabelInputs? = nil, demoProfile: String? = nil, range: TrendRange = .all
     ) -> TrendsHeroModel {
         TrendsHeroModel.make(
-            store: TrendStore(summaries: summaries, range: .all), metric: metric, range: .all,
-            story: .annotated, labels: labels, alertLevels: [], demoProfile: nil, demoScope: .whole,
-            percentFormat: .standard)
+            store: TrendStore(summaries: summaries, range: range), metric: metric, range: range,
+            story: story, labels: labels ?? self.labels, alertLevels: [],
+            demoProfile: demoProfile, demoScope: .whole, percentFormat: .standard)
     }
 
     /// The fixture plus a newest day that records no Protect, Security Cloud or mobile figure.
@@ -106,6 +107,45 @@ final class TrendHeroRenderTests: XCTestCase {
                         .appendingPathComponent("hero-\(name)-\(state)-\(Int(width)).png"))
                 }
             }
+        }
+    }
+
+    /// The hero at each story level, with a short name and a benchmark name long enough to be cut
+    /// at the label's cap, at the minimum page width. Skipped unless `JRC_TREND_FIXTURE_OUT`
+    /// names a folder; the line-end label is on from Guided up.
+    func testWriteHeroAtEachStoryLevelWhenAsked() throws {
+        guard let dir = ProcessInfo.processInfo.environment["JRC_TREND_FIXTURE_OUT"], !dir.isEmpty
+        else { throw XCTSkip("set JRC_TREND_FIXTURE_OUT to write the hero at each story level") }
+        let out = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let long = MetricLabelInputs(
+            benchmarkLabel: "Example Level 1 Workstation Benchmark, Revision 4, Audit Only",
+            edrAgentName: nil, complianceIsProxy: false, staleDays: 30)
+        let width = PageScaffold<EmptyView>.minSupportedWidth
+        // The fixture records no compliance figure, so this history has its own.
+        let history = (1...14).map { day in
+            DailySummary(
+                date: String(format: "2026-11-%02d", day), totalDevices: 100, fileVaultPct: 90,
+                compliancePct: 78 + Double(day) * 1.1, staleCount: nil, osCurrentPct: nil,
+                crowdstrikePct: nil, patchPct: nil, source: "jamf-cli")
+        }
+        for story in ChartStory.allCases {
+            for (name, inputs) in [("short", labels), ("long", long)] {
+                try save(model(history, .compliance, story: story, labels: inputs),
+                         selection: nil, width: width, to: out
+                    .appendingPathComponent("hero-\(story.rawValue)-\(name)-\(Int(width)).png"))
+            }
+        }
+        // A School workspace's demo series: the same hero over a different set of figures.
+        for story in [ChartStory.plain, .guided] {
+            let school = DemoData.schoolWorkspace
+            let metric = WorkspaceStore(demoMode: true).availableMetrics.first {
+                !TrendDemoSeries.points(for: $0, range: .w26, workspace: school, scope: .whole)
+                    .isEmpty
+            } ?? .stability
+            try save(model([], metric, story: story, demoProfile: school, range: .w26),
+                     selection: nil, width: width, to: out
+                .appendingPathComponent("hero-\(story.rawValue)-school-demo-\(Int(width)).png"))
         }
     }
 }

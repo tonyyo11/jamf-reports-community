@@ -25,9 +25,12 @@ extension CommandCatalog {
     /// Privileges for the commands whose catalog row lists none: every `pro report` row and the
     /// `pro classic-*` list rows (1.31.1). Hand-kept from the by-report table in
     /// `docs/wiki/13-Permissions-and-Access.md`, which uses the names the API role editor shows
-    /// in Jamf Pro 11.32. `CommandCatalog.collectPrivileges` applies an entry only while the
-    /// catalog still lists none for that command, and `CommandCatalogTests` fails when a key's
-    /// row gains a list, so a name jamf-cli takes over stops being ours.
+    /// in Jamf Pro 11.32. Every reader (`collectPrivileges`, `usedWhenGrantedPrivileges`,
+    /// `optionalPrivileges`, `privileges(forKind:)`, and `supplementalNames(forKind:)` for a
+    /// refusal that names none) applies an entry only while the catalog still lists none for
+    /// that command (`supplementalNames(forKind:)` reads no catalog, so it relies on
+    /// `CommandCatalogTests`, which fails when a key's row gains a list or stops being a row),
+    /// so a name jamf-cli takes over stops being ours.
     ///
     /// Not mapped, by design: `pro overview` (the table does not name its need) and the Platform
     /// API reports `compliance-devices`, `compliance-rules`, `ddm-status` and
@@ -67,6 +70,8 @@ extension CommandCatalog {
         ],
         // Its only caller is the weekly scan behind `mdm-command-health`.
         "pro classic-computer-history get": ["Read Computers", "Read Mobile Devices"],
+        // A used-when-granted source (`restricted-software`), not part of a full collect.
+        "pro classic-restricted-software list": ["Read Restricted Software"],
     ]
 
     private static let computers = ["Read Computers"]

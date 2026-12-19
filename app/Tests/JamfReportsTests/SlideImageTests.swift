@@ -16,7 +16,7 @@ final class SlideImageTests: XCTestCase {
             source: "jamf-cli", staleRule: RecordedStaleRule(StaleRule(days: days)))
     }
 
-    private func settings() -> PresentSettings {
+    private func settings(story: ChartStory = .guided) -> PresentSettings {
         PresentSettings(
             layout: .standard, products: EnvironmentProducts(
                 products: [.jamfPro], composition: .macsOnly),
@@ -24,7 +24,7 @@ final class SlideImageTests: XCTestCase {
             scoreCardOffered: { _, _ in true },
             labels: MetricLabelInputs(
                 benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 60),
-            story: .guided, staleRule: StaleRule(days: 60), percentFormat: .standard,
+            story: story, staleRule: StaleRule(days: 60), percentFormat: .standard,
             aiSupported: false, alertLevels: [], openingRange: .all,
             metricCandidates: [.stale, .protectMatched], demoProfile: nil,
             now: Date(timeIntervalSince1970: 1_800_000_000))
@@ -42,7 +42,8 @@ final class SlideImageTests: XCTestCase {
 
     /// A ready session on the stale trend, built as the controller builds it.
     private func session(
-        metric: TrendSeries.Metric = .stale, days: [DailySummary]? = nil
+        metric: TrendSeries.Metric = .stale, days: [DailySummary]? = nil,
+        story: ChartStory = .guided
     ) -> PresentSession {
         let summaries = (days ?? staleDays()).map { $0.forPresenting() }
         let load = PresentLoad(
@@ -53,7 +54,7 @@ final class SlideImageTests: XCTestCase {
         let store = TrendStore()
         store.apply(
             load.trendSnapshot, profile: "present", range: .all, generation: store.beginLoading())
-        let settings = settings()
+        let settings = settings(story: story)
         let session = PresentSession(settings: settings, profile: Self.workspace, demoMode: false)
         session.state = .ready(PresentSnapshot.make(load: load, store: store, settings: settings))
         session.metric = metric
@@ -76,12 +77,16 @@ final class SlideImageTests: XCTestCase {
         XCTAssertEqual(slide.yAxis, .count)
         XCTAssertEqual(slide.asOf, SummaryJSONParser.dateFormatter.date(from: "2026-12-05"))
 
+        // D7: the first footer line is the as-of date, the range and the source, in that order.
         let notes = SlideImage.notes(for: chart)
-        let note = try XCTUnwrap(notes.first)
-        XCTAssertTrue(note.hasPrefix("As of 2026-12-05"), note)
+        XCTAssertEqual(notes.count, 2)
+        XCTAssertEqual(
+            notes[0], "As of 2026-12-05  ·  2026-12-01 → 2026-12-05 · 5 snapshots"
+                + "  ·  Source: jamf-cli snapshots")
         let reason = try XCTUnwrap(slide.definitionChangeReason)
         XCTAssertTrue(reason.contains("60 days"), reason)
-        XCTAssertTrue(note.contains(reason), "the rule change's reason stays in the note")
+        XCTAssertTrue(notes[1].contains(reason), "the rule change's reason stays in the notes")
+        XCTAssertFalse(notes[1].contains("As of"), "the date is said once, in the first line")
         XCTAssertNotNil(SlideImage.render(chart))
 
         let description = SlideImage.describe(chart).components(separatedBy: "\n")
@@ -131,6 +136,43 @@ final class SlideImageTests: XCTestCase {
         }
     }
 
+    /// The range reads as the Trends export's subtitle reads it (one wording, two screens).
+    func testTheFooterRangeIsTheExportSubtitle() throws {
+        func exportSubtitle(_ session: PresentSession) throws -> String? {
+            let hero = try XCTUnwrap(session.heroModel)
+            return TrendsView.exportTitles(
+                points: hero.points, label: { hero.label }, takeaway: { nil }).subtitle
+        }
+        let week = session()
+        XCTAssertEqual(SlideImage.rangeText(try trend(SlideImage.chart(from: week)).series),
+                       try exportSubtitle(week))
+        let one = session(days: [staleDays()[4]])
+        XCTAssertEqual(SlideImage.rangeText(try trend(SlideImage.chart(from: one)).series),
+                       try exportSubtitle(one))
+    }
+
+    /// The story level reaches the renderer: Guided and Annotated name each line at its end,
+    /// Plain keeps the legend. The same slide is drawn at each level, so the story is the only
+    /// difference (Plain also drops the takeaway in the real flow, which would differ anyway).
+    func testTheStoryLevelPicksLineEndLabels() throws {
+        let base = try trend(SlideImage.chart(from: session(story: .guided)))
+        func slide(_ story: ChartStory) -> TrendSlide {
+            TrendSlide(
+                metric: base.metric, title: base.title, series: base.series, yAxis: base.yAxis,
+                definitionChangeDays: base.definitionChangeDays,
+                definitionChangeReason: base.definitionChangeReason, takeaway: base.takeaway,
+                asOf: base.asOf, story: story)
+        }
+        let plain = try XCTUnwrap(SlideImage.render(.trend(slide(.plain))))
+        let guided = try XCTUnwrap(SlideImage.render(.trend(slide(.guided))))
+        let annotated = try XCTUnwrap(SlideImage.render(.trend(slide(.annotated))))
+        XCTAssertNotEqual(plain, guided, "Plain keeps the legend, Guided names the line")
+        XCTAssertEqual(guided, annotated)
+        XCTAssertEqual(try trend(SlideImage.chart(from: session(story: .plain))).story, .plain)
+        XCTAssertEqual(SlideImage.notes(for: .trend(slide(.plain))),
+                       SlideImage.notes(for: .trend(slide(.guided))), "the footer text is the same")
+    }
+
     func testNothingToDrawGivesNoChart() {
         let preparing = PresentSession(settings: settings(), profile: "p", demoMode: false)
         preparing.metric = .stale
@@ -144,6 +186,11 @@ final class SlideImageTests: XCTestCase {
         XCTAssertFalse(name.contains(Self.workspace), name)
         XCTAssertFalse(name.contains("/"), name)
         XCTAssertFalse(name.hasPrefix("."), name)
+        // D7: nor does the footer or the copied description.
+        let chart = try XCTUnwrap(SlideImage.chart(from: session()))
+        for text in SlideImage.notes(for: chart) + [SlideImage.describe(chart)] {
+            XCTAssertFalse(text.contains(Self.workspace), text)
+        }
     }
 
     func testTheAdoptionImageLeadsWithItsInventoryDate() throws {
@@ -152,8 +199,10 @@ final class SlideImageTests: XCTestCase {
             bars: OSAdoptionChart.bars(
                 rows: [InventorySummaryRow(osVersion: "15.4", count: 8)], sofaRows: []),
             hasFeed: false, asOf: asOf))
-        XCTAssertTrue(try XCTUnwrap(SlideImage.notes(for: chart).first)
-            .hasPrefix("As of 2026-11-30"))
+        // One snapshot has no range, so the first line is the date and the source.
+        let notes = SlideImage.notes(for: chart)
+        XCTAssertEqual(notes.first, "As of 2026-11-30  ·  Source: jamf-cli snapshots")
+        XCTAssertEqual(notes.count, 2, "the adoption chart's own footnote is the second line")
         XCTAssertEqual(
             SlideImage.describe(chart), "\(OSAdoptionChart.title)\nAs of 2026-11-30")
         XCTAssertEqual(SlideImage.fileName(chart), ExportNaming.sanitize(
@@ -176,5 +225,27 @@ final class SlideImageTests: XCTestCase {
         let takeaway = try XCTUnwrap(try trend(chart).takeaway)
         XCTAssertTrue(takeaway.contains("99%"), takeaway)
         XCTAssertFalse(takeaway.contains("100%"), takeaway)
+    }
+
+    /// Writes the trend image at each story level and the adoption image to
+    /// `JRC_CHART_PREVIEW_DIR` for a person to look at. Skipped unless that names a folder.
+    func testWriteSlideImagesWhenAsked() throws {
+        guard let dir = ProcessInfo.processInfo.environment["JRC_CHART_PREVIEW_DIR"], !dir.isEmpty
+        else { throw XCTSkip("set JRC_CHART_PREVIEW_DIR to write slide images") }
+        let out = URL(fileURLWithPath: dir, isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        for story in ChartStory.allCases {
+            let chart = try XCTUnwrap(SlideImage.chart(from: session(story: story)))
+            try XCTUnwrap(SlideImage.render(chart))
+                .write(to: out.appendingPathComponent("slide-trend-\(story.rawValue).png"))
+        }
+        let asOf = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-11-30"))
+        let adoption = SlideImage.chart(from: AdoptionFigures(
+            bars: OSAdoptionChart.bars(
+                rows: [InventorySummaryRow(osVersion: "15.4", count: 8),
+                       InventorySummaryRow(osVersion: "26.1", count: 12)], sofaRows: []),
+            hasFeed: false, asOf: asOf))
+        try XCTUnwrap(SlideImage.render(adoption))
+            .write(to: out.appendingPathComponent("slide-adoption.png"))
     }
 }

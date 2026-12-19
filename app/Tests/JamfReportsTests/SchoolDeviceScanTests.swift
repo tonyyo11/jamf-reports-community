@@ -322,13 +322,13 @@ final class SchoolDeviceScanTests: XCTestCase {
     func testScanOnlyRunCollectsSchoolDevicesOnlyWhenTheScanIsDue() {
         let twoHoursAgo = now.addingTimeInterval(-7_200)
         let notDue = ReportEngine.planSchoolCollect(
-            profile: "p", tiers: [.scan], force: false, now: now, scanDue: false) { _ in twoHoursAgo }
+            profile: "p", tiers: [.scan], force: false, installedVersion: "1.38.0", now: now, scanDue: false) { _ in twoHoursAgo }
         XCTAssertTrue(notDue.allSatisfy { $0.skip != nil }, "collects nothing, as before")
         let due = ReportEngine.planSchoolCollect(
-            profile: "p", tiers: [.scan], force: false, now: now, scanDue: true) { _ in twoHoursAgo }
+            profile: "p", tiers: [.scan], force: false, installedVersion: "1.38.0", now: now, scanDue: true) { _ in twoHoursAgo }
         XCTAssertEqual(due.filter { $0.skip == nil }.map(\.kind), ["school-devices"])
         let withoutScanTier = ReportEngine.planSchoolCollect(
-            profile: "p", tiers: [.refresh], force: false, now: now, scanDue: true) { _ in twoHoursAgo }
+            profile: "p", tiers: [.refresh], force: false, installedVersion: "1.38.0", now: now, scanDue: true) { _ in twoHoursAgo }
         XCTAssertTrue(withoutScanTier.allSatisfy { $0.skip != nil }, "the 12-hour cadence still holds")
     }
 

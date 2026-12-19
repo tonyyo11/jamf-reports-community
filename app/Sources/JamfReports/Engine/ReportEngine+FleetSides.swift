@@ -131,7 +131,7 @@ extension ReportEngine {
         "device-enrollment-syncs": .both,
         "sso-settings": .both, "sso-certificate": .both, "re-enrollment": .both, "log-flushing": .both,
         "client-check-in": .mac,
-        "ade-devices": .mac, "computer-prestage-scope": .mac,
+        "ade-devices": .mac, "computer-prestage-scope": .mac, "restricted-software": .mac,
         jamfProVersionKind: .both,
         "laps-pending-rotations": .both, "admin-accounts": .both, "api-integrations": .both,
         "app-installers-deployments": .mac, "patch-policies": .mac,

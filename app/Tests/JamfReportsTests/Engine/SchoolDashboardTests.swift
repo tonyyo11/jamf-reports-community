@@ -406,7 +406,9 @@ final class SchoolDashboardTests: XCTestCase {
         XCTAssertEqual(ints(in: "Stale Devices", of: workbook).filter { $0 == 0 }, [])
     }
 
-    func testClassesCountOutsideIntRangeReadsAsZero() throws {
+    /// The tab reads a count by the rule the Device Health screen does (`wholeCount`): 1e30 and
+    /// 2.9 are no count, so each is a dash, not 0 and not a truncated 2.
+    func testClassesCountOutsideIntRangeOrFractionalReadsAsADash() throws {
         let rows = [SchoolRows.row(
             "school-classes", 1, ["name": "A"],
             malformed: ["studentCount": 1e30, "teacherCount": 2.9])]
@@ -414,9 +416,124 @@ final class SchoolDashboardTests: XCTestCase {
         let workbook = Workbook()
         let dash = makeDashboard(dataDir: dataDir, workbook: workbook)
         XCTAssertNoThrow(try dash.writeSchoolClasses())
-        let counts = ints(in: "Classes", of: workbook)
-        XCTAssertTrue(counts.contains(0), "1e30 is no count; Int(_:) would trap")
-        XCTAssertTrue(counts.contains(2), "a fractional count still truncates")
+        XCTAssertEqual(ints(in: "Classes", of: workbook), [])
+        XCTAssertEqual(strings(in: "Classes", of: workbook).filter { $0 == "\u{2014}" }.count, 2)
+    }
+
+    /// A count the row does not carry is a dash at every count site, never 0 (D7).
+    func testAnAbsentCountIsADashOnEveryCountTab() throws {
+        let dash = "\u{2014}"
+        let groupRows = [
+            SchoolRows.row("school-device-groups", 1, omitting: ["members"]),
+            SchoolRows.row("school-device-groups", 2, ["members": 0]),
+        ]
+        var workbook = Workbook()
+        try makeDashboard(
+            dataDir: try tempDataDir(writing: groupRows, kind: "school-device-groups"),
+            workbook: workbook).writeSchoolDeviceGroups()
+        XCTAssertEqual(strings(in: "Device Groups", of: workbook).filter { $0 == dash }.count, 1)
+        XCTAssertEqual(ints(in: "Device Groups", of: workbook), [0])
+
+        let classRows = [SchoolRows.row(
+            "school-classes", 1, omitting: ["studentCount", "teacherCount"])]
+        workbook = Workbook()
+        try makeDashboard(
+            dataDir: try tempDataDir(writing: classRows, kind: "school-classes"),
+            workbook: workbook).writeSchoolClasses()
+        XCTAssertEqual(strings(in: "Classes", of: workbook).filter { $0 == dash }.count, 2)
+        XCTAssertEqual(ints(in: "Classes", of: workbook), [])
+
+        // `school-ibeacons` captured no rows, so these rows have no captured shape.
+        let beaconRows: [[String: Any]] = [["name": "B1", "uuid": "U1", "major": 100]]
+        workbook = Workbook()
+        try makeDashboard(
+            dataDir: try tempDataDir(writing: beaconRows, kind: "school-ibeacons"),
+            workbook: workbook).writeSchoolIBeacons()
+        XCTAssertEqual(ints(in: "iBeacons", of: workbook), [100])
+        XCTAssertEqual(strings(in: "iBeacons", of: workbook).filter { $0 == dash }.count, 1)
+    }
+
+    /// The Device Groups sort and the count cell read one value: largest first, a group with no
+    /// count last (below an empty one), never sorted among the zeros.
+    func testDeviceGroupsAreLargestFirstWithAnAbsentCountLast() throws {
+        let rows = [
+            SchoolRows.row("school-device-groups", 1, omitting: ["members"]),
+            SchoolRows.row("school-device-groups", 2, ["members": 5]),
+            SchoolRows.row("school-device-groups", 3, ["members": 0]),
+        ]
+        let workbook = Workbook()
+        try makeDashboard(
+            dataDir: try tempDataDir(writing: rows, kind: "school-device-groups"),
+            workbook: workbook).writeSchoolDeviceGroups()
+        XCTAssertEqual(
+            strings(in: "Device Groups", of: workbook).filter { $0.hasPrefix("School Group") },
+            ["School Group 002", "School Group 003", "School Group 001"])
+        XCTAssertEqual(ints(in: "Device Groups", of: workbook), [5, 0])
+    }
+
+    // MARK: - User Groups
+
+    private func userGroupsSheet(_ rows: [[String: Any]]) throws -> Workbook {
+        let workbook = Workbook()
+        try makeDashboard(
+            dataDir: try tempDataDir(writing: rows, kind: "school-user-groups"),
+            workbook: workbook).writeSchoolUserGroups()
+        return workbook
+    }
+
+    func testUserGroupsTabWritesNameCountAndLocationIdLargestFirst() throws {
+        let workbook = try userGroupsSheet([
+            SchoolRows.row("school-user-groups", 1, ["userCount": 3, "locationId": 42]),
+            SchoolRows.row("school-user-groups", 2, ["userCount": 0]),
+            SchoolRows.row("school-user-groups", 3, ["userCount": 9]),
+        ])
+        let cells = strings(in: "User Groups", of: workbook)
+        for header in ["Group Name", "User Count", "Location ID"] {
+            XCTAssertTrue(cells.contains(header), header)
+        }
+        XCTAssertTrue(cells.contains("42"), "the numeric locationId")
+        let names = (workbook.sheet(named: "User Groups")?.dedupedCells ?? [])
+            .filter { $0.col == 0 }.sorted { $0.row < $1.row }
+            .compactMap { cell -> String? in
+                if case let .string(s) = cell.value, s.hasPrefix("School User Group") { return s }
+                return nil
+            }
+        XCTAssertEqual(names, ["School User Group 003", "School User Group 001",
+                               "School User Group 002"])
+        XCTAssertEqual(ints(in: "User Groups", of: workbook).sorted(), [0, 3, 9])
+    }
+
+    /// A group with no count, a boolean one or a negative one is a dash under the groups that
+    /// do have a count, not 0 and not 1.
+    func testUserGroupsTabShowsADashForNoCountAndSortsItLast() throws {
+        let workbook = try userGroupsSheet([
+            SchoolRows.row("school-user-groups", 1, omitting: ["userCount"]),
+            SchoolRows.row("school-user-groups", 2, malformed: ["userCount": true]),
+            SchoolRows.row("school-user-groups", 3, malformed: ["userCount": -4]),
+            SchoolRows.row("school-user-groups", 4, ["userCount": 0]),
+        ])
+        XCTAssertEqual(ints(in: "User Groups", of: workbook), [0])
+        XCTAssertEqual(strings(in: "User Groups", of: workbook).filter { $0 == "\u{2014}" }.count, 3)
+        let firstName = (workbook.sheet(named: "User Groups")?.dedupedCells ?? [])
+            .filter { $0.col == 0 }.sorted { $0.row < $1.row }
+            .compactMap { cell -> String? in
+                if case let .string(s) = cell.value, s.hasPrefix("School User Group") { return s }
+                return nil
+            }.first
+        XCTAssertEqual(firstName, "School User Group 004", "the one real count comes first")
+    }
+
+    func testUserGroupsTabNeverWritesTheFreeTextDescription() throws {
+        let workbook = try userGroupsSheet([SchoolRows.row(
+            "school-user-groups", 1, ["description": "typed by an admin"])])
+        XCTAssertFalse(strings(in: "User Groups", of: workbook).contains("typed by an admin"))
+    }
+
+    func testUserGroupsTabIsSkippedWithoutASnapshot() throws {
+        let dash = makeDashboard(dataDir: try tempDataDir())
+        XCTAssertThrowsError(try dash.writeSchoolUserGroups()) {
+            XCTAssertTrue($0 is SheetSkippable)
+        }
     }
 
     // MARK: - Trashed records: one fleet rule with the Devices screen
@@ -577,9 +694,9 @@ final class SchoolBlueprintsSheetTests: XCTestCase {
     }
 
     func test_sheetNames_areTheOldListPlusBlueprintsAndTrends() {
-        let old = ["School Overview", "Device Groups", "Users", "Classes", "Apps", "Profiles",
-                   "Locations", "DEP Devices", "iBeacons", "Device Inventory", "OS Versions",
-                   "Device Status", "Stale Devices"]
+        let old = ["School Overview", "Device Groups", "Users", "User Groups", "Classes", "Apps",
+                   "Profiles", "Locations", "DEP Devices", "iBeacons", "Device Inventory",
+                   "OS Versions", "Device Status", "Stale Devices"]
         var expected = old
         expected.insert("Blueprints", at: old.firstIndex(of: "Device Inventory") ?? 0)
         XCTAssertEqual(SchoolDashboard.sheetNames,

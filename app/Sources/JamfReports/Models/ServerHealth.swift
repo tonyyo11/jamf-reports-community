@@ -115,7 +115,8 @@ struct ServerHealth: Sendable, Equatable {
         case notCollected
         /// The server has the feature unset (exit 4).
         case notConfigured
-        /// The API role lacks the privilege; `names` are jamf-cli's, or empty.
+        /// The API role lacks the privilege; `names` are jamf-cli's, else the app's supplement,
+        /// or empty.
         case notPermitted([String])
         /// Attempted, never landed, and not a refusal; the text is the cause.
         case failed(String)
@@ -241,6 +242,7 @@ struct ServerHealth: Sendable, Equatable {
         case "patch-title-configurations": L("Patch title configurations")
         case ReportEngine.adeDevicesKind: L("ADE device list")
         case ReportEngine.prestageScopeKind: L("Computer prestage scope")
+        case ReportEngine.restrictedSoftwareKind: L("Restricted software")
         default: kind
         }
     }
@@ -395,7 +397,12 @@ struct ServerHealth: Sendable, Equatable {
             return (state, asOf)
         }
         guard failed else { return (planted ? .unreadable : .notCollected, nil) }
-        if store.isAdvisory(kind: kind) { return (.notPermitted(privilegeNames(cause?.names ?? [])), nil) }
+        if store.isAdvisory(kind: kind) {
+            // A Classic row lists no privilege, so a refusal may name none: the supplement does.
+            let named = cause?.names ?? []
+            let names = named.isEmpty ? CommandCatalog.supplementalNames(forKind: kind) : named
+            return (.notPermitted(privilegeNames(names)), nil)
+        }
         return (.failed(cause?.label ?? L("unknown cause")), nil)
     }
 }

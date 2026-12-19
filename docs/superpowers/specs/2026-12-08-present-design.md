@@ -568,6 +568,19 @@ name, tenant URL, token ID, or anything that opens a device list.
     line ends, the facts row, hover), the image leaves it out. It never
     leaves out English, a "Measured differently" mark in range, or a bar
     chart's device counts.
+
+    **Note, 2026-12-18 (Tony ruled; release 3.0 chart polish).** Labels at line
+    ends are no longer left out of a line chart's image. At Guided and
+    Annotated, `ChartRenderer.lineChart` names each line at its end in place
+    of the legend; at Plain it keeps the legend. Report charts never ask for
+    them, so the workbook, HTML report and PDF are drawn as before. The facts
+    row and hover stay out. D7 stands, and the footer gains range and source
+    without a workspace name: a first line "As of <date>  ·  <first> → <last>
+    · N snapshots  ·  Source: jamf-cli snapshots" (the adoption chart is one
+    snapshot, so no range), then the definition-change note, takeaway and
+    one-day note on a second line. The two lines did not fit one: with range
+    and source the first line alone is about 440 pt, and the notes line
+    about 740 pt, in a footnote band about 1120 pt wide.
 *   Save image for slide and Copy description (D8) sit under each chart in
     the Present window. The save panel opens on the Present window, which is
     on the shared screen, starting in the user's Desktop folder; its default

@@ -9,13 +9,14 @@ import Foundation
 struct SchoolDeviceHealth: Sendable, Equatable {
 
     enum Item: String, CaseIterable, Sendable {
-        case adeNotEnrolled, usersNoDevice, groupsNoMembers, smartGroupsNoMembers
-        case classesNoDevices, classesNoStudents, classesNoTeacher
+        case adeNotEnrolled, usersNoDevice, userGroupsNoMembers, groupsNoMembers
+        case smartGroupsNoMembers, classesNoDevices, classesNoStudents, classesNoTeacher
 
         var title: String {
             switch self {
             case .adeNotEnrolled: L("Automated Device Enrollment devices not enrolled")
             case .usersNoDevice: L("Users with no device")
+            case .userGroupsNoMembers: L("User groups with no members")
             case .groupsNoMembers: L("Device groups with no members")
             case .smartGroupsNoMembers: L("Smart device groups with no members")
             case .classesNoDevices: L("Classes with no devices")
@@ -28,7 +29,7 @@ struct SchoolDeviceHealth: Sendable, Equatable {
             switch self {
             case .adeNotEnrolled: L("devices")
             case .usersNoDevice: L("users")
-            case .groupsNoMembers, .smartGroupsNoMembers: L("groups")
+            case .userGroupsNoMembers, .groupsNoMembers, .smartGroupsNoMembers: L("groups")
             case .classesNoDevices, .classesNoStudents, .classesNoTeacher: L("classes")
             }
         }
@@ -39,8 +40,10 @@ struct SchoolDeviceHealth: Sendable, Equatable {
             case .adeNotEnrolled:
                 [SchoolFleetService.depDevicesKind, SchoolFleetService.devicesKind]
             case .usersNoDevice: [SchoolFleetService.usersKind]
+            case .userGroupsNoMembers: [SchoolFleetService.userGroupsKind]
             case .groupsNoMembers, .smartGroupsNoMembers: [SchoolFleetService.groupsKind]
-            default: [SchoolFleetService.classesKind]
+            case .classesNoDevices, .classesNoStudents, .classesNoTeacher:
+                [SchoolFleetService.classesKind]
             }
         }
     }
@@ -109,6 +112,7 @@ struct SchoolDeviceHealth: Sendable, Equatable {
         }
         addEnrollment(snapshot)
         addUsers(snapshot)
+        addUserGroups(snapshot)
         addGroups(snapshot)
         addClasses(snapshot)
         addDetail(snapshot, scanTurnedOff: scanTurnedOff)
@@ -141,6 +145,12 @@ struct SchoolDeviceHealth: Sendable, Equatable {
     private mutating func addUsers(_ snapshot: SchoolFleetService.Snapshot) {
         guard let users = snapshot.users else { return }
         set(.usersNoDevice, users.map(\.deviceCount).map { $0.map { $0 == 0 } })
+    }
+
+    /// A group with no `userCount` leaves the denominator; no rows at all is no figure, not 0 of 0.
+    private mutating func addUserGroups(_ snapshot: SchoolFleetService.Snapshot) {
+        guard let groups = snapshot.userGroups else { return }
+        set(.userGroupsNoMembers, groups.map { $0.members.map { $0 == 0 } })
     }
 
     private mutating func addGroups(_ snapshot: SchoolFleetService.Snapshot) {

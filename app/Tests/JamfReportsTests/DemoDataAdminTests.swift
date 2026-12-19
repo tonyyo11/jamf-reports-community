@@ -190,6 +190,9 @@ final class DemoDataSchoolHealthTests: XCTestCase {
         let groups = (health.figures[.groupsNoMembers]?.of ?? 0)
             + (health.figures[.smartGroupsNoMembers]?.of ?? 0)
         XCTAssertEqual(groups, DemoData.schoolDeviceGroupCount)
+        XCTAssertEqual(snapshot.userGroups?.count, DemoData.schoolUserGroupCount)
+        XCTAssertEqual(health.figures[.userGroupsNoMembers],
+                       .init(count: 12, of: DemoData.schoolUserGroupCount))
         XCTAssertEqual(health.figures[.classesNoDevices]?.of, DemoData.schoolClassCount)
         // The ADE iPads wait for the term: none is a fleet device yet.
         XCTAssertEqual(health.figures[.adeNotEnrolled], .init(count: 6, of: 6))
@@ -215,6 +218,7 @@ final class DemoDataSchoolHealthTests: XCTestCase {
         let overview = Dictionary(
             uniqueKeysWithValues: snapshot.overview.map { ($0.resource, $0.value) })
         XCTAssertEqual(overview["Users"], "\(DemoData.schoolUserCount)")
+        XCTAssertEqual(overview["User Groups"], "\(DemoData.schoolUserGroupCount)")
         XCTAssertEqual(overview["Device Groups"], "\(DemoData.schoolDeviceGroupCount)")
         XCTAssertEqual(overview["Classes"], "\(DemoData.schoolClassCount)")
     }

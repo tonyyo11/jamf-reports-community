@@ -17,6 +17,7 @@ extension DemoData {
     static let schoolTrashedCount = 9
 
     static let schoolUserCount = 1_212
+    static let schoolUserGroupCount = 64
     static let schoolDeviceGroupCount = 38
     static let schoolClassCount = 186
 
@@ -33,6 +34,7 @@ extension DemoData {
         snapshot.depDevices = schoolDEPDevices
         snapshot.overview = schoolOverviewRows(deviceCount: snapshot.devices.count)
         snapshot.users = schoolUsers
+        snapshot.userGroups = schoolUserGroups
         snapshot.deviceGroups = schoolDeviceGroups
         snapshot.classes = schoolClasses
         snapshot.deviceDetail = SchoolDeviceDetail(
@@ -143,6 +145,10 @@ extension DemoData {
         .init(deviceCount: $0 % 5 < 2 ? 1 : 0)
     }
 
+    /// Every fifth user group has no members.
+    private static let schoolUserGroups: [SchoolFleetService.UserGroupRow] =
+        (0..<schoolUserGroupCount).map { .init(members: $0 % 5 == 4 ? 0 : 6 + $0) }
+
     /// Every third group is smart; every fourth has no members.
     private static let schoolDeviceGroups: [SchoolFleetService.GroupRow] =
         (0..<schoolDeviceGroupCount).map {
@@ -161,7 +167,8 @@ extension DemoData {
         [
             ("Devices", "Devices", "\(deviceCount)"),
             ("Devices", "Device Groups", "\(schoolDeviceGroupCount)"),
-            ("Users", "Users", "\(schoolUserCount)"), ("Users", "User Groups", "64"),
+            ("Users", "Users", "\(schoolUserCount)"),
+            ("Users", "User Groups", "\(schoolUserGroupCount)"),
             ("Classes", "Classes", "\(schoolClassCount)"), ("Apps", "Apps", "143"),
             ("Profiles", "Profiles", "27"), ("Locations", "Locations", "6"),
         ].map { SchoolFleetService.OverviewRow(section: $0.0, resource: $0.1, value: $0.2) }

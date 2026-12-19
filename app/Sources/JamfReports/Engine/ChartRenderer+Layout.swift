@@ -44,10 +44,12 @@ extension ChartRenderer {
         var plot: CGRect
         var xLabelRows: [CGRect]
         var footnote: CGRect?
+        /// The line above the footnote: the as-of date, range and source of a slide image.
+        var facts: CGRect?
 
         /// Every text and plot rect, for the overlap checks in tests.
         var allRects: [CGRect] {
-            [title, axisTitle, footnote].compactMap { $0 } + legend + [plot] + xLabelRows
+            [title, axisTitle, footnote, facts].compactMap { $0 } + legend + [plot] + xLabelRows
         }
     }
 
@@ -58,7 +60,9 @@ extension ChartRenderer {
         yLabel: String?,
         yTickLabels: [String],
         xLabelRowCount: Int,
-        footnote: String?
+        footnote: String?,
+        facts: String? = nil,
+        trailingInset: CGFloat = 0
     ) -> Layout {
         var y = Style.pad
         var titleRect: CGRect?
@@ -71,7 +75,8 @@ extension ChartRenderer {
         }
         let tickWidth = yTickLabels.map { textWidth($0, fontSize: Style.axisFont) }.max() ?? 0
         let left = max(56, Style.pad + tickWidth + 10)
-        let right = size.width - Style.rightMargin
+        // `trailingInset` is the margin a slide image gives its line-end labels.
+        let right = size.width - Style.rightMargin - trailingInset
 
         var legendRects: [CGRect] = []
         if !legend.isEmpty {
@@ -102,13 +107,16 @@ extension ChartRenderer {
         y += lineHeight(Style.axisFont) / 2 + 2
 
         var bottom = size.height - Style.pad
-        var footnoteRect: CGRect?
-        if let footnote, !footnote.isEmpty {
-            let h = lineHeight(Style.noteFont)
-            let w = min(textWidth(footnote, fontSize: Style.noteFont), size.width - left - Style.pad)
-            footnoteRect = CGRect(x: left, y: bottom - h, width: w, height: h)
-            bottom -= h + 10
+        let noteHeight = lineHeight(Style.noteFont)
+        /// One footer line at the bottom of what is left: as wide as its text, never past the pad.
+        func footerLine(_ text: String?, gap: CGFloat) -> CGRect? {
+            guard let text, !text.isEmpty else { return nil }
+            let w = min(textWidth(text, fontSize: Style.noteFont), size.width - left - Style.pad)
+            defer { bottom -= noteHeight + gap }
+            return CGRect(x: left, y: bottom - noteHeight, width: w, height: noteHeight)
         }
+        let footnoteRect = footerLine(footnote, gap: facts?.isEmpty == false ? 4 : 10)
+        let factsRect = footerLine(facts, gap: 10)
         let rowHeight = lineHeight(Style.axisFont) + 4
         let plotBottom = bottom - CGFloat(xLabelRowCount) * rowHeight - 6
         let xRows = (0..<xLabelRowCount).map { i in
@@ -117,7 +125,7 @@ extension ChartRenderer {
         }
         let plot = CGRect(x: left, y: y, width: right - left, height: max(40, plotBottom - y))
         return Layout(title: titleRect, legend: legendRects, axisTitle: axisTitleRect,
-                      plot: plot, xLabelRows: xRows, footnote: footnoteRect)
+                      plot: plot, xLabelRows: xRows, footnote: footnoteRect, facts: factsRect)
     }
 
     // MARK: - Y axis

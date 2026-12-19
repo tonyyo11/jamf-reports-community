@@ -143,9 +143,6 @@ extension TrendsView {
         let hero = Localization.english { heroModel }
         let pts = hero.points
         let m = metric
-        let dom = hero.domain
-        let changes = hero.definitionChanges
-        let levels = hero.alertLevels
 
         let (label, subtitle) = Self.exportTitles(
             points: pts, label: { metricLabel(m) }, takeaway: { hero.takeawayText })
@@ -156,15 +153,21 @@ extension TrendsView {
                 for: Localization.english { metricLabel(m) }, profile: workspaceStore.profile),
             percentFormat: percentFormat
         ) {
-            ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
-                            definitionChanges: changes, gapBreaks: hero.gapBreaks,
-                            alertLevels: levels,
-                            shadesAlerts: hero.shadesAlerts)
+            Self.exportView(hero, axisLabel: label)
         }
 
         if case .failure(let error) = exportResult {
             workspaceStore.toast = Toast(message: error.userMessage, style: .danger)
         }
+    }
+
+    /// The chart the export draws: the hero's own points and story-level choices.
+    static func exportView(_ hero: TrendsHeroModel, axisLabel: String) -> ChartExportView {
+        ChartExportView(
+            trendPoints: hero.points, metric: hero.metric, domain: hero.domain,
+            axisLabel: axisLabel, definitionChanges: hero.definitionChanges,
+            gapBreaks: hero.gapBreaks, alertLevels: hero.alertLevels,
+            shadesAlerts: hero.shadesAlerts, labelsLineEnd: hero.labelsLineEnd)
     }
 
     /// The exported image's title and subtitle. The image is output, so both are English, as
@@ -213,7 +216,22 @@ extension TrendsView {
         domain: TrendDemoSeries.chartDomain(for: metric, range: .w26, scope: .whole),
         axisLabel: metric.displayLabel(
             benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30),
-        definitionChanges: [], alertLevels: [], shadesAlerts: true)
+        definitionChanges: [], alertLevels: [], shadesAlerts: true, labelsLineEnd: true)
+        .frame(width: 800, height: 340)
+        .background(.white)
+        .environment(\.colorScheme, .light)
+}
+
+// The longest name a workspace can give a figure (a configured benchmark, an EDR agent), cut
+// at the label's cap instead of squeezing the line.
+#Preview("Trends: Exported chart, long name") {
+    let metric = TrendSeries.Metric.stability
+    ChartExportView(
+        trendPoints: TrendDemoSeries.points(for: metric, range: .w26, scope: .whole),
+        metric: metric,
+        domain: TrendDemoSeries.chartDomain(for: metric, range: .w26, scope: .whole),
+        axisLabel: "Devices passing the Example Level 1 Workstation Benchmark, Rev. 4",
+        definitionChanges: [], alertLevels: [], shadesAlerts: true, labelsLineEnd: true)
         .frame(width: 800, height: 340)
         .background(.white)
         .environment(\.colorScheme, .light)

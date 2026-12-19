@@ -81,3 +81,8 @@ placeholder.
 (`keystoreDetails.expiration` null, the arrays empty). Keys and nesting are as captured; the
 secret, file name, serial number, subject and issuer carry synthetic non-empty values so a test
 can check none reaches disk. The reduction keeps `keystoreDetails.expiration` alone.
+
+`restricted-software-list.json` is `jamf-cli pro classic-restricted-software list --output json`,
+captured on 2026-12-18 with jamf-cli 1.38.0 against a Jamf Pro test server holding two records: a
+bare list of `{id, name}`, `id` a number. The names are replaced with synthetic ones. The
+reduction keeps `{total}` alone, so no record name or id reaches disk.
