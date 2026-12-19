@@ -337,16 +337,13 @@ enum FleetWorkbookEmitter {
                 .compactMap(SummaryJSONParser.dateFormatter.date(from:)).sorted()
             return series
         }
-        // The chart's one-line footnote names a clause per broken line, so the reason goes on the
-        // first of them (the latest break's), not on every line; it is English whatever the
+        // The chart's one-line footnote has one clause per broken day, so the reason goes on the
+        // first broken line (the latest break's), not on every line; it is English whatever the
         // app's language.
         if let first = lines.firstIndex(where: { !$0.definitionChanges.isEmpty }),
            let kpi = kpis.first(where: { $0.label == lines[first].label }),
            let latest = drawnBreaks(model, kpi).max(by: { $0.date < $1.date }) {
-            // The footnote joins its clauses with "; ", so the reason goes in without its stop.
-            lines[first].definitionChangeReason = latest.reason.map {
-                $0.hasSuffix(".") ? String($0.dropLast()) : $0
-            }
+            lines[first].definitionChangeReason = latest.reason
         }
         return lines
     }

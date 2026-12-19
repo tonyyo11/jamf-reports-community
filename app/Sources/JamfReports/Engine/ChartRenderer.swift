@@ -259,17 +259,48 @@ enum ChartRenderer {
         return labelled
     }
 
-    /// "Patch % measured differently from 3 Nov 2026", one clause per series that changed.
+    /// A day's clause names this many lines in full before it counts the rest.
+    static let namedLinesBeforeCount = 2
+    /// A day with up to this many lines names them all ("A, B and C"); counting the rest of
+    /// three would read "A, B and 1 more".
+    static let linesNamedInFull = 3
+
+    /// "Patch % measured differently from Nov 3, 2026", one clause per day, oldest first. Lines
+    /// that break the same day share its clause, named in the series' own order: "FileVault %,
+    /// SIP % and 4 more measured differently from Nov 3, 2026: <reason>". A series' reason
+    /// goes on the clause of its latest change. A reason's closing full stop is dropped where
+    /// another clause follows, so the join never reads ".;".
     static func definitionChangeNote(_ series: [ChartSeries], calendar: Calendar) -> String? {
-        let clauses = series.flatMap { s in
-            let days = s.definitionChanges.sorted()
-            return days.map { day in
-                let clause = "\(s.label) measured differently from \(dayLabel(day, calendar: calendar, withYear: true))"
-                guard day == days.last, let reason = s.definitionChangeReason else { return clause }
-                return "\(clause): \(reason)"
+        var labels: [Date: [String]] = [:]
+        var reasons: [Date: String] = [:]
+        for s in series {
+            let latest = s.definitionChanges.max().map(calendar.startOfDay)
+            for day in Set(s.definitionChanges.map(calendar.startOfDay)) {
+                labels[day, default: []].append(s.label)
+                if day == latest, let reason = s.definitionChangeReason, reasons[day] == nil {
+                    reasons[day] = reason
+                }
             }
         }
+        let days = labels.keys.sorted()
+        let clauses = days.enumerated().map { index, day -> String in
+            let when = dayLabel(day, calendar: calendar, withYear: true)
+            let clause = "\(namedLines(labels[day] ?? [])) measured differently from \(when)"
+            guard var reason = reasons[day] else { return clause }
+            if index < days.count - 1, reason.hasSuffix(".") { reason.removeLast() }
+            return "\(clause): \(reason)"
+        }
         return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
+    }
+
+    /// "A", "A and B", "A, B and C", and from four lines "A, B and 2 more".
+    private static func namedLines(_ labels: [String]) -> String {
+        if labels.count > linesNamedInFull {
+            let named = labels.prefix(namedLinesBeforeCount).joined(separator: ", ")
+            return "\(named) and \(labels.count - namedLinesBeforeCount) more"
+        }
+        guard let last = labels.last, labels.count > 1 else { return labels.first ?? "" }
+        return "\(labels.dropLast().joined(separator: ", ")) and \(last)"
     }
 
     /// One takeaway per series, over the days since its last definition change, for a chart's

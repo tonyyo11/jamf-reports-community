@@ -42,11 +42,11 @@ final class FleetTrendBoundaryTests: XCTestCase {
     }
 
     /// The chart's footnote reason: the sentence `FleetScope.changeReason` gives, English, with
-    /// the full stop the footnote's "; " join would otherwise follow.
-    private func reasonWithoutItsFullStop(from: String, to: String) -> String {
+    /// its full stop (the footnote drops it only where another clause follows).
+    private func reason(from: String, to: String) -> String {
         let reason = Localization.english { FleetScope.changeReason(from: from, to: to) }
         XCTAssertTrue(reason.hasSuffix("."), reason)
-        return String(reason.dropLast())
+        return reason
     }
 
     private let scopedLines = ["FileVault %", "SIP %", "Firewall %", "Gatekeeper %",
@@ -58,10 +58,10 @@ final class FleetTrendBoundaryTests: XCTestCase {
             let line = try XCTUnwrap(lines[label], label)
             XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")], label)
         }
-        // The chart's one-line footnote has a clause per broken line: the reason rides on one.
+        // The chart's one-line footnote has a clause per broken day: the reason rides on one line.
         XCTAssertEqual(
             try XCTUnwrap(lines["FileVault %"]).definitionChangeReason,
-            reasonWithoutItsFullStop(from: "", to: RecordedFleetScope.unmanagedOut))
+            reason(from: "", to: RecordedFleetScope.unmanagedOut))
         XCTAssertEqual(lines.values.filter { $0.definitionChangeReason != nil }.count, 1)
         XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [],
                        "patch counts the whole fleet either way")
@@ -74,7 +74,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["FileVault %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
         XCTAssertEqual(line.definitionChangeReason,
-                       reasonWithoutItsFullStop(from: RecordedFleetScope.unmanagedOut, to: ""))
+                       reason(from: RecordedFleetScope.unmanagedOut, to: ""))
     }
 
     func testOneWorkspacesFlipBreaksTheGroupLineOnlyOnItsOwnDay() throws {
@@ -119,7 +119,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let line = try XCTUnwrap(lines["OS Current %"])
         XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")])
         XCTAssertEqual(line.definitionChangeReason,
-                       reasonWithoutItsFullStop(from: "", to: DailySummary.uncountedScope))
+                       reason(from: "", to: DailySummary.uncountedScope))
         XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [],
                        "the shares are over the aggregate on both days")
     }
@@ -209,7 +209,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         XCTAssertEqual(patch.definitionChanges, [try date("2026-12-02")])
         let reason = try XCTUnwrap(patch.definitionChangeReason)
         XCTAssertTrue(reason.hasPrefix("Patch compliance is now weighted by device"), reason)
-        XCTAssertFalse(reason.hasSuffix("."), reason)
+        XCTAssertTrue(reason.hasSuffix("."), reason)
         for label in scopedLines {
             XCTAssertEqual(try XCTUnwrap(lines[label]).definitionChanges, [], label)
         }
@@ -243,15 +243,18 @@ final class FleetTrendBoundaryTests: XCTestCase {
         "Unmanaged devices are left out from this day. Before, every device counted, and those "
         + "days could not be counted again."
 
-    /// The chart's footnote joins one clause per broken line with "; ", so a reason that ends in
-    /// a full stop read ".;" (review of the Fleet Trend footnote).
-    func testTheFootnoteJoinsItsClausesWithNoStrayFullStop() throws {
+    /// Six lines break on the one day, so the footnote has one clause that names two and counts
+    /// the other four, with the reason after it: it fits the chart's one line, and no ".;"
+    /// joins two clauses (review of the Fleet Trend footnote).
+    func testTheFootnoteIsOneClauseForTheSixLinesThatBreakTogether() throws {
         let series = FleetWorkbookEmitter.trendSeries(try flipped())
+        XCTAssertEqual(series.filter { !$0.definitionChanges.isEmpty }.count, 6)
         let note = try XCTUnwrap(
             ChartRenderer.definitionChangeNote(series, calendar: ChartRenderer.chartCalendar()))
+        XCTAssertEqual(
+            note, "FileVault %, SIP % and 4 more measured differently from Dec 2, 2026: "
+                + Self.flipReason)
         XCTAssertFalse(note.contains(".;"), note)
-        XCTAssertTrue(note.hasPrefix("FileVault % measured differently from Dec 2, 2026: "), note)
-        XCTAssertTrue(note.contains("could not be counted again; SIP % measured differently"), note)
     }
 
     /// The same sentence is the picture's alt text and a cell under the table, so a reader of the

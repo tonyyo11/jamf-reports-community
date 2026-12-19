@@ -87,6 +87,98 @@ final class ChartRendererTests: XCTestCase {
         XCTAssertNil(ChartRenderer.definitionChangeNote(plain, calendar: cal))
     }
 
+    private func broken(
+        _ labels: [String], on changed: Date, reason: String? = nil
+    ) -> [ChartSeries] {
+        labels.enumerated().map { index, label in
+            var line = ChartSeries(
+                label: label, color: medium, points: [(day("2026-11-01"), 70), (changed, 82)],
+                definitionChanges: [changed])
+            if index == 0 { line.definitionChangeReason = reason }
+            return line
+        }
+    }
+
+    /// Lines that break the same day share one clause that names the first two and counts the
+    /// rest, in the series' own order; up to three are named in full and a single line alone.
+    func testLinesBreakingOneDayShareOneClauseThatNamesTwoAndCountsTheRest() {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-03")
+        let when = ChartRenderer.dayLabel(changed, calendar: cal, withYear: true)
+        let names = ["FileVault %", "SIP %", "Firewall %", "Gatekeeper %", "OS Current %",
+                     "Security Score"]
+        func note(_ count: Int) -> String? {
+            ChartRenderer.definitionChangeNote(
+                broken(Array(names.prefix(count)), on: changed), calendar: cal)
+        }
+        XCTAssertEqual(note(1), "FileVault % measured differently from \(when)")
+        XCTAssertEqual(note(2), "FileVault % and SIP % measured differently from \(when)")
+        XCTAssertEqual(
+            note(3), "FileVault %, SIP % and Firewall % measured differently from \(when)")
+        XCTAssertEqual(
+            note(4), "FileVault %, SIP % and 2 more measured differently from \(when)")
+        XCTAssertEqual(
+            note(6), "FileVault %, SIP % and 4 more measured differently from \(when)")
+        XCTAssertEqual(ChartRenderer.namedLinesBeforeCount, 2)
+        XCTAssertEqual(ChartRenderer.linesNamedInFull, 3)
+    }
+
+    func testTheOrderIsTheSeriesOrderNotAlphabetical() {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-03")
+        let note = ChartRenderer.definitionChangeNote(
+            broken(["Zebra", "Mid", "Alpha", "Beta", "Gamma"], on: changed), calendar: cal)
+        XCTAssertTrue(
+            note?.hasPrefix("Zebra, Mid and 3 more measured differently") == true, "\(note ?? "")")
+    }
+
+    /// The reason sits on the clause of the day it explains, after the colon.
+    func testTheReasonFollowsTheSharedClause() throws {
+        let cal = ChartRenderer.chartCalendar()
+        let changed = day("2026-11-03")
+        let note = try XCTUnwrap(ChartRenderer.definitionChangeNote(
+            broken(["A", "B", "C", "D"], on: changed, reason: "Devices left out."), calendar: cal))
+        XCTAssertEqual(
+            note, "A, B and 2 more measured differently from "
+                + "\(ChartRenderer.dayLabel(changed, calendar: cal, withYear: true)): Devices left out.")
+    }
+
+    /// Two days are two clauses, oldest first, and the full stop that ends a reason is dropped
+    /// where another clause follows, so the join never reads ".;".
+    func testClausesForDifferentDaysAreJoinedWithNoDoubledFullStop() throws {
+        let cal = ChartRenderer.chartCalendar()
+        let early = day("2026-11-03"), late = day("2026-11-10")
+        var first = ChartSeries(label: "Late %", color: medium, points: [(late, 1)],
+                                definitionChanges: [late])
+        first.definitionChangeReason = "Late reason."
+        var second = ChartSeries(label: "Early %", color: medium, points: [(early, 1)],
+                                 definitionChanges: [early])
+        second.definitionChangeReason = "Early reason."
+        let note = try XCTUnwrap(
+            ChartRenderer.definitionChangeNote([first, second], calendar: cal))
+        let earlyWhen = ChartRenderer.dayLabel(early, calendar: cal, withYear: true)
+        let lateWhen = ChartRenderer.dayLabel(late, calendar: cal, withYear: true)
+        XCTAssertEqual(
+            note, "Early % measured differently from \(earlyWhen): Early reason; "
+                + "Late % measured differently from \(lateWhen): Late reason.")
+        XCTAssertFalse(note.contains(".;"), note)
+    }
+
+    /// A line that broke twice names both days; only its latest change carries the reason.
+    func testALineThatBrokeTwiceNamesBothDaysAndExplainsTheLatest() throws {
+        let cal = ChartRenderer.chartCalendar()
+        let one = day("2026-11-03"), two = day("2026-11-08")
+        var line = ChartSeries(label: "Patch %", color: medium, points: [(two, 1)],
+                               definitionChanges: [two, one])
+        line.definitionChangeReason = "Now weighted."
+        let note = try XCTUnwrap(ChartRenderer.definitionChangeNote([line], calendar: cal))
+        XCTAssertEqual(
+            note, "Patch % measured differently from "
+                + "\(ChartRenderer.dayLabel(one, calendar: cal, withYear: true)); Patch % measured "
+                + "differently from \(ChartRenderer.dayLabel(two, calendar: cal, withYear: true)): "
+                + "Now weighted.")
+    }
+
     /// The workbook footnote's takeaway compares only the days since the last definition
     /// change, and a series with one such day gets none.
     func testTakeawayNoteStartsAtTheLastDefinitionChange() {
