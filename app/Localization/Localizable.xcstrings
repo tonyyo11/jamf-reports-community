@@ -71346,6 +71346,86 @@
         }
       }
     },
+    "Every Mac in the inventory is unmanaged, and unmanaged devices are left out of this screen. The Devices list can show them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Macs im Inventar sind nicht verwaltet, und nicht verwaltete Geräte werden auf diesem Bildschirm ausgeschlossen. Die Geräteliste kann sie anzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los Mac del inventario son no gestionados y esta pantalla excluye los dispositivos no gestionados. La lista de dispositivos puede mostrarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les Mac de l’inventaire sont non gérés, et cet écran exclut les appareils non gérés. La liste des appareils peut les afficher."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i Mac nell’inventario sono non gestiti e questa schermata esclude i dispositivi non gestiti. L’elenco dei dispositivi può mostrarli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インベントリのすべての Mac が管理対象外で、この画面では管理対象外のデバイスは除外されます。デバイス一覧では表示できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os Macs do inventário não são gerenciados, e esta tela exclui dispositivos não gerenciados. A lista de dispositivos pode exibi-los."
+          }
+        }
+      }
+    },
+    "Every Mac is left out" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Macs sind ausgeschlossen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se excluyen todos los Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les Mac sont exclus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i Mac sono esclusi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての Mac が除外されています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os Macs foram excluídos"
+          }
+        }
+      }
+    },
     "Every collected EA is already tracked." : {
       "localizations" : {
         "de" : {

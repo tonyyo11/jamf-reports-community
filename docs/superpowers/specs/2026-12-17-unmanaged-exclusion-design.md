@@ -341,6 +341,17 @@ Each decision gives the options, the recommendation first, and where the recomme
     for the whole fleet"): patch coverage per title and `PatchStatusService.fleetCompliancePct`, the
     `overview` rows, the `os_version` rows of `security`, group member counts, policy and profile
     scope, Platform benchmarks and audits.
+*   **A screen and the summary show one match share (screens review).** With the switch on, the
+    Protect and Security Cloud screens build their match through the same scoped entry points as
+    the summary (`ProtectProCorrelation.load`, `SecurityCloudCorrelation.load`), so both show the
+    share over the kept devices on both sides, and the note says only what was left out. Where the
+    match cannot be rebuilt, the store's own match stays and the note says it counts every device.
+*   **A screen whose figures ignore the scope says so, and so do the links from them (screens
+    review).** One component (`FleetScopeNote.wholeFleetScreen`) gives such a screen its caption,
+    and the unreadable-config note when `config.yaml` could not be read. A link from a figure that
+    counts every device opens the Devices list with unmanaged devices included, through the list's
+    own "Include unmanaged devices" switch, so the list shows the figure's devices. A screen reads
+    the saved setting through one call that drops a read whose profile changed while it ran.
 *   **The Mac denominator is one function.** `FleetScope.keptMacTotal(aggregate:, macsLeftOut:)` is
     the only place a kept Mac total is made, and `totalDevices` and the `security` shares call it. With the switch on it is `aggregate - macsLeftOut`, where
     `aggregate` is the `security` summary's `total_devices` (else the `inventory-summary` sum) and
