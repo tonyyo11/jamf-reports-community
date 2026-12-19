@@ -1,7 +1,8 @@
 import Foundation
 
 /// How the Jamf Pro server is set up: SSO, client check-in, re-enrollment and log retention,
-/// read as facts with their newest change. One reader for the Audit card and the workbook tab.
+/// read as facts with their newest change, plus how many restricted-software records it
+/// holds. One reader for the Audit card and the workbook tab.
 /// It judges no value: a setting is never good or bad here.
 struct ManagementSettings: Sendable, Equatable {
 
@@ -10,6 +11,7 @@ struct ManagementSettings: Sendable, Equatable {
         case checkIn = "client-check-in"
         case reEnrollment = "re-enrollment"
         case logRetention = "log-flushing"
+        case restrictedSoftware = "restricted-software"
 
         /// English; the card shows it through `LShown`.
         var name: String {
@@ -18,11 +20,12 @@ struct ManagementSettings: Sendable, Equatable {
             case .checkIn: LK("Check-in")
             case .reEnrollment: LK("Re-enrollment")
             case .logRetention: LK("Log retention")
+            case .restrictedSoftware: LK("Restricted software")
             }
         }
 
-        /// Log retention has no history command.
-        var hasHistory: Bool { self != .logRetention }
+        /// Log retention and the restricted-software list have no history command.
+        var hasHistory: Bool { self != .logRetention && self != .restrictedSoftware }
 
         /// Server-wide groups show on a mobile-only fleet; the side is the collect's own.
         var isServerWide: Bool { ReportEngine.sourceSides[rawValue] == .both }
@@ -35,6 +38,8 @@ struct ManagementSettings: Sendable, Equatable {
         case everyMinutes(Int)
         case atHour(Int)
         case period(Int, unit: String)
+        /// A record count, never a grade.
+        case count(Int)
     }
 
     struct Row: Sendable, Equatable {
@@ -62,6 +67,12 @@ struct ManagementSettings: Sendable, Equatable {
 
         var stale: Date? {
             if case .value(_, let stale) = fact { return stale }
+            return nil
+        }
+
+        /// The record count of a group that is one (restricted software); nil for the others.
+        var recordCount: Int? {
+            if case .count(let count)? = values?.rows.first?.value { return count }
             return nil
         }
     }
@@ -107,6 +118,7 @@ struct ManagementSettings: Sendable, Equatable {
     static func decode(_ object: Any, group: Group) -> Values? {
         guard let dict = object as? [String: Any] else { return nil }
         if group == .logRetention { return logRetention(dict) }
+        if group == .restrictedSoftware { return restrictedSoftware(dict) }
         let rows = labels[group, default: []].compactMap { entry -> Row? in
             value(dict[entry.key], key: entry.key).map { Row(label: entry.label, value: $0) }
         }
@@ -130,6 +142,13 @@ struct ManagementSettings: Sendable, Equatable {
                             value: .period(period, unit: ConfigSchema.displayText(unit))))
         }
         return Values(rows: rows, lastChanged: nil, historyRead: false)
+    }
+
+    /// One row, the record count. A snapshot with no whole `total` is unreadable, never 0.
+    private static func restrictedSoftware(_ dict: [String: Any]) -> Values? {
+        guard let total = wholeCount(dict["total"]) else { return nil }
+        return Values(rows: [Row(label: LK("Records"), value: .count(total))],
+                      lastChanged: nil, historyRead: false)
     }
 
     private static func value(_ raw: Any?, key: String) -> Value? {
@@ -183,6 +202,7 @@ struct ManagementSettings: Sendable, Equatable {
             minutes == 1 ? L("Every \(minutes) minute") : L("Every \(minutes) minutes")
         case .atHour(let hour): L("Runs at \(String(format: "%02d", hour)):00")
         case .period(let count, let unit): "\(count) \(unit)"
+        case .count(let count): count == 1 ? L("\(count) record") : L("\(count) records")
         }
     }
 

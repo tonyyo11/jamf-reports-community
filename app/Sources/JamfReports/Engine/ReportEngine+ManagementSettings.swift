@@ -8,6 +8,10 @@ extension ReportEngine {
         "sso-settings", "client-check-in", "re-enrollment",
     ]
 
+    /// The restricted-software list (jamf-cli 1.38.0+): saved as a record count only, since the
+    /// names and ids name the software an organization blocks.
+    static let restrictedSoftwareKind = "restricted-software"
+
     /// Literal command words per kind, so the help-contract test sees each argv.
     static func settingsHistoryArguments(profile: String, kind: String) -> [String] {
         let tail = ["history", "--sort", "date:desc", "--limit", "1", "--output", "json"]

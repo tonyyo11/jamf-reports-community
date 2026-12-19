@@ -2,7 +2,8 @@ import Foundation
 
 extension DemoData {
     /// SSO changed 12 days before the reference date, check-in unchanged, re-enrollment not
-    /// permitted for the demo login, and log retention, which has no change history.
+    /// permitted for the demo login, log retention, which has no change history, and three
+    /// restricted-software records.
     static let managementSettings: ManagementSettings = {
         let day: TimeInterval = 86_400
         func values(
@@ -34,12 +35,15 @@ extension DemoData {
                  "retentionPeriodUnit": "YEAR"],
             ],
         ])
+        let restricted = values(.restrictedSoftware, ["total": 3])
         let asOf = referenceDate
         return ManagementSettings(groups: [
             .init(group: .sso, fact: .value(.settings(sso), stale: nil), asOf: asOf),
             .init(group: .checkIn, fact: .value(.settings(checkIn), stale: nil), asOf: asOf),
             .init(group: .reEnrollment, fact: .notPermitted(["Read Re-enrollment"])),
             .init(group: .logRetention, fact: .value(.settings(logs), stale: nil), asOf: asOf),
+            .init(group: .restrictedSoftware, fact: .value(.settings(restricted), stale: nil),
+                  asOf: asOf),
         ])
     }()
 }

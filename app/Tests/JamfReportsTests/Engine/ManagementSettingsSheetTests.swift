@@ -41,6 +41,27 @@ final class ManagementSettingsSheetTests: XCTestCase {
         XCTAssertEqual(rows.values.filter { $0[0] == "Setting" }.count, 2)
     }
 
+    /// Report generation runs the writer inside `Localization.english`, so the tab reads English
+    /// whatever the app's language, a pseudo-localized run included.
+    func testRestrictedSoftwareHasItsOwnSectionWithItsRecordCount() throws {
+        let dir = try dataDir()
+        try ManagementSettingsTests.land(
+            try ManagementSettingsTests.reduced(.restrictedSoftware),
+            kind: "restricted-software", in: dir, stamp: "20261201T080000")
+        let workbook = Workbook()
+        try Localization.english {
+            try CoreDashboard(config: ReportConfig(), dataDir: dir, workbook: workbook)
+                .writeManagementSettings()
+        }
+        let rows = texts(try XCTUnwrap(workbook.sheet(named: "Management Settings")))
+        let all = rows.values.flatMap(\.values)
+        XCTAssertTrue(all.contains("Restricted software"))
+        XCTAssertTrue(all.contains("Records"))
+        XCTAssertTrue(all.contains("2 records"))
+        XCTAssertTrue(all.contains("No change history for this group"))
+        XCTAssertFalse(all.contains { $0.contains("Example Restricted") }, "no record name")
+    }
+
     func testTheTabIsSkippedWhenNoGroupWasCollected() throws {
         XCTAssertThrowsError(try CoreDashboard(
             config: ReportConfig(), dataDir: try dataDir(), workbook: Workbook())

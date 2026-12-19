@@ -241,6 +241,7 @@ struct ServerHealth: Sendable, Equatable {
         case "patch-title-configurations": L("Patch title configurations")
         case ReportEngine.adeDevicesKind: L("ADE device list")
         case ReportEngine.prestageScopeKind: L("Computer prestage scope")
+        case ReportEngine.restrictedSoftwareKind: L("Restricted software")
         default: kind
         }
     }

@@ -30,6 +30,14 @@ struct ManagementSettingsSection: View {
         }
     }
 
+    /// A count group's one line; nil for a group that is not one.
+    nonisolated private static func countLine(_ state: ManagementSettings.GroupState) -> String? {
+        guard let count = state.recordCount else { return nil }
+        return count == 1
+            ? L("Restricted software: \(count) record")
+            : L("Restricted software: \(count) records")
+    }
+
     /// Changed groups first, then the unchanged count, then every other group's state.
     nonisolated static func lines(
         _ settings: ManagementSettings, mobileOnly: Bool, now: Date
@@ -49,7 +57,9 @@ struct ManagementSettingsSection: View {
                 other.append(L("\(name): \(ServerHealth.text(for: state.fact))") + asOf)
                 continue
             }
-            if !state.group.hasHistory {
+            if let line = countLine(state) {
+                other.append(line + asOf)
+            } else if !state.group.hasHistory {
                 other.append(L("\(name): no change history for this group") + asOf)
             } else if !values.historyRead {
                 other.append(L("\(name): change history not read") + asOf)

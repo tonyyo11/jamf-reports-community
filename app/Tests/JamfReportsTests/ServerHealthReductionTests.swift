@@ -567,4 +567,37 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertNil(ServerHealthReduction.reduce(
             kind: ReportEngine.prestageScopeKind, payload: Data("[]".utf8)))
     }
+
+    // MARK: - Restricted software: the record count only
+
+    private func restrictedTotal(_ json: String) throws -> Int? {
+        let kept = try reduced(ReportEngine.restrictedSoftwareKind, Data(json.utf8))
+        return kept?["total"] as? Int
+    }
+
+    func testTheRestrictedSoftwareFixtureSavesItsCountAlone() throws {
+        let kept = try XCTUnwrap(try reduced(
+            ReportEngine.restrictedSoftwareKind, fixture("restricted-software-list.json")))
+        XCTAssertEqual(Array(kept.keys), ["total"])
+        XCTAssertEqual(kept["total"] as? Int, 2)
+    }
+
+    func testAnEmptyRestrictedSoftwareAnswerIsAMeasuredZero() throws {
+        XCTAssertEqual(try restrictedTotal("[]"), 0)
+        XCTAssertEqual(try restrictedTotal("null"), 0)
+        XCTAssertEqual(try restrictedTotal(#"{"results":[]}"#), 0)
+    }
+
+    func testRestrictedSoftwareCountsEveryRowWhateverItsKeys() throws {
+        XCTAssertEqual(try restrictedTotal(#"{"results":[{"id":1}]}"#), 1)
+        let out = try XCTUnwrap(ServerHealthReduction.reduce(
+            kind: ReportEngine.restrictedSoftwareKind,
+            payload: Data(#"[{"id":1,"name":"Secret App","process_name":"x"},{},"odd"]"#.utf8)))
+        XCTAssertEqual(String(decoding: out, as: UTF8.self), #"{"total":3}"#)
+    }
+
+    func testAnAnswerThatIsNotAListSavesNothingForRestrictedSoftware() throws {
+        XCTAssertNil(try restrictedTotal(#"{"id":1}"#))
+        XCTAssertNil(try restrictedTotal("3"))
+    }
 }

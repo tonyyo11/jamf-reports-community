@@ -77,6 +77,11 @@ runs and each retention policy's name and period. Never saved: the SSO configura
 SAML and OIDC details, the group enrollment access name, and the user, note and details of any
 history entry. A value of an unexpected type is left out, never shown as off or 0.
 
+`restricted-software` saves `{total}`, the number of restricted-software records the login can
+read, and nothing else: the names, process names, ids and messages are not saved. A server with
+none saves 0, which shows as "0 records"; an answer that is not a list saves nothing, so the line
+reads "Could not be read", never 0.
+
 `patch-title-configurations` saves each patch title's ID and name, whether its patch source is
 on, and the version of each package it holds, so a patch policy's target version can be checked
 against them. Package names, publishers, categories and sites are not saved. A target is

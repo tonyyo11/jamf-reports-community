@@ -197,23 +197,26 @@ struct CommandCatalog: Sendable {
     /// left out, so no name shows twice.
     func usedWhenGrantedPrivileges() -> [Privilege] {
         let required = Set(collectPrivileges().map(\.name))
+        let union = proPrivileges(forArguments: Self.usedWhenGrantedArguments())
         return Privilege.merged(
-            listed: proPrivileges(forArguments: Self.usedWhenGrantedArguments()).listed
-                .filter { !required.contains($0) },
-            supplemental: [])
+            listed: union.listed.filter { !required.contains($0) },
+            supplemental: Self.supplemental(for: union).filter { !required.contains($0) })
     }
 
-    /// The privileges this catalog lists for a matrix kind's command; empty when it lists none.
+    /// The privileges this catalog lists for a matrix kind's command, else the supplement's;
+    /// empty when neither has any.
     func privileges(forKind kind: String) -> [String] {
         guard let argv = ReportEngine.collectCommandMatrix(profile: "p", staleDays: 30)
             .first(where: { $0.kind == kind })?.args else { return [] }
-        return entry(for: Self.invocation(of: argv, positionals: 0).path)?.privileges ?? []
+        let path = Self.invocation(of: argv, positionals: 0).path
+        if let listed = entry(for: path)?.privileges, !listed.isEmpty { return listed }
+        return Self.supplementalPrivileges[path.joined(separator: " ")] ?? []
     }
 
     /// The privileges the opt-in sources need, for the setup text's optional group.
     func optionalPrivileges() -> [Privilege] {
-        Privilege.merged(
-            listed: proPrivileges(forArguments: Self.optionalArguments()).listed, supplemental: [])
+        let union = proPrivileges(forArguments: Self.optionalArguments())
+        return Privilege.merged(listed: union.listed, supplemental: Self.supplemental(for: union))
     }
 
     /// The setup text's list for a full collect: what this catalog lists, plus
@@ -225,8 +228,13 @@ struct CommandCatalog: Sendable {
             AppLogger.cli.warning("catalog lacks commands the app runs: \(names, privacy: .private)")
         }
         return Privilege.merged(
-            listed: union.listed,
-            supplemental: union.unlisted.flatMap { Self.supplementalPrivileges[$0] ?? [] })
+            listed: union.listed, supplemental: Self.supplemental(for: union))
+    }
+
+    /// `supplementalPrivileges` for each command the catalog lists none for, the one place the
+    /// four setup-text readers apply it.
+    private static func supplemental(for union: PrivilegeUnion) -> [String] {
+        union.unlisted.flatMap { supplementalPrivileges[$0] ?? [] }
     }
 
     // MARK: - Installed jamf-cli
@@ -243,7 +251,10 @@ struct CommandCatalog: Sendable {
             "Read Patch Policies", "Read Scripts", "Read Self Service",
             "Read Sites", "Read Smart Computer Groups", "Read Volume Purchasing Locations",
         ],
-        supplemental: supplementalPrivileges.values.flatMap { $0 })
+        supplemental: collectArguments().flatMap {
+            supplementalPrivileges[invocation(of: $0.argv, positionals: $0.positionals)
+                .path.joined(separator: " ")] ?? []
+        })
 
     /// `usedWhenGrantedPrivileges` when no catalog can be read; `CommandCatalogTests` keeps it
     /// equal.
@@ -252,7 +263,7 @@ struct CommandCatalog: Sendable {
             "Read Computer Check-In", "Read Re-enrollment", "Read Retention Policy",
             "Read SSO Settings",
         ],
-        supplemental: [])
+        supplemental: ["Read Restricted Software"])
 
     /// `optionalPrivileges` when no catalog can be read; `CommandCatalogTests` keeps it equal.
     static let bundledOptionalPrivileges = Privilege.merged(

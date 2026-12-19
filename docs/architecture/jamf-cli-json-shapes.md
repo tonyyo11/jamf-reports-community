@@ -153,6 +153,14 @@ keystoreDetails{keys[], serialNumber, subject, issuer, expiration}}`. `expiratio
 format once a certificate is uploaded (epoch or ISO 8601) is unverified, so the reduction accepts
 both. The app keeps `keystoreDetails.expiration` alone.
 
+`pro classic-restricted-software list --output json` (1.38.0, a Jamf Pro test server with two
+records): a bare list of `{id, name}`, `id` a number. An empty server is unseen, so the reduction
+reads `null`, `[]` and `{results: [...]}` as `ReportEngine.listRows(of:)` does. `get <id>` was read
+on the same two records: `general{id, name, process_name, kill_process, delete_executable,
+send_notification, display_message, match_exact_process_name, site}` with the three flags present
+as false on an inert record; whether Jamf leaves false flags out is unsettled (the flag-on half
+needs a write to the test server), and nothing reads `get`. The app keeps the row count alone.
+
 `protect data-forwarding get` (1.38.0, a Jamf Protect test server): `{uuid, forward{s3{bucket,
 enabled, encrypted, prefix, role, cloudformation}, sentinel{enabled, customerId, sharedKey,
 logType, domain}, sentinelV2{enabled, azureTenantId, azureClientId, secretExists, endpoint,

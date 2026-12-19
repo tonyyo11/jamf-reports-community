@@ -110,7 +110,9 @@ final class CommandCatalogTests: XCTestCase {
 
     func testEverySupplementedCommandIsStillUnlistedAndEveryOtherUnlistedOneIsKnown() throws {
         let catalog = try fixture()
-        let union = catalog.proPrivileges(forArguments: CommandCatalog.collectArguments())
+        let union = catalog.proPrivileges(
+            forArguments: CommandCatalog.collectArguments()
+                + CommandCatalog.usedWhenGrantedArguments())
         for path in CommandCatalog.supplementalPrivileges.keys {
             XCTAssertTrue(union.unlisted.contains(path), "\(path) now lists its own privileges")
         }
@@ -199,9 +201,11 @@ final class CommandCatalogTests: XCTestCase {
         let required = Set(catalog.collectPrivileges().map(\.name))
         let granted = catalog.usedWhenGrantedPrivileges()
         XCTAssertEqual(granted.map(\.name), [
-            "Read Computer Check-In", "Read Re-enrollment", "Read Retention Policy",
-            "Read SSO Settings",
+            "Read Computer Check-In", "Read Re-enrollment", "Read Restricted Software",
+            "Read Retention Policy", "Read SSO Settings",
         ])
+        XCTAssertEqual(granted.first { $0.name == "Read Restricted Software" }?.source,
+                       .jamfReports, "the catalog lists none; the supplement names it")
         XCTAssertTrue(required.isDisjoint(with: granted.map(\.name)))
         XCTAssertEqual(CommandCatalog.bundledUsedWhenGrantedPrivileges, granted)
         XCTAssertEqual(
@@ -229,5 +233,44 @@ final class CommandCatalogTests: XCTestCase {
             $0.argv.contains("computer-prestages")
                 || ($0.argv.contains("device-enrollments") && $0.argv.contains("devices"))
         })
+    }
+
+    // MARK: - Restricted software (the privilege seam)
+
+    /// The catalog lists no privilege for the Classic restricted-software list, so the
+    /// supplement names it, in every reader that applies the supplement, and in none of the
+    /// full-collect text.
+    func testTheRestrictedSoftwarePrivilegeIsUsedWhenGrantedNotRequired() throws {
+        let catalog = try fixture()
+        let name = "Read Restricted Software"
+        XCTAssertNil(catalog.privilegesListed(for: ["pro", "classic-restricted-software", "list"]))
+        XCTAssertEqual(catalog.privileges(forKind: ReportEngine.restrictedSoftwareKind), [name])
+        XCTAssertTrue(catalog.usedWhenGrantedPrivileges().map(\.name).contains(name))
+        XCTAssertFalse(catalog.collectPrivileges().map(\.name).contains(name))
+        XCTAssertFalse(catalog.optionalPrivileges().map(\.name).contains(name))
+        XCTAssertFalse(CommandCatalog.bundledCollectPrivileges.map(\.name).contains(name))
+        XCTAssertTrue(CommandCatalog.bundledUsedWhenGrantedPrivileges.map(\.name).contains(name))
+        XCTAssertFalse(CommandCatalog.collectArguments().contains {
+            $0.argv.contains("classic-restricted-software")
+        })
+        XCTAssertTrue(CommandCatalog.usedWhenGrantedArguments().contains {
+            $0.argv.contains("classic-restricted-software")
+        })
+    }
+
+    /// A name a full collect already requires is listed once, under the collect text only.
+    func testAUsedWhenGrantedNameACollectRequiresIsNotListedTwice() throws {
+        let url = TestFixtures.dir("jamf-cli/commands-1.38.0.json")
+        var rows = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(contentsOf: url)) as? [[String: Any]])
+        let index = try XCTUnwrap(
+            rows.firstIndex { $0["command"] as? String == "pro scripts list" })
+        rows[index]["privileges"] = ["Read Scripts", "Read Restricted Software"]
+        let catalog = try CommandCatalog(data: JSONSerialization.data(withJSONObject: rows))
+        let name = "Read Restricted Software"
+        XCTAssertTrue(catalog.collectPrivileges().map(\.name).contains(name))
+        XCTAssertFalse(catalog.usedWhenGrantedPrivileges().map(\.name).contains(name))
+        let all = catalog.collectPrivileges() + catalog.usedWhenGrantedPrivileges()
+        XCTAssertEqual(all.map(\.name).filter { $0 == name }.count, 1)
     }
 }

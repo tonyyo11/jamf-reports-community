@@ -1,8 +1,9 @@
 import Foundation
 
 extension CoreDashboard {
-    /// The server's SSO, check-in, re-enrollment and log retention settings: a section per
-    /// group with every saved value and its last change. Facts, never judged.
+    /// The server's SSO, check-in, re-enrollment and log retention settings and its restricted-
+    /// software record count: a section per group with every saved value and its last change.
+    /// Facts, never judged.
     func writeManagementSettings() throws {
         let settings = ManagementSettings.load(
             dataDir: dataDir, maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)

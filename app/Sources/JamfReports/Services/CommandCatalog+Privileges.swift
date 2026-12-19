@@ -67,6 +67,8 @@ extension CommandCatalog {
         ],
         // Its only caller is the weekly scan behind `mdm-command-health`.
         "pro classic-computer-history get": ["Read Computers", "Read Mobile Devices"],
+        // A used-when-granted source (`restricted-software`), not part of a full collect.
+        "pro classic-restricted-software list": ["Read Restricted Software"],
     ]
 
     private static let computers = ["Read Computers"]
