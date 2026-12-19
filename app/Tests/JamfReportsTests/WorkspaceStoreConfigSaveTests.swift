@@ -153,6 +153,21 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
             .contains("custom_eas:\n  Battery:\n    column: Battery\n"))
     }
 
+    /// A `devices:` block typed as a list holds no setting the screen can set: the save keeps it,
+    /// says so, and the screen goes back to what the file holds instead of calling the switch saved.
+    func testTheSwitchOverADevicesBlockTypedAsAListIsSaidNotSaved() async throws {
+        let (store, config) = try await makeStore(typed + "devices: []\n")
+        store.configState.excludeUnmanaged = true
+
+        let report = try await store.saveConfig()
+
+        XCTAssertEqual(report.keptBlocks, ["devices"])
+        XCTAssertTrue(report.notes.contains { $0.contains("devices") }, "\(report.notes)")
+        XCTAssertFalse(store.configState.excludeUnmanaged, "the screen shows what the file holds")
+        XCTAssertFalse(store.hasUnsavedChanges)
+        XCTAssertTrue(try String(contentsOf: config, encoding: .utf8).contains("devices: []"))
+    }
+
     func testAReloadAfterARefusalLetsTheNextSaveWrite() async throws {
         let (store, config) = try await makeStore()
         try typed.replacingOccurrences(of: "Reports", with: "Typed Reports")

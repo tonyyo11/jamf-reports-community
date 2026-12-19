@@ -177,7 +177,8 @@ struct SavedConfig: Sendable {
 /// What a save left as typed, for the Config screen to say.
 struct ConfigSaveReport: Equatable, Sendable {
     /// `custom_eas`/`security_agents` left as typed: the value is not a list, so the editor
-    /// read no entries from it and would have written its own list over it.
+    /// read no entries from it and would have written its own list over it. `devices` left as
+    /// typed: the value is not a set of settings, so the switch has nowhere to be written.
     var keptBlocks: [String] = []
     /// A block the save rewrote held a `#` comment, which the rewrite does not keep.
     var droppedComments = false
@@ -192,7 +193,9 @@ struct ConfigSaveReport: Equatable, Sendable {
     /// One sentence for each thing the save left as typed or did not keep.
     var notes: [String] {
         var lines = keptBlocks.map { key in
-            L("\(key) in config.yaml is not a list, so it was left as typed and nothing was written to it. Write each entry as a \"- name:\" list item so the app can read and edit it.")
+            key == "devices"
+                ? ConfigService.ConfigError.notASettingsBlock(key).errorDescription ?? key
+                : L("\(key) in config.yaml is not a list, so it was left as typed and nothing was written to it. Write each entry as a \"- name:\" list item so the app can read and edit it.")
         }
         if !removedRetiredKeys.isEmpty {
             let named = removedRetiredKeys.map { key in
@@ -372,7 +375,8 @@ enum ConfigService {
 
         try rejectCredentialKeys(in: document.root)
         if let bad = notAWholeNumber(in: state, file: document.root) { throw bad }
-        var report = ConfigSaveReport(keptBlocks: nonListBlocks(in: document.root))
+        var report = ConfigSaveReport(
+            keptBlocks: nonListBlocks(in: document.root) + nonSettingsBlocks(in: document.root))
         let keys = managedTopLevelKeys.subtracting(report.keptBlocks)
         apply(state: state, to: &document)
         if case .mapping(var root) = document.root {
@@ -546,6 +550,15 @@ enum ConfigService {
         var stamp = ConfigFileStamp.of(url)
         stamp.digest = ConfigFileStamp.digest(encoded)
         return stamp
+    }
+
+    /// The settings blocks (`devices`) whose value is a list or a scalar other than null, which
+    /// `applyExcludeUnmanaged` leaves as typed.
+    private static func nonSettingsBlocks(in root: YAMLCodec.YAMLValue) -> [String] {
+        ["devices"].filter { key in
+            guard let value = root.mapping?.value(for: key) else { return false }
+            return value.mapping == nil && value != .scalar(.null)
+        }
     }
 
     /// The list blocks whose value is a mapping or a scalar other than null.
