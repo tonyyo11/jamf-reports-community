@@ -39,10 +39,12 @@ struct DuplicateSerialsTable: View {
             }
             .width(min: 90, ideal: 120)
             TableColumn("Names", sortUsing: token(.names)) { group in
-                Text(group.records.map(\.name).joined(separator: ", "))
+                let names = group.records.map(\.name).joined(separator: ", ")
+                Text(names)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg)
                     .lineLimit(1)
+                    .help(names)
             }
             TableColumn("Last Contact", sortUsing: token(.lastContact, order: .reverse)) { group in
                 Text(Self.newestContactDisplay(group))

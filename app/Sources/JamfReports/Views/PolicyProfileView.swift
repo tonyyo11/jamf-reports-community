@@ -213,8 +213,8 @@ struct PolicyProfileView: View {
                     TableColumn("Severity", sortUsing: findingToken(.severity)) { finding in
                         Pill(
                             text: ManagementDetail.severityValue(finding.severity),
-                            tone: severityTone(for: finding.severity),
-                            icon: severityIcon(for: finding.severity)
+                            tone: Self.severityTone(for: finding.severity),
+                            icon: Self.severityIcon(for: finding.severity)
                         )
                         .accessibilityLabel("\(ManagementDetail.severityValue(finding.severity)) severity")
                     }
@@ -224,6 +224,7 @@ struct PolicyProfileView: View {
                         Text(finding.policy)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
+                            .help(finding.policy)
                             .accessibilityLabel("\(finding.policy), policy name")
                     }
                     .width(min: 180, ideal: 180)
@@ -303,16 +304,16 @@ struct PolicyProfileView: View {
         }.prefix(limit))
     }
 
-    private func severityTone(for severity: String) -> Pill.Tone {
-        switch Self.severityPriority(severity) {
+    nonisolated static func severityTone(for severity: String) -> Pill.Tone {
+        switch severityPriority(severity) {
         case 0: .danger
         case 1: .warn
         default: .muted
         }
     }
 
-    private func severityIcon(for severity: String) -> String {
-        switch Self.severityPriority(severity) {
+    nonisolated static func severityIcon(for severity: String) -> String {
+        switch severityPriority(severity) {
         case 0: Theme.Severity.critical.systemImage
         case 1: Theme.Severity.high.systemImage
         default: Theme.Severity.low.systemImage
@@ -406,6 +407,7 @@ struct PolicyProfileView: View {
                         Text(profile.name)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(profile.errors > 0 ? Theme.Colors.danger : Theme.Colors.fg)
+                            .help(profile.name)
                             .accessibilityLabel("\(profile.name), profile name")
                     }
                     .width(min: 180, ideal: 180)
@@ -441,7 +443,8 @@ struct PolicyProfileView: View {
                         Text(shown)
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
-                            .spokenDash(shown)
+                            .help(profile.lastError)
+                            .spokenDash(shown, nothing: true)
                     }
                     .width(min: lastError.min, ideal: lastError.ideal)
 
@@ -451,7 +454,7 @@ struct PolicyProfileView: View {
                             .font(.callout)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                             .help(profile.topError)
-                            .spokenDash(shown)
+                            .spokenDash(shown, nothing: true)
                     }
                     .width(min: 180, ideal: 180)
                 }

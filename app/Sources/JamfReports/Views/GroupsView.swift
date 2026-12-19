@@ -263,9 +263,11 @@ struct GroupsView: View {
                 let site = PageTableMetrics.headerFit(L("Site"), min: 60, ideal: 60, sortable: true)
                 Table(sortedSearches, sortOrder: searchesSort) {
                     TableColumn("Name", sortUsing: searchToken(.name)) { wrapper in
-                        Text(wrapper.search.name ?? L("Untitled Search"))
+                        let name = wrapper.search.name ?? L("Untitled Search")
+                        Text(name)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
+                            .help(name)
                     }
                     .width(min: 160, ideal: 160)
 
@@ -516,7 +518,7 @@ private struct GroupTableCard: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .help(text)
-                    .spokenDash(shown)
+                    .spokenDash(shown, nothing: true)
             }
             .width(min: description.min, ideal: description.ideal)
 
