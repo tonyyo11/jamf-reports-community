@@ -528,6 +528,19 @@ final class JamfCLIDecoderTests: XCTestCase {
         XCTAssertNil(rows[0].resolvedDaysSinceContact)
     }
 
+    /// The captured jamf-cli output never has a last contact without its day count, so the stale
+    /// rule (which reads the count) and the Devices record (which derives it from the date) see
+    /// one age on every captured row. A producer that sends the date alone is not captured; if
+    /// one turns up, `staleInputs` has to derive the count the way the record does.
+    func testCapturedRowsCarryTheContactDateAndItsDayCountTogether() throws {
+        let url = TestFixtures.dir("jamf-cli-data/device-compliance/device-compliance.json")
+        let rows = try JSONDecoder().decode([DeviceComplianceRow].self, from: Data(contentsOf: url))
+        XCTAssertFalse(rows.isEmpty)
+        for row in rows where row.lastContact != nil {
+            XCTAssertNotNil(row.resolvedDaysSinceContact, row.name ?? "a row with no name")
+        }
+    }
+
     /// Production shape: `days_since_contact` arrives as a STRING and there is no
     /// `days_since_checkin`. The row must decode the count and classify staleness.
     func testDeviceComplianceRowProdContactShape() throws {
