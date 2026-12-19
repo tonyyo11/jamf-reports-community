@@ -39,7 +39,9 @@ final class SchoolUserGroupsCollectTests: XCTestCase {
         exit 1 ;;
         """#
 
-    private func makeStub(version: String, groups: String) throws -> URL {
+    private func makeStub(
+        version: String, groups: String, overview: String = "printf '[]' ;;"
+    ) throws -> URL {
         let stub = root.appendingPathComponent("bin/stub-cli")
         try """
         #!/bin/sh
@@ -48,6 +50,8 @@ final class SchoolUserGroupsCollectTests: XCTestCase {
           *--version*) echo "jamf-cli version \(version)" ;;
           *"school groups list"*)
             \(groups)
+          *"school overview"*)
+            \(overview)
           *) printf '[]' ;;
         esac
         exit 0
@@ -132,6 +136,26 @@ final class SchoolUserGroupsCollectTests: XCTestCase {
         let watcher = CollectHonestyWatcher()
         lines.forEach(watcher.observe)
         XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .partial)
+    }
+
+    /// School has no 401 probe, so only a kind that never landed gets the not-due exception: a
+    /// kind that landed before and now fails beside it is what a revoked key looks like.
+    func testAKindThatLandedBeforeAndFailsNowIsStillADeadCollect() async throws {
+        let stub = try makeStub(
+            version: "1.38.0", groups: Self.refused, overview: Self.refused)
+        let start = Date()
+        let state = try store()
+        for (_, other) in ReportEngine.schoolCommandMatrix(profile: profile)
+        where other != kind && other != "school-overview" {
+            try state.recordRun(report: other, at: start)
+        }
+        try state.recordRun(report: "school-overview", at: start.addingTimeInterval(-13 * 3_600))
+        do {
+            _ = try await collect(
+                stub, force: false, now: start.addingTimeInterval(60), tiers: [.refresh])
+            XCTFail("a landed kind failing with a never-landed one is a dead collect")
+        } catch ReportEngineError.collectDead {
+        }
     }
 }
 

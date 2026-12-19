@@ -4951,8 +4951,14 @@ struct ReportEngine: Sendable {
         // `launchFailureExitCode`, as in the Pro loop: an all-launch-failure run is an
         // outage, not a Partial run with exit 0.
         // A source skipped as not due proves the credential, as in the Pro loop: the kind that
-        // never landed is always due, so alone it must not read as a dead tenant.
-        let judgedNotDue = plan.filter { $0.skip?.isNotDue == true }.count
+        // never landed is always due, so alone it must not read as a dead tenant. Only when
+        // every failure is such a kind: School has no 401 probe, so a kind that landed before
+        // and now fails keeps the run dead, as a revoked key would.
+        let onlyNeverLandedFailed = schoolOutcomes.allSatisfy {
+            stateStore?.lastRun(report: $0.kind) == nil
+        }
+        let judgedNotDue = onlyNeverLandedFailed
+            ? plan.filter { $0.skip?.isNotDue == true }.count : 0
         if Self.isCollectDead(
             schoolOutcomes, savedKinds: schoolSaved, skippedNotDueCount: judgedNotDue
         ) {
