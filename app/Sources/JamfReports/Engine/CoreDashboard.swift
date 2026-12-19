@@ -2762,7 +2762,14 @@ struct CoreDashboard: Sendable {
         let activeRatioPct = config.percentFormat.text(activeRatio * 100)
         ws.write("Active Device Ratio", row: row, col: 0, format: .cell)
         ws.write(activeRatioPct, row: row, col: 1, format: .cell)
-        row += 2
+        row += 1
+        // The ratio rescales every title's totals, so with no Mac in contact they all read 0.
+        if activeCount == 0 {
+            ws.write("No Mac has a usable date, so each title's adjusted totals read 0.",
+                     row: row, col: 0, format: .subtitle)
+            row += 1
+        }
+        row += 1
 
         // Patch Statistics section
         ws.write("PATCH STATISTICS", row: row, col: 0, format: .header)

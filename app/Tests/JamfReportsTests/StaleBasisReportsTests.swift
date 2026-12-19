@@ -296,6 +296,74 @@ final class StaleBasisReportsTests: XCTestCase {
         XCTAssertFalse(labels.contains("Not counted (no usable date)"))
     }
 
+    // MARK: - Sheets that read the stale helpers with no computers snapshot
+
+    private let contactRows: [[String: Any]] = [
+        ["name": "Mac-1", "serial": "SER1", "managed": true, "stale": false,
+         "days_since_contact": "2"],
+        ["name": "Mac-2", "serial": "SER2", "managed": true, "stale": false,
+         "days_since_contact": "2"],
+        ["name": "Mac-3", "serial": "SER3", "managed": true, "stale": false,
+         "days_since_contact": "100"],
+    ]
+
+    /// Compliance Posture counts and lists the stale Macs through the same helper as Active
+    /// Devices: a contact basis with no `computers` snapshot reads the check-in alone, so the
+    /// Mac at 100 days is stale, not "no date".
+    func testCompliancePostureWithNoComputersSnapshotCountsTheCheckInAlone() throws {
+        let dash = try dashboard(
+            "thresholds:\n  stale_basis: [contact]\n", compliance: contactRows)
+        try dash.writeCompliancePosture()
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Stale Devices (>30 days)")[1], "1")
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Mac-3")[3], "Yes")
+    }
+
+    /// The Patch Summary Dashboard's window names the rule it counted: with no `computers`
+    /// snapshot, the check-in alone.
+    func testThePatchSummaryWindowNamesTheAppliedRuleWithNoComputersSnapshot() throws {
+        let dash = try dashboard(both, compliance: contactRows)
+        try GoldenFleetWorkspace.writePatchStatus(
+            dataDir: dash.dataDir, at: GoldenFleetClock.anchorNoon(), rows: [
+                GoldenFleetWorkspace.patchRow(id: "1", title: "Chrome", onLatest: 8, total: 10),
+            ])
+        try dash.writePatchSummaryDashboard()
+        let line = try subtitle(dash, "Patch Summary Dashboard", prefix: "Source")
+        XCTAssertTrue(line?.contains("Active window: 30 days |") == true, line ?? "no subtitle")
+        XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Active Computers")[1], "2",
+                       "2 and 2 days; the Mac at 100 is stale")
+    }
+
+    /// With no Mac in contact the rescale ratio is 0 and every title's adjusted total is 0; the
+    /// sheet says why instead of printing zeros under a title that has devices.
+    func testThePatchSummarySaysWhenNoMacHasAUsableDate() throws {
+        let undatedRows: [[String: Any]] = [
+            ["name": "Mac-1", "serial": "SER1", "managed": true, "stale": false],
+            ["name": "Mac-2", "serial": "SER2", "managed": true, "stale": false],
+        ]
+        let dash = try dashboard("", compliance: undatedRows)
+        try GoldenFleetWorkspace.writePatchStatus(
+            dataDir: dash.dataDir, at: GoldenFleetClock.anchorNoon(), rows: [
+                GoldenFleetWorkspace.patchRow(id: "1", title: "Chrome", onLatest: 8, total: 10),
+            ])
+        try dash.writePatchSummaryDashboard()
+        XCTAssertEqual(try row(dash, "Patch Summary Dashboard", "Active Computers")[1], "0")
+        let notes = try cells(dash, "Patch Summary Dashboard").map { text($0.value) }
+            .filter { $0.hasPrefix("No Mac has a usable date") }
+        XCTAssertEqual(notes.count, 1)
+    }
+
+    func testThePatchSummaryAddsNoNoteWhenAMacHasADate() throws {
+        let dash = try dashboard("", compliance: contactRows)
+        try GoldenFleetWorkspace.writePatchStatus(
+            dataDir: dash.dataDir, at: GoldenFleetClock.anchorNoon(), rows: [
+                GoldenFleetWorkspace.patchRow(id: "1", title: "Chrome", onLatest: 8, total: 10),
+            ])
+        try dash.writePatchSummaryDashboard()
+        let notes = try cells(dash, "Patch Summary Dashboard").map { text($0.value) }
+            .filter { $0.hasPrefix("No Mac has a usable date") }
+        XCTAssertTrue(notes.isEmpty)
+    }
+
     /// The score's rows name the dates the score counted: with no `computers` snapshot the
     /// `checked_in` factor counts the check-in alone, so its row does not say "inventoried".
     func testTheScoreRowNamesTheCheckInAloneWithNoComputersSnapshot() throws {
