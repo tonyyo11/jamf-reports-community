@@ -233,9 +233,43 @@ final class SourceTimingParserTests: XCTestCase {
         XCTAssertEqual(result.calls.count, SourceTiming.callCap)
         XCTAssertTrue(result.calls.contains { $0.headersMs == 9_999 }, "the slowest survives")
         XCTAssertFalse(result.calls.contains { $0.headersMs == 1 }, "the fastest is the one cut")
-        let times = result.calls.compactMap(\.headersMs)
-        XCTAssertEqual(times, times.filter { $0 != 1 }, "arrival order is kept")
-        XCTAssertEqual(times.first, 2)
+        let expected = (1...1_001).map { $0 == 500 ? 9_999 : $0 }.filter { $0 != 1 }
+        XCTAssertEqual(
+            result.calls.compactMap(\.headersMs), expected,
+            "arrival order is kept: the slow call stays between 499 and 501")
+    }
+
+    // MARK: - Which body a late line belongs to
+
+    func testASerialCallsBodyLineGoesToThatCall() {
+        let result = parse(
+            "--> GET https://h.example/api/v1/a", "<-- HTTP/2.0 200 OK (10ms)",
+            "    [resp body 1.0 KB, 900ms total]",
+            "--> GET https://h.example/api/v1/b", "<-- HTTP/2.0 200 OK (20ms)",
+            "    [resp body 2.0 KB, 30ms total]")
+        XCTAssertEqual(result.calls.map(\.path), ["/api/v1/a", "/api/v1/b"])
+        XCTAssertEqual(result.calls.map(\.totalMs), [900, 30])
+    }
+
+    /// A's body line comes after B's request and B's header: B was alone when it was answered,
+    /// but A's body was still owed, so neither line is given to a call. The bytes still count.
+    func testALateBodyLineIsNotGivenToTheCallThatWasAnsweredAfterIt() {
+        let result = parse(
+            "--> GET https://h.example/api/v1/a", "<-- HTTP/2.0 200 OK (10ms)",
+            "--> GET https://h.example/api/v1/b", "<-- HTTP/2.0 200 OK (20ms)",
+            "    [resp body 1.0 KB, 900ms total]",
+            "    [resp body 2.0 KB, 30ms total]")
+        XCTAssertEqual(result.calls.map(\.path), ["/api/v1/a", "/api/v1/b"])
+        XCTAssertEqual(result.calls.map(\.totalMs), [nil, nil])
+        XCTAssertEqual(result.approxBytesTotal, 3 * 1_024)
+        // Once both bodies came, the next serial call is whole again.
+        let after = parse(
+            "--> GET https://h.example/api/v1/a", "<-- HTTP/2.0 200 OK (10ms)",
+            "--> GET https://h.example/api/v1/b", "<-- HTTP/2.0 200 OK (20ms)",
+            "    [resp body 1.0 KB, 900ms total]", "    [resp body 2.0 KB, 30ms total]",
+            "--> GET https://h.example/api/v1/c", "<-- HTTP/2.0 200 OK (5ms)",
+            "    [resp body 1.0 KB, 7ms total]")
+        XCTAssertEqual(after.calls.map(\.totalMs), [nil, nil, 7])
     }
 
     func testTheCapDoesNotChangeTheTotals() {

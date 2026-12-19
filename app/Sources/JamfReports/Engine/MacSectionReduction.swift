@@ -20,12 +20,10 @@ enum MacSectionReduction {
     static func reduce(kind: String, payload: Data) -> Data? {
         guard let object = try? JSONSerialization.jsonObject(
                   with: payload, options: [.fragmentsAllowed]),
-              let rows = ReportEngine.listRows(of: object) else { return nil }
+              let rows = ReportEngine.recordRows(of: object) else { return nil }
         var kept: [[String: Any]] = []
-        for item in rows {
-            guard let row = item as? [String: Any], let id = computerID(row["id"]) else {
-                return nil
-            }
+        for row in rows {
+            guard let id = computerID(row["id"]) else { return nil }
             // The Jamf Pro ID is the join key; the UDID is read by nothing, so it is not kept.
             var out: [String: Any] = ["id": id]
             switch kind {

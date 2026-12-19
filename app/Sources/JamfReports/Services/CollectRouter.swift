@@ -743,15 +743,18 @@ enum CollectRouter {
     /// environment is refused for an unconfirmed `profiles.protect` or a login of another
     /// product, the two refusals `collectProtectOnly` would throw after the run record opened.
     /// `run` applies the same rules. `beforeWorkspaceSetup` is for a caller that acts before the
-    /// workspace exists and whose run creates it (CLI `collect`, a schedule's first run): with no
-    /// config.yaml it lets a Jamf School login through, since the config that says so does not
-    /// exist yet, and the run asks again (`run`) once it does. Pass it only where a nil `config`
-    /// means no config.yaml, never a file that failed to decode. Can spawn `jamf-cli config list`.
+    /// workspace exists and whose run creates it (CLI `collect`, a schedule's first run, which
+    /// call `CLIBridge.ensureWorkspace` and read the config again): with no config.yaml it lets
+    /// a Jamf School login through, since the config that says so does not exist yet, and the
+    /// run asks again (`run`) once it does. The file is checked here, so a nil `config` for a
+    /// config.yaml that failed to decode never passes. Can spawn `jamf-cli config list`.
     static func runRefusal(
         profile: String, operation: String, config: ReportConfig?,
         beforeWorkspaceSetup: Bool = false,
         appSupport: URL = AppSupport.directory(),
-        resolved: @Sendable (String) -> ProfileAuthMethod.Resolved? = { ProfileAuthMethod.resolve(profile: $0) }
+        resolved: @Sendable (String) -> ProfileAuthMethod.Resolved? = {
+            ProfileAuthMethod.resolve(profile: $0)
+        }
     ) -> String? {
         // First: a merged-away or connected login has no folder, and nothing may create one.
         if let refusal = ProfileService.connectedProfileRefusal(of: profile) { return refusal }
@@ -764,11 +767,30 @@ enum CollectRouter {
             return resolved(name)?.protectRefusal(profile: name)
         }
         guard !environment.isSchool, let jamfPro = environment.jamfPro else { return nil }
-        let login = resolved(jamfPro)
         // A School login nobody has collected has no config.yaml to say so. The caller creates
         // the workspace (and its School config) next and asks again, so it is not refused here.
-        if beforeWorkspaceSetup, config == nil, login?.product == .school { return nil }
-        return login?.proRefusal(profile: jamfPro, operation: operation)
+        if beforeWorkspaceSetup,
+           isUnpreparedSchoolLogin(profile: profile, config: config, resolved: resolved) {
+            return nil
+        }
+        return resolved(jamfPro)?.proRefusal(profile: jamfPro, operation: operation)
+    }
+
+    /// A Jamf School login with no config.yaml yet: nothing says School, so a run routed from
+    /// no config would read it as Jamf Pro. The caller creates the workspace and reads the
+    /// config again before it routes. A config.yaml that is there and failed to decode is not
+    /// this. Can spawn `jamf-cli config list`.
+    static func isUnpreparedSchoolLogin(
+        profile: String, config: ReportConfig?,
+        resolved: @Sendable (String) -> ProfileAuthMethod.Resolved? = {
+            ProfileAuthMethod.resolve(profile: $0)
+        }
+    ) -> Bool {
+        guard config == nil, let workspace = ProfileService.workspaceURL(for: profile),
+              !ConfigLoader.isPresent(workspace.appendingPathComponent("config.yaml")),
+              let jamfPro = EnvironmentProfiles.resolve(config: nil, workspace: profile).jamfPro
+        else { return false }
+        return resolved(jamfPro)?.product == .school
     }
 
     static let securityCloudNotConfirmedReason =

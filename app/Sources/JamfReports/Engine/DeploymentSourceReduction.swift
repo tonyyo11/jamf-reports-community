@@ -32,12 +32,8 @@ enum DeploymentSourceReduction {
         guard let fields = keptFields[kind],
               let object = try? JSONSerialization.jsonObject(
                   with: payload, options: [.fragmentsAllowed]),
-              let rows = ReportEngine.listRows(of: object) else { return nil }
-        var kept: [[String: Any]] = []
-        for row in rows {
-            guard let row = row as? [String: Any] else { return nil }
-            kept.append(reduced(row, fields: fields))
-        }
+              let rows = ReportEngine.recordRows(of: object) else { return nil }
+        let kept = rows.map { reduced($0, fields: fields) }
         return try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys])
     }
 

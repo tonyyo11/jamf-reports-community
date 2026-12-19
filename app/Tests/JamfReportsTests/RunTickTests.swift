@@ -90,6 +90,19 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(TickState.load(url: env.stateURL).lastWake, now)
     }
 
+    /// A `--now` with no label is still a Run now, not the agent waking.
+    func testABareNowStampsNoWake() async throws {
+        let env = try environment(perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+
+        _ = await runTick(arguments: ["--tick", "--now"], environment: env)
+
+        let state = TickState.load(url: env.stateURL)
+        XCTAssertEqual(state.lastTick, now)
+        XCTAssertNil(state.lastWake)
+    }
+
     func testTickerLineWarnsOnlyWhenNoWakeFollowsAnOldStore() {
         func line(wake: TimeInterval?, tick: TimeInterval?, store: TimeInterval?) -> String {
             var state = TickState()

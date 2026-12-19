@@ -52,6 +52,11 @@ enum SourceTimingService {
         /// `https://host/acmecorp`), which jamf-cli puts in front of every request path.
         var basePaths: @Sendable (_ profile: String) -> [[String]]
         var localWorkspaces: @Sendable () -> [String]
+        /// Whether the shared-config pin still lets this Mac use `login` for `product`, asked
+        /// again before each row, as collect asks at each step: a peer can edit the shared
+        /// config.yaml while an earlier row runs.
+        var loginAllowed: @Sendable (_ profile: String, _ product: CollectSourcesPlan.Product,
+                                     _ login: String) -> Bool
 
         static let live = Dependencies(
             installedVersion: {
@@ -65,7 +70,15 @@ enum SourceTimingService {
             scopeIDs: { DiagnosticBundleService.scopeIDs(profile: $0) },
             serverHosts: { DiagnosticBundleService.serverHosts(profile: $0) },
             basePaths: { DiagnosticBundleService.serverBasePaths(profile: $0) },
-            localWorkspaces: { LogRedactor.localWorkspaceNameForms() })
+            localWorkspaces: { LogRedactor.localWorkspaceNameForms() },
+            loginAllowed: { profile, product, login in
+                switch product {
+                case .protect: SharedConfigPin.protectAllowed(profile: profile, name: login)
+                case .securityCloud:
+                    SharedConfigPin.securityCloudAllowed(profile: profile, name: login)
+                case .jamfPro, .school, .platformAPI, .other: true
+                }
+            })
     }
 
     struct Progress: Equatable, Sendable {
@@ -120,26 +133,45 @@ enum SourceTimingService {
 
         let redactor = PathRedactor(profile: profile, current: current, rows: rows,
                                     dependencies: dependencies)
-        let timed: [String: SourceTiming.Command] = try await CLIBridge.holdingTickLock(
-            purpose: .timing
-        ) {
+        // The save is inside the hold: a second run cannot take the lock, measure and write
+        // before this one's write lands, so the file is always the last run's.
+        return try await CLIBridge.holdingTickLock(purpose: .timing) {
             var results: [String: SourceTiming.Command] = [:]
+            var heldReasons: [String: String] = [:]
             for (offset, source) in rows.enumerated() {
                 guard let login = current.login(for: source, workspace: profile) else { continue }
                 if Task.isCancelled {
                     results[source.kind] = empty(source, outcome: .cancelled)
                     continue
                 }
+                guard dependencies.loginAllowed(profile, source.product, login) else {
+                    results[source.kind] = empty(source, outcome: .skipped)
+                    heldReasons[source.kind] = loginChangedReason
+                    continue
+                }
                 onProgress(Progress(
                     position: offset + 1, total: rows.count, command: source.command))
                 results[source.kind] = await time(
                     source, login: login, staleDays: current.staleDays, executor: executor,
-                    redact: { redactor.redact($0, login: login) })
+                    basePaths: dependencies.basePaths(login), redact: { redactor.redact($0) })
             }
-            return results
+            return finish(
+                kinds: kinds, timed: results, heldReasons: heldReasons, current: current,
+                version: version, now: now, profile: profile, dependencies: dependencies)
         }
+    }
 
-        var skipReasons: [String: String] = [:]
+    private static let loginChangedReason =
+        "the login changed in the shared config.yaml while the run was going and is not "
+        + "confirmed on this Mac"
+
+    /// The record of one run in `kinds` order, saved unless it measured nothing.
+    private static func finish(
+        kinds: [String], timed: [String: SourceTiming.Command], heldReasons: [String: String],
+        current: Current, version: String?, now: Date, profile: String,
+        dependencies: Dependencies
+    ) -> Result {
+        var skipReasons = heldReasons
         let commands = kinds.map { kind -> SourceTiming.Command in
             if let command = timed[kind] { return command }
             let source = current.plan.sources.first { $0.kind == kind }
@@ -149,11 +181,13 @@ enum SourceTimingService {
         let record = SourceTiming(
             startedAt: now, jamfCLIVersion: version, commands: commands)
         // A command that read no call and was not stopped at its limit measured nothing, so it
-        // does not replace the last good result.
+        // does not replace the last good result. Nor does a record `load` would refuse: a
+        // hostile wait line can add up past any time a run could last.
         let measured = record.commands.contains {
             $0.callsSeen > 0 || $0.outcome == .stoppedAtLimit
         }
-        let saved = measured ? save(record, profile: profile, dependencies: dependencies) : .notKept
+        let saved = measured && record.isWithinBounds
+            ? save(record, profile: profile, dependencies: dependencies) : .notKept
         log(record, saved: saved)
         return Result(record: record, saved: saved, skipReasons: skipReasons)
     }
@@ -162,7 +196,7 @@ enum SourceTimingService {
     /// outcome, not a throw: the run goes on to the next command.
     private static func time(
         _ source: CollectSourcesPlan.Source, login: String, staleDays: Int,
-        executor: any CLIExecutor, redact: @Sendable (String) -> String
+        executor: any CLIExecutor, basePaths: [[String]], redact: @Sendable (String) -> String
     ) async -> SourceTiming.Command {
         let command = CLICommand.timing(kind: source.kind, profile: login, staleDays: staleDays)
         let limit = ReportEngine.callTimeout(
@@ -178,7 +212,7 @@ enum SourceTimingService {
             return empty(source, outcome: .launchFailed)
         }
         let wall = started.duration(to: .now)
-        let parsed = SourceTimingParser.parse(lines: capture.stderr)
+        let parsed = SourceTimingParser.parse(lines: capture.stderr, basePaths: basePaths)
         let timedOut = capture.exitCode == CLIBridge.exitCodeTimedOut
         var entry = empty(source, outcome: Task.isCancelled ? .cancelled
                           : timedOut ? .stoppedAtLimit : .finished)
@@ -214,15 +248,14 @@ enum SourceTimingService {
 
     // MARK: - Redaction
 
-    /// The second layer after the parser's templating: the configured server URL's own path
-    /// removed from the front, then `redactedForSharing` over each stored path, seeded once with
-    /// every login the run used, since one call builds a redactor.
+    /// The second layer after the parser's templating (which has already taken the configured
+    /// server URL's own path off the front): the segments before the first known API root, then
+    /// `redactedForSharing` over each stored path, seeded once with every login the run used,
+    /// since one call builds a redactor.
     final class PathRedactor: @unchecked Sendable {
         private let profiles: [String]
         private let scopeIDs: [String: [String]]
         private let serverHosts: [String: [String]]
-        /// Per login, the templated form of its server URL's path, longest first.
-        private let basePrefixes: [String: [String]]
         private let localWorkspaces: [String]
         private let cache = NSLock()
         private var seen: [String: String] = [:]
@@ -241,25 +274,17 @@ enum SourceTimingService {
                 uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
             serverHosts = Dictionary(
                 uniqueKeysWithValues: names.map { ($0, dependencies.serverHosts($0)) })
-            basePrefixes = Dictionary(uniqueKeysWithValues: names.map { name in
-                let prefixes = Set(dependencies.basePaths(name).filter { !$0.isEmpty }.map {
-                    SourceTimingParser.templated($0.map { Substring($0) })
-                })
-                return (name, prefixes.sorted { $0.count > $1.count })
-            })
             localWorkspaces = dependencies.localWorkspaces()
         }
 
-        func redact(_ text: String, login: String) -> String {
-            let key = login + "\u{0}" + text
-            if let known = cache.withLock({ seen[key] }) { return known }
-            let stripped = Self.strippingBase(text, prefixes: basePrefixes[login] ?? [])
+        func redact(_ text: String) -> String {
+            if let known = cache.withLock({ seen[text] }) { return known }
             let value = LogRedactor.redactedForSharing(
-                Self.fromKnownRoot(stripped),
+                Self.fromKnownRoot(text),
                 profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
                 localWorkspaces: { localWorkspaces })
-            cache.withLock { seen[key] = value }
+            cache.withLock { seen[text] = value }
             return value
         }
 
@@ -278,16 +303,6 @@ enum SourceTimingService {
                 knownRoots.contains(String($0)) || SourceTimingParser.isVersion($0)
             }) else { return "/{id}" }
             return "/" + segments[start...].joined(separator: "/")
-        }
-
-        /// jamf-cli builds each request as the configured URL plus the path, so the URL's own
-        /// path (a self-hosted context such as `/acmecorp`) leads every one and names the server.
-        static func strippingBase(_ path: String, prefixes: [String]) -> String {
-            for prefix in prefixes where path == prefix || path.hasPrefix(prefix + "/") {
-                let rest = String(path.dropFirst(prefix.count))
-                return rest.isEmpty ? "/" : rest
-            }
-            return path
         }
     }
 
@@ -365,7 +380,8 @@ enum SourceTimingService {
             return failure == .unreadable(ENOENT) ? .none : .unreadable
         case .success(let data):
             guard let record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
-                  record.schema == SourceTiming.schema else { return .unreadable }
+                  record.schema == SourceTiming.schema, record.isWithinBounds
+            else { return .unreadable }
             return .result(record)
         }
     }
@@ -377,10 +393,18 @@ enum SourceTimingService {
     static func liveCurrent(
         profile: String, installedVersion: String?, appSupport: URL = AppSupport.directory()
     ) -> (refusal: String?, current: Current) {
-        let config = ProfileService.workspaceURL(for: profile).flatMap {
-            try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+        // The routing read, as collect makes it: a config.yaml that does not decode would route a
+        // School login as Jamf Pro and start the run with the default settings.
+        let config: ReportConfig?
+        let loadRefusal: String?
+        do {
+            config = try routingConfig(profile: profile)
+            loadRefusal = nil
+        } catch {
+            config = nil
+            loadRefusal = ConfigLoader.undecodableText(error)
         }
-        let refusal = CollectRouter.runRefusal(
+        let refusal = loadRefusal ?? CollectRouter.runRefusal(
             profile: profile, operation: "Source timing", config: config, appSupport: appSupport)
         let assembled = CollectSourcesPlanAssembly.build(
             profile: profile, config: config, installedVersion: installedVersion,

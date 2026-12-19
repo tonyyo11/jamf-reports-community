@@ -51,6 +51,17 @@ final class DiagnosticBundleSourceTimingTests: XCTestCase {
         XCTAssertTrue(staged.contains("/api/v1/scripts"))
     }
 
+    func testAFileTheCardCallsUnreadableIsNotStaged() throws {
+        var bad = record(path: "/api/v1/scripts")
+        bad.commands[0].wallSeconds = 1e20
+        let url = try write(bad, in: try folder())
+        let staging = try folder()
+        let entries = DiagnosticBundleService.collectSourceTiming(
+            from: url, into: staging, redactor: nil)
+        XCTAssertNotNil(entries.first?.skipped)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: staging.path), [])
+    }
+
     func testNoFileIsNoEntryAndNothingIsStaged() throws {
         let staging = try folder()
         XCTAssertTrue(DiagnosticBundleService.collectSourceTiming(

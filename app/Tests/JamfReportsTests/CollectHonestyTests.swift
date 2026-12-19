@@ -238,6 +238,10 @@ final class CollectHonestyTests: XCTestCase {
         let plain = CollectHonestyWatcher()
         XCTAssertEqual(plain.reportOutcome(sheetFailures: 0), .ok)
         XCTAssertEqual(plain.reportOutcome(sheetFailures: 1), .partial)
+        // A collect that wrote no sheets (the app's refresh, the first-collect flow) passes its
+        // own exit code through the same rule.
+        XCTAssertEqual(plain.reportOutcome(exitCode: 1), .failed)
+        XCTAssertEqual(watcher.reportOutcome(exitCode: 0), .skipped)
     }
 
     /// The marker only earns its keep if Run History downgrades the run.

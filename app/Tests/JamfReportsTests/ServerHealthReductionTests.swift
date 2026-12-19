@@ -152,9 +152,10 @@ final class ServerHealthReductionTests: XCTestCase {
             XCTAssertEqual(String(decoding: out, as: UTF8.self), "[]", empty)
         }
         let odd = try XCTUnwrap(ServerHealthReduction.reduce(
-            kind: "jamf-pro-notifications", payload: Data(#"[{"type":5},"x"]"#.utf8)))
+            kind: "jamf-pro-notifications", payload: Data(#"[{"type":5},{}]"#.utf8)))
         XCTAssertEqual(String(decoding: odd, as: UTF8.self), "[{},{}]")
-        for bad in ["\"text\"", "3", #"{"other":1}"#] {
+        // An entry that is not a record is not read as an empty one.
+        for bad in ["\"text\"", "3", #"{"other":1}"#, #"[{"type":"A"},"x"]"#] {
             XCTAssertNil(ServerHealthReduction.reduce(
                 kind: "jamf-pro-notifications", payload: Data(bad.utf8)), bad)
         }
@@ -422,25 +423,58 @@ final class ServerHealthReductionTests: XCTestCase {
         XCTAssertTrue(lines.texts.contains { $0.contains("unexpected payload shape") })
     }
 
-    /// The same refusal through the collect landing for the readers `recordRows` serves: a list
-    /// with an entry that is not a record is not saved, and the failure is recorded.
+    /// The refusal as collect lands it: the list is not saved, the failure is recorded, and its
+    /// cause is the permanent "output this app cannot read", so the background item does not
+    /// retry the same day against the same output.
+    private func assertRefused(
+        kind: String, payload: String, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("shr-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        let store = StateFileStore(directory: dataDir.appendingPathComponent("state"))
+        let result = try ReportEngine.saveCollectedPayload(
+            kind: kind, data: Data(payload.utf8),
+            outcome: ReportEngine.CollectOutcome(kind: kind, exitCode: 0),
+            isPartialFailure: false, dataDir: dataDir, recordManifest: false,
+            stateStore: store, collectStart: Date(), onLine: { _ in })
+        XCTAssertFalse(result.saved, kind, file: file, line: line)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: dataDir.appendingPathComponent(kind).path), kind, file: file, line: line)
+        XCTAssertNotNil(
+            store.failures(report: kind), "\(kind): a failure is recorded", file: file, line: line)
+        XCTAssertEqual(
+            store.cause(for: kind)?.kind, .unexpectedOutput, "\(kind): the cause", file: file,
+            line: line)
+    }
+
+    /// The same refusal through the collect landing for every reduction that reads a list of
+    /// records (`ReportEngine.recordRows`): a list with an entry that is not a record is not
+    /// saved, and the failure is recorded with its cause.
     func testAListWithAnEntryThatIsNotARecordIsNotSavedAndRecordsAFailure() throws {
+        let list = #"[{"id":"a"},"x"]"#
         for kind in [ServerHealth.accountsKind, ServerHealth.adeSyncsKind,
-                     ReportEngine.patchTitleConfigurationsKind] {
-            let dataDir = FileManager.default.temporaryDirectory
-                .appendingPathComponent("shr-\(UUID().uuidString)", isDirectory: true)
-            defer { try? FileManager.default.removeItem(at: dataDir) }
-            let store = StateFileStore(directory: dataDir.appendingPathComponent("state"))
-            let result = try ReportEngine.saveCollectedPayload(
-                kind: kind, data: Data(#"[{"id":"a"},"x"]"#.utf8),
-                outcome: ReportEngine.CollectOutcome(kind: kind, exitCode: 0),
-                isPartialFailure: false, dataDir: dataDir, recordManifest: false,
-                stateStore: store, collectStart: Date(), onLine: { _ in })
-            XCTAssertFalse(result.saved, kind)
-            XCTAssertFalse(FileManager.default.fileExists(
-                atPath: dataDir.appendingPathComponent(kind).path), kind)
-            XCTAssertNotNil(store.failures(report: kind), "\(kind): a failure is recorded")
+                     ReportEngine.patchTitleConfigurationsKind, ServerHealth.apiClientsKind,
+                     ServerHealth.lapsKind, ReportEngine.restrictedSoftwareKind,
+                     ServerHealth.notificationsKind, ServerHealth.vppKind,
+                     ReportEngine.computerStorageKind, "patch-policies"] {
+            try assertRefused(kind: kind, payload: list)
         }
+        try assertRefused(
+            kind: "log-flushing", payload: #"{"hourOfDay":3,"retentionPolicies":[{},"x"]}"#)
+        try assertRefused(
+            kind: ReportEngine.adeDevicesKind,
+            payload: #"{"instances":1,"results":[{"serialNumber":"s"},"x"]}"#)
+    }
+
+    /// Rows that name no instance were not read, so an empty list is not saved as measured.
+    func testSyncRowsThatNameNoInstanceAreNotSavedAsAnEmptyList() throws {
+        try assertRefused(kind: ServerHealth.adeSyncsKind, payload: #"[{"syncState":"ok"}]"#)
+    }
+
+    /// A shape refusal of a payload that is not a list the app reshapes records the same cause.
+    func testAnAnswerThatIsNotAListRecordsTheUnexpectedOutputCause() throws {
+        try assertRefused(kind: ServerHealth.accountsKind, payload: #"{"oops":true}"#)
     }
 
     /// What reaches the disk for restricted software is the count, not the records' names.

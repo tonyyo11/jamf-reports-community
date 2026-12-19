@@ -13,6 +13,10 @@ struct SourceTiming: Codable, Equatable, Sendable {
     static let commandCap = 5
     static let schema = 1
 
+    /// The longest time a saved command may claim, in seconds: the file is read back from disk,
+    /// so a damaged or hand-made value must not reach the card's arithmetic.
+    static let maxSeconds = 86_400.0
+
     var schema = SourceTiming.schema
     var startedAt: Date
     var jamfCLIVersion: String?
@@ -77,6 +81,16 @@ struct SourceTiming: Codable, Equatable, Sendable {
         /// A request nothing answered ranks above every answered call: it is the one a reader
         /// most needs to see, and it has no time to rank by.
         fileprivate var slowRank: Int { status == nil ? Int.max : elapsedMs ?? -1 }
+    }
+
+    /// False for a record whose times could not come from a run: not finite, negative or over a
+    /// day. `load` refuses such a file as unreadable, as it refuses any other damaged one.
+    var isWithinBounds: Bool {
+        commands.allSatisfy { command in
+            [command.wallSeconds, command.throttleWaitSeconds].allSatisfy {
+                $0.map { $0.isFinite && (0...Self.maxSeconds).contains($0) } ?? true
+            }
+        }
     }
 
     /// The `count` slowest calls, in arrival order, unanswered requests first. The cut is made on

@@ -96,6 +96,19 @@ final class SourceTimingPinTests: XCTestCase {
         XCTAssertFalse(plan.timeableSources.isEmpty)
     }
 
+    /// A config.yaml that does not decode is a refusal, not "no config": read as nil it would
+    /// start the run with default settings, and route a School login as Jamf Pro.
+    func testAConfigThatDoesNotDecodeRefusesTheRunAndAMissingOneDoesNot() throws {
+        try "profiles: [unclosed\n".write(to: configURL, atomically: true, encoding: .utf8)
+        let refused = SourceTimingService.liveCurrent(
+            profile: profile, installedVersion: "1.38.0", appSupport: appSupport)
+        XCTAssertEqual(refused.refusal?.contains("does not decode"), true, "\(refused.refusal)")
+        try FileManager.default.removeItem(at: configURL)
+        let missing = SourceTimingService.liveCurrent(
+            profile: profile, installedVersion: "1.38.0", appSupport: appSupport)
+        XCTAssertEqual(missing.refusal?.contains("does not decode") ?? false, false)
+    }
+
     /// The run asks the workspace as it is now: a peer's change after the card was drawn is
     /// held at run start, no command goes out for it, and the row is recorded as not run.
     func testARunNeverSendsACommandToALoginAPeerChanged() async throws {
@@ -112,7 +125,8 @@ final class SourceTimingPinTests: XCTestCase {
             },
             directory: dependencies.directory, scopeIDs: dependencies.scopeIDs,
             serverHosts: dependencies.serverHosts, basePaths: dependencies.basePaths,
-            localWorkspaces: dependencies.localWorkspaces)
+            localWorkspaces: dependencies.localWorkspaces,
+            loginAllowed: dependencies.loginAllowed)
         let plan = try assembled().plan
         let protectKind = try XCTUnwrap(plan.sources.first { $0.product == .protect }).kind
         let securityKind = ReportEngine.securityRiskKind

@@ -80,6 +80,8 @@ func runTick(
 ) async -> Int32 {
     let now = environment.clock()
     let lock = environment.lock
+    // A Run now is not the agent waking, with a label or without one (a bare `--now`).
+    let isRunNow = arguments.contains("--now")
     var nowLabel: String?
     if let idx = arguments.firstIndex(of: "--now"), idx + 1 < arguments.count,
        !arguments[idx + 1].hasPrefix("--") {
@@ -99,7 +101,7 @@ func runTick(
         // Stamp the refusal before returning: the non-catch-up window and the off gap for the
         // wake that eventually gets in are measured from here, not from that wake's own clock.
         // Only a wake: a Run now turned away is not the agent waking (as `lastWake` below).
-        if nowLabel == nil { TickLock.noteBlocked(url: environment.blockedURL, now: now) }
+        if !isRunNow { TickLock.noteBlocked(url: environment.blockedURL, now: now) }
         fputs("[info] tick: another run holds the lock — queued markers run on the next wake\n",
               stderr)
         return TickRunner.queuedExitCode
@@ -143,7 +145,7 @@ func runTick(
     // schedule just waits for its fire. A wake a long run turns away stamps `.tick.blocked`,
     // so the run's own length never reads as the Mac being off.
     state.lastTick = now
-    if nowLabel == nil { state.lastWake = now }
+    if !isRunNow { state.lastWake = now }
     saveLastTick(state, to: environment.stateURL)
     let failures = TickFailureLog(profiles: profiles)
     defer { failures.finish() }
@@ -193,7 +195,7 @@ func runTick(
                     profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
                     policy: policy, tickState: TickState.load(url: environment.stateURL))
                 // A Run now (the GUI, `schedules run`) is not the background item's own wake.
-                guard !arguments.contains("--now") else { return }
+                guard !isRunNow else { return }
                 await ScheduledRunSignals.notifyHeartbeats(
                     profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces))
             }
@@ -201,7 +203,7 @@ func runTick(
     // After the runs and the digest, so a schedule never waits on it. A run that outlasted the
     // lock gave it up: then nothing more is done on this wake. A Run now leaves it to the next
     // wake, so the GUI's streamed run does not wait on it.
-    if hold.isHeld, !arguments.contains("--now") {
+    if hold.isHeld, !isRunNow {
         await hold.keepingAlive(
             every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
             onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }

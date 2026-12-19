@@ -964,6 +964,7 @@ enum DiagnosticBundleService {
         // Decoded and encoded again, so what is staged is the record's own fields and nothing
         // else, redacted or not.
         guard let record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
+              record.schema == SourceTiming.schema, record.isWithinBounds,
               let obj = try? JSONSerialization.jsonObject(
                 with: SourceTiming.encoder().encode(record)) else {
             return [.skipped(path: arcname, reason: "could not parse source timing")]

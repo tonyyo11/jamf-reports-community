@@ -110,17 +110,27 @@ enum CLICommand: Sendable, Equatable {
     /// The argv for timing `kind`: `-v`, the row's collect argv from the first matrix that
     /// holds it, then the quiet flags collect appends. Nil for an excluded or unknown kind, and
     /// for a row whose argv already carries a verbose flag, since `-v` is a count flag and a
-    /// second one would raise the level past what the parser reads.
+    /// second one would raise the level past what the parser reads. The check reads the row built
+    /// for a placeholder login, so a login named `-vault` is not taken for a verbose flag.
     static func timingArgs(kind: String, profile: String, staleDays: Int) -> [String]? {
-        guard !untimedKinds.contains(kind) else { return nil }
+        guard !untimedKinds.contains(kind),
+              let args = matrixArgs(kind: kind, profile: profile, staleDays: staleDays),
+              let probe = matrixArgs(kind: kind, profile: "probe", staleDays: staleDays),
+              !probe.contains(where: Self.isVerboseFlag)
+        else { return nil }
+        return ["-v"] + args + ["--no-hints", "--no-version-check"]
+    }
+
+    private static func isVerboseFlag(_ argument: String) -> Bool {
+        argument == "--verbose" || (argument.hasPrefix("-v") && !argument.hasPrefix("--"))
+    }
+
+    private static func matrixArgs(kind: String, profile: String, staleDays: Int) -> [String]? {
         let rows = ReportEngine.collectCommandMatrix(profile: profile, staleDays: staleDays)
             + ReportEngine.schoolCommandMatrix(profile: profile)
             + ReportEngine.protectCommandMatrix(profile: profile)
             + ReportEngine.securityCommandMatrix(profile: profile)
-        guard let args = rows.first(where: { $0.kind == kind })?.args,
-              !args.contains(where: { $0 == "--verbose" || ($0.hasPrefix("-v") && !$0.hasPrefix("--")) })
-        else { return nil }
-        return ["-v"] + args + ["--no-hints", "--no-version-check"]
+        return rows.first(where: { $0.kind == kind })?.args
     }
 
     /// The kinds with a row the timing can run, built once: Data Sources asks per row on every

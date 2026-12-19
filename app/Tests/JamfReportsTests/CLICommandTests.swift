@@ -111,6 +111,16 @@ final class CLICommandTests: XCTestCase {
         }
     }
 
+    /// A login the owner named `-vault` is a value after `-p`, not a verbose flag in the row.
+    func testALoginNamedLikeAVerboseFlagStillGetsItsTimingArgv() {
+        for login in ["-vault", "-vm-lab", "--verbose"] {
+            let argv = CLICommand.timing(kind: "computers", profile: login, staleDays: 30).argv
+            XCTAssertEqual(argv.first, "-v", login)
+            XCTAssertEqual(Array(argv.suffix(2)), ["--no-hints", "--no-version-check"], login)
+            XCTAssertTrue(argv.contains(login), login)
+        }
+    }
+
     func testTimingArgvIsEmptyForAnUnknownOrExcludedKind() {
         let excluded = ReportEngine.platformOnlyKinds.union([
             ReportEngine.dashboardKind, ReportEngine.adeDevicesKind,

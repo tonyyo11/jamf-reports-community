@@ -436,13 +436,14 @@ ten minutes).
     `lastWake`: only a plain wake counts as the agent waking.
 - Why `lastTick` is in the rule: after an upgrade `lastWake` is nil while old schedules exist. A
   working agent's wakes keep `lastTick` fresh, so the first `schedules list` after an upgrade does
-  not warn falsely. A `schedules run` also keeps `lastTick` fresh, so a dead agent is reported
-  ten minutes after the last Run now, not at once.
+  not warn falsely. It is read only while `lastWake` is nil: a `schedules run` and a Run now stamp
+  `lastTick` and no wake, so once a wake is recorded they never silence the warning.
 - Why the store's age: `ScheduleRecord` has no created time, and a brand-new schedule has had no
   chance to wake.
 - A managed-only Mac has no `schedules.json` (managed schedules are derived, never stored). There
-  the warn needs `lastWake` and `lastTick` both present and both stale. With neither recorded it
-  prints the no-warn line, because nothing dates when automation was turned on.
+  the warn needs a stale `lastWake` and a `lastTick`, both recorded; `lastTick`'s age is not
+  read. With no wake recorded it prints the no-warn line, because nothing dates when automation
+  was turned on.
 - All of these lines go to **stderr**. `schedules list`'s tab-separated stdout, which scripts read,
   is unchanged. This is still an output change, so it gets a **Changed** bullet and a wiki 07 line
   in S2.

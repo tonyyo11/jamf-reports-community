@@ -78,6 +78,15 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         }
     }
 
+    /// A run's log folder can exist before its workspace is initialized; the workspace is still new.
+    func testAWorkspaceWhoseLogFolderWasMadeFirstStillGetsTheMarker() throws {
+        let logs = root.appendingPathComponent("early/automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        try ReportEngine.initializeWorkspace(profile: "early", workspacesRoot: root) { _ in }
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("early/.metadata_never_index").path))
+    }
+
     /// The marker is written only into a folder made now: one removed on purpose stays removed.
     func testInitializeDoesNotPutBackAMarkerRemovedOnPurpose() throws {
         try ReportEngine.initializeWorkspace(profile: "keep", workspacesRoot: root) { _ in }

@@ -99,12 +99,26 @@ final class SourceTimingFittingTests: XCTestCase {
     }
 
     func testOnlyAWholeLeadingSegmentIsStripped() {
-        let strip = SourceTimingService.PathRedactor.strippingBase
-        XCTAssertEqual(strip("/acmecorp/api/v1/x", ["/acmecorp"]), "/api/v1/x")
-        XCTAssertEqual(strip("/acmecorp", ["/acmecorp"]), "/")
-        XCTAssertEqual(strip("/acmecorpx/api", ["/acmecorp"]), "/acmecorpx/api")
-        XCTAssertEqual(strip("/api/acmecorp", ["/acmecorp"]), "/api/acmecorp")
-        XCTAssertEqual(strip("/a/b/c", ["/a/b", "/a"]), "/c", "the longest prefix is listed first")
+        func path(_ path: String, _ bases: [[String]]) -> String? {
+            SourceTimingParser.target(of: "https://h.example\(path)"[...], basePaths: bases)?.path
+        }
+        XCTAssertEqual(path("/acmecorp/api/v1/x", [["acmecorp"]]), "/api/v1/x")
+        XCTAssertEqual(path("/acmecorp", [["acmecorp"]]), "/")
+        XCTAssertEqual(path("/acmecorpx/api", [["acmecorp"]]), "/acmecorpx/api", "not a prefix")
+        XCTAssertEqual(path("/api/acmecorp", [["acmecorp"]]), "/api/acmecorp", "not leading")
+        XCTAssertEqual(path("/a/b/c", [["a"], ["a", "b"]]), "/c", "the longest base wins")
+    }
+
+    /// A context named like a selector word would have masked the root after it, and the known
+    /// root the redactor keeps from would then have been the version.
+    func testAContextNamedLikeASelectorWordLeavesTheRootAfterItIntact() {
+        func path(_ path: String) -> String? {
+            SourceTimingParser.target(
+                of: "https://h.example\(path)"[...], basePaths: [["group"], ["name"]])?.path
+        }
+        XCTAssertEqual(path("/group/api/v4/computers-inventory"), "/api/v4/computers-inventory")
+        XCTAssertEqual(path("/name/JSSResource/computers/name/lab-mac"),
+                       "/JSSResource/computers/name/{id}", "a selector after the root still masks")
     }
 
     func testTheBasePathOfAConfiguredURL() {

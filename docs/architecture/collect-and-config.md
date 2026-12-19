@@ -773,13 +773,19 @@ deployment kinds and `jamf-pro-version`, `collectKindTimeout` for the rest); a t
 outcome `stoppedAtLimit` with the calls read until then, and Stop records the rest as `cancelled`.
 The gate is checked on the card and again at run start (jamf-cli 1.38.0 or later,
 `CollectRouter.runRefusal`, the plan rebuilt): a ticked kind the rebuilt plan no longer runs is
-stored as `skipped` and never run. stderr is reduced line by line to an allow-list
+stored as `skipped` and never run, and a plan that cannot be built because `config.yaml` does not
+decode is a refusal (`routingConfig`), not the default settings. Each Protect or Security Cloud row asks the
+shared-config pin again just before it runs (`Dependencies.loginAllowed`), as collect asks at each step.
+stderr is reduced line by line to an allow-list
 (`SourceTimingParser`: method, templated path, integer `page` and `page-size`, status, times,
-sizes); no line is stored, the host and every path segment that is not a plain word or a version
-become `{id}`, and `LogRedactor.redactedForSharing` runs over each stored path. The record
-(`SourceTiming`) is `source-timing.json` under `WorkspacePaths.diagnosticsDir`: newest run only,
-0600 through `AtomicInstall.write`, per Mac and outside the workspace; a run that measured nothing
-leaves the last file. The run writes no snapshot, state file or run log, and the card is cleared by
+sizes); no line is stored, the configured server URL's own path comes off first (`basePaths`), the host and every path
+segment that is not a plain word or a version become `{id}`, and `LogRedactor.redactedForSharing`
+runs over each stored path. A `[resp body …]` line is given to a call only while no earlier body is
+still owed. The record (`SourceTiming`) is `source-timing.json` under `WorkspacePaths.diagnosticsDir`:
+newest run only, 0600 through `AtomicInstall.write` inside the hold, so a second run cannot write
+between this run's last command and its write; per Mac and outside the workspace; a run that measured
+nothing leaves the last file. A saved file whose times are not finite or are over a day reads as
+unreadable (`SourceTiming.isWithinBounds`). The run writes no snapshot, state file or run log, and the card is cleared by
 `sourceChanged()`.
 
 **Jamf Protect in backups (2.11).** A Jamf Pro workspace with `protect.enabled` and a

@@ -7,11 +7,19 @@ enum TickerWakeCheck {
     /// Two `StartInterval`s (300 s each): a working agent has woken inside this.
     static let staleAfter: TimeInterval = 600
 
-    /// The one `ticker:` line, without a newline. Warns only when no wake is recorded and the
-    /// stored schedules are old enough to have had one: `lastTick` stands in for a wake only
-    /// while none is recorded, since an upgrade leaves `lastWake` nil on a working agent and a
-    /// Run now stamps `lastTick` without the agent. A Mac with managed schedules only has no
-    /// store to date, so it warns only on a stale wake.
+    /// The one `ticker:` line, without a newline. `[warn]` only when a ticker is wanted, no wake
+    /// came within `staleAfter`, and the evidence below says the item is silent. A wake is the
+    /// later of `TickState.lastWake` and `blocked`.
+    ///
+    /// | `schedules.json` | silent when |
+    /// |---|---|
+    /// | present | older than `staleAfter`, and a wake is recorded or `lastTick` is nil or stale |
+    /// | absent | a wake and a `lastTick` are both recorded (`lastTick`'s age is not read) |
+    ///
+    /// `lastTick` stands in for a wake only while none is recorded, since an upgrade leaves
+    /// `lastWake` nil on a working agent and a Run now stamps `lastTick` without the agent. A
+    /// Mac with managed schedules only has no store to date, so with no wake recorded it never
+    /// warns.
     /// `blocked` is the latest wake a run holding the lock turned away (`.tick.blocked`), which
     /// stamps neither: during a long collect it is the wake. With `wantsTicker` false (no managed
     /// policy and no hand-built schedule, as `WorkspaceStore.wantsTicker`) a silent ticker is no

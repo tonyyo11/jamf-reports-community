@@ -121,10 +121,10 @@ final class ScheduledRunProductGuardTests: XCTestCase {
             mode: "snapshot-only", cadence: "Daily 06:20", tiers: nil, disabled: false))
     }
 
-    /// A School login nobody has collected has no config.yaml, so a schedule's first run is not
-    /// read as Jamf Pro and refused: `CollectRouter.run` asks again after the workspace exists.
-    /// Another product's login with no config.yaml is still refused, in the shared gate and in
-    /// the run itself.
+    /// A School login nobody has collected has no config.yaml, so the first check lets it
+    /// through, and the scheduled run creates the workspace and reads the config it wrote before
+    /// it routes (as `collect` does). Another product's login with no config.yaml is still
+    /// refused, in the shared gate and in the run itself.
     func testAFirstScheduledRunOfASchoolLoginIsNotRefusedButAnotherProductsIs() async throws {
         try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
         try ProductGuardSeed.seed(profile: "fresh-protect", product: "protect", in: root)
@@ -138,6 +138,61 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         let protect = await runSchedule(
             schedule(.jamfCLIFull, profile: "fresh-protect"), verbose: false)
         XCTAssertTrue(protect.notRetiredReason?.contains("refused") == true, "\(protect)")
+    }
+
+    private func runLog(of profile: String) throws -> String {
+        let logs = root.appendingPathComponent("Jamf-Reports/\(profile)/automation/logs")
+        return try FileManager.default.contentsOfDirectory(atPath: logs.path)
+            .compactMap {
+                try? String(contentsOf: logs.appendingPathComponent($0), encoding: .utf8)
+            }
+            .joined(separator: "\n")
+    }
+
+    /// The first run of a School login with no workspace creates it with a School config and
+    /// routes as School; read as Jamf Pro it would fail "Collect is a Jamf Pro command" on every
+    /// tick, with exit 1 and a retry.
+    func testAFirstScheduledRunOfASchoolLoginCreatesItsWorkspaceAndRoutesItAsSchool() async throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        let config = root.appendingPathComponent("Jamf-Reports/fresh-school/config.yaml")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: config.path))
+        let outcome = await runSchedule(
+            schedule(.jamfCLIFull, profile: "fresh-school"), verbose: false)
+        let text = try String(contentsOf: config, encoding: .utf8)
+        XCTAssertTrue(text.contains("jamf_school"), text)
+        let log = try runLog(of: "fresh-school")
+        XCTAssertFalse(log.contains("is a Jamf Pro command"), "\(outcome)\n\(log)")
+        XCTAssertFalse(log.contains("[skip]"), "\(outcome)\n\(log)")
+        XCTAssertTrue(log.contains("routing fresh-school → Jamf School collect"), log)
+        // Tests have no jamf-cli, so the collect itself ends there, after the routing.
+        XCTAssertTrue(log.contains("jamf-cli not found"), log)
+    }
+
+    /// A stored backup schedule for the same login is skipped as a School workspace, not run as
+    /// `pro backup`; `schedules add` already refuses it.
+    func testAFirstScheduledBackupOfASchoolLoginIsSkippedAsSchool() async throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        let outcome = await runSchedule(
+            schedule(.backup, profile: "fresh-school"), verbose: false)
+        XCTAssertEqual(outcome.exitCode, 0, "\(outcome)")
+        XCTAssertFalse(outcome.ranToEnd)
+        XCTAssertTrue(try runLog(of: "fresh-school").contains("Jamf School"), "\(outcome)")
+    }
+
+    /// The flag lets a School login through only when there is no config.yaml: a nil config
+    /// for a file that failed to decode is not "no file", whatever the caller passes.
+    func testTheWorkspaceSetupFlagNeverLetsAnUndecodableConfigThrough() throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        XCTAssertNil(CollectRouter.runRefusal(
+            profile: "fresh-school", operation: "Collect", config: nil,
+            beforeWorkspaceSetup: true), "no config.yaml: the run creates it")
+        let folder = root.appendingPathComponent("Jamf-Reports/fresh-school")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "thresholds: [unclosed\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        XCTAssertNotNil(CollectRouter.runRefusal(
+            profile: "fresh-school", operation: "Collect", config: nil,
+            beforeWorkspaceSetup: true), "a config.yaml that does not decode")
     }
 }
 
