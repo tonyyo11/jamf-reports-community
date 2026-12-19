@@ -49,7 +49,7 @@ struct AuditFinding: Identifiable, Codable {
     /// The count, or nil where "0" means "not reported" (the rule above); the Affected column
     /// sorts such a finding last, never as 0.
     var reportedAffected: Int? {
-        affected == 0 && severity.uppercased() != "OK" ? nil : affected
+        affected == 0 && level != .passing ? nil : affected
     }
 
     enum CodingKeys: String, CodingKey {
@@ -278,11 +278,11 @@ struct AuditView: View {
     }
 
     private var criticalCount: Int {
-        findings.filter { $0.severity.uppercased() == "CRITICAL" }.count
+        findings.filter { $0.level == .critical }.count
     }
 
     private var warningCount: Int {
-        findings.filter { $0.severity.uppercased() == "WARNING" }.count
+        findings.filter { $0.level == .warning }.count
     }
 
     private var openFindingCount: Int { findings.openCount }
@@ -717,12 +717,12 @@ struct AuditView: View {
                         TableColumn("Finding", sortUsing: findingToken(.finding)) { f in
                             HStack(spacing: 8) {
                                 Rectangle()
-                                    .fill(f.severity.uppercased() == "CRITICAL"
+                                    .fill(f.level == .critical
                                           ? Theme.Colors.danger
                                           : Color.clear)
                                     .frame(width: 3)
                                     .frame(maxHeight: .infinity)
-                                severityIcon(f.severity)
+                                severityIcon(f.level)
                                 Text(f.label).font(.callout.weight(.semibold)).lineLimit(2).help(f.label)
                                 if newFindingKeys.contains(f.driftKey) {
                                     Pill(text: L("New"), tone: .gold, icon: "sparkle")
@@ -740,7 +740,7 @@ struct AuditView: View {
                         // and their spacing (`columnsWidth`) fit the card.
                         .width(min: Self.findingMinWidth, ideal: widths.finding, max: 220)
                         TableColumn("Severity", sortUsing: findingToken(.severity)) { f in
-                            Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
+                            Pill(text: ManagementDetail.severityValue(f.severity), tone: f.pillTone)
                         }
                         .width(min: widths.severity, ideal: widths.severity,
                                max: max(90, widths.severity))
@@ -755,7 +755,7 @@ struct AuditView: View {
                             AffectedBar(
                                 value: f.affected,
                                 maxValue: maxAffected,
-                                tone: pillTone(f.severity),
+                                tone: f.pillTone,
                                 displayText: f.affectedDisplay
                             )
                             .countHelp(.auditAffected(f))
@@ -788,7 +788,7 @@ struct AuditView: View {
                         columns: [widths.finding, widths.severity, widths.category,
                                   widths.affected, 28, widths.recommendation])
                     .popover(item: $selectedFinding) { finding in
-                        FindingDetailPopover(finding: finding, tone: pillTone(finding.severity))
+                        FindingDetailPopover(finding: finding, tone: finding.pillTone)
                     }
                 }
                 resolvedSection
@@ -917,7 +917,7 @@ struct AuditView: View {
                     ForEach(commandFindings) { finding in
                         HStack(spacing: 10) {
                             Pill(text: ManagementDetail.severityValue(finding.severity),
-                                 tone: pillTone(finding.severity))
+                                 tone: finding.pillTone)
                                 .frame(width: PageTableMetrics.pillColumn(
                                     ManagementDetail.findingSeverityLabels, floor: 86,
                                     glyph: differentiate), alignment: .leading)
@@ -938,7 +938,7 @@ struct AuditView: View {
                             )) {
                                 FindingDetailPopover(
                                     finding: finding,
-                                    tone: pillTone(finding.severity)
+                                    tone: finding.pillTone
                                 )
                             }
                         }
@@ -1239,15 +1239,14 @@ struct AuditView: View {
         SystemActions.open(url)
     }
 
-    private func severityIcon(_ severity: String) -> some View {
-        let s = severity.uppercased()
+    private func severityIcon(_ level: AuditSeverity?) -> some View {
         let (symbolName, color, label) = {
-            switch s {
-            case "CRITICAL":
+            switch level {
+            case .critical:
                 return ("octagon.fill", Theme.Colors.danger, L("Critical severity"))
-            case "WARNING":
+            case .warning:
                 return ("exclamationmark.triangle.fill", Theme.Colors.warn, L("Warning severity"))
-            case "INFO":
+            case .informational:
                 return ("info.circle.fill", Theme.Colors.info, L("Info severity"))
             default:
                 return ("questionmark.circle.fill", Theme.Colors.fgMuted, L("Unknown severity"))
@@ -1257,13 +1256,6 @@ struct AuditView: View {
             .foregroundStyle(color)
             .font(.system(size: 12))
             .accessibilityLabel(label)
-    }
-
-    private func pillTone(_ severity: String) -> Pill.Tone {
-        let s = severity.uppercased()
-        if s == "CRITICAL" { return .danger }
-        if s == "WARNING" { return .warn }
-        return .teal
     }
 
     private func groupTypePill(_ type: String) -> Pill {
@@ -1852,7 +1844,7 @@ struct FindingDetailPopover: View {
 extension Array where Element == AuditFinding {
     /// Findings that need a look (anything not OK): one unit. The summary tile used to add up
     /// each finding's `affected`, which counts commands, policies, groups and devices alike.
-    var openCount: Int { filter { $0.severity.uppercased() != "OK" }.count }
+    var openCount: Int { filter { $0.level != .passing }.count }
 }
 
 /// `pro audit`'s "Failed MDM commands" check counts every command in Jamf Pro's history with
@@ -2080,6 +2072,24 @@ enum AuditSeverity: Int, Comparable {
     }
 
     static func < (left: Self, right: Self) -> Bool { left.rawValue < right.rawValue }
+
+    /// The pill's tone: danger and warning for those two, teal for the rest.
+    var pillTone: Pill.Tone {
+        switch self {
+        case .critical: .danger
+        case .warning: .warn
+        case .informational, .passing: .teal
+        }
+    }
+}
+
+extension AuditFinding {
+    /// The severity as one of the words `pro audit` prints, read from trimmed text in any case;
+    /// nil for anything else. The cap, the counts, the pill, the icon and the sort all read it
+    /// here, so no two of them disagree about one finding.
+    var level: AuditSeverity? { AuditSeverity(known: severity) }
+
+    var pillTone: Pill.Tone { level?.pillTone ?? .teal }
 }
 
 private extension AuditFinding {

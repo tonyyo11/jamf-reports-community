@@ -136,7 +136,7 @@ struct MobileDevicesSection: View {
 
     private func row(_ finding: AuditFinding) -> some View {
         HStack(spacing: 10) {
-            Pill(text: ManagementDetail.severityValue(finding.severity), tone: tone(finding.severity))
+            Pill(text: ManagementDetail.severityValue(finding.severity), tone: finding.pillTone)
                 .frame(width: PageTableMetrics.pillColumn(
                     ManagementDetail.findingSeverityLabels, floor: 86, glyph: differentiate),
                        alignment: .leading)
@@ -160,7 +160,7 @@ struct MobileDevicesSection: View {
                     get: { selected?.id == finding.id },
                     set: { if !$0 { selected = nil } }
                 )) {
-                    FindingDetailPopover(finding: finding, tone: tone(finding.severity))
+                    FindingDetailPopover(finding: finding, tone: finding.pillTone)
                 }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
@@ -192,14 +192,6 @@ struct MobileDevicesSection: View {
             .help("Open Devices filtered to these devices.")
         } else {
             Text(finding.affectedDisplay).font(.footnote.monospacedDigit())
-        }
-    }
-
-    private func tone(_ severity: String) -> Pill.Tone {
-        switch severity.uppercased() {
-        case "CRITICAL": .danger
-        case "WARNING": .warn
-        default: .teal
         }
     }
 }

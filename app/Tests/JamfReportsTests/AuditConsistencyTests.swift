@@ -40,6 +40,29 @@ final class AuditConsistencyTests: XCTestCase {
         XCTAssertEqual([AuditFinding]().openCount, 0)
     }
 
+    /// The cap, the counts, the pill, the icon and the sort read a finding's severity through
+    /// `level`, so text in another case or with spaces round it is one thing everywhere.
+    func testASeverityIsOneThingWhateverReadsIt() {
+        for (text, level, tone) in [
+            ("CRITICAL", AuditSeverity.critical, Pill.Tone.danger),
+            (" critical ", .critical, .danger), ("warning", .warning, .warn),
+            ("Info", .informational, .teal), (" ok\n", .passing, .teal),
+        ] {
+            let f = finding("f", 3, severity: text)
+            XCTAssertEqual(f.level, level, text)
+            XCTAssertEqual(f.pillTone, tone, text)
+        }
+        let unknown = finding("f", 3, severity: "high")
+        XCTAssertNil(unknown.level, "a word `pro audit` does not print is not ranked")
+        XCTAssertEqual(unknown.pillTone, .teal)
+        let rows = [finding("a", 1, severity: " critical "), finding("b", 0, severity: " ok "),
+                    finding("c", 0, severity: "ok")]
+        XCTAssertEqual(rows.openCount, 1, "a padded OK is still OK")
+        XCTAssertEqual(finding("d", 0, severity: " ok ").reportedAffected, 0, "OK reports its 0")
+        XCTAssertEqual(finding("e", 0, severity: " warning ").reportedAffected, nil,
+                       "0 affected on a finding that is not OK means not reported")
+    }
+
     // MARK: - Stale threshold
 
     func testAuditPassesTheConfiguredStaleDays() {

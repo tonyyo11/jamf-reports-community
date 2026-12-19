@@ -48,7 +48,7 @@ struct ContactGapSection: View {
 
     private func row(_ finding: AuditFinding) -> some View {
         HStack(spacing: 10) {
-            Pill(text: ManagementDetail.severityValue(finding.severity), tone: tone(finding.severity))
+            Pill(text: ManagementDetail.severityValue(finding.severity), tone: finding.pillTone)
                 .frame(width: PageTableMetrics.pillColumn(
                     ManagementDetail.findingSeverityLabels, floor: 86, glyph: differentiate),
                        alignment: .leading)
@@ -64,13 +64,9 @@ struct ContactGapSection: View {
                     get: { selected?.id == finding.id },
                     set: { if !$0 { selected = nil } }
                 )) {
-                    FindingDetailPopover(finding: finding, tone: tone(finding.severity))
+                    FindingDetailPopover(finding: finding, tone: finding.pillTone)
                 }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-    }
-
-    private func tone(_ severity: String) -> Pill.Tone {
-        severity.uppercased() == "WARNING" ? .warn : .teal
     }
 }
