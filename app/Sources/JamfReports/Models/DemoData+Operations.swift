@@ -429,6 +429,8 @@ extension DemoData {
         let source: String
         let sheets: Int
         let devices: Int?
+        /// The file's time as `date` reads it, for the Generated column's sort.
+        let modified: Date?
     }
 
     private static let weeklyExecutive = "Weekly Executive Report"
@@ -472,14 +474,26 @@ extension DemoData {
             : "jamf_report_\(org.profile)_\(stamp).\(ext)"
         return ReportFile(
             name: name, bytes: bytes, date: date,
-            source: source, sheets: isWorkbook ? sheets : 0, devices: isWorkbook ? macs : nil)
+            source: source, sheets: isWorkbook ? sheets : 0, devices: isWorkbook ? macs : nil,
+            modified: stampDate(stamp))
+    }
+
+    /// The time a stamp such as `2026-04-24_073305` names, in April 2026 like every demo date;
+    /// nil for any other shape, so a date is never made up.
+    private static func stampDate(_ stamp: String) -> Date? {
+        let parts = stamp.split(separator: "_")
+        guard parts.count == 2, parts[0].hasPrefix("2026-04-"), parts[1].count == 6,
+              let day = Int(parts[0].suffix(2)), let hour = Int(parts[1].prefix(2)),
+              let minute = Int(parts[1].dropFirst(2).prefix(2)) else { return nil }
+        return demoDate(day: day, hour: hour, minute: minute)
     }
 
     /// The demo's Generated Reports list. The sidebar's badge counts it.
     static let generatedReports: [Report] = reportFiles.map { file in
         Report(name: file.name, size: FileDisplay.size(file.bytes), date: file.date,
                source: ReportLibrary.sourceLabel(forFilename: file.name, schedule: file.source),
-               sheets: file.sheets, devices: file.devices)
+               sheets: file.sheets, devices: file.devices, bytes: file.bytes,
+               modified: file.modified)
     }
 
     /// Totals for the Generated Reports tiles. The files come from seven runs,

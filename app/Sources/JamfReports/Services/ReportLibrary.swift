@@ -195,7 +195,9 @@ struct ReportLibrary {
             date: FileDisplay.date(metadata.mtime),
             source: Self.sourceLabel(forFilename: name, schedule: scheduled[name]),
             sheets: url.pathExtension.lowercased() == "xlsx" ? worksheetCount(in: url) : 0,
-            devices: deviceCount(from: url, profile: profile, modified: metadata.mtime)
+            devices: deviceCount(from: url, profile: profile, modified: metadata.mtime),
+            bytes: metadata.size,
+            modified: metadata.mtime
         )
         return (report, metadata.mtime)
     }
