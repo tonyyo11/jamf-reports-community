@@ -38,10 +38,16 @@ extension WorkspaceStore {
     /// `overviewHealthLoadKey` changes, which a collect, a Refresh and a config save raise.
     func loadFleetDevices() async {
         dropChangeLogReader()
+        // A load that finishes after the sidebar moved to another workspace must not build that
+        // workspace's list from this one's health and scope; the key above carries the profile, so
+        // the new workspace starts its own load.
+        let started = profile
         let health = await loadOverviewHealth()
-        let rules = deviceRules(
-            overLevel: Set(health.crossed.map(\.figure)), scope: await fleetScopeForDevices())
+        guard profile == started else { return }
+        let scope = await fleetScopeForDevices()
+        guard profile == started else { return }
+        let rules = deviceRules(overLevel: Set(health.crossed.map(\.figure)), scope: scope)
         await fleetDevices.load(
-            workspace: profile, rules: rules, demoMode: demoMode, products: environmentProducts)
+            workspace: started, rules: rules, demoMode: demoMode, products: environmentProducts)
     }
 }

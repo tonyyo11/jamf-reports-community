@@ -168,6 +168,29 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: config, encoding: .utf8).contains("devices: []"))
     }
 
+    /// A load started for one workspace must not land on another: it passes the live profile after
+    /// its awaits, so the other workspace's list would be built with the first one's rules. The
+    /// profile's own load (`overviewHealthLoadKey` carries the profile) still runs.
+    func testADeviceLoadStartedForAnotherProfileWritesNothingAndTheNewOneLoads() async throws {
+        let (store, config) = try await makeStore()
+        let other = config.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("typed-other", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try typed.write(to: other.appendingPathComponent("config.yaml"), atomically: true,
+                        encoding: .utf8)
+        let before = store.overviewHealthLoadKey
+
+        let load = Task { await store.loadFleetDevices() }
+        await Task.yield()
+        store.profile = "typed-other"
+        await load.value
+
+        XCTAssertNotEqual(store.overviewHealthLoadKey, before, "a profile switch reloads Devices")
+        XCTAssertEqual(store.fleetDevices.factReads, 0, "the load for the old profile wrote nothing")
+        await store.loadFleetDevices()
+        XCTAssertEqual(store.fleetDevices.factReads, 1, "the new profile's own load still runs")
+    }
+
     func testAReloadAfterARefusalLetsTheNextSaveWrite() async throws {
         let (store, config) = try await makeStore()
         try typed.replacingOccurrences(of: "Reports", with: "Typed Reports")
