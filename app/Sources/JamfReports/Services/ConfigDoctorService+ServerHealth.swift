@@ -53,10 +53,14 @@ extension ConfigDoctorService {
         // Reading jamf-cli's command list runs jamf-cli, so only with probes and a refusal.
         let catalog = includeProbes && !refused.isEmpty ? CommandCatalog.installed() : nil
         return serverHealthRows(
-            refused: refused, catalogPrivileges: {
-                catalog?.privileges(forKind: $0) ?? CommandCatalog.supplementalNames(forKind: $0)
-            })
+            refused: refused, catalogPrivileges: { privilegeNames(forKind: $0, catalog: catalog) })
             + optInRows(profile: profile, config: config)
+    }
+
+    /// The names a refused source needs: the catalog's, else (no catalog read) the app's own
+    /// supplement.
+    static func privilegeNames(forKind kind: String, catalog: CommandCatalog?) -> [String] {
+        catalog?.privileges(forKind: kind) ?? CommandCatalog.supplementalNames(forKind: kind)
     }
 
     /// `collect_opt_in` read from the file as typed (the decoder reads a non-list as empty), and

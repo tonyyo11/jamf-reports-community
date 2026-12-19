@@ -223,6 +223,11 @@ final class ManagementSettingsTests: XCTestCase {
             CommandCatalog.supplementalNames(forKind: ReportEngine.restrictedSoftwareKind),
             ["Read Restricted Software"])
         XCTAssertEqual(CommandCatalog.supplementalNames(forKind: "no-such-kind"), [])
+        // The closure Doctor passes: with no catalog read it is the supplement, never empty.
+        XCTAssertEqual(
+            ConfigDoctorService.privilegeNames(
+                forKind: ReportEngine.restrictedSoftwareKind, catalog: nil),
+            ["Read Restricted Software"])
         let bare = FailureCause(kind: .missingPermission, names: [], hint: nil, exitCode: 5)
         let row = ConfigDoctorService.serverHealthRows(
             refused: [ReportEngine.restrictedSoftwareKind: bare],

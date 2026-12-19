@@ -28,8 +28,9 @@ extension CommandCatalog {
     /// in Jamf Pro 11.32. Every reader (`collectPrivileges`, `usedWhenGrantedPrivileges`,
     /// `optionalPrivileges`, `privileges(forKind:)`, and `supplementalNames(forKind:)` for a
     /// refusal that names none) applies an entry only while the catalog still lists none for
-    /// that command, and `CommandCatalogTests` fails when a key's row gains a list, so a name
-    /// jamf-cli takes over stops being ours.
+    /// that command (`supplementalNames(forKind:)` reads no catalog, so it relies on
+    /// `CommandCatalogTests`, which fails when a key's row gains a list or stops being a row),
+    /// so a name jamf-cli takes over stops being ours.
     ///
     /// Not mapped, by design: `pro overview` (the table does not name its need) and the Platform
     /// API reports `compliance-devices`, `compliance-rules`, `ddm-status` and

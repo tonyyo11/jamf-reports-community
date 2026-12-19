@@ -3867,8 +3867,11 @@ struct ReportEngine: Sendable {
         if cause.kind == .notConfiguredOnServer {
             return "[info] \(kind): not set up on this Jamf Pro server"
         }
-        // Names come only from jamf-cli's hint; with none, the line says only that it is refused.
-        let names = cause.names.isEmpty ? "" : " (\(cause.names.joined(separator: ", ")))"
+        // jamf-cli's hint names the privilege; with none, the app's own supplement does, and with
+        // neither the line says only that it is refused.
+        let named = cause.names.isEmpty
+            ? CommandCatalog.supplementalNames(forKind: kind) : cause.names
+        let names = named.isEmpty ? "" : " (\(named.joined(separator: ", ")))"
         return "[info] \(kind): not permitted for this login\(names); see Config Doctor"
     }
 
