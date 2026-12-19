@@ -227,7 +227,44 @@ final class StaleBasisReportsTests: XCTestCase {
         XCTAssertEqual(try row(dash, "Check-in Health", "Overdue (>7 days)")[1], "2",
                        "no snapshot: the basis falls back to the check-in")
         XCTAssertEqual(try subtitle(dash, "Check-in Health", prefix: "Threshold")?
-            .hasPrefix("Threshold: 7 days since check-in or inventory update |"), true)
+            .hasPrefix("Threshold: 7 days |"), true,
+                       "the subtitle names the rule that was applied, not the one configured")
+    }
+
+    // MARK: - No computers snapshot: every site that ages a compliance row applies the rule
+
+    /// A contact basis with no `computers` snapshot ages every Mac by its check-in alone, as the
+    /// summary and the Active Devices tab do (`StaleRule.applied`). Under the configured rule no
+    /// row has an age, and every Mac lands in Recent.
+    func testTheExecutiveSummaryTiersWithNoComputersSnapshotUseTheCheckInAlone() throws {
+        let rows = [complianceRow(1, days: 2), complianceRow(2, days: 2),
+                    complianceRow(3, days: 100)]
+        let dash = try dashboard("thresholds:\n  stale_basis: [contact]\n", compliance: rows)
+        let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
+        XCTAssertEqual(metrics.recentCount, 2)
+        XCTAssertEqual(metrics.inactiveCount, 1, "100 days: 91 to 180")
+        XCTAssertEqual(metrics.offlineCount, 0)
+    }
+
+    /// The score's rows name the dates the score counted: with no `computers` snapshot the
+    /// `checked_in` factor counts the check-in alone, so its row does not say "inventoried".
+    func testTheScoreRowNamesTheCheckInAloneWithNoComputersSnapshot() throws {
+        let yaml = """
+            thresholds:
+              stale_basis: [check_in, inventory]
+            security_policy:
+              score_factors:
+                - {factor: checked_in, weight: 10}
+            """
+        let dash = try dashboard(yaml, compliance: [complianceRow(1, days: 2)])
+        try GoldenFleetWorkspace.writeJSON(
+            GoldenFleetWorkspace.securitySummaryPayload(
+                total: 4, filevault: 4, sip: 4, firewall: 4, gatekeeper: 4),
+            to: dash.dataDir.appendingPathComponent(
+                "security/security_\(GoldenFleetClock.stamp(GoldenFleetClock.anchorNoon())).json"))
+        let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
+        XCTAssertEqual(
+            dash.scoreFactorRows(metrics).map(\.0), ["Score — Checked in within 30 days"])
     }
 
     // MARK: - HTML report

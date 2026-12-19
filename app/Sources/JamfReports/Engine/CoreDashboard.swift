@@ -1502,11 +1502,12 @@ struct CoreDashboard: Sendable {
         let threshold = config.thresholds?.resolvedCheckinOverdueDays ?? 7
         // The overdue window is its own threshold, counted over the dates `stale_basis` lists.
         let overdueRule = config.staleRule.with(days: threshold)
+        let appliedOverdueRule = overdueRule.applied(computers: computerDates(for: overdueRule))
         let ws = workbook.addSheet("Check-in Health")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Check-in Health"),
-            subtitle: "\(ruleSubtitle(overdueRule, window: "Threshold")) | Generated: \(ts)",
+            subtitle: "\(ruleSubtitle(appliedOverdueRule, window: "Threshold")) | Generated: \(ts)",
             ncols: 6, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 18)
@@ -3249,7 +3250,7 @@ struct CoreDashboard: Sendable {
         let score = SecurityScore(
             value: m.securityScore ?? 0, grade: m.securityGrade ?? .f,
             parts: m.securityScoreParts, missing: [])
-        let rule = config.staleRule
+        let rule = appliedStaleRule
         return m.securityScoreParts.map { part in
             ("Score — \(part.factor.label(staleDays: rule.days, staleBasis: rule.basis))",
              "\(config.percentFormat.text(part.share)) · "
@@ -3316,11 +3317,12 @@ struct CoreDashboard: Sendable {
         m.managedCount = macsLeftOut == nil ? items.filter { $0.managed == true }.count : nil
         let rule = config.staleRule
         let computers = computerDates(for: rule)
+        let applied = rule.applied(computers: computers)
         var tierCounts: [StaleDeviceService.Tier: Int] = [:]
         for tier in StaleDeviceService.Tier.allCases { tierCounts[tier] = 0 }
         for item in items {
-            let tier = StaleDeviceService.Tier.tier(
-                forAge: item.staleAge(rule, computers: computers, now: now), staleDays: rule.days)
+            let age = item.staleAge(applied, computers: computers, now: now)
+            let tier = StaleDeviceService.Tier.tier(forAge: age, staleDays: rule.days)
             tierCounts[tier, default: 0] += 1
         }
         m.recentCount = tierCounts[.recent]

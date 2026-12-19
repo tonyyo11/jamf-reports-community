@@ -98,6 +98,18 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertNil(ages.count(atDays: 1001), "past the buckets")
     }
 
+    /// Past the buckets (`stale_device_days` above 1000) the writer counts the rows itself, under
+    /// the rule it measured with: the check-in alone when the basis needs a `computers` snapshot
+    /// there is not. 1500 days, never inventoried and flagged are stale; the configured contact
+    /// basis would age no row and count the flagged one alone.
+    func testAThresholdPastTheBucketsCountsUnderTheAppliedRule() throws {
+        let summary = try written(
+            "thresholds:\n  stale_device_days: 1001\n  stale_basis: [contact]\n",
+            dataDir: try dataDir())
+        XCTAssertNil(summary.staleAges?.count(atDays: 1001), "the buckets cannot answer it")
+        XCTAssertEqual(summary.staleCount, 3)
+    }
+
     func testTheWriterRecordsTheRuleAndAgesBehindItsCount() throws {
         let summary = try written("", dataDir: try dataDir())
         XCTAssertEqual(summary.staleCount, 6, "31, 46, 61, 1500, never, flagged")
