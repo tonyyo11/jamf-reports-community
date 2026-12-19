@@ -6,19 +6,11 @@ import XCTest
 /// from the cards, colours below AA, and a blank cell.
 @MainActor
 final class HtmlReportPersonaFixesTests: XCTestCase {
-    private var roots: [URL] = []
-
-    override func tearDown() {
-        roots.forEach { try? FileManager.default.removeItem(at: $0) }
-        roots = []
-        super.tearDown()
-    }
-
     /// The nine fixture kinds `verify` stages, as a report's data folder.
     private func fixtureReport() throws -> HtmlReport {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("HtmlPersonaFixes-\(UUID().uuidString)", isDirectory: true)
-        roots.append(root)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let dataDir = root.appendingPathComponent("jamf-cli-data", isDirectory: true)
         for (kind, folder) in [
             ("overview", "overview"), ("security", "security"), ("patch-status", "patch-status"),
