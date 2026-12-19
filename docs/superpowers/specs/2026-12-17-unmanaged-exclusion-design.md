@@ -553,6 +553,15 @@ Each decision gives the options, the recommendation first, and where the recomme
     with the switch off draws the sheet as before, whatever its stale rule did; Patch keeps its own
     basis mark. An alert on a figure over two populations says how many it left out from the
     populations the day scoped (`leftOutCounts`), not from comparing a joined basis with one key.
+*   **A marker with no key means the scope is unknown (owner ruling, 2026-12-19).** A School run
+    that cannot read config.yaml keeps every device and records a marker with no `key`; a run that
+    could scope no population records the same. That shape is never evidence that unmanaged devices
+    were left out, so text that says devices were left out, or that the setting changed since the
+    run, needs `RecordedFleetScope.confirmsExclusion` (`key != nil`) for the marker as a whole and
+    the population's own key (`macsKey`, `mobileKey`) where the sentence is about one population.
+    Comparisons do not change: such a day is still a basis of its own (`uncountedScope`) and ends
+    a comparable run. The fleet rollup counts it apart ("1 could not say"), not as a workspace that
+    leaves unmanaged devices out.
 
 ### Decision 9: default off, and what "unchanged" covers
 
