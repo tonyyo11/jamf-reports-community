@@ -21,7 +21,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
     let bandGroups: [BandGroup]
     /// Universal KPIs aggregated by date across the group's profiles.
     let trend: [TrendPoint]
-    /// The rollup's "mixed basis" note, when some workspaces leave unmanaged devices out.
+    /// The rollup's "mixed basis" note, when some workspaces leave unmanaged devices out; its
+    /// "scope unknown" note when some could not say.
     var mixedScope: String? = nil
     /// The days a workspace's trend figure was counted over other devices than on its day
     /// before; the Fleet Trend line breaks there.

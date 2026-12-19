@@ -553,6 +553,15 @@ Each decision gives the options, the recommendation first, and where the recomme
     with the switch off draws the sheet as before, whatever its stale rule did; Patch keeps its own
     basis mark. An alert on a figure over two populations says how many it left out from the
     populations the day scoped (`leftOutCounts`), not from comparing a joined basis with one key.
+*   **A marker with no key means the scope is unknown (owner ruling, 2026-12-19).** A School run
+    that cannot read config.yaml keeps every device and records a marker with no `key`; a run that
+    could scope no population records the same. That shape is never evidence that unmanaged devices
+    were left out, so text that says devices were left out, or that the setting changed since the
+    run, needs `RecordedFleetScope.confirmsExclusion` (a `key`, `macsKey` or `mobileKey`) for the
+    marker as a whole and the population's own key where the sentence is about one population.
+    Comparisons do not change: such a day is still a basis of its own (`uncountedScope`) and ends
+    a comparable run. The fleet rollup counts it apart ("1 could not say"), not as a workspace that
+    leaves unmanaged devices out.
 
 ### Decision 9: default off, and what "unchanged" covers
 
@@ -798,8 +807,11 @@ A = unaffected.
     `comparable:` closures; `PeriodReportModel.definitionChanged` and `PeriodReportEmitter`;
     `OverviewChanges`; `TrendsHeroModel`, `TrendsView+Charts`, `TrendsSupport`, `SlideImage`,
     `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`, `FleetWorkbookModel`.
-*   `FleetRollup`: a rollup over workspaces with different markers adds "mixed basis: N of M
-    workspaces leave unmanaged devices out"; a conditional share on a `securityWholeFleet` day is
+*   `FleetRollup`: a rollup over workspaces that do not all leave unmanaged devices out adds
+    "mixed basis: N of M workspaces leave unmanaged devices out" (a marker that confirms exclusion
+    counts; one that does not is said apart, ", K could not say", and "scope unknown: K of M
+    workspaces could not say whether unmanaged devices were left out" when none confirms); a
+    conditional share on a `securityWholeFleet` day is
     weighted by the aggregate it was counted over: `totalDevices + macsLeftOut`, or `totalDevices`
     alone when the day's `macsBase` ends in `:managed-only` (Decision 4, rollup weights).
 *   `DailySummary.forPresenting()` classifies the field for Present (counts, no names);
