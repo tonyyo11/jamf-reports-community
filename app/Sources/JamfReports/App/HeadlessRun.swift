@@ -752,9 +752,9 @@ private func scheduledRunSingleBody(
         // Tighten permissions on generated report and any newly written files.
         await WorkspacePermissionHardener.tightenOffMain(profile: profile)
         // Decided before the cards: a collect that landed nothing posts the failure card, not
-        // the success card for a report rendered from the cache. A stand-down keeps today's row.
-        let outcome = honesty.outcome(
-            exitCode: 0, sheetFailures: failures.count, skipped: honesty.stoodDown)
+        // the success card for a report rendered from the cache. A stand-down keeps today's row
+        // unless a sheet failed to write.
+        let outcome = honesty.reportOutcome(sheetFailures: failures.count)
         if postsCard, outcome != .failed {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,

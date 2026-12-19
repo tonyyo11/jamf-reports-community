@@ -752,6 +752,14 @@ final class CollectHonestyWatcher: Sendable {
             nothingLanded: nothingLanded, skipped: skipped)
     }
 
+    /// The outcome of a run whose report rendered after its collect. A stand-down skips the
+    /// collect and keeps the row skipped, but sheets that failed to write are this run's: a
+    /// skip never hides them.
+    func reportOutcome(sheetFailures: Int) -> RunOutcome {
+        outcome(exitCode: 0, sheetFailures: sheetFailures,
+                skipped: stoodDown && sheetFailures == 0)
+    }
+
     /// The run deferred to another machine — no snapshot, no summary, nothing
     /// to announce. Still a successful outcome, just not a productive one.
     var stoodDown: Bool { flags.withLock { $0.standDown } }
@@ -979,8 +987,7 @@ struct CLIRunSignals: Sendable {
     /// command's exit code. A collect where nothing landed posts the failure card instead.
     @discardableResult
     func finishSuccess(artifact: URL? = nil, sheetFailures: Int = 0) async -> RunOutcome {
-        let outcome = honesty.outcome(
-            exitCode: 0, sheetFailures: sheetFailures, skipped: honesty.stoodDown)
+        let outcome = honesty.reportOutcome(sheetFailures: sheetFailures)
         let verb = kind == .collect ? "collect" : kind == .backup ? "backup" : "report"
         if let artifact {
             recorder?.record("[ok] \(verb) complete: \(artifact.lastPathComponent)")

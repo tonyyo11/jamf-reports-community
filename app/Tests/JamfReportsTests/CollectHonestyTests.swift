@@ -224,6 +224,22 @@ final class CollectHonestyTests: XCTestCase {
         XCTAssertEqual(line, "[partial] stood down: another machine is working here")
     }
 
+    /// A collect that stood down for a peer and then rendered a report from the cache: with
+    /// every sheet written the row stays skipped as before, but a sheet that failed to write is
+    /// not the stand-down's to hide (`HeadlessRun`'s generate half, `CLIRunSignals.finishSuccess`).
+    func testAStandDownKeepsItsRowOnlyWhenEverySheetWasWritten() {
+        let watcher = CollectHonestyWatcher()
+        watcher.observe(ReportEngine.standDownLine(reason: "[info] peer collected recently"))
+        XCTAssertEqual(watcher.reportOutcome(sheetFailures: 0), .skipped)
+        let failed = watcher.reportOutcome(sheetFailures: 2)
+        XCTAssertEqual(failed, .partial)
+        XCTAssertEqual(failed.exitCode(passthrough: 0), 7)
+
+        let plain = CollectHonestyWatcher()
+        XCTAssertEqual(plain.reportOutcome(sheetFailures: 0), .ok)
+        XCTAssertEqual(plain.reportOutcome(sheetFailures: 1), .partial)
+    }
+
     /// The marker only earns its keep if Run History downgrades the run.
     func testRunHistoryReadsAStandDownAsPartial() {
         let line = ReportEngine.standDownLine(reason: "[info] peer collected recently")
