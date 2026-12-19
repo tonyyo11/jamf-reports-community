@@ -151,21 +151,34 @@ extension ChartRenderer {
     /// A slide image's notes, packed into rows: the parts a notes line joins (`noteSeparator`)
     /// share a row while they fit it and start the next when they do not, so a definition-change
     /// reason and a takeaway that together run past the image are both read in full. A part wider
-    /// than a row is cut with an ellipsis where it is drawn; past `maxNoteRows` the last row
-    /// takes the rest.
+    /// than a row wraps by words onto the rows after it. Past `maxNoteRows` the last row takes
+    /// the rest and is cut with an ellipsis where it is drawn.
     static func noteRows(_ text: String?, maxWidth: CGFloat) -> [String] {
         guard let text, !text.isEmpty else { return [] }
+        func fits(_ line: String) -> Bool { textWidth(line, fontSize: Style.noteFont) <= maxWidth }
         var rows: [String] = []
         for part in text.components(separatedBy: noteSeparator) where !part.isEmpty {
-            if let last = rows.last,
-               rows.count == maxNoteRows
-                || textWidth(last + noteSeparator + part, fontSize: Style.noteFont) <= maxWidth {
+            if let last = rows.last, fits(last + noteSeparator + part) {
                 rows[rows.count - 1] = last + noteSeparator + part
-            } else {
+            } else if fits(part) {
                 rows.append(part)
+            } else {
+                var line = ""
+                for word in part.split(separator: " ") {
+                    let next = line.isEmpty ? String(word) : line + " " + word
+                    if line.isEmpty || fits(next) {
+                        line = next
+                    } else {
+                        rows.append(line)
+                        line = String(word)
+                    }
+                }
+                rows.append(line)
             }
         }
-        return rows
+        guard rows.count > maxNoteRows else { return rows }
+        return Array(rows.prefix(maxNoteRows - 1))
+            + [rows[(maxNoteRows - 1)...].joined(separator: " ")]
     }
 
     // MARK: - Y axis

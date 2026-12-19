@@ -582,8 +582,9 @@ name, tenant URL, token ID, or anything that opens a device list.
     and source the first line alone is about 440 pt, and the notes line
     about 740 pt, in a footnote band about 1120 pt wide. The notes line itself
     can run past the band (a definition-change reason plus the takeaway), so
-    its parts take as many rows as they need, up to three, and a part longer
-    than a row is cut with an ellipsis as before.
+    its parts take as many rows as they need, up to three. A part longer than
+    a row wraps by words onto the rows after it, and only the third row is cut
+    with an ellipsis.
 
     **Note, 2026-12-19 (CodeRabbit on the layer 5 review; the footer's source).**
     `<source>` is not always "jamf-cli snapshots". `FigureSource` names it from

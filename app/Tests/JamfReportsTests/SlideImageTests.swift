@@ -287,6 +287,27 @@ final class SlideImageTests: XCTestCase {
         }
     }
 
+    /// The stale-threshold reason is wider than a row at the slide's width: it wraps by words
+    /// and the sentence that says those days could not be counted again is still read, with the
+    /// takeaway on the row after it.
+    func testAReasonWiderThanARowWrapsInsteadOfBeingCut() {
+        let reason = "Stale Computers (>60d) measured differently from Dec 3, 2026: A Mac is now "
+            + "stale after more than 60 days since its last check-in. Before, it was more than 30 "
+            + "days since its last check-in, and those days could not be counted again."
+        let takeaway = "Stale Computers (>60d) fell from 4 to 3 since Dec 3."
+        // A row a fifth narrower than the reason, about what a slide's footer has to spare.
+        let room = ChartRenderer.textWidth(reason, fontSize: ChartRenderer.Style.noteFont) * 0.8
+        let rows = ChartRenderer.noteRows(
+            reason + ChartRenderer.noteSeparator + takeaway, maxWidth: room)
+        XCTAssertLessThanOrEqual(rows.count, ChartRenderer.maxNoteRows)
+        for row in rows {
+            XCTAssertLessThanOrEqual(
+                ChartRenderer.textWidth(row, fontSize: ChartRenderer.Style.noteFont), room, row)
+        }
+        XCTAssertTrue(rows.joined(separator: " ").contains("could not be counted again."))
+        XCTAssertTrue(rows.last?.hasSuffix(takeaway) == true, "the takeaway ends the notes")
+    }
+
     func testADemoImageSaysItIsDemoData() throws {
         let chart = try XCTUnwrap(SlideImage.chart(from: session(days: staleDays(), demo: true)))
         XCTAssertTrue(try XCTUnwrap(SlideImage.notes(for: chart).first).hasSuffix("Source: demo data"))

@@ -274,10 +274,19 @@ final class ChartRendererEndLabelsTests: XCTestCase {
                 XCTAssertFalse(a.intersects(b), "\(a) overlaps \(b)")
             }
         }
-        // A part wider than a row is still one row (cut with an ellipsis where it is drawn), and
-        // the rows never pass the cap, the last taking the rest.
-        let wide = String(repeating: "wide words ", count: 40)
-        XCTAssertEqual(ChartRenderer.noteRows(wide, maxWidth: 600).count, 1)
+        // A part wider than a row wraps by words onto the next rows, none of them past the room
+        // and no word dropped; the rows never pass the cap, the last taking the rest.
+        let wide = String(repeating: "wide words ", count: 12)
+        let wrapped = ChartRenderer.noteRows(wide, maxWidth: 600)
+        XCTAssertEqual(wrapped.count, 2)
+        for row in wrapped {
+            XCTAssertLessThanOrEqual(
+                ChartRenderer.textWidth(row, fontSize: ChartRenderer.Style.noteFont), 600, row)
+        }
+        XCTAssertEqual(wrapped.joined(separator: " "), wide.trimmingCharacters(in: .whitespaces))
+        let wider = String(repeating: "wide words ", count: 40)
+        XCTAssertEqual(
+            ChartRenderer.noteRows(wider, maxWidth: 600).count, ChartRenderer.maxNoteRows)
         let many = (1...12).map { "part \($0) of a note that is fairly long" }
             .joined(separator: ChartRenderer.noteSeparator)
         XCTAssertEqual(ChartRenderer.noteRows(many, maxWidth: 300).count, ChartRenderer.maxNoteRows)
