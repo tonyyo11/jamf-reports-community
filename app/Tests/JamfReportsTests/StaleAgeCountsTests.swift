@@ -73,6 +73,27 @@ final class StaleAgeCountsTests: XCTestCase {
         ])
     }
 
+    // MARK: - The managed state
+
+    /// The Devices record reads the managed state from `computers` when it has one, else from the
+    /// compliance row; the Active verdict does the same, so the card and the list agree.
+    func testTheComputersManagedTextWinsOverTheRowsFlag() throws {
+        let never: [String: Any] = ["id": 9, "name": "M", "serial": "S9", "stale": false,
+                                    "os_version": "26.0"]
+        let unmanagedHere = try decoded([never.merging(["managed": true]) { $1 }])[0]
+        let managedHere = try decoded([never.merging(["managed": false]) { $1 }])[0]
+        func index(_ text: String) -> ComputerDateIndex {
+            ComputerDateIndex([ComputerDates(jamfID: "9", serial: "S9", managedState: text)])
+        }
+        XCTAssertTrue(unmanagedHere.isBinaryMissing(computers: index("false")),
+                      "computers says unmanaged, the row says managed")
+        XCTAssertFalse(managedHere.isBinaryMissing(computers: index("true")),
+                       "computers says managed, the row says unmanaged")
+        XCTAssertTrue(managedHere.isBinaryMissing(computers: index("")),
+                      "no computers text: the row's flag decides")
+        XCTAssertFalse(unmanagedHere.isBinaryMissing(computers: index("")))
+    }
+
     // MARK: - The stale count does not move
 
     /// `count(atDays:)` is what `isStale` gives row by row, at any threshold, and these numbers
