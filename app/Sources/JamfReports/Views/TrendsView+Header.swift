@@ -23,6 +23,17 @@ extension TrendsView {
     // MARK: Header
 
     var heroHeader: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            heroPageHeader
+            ScopeFootnote(
+                note: workspaceStore.demoMode
+                    ? DemoData.scopeNote(
+                        for: workspaceStore.profile, scope: workspaceStore.demoFleetScope)
+                    : trendStore.filteredSummaries.last?.scopeNote)
+        }
+    }
+
+    private var heroPageHeader: some View {
         PageHeader(
             kicker: L("Trends · \(range.rawValue)"),
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
@@ -58,7 +69,9 @@ extension TrendsView {
     /// Get trend points for a specific metric.
     func points(for m: TrendSeries.Metric) -> [TrendPoint] {
         workspaceStore.demoMode
-            ? TrendDemoSeries.points(for: m, range: range, workspace: workspaceStore.profile)
+            ? TrendDemoSeries.points(
+                for: m, range: range, workspace: workspaceStore.profile,
+                scope: workspaceStore.demoFleetScope)
             : trendStore.points(metric: m)
     }
 
@@ -78,7 +91,8 @@ extension TrendsView {
     var pickerOffer: TrendMetricGroups.PickerOffer {
         TrendMetricGroups.pickerOffer(
             demoMode: workspaceStore.demoMode,
-            demoPlatforms: DemoData.platforms(for: workspaceStore.profile),
+            demoPlatforms: DemoData.platforms(
+                for: workspaceStore.profile, scope: workspaceStore.demoFleetScope),
             livePlatforms: trendStore.platforms, available: workspaceStore.availableMetrics,
             offer: offered)
     }

@@ -48,12 +48,12 @@ final class SecurityCoverageTests: XCTestCase {
         inventory: ProtectProCorrelation.Inventory = .jamfPro,
         protect: ProtectProCorrelation? = nil, cloud: SecurityCloudCorrelation? = nil,
         withheld: [SecurityLayer: Int] = [:], dates: SecurityCoverage.Dates = .init(),
-        history: Set<SecurityLayer> = []
+        history: Set<SecurityLayer> = [], scope: FleetScope = .whole
     ) -> SecurityCoverage.Result {
         SecurityCoverage.compute(
             devices: devices ?? fleet, counted: counted ?? both, inventory: inventory,
             protect: protect, securityCloud: cloud, withheld: withheld, dates: dates,
-            layerHistory: history)
+            layerHistory: history, scope: scope)
     }
 
     private func keys(_ figure: SecurityCoverage.Figure?, in devices: [FleetDevice]) -> Set<String> {
@@ -84,6 +84,45 @@ final class SecurityCoverageTests: XCTestCase {
         _ list: EnvironmentProducts.Product..., composition: EnvironmentComposition = .mixed
     ) -> EnvironmentProducts {
         EnvironmentProducts(products: Set(list), composition: composition)
+    }
+
+    // MARK: - The fleet scope
+
+    private let scopeOn = FleetScope(excludesUnmanaged: true)
+
+    func testTheScopeLeavesUnmanagedDevicesOutOfEveryFigureAndItsLink() throws {
+        let macs = try XCTUnwrap(compute(scope: scopeOn).macs)
+        XCTAssertEqual(macs.devices.count, 6, "m3 is left out")
+        XCTAssertEqual(keys(macs.devices, in: fleet), ["m1", "m2", "m4", "m5", "m6", "m7"])
+        for figure in [macs.devices, macs.managed, macs.noIdentifierOrAmbiguous]
+            + macs.layers.compactMap({ if case .figure(let f) = $0.result { f } else { nil } }) {
+            XCTAssertEqual(figure.count, keys(figure, in: fleet).count, "a count is its list")
+            XCTAssertFalse(keys(figure, in: fleet).contains("m3"))
+        }
+        let mobile = try XCTUnwrap(compute(scope: scopeOn).mobile)
+        XCTAssertEqual(mobile.devices.count, 3, "i3 is left out")
+    }
+
+    func testTheLeftOutFigureListsTheUnmanagedDevicesAndOnlyTheScopedLineHasOne() throws {
+        let scoped = try XCTUnwrap(compute(scope: scopeOn).macs)
+        let left = try XCTUnwrap(scoped.leftOut)
+        XCTAssertEqual(left.count, 1)
+        XCTAssertEqual(keys(left, in: fleet), ["m3"], "the link lists the devices it left out")
+        XCTAssertNil(try XCTUnwrap(compute().macs).leftOut)
+    }
+
+    func testEveryLayerAndMissingStillSplitTheDenominatorWithTheScopeOn() throws {
+        for scope in [FleetScope.whole, scopeOn] {
+            let macs = try XCTUnwrap(compute(scope: scope).macs)
+            let every = try XCTUnwrap(macs.everyLayer), missing = try XCTUnwrap(macs.missing)
+            XCTAssertEqual(every.of, missing.of)
+            XCTAssertEqual(every.count + missing.count, every.of, "\(scope)")
+            XCTAssertTrue(keys(every, in: fleet).isDisjoint(with: keys(missing, in: fleet)))
+        }
+        let scoped = try XCTUnwrap(compute(scope: scopeOn).macs)
+        XCTAssertEqual(scoped.everyLayer?.of, 3, "m1, m2 and m7: managed, and both lists checked")
+        XCTAssertEqual(scoped.missing?.count, 2)
+        XCTAssertEqual(try XCTUnwrap(compute().macs).missing?.count, 3, "m3 counts when kept")
     }
 
     // MARK: - Figures and links

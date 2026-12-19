@@ -539,7 +539,7 @@ final class DemoDataSecurityTests: XCTestCase {
         let share = try XCTUnwrap(newest.securityCloudMatched)
         XCTAssertEqual(share.met, matched)
         XCTAssertEqual(share.of, Set(ids).count, "a device counts once")
-        XCTAssertEqual(DemoData.securityCloudFigures(for: prod)?.count, rows.count)
+        XCTAssertEqual(DemoData.securityCloudFigures(for: prod, scope: .whole)?.count, rows.count)
         let older = DemoData.fleetSummaries(for: prod).dropLast().last
         XCTAssertNotNil(older?.securityCloudDeviceCount, "the days just before it step back")
         XCTAssertLessThan(older?.securityCloudDeviceCount ?? .max, rows.count)

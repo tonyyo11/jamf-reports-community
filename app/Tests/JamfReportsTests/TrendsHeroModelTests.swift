@@ -32,7 +32,7 @@ final class TrendsHeroModelTests: XCTestCase {
     ) -> TrendsHeroModel {
         TrendsHeroModel.make(
             store: store, metric: metric, range: range, story: story, labels: labels,
-            alertLevels: [below85, otherLevel], demoProfile: demoProfile,
+            alertLevels: [below85, otherLevel], demoProfile: demoProfile, demoScope: .whole,
             percentFormat: .standard)
     }
 
@@ -110,7 +110,7 @@ final class TrendsHeroModelTests: XCTestCase {
             summaries: days.map { fileVaultDay($0.0, $0.1) }, range: .all)
         return TrendsHeroModel.make(
             store: history, metric: .fileVault, range: .all, story: .guided, labels: labels,
-            alertLevels: [], demoProfile: nil, percentFormat: .standard)
+            alertLevels: [], demoProfile: nil, demoScope: .whole, percentFormat: .standard)
     }
 
     private func text(_ date: String, year: Bool = false) throws -> String {
@@ -217,13 +217,13 @@ final class TrendsHeroModelTests: XCTestCase {
     func testTheDemoProfileReadsTheDemoSeries() {
         for profile in [DemoData.org.profile, DemoData.schoolWorkspace] {
             let metric = WorkspaceStore(demoMode: true).availableMetrics
-                .first { !TrendDemoSeries.points(for: $0, range: .w26, workspace: profile).isEmpty }
+                .first { !TrendDemoSeries.points(for: $0, range: .w26, workspace: profile, scope: .whole).isEmpty }
                 ?? .stability
             let hero = model(metric, demoProfile: profile, range: .w26)
-            let points = TrendDemoSeries.points(for: metric, range: .w26, workspace: profile)
+            let points = TrendDemoSeries.points(for: metric, range: .w26, workspace: profile, scope: .whole)
             XCTAssertEqual(hero.points, points, profile)
             XCTAssertEqual(hero.domain,
-                           TrendDemoSeries.chartDomain(for: metric, range: .w26, workspace: profile))
+                           TrendDemoSeries.chartDomain(for: metric, range: .w26, workspace: profile, scope: .whole))
             XCTAssertEqual(hero.currentValue, points.last?.value, profile)
             XCTAssertEqual(hero.statsRun, points, profile)
             XCTAssertEqual(hero.alertLevels, [], profile)
@@ -274,7 +274,7 @@ final class TrendsHeroModelTests: XCTestCase {
     ) -> TrendsHeroModel {
         TrendsHeroModel.make(
             store: TrendStore(summaries: summaries, range: .all), metric: metric, range: .all,
-            story: story, labels: labels, alertLevels: [], demoProfile: nil,
+            story: story, labels: labels, alertLevels: [], demoProfile: nil, demoScope: .whole,
             percentFormat: format)
     }
 
@@ -435,7 +435,7 @@ final class TrendsHeroModelTests: XCTestCase {
         let hero = TrendsHeroModel.make(
             store: TrendStore(summaries: TrendFixtureHistory.summaries(), range: .all),
             metric: .protectMatched, range: .all, story: .guided, labels: labels,
-            alertLevels: [level], demoProfile: nil, percentFormat: .standard)
+            alertLevels: [level], demoProfile: nil, demoScope: .whole, percentFormat: .standard)
         XCTAssertEqual(hero.readout(for: nil).number, "99%")
         XCTAssertEqual(hero.facts.first?.text,
                        "Alert below 100% · below it on 9 of 10 snapshots")

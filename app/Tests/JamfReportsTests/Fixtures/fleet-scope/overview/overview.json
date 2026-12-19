@@ -1,0 +1,22 @@
+[
+  {
+    "resource": "Managed Computers",
+    "section": "Fleet",
+    "value": "26"
+  },
+  {
+    "resource": "Unmanaged Computers",
+    "section": "Fleet",
+    "value": "4"
+  },
+  {
+    "resource": "Managed Devices",
+    "section": "Fleet",
+    "value": "8"
+  },
+  {
+    "resource": "Unmanaged Devices",
+    "section": "Fleet",
+    "value": "2"
+  }
+]

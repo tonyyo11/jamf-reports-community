@@ -210,6 +210,44 @@ final class FleetChangeSummaryTests: XCTestCase {
         XCTAssertTrue(changes.isValid)
     }
 
+    func testAMacThatTurnedUnmanagedLeftScopeAndWasNotRemoved() {
+        let scope = FleetScope(excludesUnmanaged: true)
+        let now = Date()
+        func mac(_ id: String, _ state: String) -> ComputerDates {
+            ComputerDates(jamfID: id, name: "Mac-\(id)", managedState: state)
+        }
+        let prior = ComputerSnapshot(rows: [mac("1", "true"), mac("2", "true"), mac("3", "false")])
+        let current = ComputerSnapshot(rows: [mac("1", "true"), mac("2", "false"), mac("3", "true")])
+        func drift(_ scope: FleetScope) -> SnapshotFleetDrift {
+            SnapshotFleetDrift(
+                current: current, currentAt: now, prior: prior, priorAt: now.addingTimeInterval(-86_400),
+                rule: StaleRule(days: 30), policy: SecurityControlPolicy(), scope: scope)
+        }
+        let on = drift(scope)
+        XCTAssertEqual(on.left.count, 0, "Mac 2 is still enrolled: not removed")
+        XCTAssertEqual(on.joined.count, 0, "Mac 3 was in the fleet yesterday: not enrolled")
+        XCTAssertEqual(on.leftScope.map(\.jamfID), ["2"])
+        XCTAssertEqual(on.enteredScope.map(\.jamfID), ["3"])
+        let off = drift(.whole)
+        XCTAssertTrue(off.leftScope.isEmpty && off.enteredScope.isEmpty)
+        XCTAssertTrue(off.left.isEmpty && off.joined.isEmpty)
+    }
+
+    func testTheDigestNamesLeftScopeOnlyUnderTheScope() {
+        var changes = counts
+        changes.leftScope = 2
+        changes.enteredScope = 0
+        changes.scope = RecordedFleetScope.unmanagedOut
+        let clause = ScheduledRunSignals.changesText(FleetChangeSummary(computers: changes))
+        XCTAssertTrue(clause?.contains("2 left scope") == true, clause ?? "nil")
+        changes.scope = nil
+        changes.leftScope = nil
+        changes.enteredScope = nil
+        let off = ScheduledRunSignals.changesText(FleetChangeSummary(computers: changes))
+        XCTAssertFalse(off?.contains("scope") == true, off ?? "nil")
+        XCTAssertFalse(off?.contains("not measured") == true, "no phantom unmeasured counts")
+    }
+
     func testOverLimitBaselineIsUnreadable() throws {
         let rows: [[String: Any]] = [["id": "1"]]
         let changes = try XCTUnwrap(ReportEngine.computerChanges(

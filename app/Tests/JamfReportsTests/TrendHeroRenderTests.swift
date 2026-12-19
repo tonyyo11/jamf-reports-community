@@ -19,7 +19,7 @@ final class TrendHeroRenderTests: XCTestCase {
     ) -> TrendsHeroModel {
         TrendsHeroModel.make(
             store: TrendStore(summaries: summaries, range: .all), metric: metric, range: .all,
-            story: .annotated, labels: labels, alertLevels: [], demoProfile: nil,
+            story: .annotated, labels: labels, alertLevels: [], demoProfile: nil, demoScope: .whole,
             percentFormat: .standard)
     }
 

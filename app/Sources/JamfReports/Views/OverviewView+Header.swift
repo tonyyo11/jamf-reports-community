@@ -31,9 +31,21 @@ extension OverviewView {
         return macs == 1 ? L("\(macs) Mac · \(baseline)") : L("\(macs) Macs · \(baseline)")
     }
 
+    /// What the newest day left out; the demo's own summary says the same in demo mode.
+    private var scopeNote: FleetScopeNote? {
+        var note = workspace.demoMode
+            ? DemoData.scopeNote(for: workspace.profile, scope: workspace.demoFleetScope)
+            : trendStore.filteredSummaries.last?.scopeNote
+        // The live sections below the cards read every device's rows (the figures the scope
+        // never touches): the OS distribution and the failing rules.
+        note?.wholeFleetFigures += [L("macOS Distribution"), L("Top Failing Rules")]
+        return note ?? (scopeUnreadable ? FleetScopeNote(macsLeftOut: nil) : nil)
+    }
+
     var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             pageHeader
+            ScopeFootnote(note: scopeNote)
             if workspace.showsPlatformLens { PlatformLensControl() }
         }
     }

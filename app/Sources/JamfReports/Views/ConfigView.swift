@@ -445,6 +445,12 @@ struct ConfigView: View {
         }
     }
 
+    /// Device records carry the managed flag the scope reads: Protect-only and Security Cloud-only
+    /// workspaces have none, so the switch is hidden there.
+    static func offersDeviceScope(_ environment: EnvironmentProducts) -> Bool {
+        SecurityCoverage.hasInventory(environment)
+    }
+
     // MARK: Tab routing
 
     private var offeredTabs: [ConfigTab] {
@@ -1114,6 +1120,20 @@ private struct OutputTab: View {
                     }
                 }
 
+                if ConfigView.offersDeviceScope(ws.environmentProducts) {
+                    Card(padding: 18) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: L("Device scope"))
+                            outputToggleRow(
+                                title: L("Leave unmanaged devices out"),
+                                detail: "devices.exclude_unmanaged",
+                                isOn: $ws.configState.excludeUnmanaged,
+                                help: L("Figures, reports and alerts leave out devices that Jamf lists as unmanaged. A device with no managed state stays in, and so does one that is overdue or has no Jamf binary. Trends mark the day this changes, and every Mac that shares this workspace follows it.")
+                            )
+                        }
+                    }
+                }
+
                 // Branding: keys ARE in config.example.yaml and DEFAULT_CONFIG.
                 Card(padding: 18) {
                     VStack(alignment: .leading, spacing: 14) {
@@ -1150,14 +1170,19 @@ private struct OutputTab: View {
         }
     }
 
-    private func outputToggleRow(title: String, detail: String, isOn: Binding<Bool>) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.callout.weight(.medium)).foregroundStyle(Theme.Text.primary)
-                Text(detail).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+    private func outputToggleRow(
+        title: String, detail: String, isOn: Binding<Bool>, help: String? = nil
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.callout.weight(.medium)).foregroundStyle(Theme.Text.primary)
+                    Text(detail).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
+                }
+                Spacer()
+                PNPToggle(isOn: isOn, label: title)
             }
-            Spacer()
-            PNPToggle(isOn: isOn)
+            if let help { FieldHelp(text: help) }
         }
     }
 
@@ -1180,4 +1205,5 @@ private struct OutputTab: View {
 
 #if DEBUG
 #Preview("Config") { pagePreview(ConfigView()) }
+#Preview("Config, Output tab") { pagePreview(OutputTab()) }
 #endif

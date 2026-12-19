@@ -1,0 +1,134 @@
+{
+  "collectionSources" : {
+    "school-devices" : "live"
+  },
+  "date" : "2026-12-17",
+  "lastSeenBuckets" : {
+    "computers" : {
+      "sevenDaysOrMore" : 2,
+      "underSevenDays" : 4
+    },
+    "mobile" : {
+      "sevenDaysOrMore" : 2,
+      "underSevenDays" : 4
+    },
+    "mobilePlatforms" : {
+      "iOS" : {
+        "sevenDaysOrMore" : 1
+      },
+      "iPadOS" : {
+        "sevenDaysOrMore" : 1,
+        "underSevenDays" : 3
+      },
+      "tvOS" : {
+        "underSevenDays" : 1
+      }
+    }
+  },
+  "mobile" : {
+    "devices" : 6,
+    "managed" : 4,
+    "platforms" : {
+      "iOS" : {
+        "devices" : 1,
+        "managed" : 1,
+        "stale" : 1,
+        "staleAges" : {
+          "days" : {
+            "77" : 1
+          },
+          "flagged" : 0,
+          "older" : 0
+        },
+        "staleDays" : 30,
+        "supervised" : {
+          "met" : 1,
+          "of" : 1
+        },
+        "unmanaged" : 0
+      },
+      "iPadOS" : {
+        "devices" : 4,
+        "managed" : 2,
+        "stale" : 1,
+        "staleAges" : {
+          "days" : {
+            "1" : 3,
+            "77" : 1
+          },
+          "flagged" : 0,
+          "older" : 0
+        },
+        "staleDays" : 30,
+        "supervised" : {
+          "met" : 2,
+          "of" : 2
+        },
+        "unmanaged" : 1
+      },
+      "tvOS" : {
+        "devices" : 1,
+        "managed" : 1,
+        "stale" : 0,
+        "staleAges" : {
+          "days" : {
+            "1" : 1
+          },
+          "flagged" : 0,
+          "older" : 0
+        },
+        "staleDays" : 30,
+        "supervised" : {
+          "met" : 1,
+          "of" : 1
+        },
+        "unmanaged" : 0
+      }
+    },
+    "stale" : 2,
+    "staleAges" : {
+      "days" : {
+        "1" : 4,
+        "77" : 2
+      },
+      "flagged" : 0,
+      "older" : 0
+    },
+    "staleDays" : 30,
+    "supervised" : {
+      "met" : 4,
+      "of" : 4
+    },
+    "unmanaged" : 1
+  },
+  "mobileDeviceCount" : 6,
+  "osMajorCounts" : {
+    "iOS 27" : 1,
+    "iPadOS 18" : 4,
+    "macOS 26" : 6,
+    "tvOS 18" : 1
+  },
+  "osVersionCounts" : {
+    "iOS 27.0" : 1,
+    "iPadOS 18.1" : 4,
+    "macOS 26.6.2" : 6,
+    "tvOS 18.0" : 1
+  },
+  "source" : "jamf-cli",
+  "staleAges" : {
+    "days" : {
+      "1" : 4,
+      "77" : 2
+    },
+    "flagged" : 0,
+    "older" : 0
+  },
+  "staleCount" : 2,
+  "staleRule" : {
+    "basis" : [
+      "check_in"
+    ],
+    "days" : 30
+  },
+  "totalDevices" : 6
+}

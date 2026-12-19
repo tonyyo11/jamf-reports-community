@@ -8,6 +8,8 @@ struct SchoolOverviewView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var snapshot: SchoolFleetService.Snapshot = .empty
+    /// The fleet scope the device tiles count under, read with the snapshot.
+    @State private var scope: FleetScope = .whole
     @State private var scanTurnedOff = false
     @State private var checklist: GettingStartedChecklist?
     /// From the School daily summaries, which the snapshot does not hold.
@@ -34,6 +36,9 @@ struct SchoolOverviewView: View {
                 lastModified: workspace.demoMode ? nil : snapshot.collectedAt
             )
             if workspace.showsPlatformLens { PlatformLensControl() }
+            if loadedSource == dataSource, scope.excludesUnmanaged {
+                ScopeFootnote(note: snapshot.scoped(by: scope).scopeNote)
+            }
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("overview"))
             } else {
@@ -47,7 +52,7 @@ struct SchoolOverviewView: View {
                 if snapshot.devicesDate != nil {
                     let values = SchoolTileValues.make(
                         snapshot: snapshot, staleDays: staleDays,
-                        now: workspace.demoMode ? DemoData.referenceDate : Date())
+                        now: workspace.demoMode ? DemoData.referenceDate : Date(), scope: scope)
                     captioned { SchoolDeviceTiles(values: values) { values.query($0).open() } }
                 }
                 if let changes {
@@ -74,7 +79,9 @@ struct SchoolOverviewView: View {
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
         .tracksCollecting(into: $collecting)
-        .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: "\(dataSource)|\(reloads)|\(scopeKey)") {
+            await load()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -119,6 +126,13 @@ struct SchoolOverviewView: View {
     /// Changes when the profile does, and when demo mode flips under the same profile name.
     private var dataSource: String { "\(workspace.demoMode)|\(workspace.profile)" }
 
+    /// What reloads the scope: a save or a collect for a live workspace (the saved file is what
+    /// counts, so an unsaved toggle reloads nothing), the live setting for the demo.
+    private var scopeKey: String {
+        workspace.demoMode
+            ? "\(workspace.demoFleetScope.excludesUnmanaged)" : "\(workspace.overviewReloadCount)"
+    }
+
     /// Decodes off the main thread; the task is cancelled when `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
@@ -126,14 +140,18 @@ struct SchoolOverviewView: View {
             loadedSource = nil; snapshot = .empty; checklist = nil; platforms = .empty; changes = nil
         }
         let profile = workspace.profile
+        let scope = await workspace.fleetScopeForDevices()
         if workspace.demoMode {
             // The demo district, never this Mac's workspace; its checklist is done.
+            self.scope = scope
             snapshot = DemoData.schoolSnapshot
-            platforms = DemoData.platformOverview(for: profile)
+            platforms = DemoData.platformOverview(for: profile, scope: scope)
             workspace.revalidateLens(
-                platforms: TrendPlatforms.lensChoices(DemoData.platforms(for: profile)),
+                platforms: TrendPlatforms.lensChoices(
+                    DemoData.platforms(for: profile, scope: scope)),
                 for: profile)
-            changes = DemoData.overviewChanges(for: profile, format: percentFormat)
+            changes = DemoData.overviewChanges(
+                for: profile, format: percentFormat, scope: scope)
             loadedSource = source
             return
         }
@@ -165,6 +183,7 @@ struct SchoolOverviewView: View {
             }
         ) else { return }
         snapshot = loaded
+        self.scope = scope
         scanTurnedOff = scanOff
         platforms = built
         changes = changed

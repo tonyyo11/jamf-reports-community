@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="report-sha256" content="<run>">
+<title><run> — Jamf Instance Report</title>
+<style>
+/* Light mode is the default; dark mode is opt-in via data-theme="dark". */
+:root {
+  --accent: #2D5EA2;
+  --bg: #f5f7fa;
+  --bg2: #ffffff;
+  --card: #ffffff;
+  --text: #1a1a2e;
+  --subtext: #555;
+  --border: #dde;
+  --green: #2e7d32;
+  --yellow: #e65100;
+  --red: #c62828;
+}
+[data-theme="dark"] {
+  --bg: #1a1a2e;
+  --bg2: #16213e;
+  --card: #0f3460;
+  --text: #e0e0e0;
+  --subtext: #a0a0b0;
+  --border: #2a3a5e;
+  --green: #4caf50;
+  --yellow: #ff9800;
+  --red: #f44336;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+       background: var(--bg); color: var(--text); line-height: 1.5; }
+header { background: var(--bg2); border-bottom: 1px solid var(--border);
+         padding: 1.2rem 2rem; }
+.header-content { display: flex; justify-content: space-between; align-items: flex-start;
+                  gap: 1rem; }
+.header-actions { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+.controls { display: flex; gap: 0.4rem; }
+h1 { font-size: 1.6rem; color: var(--accent); }
+.subtitle { color: var(--subtext); font-size: 0.85rem; margin-top: 0.2rem; }
+.header-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin-top: 0.6rem;
+                font-size: 0.82rem; color: var(--subtext); }
+.header-facts strong { color: var(--text); font-weight: 600; }
+main { max-width: 1300px; margin: 0 auto; padding: 1.5rem 2rem 2rem; }
+h2 { font-size: 1.2rem; margin-bottom: 1rem; color: var(--text);
+     border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+h3 { font-size: 1rem; margin: 1rem 0 0.5rem; color: var(--subtext); }
+h4 { font-size: 0.9rem; margin: 0.8rem 0 0.4rem; color: var(--subtext); }
+.summary-block { margin-bottom: 1.5rem; }
+.glance-note { color: var(--subtext); font-size: 0.8rem; margin: -0.4rem 0 0.8rem; }
+.ai-note { color: var(--subtext); font-size: 0.75rem; margin-top: 0.4rem; }
+.glance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+               gap: 0.8rem; }
+.glance-tile { background: var(--card); border: 1px solid var(--border);
+               border-radius: 10px; padding: 0.9rem 1rem; }
+.glance-label { font-size: 0.8rem; color: var(--subtext); overflow-wrap: anywhere; }
+.glance-value { font-size: 1.9rem; font-weight: 700; line-height: 1.2; margin: 0.15rem 0; }
+.glance-change { font-size: 0.78rem; }
+.glance-change.better { color: var(--green); }
+.glance-change.worse { color: var(--red); }
+.glance-change.flat, .glance-change.none { color: var(--subtext); }
+.glance-was { margin-left: 0.5rem; color: var(--subtext); }
+.glance-sub { font-size: 0.75rem; color: var(--subtext); margin-top: 0.15rem; }
+.attention-list { list-style: none; }
+.attention-list li { background: var(--card); border: 1px solid var(--border);
+                     border-left: 4px solid var(--yellow); border-radius: 6px;
+                     padding: 0.5rem 0.8rem; margin-bottom: 0.4rem; font-size: 0.92rem; }
+.attention-list a { color: var(--text); text-decoration: none; }
+.attention-list a:hover { text-decoration: underline; }
+.attention-clear { color: var(--green); font-size: 0.95rem; }
+.group-section { margin-bottom: 0.8rem; }
+details.group { background: var(--card); border: 1px solid var(--border);
+                border-radius: 10px; }
+details.group > summary { cursor: pointer; padding: 0.8rem 1rem; font-size: 1.02rem;
+                          list-style: none; }
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary::before { content: "▸"; display: inline-block;
+                                  margin-right: 0.6rem; color: var(--subtext); }
+details.group[open] > summary::before { content: "▾"; }
+.grp-title { font-weight: 600; }
+.grp-sum { color: var(--subtext); font-size: 0.9rem; }
+.group-body { padding: 0 1rem 1rem; }
+.block { margin-top: 1rem; overflow-x: auto; }
+.block > h3 { margin-top: 0; }
+.block-note { color: var(--subtext); font-size: 0.85rem; margin-bottom: 0.6rem; }
+.block table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+details.show-all { margin-top: 0.6rem; }
+details.show-all > summary { cursor: pointer; color: var(--accent); font-size: 0.85rem;
+                             padding: 0.2rem 0; }
+.definitions dt { font-weight: 600; margin-top: 0.6rem; }
+.definitions dd { color: var(--subtext); font-size: 0.9rem; }
+.tiles-row { display: flex; flex-wrap: wrap; gap: 1rem; }
+.tile { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+        padding: 1.2rem 1.5rem; min-width: 140px; text-align: center; }
+.tile.ok { border-color: var(--green); }
+.tile.warn { border-color: var(--yellow); }
+.tile.bad { border-color: var(--red); }
+.tile-value { font-size: 2rem; font-weight: 700; }
+.tile-label { font-size: 0.8rem; color: var(--subtext); margin-top: 0.3rem;
+              overflow-wrap: anywhere; }
+table th, table td { padding: 0.6rem 1rem; text-align: left;
+                     border-bottom: 1px solid var(--border); }
+table th { background: var(--bg2); font-weight: 600; }
+tr.row-error td { color: #c62828; }
+tr.row-warn td { color: #e65100; }
+[data-theme="dark"] tr.row-error td { color: #ff6b6b; }
+[data-theme="dark"] tr.row-warn td { color: #ffd166; }
+.count-cards { display: flex; flex-wrap: wrap; gap: 1rem; }
+.count-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+              padding: 1rem 1.5rem; min-width: 160px; text-align: center; }
+.count-value { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+.count-label { font-size: 0.8rem; color: var(--subtext); margin-top: 0.25rem;
+               overflow-wrap: anywhere; }
+.theme-toggle, .ctl { background: none; border: 1px solid var(--border);
+                      border-radius: 6px; padding: 0.4rem 0.8rem; color: var(--text);
+                      cursor: pointer; }
+.ctl { font-size: 0.75rem; padding: 0.25rem 0.6rem; }
+footer { text-align: center; padding: 2rem; font-size: 0.8rem; color: var(--subtext); }
+footer a { color: var(--accent); }
+.history-svg { display: block; width: 100%; max-width: 620px; height: auto;
+               overflow: visible; }
+.compliance-hero {
+  padding: 1.8rem 2rem; border-radius: 12px; margin-bottom: 1rem;
+  text-align: center; border: 2px solid transparent;
+}
+.compliance-hero-green { background: #e8f5e9; border-color: var(--green); }
+.compliance-hero-amber { background: #fff3e0; border-color: var(--yellow); }
+.compliance-hero-red   { background: #ffebee; border-color: var(--red); }
+[data-theme="dark"] .compliance-hero-green { background: #1b3a1e; }
+[data-theme="dark"] .compliance-hero-amber { background: #3e2a00; }
+[data-theme="dark"] .compliance-hero-red   { background: #3b0d0d; }
+.compliance-hero-value { font-size: 3.5rem; font-weight: 800; color: var(--text); }
+.compliance-hero-label { font-size: 1rem; color: var(--subtext); margin-top: 0.4rem; }
+.empty-note { color: var(--subtext); font-size: 0.85rem; font-style: italic;
+              margin-top: 0.4rem; }
+.device-link { color: inherit; text-decoration: underline dotted; }
+.device-anchor { display: block; visibility: hidden; height: 0; }
+:target { background: rgba(255,234,0,0.18); transition: background 0.4s ease; }
+.skip-link {
+  position: absolute;
+  top: -999px;
+  left: 0;
+  background: #004165;
+  color: #fff;
+  padding: 8px 16px;
+  border-radius: 0 0 6px 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  z-index: 9999;
+  text-decoration: none;
+}
+.skip-link:focus { top: 0; }
+/* HtmlSectionFormatters additions */
+.sev-pill { display: inline-block; padding: 0.15em 0.55em; border-radius: 4px;
+            font-size: 0.75rem; font-weight: 600; letter-spacing: 0.03em; }
+.sev-critical { background: #8b0000; color: #fff; }
+.sev-high     { background: #c62828; color: #fff; }
+.sev-error    { background: #c62828; color: #fff; }
+.sev-medium   { background: #e65100; color: #fff; }
+.sev-warn     { background: #f9a825; color: #000; }
+.sev-info     { background: #1565c0; color: #fff; }
+.sev-unknown  { background: var(--border); color: var(--text); }
+[data-theme="dark"] .sev-critical { background: #ff1744; }
+[data-theme="dark"] .sev-high     { background: #ff5252; }
+[data-theme="dark"] .sev-error    { background: #ff5252; }
+[data-theme="dark"] .sev-medium   { background: #ff9800; }
+[data-theme="dark"] .sev-warn     { background: #ffd740; color: #000; }
+[data-theme="dark"] .sev-info     { background: #448aff; }
+.section-list { padding-left: 1.5rem; font-size: 0.9rem; }
+.section-list li { margin-bottom: 0.25rem; }
+.count-sublabel { font-size: 0.75rem; color: var(--subtext); margin-top: 0.15rem; }
+p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-style: italic; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden;
+                   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-contrast: more) {
+  :root[data-theme="light"] { --subtext: #333; --border: #555; --green: #1b5e20;
+                              --yellow: #8a3200; }
+  :root[data-theme="dark"] { --subtext: #e4e4ee; --border: #9aa8cc; --green: #81c784;
+                             --yellow: #ffb74d; --red: #ff8a80; }
+  a { text-decoration: underline; }
+  .data-table th, .data-table td { border-bottom: 1px solid var(--border); }
+  .cohort-bar-bg { outline: 1px solid var(--border); }
+}
+.chart-series { color: var(--c); }
+[data-theme="dark"] .chart-series { color: var(--c-dark); }
+.svg-bar-chart { display: block; width: 100%; max-width: 640px; height: auto; }
+.cohort-bar-section { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; }
+.cohort-bar-row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; }
+.cohort-bar-key { min-width: 6rem; max-width: 40%; flex: 0 1 auto; overflow: hidden;
+                  text-overflow: ellipsis; white-space: nowrap; color: var(--subtext); }
+.cohort-bar-bg  { flex: 1; min-width: 0; height: 16px; background: var(--border);
+                  border-radius: 3px; overflow: hidden; }
+.cohort-bar-fill { height: 100%; background: var(--bar, var(--accent)); border-radius: 3px; }
+[data-theme="dark"] .cohort-bar-fill { background: var(--bar-dark, var(--accent)); }
+/* Print is always the light page, whichever theme is on screen. */
+@media print {
+  [data-theme="dark"] .cohort-bar-fill { background: var(--bar, var(--accent)); }
+  [data-theme="dark"] .chart-series { color: var(--c); }
+}
+.cohort-bar-n   { min-width: 3rem; flex: none; text-align: right; white-space: nowrap; }
+/* Cleanup Analysis tab strip */
+.cleanup-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem;
+                border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
+.cleanup-tab { background: none; border: 1px solid var(--border); border-radius: 6px 6px 0 0;
+               padding: 0.35rem 0.75rem; font-size: 0.85rem; cursor: pointer; color: var(--text); }
+.cleanup-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.cleanup-badge { display: inline-block; background: var(--bg); color: var(--subtext);
+                 font-size: 0.72rem; border-radius: 10px; padding: 0 0.4em;
+                 margin-left: 0.3em; }
+.cleanup-tab.active .cleanup-badge { background: rgba(255,255,255,0.25); color: #fff; }
+.cleanup-pane { display: none; }
+.cleanup-pane.active { display: block; }
+.cleanup-note { font-size: 0.8rem; color: var(--subtext); margin-bottom: 0.5rem; }
+.cleanup-ok { color: var(--green); font-size: 0.9rem; padding: 0.4rem 0; }
+/* Timeline section */
+.timeline-note { font-size: 0.8rem; color: var(--subtext); margin-bottom: 0.75rem; }
+@media (prefers-reduced-motion: reduce) {
+  :target { transition: none; }
+}
+/* Print: light colours, no controls, and every group open (the script opens them
+   before printing; the PDF export renders them open). */
+@media print {
+  :root, [data-theme="dark"] {
+    --bg: #ffffff !important;
+    --bg2: #ffffff !important;
+    --card: #ffffff !important;
+    --text: #000000 !important;
+    --subtext: #444 !important;
+    --border: #bbb !important;
+  }
+  body { background: #fff !important; color: #000 !important; }
+  header { background: #fff !important; }
+  .compliance-hero-green { background: #e8f5e9 !important; }
+  .compliance-hero-amber { background: #fff3e0 !important; }
+  .compliance-hero-red   { background: #ffebee !important; }
+  .theme-toggle, .controls, .skip-link { display: none !important; }
+  /* Bars and severity pills are backgrounds, which print leaves out by default. */
+  .cohort-bar-bg, .cohort-bar-fill, .sev-pill {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  /* No disclosure markers: print opens every group. The [open] selector is needed,
+     since it is more specific than the screen's own marker rule. */
+  details > summary { list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details.group > summary::before, details.group[open] > summary::before {
+    content: ""; margin: 0;
+  }
+  /* A heading stays with what it introduces, and a box shorter than a page is not
+     cut by a page break. The engine leaves a longer one to break where it must. */
+  h2, h3, h4, details > summary { break-after: avoid; page-break-after: avoid; }
+  /* WebKit's print ignores break-after: avoid. A heading's box takes in room for a
+     few lines below it (padding), which the next element then overlaps (negative
+     margin), and the box is never split: when those lines do not fit, the heading
+     moves to the next page with them. */
+  h2, h3, details.group > summary {
+    break-inside: avoid; page-break-inside: avoid;
+    padding-bottom: 9rem; margin-bottom: -8.4rem;
+  }
+  /* A table never runs past the page: print cannot scroll it, so it was cut off.
+     Long values wrap where the table renderer marks them (`breakable`). */
+  .block { overflow: visible; }
+  /* A group's first block may break: when it is nearly a page tall it did not fit
+     beside the heading, which was then left alone on a page. The chart is narrower
+     so a day-by-day table below it still fits the page with the heading. */
+  .group-body > .block:first-child { break-inside: auto; page-break-inside: auto; }
+  .history-svg { max-width: 440px; }
+  .block table { font-size: 0.8rem; }
+  .block td { overflow-wrap: break-word; }
+  .glance-tile, .tile, .count-card, .compliance-hero, .attention-list li, .block {
+    break-inside: avoid; page-break-inside: avoid;
+  }
+  /* A group runs past a page, so a card border would be cut at every break; it prints
+     as a ruled section instead. */
+  details.group { border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+  /* The five security tiles share one row; wrapped, they printed as three over two. */
+  .tiles-row { flex-wrap: nowrap; gap: 0.6rem; }
+  .tiles-row .tile { flex: 1 1 0; min-width: 0; padding: 0.8rem 0.4rem; }
+  .tiles-row .tile-value { font-size: 1.5rem; }
+  .count-card { flex: 1 1 8rem; min-width: 0; }
+  a { color: #000 !important; text-decoration: none; }
+  /* A footer that spills past the last page printed its note alone, or cut in two. */
+  footer { padding: 0; break-inside: avoid; page-break-inside: avoid; }
+  footer p { margin: 0.1rem 0; }
+  footer .verify-footer { font-size: 8px !important; margin-top: 0 !important; line-height: 1.2; }
+  main > section:last-child { margin-bottom: 0; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<header>
+  <div class="header-content">
+    <div>
+      <h1><run></h1>
+      <p class="subtitle"><run></p>
+      <p class="header-facts">
+      <span class="fact">Profile: <strong>scope</strong></span>
+      <span class="fact">Data collected: <strong><run></strong></span>
+      <span class="fact">Macs: <strong>30</strong></span>
+      <span class="fact">Reporting week: <strong>ending 2026-12-17</strong></span>
+      </p>
+    </div>
+    <div class="header-actions">
+      <div class="controls" role="group" aria-label="Section controls">
+        <button type="button" class="ctl" data-action="expand">Expand all</button>
+        <button type="button" class="ctl" data-action="collapse">Collapse all</button>
+      </div>
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme"
+        aria-pressed="false">&#9728; / &#9790;</button>
+    </div>
+  </div>
+</header>
+<main id="main-content">
+<section class="summary-block" id="at-a-glance">
+  <h2>At a glance</h2>
+  <p class="glance-note">As of 2026-12-17. No earlier summary to compare with.</p>
+  <div class="glance-grid">
+    <div class="glance-tile">
+      <div class="glance-label">Security score</div>
+      <div class="glance-value">75.1</div>
+      <div class="glance-change none">No earlier figure</div>
+    </div>
+    <div class="glance-tile">
+      <div class="glance-label">P0 security gaps</div>
+      <div class="glance-value">26</div>
+      <div class="glance-change none">No earlier figure</div>
+    </div>
+    <div class="glance-tile">
+      <div class="glance-label">Stale Macs (&gt;30 days)</div>
+      <div class="glance-value">4</div>
+      <div class="glance-change none">No earlier figure</div>
+      <div class="glance-sub">includes 2 without the Jamf binary, listed apart</div>
+    </div>
+    <div class="glance-tile">
+      <div class="glance-label">Compliance (4-control proxy)</div>
+      <div class="glance-value">37.9%</div>
+      <div class="glance-change none">No earlier figure</div>
+    </div>
+  </div>
+</section>
+<section class="summary-block" id="needs-attention">
+  <h2>Needs attention</h2>
+  <ul class="attention-list">
+<li><a href="#intervention-list">4 Macs have not checked in for more than 30 days (includes 2 without the Jamf binary, listed apart).</a></li>
+<li><a href="#intervention-list">2 Macs enrolled but never received the Jamf binary: never checked in, and not managed or never inventoried. Mark each computer as managed in Jamf Pro, deploy the binary another way, or run sudo profiles renew -type enrollment on the Mac.</a></li>
+<li><a href="#security-controls">26 P0 security gaps need action: FileVault, SIP or Firewall is off.</a></li>
+<li><a href="#mobile-fleet">2 mobile devices have a jailbreak detected.</a></li>
+<li><a href="#mobile-fleet">2 mobile devices are not managed.</a></li>
+<li><a href="#mobile-fleet">3 mobile devices do not meet the passcode requirement.</a></li>
+<li><a href="#mobile-fleet">2 mobile devices have data protection off.</a></li>
+<li><a href="#mobile-fleet">10 mobile devices have not updated inventory for more than 30 days.</a></li>
+</ul>
+</section>
+<section class="group-section">
+<details class="group" id="grp-security">
+  <summary><span class="grp-title">Security and compliance</span><span class="grp-sum"> — 26 P0 gaps</span></summary>
+  <div class="group-body">
+<div class="block" id="security-controls">
+  <h3>Security controls</h3>
+  <section class="tiles-row">
+<div class="tile ">
+  <div class="tile-value">30</div>
+  <div class="tile-label">Computers</div>
+</div>
+<div class="tile warn">
+  <div class="tile-value">80.0%</div>
+  <div class="tile-label">FileVault</div>
+  <div class="tile-label">not reported: 1</div>
+</div>
+<div class="tile warn">
+  <div class="tile-value">83.3%</div>
+  <div class="tile-label">SIP</div>
+  <div class="tile-label">not reported: 1</div>
+</div>
+<div class="tile bad">
+  <div class="tile-value">40.0%</div>
+  <div class="tile-label">Firewall</div>
+  <div class="tile-label">not reported: 1</div>
+</div>
+<div class="tile warn">
+  <div class="tile-value">83.3%</div>
+  <div class="tile-label">Gatekeeper</div>
+  <div class="tile-label">not reported: 1</div>
+</div>
+</section>
+<p class="block-note">Security gaps to remediate: FileVault off on 5 Macs, SIP off on 4 Macs, Firewall off on 17 Macs, Gatekeeper off on 4 Macs. 4 control values were not reported by Jamf and not counted as gaps.</p>
+<p class="block-note">All 26 P0 gaps listed, on 18 Macs. A Mac that fails two controls counts twice.</p>
+<table class="data-table"><caption class="visually-hidden">Security controls</caption>
+  <thead><tr><th scope="col">Computer</th><th scope="col">Serial</th><th scope="col">Failing controls</th></tr></thead>
+  <tbody><tr><td>Fleet-Mac-01</td><td>FXTR0201FS</td><td>FileVault, SIP, Firewall</td></tr>
+<tr><td>Fleet-Mac-02</td><td>FXTR0202FS</td><td>FileVault, SIP, Firewall</td></tr>
+<tr><td>Fleet-Mac-03</td><td>FXTR0203FS</td><td>FileVault, SIP, Firewall</td></tr>
+<tr><td>Fleet-Mac-04</td><td>FXTR0204FS</td><td>FileVault, SIP, Firewall</td></tr>
+<tr><td>Fleet-Mac-05</td><td>FXTR0205FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-07</td><td>FXTR0207FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-09</td><td></td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-11</td><td>FXTR0211FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-12</td><td>FXTR0212FS</td><td>FileVault</td></tr>
+<tr><td>Fleet-Mac-13</td><td>FXTR0213FS</td><td>Firewall</td></tr></tbody>
+</table><details class="show-all">
+  <summary>Show all 18</summary>
+  <table class="data-table"><caption class="visually-hidden">Security controls</caption>
+  <thead><tr><th scope="col">Computer</th><th scope="col">Serial</th><th scope="col">Failing controls</th></tr></thead>
+  <tbody><tr><td>Fleet-Mac-15</td><td>FXTR0215FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-17</td><td>FXTR0217FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-19</td><td>FXTR0219FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-21</td><td>FXTR0221FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-23</td><td>FXTR0223FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-25</td><td>FXTR0225FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-27</td><td>FXTR0227FS</td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-29</td><td>FXTR0229FS</td><td>Firewall</td></tr></tbody>
+</table>
+</details>
+</div>
+  </div>
+</details>
+</section>
+<section class="group-section">
+<details class="group" id="grp-patching">
+  <summary><span class="grp-title">Patching</span><span class="grp-sum"></span></summary>
+  <div class="group-body">
+<div class="block" id="os-chart">
+  <h3>OS version distribution</h3>
+  <div class="cohort-bar-section"><div class="cohort-bar-row">
+  <span class="cohort-bar-key" title="14.5">14.5</span>
+  <div class="cohort-bar-bg">
+    <div class="cohort-bar-fill" style="width:100%;--bar:#0E3B7A;--bar-dark:#B0CEF6"
+         aria-label="14.5: 20 devices"></div>
+  </div>
+  <span class="cohort-bar-n">20</span>
+</div>
+<div class="cohort-bar-row">
+  <span class="cohort-bar-key" title="15.1">15.1</span>
+  <div class="cohort-bar-bg">
+    <div class="cohort-bar-fill" style="width:25%;--bar:#7628BB;--bar-dark:#CBA6EC"
+         aria-label="15.1: 5 devices"></div>
+  </div>
+  <span class="cohort-bar-n">5</span>
+</div>
+<div class="cohort-bar-row">
+  <span class="cohort-bar-key" title="12.0.1">12.0.1</span>
+  <div class="cohort-bar-bg">
+    <div class="cohort-bar-fill" style="width:20%;--bar:#6A510C;--bar-dark:#E2AC19"
+         aria-label="12.0.1: 4 devices"></div>
+  </div>
+  <span class="cohort-bar-n">4</span>
+</div></div>
+</div>
+  </div>
+</details>
+</section>
+<section class="group-section">
+<details class="group" id="grp-devices">
+  <summary><span class="grp-title">Computers needing intervention</span><span class="grp-sum"> — 4 Macs idle over 30 days (includes 2 without the Jamf binary, listed apart)</span></summary>
+  <div class="group-body">
+<div class="block" id="intervention-list">
+  <h3>Macs to follow up (5)</h3>
+  
+<p class="block-note">3 with no check-in for more than 30 days, 2 enrolled without the Jamf binary. Macs without the binary are not counted as stale. The fleet totals and percentages in this report come from Jamf&#39;s own summaries and may still include them.</p><table class="data-table"><caption class="visually-hidden">Macs to follow up (5)</caption>
+  <thead><tr><th scope="col">Computer</th><th scope="col">Serial</th><th scope="col">Primary User</th><th scope="col">Days Since Check-in</th><th scope="col">Last Contact</th><th scope="col">Reason</th></tr></thead>
+  <tbody><tr><td>Fleet-Mac-03</td><td>FXTR0203FS</td><td>—</td><td>never</td><td>—</td><td>Jamf binary missing</td></tr>
+<tr><td>Fleet-Mac-10</td><td>FXTR0210FS</td><td>—</td><td>never</td><td>—</td><td>Jamf binary missing</td></tr>
+<tr><td>Fleet-Mac-01</td><td>FXTR0201FS</td><td>—</td><td>107</td><td>—</td><td>—</td></tr>
+<tr><td>Fleet-Mac-02</td><td>FXTR0202FS</td><td>—</td><td>107</td><td>—</td><td>—</td></tr>
+<tr><td>Fleet-Mac-12</td><td>FXTR0212FS</td><td>—</td><td>107</td><td>—</td><td>—</td></tr></tbody>
+</table>
+</div>
+  </div>
+</details>
+</section>
+<section class="group-section">
+<details class="group" id="grp-trends">
+  <summary><span class="grp-title">Trends</span><span class="grp-sum"> — 1 day of history, latest 2026-12-17</span></summary>
+  <div class="group-body">
+<div class="block" id="timeline">
+  <h3>Historical trends</h3>
+  <p class="empty-note">Only 1 snapshot available — collect more runs to see
+trends.</p>
+
+<details class="show-all">
+  <summary>Daily values (1)</summary>
+  <table class="data-table"><caption class="visually-hidden">Historical trends</caption>
+  <thead><tr><th scope="col">Date</th><th scope="col">Macs</th><th scope="col">FileVault</th><th scope="col">SIP</th><th scope="col">Compliance</th></tr></thead>
+  <tbody><tr><td>2026-12-17</td><td>30</td><td>80.0%</td><td>83.3%</td><td>37.9%</td></tr></tbody>
+</table>
+</details>
+</div>
+  </div>
+</details>
+</section>
+<section class="group-section">
+<details class="group" id="grp-mobile">
+  <summary><span class="grp-title">Mobile devices</span><span class="grp-sum"> — 10 devices · 5 iPad · 5 iPhone</span></summary>
+  <div class="group-body">
+<div class="block" id="mobile-fleet">
+  <h3>Mobile devices (10)</h3>
+  <div class="count-cards">
+<div class="count-card">
+  <div class="count-value">5</div>
+  <div class="count-label">iPad</div>
+  
+</div>
+<div class="count-card">
+  <div class="count-value">5</div>
+  <div class="count-label">iPhone</div>
+  
+</div>
+<div class="count-card">
+  <div class="count-value">8</div>
+  <div class="count-label">Managed</div>
+  <div class="count-sublabel">of 10</div>
+</div>
+<div class="count-card">
+  <div class="count-value">0</div>
+  <div class="count-label">Supervised</div>
+  <div class="count-sublabel">of 10</div>
+</div>
+<div class="count-card">
+  <div class="count-value">7</div>
+  <div class="count-label">Passcode compliant</div>
+  <div class="count-sublabel">of 10 reporting</div>
+</div>
+<div class="count-card">
+  <div class="count-value">5</div>
+  <div class="count-label">Activation Lock on</div>
+  <div class="count-sublabel">of 10 reporting</div>
+</div>
+<div class="count-card">
+  <div class="count-value">2</div>
+  <div class="count-label">Jailbreak detected</div>
+  <div class="count-sublabel">of 10 reporting</div>
+</div>
+</div>
+<p class="block-note">OS versions by platform.</p>
+<div class="cohort-bar-section"><div class="cohort-bar-row">
+  <span class="cohort-bar-key" title="iPadOS 8.1">iPadOS 8.1</span>
+  <div class="cohort-bar-bg">
+    <div class="cohort-bar-fill" style="width:100%;--bar:#095D71;--bar-dark:#22C4ED"
+         aria-label="iPadOS 8.1: 4 devices"></div>
+  </div>
+  <span class="cohort-bar-n">4</span>
+</div>
+<div class="cohort-bar-row">
+  <span class="cohort-bar-key" title="iOS 7.1.2">iOS 7.1.2</span>
+  <div class="cohort-bar-bg">
+    <div class="cohort-bar-fill" style="width:75%;--bar:#5D6E85;--bar-dark:#909FB2"
+         aria-label="iOS 7.1.2: 3 devices"></div>
+  </div>
+  <span class="cohort-bar-n">3</span>
+</div>
+<div class="cohort-bar-row">
+  <span class="cohort-bar-key" title="iOS 8.1">iOS 8.1</span>
+  <div class="cohort-bar-bg">
+    <div class="cohort-bar-fill" style="width:50%;--bar:#095D71;--bar-dark:#22C4ED"
+         aria-label="iOS 8.1: 2 devices"></div>
+  </div>
+  <span class="cohort-bar-n">2</span>
+</div>
+<div class="cohort-bar-row">
+  <span class="cohort-bar-key" title="iPadOS 8.0.2">iPadOS 8.0.2</span>
+  <div class="cohort-bar-bg">
+    <div class="cohort-bar-fill" style="width:25%;--bar:#074150;--bar-dark:#71DAF4"
+         aria-label="iPadOS 8.0.2: 1 device"></div>
+  </div>
+  <span class="cohort-bar-n">1</span>
+</div></div>
+</div>
+  </div>
+</details>
+</section>
+<section class="group-section">
+<details class="group" id="audit-appendix">
+  <summary><span class="grp-title">Audit appendix</span><span class="grp-sum"> — 6 data sources · 24 not included</span></summary>
+  <div class="group-body">
+<div class="block" id="appendix-sources">
+  <h3>Data sources</h3>
+  <table class="data-table"><caption class="visually-hidden">Data sources</caption>
+  <thead><tr><th scope="col">Source</th><th scope="col">Newest snapshot</th></tr></thead>
+  <tbody><tr><td>Computers (computers)</td><td><run></td></tr>
+<tr><td>Daily summaries (snapshots/<wbr>summaries)</td><td>2026-12-17</td></tr>
+<tr><td>Device compliance (device-compliance)</td><td><run></td></tr>
+<tr><td>Mobile devices (mobile-devices-list)</td><td><run></td></tr>
+<tr><td>Overview (overview)</td><td><run></td></tr>
+<tr><td>Security report (security)</td><td><run></td></tr></tbody>
+</table>
+</div>
+<div class="block" id="appendix-definitions">
+  <h3>Metric definitions</h3>
+  <dl class="definitions">
+<dt>Stale</dt><dd>A Mac with no check-in for more than 30 days (thresholds.stale_device_days and stale_basis). At a glance counts from the daily summary, which includes Macs enrolled without the Jamf binary; the lists count from the computers snapshot and show those Macs under their own reason.</dd>
+<dt>P0 security gap</dt><dd>A Mac measured off for FileVault, SIP or Firewall at the Fail level, counted once per control.</dd>
+<dt>P1 security gap</dt><dd>A Mac measured off for Gatekeeper at the Fail level.</dd>
+<dt>Security score</dt><dd>A weighted share of the Macs that pass each factor. Factors and weights: FileVault 15, SIP 10, Firewall 10, Gatekeeper 5, Secure Boot at full security 5, Bootstrap token escrowed 5, macOS current (30-day grace) 15, XProtect current (14-day grace) 5, Patch compliance 10, Checked in within 30 days 5. A factor with no data is dropped and the rest renormalised.</dd>
+<dt>Patch compliance</dt><dd>Computers on the latest version of their patch title, over all computers on tracked titles. Not an average of the titles&#39; percentages.</dd>
+<dt>On current macOS</dt><dd>A Mac running the newest release of its own major version, per the SOFA feed.</dd>
+<dt>Compliance</dt><dd>The share of Macs with none of the four security controls failing. A proxy: no benchmark failure count is configured.</dd>
+<dt>Change</dt><dd>There is no earlier daily summary to compare with.</dd>
+</dl>
+</div>
+<div class="block" id="appendix-policy">
+  <h3>Security policy in effect</h3>
+  <table class="data-table"><caption class="visually-hidden">Security policy in effect</caption>
+  <thead><tr><th scope="col">Setting</th><th scope="col">Level</th></tr></thead>
+  <tbody><tr><td>FileVault</td><td>Fail</td></tr>
+<tr><td>System Integrity Protection</td><td>Fail</td></tr>
+<tr><td>Firewall</td><td>Fail</td></tr>
+<tr><td>Gatekeeper</td><td>Fail</td></tr>
+<tr><td>FileVault off on a hardware-encrypted Mac</td><td>Same as FileVault</td></tr>
+<tr><td>Score factors</td><td>Defaults</td></tr></tbody>
+</table>
+</div>
+<div class="block" id="appendix-omitted">
+  <h3>Not included in this report</h3>
+  <ul class="section-list">
+<li>Jamf fleet dashboard — not collected yet; with jamf-cli 1.31.0 or later, collect saves jamf-cli&#39;s dashboard every two days</li>
+<li>Compliance posture — the device-compliance rows carry no failure count, so no Mac can be called compliant or not</li>
+<li>Security agent health — not configured: no security_agents in config.yaml</li>
+<li>Exception list — not configured: no exceptions: block in config.yaml</li>
+<li>Protect alerts — not configured: protect.enabled is off in config.yaml</li>
+<li>Protect agents — not configured: protect.enabled is off in config.yaml</li>
+<li>Audit findings — no audit findings in the snapshot</li>
+<li>Patch compliance chart — no patch-status snapshot</li>
+<li>Patch titles behind — no patch-status snapshot</li>
+<li>Patch version history — no patch-status history</li>
+<li>OS currency — the SOFA feed is not cached; a collect fetches it</li>
+<li>Deployments and patch policies — no App Installers deployment or patch policy snapshot</li>
+<li>Policy findings — no policy-status snapshot</li>
+<li>Configuration profile failures — no profile-status snapshot</li>
+<li>App install failures — no app-status snapshot</li>
+<li>Cleanup analysis — no classic-policies snapshot</li>
+<li>Recent failures — no patch or update failures in the snapshots</li>
+<li>Purchase cohorts — no PO dates in the inventory</li>
+<li>Buildings — every Mac is unassigned</li>
+<li>Departments — every Mac is unassigned</li>
+<li>Catalog overview — no catalog snapshots</li>
+<li>At a glance: Patch compliance — the daily summary has no value for it</li>
+<li>At a glance: On current macOS — the daily summary has no value for it</li>
+<li>Computer and mobile device inventory — the full lists are in the workbook, not in an HTML report that is forwarded</li>
+</ul>
+</div>
+  </div>
+</details>
+</section>
+</main>
+<footer>
+  <p>Generated by <run> &middot;
+    <a href="https://github.com/tonyyo11/jamf-reports-community"
+    >tonyyo11/jamf-reports-community</a></p>
+  <p class="verify-footer" style="margin-top:8px;font-size:11px;opacity:0.7">
+    Integrity check, not a signature. SHA-256 <code><run></code> is stored in this file, so it detects damage or a partial copy, not a deliberate edit (anyone who edits the file can recompute it). To check: replace the hash here and in the <code>report-sha256</code> meta tag with 64 zeros, then run <code>shasum -a 256 report.html</code>. To show the file is unchanged since it was generated, compare with the <code>[ok] sha256:</code> line in the run log, kept outside this file.
+  </p>
+</footer>
+<script>
+(function() {
+  // Restore persisted theme preference; default is light.
+  const saved = localStorage.getItem('jr-theme');
+  if (saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+})();
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('jr-theme', next);
+  const btn = document.querySelector('.theme-toggle');
+  if (btn) btn.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
+}
+// Expand all / Collapse all.
+document.addEventListener('click', function(e) {
+  var ctl = e.target.closest('[data-action]');
+  if (!ctl) { return; }
+  var open = ctl.getAttribute('data-action') === 'expand';
+  document.querySelectorAll('details').forEach(function(d) { d.open = open; });
+});
+// A link to something inside a closed group opens the groups around it first.
+document.addEventListener('click', function(e) {
+  var link = e.target.closest('a[href^="#"]');
+  if (!link) { return; }
+  jrReveal(decodeURIComponent(link.getAttribute('href').slice(1)));
+});
+function jrReveal(id) {
+  var target = document.getElementById(id);
+  if (!target) { return; }
+  if (target.tagName === 'DETAILS') { target.open = true; }
+  for (var n = target.parentElement; n; n = n.parentElement) {
+    if (n.tagName === 'DETAILS') { n.open = true; }
+  }
+}
+window.addEventListener('load', function() {
+  if (location.hash.length > 1) {
+    jrReveal(decodeURIComponent(location.hash.slice(1)));
+  }
+});
+// Printing shows everything: open every group, then put back what was closed.
+var jrOpenedForPrint = [];
+window.addEventListener('beforeprint', function() {
+  jrOpenedForPrint = [];
+  document.querySelectorAll('details:not([open])').forEach(function(d) {
+    d.open = true;
+    jrOpenedForPrint.push(d);
+  });
+});
+window.addEventListener('afterprint', function() {
+  jrOpenedForPrint.forEach(function(d) { d.open = false; });
+  jrOpenedForPrint = [];
+});
+// Cleanup Analysis tab navigation.
+// Buttons have class="cleanup-tab" and data-target="cpane-<id>".
+// Panes have id="cpane-<id>" and class="cleanup-pane [active]".
+document.addEventListener('click', function(e) {
+  var btn = e.target.closest('.cleanup-tab');
+  if (!btn) return;
+  var container = btn.closest('.cleanup-tabs');
+  if (!container) return;
+  // Deactivate all sibling tabs.
+  container.querySelectorAll('.cleanup-tab').forEach(function(t) {
+    t.classList.remove('active');
+    t.setAttribute('aria-selected', 'false');
+    t.setAttribute('tabindex', '-1');
+  });
+  // Activate the clicked tab.
+  btn.classList.add('active');
+  btn.setAttribute('aria-selected', 'true');
+  btn.setAttribute('tabindex', '0');
+  // Deactivate all panes in the same block, then activate the target.
+  var block = btn.closest('.block');
+  if (block) {
+    block.querySelectorAll('.cleanup-pane').forEach(function(p) {
+      p.classList.remove('active');
+    });
+    var target = document.getElementById(btn.getAttribute('data-target'));
+    if (target) target.classList.add('active');
+  }
+});
+</script>
+</body>
+</html>

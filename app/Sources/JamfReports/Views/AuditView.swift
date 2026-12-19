@@ -1263,7 +1263,7 @@ struct AuditView: View {
             deploymentCard = DemoData.deploymentHealth
             managementSettings = DemoData.managementSettings
             configUnreadable = false
-            mobileFindingList = DemoData.mobileAuditFindings
+            mobileFindingList = DemoData.mobileAuditFindings(scope: workspace.demoFleetScope)
             findingsLoadedKey = key
             loadedKey = key
             return
@@ -1428,7 +1428,11 @@ struct AuditView: View {
         let staleDays = workspace.configState.staleRule.days
         if let mobile = await ScreenLoad.paint(
             stillCurrent: { profile == workspace.profile && !workspace.demoMode },
-            read: { mobileDevicesFindings(profile: profile, staleDays: staleDays, now: Date()) }
+            read: {
+                mobileDevicesFindings(
+                    profile: profile, staleDays: staleDays, now: Date(),
+                    scope: FleetScope.load(profile: profile))
+            }
         ) { mobileFindingList = mobile }
 
         let hygieneSnapshots = await bridge.cachedJSONSnapshots(

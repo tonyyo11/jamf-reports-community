@@ -12,18 +12,23 @@ enum TrendDemoSeries {
     static let dates: [Date] =
         DemoData.trendDates.compactMap { SummaryJSONParser.dateFormatter.date(from: $0) }
 
-    /// `workspace`'s demo series; meridian-prod's by default, which the band charts read.
+    /// `workspace`'s demo series under `scope`; meridian-prod's by default, which the band
+    /// charts read. The band charts count whole-fleet `ea-results` rows (Decision 4) and pass
+    /// `.whole`.
     static func values(
-        for metric: TrendSeries.Metric, workspace: String = DemoData.org.profile
+        for metric: TrendSeries.Metric, workspace: String = DemoData.org.profile,
+        scope: FleetScope
     ) -> [Double] {
-        DemoData.trends(for: workspace)[metric] ?? []
+        DemoData.trends(for: workspace, scope: scope)[metric] ?? []
     }
 
     static func points(
         for metric: TrendSeries.Metric, range: TrendRange,
-        workspace: String = DemoData.org.profile
+        workspace: String = DemoData.org.profile, scope: FleetScope
     ) -> [TrendPoint] {
-        points(dates: dates, values: values(for: metric, workspace: workspace), range: range)
+        points(
+            dates: dates, values: values(for: metric, workspace: workspace, scope: scope),
+            range: range)
     }
 
     static func points(dates: [Date], values: [Double], range: TrendRange) -> [TrendPoint] {
@@ -45,8 +50,8 @@ enum TrendDemoSeries {
     /// `DemoData.complianceBands`. The split of the rest drifts to that week's
     /// from a start weighted toward the high bands.
     static let weeklyBandCounts: [[Int]] = {
-        let totals = values(for: .mscpBandTrend)
-        let passShares = values(for: .compliance)
+        let totals = values(for: .mscpBandTrend, scope: .whole)
+        let passShares = values(for: .compliance, scope: .whole)
         let lastCounts = DemoData.complianceBands.map(\.count)
         let lastRest = Double(max(lastCounts.dropFirst().reduce(0, +), 1))
         let startShares: [Double] = [0.48, 0.27, 0.15]
@@ -89,9 +94,9 @@ enum TrendDemoSeries {
 
     static func chartDomain(
         for metric: TrendSeries.Metric, range: TrendRange,
-        workspace: String = DemoData.org.profile
+        workspace: String = DemoData.org.profile, scope: FleetScope
     ) -> ClosedRange<Date>? {
-        let points = points(for: metric, range: range, workspace: workspace)
+        let points = points(for: metric, range: range, workspace: workspace, scope: scope)
         guard let latest = points.last?.date else { return nil }
         let start = startDate(for: range, latest: latest) ?? points.first?.date ?? latest
         return start...latest

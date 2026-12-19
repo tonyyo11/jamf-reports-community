@@ -34,7 +34,12 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.macsIdentityCertExpiringCount", "DailySummary.macsMultipleAdminsCount",
         "DailySummary.macsLowDiskCount",
         "DailySummary.appInstallersHealth", "DailySummary.patchPolicyHealth",
-        "DailySummary.changes",
+        "DailySummary.changes", "DailySummary.fleetScope",
+        "RecordedFleetScope.key", "RecordedFleetScope.macsKey", "RecordedFleetScope.mobileKey",
+        "RecordedFleetScope.macsBase", "RecordedFleetScope.securityWholeFleet",
+        "RecordedFleetScope.macsLeftOut", "RecordedFleetScope.mobileLeftOut",
+        "RecordedFleetScope.macsUnknown", "RecordedFleetScope.mobileUnknown",
+        "RecordedFleetScope.unreadableSources",
         "MSCPBandCounts.pass", "MSCPBandCounts.low", "MSCPBandCounts.medLow",
         "MSCPBandCounts.medium", "MSCPBandCounts.high", "MSCPBandCounts.noData",
         "Share.met", "Share.of",
@@ -57,10 +62,11 @@ final class DailySummaryPresentingTests: XCTestCase {
         "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule",
         "ComputerChanges.baselineUnreadable", "ComputerChanges.baselineUnreadableReason",
         "ComputerChanges.largeChangePercent", "ComputerChanges.joined", "ComputerChanges.left",
+        "ComputerChanges.leftScope", "ComputerChanges.enteredScope",
         "ComputerChanges.osChanged", "ComputerChanges.becameStale",
         "ComputerChanges.noLongerStale", "ComputerChanges.fileVaultOff",
         "ComputerChanges.fileVaultStoppedReporting", "ComputerChanges.unidentified",
-        "ComputerChanges.ambiguous",
+        "ComputerChanges.ambiguous", "ComputerChanges.scope",
         "BenchmarkChanges.currentStamp", "BenchmarkChanges.baselineStamp",
         "BenchmarkChanges.newlyFailing", "BenchmarkChanges.notCompared",
         "BenchmarkChanges.baselineUnreadable", "BenchmarkChanges.baselineUnreadableReason",
@@ -90,9 +96,12 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.securityCloudRiskCounts", "DailySummary.osMajorCounts",
         "DailySummary.osVersionCounts", "DailySummary.modelFamilyCounts",
         "DailySummary.mobileFormFactorCounts", "MobileSummary.osCurrentBasis",
+        // Compared bases and a base name from the app's own vocabulary, never a device.
+        "RecordedFleetScope.key", "RecordedFleetScope.macsKey", "RecordedFleetScope.mobileKey",
+        "RecordedFleetScope.macsBase", "RecordedFleetScope.unreadableSources",
         "MobileSummary.platforms", "LastSeenBuckets.mobilePlatforms", "RecordedStaleRule.basis",
         "ComputerChanges.currentStamp", "ComputerChanges.baselineStamp",
-        "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule",
+        "ComputerChanges.staleBasis", "ComputerChanges.fileVaultRule", "ComputerChanges.scope",
         "BenchmarkChanges.currentStamp", "BenchmarkChanges.baselineStamp",
         "PatchChanges.currentStamp", "PatchChanges.baselineStamp", "PatchChanges.computersStamp",
         "CredentialExpiryEntry.expires", "CredentialExpiryEntry.asOf",
@@ -136,11 +145,14 @@ final class DailySummaryPresentingTests: XCTestCase {
         computers.staleDays = 30
         computers.staleBasis = [plant("basis")]
         computers.fileVaultRule = plant("rule")
+        computers.scope = plant("key")
         computers.baselineUnreadable = false
         computers.baselineUnreadableReason = .readError
         computers.largeChangePercent = 20
         computers.joined = 1
         computers.left = 0
+        computers.leftScope = 1
+        computers.enteredScope = 0
         computers.osChanged = 1
         computers.becameStale = 1
         computers.noLongerStale = 0
@@ -204,7 +216,12 @@ final class DailySummaryPresentingTests: XCTestCase {
             staleRule: RecordedStaleRule(key: "30d:\(plant("basis"))"),
             staleAges: StaleAgeCounts([(age: .days(40), flag: false)]),
             staleSource: StaleSource(snapshot: plant("snapshot"), measuredAt: Self.fixed),
-            osVersionCounts: [plant("version"): 9])
+            osVersionCounts: [plant("version"): 9],
+            fleetScope: RecordedFleetScope(
+                key: plant("key"), macsKey: plant("key"), mobileKey: plant("key"),
+                macsBase: plant("base"), securityWholeFleet: true, macsLeftOut: 2,
+                mobileLeftOut: 1, macsUnknown: 3, mobileUnknown: 2,
+                unreadableSources: [plant("source")]))
     }
 
     // MARK: Walk

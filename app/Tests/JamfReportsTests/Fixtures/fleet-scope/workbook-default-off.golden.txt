@@ -1,0 +1,315 @@
+== Executive Summary
+Executive Summary,
+KPI source: security + patch-status + device-compliance | Generated: <run> | Data as of: 2026-12-17,
+,
+Metric,Value
+Security Score,75.1 / 100 (C)
+Score — FileVault,82.8% · 27.6 pts
+Score — SIP,86.2% · 19.2 pts
+Score — Firewall,41.4% · 9.2 pts
+Score — Gatekeeper,86.2% · 9.6 pts
+Score — Checked in within 30 days,86.7% · 9.6 pts
+Total Computers,30
+Managed Devices,24
+Patch Fleet Compliance,—
+FileVault Coverage,80.0%
+SIP Coverage,83.3%
+Firewall Coverage,40.0%
+Recent (0–30d),26
+Stale — Offline (31–90d),0
+Stale — Inactive (91–180d),3
+Stale — Dormant (180d+),1
+P0 Action Items (FV/SIP/FW gaps),26
+P0 Not Reported (FV/SIP/FW values),3
+P1 Action Items (Gatekeeper gaps),4
+P1 Not Reported (Gatekeeper values),1
+== Cover
+<title>
+,
+Field,Value
+Generated,<run>
+Profile,default
+jamf-cli version,unknown
+Run ID,—
+Tenant URL,—
+Operator,—
+Enrolled Devices,see Fleet Overview sheet
+,
+How to read this workbook,
+"Every tab of this workbook is listed below, in tab order.",
+,
+Sheet Manifest,Description
+== Compliance Posture
+Compliance Posture,,,,
+Generated: <run>,,,,
+,,,,
+Metric,Value,Status,,
+Device Compliance (managed %),80%,AMBER,,
+FileVault Encrypted,24 (80.0%),AMBER,,
+SIP Enabled,25 (83.3%),AMBER,,
+Firewall Enabled,12 (40.0%),RED,,
+Gatekeeper Enabled,25 (83.3%),AMBER,,
+Patch Compliance (devices on latest),—,—,,
+Stale Devices (>30 days),4,—,,
+,,,,
+Compliance bands: GREEN ≥95% · AMBER ≥80% · RED <80%,,,,
+"Not reported: FileVault 1, SIP 1, Firewall 1, Gatekeeper 1. Macs whose value Jamf did not report are not counted as failing and are left out of the shares above.",,,,
+,,,,
+,,,,
+Non-Compliant / Stale Devices (top 20),,,,
+Device Name,Serial,Days Since Check-in,Stale,Managed
+Fleet-Mac-01,FXTR0201FS,100,Yes,No
+Fleet-Mac-02,FXTR0202FS,100,Yes,No
+Fleet-Mac-12,FXTR0212FS,100,Yes,Yes
+Fleet-Mac-04,FXTR0204FS,3,No,No
+Fleet-Mac-03,FXTR0203FS,—,No,No
+Fleet-Mac-10,FXTR0210FS,—,Yes,Yes
+== Fleet Overview
+Fleet Overview,,
+Generated: <run>,,
+,,
+Section,Resource,Value
+Fleet,Managed Computers,26
+Fleet,Unmanaged Computers,4
+Fleet,Managed Devices,8
+Fleet,Unmanaged Devices,2
+== Security Posture
+Security Posture,,
+Generated: <run> | Data as of: 2026-12-17,,
+,,
+Summary,Count / %,
+Total Computers,30,
+FileVault Encrypted,24 (80.0%),
+Gatekeeper Enabled,25 (83.3%),
+SIP Enabled,25 (83.3%),
+Firewall Enabled,12 (40.0%),
+FileVault Not Reported,1,
+SIP Not Reported,1,
+Firewall Not Reported,1,
+Gatekeeper Not Reported,1,
+,,
+OS Version,Count,Pct
+12.0.1,4,13.3%
+14.5,20,66.7%
+15.1,5,16.7%
+== Device Compliance
+Device Compliance,,,,
+Generated: <run> | Data as of: 2026-12-17,,,,
+,,,,
+Name,Serial,Managed,Stale,Days Since Check-in
+Fleet-Mac-01,FXTR0201FS,No,Yes,100
+Fleet-Mac-02,FXTR0202FS,No,Yes,100
+Fleet-Mac-03,FXTR0203FS,No,No,
+Fleet-Mac-04,FXTR0204FS,No,No,3
+Fleet-Mac-05,FXTR0205FS,,No,3
+Fleet-Mac-06,FXTR0206FS,,No,3
+Fleet-Mac-07,FXTR0207FS,Yes,No,3
+Fleet-Mac-08,FXTR0207FS,Yes,No,3
+Fleet-Mac-09,FXTR0209FS,Yes,No,3
+Fleet-Mac-10,FXTR0210FS,Yes,Yes,
+Fleet-Mac-11,FXTR0211FS,Yes,No,3
+Fleet-Mac-12,FXTR0212FS,Yes,Yes,100
+Fleet-Mac-13,FXTR0213FS,Yes,No,3
+Fleet-Mac-14,FXTR0214FS,Yes,No,3
+Fleet-Mac-15,FXTR0215FS,Yes,No,3
+Fleet-Mac-16,FXTR0216FS,Yes,No,3
+Fleet-Mac-17,FXTR0217FS,Yes,No,3
+Fleet-Mac-18,FXTR0218FS,Yes,No,3
+Fleet-Mac-19,FXTR0219FS,Yes,No,3
+Fleet-Mac-20,FXTR0220FS,Yes,No,3
+Fleet-Mac-21,FXTR0221FS,Yes,No,3
+Fleet-Mac-22,FXTR0222FS,Yes,No,3
+Fleet-Mac-23,FXTR0223FS,Yes,No,3
+Fleet-Mac-24,FXTR0224FS,Yes,No,3
+Fleet-Mac-25,FXTR0225FS,Yes,No,3
+Fleet-Mac-26,FXTR0226FS,Yes,No,3
+Fleet-Mac-27,FXTR0227FS,Yes,No,3
+Fleet-Mac-28,FXTR0228FS,Yes,No,3
+Fleet-Mac-29,FXTR0229FS,Yes,No,3
+Fleet-Mac-30,FXTR0230FS,Yes,No,3
+== Mobile Fleet Summary
+Mobile Fleet Summary,
+Generated: <run>,
+,
+Inventory Rows Returned,10
+Managed Rows,8
+Unmanaged Rows,2
+Supervised Devices,0
+Shared iPad Devices,0
+Assigned Users,10
+Activation Lock Enabled,5
+Passcode Compliant,7
+Inventory Older Than 30 Days,10
+Device Family Distribution,
+Device Family,Count
+iPad,5
+iPhone,5
+,
+OS Version Distribution,
+OS Version,Count
+8.1,6
+7.1.2,3
+8.0.2,1
+,
+Top Models,
+Model,Count
+iPad 2 (Wi-Fi),2
+iPad Air (GSM),2
+iPhone 5 (CDMA),2
+iPhone 5S (GSM),2
+iPad mini (CDMA),1
+iPhone 4S,1
+== Mobile Inventory
+Mobile Inventory,,,,,,,,,,,,,,,,,,,
+Generated: <run>,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,
+Total Mobile Devices,10,,,,,,,,,,,,,,,,,,
+Managed,8,,,,,,,,,,,,,,,,,,
+Unmanaged,2,,,,,,,,,,,,,,,,,,
+Supervised,0,,,,,,,,,,,,,,,,,,
+Shared iPad,0,,,,,,,,,,,,,,,,,,
+Assigned Users,10,,,,,,,,,,,,,,,,,,
+Inventory Older Than Threshold,10,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,
+Jamf Pro ID,Device Name,Serial Number,Device Family,Managed,Supervised,Shared iPad,Model,OS Version,Username,Email,Department,Building,Last Inventory Update,Days Since Inventory,Activation Lock,Passcode Compliant,Data Protection,Jailbreak Status,Ownership
+301,Fleet-Mobile-02,FXTM0301FS,iPad,Yes,No,No,iPad Air (GSM),8.1,user24,user24@example.com,Education,Main Campus,2020-03-16T17:02:30.102Z,2466,Yes,No,Yes,None,Institutional
+302,Fleet-Mobile-03,FXTM0302FS,iPad,Yes,No,No,iPad 2 (Wi-Fi),8.1,user10,user10@example.com,Education,Main Campus,2020-03-16T17:01:50.124Z,2466,Yes,Yes,No,None,Institutional
+304,Fleet-Mobile-05,FXTM0304FS,iPad,Yes,No,No,iPad mini (CDMA),8.0.2,user18,user18@example.com,Sales,Annex,2020-03-16T17:02:22.189Z,2466,No,No,Yes,None,Institutional
+307,Fleet-Mobile-08,FXTM0307FS,iPad,No,No,No,iPad Air (GSM),8.1,user24,user24@example.com,Education,Main Campus,2020-03-16T17:02:30.102Z,2466,Yes,No,Yes,None,Institutional
+308,Fleet-Mobile-09,FXTM0308FS,iPad,Yes,No,No,iPad 2 (Wi-Fi),8.1,user10,user10@example.com,Education,Main Campus,2020-03-16T17:01:50.124Z,2466,Yes,Yes,No,None,Institutional
+300,Fleet-Mobile-01,FXTM0300FS,iPhone,Yes,No,No,iPhone 5 (CDMA),7.1.2,user57,user57@example.com,Sales,HQ,2020-03-16T17:02:42.648Z,2466,No,Yes,Yes,None,Institutional
+303,Fleet-Mobile-04,FXTM0303FS,iPhone,No,No,No,iPhone 5S (GSM),8.1,user25,user25@example.com,Executive,HQ,2020-03-16T17:02:12.072Z,2466,No,Yes,Yes,Detected,Institutional
+305,Fleet-Mobile-06,FXTM0305FS,iPhone,Yes,No,No,iPhone 4S,7.1.2,user28,user28@example.com,Support,HQ,2020-03-16T17:02:32.881Z,2466,Yes,Yes,Yes,None,Institutional
+306,Fleet-Mobile-07,FXTM0306FS,iPhone,Yes,No,No,iPhone 5 (CDMA),7.1.2,user57,user57@example.com,Sales,HQ,2020-03-16T17:02:42.648Z,2466,No,Yes,Yes,None,Institutional
+309,Fleet-Mobile-10,FXTM0309FS,iPhone,Yes,No,No,iPhone 5S (GSM),8.1,user25,user25@example.com,Executive,HQ,2020-03-16T17:02:12.072Z,2466,No,Yes,Yes,Detected,Institutional
+== EA Coverage
+EA Coverage,,,
+Generated: <run>,,,
+,,,
+EA Name,Computer,Serial,Value
+JNUC-2019-LabUser,Fleet-Mac-01,FXTR0201FS,
+JNUC-2019-LabUser,Fleet-Mac-02,FXTR0202FS,
+JNUC-2019-LabUser,Fleet-Mac-03,FXTR0203FS,
+JNUC-2019-LabUser,Fleet-Mac-04,FXTR0204FS,
+JNUC-2019-LabUser,Fleet-Mac-05,FXTR0205FS,
+JNUC-2019-LabUser,Fleet-Mac-06,FXTR0206FS,
+JNUC-2019-LabUser,Fleet-Mac-07,FXTR0207FS,
+JNUC-2019-LabUser,Fleet-Mac-08,FXTR0207FS,
+JNUC-2019-LabUser,Fleet-Mac-09,FXTR0209FS,
+JNUC-2019-LabUser,Fleet-Mac-10,FXTR0210FS,
+JNUC-2019-LabUser,Fleet-Mac-11,FXTR0211FS,
+JNUC-2019-LabUser,Fleet-Mac-12,FXTR0212FS,
+JNUC-2019-LabUser,Fleet-Mac-13,FXTR0213FS,
+JNUC-2019-LabUser,Fleet-Mac-14,FXTR0214FS,
+JNUC-2019-LabUser,Fleet-Mac-15,FXTR0215FS,
+JNUC-2019-LabUser,Fleet-Mac-16,FXTR0216FS,
+JNUC-2019-LabUser,Fleet-Mac-17,FXTR0217FS,
+JNUC-2019-LabUser,Fleet-Mac-18,FXTR0218FS,
+JNUC-2019-LabUser,Fleet-Mac-19,FXTR0219FS,
+JNUC-2019-LabUser,Fleet-Mac-20,FXTR0220FS,
+JNUC-2019-LabUser,Fleet-Mac-21,FXTR0221FS,
+JNUC-2019-LabUser,Fleet-Mac-22,FXTR0222FS,
+JNUC-2019-LabUser,Fleet-Mac-23,FXTR0223FS,
+JNUC-2019-LabUser,Fleet-Mac-24,FXTR0224FS,
+JNUC-2019-LabUser,Fleet-Mac-25,FXTR0225FS,
+JNUC-2019-LabUser,Fleet-Mac-26,FXTR0226FS,
+JNUC-2019-LabUser,Fleet-Mac-27,FXTR0227FS,
+JNUC-2019-LabUser,Fleet-Mac-28,FXTR0228FS,
+JNUC-2019-LabUser,Fleet-Mac-29,FXTR0229FS,
+JNUC-2019-LabUser,Fleet-Mac-30,FXTR0230FS,
+JNUC-2019-LabUser,Fleet-Mac-01,FXTR0201FS,
+JNUC-2019-LabUser,Fleet-Mac-02,FXTR0202FS,
+JNUC-2019-LabUser,Fleet-Mac-03,FXTR0203FS,
+JNUC-2019-LabUser,Fleet-Mac-04,FXTR0204FS,
+JNUC-2019-LabUser,Fleet-Mac-05,FXTR0205FS,
+JNUC-2019-LabUser,Fleet-Mac-06,FXTR0206FS,
+JNUC-2019-LabUser,Fleet-Mac-07,FXTR0207FS,
+JNUC-2019-LabUser,Fleet-Mac-08,FXTR0207FS,
+JNUC-2019-LabUser,Fleet-Mac-09,FXTR0209FS,
+JNUC-2019-LabUser,Fleet-Mac-10,FXTR0210FS,
+JNUC-2019-LabUser,Fleet-Mac-11,FXTR0211FS,
+JNUC-2019-LabUser,Fleet-Mac-12,FXTR0212FS,
+JNUC-2019-LabUser,Fleet-Mac-13,FXTR0213FS,
+JNUC-2019-LabUser,Fleet-Mac-14,FXTR0214FS,
+JNUC-2019-LabUser,Fleet-Mac-15,FXTR0215FS,
+JNUC-2019-LabUser,Fleet-Mac-16,FXTR0216FS,
+JNUC-2019-LabUser,Fleet-Mac-17,FXTR0217FS,
+JNUC-2019-LabUser,Fleet-Mac-18,FXTR0218FS,
+JNUC-2019-LabUser,Fleet-Mac-19,FXTR0219FS,
+JNUC-2019-LabUser,Fleet-Mac-20,FXTR0220FS,
+JNUC-2019-LabUser,Fleet-Mac-21,FXTR0221FS,
+JNUC-2019-LabUser,Fleet-Mac-22,FXTR0222FS,
+JNUC-2019-LabUser,Fleet-Mac-23,FXTR0223FS,
+JNUC-2019-LabUser,Fleet-Mac-24,FXTR0224FS,
+JNUC-2019-LabUser,Fleet-Mac-25,FXTR0225FS,
+JNUC-2019-LabUser,Fleet-Mac-26,FXTR0226FS,
+JNUC-2019-LabUser,Fleet-Mac-27,FXTR0227FS,
+JNUC-2019-LabUser,Fleet-Mac-28,FXTR0228FS,
+JNUC-2019-LabUser,Fleet-Mac-29,FXTR0229FS,
+JNUC-2019-LabUser,Fleet-Mac-30,FXTR0230FS,
+== Check-in Health
+Check-in Health,,,,,
+Threshold: 7 days | Generated: <run>,,,,,
+,,,,,
+Computers,Count,% of Total,,,
+Total Computers,30,,,,
+Checked In (within 7 days),26,86.7%,,,
+Overdue (>7 days),4,13.3%,,,
+,,,,,
+Name,Serial,Last Contact,Last Check-in,Last Inventory,Reason
+Fleet-Mac-03,FXTR0203FS,,,2026-12-10,Jamf binary missing
+Fleet-Mac-10,FXTR0210FS,,,,Jamf binary missing
+Fleet-Mac-01,FXTR0201FS,,2026-09-01,2026-09-01,
+Fleet-Mac-02,FXTR0202FS,,2026-09-01,2026-09-01,
+Fleet-Mac-12,FXTR0212FS,,2026-09-01,2026-09-01,
+== Management Health
+Management Health,,,
+Profile warning window: 90 days | Generated: <run>,,,
+,,,
+Finding,Macs,Evaluated,Kind
+MDM not user-approved,0,25,Gap
+Not MDM capable,0,25,Gap
+Not supervised,0,25,Count
+Not enrolled through Automated Device Enrollment,0,25,Count
+,,,
+Setting,On,Off,Not reported
+,,,
+Field,Value,Macs,
+,,,
+Automated Device Enrollment,,,
+Enrollment instances not collected.,,,
+,,,
+Macs with a gap or warning,,,
+No Mac has a management gap or warning.,,,
+== Active Devices
+Active Devices,
+Stale threshold: 30 days | Generated: <run>,
+,
+Total Computers,30
+Active (non-stale),26
+Stale Devices,4
+Managed,24
+Unmanaged,6
+== Patch Velocity
+Patch Velocity
+Adoption speed vs. release date — Generated: <run>
+
+No dated patch history yet
+== Device Security State
+Device Security State,,,,,,
+Source: computers (security sections) | Generated: <run>,,,,,,
+,,,,,,
+Device Name,Serial,FileVault,SIP,Firewall,Gatekeeper,Bootstrap Token
+Fleet-Mac-10,FXTR0210FS,No Data,No Data,No Data,No Data,No Data
+== Mobile Supervision Status
+Mobile Supervision Status,,,,
+Generated: <run>,,,,
+,,,,
+Device Family,Total,Supervised,Unsupervised,% Supervised
+iPad,5,0,5,0.0%
+iPhone,5,0,5,0.0%
+== OS Currency
+OS Currency
+Source: SOFA (sofa.macadmins.io) | Generated: <run>
+
+SOFA feed unavailable — enable network access or check sofa.enabled

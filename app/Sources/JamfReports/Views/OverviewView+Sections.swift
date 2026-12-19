@@ -31,8 +31,8 @@ extension OverviewView {
         } else if workspace.demoMode {
             managedDevicesTile(
                 computers: DemoData.totalDevices,
-                mobile: DemoData.mobileDeviceCount,
-                formFactors: DemoData.mobileFormFactorCounts,
+                mobile: demoFleet.mobileCount,
+                formFactors: demoFleet.mobileFormFactorCounts,
                 spark: DemoData.totalDevicesTrend
             )
         } else if let latest = trendStore.filteredSummaries.last {
@@ -49,9 +49,12 @@ extension OverviewView {
         }
     }
 
+    /// What the demo fleet counts under the setting in memory; every demo read below takes it.
+    var demoFleet: DemoData.ScopedFleet { DemoData.scoped(workspace.demoFleetScope) }
+
     /// The latest summary's mobile figures; the demo fleet's own in demo mode.
     var mobileSummary: MobileSummary? {
-        workspace.demoMode ? DemoData.mobileSummary : trendStore.filteredSummaries.last?.mobile
+        workspace.demoMode ? demoFleet.mobileSummary : trendStore.filteredSummaries.last?.mobile
     }
 
     /// What the Mobile Devices section reads: the chosen mobile platform's own entry of
@@ -63,7 +66,8 @@ extension OverviewView {
 
     var overviewChanges: OverviewChanges? {
         workspace.demoMode
-            ? DemoData.overviewChanges(for: workspace.profile, format: percentFormat)
+            ? DemoData.overviewChanges(
+                for: workspace.profile, format: percentFormat, scope: workspace.demoFleetScope)
             : trendStore.overviewChanges(format: percentFormat)
     }
 
@@ -109,7 +113,7 @@ extension OverviewView {
                 ?? L("Daily summary")
         let lens = workspace.platformLens
         let forms = workspace.demoMode
-            ? DemoData.mobileFormFactorCounts : latest?.mobileFormFactorCounts
+            ? demoFleet.mobileFormFactorCounts : latest?.mobileFormFactorCounts
         let platforms = lens.map { [$0] } ?? DevicePlatform.mobile
         return Group {
             if let summary = shownMobileSummary {
@@ -141,7 +145,8 @@ extension OverviewView {
         let sparkMetric: TrendSeries.Metric = lens == .macOS
             ? .managedDevices : .mobilePlatform(lens.rawValue, .managed)
         let spark = workspace.demoMode
-            ? DemoData.trends(for: workspace.profile)[sparkMetric] ?? []
+            ? DemoData.trends(
+                for: workspace.profile, scope: workspace.demoFleetScope)[sparkMetric] ?? []
             : trendStore.values(metric: sparkMetric)
         return StatTile(
             label: L("Devices"),
@@ -248,7 +253,8 @@ extension OverviewView {
             metric: metric,
             points: workspace.demoMode ? [] : trendStore.currentPoints(metric: metric),
             demoValues: workspace.demoMode
-                ? DemoData.trends(for: workspace.profile)[metric] ?? [] : nil,
+                ? DemoData.trends(
+                    for: workspace.profile, scope: workspace.demoFleetScope)[metric] ?? [] : nil,
             comparable: scoreCardComparable(metric), labels: metricLabelInputs,
             format: percentFormat, staleRule: workspace.configState.staleRule,
             crossed: ScoreCardFigures.crossedRow(for: metric, in: health))

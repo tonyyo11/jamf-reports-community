@@ -6,16 +6,19 @@ import SwiftUI
 /// the field for is left out (never "0 affected"), and the list is empty when the snapshot has
 /// no mobile devices. OK when no device shows the condition. `previous` is the newest daily
 /// summary before the snapshot's day that carries mobile figures; its count gives the change.
-/// Internal for tests.
+/// `snapshot` is the devices the scope counts (`Snapshot.scoped(by:)`); under a scope the "Not
+/// managed" finding is not drawn, since the kept devices hold none and a zero would read as an
+/// improvement. Internal for tests.
 func mobileDevicesFindings(
     _ snapshot: MobileFleetService.Snapshot, context: MobileFinding.Context,
     previous: (date: String, mobile: MobileSummary)? = nil,
-    deviceCap: Int = mobileFindingDeviceCap
+    deviceCap: Int = mobileFindingDeviceCap, scope: FleetScope = .whole
 ) -> [AuditFinding] {
     guard snapshot.totalDevices > 0 else { return [] }
     let members = snapshot.findingMembers(context)
     return MobileFinding.allCases.compactMap { finding -> AuditFinding? in
-        guard let positions = members[finding] else { return nil }
+        guard let positions = members[finding],
+              !(scope.excludesUnmanaged && finding == .unmanaged) else { return nil }
         let count = positions.count
         let names = deviceNames(snapshot, at: positions)
         let shown = Array(names.prefix(deviceCap))
@@ -54,27 +57,35 @@ private func deviceNames(_ snapshot: MobileFleetService.Snapshot, at positions: 
 let mobileFindingDeviceCap = 200
 
 extension MobileFinding {
-    /// The newest summary dated before `day` (yyyy-MM-dd) that carries mobile figures, from
+    /// The newest summary dated before `day` (yyyy-MM-dd) that carries mobile figures counted
+    /// over the same devices (`basis`, a `DailySummary.scopeBasis(.mobile)` value), from
     /// summaries in date order.
     static func previous(
-        in summaries: [DailySummary], before day: String
+        in summaries: [DailySummary], before day: String, basis: String = ""
     ) -> (date: String, mobile: MobileSummary)? {
-        summaries.last { $0.date < day && $0.mobile != nil }
+        summaries.last { $0.date < day && $0.mobile != nil && $0.scopeBasis(.mobile) == basis }
             .flatMap { summary in summary.mobile.map { (summary.date, $0) } }
     }
 }
 
 /// The findings for `profile`, read off the main actor.
 func mobileDevicesFindings(
-    profile: String, staleDays: Int, now: Date
+    profile: String, staleDays: Int, now: Date, scope: FleetScope = .whole
 ) -> [AuditFinding] {
-    let snapshot = MobileFleetService.load(profile: profile)
+    let loaded = MobileFleetService.load(profile: profile)
+    let (snapshot, leftOut) = loaded.scoped(by: scope)
     guard snapshot.totalDevices > 0 else { return [] }
     let day = SummaryJSONParser.dateFormatter.string(from: snapshot.snapshotDate ?? now)
+    // The change is read against a day counted over the same devices: the summaries' mobile
+    // basis is "" for the whole fleet, the marker's key for kept devices, and "uncounted" when
+    // the scope could not be applied.
+    let basis = !scope.excludesUnmanaged ? ""
+        : (leftOut != nil ? RecordedFleetScope.unmanagedOut : DailySummary.uncountedScope)
     return mobileDevicesFindings(
         snapshot, context: snapshot.findingContext(staleDays: staleDays, now: now),
         previous: MobileFinding.previous(
-            in: TrendStore.readSummaries(profile: profile), before: day))
+            in: TrendStore.readSummaries(profile: profile), before: day, basis: basis),
+        scope: scope)
 }
 
 /// The "Mobile Devices" card on the Audit screen: one row per finding with its device count

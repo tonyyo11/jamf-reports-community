@@ -60,6 +60,13 @@ struct FleetView: View {
     }
 
     private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            pageHeader
+            ScopeFootnote(note: current?.summary?.scopeNote)
+        }
+    }
+
+    private var pageHeader: some View {
         PageHeader(
             kicker: workspace.profile,
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigate(to: .overview) })],
@@ -172,9 +179,10 @@ struct FleetView: View {
         let unreadable = store.unreadable
         let warnings = store.readWarnings
         let notCollected = store.notCollected
+        let scope = store.fleetScope
         let value = await Task.detached(priority: .userInitiated) {
             FleetCounts(devices: devices, isSchool: isSchool, unreadable: unreadable,
-                        warnings: warnings, notCollected: notCollected)
+                        warnings: warnings, notCollected: notCollected, scope: scope)
         }.value
         guard !Task.isCancelled, revision == store.revision else { return }
         counts = (revision, value)

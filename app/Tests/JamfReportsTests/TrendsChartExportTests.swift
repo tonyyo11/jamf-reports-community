@@ -78,7 +78,7 @@ final class TrendsChartExportTests: XCTestCase {
             range: .all, story: .guided,
             labels: MetricLabelInputs(
                 benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30),
-            alertLevels: [], demoProfile: nil, percentFormat: .standard)
+            alertLevels: [], demoProfile: nil, demoScope: .whole, percentFormat: .standard)
         let titles = TrendsView.exportTitles(
             points: hero.points, label: { hero.label }, takeaway: { hero.takeawayText })
         let subtitle = titles.subtitle ?? ""
