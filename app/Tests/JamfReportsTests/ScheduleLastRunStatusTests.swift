@@ -111,10 +111,12 @@ final class ScheduleLastRunStatusTests: XCTestCase {
             input("manual", fire: nil),
         ])
         XCTAssertEqual(fires["on"], fire)
-        for label in ["off", "refused", "manual"] {
+        for label in ["off", "refused"] {
             XCTAssertEqual(fires[label], .some(nil), "\(label) is listed with no date")
         }
-        XCTAssertEqual(fires.count, 4)
+        XCTAssertFalse(fires.keys.contains("manual"),
+                       "an enabled row whose fire does not parse keeps the date its plist gave it")
+        XCTAssertEqual(fires.count, 3)
         // Two rows on one label: the earlier fire, and a row without one does not hide it.
         let twice = WorkspaceStore.nextFires([
             input("twice", fire: fire.addingTimeInterval(60)), input("twice"),

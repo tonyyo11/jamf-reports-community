@@ -466,14 +466,20 @@ extension WorkspaceStore {
 
     /// Every schedule's next fire by label, over all workspaces' rows: the earliest of an
     /// enabled one the product guard lets run, as `nextScheduledRun` takes it, and nil for a
-    /// disabled, refused or unscheduled one, so a row that stops qualifying loses its date.
+    /// disabled or refused one, so a row that stops qualifying loses its date. An enabled row
+    /// with no fire that parses is left out, so it keeps the date its own plist gave it.
     nonisolated static func nextFires(
         _ inputs: [LaunchAgentService.ScheduleHealthInput]
     ) -> [String: Date?] {
         var fires: [String: Date?] = [:]
         for input in inputs {
-            let fire = input.enabled && input.refusal == nil ? input.nextFire : nil
-            fires[input.label] = [fires[input.label] ?? nil, fire].compactMap { $0 }.min()
+            guard input.enabled, input.refusal == nil else {
+                if fires[input.label] == nil { fires[input.label] = .some(nil) }
+                continue
+            }
+            if let fire = input.nextFire {
+                fires[input.label] = [fires[input.label] ?? nil, fire].compactMap { $0 }.min()
+            }
         }
         return fires
     }
