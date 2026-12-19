@@ -294,6 +294,21 @@ final class FleetScopeNoteTests: XCTestCase {
         ])
     }
 
+    /// A day that could not count the Macs and a live config that could not be read both say so;
+    /// the page says it once.
+    func testAFootnoteSaysEachSentenceOnce() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let uncounted = day(marker: RecordedFleetScope(macsKey: RecordedFleetScope.unmanagedOut))
+        let notes = FleetScopeNote.forSummary(uncounted, saved: unreadable)
+        XCTAssertEqual(
+            notes.flatMap(\.sentences),
+            ["Unmanaged Macs could not be counted this run.",
+             "Unmanaged Macs could not be counted this run."])
+        XCTAssertEqual(
+            ScopeFootnote.text(notes), "Unmanaged Macs could not be counted this run.")
+    }
+
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {
         let marker = RecordedFleetScope(
             macsKey: "unmanaged-out", macsLeftOut: 1, mobileUnknown: 3,

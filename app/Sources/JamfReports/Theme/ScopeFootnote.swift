@@ -14,7 +14,9 @@ struct ScopeFootnote: View {
 
     /// The sentences of every note that has any, in order, as the line the page draws.
     static func text(_ notes: [FleetScopeNote?]) -> String {
-        notes.compactMap { $0 }.flatMap(\.sentences).joined(separator: " ")
+        var seen = Set<String>()
+        return notes.compactMap { $0 }.flatMap(\.sentences)
+            .filter { seen.insert($0).inserted }.joined(separator: " ")
     }
 
     var body: some View {
