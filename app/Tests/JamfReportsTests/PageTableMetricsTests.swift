@@ -164,7 +164,7 @@ final class PageTableMetricsTests: XCTestCase {
         let english = AuditView.findingWidths(differentiate: false)
         XCTAssertGreaterThanOrEqual(english.severity, 72, "English keeps its floor")
         XCTAssertGreaterThanOrEqual(english.severity, PageTableMetrics.pillWidth(keys))
-        XCTAssertGreaterThanOrEqual(english.finding, 94)
+        XCTAssertGreaterThanOrEqual(english.finding, AuditView.findingMinWidth)
         XCTAssertGreaterThanOrEqual(
             english.recommendation,
             PageTableMetrics.headerFit("Recommendation", min: 0, ideal: 0).ideal,
@@ -175,7 +175,7 @@ final class PageTableMetricsTests: XCTestCase {
         let englishTotal = PageTableMetrics.columnsWidth([
             english.finding, english.severity, english.category, english.affected, 28,
             english.recommendation])
-        XCTAssertEqual(english.finding, 94)
+        XCTAssertEqual(english.finding, AuditView.findingMinWidth)
         XCTAssertLessThanOrEqual(englishTotal, PageTableMetrics.pageTableWidth)
         for language in Self.languages {
             let labels = keys.map { Self.translated($0, language) }
@@ -209,7 +209,7 @@ final class PageTableMetricsTests: XCTestCase {
                     PageTableMetrics.headerFit(
                         Self.translated("Affected", language), min: 0, ideal: 0,
                         sortable: true).ideal, tag)
-                XCTAssertGreaterThanOrEqual(widths.finding, 94, tag)
+                XCTAssertGreaterThanOrEqual(widths.finding, AuditView.findingMinWidth, tag)
                 XCTAssertLessThanOrEqual(widths.finding, 130, tag)
                 // The ideals fill the page exactly, or are wider (and the table scrolls
                 // sideways) only when Finding is already at its minimum.
@@ -217,7 +217,7 @@ final class PageTableMetricsTests: XCTestCase {
                     widths.finding, widths.severity, widths.category, widths.affected, 28,
                     widths.recommendation])
                 XCTAssertGreaterThanOrEqual(total, PageTableMetrics.pageTableWidth, tag)
-                if widths.finding > 94 {
+                if widths.finding > AuditView.findingMinWidth {
                     XCTAssertEqual(total, PageTableMetrics.pageTableWidth, tag)
                 }
                 let type = AuditView.groupTypeWidth(
