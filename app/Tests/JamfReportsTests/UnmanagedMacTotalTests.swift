@@ -107,14 +107,14 @@ final class UnmanagedMacTotalTests: XCTestCase {
 
     /// No reader pairs a total with a base by hand again: the raw init stays for tests, and the
     /// engine's own file is the one place that builds a run from its parts. The raw init has one
-    /// label, `unchecked:`, so a call with a call in its `keys:` argument, a `.init(` or a typealias
+    /// label, `pairedByHand:`, so a call with a call in its `keys:` argument, a `.init(` or a typealias
     /// cannot slip past a pattern that tries to read the whole argument list.
     func testNoReaderBuildsARunFromAnAggregateAndABaseOfItsOwn() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports", isDirectory: true)
         let pattern = try NSRegularExpression(
-            pattern: #"\bunchecked:"#)
+            pattern: #"\bpairedByHand:"#)
         var offenders: [String] = []
         for case let file as URL in try XCTUnwrap(FileManager.default.enumerator(
             at: sources, includingPropertiesForKeys: nil)) where file.pathExtension == "swift" {

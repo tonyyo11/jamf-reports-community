@@ -29,10 +29,10 @@ struct SummaryScopeRun {
 
     /// The aggregate and its base from the caller's own hands: a reader that pairs them itself can
     /// disagree with the summary, so the readers use `init(scope:keys:securityTotal:...)` below.
-    /// The `unchecked` label is the one token `testNoReaderBuildsARunFromAnAggregateAndABaseOfItsOwn`
-    /// scans for, whatever the call looks like around it.
+    /// The `pairedByHand` label is the one token `UnmanagedMacTotalTests` scans the sources for,
+    /// whatever the call looks like around it.
     init(
-        unchecked scope: FleetScope, keys: UnmanagedKeys?, aggregate: Int, base: String,
+        pairedByHand scope: FleetScope, keys: UnmanagedKeys?, aggregate: Int, base: String,
         overview: [Any]?
     ) {
         self.scope = scope
@@ -134,7 +134,7 @@ extension SummaryScopeRun {
     ) {
         let chosen = Self.macAggregate(securityTotal: securityTotal, inventory: inventory)
         self.init(
-            unchecked: scope, keys: keys, aggregate: chosen.total, base: chosen.base,
+            pairedByHand: scope, keys: keys, aggregate: chosen.total, base: chosen.base,
             overview: overview)
     }
 
