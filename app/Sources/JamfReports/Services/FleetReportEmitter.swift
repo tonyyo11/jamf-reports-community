@@ -67,7 +67,9 @@ enum FleetReportEmitter {
                 formatDelta(metric.delta, unit: metric.unit),
             ].joined(separator: ","))
         }
-        if let note = rollup.mixedScope { lines.append(StaleDeviceService.csvField("Note: " + note)) }
+        for note in (rollup.mixedScope.map { [$0] } ?? []) + rollup.withheld {
+            lines.append(StaleDeviceService.csvField("Note: " + note))
+        }
         return lines.joined(separator: "\n") + "\n"
     }
 
@@ -108,7 +110,8 @@ enum FleetReportEmitter {
         return FleetRollup.compute(
             groupName: group.name, current: current, previous: previous,
             staleComparable: FleetRollup.staleComparable(pairs),
-            macsComparable: scope.macs, securityComparable: scope.security)
+            macsComparable: scope.macs, securityComparable: scope.security,
+            scopeChanged: scope.changed, scopeUnknown: scope.unknown)
     }
 
     /// Load a group's summaries, compute the rollup, and write the consolidated

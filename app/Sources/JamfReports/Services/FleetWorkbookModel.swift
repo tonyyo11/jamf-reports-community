@@ -24,6 +24,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// The rollup's "mixed basis" note, when some workspaces leave unmanaged devices out; its
     /// "scope unknown" note when some could not say.
     var mixedScope: String? = nil
+    /// `FleetRollup.withheld`: why a figure shows no Previous.
+    var withheld: [String] = []
     /// The days a workspace's trend figure was counted over other devices than on its day
     /// before; the Fleet Trend line breaks there.
     var scopeBreaks: [ScopeBreak] = []
@@ -105,7 +107,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
         let rollup = FleetRollup.compute(
             groupName: groupName, current: current, previous: previous,
             staleComparable: FleetRollup.staleComparable(pairs),
-            macsComparable: scope.macs, securityComparable: scope.security)
+            macsComparable: scope.macs, securityComparable: scope.security,
+            scopeChanged: scope.changed, scopeUnknown: scope.unknown)
         let universal = rollup.metrics
 
         return FleetWorkbookModel(
@@ -116,6 +119,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
             bandGroups: bandGroups(members),
             trend: trend(members),
             mixedScope: rollup.mixedScope,
+            withheld: rollup.withheld,
             scopeBreaks: scopeBreaks(members)
         )
     }

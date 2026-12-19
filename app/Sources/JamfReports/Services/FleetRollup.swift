@@ -34,6 +34,29 @@ struct FleetRollup: Sendable, Equatable {
     /// Set when some of the group's workspaces leave unmanaged devices out and others do not,
     /// or some could not say: the figures then mix bases. Nil when every workspace counts alike.
     var mixedScope: String? = nil
+    /// Why a figure shows no Previous or change, one note per reason: a scope change, a changed
+    /// stale rule, a patch or score recorded under two definitions. Empty when every Previous is
+    /// kept. English, as the CSV and workbook that carry it.
+    var withheld: [String] = []
+
+    static let scopeChangedNote =
+        "Unmanaged devices were left out on one of the two days compared and counted on the "
+        + "other in at least one workspace, so the figures that count devices show no previous "
+        + "value or change."
+    static let scopeUnknownNote =
+        "The devices counted on one of the two days compared could not be established in at "
+        + "least one workspace (that day could not tell which devices were unmanaged), so the "
+        + "figures that count devices show no previous value or change."
+    static let staleRuleNote =
+        "The stale rule changed between the two days compared in at least one workspace, so "
+        + "Stale Macs shows no previous value or change."
+    static let patchBasisNote =
+        "Patch compliance was recorded under different definitions across the workspaces or "
+        + "days compared (device-weighted from 2.9), so it shows no previous value or change."
+    static let scoreBasisNote =
+        "The security score was recorded under different definitions across the workspaces or "
+        + "days compared (it weighs a different set of inputs), so it shows no previous value "
+        + "or change."
 
     /// Aggregate `current` summaries (and `previous` for deltas). The caller
     /// passes one latest summary per profile in the group, and the matching
@@ -45,7 +68,9 @@ struct FleetRollup: Sendable, Equatable {
         previous: [DailySummary],
         staleComparable: Bool = true,
         macsComparable: Bool = true,
-        securityComparable: Bool = true
+        securityComparable: Bool = true,
+        scopeChanged: Bool = false,
+        scopeUnknown: Bool = false
     ) -> FleetRollup {
         // A profile whose two days counted other devices has no prior for a figure that counts
         // them (`scopeComparable(pairs)`), as a changed stale rule has none.
@@ -82,8 +107,37 @@ struct FleetRollup: Sendable, Equatable {
             profileCount: current.count,
             totalDevices: current.reduce(0) { $0 + $1.totalDevices },
             metrics: metrics,
-            mixedScope: mixedScopeNote(current)
+            mixedScope: mixedScopeNote(current),
+            withheld: withheldNotes(
+                current: current, previous: previous,
+                macsComparable: macsComparable, securityComparable: securityComparable,
+                staleComparable: staleComparable, scopeChanged: scopeChanged,
+                scopeUnknown: scopeUnknown)
         )
+    }
+
+    /// The reason each withheld Previous has, mirroring the period report's definition notes.
+    /// The scope note comes first and wins over a stale-rule note, as the stale count is
+    /// withheld by a scope change too.
+    private static func withheldNotes(
+        current: [DailySummary], previous: [DailySummary],
+        macsComparable: Bool, securityComparable: Bool, staleComparable: Bool,
+        scopeChanged: Bool, scopeUnknown: Bool
+    ) -> [String] {
+        var notes: [String] = []
+        if !macsComparable || !securityComparable {
+            if scopeChanged || !scopeUnknown { notes.append(scopeChangedNote) }
+            if scopeUnknown { notes.append(scopeUnknownNote) }
+        }
+        if macsComparable, !staleComparable { notes.append(staleRuleNote) }
+        if previous.contains(where: { $0.patchPct != nil }), !samePatchBasis(current + previous) {
+            notes.append(patchBasisNote)
+        }
+        if previous.contains(where: { $0.securityScore != nil }),
+           !sameScoreBasis(current + previous) {
+            notes.append(scoreBasisNote)
+        }
+        return notes
     }
 
     /// "mixed basis: N of M workspaces leave unmanaged devices out", when some do and some do
@@ -105,12 +159,25 @@ struct FleetRollup: Sendable, Equatable {
     }
 
     /// Whether each profile's newest day and its prior counted the Macs alike, and the
-    /// `security` shares alike.
+    /// `security` shares alike. When one did not, `unknown` says a workspace had a day that could
+    /// not be counted at all (`DailySummary.uncountedScope`) and `changed` that one had its
+    /// devices counted differently on the two days, so the note can say which.
     static func scopeComparable(
         _ pairs: [(current: DailySummary, prior: DailySummary?)]
-    ) -> (macs: Bool, security: Bool) {
-        (pairs.allSatisfy { DailySummary.scopeComparable(.macs, $0.current, $0.prior) },
-         pairs.allSatisfy { DailySummary.scopeComparable(.security, $0.current, $0.prior) })
+    ) -> (macs: Bool, security: Bool, changed: Bool, unknown: Bool) {
+        var changed = false, unknown = false
+        for pair in pairs {
+            for reach in [ScopeReach.macs, .security]
+            where !DailySummary.scopeComparable(reach, pair.current, pair.prior) {
+                let uncounted = [pair.current, pair.prior].contains {
+                    $0?.scopeBasis(reach) == DailySummary.uncountedScope
+                }
+                if uncounted { unknown = true } else { changed = true }
+            }
+        }
+        return (pairs.allSatisfy { DailySummary.scopeComparable(.macs, $0.current, $0.prior) },
+                pairs.allSatisfy { DailySummary.scopeComparable(.security, $0.current, $0.prior) },
+                changed, unknown)
     }
 
     // MARK: - Aggregators
