@@ -103,6 +103,25 @@ final class ReportLibrarySourceTests: XCTestCase {
         XCTAssertEqual(sources[manualHTML], "HTML report")
     }
 
+    /// The Generated table's Size and Generated columns sort by these, not by their text.
+    func testTheListCarriesTheBytesAndTimeTheSortReads() throws {
+        let workspace = try makeWorkspace()
+        let reports = workspace.appendingPathComponent("Generated Reports", isDirectory: true)
+        try fm.createDirectory(at: reports, withIntermediateDirectories: true)
+        let name = "report_\(profile)_2026-10-05_132238.xlsx"
+        let file = reports.appendingPathComponent(name)
+        try Data(count: 2_048).write(to: file)
+        let stamp = Date(timeIntervalSince1970: 1_790_000_000)
+        try fm.setAttributes([.modificationDate: stamp], ofItemAtPath: file.path)
+
+        let report = try XCTUnwrap(ReportLibrary().list(profile: profile).first { $0.name == name })
+
+        XCTAssertEqual(report.bytes, 2_048)
+        XCTAssertEqual(report.modified, stamp)
+        XCTAssertEqual(ReportsView.sortValue(report, "size"), .number(2_048))
+        XCTAssertEqual(ReportsView.sortValue(report, "generated"), .date(stamp))
+    }
+
     // MARK: - Devices
 
     func testASummaryRewrittenAfterTheWorkbookGivesNoCount() throws {

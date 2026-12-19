@@ -1195,7 +1195,7 @@ private struct DiffValuePair: View {
 
 #if DEBUG
 #Preview("Backups") { pagePreview(BackupsView()) }
-#Preview("Backups, sorted by size") {
-    sortedPagePreview(BackupsView(), sorts: ["tableSort.backups": "size:desc"])
+#Preview("Backups, sorted by files") {
+    sortedPagePreview(BackupsView(), sorts: ["tableSort.backups": "files:asc"])
 }
 #endif

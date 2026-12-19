@@ -59,15 +59,20 @@ final class TableSortWiringTests: XCTestCase {
         }
     }
 
-    /// The table opens most severe first, as the cap picks the rows, and a ties keep that order.
-    func testFindingsOpenInTheCapsOrder() {
-        let rows = PolicyProfileView.shownFindings([
-            finding("a", "info"), finding("b", "critical"), finding("c", "warning"),
+    /// The table opens most severe first, the order the cap picks its rows in, and ties keep
+    /// the order they came in. The input is out of order, so the sort has work to do.
+    func testFindingsOpenMostSevereFirst() {
+        let input = [
+            finding("a", "info"), finding("c", "warning"), finding("b", "critical"),
             finding("d", "critical"),
-        ])
+        ]
         let opened = TableSort.sorted(
-            rows, by: PolicyProfileView.findingDefaultSort, value: PolicyProfileView.findingSortValue)
-        XCTAssertEqual(opened.map(\.policy), rows.map(\.policy))
+            input, by: PolicyProfileView.findingDefaultSort,
+            value: PolicyProfileView.findingSortValue)
+        XCTAssertEqual(opened.map(\.policy), ["b", "d", "c", "a"])
+        XCTAssertEqual(
+            PolicyProfileView.shownFindings(input).map(\.policy), ["b", "d", "c", "a"],
+            "the cap's own order is the table's opening order")
     }
 
     func testProfileCountsSortAsNumbersAndEmptyTextIsAbsent() {
@@ -162,9 +167,9 @@ final class TableSortWiringTests: XCTestCase {
 
     func testBackupsSortByValueAndOpenNewestFirst() {
         let rows = [
-            backup("b2", label: "Zed", day: 3, files: 9, bytes: 900),
             backup("b1", day: 2, files: 10, bytes: 1_000),
             backup("b0", label: "Alpha", day: 1, files: 2, bytes: 90),
+            backup("b2", label: "Zed", day: 3, files: 9, bytes: 900),
         ]
         XCTAssertEqual(
             sorted(rows, "files", value: BackupsView.sortValue).map(\.name), ["b0", "b2", "b1"],
@@ -260,24 +265,45 @@ final class TableSortWiringTests: XCTestCase {
             schedule("soon", nextDate: soon, lastDate: reference.addingTimeInterval(-60)),
         ]
         func names(_ column: String, _ order: SortOrder) -> [String] {
-            sorted(rows, column, order, value: {
-                SchedulesView.sortValue($0, $1, reference: reference)
-            }).map(\.name)
+            sorted(rows, column, order, value: SchedulesView.sortValue).map(\.name)
         }
         XCTAssertEqual(names("nextRun", .forward), ["soon", "later", "never"])
         XCTAssertEqual(names("nextRun", .reverse), ["later", "soon", "never"])
         XCTAssertEqual(names("lastRun", .reverse), ["later", "soon", "never"])
     }
 
-    /// The demo's schedules carry fixed text only: the view reads it against the demo's clock.
-    func testDemoSchedulesSortThroughTheirFixedText() {
-        let reference = DemoData.referenceDate
+    /// The demo's text is fixed ("Apr 1, 06:03"), so its rows carry the times themselves: a date
+    /// read from the text would roll a run more than a week old into next year.
+    func testDemoSchedulesSortInTheOrderTheirTextReads() {
+        let demo = DemoData.scheduledRuns
+        func names(_ column: String, _ order: SortOrder) -> [String] {
+            sorted(demo, column, order, value: SchedulesView.sortValue).map(\.name)
+        }
+        XCTAssertEqual(names("lastRun", .reverse), [
+            "Daily Snapshot Collection", "Daily School Snapshot", "Mobile Inventory (iPad)",
+            "Weekly Executive Report", "Monthly School Device Report", "Quarterly Audit Pull",
+        ])
+        XCTAssertEqual(names("nextRun", .forward).last, "Quarterly Audit Pull", "no next run: last")
+        XCTAssertEqual(names("nextRun", .forward).first, "Daily School Snapshot")
         for column in SchedulesView.Column.allCases {
             XCTAssertTrue(
-                DemoData.scheduledRuns.contains {
-                    SchedulesView.sortValue($0, column.rawValue, reference: reference) != nil
-                }, "\(column) sorts nothing on the demo rows")
+                demo.contains { SchedulesView.sortValue($0, column.rawValue) != nil },
+                "\(column) sorts nothing on the demo rows")
         }
+    }
+
+    /// Run History's newest finished run replaces a schedule's last-run text; the time the Last
+    /// Run column sorts by follows it.
+    func testALastRunOverlayMovesTheSortedTimeWithTheText() {
+        let old = Date(timeIntervalSince1970: 1_000_000), new = Date(timeIntervalSince1970: 2_000_000)
+        var row = schedule("a", last: FileDisplay.date(old), lastDate: old)
+        row.launchAgentLabel = "label.a"
+        let run = RunHistoryService.RunSummary(
+            logURL: URL(fileURLWithPath: "/dev/null"), label: "label.a", name: "a", date: new,
+            exitCode: 0, status: .ok, duration: nil)
+        let updated = WorkspaceStore.withLastRuns([row], ["label.a": run])
+        XCTAssertEqual(updated.first?.lastDate, new)
+        XCTAssertEqual(updated.first?.last, FileDisplay.date(new))
     }
 
     // MARK: - School ADE
@@ -301,6 +327,39 @@ final class TableSortWiringTests: XCTestCase {
         XCTAssertEqual(
             sorted(rows, "status", value: SchoolADECard.sortValue).map(\.serial),
             ["S3", "S1", "S2"], "Profile assigned, Profile pushed, then the blank")
+    }
+
+    // MARK: - Demo rows
+
+    /// A column that sorts nothing on the demo rows is a column nobody has seen sort.
+    func testEveryColumnSortsSomethingOnTheDemoRows() {
+        func check<Row>(
+            _ name: String, _ rows: [Row], _ columns: [String], _ value: (Row, String) -> SortValue?
+        ) {
+            XCTAssertFalse(rows.isEmpty, name)
+            for column in columns {
+                XCTAssertTrue(rows.contains { value($0, column) != nil }, "\(name) \(column)")
+            }
+        }
+        let health = DemoData.policyHealth
+        check("findings", health.findings, PolicyProfileView.findingColumns,
+              PolicyProfileView.findingSortValue)
+        check("profiles", health.profiles, PolicyProfileView.profileColumns,
+              PolicyProfileView.profileSortValue)
+        let groups = DemoData.groupInventory
+        for (name, rows, platform) in [
+            ("computer groups", groups.classicComputerGroups, GroupInventoryService.Platform.computer),
+            ("mobile groups", groups.classicMobileGroups, .mobile),
+        ] {
+            check(name, rows.map { ($0, groups.detail(for: $0, platform)) }, GroupsView.groupColumns) {
+                GroupsView.groupSortValue($0.0, $0.1, $1)
+            }
+        }
+        check("searches", groups.advancedMobileSearches, GroupsView.searchColumns,
+              GroupsView.searchSortValue)
+        check("backups", DemoData.backups, BackupsView.sortColumns, BackupsView.sortValue)
+        check("ADE", DemoData.schoolSnapshot.depDevices, SchoolADECard.sortColumns,
+              SchoolADECard.sortValue)
     }
 
     // MARK: - The seam
