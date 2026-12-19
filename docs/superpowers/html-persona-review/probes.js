@@ -94,8 +94,12 @@
       if (!el || seen.has(el) || !t.nodeValue.trim() || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(el.tagName)) continue;
       seen.add(el);
       if (!shown(el)) continue;
-      const s = cs(el), fg0 = rgba(s.color);
+      // SVG text is painted by `fill`, not `color`; a gradient or url() paint is not one colour
+      const s = cs(el), svg = el.namespaceURI === 'http://www.w3.org/2000/svg';
+      const fg0 = svg ? rgba(s.fill) : rgba(s.color);
       if (!fg0) { skipped++; continue; } // a colour syntax this probe does not parse: counted, never guessed
+      const fo = parseFloat(s.fillOpacity);
+      if (svg && !isNaN(fo)) fg0[3] *= fo;
       checked++;
       const bg = bgOf(el);
       const fg = over([fg0[0], fg0[1], fg0[2], fg0[3] * opacityOf(el)], bg.c);
@@ -105,7 +109,8 @@
       if (r >= need) continue;
       const sev = r < 3 ? 'M' : (!large && r < 4.5 ? 'S' : 'C');
       out.push([r, mk('contrast', sev, 'Text is hard to read against its background', 'at least ' + need + ':1', el,
-        r.toFixed(2) + ':1 (' + hex(fg) + ' on ' + hex(bg.c) + ', ' + px + 'px' + (large ? ' large' : '') + ')', !bg.indeterminate)]);
+        r.toFixed(2) + ':1 (' + hex(fg) + ' on ' + hex(bg.c) + ', ' + px + 'px' + (large ? ' large' : '') + ')',
+        !bg.indeterminate && !svg)]); // SVG text may sit on a shape whose fill bgOf cannot see
     }
     out.sort((a, b) => a[0] - b[0]);
     const findings = out.map((x) => x[1]);

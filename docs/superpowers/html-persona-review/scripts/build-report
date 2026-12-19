@@ -33,6 +33,7 @@ while (($#)); do
 done
 
 [[ -n "${repo}" ]] || repo="$(git rev-parse --show-toplevel)"
+repo="${repo:A}" # absolute: the build runs after a cd, where a relative --repo no longer resolves
 fixtures="${repo}/app/Tests/JamfReportsTests/Fixtures/jamf-cli-data"
 bin="${repo}/app/.build/debug/JamfReports"
 [[ -d "${fixtures}" ]] || {

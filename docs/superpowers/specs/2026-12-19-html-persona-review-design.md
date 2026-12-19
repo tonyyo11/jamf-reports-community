@@ -63,6 +63,9 @@ sideways, so a 900 px strip inside it never overflows the page; the seed was not
 It was moved outside the block and both copies then scored 16 of 16, a correction made after seeing the
 miss. Seat, two runs per copy: 8 of 8 each time, 0 false alarms, 0 severity mismatches, key-set overlap
 1.00 on both copies. The seat copies probe output, so this is the probes' ceiling and a check that the
-drive is faithful; it does not show the seat finds what no probe measures. The reflow probe passes an
+drive is faithful; it does not show the seat finds what no probe measures. The runs were scored on the
+prompt before the Tab sentence, and the shipped prompt has since gained that and two more sentences, so
+it has not been scored. The scorer also cannot tell a faithful seat from one that read the answer key,
+which sits in `persona_review.py` where the seat's `Read` reaches it; SKILL.md says how a score is checked. The reflow probe passes an
 overflow contained in the report's own scrolling blocks (a table cut to "Reas" at 640 px); every seat
 found that one by judgment.
