@@ -701,8 +701,8 @@ enum CollectRouter {
         guard let login = environment.securityCloud else { return [] }
         guard SharedConfigPin.securityCloudAllowed(profile: profile, name: login) else {
             onLine(.init(timestamp: Date(), level: .info,
-                         text: "[skip] Jamf Security Cloud not collected: profiles.security_cloud "
-                            + "changed in the shared config.yaml and is not confirmed on this Mac"))
+                         text: "[skip] Jamf Security Cloud not collected: "
+                            + securityCloudNotConfirmedReason))
             return []
         }
         guard disposition == .collected else {
@@ -770,6 +770,9 @@ enum CollectRouter {
         if beforeWorkspaceSetup, config == nil, login?.product == .school { return nil }
         return login?.proRefusal(profile: jamfPro, operation: operation)
     }
+
+    static let securityCloudNotConfirmedReason =
+        "profiles.security_cloud changed in the shared config.yaml and is not confirmed on this Mac"
 
     static func protectNotConfirmedReason(_ environment: EnvironmentProfiles) -> String {
         "\(environment.protectKey) was changed in the shared config.yaml and is awaiting "

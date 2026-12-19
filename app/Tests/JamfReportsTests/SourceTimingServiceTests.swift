@@ -166,7 +166,59 @@ final class SourceTimingServiceTests: XCTestCase {
         XCTAssertNil(command.exitCode, "the timeout marker is the app's, not jamf-cli's")
         XCTAssertEqual(command.callsSeen, 2)
         XCTAssertEqual(command.calls.map(\.status), [200, nil], "the second has no reply")
+        XCTAssertEqual(command.callsWithoutResponse, 1)
         XCTAssertNotNil(command.wallSeconds)
+    }
+
+    /// A stop at the limit is a measurement (how long it ran) even before one call was read.
+    func testAStopAtTheLimitWithNoCallsIsStillKept() async throws {
+        _ = useTemporaryTickLock()
+        let result = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture([], exit: CLIBridge.exitCodeTimedOut),
+            ]),
+            dependencies: timingDependencies(directory: try timingTempFolder()))
+        XCTAssertEqual(result.record.commands[0].outcome, .stoppedAtLimit)
+        if case .file = result.saved {} else { XCTFail("kept: \(result.saved)") }
+    }
+
+    /// A command that failed at once and read no call measured nothing, so it does not replace
+    /// the last good result, and it stores no counts.
+    func testACommandThatReadNoCallDoesNotReplaceTheLastGoodResult() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let dependencies = timingDependencies(directory: folder)
+        let first = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]),
+            dependencies: dependencies)
+        XCTAssertEqual(first.saved, .file(folder.appendingPathComponent("source-timing.json")))
+        let second = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: ["computers": timingCapture([], exit: 3)]),
+            dependencies: dependencies)
+        XCTAssertEqual(second.saved, .notKept)
+        let command = second.record.commands[0]
+        XCTAssertEqual(command.callsSeen, 0)
+        XCTAssertNil(command.nonSuccessCalls)
+        XCTAssertNil(command.retriedCalls)
+        XCTAssertNil(command.callsWithoutResponse)
+        guard case .result(let saved) = SourceTimingService.load(
+            profile: "lab", dependencies: dependencies) else { return XCTFail("a saved result") }
+        XCTAssertEqual(saved.commands[0].calls.count, 1, "the first run's file is untouched")
+    }
+
+    func testTheSameKindTwiceInOneRunTimesItOnce() async throws {
+        _ = useTemporaryTickLock()
+        let executor = StubTimingExecutor()
+        let result = try await run(
+            kinds: ["computers", "scripts", "computers"], executor: executor,
+            dependencies: timingDependencies(directory: try timingTempFolder()))
+        XCTAssertEqual(executor.asks.map(\.kind), ["computers", "scripts"])
+        XCTAssertEqual(result.record.commands.map(\.kind), ["computers", "scripts"])
     }
 
     func testALaunchFailureIsTheOutcomeAndTheRunGoesOn() async throws {
@@ -215,6 +267,7 @@ final class SourceTimingServiceTests: XCTestCase {
         release.set()
         let result = try await task.value
         XCTAssertEqual(result.record.commands.map(\.outcome), [.cancelled, .cancelled])
+        XCTAssertNil(result.record.commands[0].exitCode, "the signal's code is not jamf-cli's")
         XCTAssertEqual(executor.asks.map(\.kind), ["computers"], "the second never started")
         XCTAssertEqual(result.record.commands[0].calls.count, 1, "the first keeps what it read")
         XCTAssertNil(CLIBridge.holdPurpose)
@@ -324,6 +377,87 @@ final class SourceTimingServiceTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: file, withDestinationURL: target)
         XCTAssertEqual(SourceTimingService.load(profile: "lab", dependencies: dependencies),
                        .unreadable, "a link is never followed")
+    }
+
+    // MARK: - What a run touches
+
+    func testARunWritesTheResultFileAndNothingElse() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        _ = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]),
+            dependencies: timingDependencies(directory: folder))
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path),
+            ["source-timing.json"])
+    }
+
+    func testAJamfSchoolPlanHasNothingToTime() async throws {
+        _ = useTemporaryTickLock()
+        var inputs = CollectSourcesPlan.Inputs(product: .jamfSchool, profile: "lab")
+        inputs.installedVersion = "1.38.0"
+        let executor = StubTimingExecutor()
+        do {
+            _ = try await run(
+                kinds: ["computers"], executor: executor,
+                dependencies: timingDependencies(
+                    plan: CollectSourcesPlan.build(inputs), directory: try timingTempFolder()))
+            XCTFail("a School workspace has no command to time")
+        } catch SourceTimingService.Refusal.nothingToTime {
+        } catch {
+            XCTFail("expected nothingToTime, got \(error)")
+        }
+        XCTAssertTrue(executor.asks.isEmpty)
+    }
+
+    // MARK: - A removed workspace
+
+    func testForgettingAWorkspaceRemovesItsSavedResultAndNothingElse() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let dependencies = timingDependencies(directory: folder)
+        _ = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]),
+            dependencies: dependencies)
+        let bundle = folder.appendingPathComponent("bundle.zip")
+        try Data("zip".utf8).write(to: bundle)
+        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
+        XCTAssertEqual(SourceTimingService.load(profile: "lab", dependencies: dependencies), .none)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: bundle.path), "a bundle is the user's")
+        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
+    }
+
+    func testRemovingAWorkspaceForgetsItsTimingResult() throws {
+        let root = try timingTempFolder()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("gone", isDirectory: true),
+            withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("trashed", isDirectory: true),
+            withIntermediateDirectories: true)
+        var forgotten: [String] = []
+        XCTAssertTrue(try ProfileService.removeLocalWorkspace(
+            profile: "gone", forgetTiming: { forgotten.append($0) }))
+        XCTAssertTrue(try ProfileService.trashLocalWorkspace(
+            profile: "trashed", trash: { try FileManager.default.removeItem(at: $0) },
+            forgetTiming: { forgotten.append($0) }))
+        XCTAssertEqual(forgotten, ["gone", "trashed"])
+        XCTAssertFalse(try ProfileService.removeLocalWorkspace(
+            profile: "gone", forgetTiming: { forgotten.append($0) }), "already gone")
+        XCTAssertFalse(try ProfileService.trashLocalWorkspace(
+            profile: "trashed", trash: { try FileManager.default.removeItem(at: $0) },
+            forgetTiming: { forgotten.append($0) }), "already gone")
+        XCTAssertEqual(
+            forgotten, ["gone", "trashed", "gone", "trashed"],
+            "a result left behind by an earlier removal goes too")
     }
 
     // MARK: - The real executor

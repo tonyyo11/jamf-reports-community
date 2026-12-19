@@ -58,7 +58,9 @@ enum SourceTimingService {
                 guard let binary = ExecutableLocator.locate("jamf-cli") else { return nil }
                 return await JamfCLIInstaller.installedVersionOffMain(at: binary)
             },
-            current: { profile, version in liveCurrent(profile: profile, installedVersion: version) },
+            current: { profile, version in
+                liveCurrent(profile: profile, installedVersion: version)
+            },
             directory: { try WorkspacePaths.diagnosticsDir(for: $0) },
             scopeIDs: { DiagnosticBundleService.scopeIDs(profile: $0) },
             serverHosts: { DiagnosticBundleService.serverHosts(profile: $0) },
@@ -97,11 +99,13 @@ enum SourceTimingService {
     /// as the login the rebuilt plan names for it. Cancelling the task stops the command running
     /// and records the rest as `cancelled`.
     static func run(
-        profile: String, kinds: [String], executor: any CLIExecutor,
+        profile: String, kinds requested: [String], executor: any CLIExecutor,
         dependencies: Dependencies = .live, now: Date = Date(),
         onProgress: @escaping @Sendable (Progress) -> Void = { _ in }
     ) async throws -> Result {
-        guard kinds.count <= SourceTiming.commandCap else { throw Refusal.tooManyCommands }
+        guard requested.count <= SourceTiming.commandCap else { throw Refusal.tooManyCommands }
+        // One command per kind: a repeated kind would run twice and keep one of the two.
+        let kinds = requested.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         let version = await dependencies.installedVersion()
         guard JamfCLIInstaller.supports(SourceTiming.minimumJamfCLI, installed: version) else {
             throw Refusal.needsNewerJamfCLI(installed: version)
@@ -109,7 +113,8 @@ enum SourceTimingService {
         let (refusal, current) = dependencies.current(profile, version)
         if let refusal { throw Refusal.blocked(refusal) }
         let timeable = Dictionary(
-            current.plan.timeableSources.map { ($0.kind, $0) }, uniquingKeysWith: { first, _ in first })
+            current.plan.timeableSources.map { ($0.kind, $0) },
+            uniquingKeysWith: { first, _ in first })
         let rows = kinds.compactMap { timeable[$0] }
         guard !rows.isEmpty else { throw Refusal.nothingToTime }
 
@@ -125,7 +130,8 @@ enum SourceTimingService {
                     results[source.kind] = empty(source, outcome: .cancelled)
                     continue
                 }
-                onProgress(Progress(position: offset + 1, total: rows.count, command: source.command))
+                onProgress(Progress(
+                    position: offset + 1, total: rows.count, command: source.command))
                 results[source.kind] = await time(
                     source, login: login, staleDays: current.staleDays, executor: executor,
                     redact: { redactor.redact($0, login: login) })
@@ -142,7 +148,11 @@ enum SourceTimingService {
         }
         let record = SourceTiming(
             startedAt: now, jamfCLIVersion: version, commands: commands)
-        let measured = record.commands.contains { $0.wallSeconds != nil }
+        // A command that read no call and was not stopped at its limit measured nothing, so it
+        // does not replace the last good result.
+        let measured = record.commands.contains {
+            $0.callsSeen > 0 || $0.outcome == .stoppedAtLimit
+        }
         let saved = measured ? save(record, profile: profile, dependencies: dependencies) : .notKept
         log(record, saved: saved)
         return Result(record: record, saved: saved, skipReasons: skipReasons)
@@ -155,7 +165,8 @@ enum SourceTimingService {
         executor: any CLIExecutor, redact: @Sendable (String) -> String
     ) async -> SourceTiming.Command {
         let command = CLICommand.timing(kind: source.kind, profile: login, staleDays: staleDays)
-        let limit = ReportEngine.callTimeout(for: source.kind, kindTimeout: ReportEngine.collectKindTimeout)
+        let limit = ReportEngine.callTimeout(
+            for: source.kind, kindTimeout: ReportEngine.collectKindTimeout)
         let started = ContinuousClock.now
         let capture: CLICapture
         do {
@@ -171,7 +182,8 @@ enum SourceTimingService {
         let timedOut = capture.exitCode == CLIBridge.exitCodeTimedOut
         var entry = empty(source, outcome: Task.isCancelled ? .cancelled
                           : timedOut ? .stoppedAtLimit : .finished)
-        entry.exitCode = timedOut ? nil : Int(capture.exitCode)
+        // The code is jamf-cli's only when it finished by itself: a stop or a cancel is ours.
+        entry.exitCode = entry.outcome == .finished ? Int(capture.exitCode) : nil
         entry.wallSeconds = Double(wall.components.seconds)
             + Double(wall.components.attoseconds) / 1e18
         entry.callsSeen = parsed.callsSeen
@@ -180,6 +192,7 @@ enum SourceTimingService {
         entry.approxBytesTotal = parsed.approxBytesTotal
         entry.nonSuccessCalls = parsed.nonSuccessCalls
         entry.retriedCalls = parsed.retriedCalls
+        entry.callsWithoutResponse = parsed.callsWithoutResponse
         entry.calls = parsed.calls.map { call in
             var call = call
             call.path = call.path.map(redact)
@@ -195,7 +208,8 @@ enum SourceTimingService {
             kind: source?.kind ?? kind ?? "", product: source?.product.rawValue ?? "",
             command: source?.command ?? kind ?? "", outcome: outcome, exitCode: nil,
             wallSeconds: nil, callsSeen: 0, droppedLines: 0, throttleWaitSeconds: nil,
-            approxBytesTotal: nil, nonSuccessCalls: nil, retriedCalls: nil, calls: [])
+            approxBytesTotal: nil, nonSuccessCalls: nil, retriedCalls: nil,
+            callsWithoutResponse: nil, calls: [])
     }
 
     // MARK: - Redaction
@@ -217,16 +231,18 @@ enum SourceTimingService {
              dependencies: Dependencies) {
             var names = [profile]
             for source in rows {
-                if let login = current.login(for: source, workspace: profile), !names.contains(login) {
+                if let login = current.login(for: source, workspace: profile),
+                   !names.contains(login) {
                     names.append(login)
                 }
             }
             profiles = names
-            scopeIDs = Dictionary(uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
+            scopeIDs = Dictionary(
+                uniqueKeysWithValues: names.map { ($0, dependencies.scopeIDs($0)) })
             serverHosts = Dictionary(
                 uniqueKeysWithValues: names.map { ($0, dependencies.serverHosts($0)) })
             basePrefixes = Dictionary(uniqueKeysWithValues: names.map { name in
-                let prefixes = Set(dependencies.basePaths(name).map {
+                let prefixes = Set(dependencies.basePaths(name).filter { !$0.isEmpty }.map {
                     SourceTimingParser.templated($0.map { Substring($0) })
                 })
                 return (name, prefixes.sorted { $0.count > $1.count })
@@ -237,13 +253,31 @@ enum SourceTimingService {
         func redact(_ text: String, login: String) -> String {
             let key = login + "\u{0}" + text
             if let known = cache.withLock({ seen[key] }) { return known }
+            let stripped = Self.strippingBase(text, prefixes: basePrefixes[login] ?? [])
             let value = LogRedactor.redactedForSharing(
-                Self.strippingBase(text, prefixes: basePrefixes[login] ?? []),
+                Self.fromKnownRoot(stripped),
                 profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
                 localWorkspaces: { localWorkspaces })
             cache.withLock { seen[key] = value }
             return value
+        }
+
+        /// The API roots jamf-cli requests start with (the Classic root, `/api`, the Protect and
+        /// Security Cloud roots, a bare version).
+        private static let knownRoots: Set<String> = [
+            "api", "app", "risk", "graphql", "uapi", "JSSResource",
+        ]
+
+        /// `path` from its first known API root, or `/{id}` when it has none: the segments in
+        /// front are the server's own, whatever they read like.
+        static func fromKnownRoot(_ path: String) -> String {
+            let segments = path.split(separator: "/", omittingEmptySubsequences: true)
+            guard !segments.isEmpty else { return path }
+            guard let start = segments.firstIndex(where: {
+                knownRoots.contains(String($0)) || SourceTimingParser.isVersion($0)
+            }) else { return "/{id}" }
+            return "/" + segments[start...].joined(separator: "/")
         }
 
         /// jamf-cli builds each request as the configured URL plus the path, so the URL's own
@@ -288,9 +322,29 @@ enum SourceTimingService {
         let counts = Dictionary(grouping: record.commands, by: \.outcome).mapValues(\.count)
         let words = counts.sorted { $0.key.rawValue < $1.key.rawValue }
             .map { "\($0.value) \($0.key.rawValue)" }.joined(separator: ", ")
+        let kept = switch saved {
+        case .failed: "not saved"
+        case .notKept: "not kept"
+        case .file: "saved"
+        }
         AppLogger.event(
             .collect, .info,
-            "Source timing: \(record.commands.count) commands (\(words)); \(saved == .failed ? "not saved" : saved == .notKept ? "not kept" : "saved")")
+            "Source timing: \(record.commands.count) commands (\(words)); \(kept)")
+    }
+
+    /// Removes the saved result of `profile`, for a workspace that is removed. A missing file is
+    /// fine; any other failure is logged and the removal stands.
+    static func forget(profile: String, dependencies: Dependencies = .live) {
+        do {
+            try FileManager.default.removeItem(
+                at: try fileURL(profile: profile, dependencies: dependencies))
+        } catch let error as NSError
+            where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
+            return
+        } catch {
+            AppLogger.event(
+                .collect, .error, "Source timing result not removed: \(error.englishDescription)")
+        }
     }
 
     enum Loaded: Equatable, Sendable {
@@ -320,20 +374,21 @@ enum SourceTimingService {
 
     /// The refusal and the plan from the workspace's config as it is now. Runs `jamf-cli config
     /// list` (cached per profile) and reads snapshot folders, so the caller is off the main actor.
-    private static func liveCurrent(
-        profile: String, installedVersion: String?
+    static func liveCurrent(
+        profile: String, installedVersion: String?, appSupport: URL = AppSupport.directory()
     ) -> (refusal: String?, current: Current) {
         let config = ProfileService.workspaceURL(for: profile).flatMap {
             try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
         }
         let refusal = CollectRouter.runRefusal(
-            profile: profile, operation: "Source timing", config: config)
+            profile: profile, operation: "Source timing", config: config, appSupport: appSupport)
         let assembled = CollectSourcesPlanAssembly.build(
             profile: profile, config: config, installedVersion: installedVersion,
             skipExpensive: UserDefaults.standard.bool(forKey: "skipExpensiveCollections"),
             authResolver: { ProfileAuthMethod.resolve(profile: $0) },
             advisoryCauses: { StateFileStore.advisoryCauses(profile: $0) },
-            fleetState: { FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile)) })
+            fleetState: { FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile)) },
+            appSupport: appSupport)
         return (refusal, Current(
             plan: assembled.plan, protectLogin: assembled.environment.protect,
             securityCloudLogin: assembled.environment.securityCloud,

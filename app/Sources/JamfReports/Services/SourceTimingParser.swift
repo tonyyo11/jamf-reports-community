@@ -13,8 +13,11 @@ enum SourceTimingParser {
         var droppedLines: Int
         var throttleWaitSeconds: Double?
         var approxBytesTotal: Int?
-        var nonSuccessCalls: Int
-        var retriedCalls: Int
+        /// The three counts below are nil when no call was read: nothing read is not zero.
+        var nonSuccessCalls: Int?
+        var retriedCalls: Int?
+        /// Requests no response line answered, ranked slowest when the calls are capped.
+        var callsWithoutResponse: Int?
     }
 
     /// Pure: the lines in arrival order, as the bridge delivered them.
@@ -52,6 +55,13 @@ enum SourceTimingParser {
         var drained: Bool
         var totalMs: Int?
     }
+
+    /// No retry count is above this: a larger printed one is kept as this, so the count never
+    /// overflows when it is raised by a later retry line.
+    static let maxRetry = 1_000
+
+    /// The longest number a size may print (`999999.999`), since the text is stored as printed.
+    private static let maxSizeDigits = 12
 
     /// The HTTP methods jamf-cli sends; a word before the URL that is none of them is free text.
     private static let methods: Set<Substring> = [
@@ -99,7 +109,7 @@ enum SourceTimingParser {
         let parts = note.dropFirst("retry ".count).components(separatedBy: ", waited ")
         guard parts.count == 2, let count = Int(parts[0]), count >= 0,
               goSeconds(parts[1][...]) != nil else { return nil }
-        return count
+        return min(count, maxRetry)
     }
 
     /// `req SIZE`, `chunked`, `N bytes`, each with an optional `, attempt N/M`.
@@ -181,7 +191,8 @@ enum SourceTimingParser {
     static func size(_ text: Substring) -> (text: String, bytes: Int)? {
         let parts = text.split(separator: " ", omittingEmptySubsequences: true)
         let powers = ["B": 0, "KB": 1, "MB": 2, "GB": 3]
-        guard parts.count == 2, isNumber(parts[0]), let value = Double(parts[0]), value < 1_000_000,
+        guard parts.count == 2, isNumber(parts[0]), parts[0].count <= maxSizeDigits,
+              let value = Double(parts[0]), value < 1_000_000,
               let power = powers[String(parts[1])] else { return nil }
         return ("\(parts[0]) \(parts[1])", Int((value * pow(1024, Double(power))).rounded()))
     }

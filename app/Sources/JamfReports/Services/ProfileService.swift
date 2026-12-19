@@ -456,17 +456,25 @@ enum ProfileService {
 
     /// Remove one local workspace folder under `~/Jamf-Reports/<profile>`.
     /// This never edits jamf-cli credentials or profiles; it only removes the
-    /// app's local workspace directory after path-boundary validation.
+    /// app's local workspace directory after path-boundary validation, and the workspace's saved
+    /// Source timing result, which lives in the per-user diagnostics folder and would otherwise
+    /// go into the next bundle of a workspace made under the same name.
     @discardableResult
-    static func removeLocalWorkspace(profile: String) throws -> Bool {
+    static func removeLocalWorkspace(
+        profile: String,
+        forgetTiming: (String) -> Void = { SourceTimingService.forget(profile: $0) }
+    ) throws -> Bool {
         let url = try confinedWorkspaceFolder(profile: profile)
         let logKey = WorkspacePaths.dataDirOrLog(for: profile, category: .collect)
         do {
             try FileManager.default.removeItem(at: url)
         } catch let error as NSError where error.code == NSFileNoSuchFileError {
+            // The folder is gone already; its saved Source timing result may not be.
+            forgetTiming(profile)
             return false
         }
         removeChangeLog(dataDir: logKey, profile: profile)
+        forgetTiming(profile)
         return true
     }
 
@@ -477,13 +485,18 @@ enum ProfileService {
         profile: String,
         trash: (URL) throws -> Void = {
             try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
-        }
+        },
+        forgetTiming: (String) -> Void = { SourceTimingService.forget(profile: $0) }
     ) throws -> Bool {
         let url = try confinedWorkspaceFolder(profile: profile)
-        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            forgetTiming(profile)
+            return false
+        }
         let logKey = WorkspacePaths.dataDirOrLog(for: profile, category: .collect)
         try trash(url)
         removeChangeLog(dataDir: logKey, profile: profile)
+        forgetTiming(profile)
         return true
     }
 

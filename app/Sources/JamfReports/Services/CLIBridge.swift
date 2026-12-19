@@ -309,6 +309,8 @@ final class CLIBridge {
     /// the collected stdout + the process exit code.
     ///
     /// - Parameter environment: see ``run(executable:arguments:cwd:environment:onLine:)``.
+    /// - Parameter keepStdout: false drops stdout as it arrives, for a caller that reads only
+    ///   stderr; the returned data is then empty.
     /// - Parameter timeout: seconds before the child is terminated (SIGTERM, then SIGKILL after
     ///   ``timeoutKillGrace``) and the call returns ``exitCodeTimedOut`` with the stdout read
     ///   so far, without waiting for pipe EOF. `nil` waits as long as the child runs.
@@ -318,6 +320,7 @@ final class CLIBridge {
         cwd: URL? = nil,
         environment: [String: String] = CLIBridge.environmentForJamfCLI(),
         timeout: TimeInterval? = nil,
+        keepStdout: Bool = true,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> (Int32, Data) {
         let box = DataBox()
@@ -372,7 +375,7 @@ final class CLIBridge {
                     // stdout is the structured payload (typically JSON) consumed by the
                     // report engine — do NOT stream it to onLine, only capture it. Progress
                     // messages from jamf-cli arrive on stderr and are streamed below.
-                    box.append(data)
+                    if keepStdout { box.append(data) }
                 }
                 // A marker `StderrSignalWatcher` reads can straddle two reads, so lines are
                 // rebuilt from bytes; the handler is never called concurrently with itself.
@@ -423,8 +426,9 @@ final class CLIBridge {
             AppLogger.cli.warning(
                 "CLIBridge.runAndCapture: terminated after \(timeout, privacy: .public)s timeout"
             )
+            let limit = Int(timeout.rounded(.up))
             onLine(.init(timestamp: Date(), level: .warn,
-                         text: "[warn] timed out after \(Int(timeout.rounded(.up)))s — stopped"))
+                         text: "\(Self.timedOutLinePrefix)\(limit)s — stopped"))
             return (Self.exitCodeTimedOut, box.snapshot())
         }
         return (code, box.snapshot())
@@ -840,6 +844,9 @@ try await ReportEngine.schoolGenerateReport(
     /// Returned by `runAndCapture(timeout:)` when it stopped the child. jamf-cli never exits
     /// with it; a signal-terminated child would otherwise read as exit 15.
     nonisolated static let exitCodeTimedOut: Int32 = -2
+    /// The start of the line `runAndCapture` adds when it stops a command at its time limit. The
+    /// line is the app's own, so Source timing does not count it as a jamf-cli line it missed.
+    nonisolated static let timedOutLinePrefix = "[warn] timed out after "
     /// Limit on the `pro auth token` probe. jamf-cli leaves body transfer unbounded, so a
     /// server that stalls mid-response would otherwise hold the tick lock until its give-up.
     nonisolated static let tokenProbeTimeout: TimeInterval = 60

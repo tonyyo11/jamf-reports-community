@@ -633,6 +633,10 @@ enum DiagnosticBundleService {
         }
         let logsDir = folder("automation/logs") { try WorkspacePaths.runHistoryDir(for: profile) }
         let summariesDir = folder("summaries") { try WorkspacePaths.summariesDir(for: profile) }
+        // Before `refused` is read into `Sources`, so a refusal is in the manifest.
+        let sourceTiming = folder("source-timing") {
+            try SourceTimingService.fileURL(profile: profile)
+        }
         // A refused folder keeps a nominal path that `stageFiles` never reads.
         return Sources(
             workspaceName: workspace.lastPathComponent,
@@ -647,7 +651,7 @@ enum DiagnosticBundleService {
             refused: refused,
             legacyCleanupLog: LegacyResidueLog.logsDirectory()
                 .appendingPathComponent(LegacyResidueLog.fileName),
-            sourceTiming: try? SourceTimingService.fileURL(profile: profile),
+            sourceTiming: sourceTiming,
             macProfiles: options.redact ? macProfileSeeds() : [:]
         )
     }

@@ -32,7 +32,7 @@ behaviour is there but nothing checks it automatically.
 | Larger text: text uses the semantic styles in `Theme.Fonts`; the Overview was checked at the largest size | The mapping from size to text style is tested; that text grows is in code (see below) |
 | Increase Contrast: secondary text, borders and pill fills use stronger colors | Tested (`ThemeContrastAccessorTests`, `Pill.backgroundOpacity`) |
 | Reduce Transparency: glass surfaces fall back to solid backgrounds, also on macOS 26 | Tested (`GlassSurfaceKind`) |
-| Icons beside text or inside a labelled control are hidden from VoiceOver | Tested against the views' source (`IconAccessibilityTests`), for the screens it lists |
+| Icons beside text or inside a labelled control are hidden from VoiceOver | Tested against the views' source (`IconAccessibilityTests`), for the screens it lists (Schedules, Data Sources and its Source timing card, Backups, Config) |
 | Text contrast: the ratio of each text color against the dark surfaces is recorded in `ThemeSemanticTokens.swift` | In code |
 
 ### HTML report and PDF

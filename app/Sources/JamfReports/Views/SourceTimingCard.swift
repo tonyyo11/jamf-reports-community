@@ -7,7 +7,9 @@ enum SourceTimingText {
 
     static func versionNeeded(installed: String?) -> String {
         let minimum = SourceTiming.minimumJamfCLI
-        guard let installed else { return L("Needs jamf-cli \(minimum) or later; jamf-cli was not found") }
+        guard let installed else {
+            return L("Needs jamf-cli \(minimum) or later; jamf-cli was not found")
+        }
         return L("Needs jamf-cli \(minimum) or later; this Mac has \(installed)")
     }
 
@@ -34,7 +36,14 @@ enum SourceTimingText {
         }
     }
 
-    /// A command that ran to its end but exited non-zero is not shown as a success.
+    /// The result pill: a command that exited non-zero is not a plain "Finished".
+    static func outcome(_ command: SourceTiming.Command) -> String {
+        if command.outcome == .finished, let code = command.exitCode, code != 0 {
+            return L("Finished with an error")
+        }
+        return outcome(command.outcome)
+    }
+
     /// The run button: what it will do for the commands ticked.
     static func timeButton(ticked: Int) -> String {
         switch ticked {
@@ -44,8 +53,13 @@ enum SourceTimingText {
         }
     }
 
+    /// Amber for a finished command that exited non-zero, or that exited 0 with log lines but
+    /// none of them a call (what a jamf-cli log format change would look like).
     static func tone(_ command: SourceTiming.Command) -> Pill.Tone {
-        if command.outcome == .finished, let code = command.exitCode, code != 0 { return .warn }
+        if command.outcome == .finished {
+            if let code = command.exitCode, code != 0 { return .warn }
+            if command.callsSeen == 0, command.droppedLines > 0 { return .warn }
+        }
         return tone(command.outcome)
     }
 
@@ -74,13 +88,17 @@ enum SourceTimingText {
 
     static func size(bytes: Int?) -> String {
         guard let bytes else { return dash }
-        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+        // The parser and jamf-cli's own sizes are base 1024.
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .binary)
     }
 
-    /// "N calls" or, when the cap kept fewer than were seen, "M calls, N kept".
+    /// "N calls" or, when the cap kept fewer than were seen, "the M slowest of N calls".
     static func calls(_ command: SourceTiming.Command) -> String {
         let kept = command.calls.count
-        if command.callsSeen > kept { return L("\(command.callsSeen) calls, \(kept) kept") }
+        if kept > 0, command.callsSeen > kept {
+            return kept == 1 ? L("the slowest of \(command.callsSeen) calls")
+                : L("the \(kept) slowest of \(command.callsSeen) calls")
+        }
         return command.callsSeen == 1 ? L("1 call") : L("\(command.callsSeen) calls")
     }
 
@@ -118,6 +136,10 @@ enum SourceTimingText {
         let retried = seen ? command.retriedCalls.map(String.init) ?? dash : dash
         pieces.append(L("calls with an error response: \(failed)"))
         pieces.append(L("calls retried: \(retried)"))
+        if let unanswered = command.callsWithoutResponse, unanswered > 0 {
+            pieces.append(unanswered == 1 ? L("1 call without a response")
+                          : L("\(unanswered) calls without a response"))
+        }
         if command.droppedLines > 0 {
             pieces.append(command.droppedLines == 1 ? L("1 jamf-cli log line not read")
                           : L("\(command.droppedLines) jamf-cli log lines not read"))
@@ -161,6 +183,7 @@ final class SourceTimingCardModel {
         self.dependencies = dependencies
     }
 
+#if DEBUG
     /// A model showing a state, for previews.
     convenience init(
         shown: Shown?, running: Bool = false, progress: SourceTimingService.Progress? = nil,
@@ -174,6 +197,7 @@ final class SourceTimingCardModel {
         self.savedUnreadable = savedUnreadable
         self.selected = selected
     }
+#endif
 
     func loadSaved(profile: String) async {
         let dependencies = dependencies
@@ -234,7 +258,8 @@ final class SourceTimingCardModel {
         switch result {
         case .success(let done):
             shown = Shown(record: done.record, saved: done.saved, skipReasons: done.skipReasons)
-            savedUnreadable = false
+            // Only a new file replaces an unreadable one; a run that was not kept leaves it.
+            if case .file = done.saved { savedUnreadable = false }
         case .failure(let error):
             failure = SourceTimingText.message(for: error)
         }
@@ -263,14 +288,18 @@ struct SourceTimingCard: View {
 
     private var rows: [CollectSourcesPlan.Source] { plan?.timeableSources ?? [] }
 
+    /// A command stops at the limit a collect gives its kind (an hour at most).
+    private var lockMinutes: Int { Int(ReportEngine.collectKindTimeout / 60) }
+
     private var chosen: [String] {
         rows.filter { model.selected.contains($0.kind) }.map(\.kind)
     }
 
     /// Why Time selected is off, in words the card shows; demo has its own hover text.
     private var blockedReason: String? {
-        if !JamfCLIInstaller.supports(SourceTiming.minimumJamfCLI, installed: workspace.jamfCLIVersion) {
-            return SourceTimingText.versionNeeded(installed: workspace.jamfCLIVersion)
+        let installed = workspace.jamfCLIVersion
+        if !JamfCLIInstaller.supports(SourceTiming.minimumJamfCLI, installed: installed) {
+            return SourceTimingText.versionNeeded(installed: installed)
         }
         return model.holdRefusal
     }
@@ -285,7 +314,19 @@ struct SourceTimingCard: View {
             Card(padding: 18) {
                 VStack(alignment: .leading, spacing: 12) {
                     header
-                    Text("Runs each ticked command once with jamf-cli's request log on and records how long its calls take and how large the answers are. It only reads from the server. A command that passes a collect's time limit is stopped, and what it read until then is kept.")
+                    Text("""
+                        Runs each ticked command once with jamf-cli's request log on and records \
+                        how long its calls take and how large the answers are. It only reads from \
+                        the server. A command that passes a collect's time limit is stopped, and \
+                        what it read until then is kept.
+                        """)
+                        .font(.caption)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("""
+                        While it runs, no collect can start. \
+                        A command can take up to \(lockMinutes) minutes.
+                        """)
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
@@ -335,19 +376,26 @@ struct SourceTimingCard: View {
         DisclosureGroup(isExpanded: $commandsOpen) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(rows) { row in
-                    let disabled = model.running || (!model.selected.contains(row.kind)
-                        && chosen.count >= SourceTiming.commandCap)
+                    let atCap = !model.selected.contains(row.kind)
+                        && chosen.count >= SourceTiming.commandCap
+                    let disabled = model.running || atCap
+                    let rowHelp = atCap
+                        ? L("Up to \(SourceTiming.commandCap) commands at once; untick one first")
+                        : row.command
                     Toggle(isOn: tick(row.kind)) {
                         Mono(text: row.command,
                              color: disabled ? Theme.Text.disabled(contrast) : Theme.Text.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .help(row.command)
+                            .help(rowHelp)
                     }
                     .toggleStyle(.checkbox)
                     .disabled(disabled)
                 }
-                Text("Pick up to \(SourceTiming.commandCap) commands. Leaving this screen stops a run.")
+                Text("""
+                    Pick up to \(SourceTiming.commandCap) commands. \
+                    Leaving this screen stops a run.
+                    """)
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .padding(.top, 4)
@@ -360,7 +408,7 @@ struct SourceTimingCard: View {
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(Theme.Text.primary)
                 Spacer()
-                Text(L("\(chosen.count) of \(SourceTiming.commandCap) ticked"))
+                Text(L("\(chosen.count) of \(SourceTiming.commandCap) commands ticked"))
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
@@ -403,7 +451,8 @@ struct SourceTimingCard: View {
         }
         if let shown = model.shown {
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("Timed \(shown.record.startedAt.formatted(date: .abbreviated, time: .shortened))"))
+                let started = shown.record.startedAt.formatted(date: .abbreviated, time: .shortened)
+                Text(L("Timed \(started)"))
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Theme.Text.secondary)
                 ForEach(Array(shown.record.commands.enumerated()), id: \.offset) { _, command in
@@ -423,7 +472,7 @@ struct SourceTimingCard: View {
                     .truncationMode(.middle)
                     .help(command.command)
                 Spacer(minLength: 8)
-                Pill(text: SourceTimingText.outcome(command.outcome),
+                Pill(text: SourceTimingText.outcome(command),
                      tone: SourceTimingText.tone(command))
             }
             Text(SourceTimingText.summary(command, skipReason: skipReason))
@@ -483,7 +532,8 @@ private func previewCall(_ path: String?, headers: Int, total: Int? = nil) -> So
 private func previewCommand(
     _ command: String, kind: String, outcome: SourceTiming.Outcome = .finished,
     wall: Double? = 12.4, exit: Int? = 0, calls: [SourceTiming.Call] = [], seen: Int? = nil,
-    dropped: Int = 0, waited: Double? = nil, failed: Int = 0, retried: Int = 0
+    dropped: Int = 0, waited: Double? = nil, failed: Int = 0, retried: Int = 0,
+    unanswered: Int? = nil
 ) -> SourceTiming.Command {
     let measured = wall != nil && (seen ?? calls.count) > 0
     return SourceTiming.Command(
@@ -491,7 +541,7 @@ private func previewCommand(
         wallSeconds: wall, callsSeen: seen ?? calls.count, droppedLines: dropped,
         throttleWaitSeconds: waited, approxBytesTotal: measured ? 3_400_000 : nil,
         nonSuccessCalls: wall == nil ? nil : failed, retriedCalls: wall == nil ? nil : retried,
-        calls: calls)
+        callsWithoutResponse: unanswered, calls: calls)
 }
 
 private func previewShown(
@@ -537,7 +587,7 @@ private func previewAllPhrases() -> SourceTimingCardModel.Shown {
             calls: [
                 previewCall("/api/v3/computers-inventory", headers: 410, total: 1_840),
                 previewCall("/api/v1/scripts", headers: 90, total: 120),
-            ], seen: 69, dropped: 3, waited: 4.5, failed: 3, retried: 2),
+            ], seen: 69, dropped: 3, waited: 4.5, failed: 3, retried: 2, unanswered: 2),
     ], saved: .failed)
 }
 
@@ -585,7 +635,8 @@ private func previewKinds(_ count: Int) -> Set<String> {
 }
 
 #Preview("Source timing: one ticked, list open") {
-    previewCard(SourceTimingCardModel(shown: nil, selected: [previewLongRow().kind]), commandsOpen: true)
+    previewCard(
+        SourceTimingCardModel(shown: nil, selected: [previewLongRow().kind]), commandsOpen: true)
 }
 
 #Preview("Source timing: five ticked") {
@@ -601,7 +652,8 @@ private func previewKinds(_ count: Int) -> Set<String> {
 
 #Preview("Source timing: notes and every phrase") {
     previewCard(SourceTimingCardModel(
-        shown: previewAllPhrases(), failure: "Source timing is running — try again when it finishes",
+        shown: previewAllPhrases(),
+        failure: "Source timing is running — try again when it finishes",
         savedUnreadable: true))
 }
 
@@ -610,6 +662,8 @@ private func previewKinds(_ count: Int) -> Set<String> {
         previewCommand(
             previewLongRow().command, kind: previewLongRow().kind, outcome: .launchFailed,
             wall: nil),
+        // Exit 0 and log lines, but no call among them: amber, not a clean finish.
+        previewCommand("pro scripts list", kind: "scripts", wall: 3.1, dropped: 40),
     ], saved: .notKept)))
 }
 

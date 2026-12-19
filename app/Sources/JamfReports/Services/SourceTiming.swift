@@ -46,6 +46,8 @@ struct SourceTiming: Codable, Equatable, Sendable {
         var approxBytesTotal: Int?
         var nonSuccessCalls: Int?
         var retriedCalls: Int?
+        /// Requests that no response answered; nil when no call was read.
+        var callsWithoutResponse: Int?
         var calls: [Call]
     }
 
@@ -71,14 +73,19 @@ struct SourceTiming: Codable, Equatable, Sendable {
         /// What the slowest-call choice and the card compare: the end of the body when known,
         /// else the headers; nil is the least.
         var elapsedMs: Int? { totalMs ?? headersMs }
+
+        /// A request nothing answered ranks above every answered call: it is the one a reader
+        /// most needs to see, and it has no time to rank by.
+        fileprivate var slowRank: Int { status == nil ? Int.max : elapsedMs ?? -1 }
     }
 
-    /// The `count` slowest calls, in arrival order. The cut is made on elapsed time, so a long
-    /// run never drops the call a reader is looking for; a tie keeps the earlier call.
+    /// The `count` slowest calls, in arrival order, unanswered requests first. The cut is made on
+    /// elapsed time, so a long run never drops the call a reader is looking for; a tie keeps the
+    /// earlier call.
     static func slowest(_ all: [Call], keeping count: Int) -> [Call] {
         guard all.count > count else { return all }
         let kept = all.indices.sorted {
-            let (a, b) = (all[$0].elapsedMs ?? -1, all[$1].elapsedMs ?? -1)
+            let (a, b) = (all[$0].slowRank, all[$1].slowRank)
             return a != b ? a > b : $0 < $1
         }.prefix(count)
         return kept.sorted().map { all[$0] }
