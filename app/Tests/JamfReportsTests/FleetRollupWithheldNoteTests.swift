@@ -12,14 +12,20 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security", macsLeftOut: 5)
     private static let unknown = RecordedFleetScope(key: nil)
 
-    private static let scopeChanged =
+    /// What a scope withhold says it took, by which family of rows did not compare.
+    private static let bothRows = "the figures that count devices"
+    private static let macRows = "Macs, Stale Macs and OS Current %"
+    private static let shareRows = "the security shares and the security score"
+
+    private static func scopeChanged(_ rows: String = bothRows) -> String {
         "Unmanaged devices were left out on one of the two days compared and counted on the "
-        + "other in at least one workspace, so the figures that count devices show no previous "
-        + "value or change."
-    private static let scopeUnknown =
+            + "other in at least one workspace, so \(rows) show no previous value or change."
+    }
+    private static func scopeUnknown(_ rows: String = bothRows) -> String {
         "The devices counted on one of the two days compared could not be established in at "
-        + "least one workspace (that day could not tell which devices were unmanaged), so the "
-        + "figures that count devices show no previous value or change."
+            + "least one workspace (that day could not tell which devices were unmanaged), so "
+            + "\(rows) show no previous value or change."
+    }
     private static let staleRule =
         "The stale rule changed between the two days compared in at least one workspace, so "
         + "Stale Macs shows no previous value or change."
@@ -28,7 +34,7 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         + "days compared (device-weighted from 2.9), so it shows no previous value or change."
     private static let score =
         "The security score was recorded under different definitions across the workspaces or "
-        + "days compared (it weighs a different set of inputs), so it shows no previous value "
+        + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
 
     private func day(
@@ -69,6 +75,11 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         return (FleetReportEmitter.csv(for: rollup).split(separator: "\n").map(String.init), cells)
     }
 
+    /// Whether the CSV row for `label` has a Previous (its last two fields are not both dashes).
+    private func keepsItsPrevious(_ label: String, _ csv: [String]) -> Bool {
+        csv.contains { $0.hasPrefix(label + ",") && !$0.hasSuffix(",—,—") }
+    }
+
     /// The text after "Note: " of every note line (a CSV field with a comma is quoted).
     private func notes(_ lines: [String]) -> [String] {
         lines.compactMap { line in
@@ -82,16 +93,58 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
     func testAGroupWhoseEveryWorkspaceFlippedSaysWhyThereIsNoPrevious() throws {
         let both = members { _ in [day("2026-12-01"), day("2026-12-02", scope: Self.kept)] }
         let out = try outputs(both)
-        XCTAssertEqual(notes(out.csv), [Self.scopeChanged])
-        XCTAssertEqual(notes(out.sheet), [Self.scopeChanged])
+        XCTAssertEqual(notes(out.csv), [Self.scopeChanged()])
+        XCTAssertEqual(notes(out.sheet), [Self.scopeChanged()])
         XCTAssertTrue(out.csv.contains("Macs,20,—,—"), "\(out.csv)")
     }
 
     func testADayThatCouldNotBeCountedSaysSoInstead() throws {
         let both = members { _ in [day("2026-12-01"), day("2026-12-02", scope: Self.unknown)] }
         let out = try outputs(both)
-        XCTAssertEqual(notes(out.csv), [Self.scopeUnknown])
-        XCTAssertEqual(notes(out.sheet), [Self.scopeUnknown])
+        XCTAssertEqual(notes(out.csv), [Self.scopeUnknown()])
+        XCTAssertEqual(notes(out.sheet), [Self.scopeUnknown()])
+    }
+
+    // MARK: A scope change that took one family of rows
+
+    /// The shares are over the aggregate on both days, so only the Mac figures lost a Previous:
+    /// the note names them and not the shares, which keep theirs.
+    func testAFlipThatLeftTheSharesAloneNamesOnlyTheMacRows() throws {
+        let shareStaysWhole = RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security",
+            securityWholeFleet: true, macsLeftOut: 5)
+        let out = try outputs([
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: shareStaysWhole)]),
+        ])
+        XCTAssertEqual(notes(out.csv).filter { !$0.hasPrefix("mixed") },
+                       [Self.scopeChanged(Self.macRows)])
+        XCTAssertTrue(out.csv.contains("Macs,10,—,—"), "\(out.csv)")
+        XCTAssertTrue(keepsItsPrevious("FileVault %", out.csv))
+    }
+
+    /// A day the writer could not scope has the shares over the aggregate too, so the shares keep
+    /// their Previous against a whole-fleet day and the unknown note names the Mac rows only.
+    func testAnUncountedDayNamesOnlyTheMacRows() throws {
+        let uncountedShares = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
+        let out = try outputs([
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: uncountedShares)]),
+        ])
+        XCTAssertEqual(notes(out.csv).filter { !$0.hasPrefix("scope unknown") },
+                       [Self.scopeUnknown(Self.macRows)])
+        XCTAssertTrue(keepsItsPrevious("FileVault %", out.csv))
+    }
+
+    /// One workspace flipped and another could not be counted: each cause is said once.
+    func testAFlipBesideAnUncountedDaySaysBothCauses() throws {
+        let out = try outputs([
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.kept)]),
+            ("b", [day("2026-12-01"), day("2026-12-02", scope: Self.unknown)]),
+        ])
+        func scopeNotes(_ lines: [String]) -> [String] {
+            notes(lines).filter { $0.hasPrefix("Unmanaged") || $0.hasPrefix("The devices") }
+        }
+        XCTAssertEqual(scopeNotes(out.csv), [Self.scopeChanged(), Self.scopeUnknown()])
+        XCTAssertEqual(scopeNotes(out.sheet), scopeNotes(out.csv))
     }
 
     // MARK: The other reasons a Previous is dropped
@@ -129,7 +182,7 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
 
     /// The mix note (one workspace marked, one not) comes first, then each reason a previous was
     /// withheld, scope before the rest.
-    func testEveryReasonIsSaidOnce() throws {
+    func testAGroupWithSeveralReasonsSaysEachOnce() throws {
         let out = try outputs([
             ("a", [day("2026-12-01"),
                    day("2026-12-02", scope: Self.kept,
@@ -137,7 +190,7 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
             ("b", [day("2026-12-01"), day("2026-12-02")]),
         ])
         let expected = ["mixed basis: 1 of 2 workspaces leave unmanaged devices out",
-                        Self.scopeChanged, Self.patch]
+                        Self.scopeChanged(), Self.patch]
         XCTAssertEqual(notes(out.csv), expected)
         XCTAssertEqual(notes(out.sheet), expected)
     }

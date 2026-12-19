@@ -39,14 +39,26 @@ struct FleetRollup: Sendable, Equatable {
     /// kept. English, as the CSV and workbook that carry it.
     var withheld: [String] = []
 
-    static let scopeChangedNote =
+    /// The rows a scope withhold took the Previous of: the Mac figures, the security shares and
+    /// score, or both, by which of the two did not compare.
+    static func scopeRows(macsComparable: Bool, securityComparable: Bool) -> String {
+        switch (macsComparable, securityComparable) {
+        case (false, false): "the figures that count devices"
+        case (false, true): "Macs, Stale Macs and OS Current %"
+        default: "the security shares and the security score"
+        }
+    }
+
+    static func scopeChangedNote(rows: String) -> String {
         "Unmanaged devices were left out on one of the two days compared and counted on the "
-        + "other in at least one workspace, so the figures that count devices show no previous "
-        + "value or change."
-    static let scopeUnknownNote =
+            + "other in at least one workspace, so \(rows) show no previous value or change."
+    }
+
+    static func scopeUnknownNote(rows: String) -> String {
         "The devices counted on one of the two days compared could not be established in at "
-        + "least one workspace (that day could not tell which devices were unmanaged), so the "
-        + "figures that count devices show no previous value or change."
+            + "least one workspace (that day could not tell which devices were unmanaged), so "
+            + "\(rows) show no previous value or change."
+    }
     static let staleRuleNote =
         "The stale rule changed between the two days compared in at least one workspace, so "
         + "Stale Macs shows no previous value or change."
@@ -55,7 +67,7 @@ struct FleetRollup: Sendable, Equatable {
         + "days compared (device-weighted from 2.9), so it shows no previous value or change."
     static let scoreBasisNote =
         "The security score was recorded under different definitions across the workspaces or "
-        + "days compared (it weighs a different set of inputs), so it shows no previous value "
+        + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
 
     /// Aggregate `current` summaries (and `previous` for deltas). The caller
@@ -86,11 +98,14 @@ struct FleetRollup: Sendable, Equatable {
             }
         }
         let metrics: [Metric] = [
-            sumMetric("devices", "Macs", current, macsPrevious) { Double($0.totalDevices) },
+            sumMetric("devices", "Macs", current, previousOf(.managedDevices)) {
+                Double($0.totalDevices)
+            },
             // Unknown stale counts are skipped, not coerced to 0 — a nil→measured
             // flip between periods must not fabricate a delta from a phantom 0.
             // A profile whose two days were counted under different stale rules has no prior.
-            sumMetric("stale", "Stale Macs", current, staleComparable ? previous : []) {
+            sumMetric("stale", "Stale Macs", current,
+                      staleComparable ? previousOf(.stale) : []) {
                 $0.staleCount.map(Double.init)
             },
             weightedMetric("fileVault", "FileVault %", current, previousOf(.fileVault),
@@ -136,10 +151,21 @@ struct FleetRollup: Sendable, Equatable {
     ) -> [String] {
         var notes: [String] = []
         if !macsComparable || !securityComparable {
-            if scopeChanged || !scopeUnknown { notes.append(scopeChangedNote) }
-            if scopeUnknown { notes.append(scopeUnknownNote) }
+            let rows = scopeRows(macsComparable: macsComparable,
+                                 securityComparable: securityComparable)
+            if scopeChanged || !scopeUnknown { notes.append(scopeChangedNote(rows: rows)) }
+            if scopeUnknown { notes.append(scopeUnknownNote(rows: rows)) }
         }
         if macsComparable, !staleComparable { notes.append(staleRuleNote) }
+        notes += basisNotes(current: current, previous: previous)
+        return notes
+    }
+
+    /// A patch figure or score recorded under two definitions has no Previous.
+    private static func basisNotes(
+        current: [DailySummary], previous: [DailySummary]
+    ) -> [String] {
+        var notes: [String] = []
         if previous.contains(where: { $0.patchPct != nil }), !samePatchBasis(current + previous) {
             notes.append(patchBasisNote)
         }
