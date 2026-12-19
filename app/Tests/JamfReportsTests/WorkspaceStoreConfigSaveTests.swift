@@ -191,6 +191,21 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         XCTAssertEqual(store.fleetDevices.factReads, 1, "the new profile's own load still runs")
     }
 
+    /// The demo flip is part of the same load key as the profile, so a load that finishes after
+    /// it must not read the new mode with the old mode's health and scope.
+    func testADeviceLoadStartedBeforeTheDemoFlipWritesNothing() async throws {
+        let (store, _) = try await makeStore()
+        let before = store.overviewHealthLoadKey
+
+        let load = Task { await store.loadFleetDevices() }
+        await Task.yield()
+        store.demoMode = true
+        await load.value
+
+        XCTAssertNotEqual(store.overviewHealthLoadKey, before, "the demo flip reloads Devices")
+        XCTAssertEqual(store.fleetDevices.factReads, 0, "the load from before the flip wrote nothing")
+    }
+
     func testAReloadAfterARefusalLetsTheNextSaveWrite() async throws {
         let (store, config) = try await makeStore()
         try typed.replacingOccurrences(of: "Reports", with: "Typed Reports")
