@@ -253,6 +253,20 @@ final class CLIProductGuardTests: XCTestCase {
                        "from-the-future")
     }
 
+    /// The same first-run rule as `collect`: a School login with no workspace yet may be
+    /// scheduled, another product's login may not.
+    func testSchedulesAddTakesAFirstSchoolRunButNotAnotherProductsLogin() throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        try ProductGuardSeed.seed(profile: "fresh-protect", product: "protect", in: root)
+        func add(_ profile: String) throws -> ScheduleRecord {
+            try Schedules.Add.record(
+                name: "x", profile: profile, allProfiles: false, exclude: nil,
+                mode: "jamf-cli-full", cadence: "Daily 06:20", tiers: nil, disabled: false)
+        }
+        XCTAssertNoThrow(try add("fresh-school"))
+        XCTAssertThrowsError(try add("fresh-protect"))
+    }
+
     func testSchedulesAddRefusesBackupForAJamfSchoolWorkspace() throws {
         func add(_ mode: String, all: Bool = false) throws -> ScheduleRecord {
             try Schedules.Add.record(

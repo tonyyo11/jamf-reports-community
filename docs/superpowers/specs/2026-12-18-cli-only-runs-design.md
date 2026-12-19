@@ -186,16 +186,25 @@ sheetFailures:incomplete:nothingLanded:skipped:)` takes the first rule that appl
    `finishSuccess` passes `honesty.stoodDown`.
 2. A non-zero exit code gives **failed**. That includes a backup's jamf-cli 7 (P15, Q5).
 3. `nothingLanded` gives **failed**. That is a collect in which no source landed (P3, P5) and no
-   kind was skipped as not due (P36). A not-due skip is recent proof that the server and
-   jamf-cli work, the same veto `isCollectDead` applies. So a residue-only run stays partial.
+   kind was skipped as not due (P36). A not-due skip of a kind that ran as the Jamf Pro login is
+   recent proof that the server and the login work, so a residue-only run stays partial. A
+   Platform kind that runs as a profile of its own proves only that profile: the engine's verdict
+   leaves it out of `judgedNotDue` (`isCollectDead`'s veto), and the watcher does too.
 4. `incomplete`, the honesty watcher's partial flag, or `sheetFailures > 0`, gives **partial**.
 5. Anything else gives **ok**.
 
 `nothingLanded` is a new flag on `CollectHonestyWatcher`. It is set from the line the watcher
 already matches at `ScheduledRunSignals.swift:682`, and only for `noSourceLandedReason`, not for
 `noJamfProSourceLandedReason`. When Platform kinds land, the run brought something back. That
-gives partial. The watcher also sets `sawNotDue` on any `[skip] <kind>: not due (` line, and
-`nothingLanded` holds only when `sawNotDue` is false.
+gives partial. The watcher also reads the `[skip] <kind>: not due (` lines. A line for a Platform-only
+kind sets `sawPlatformNotDue`, a Jamf Protect or Jamf Security Cloud kind (`ReportEngine.addOnKinds`:
+each runs as a login of its own, and the engine's verdict never counts it) sets nothing, any
+other kind sets `sawNotDue`, and the line
+`[plan] Platform API kinds run as <profile>` (`ReportEngine.platformRunsAsPlanPrefix`) sets
+`platformRunsApart`. `nothingLanded` holds only when `sawNotDue` is false and, unless the Platform
+kinds run apart, `sawPlatformNotDue` is false too. The engine writes the plan line whenever a
+Platform kind runs or is not due on a profile of its own; a log with no such line has no Platform
+kind that could prove another login.
 
 School (P44): `schoolCollect` gains the same marker. After `reportUnlanded`, when the run attempted
 at least one command and `schoolSaved` is empty, it prints `ReportEngine.summaryNotWrittenMarker`
@@ -497,7 +506,14 @@ For CLI `collect` there are two options:
 **Recommend (b).** `ensureWorkspace` goes from `private` (`Services/CLIBridge.swift:2779`) to
 `internal`. CLI `collect` then runs in this order: validate the profile, the product refusal on the
 config as it stands, the tick lock, `ensureWorkspace`, re-read the routing config, the refusal
-again, route. Without the re-read, a first collect of a School profile would route nil as Jamf Pro
+again, route. With no config.yaml the first refusal lets a Jamf School login through
+(`beforeWorkspaceSetup`): nothing local says which product it is until `ensureWorkspace` writes
+its School config, and reading it as Jamf Pro refused every first School collect. A Protect or
+Security Cloud login with no config.yaml is still refused first, so no folder is created for it.
+`schedules add`, a schedule's first run (`HeadlessRun`) and the Schedules screen's refusal
+(`CollectRouter.scheduleRunRefusal`) pass the same flag, since each reads a nil config before a
+workspace exists and the run asks again once it does.
+The refusal after the re-read decides School. Without the re-read, a first collect of a School profile would route nil as Jamf Pro
 into a workspace `ensureWorkspace` has just written as School (class 4). `ensureWorkspace` runs
 jamf-cli `config list` to learn a new profile's kind, inside the lock. A collect that creates
 config.yaml for a new profile is new behaviour: a **Changed** bullet and a wiki 07 line in S5.
@@ -753,6 +769,7 @@ exists today (proven: `ls -R app/Tests/JamfReportsTests`) except `RunOutcomeTest
 | School backup skip | skipped, 0, no `refused`, row OK as today | `ScheduledRunProductGuardTests` |
 | nothing landed, no not-due | failed, record 1/false, failure card, retry verdict and `endsRetries` unchanged | `CollectHonestyTests`, `ScheduledRunFailureCardTests`, `TickLoopTests` |
 | nothing landed with a not-due skip | partial, 7 | `CollectHonestyTests` |
+| nothing landed; the only not-due skips are Platform kinds that run as their own profile | failed, 1; the plan line is in the log even when every Platform kind is not due | `RunOutcomeTests`, `PlatformRouteCollectTests` |
 | `nothingLanded` set by `noSourceLandedReason`, not by `noJamfProSourceLandedReason`; a line built by the engine's own not-due reason clears it | as stated | `CollectHonestyTests` |
 | School, every source failed with exit 2 | the School marker; failed | `SchoolProtectCollectHonestyTests` |
 | Protect-only, every source failed | `collectDead`, failed, 1 | `SchoolProtectCollectHonestyTests` |
@@ -768,6 +785,7 @@ exists today (proven: `ls -R app/Tests/JamfReportsTests`) except `RunOutcomeTest
 | Run now text for 7 and 1 | `exit 7`, `exit 1` | `SchedulesViewExitCodeTests` |
 | skipped backup schedule stamped in `lastSucceeded` | `hasScheduledJamfProBackup` false (D5) | `BackupMaintenanceTests` |
 | first collect, no workspace, School profile | School config, School route, folders 0700 | `CLIProductGuardTests` |
+| first collect, no config.yaml, School login | the check before `prepared` passes; the check after still refuses a School login read as Jamf Pro; a Protect or Security Cloud login is refused before any folder exists | `CLIWorkspaceSeamTests` |
 | config missing / undecodable × `collect`, `schedules add`, `backup`, GUI collect | collects / 1 with a redacted message, 1, D10, fails | `CLIProductGuardTests` |
 | `scheduleRunRefusal` on an undecodable file | nil; the body fails the run | `ScheduledRunProductGuardTests` |
 | `scaffold` inside the root: case variant; new folder | refused; 0700 with the never-index marker, `confirmWrittenConfig` on the final text | `CLIScaffoldTests` |
@@ -921,7 +939,9 @@ Run `class-sweep --changed <base>` before the PR and paste its block.
   then the whole fix.
 - `nothingLanded` reads log lines, so a reworded not-due or summary line silently turns failed
   back into partial. The watcher tests build both lines with the engine's own constants and
-  functions.
+  functions. It also reads the `[plan] Platform API kinds run as` line to tell a Platform skip
+  from a Jamf Pro one: without it a Platform skip counts as proof and a failed run reads partial.
+  A `PlatformRouteCollectTests` case runs the engine and feeds its log to the watcher.
 
 ## Open questions for the owner
 

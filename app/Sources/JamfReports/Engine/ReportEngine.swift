@@ -2044,6 +2044,16 @@ struct ReportEngine: Sendable {
         platformAuditKind,
     ]
 
+    /// The Jamf Protect and Jamf Security Cloud sources: each runs as a login of its own, so a
+    /// not-due skip of one proves that login, never the Jamf Pro one.
+    static let addOnKinds: Set<String> = Set(
+        (protectCommandMatrix(profile: "") + securityCommandMatrix(profile: "")).map(\.kind))
+
+    /// Starts the plan line that names the profile the Platform kinds run as, when it is not the
+    /// Jamf Pro one. `CollectHonestyWatcher` reads it to tell a Platform kind's not-due skip
+    /// (another credential) from a Jamf Pro one.
+    static let platformRunsAsPlanPrefix = "[plan] Platform API kinds run as "
+
     /// `pro audit --checks platform` run as `profiles.platform`: the Platform checks a Jamf Pro
     /// (OAuth2) login skips, collected only when the Platform kinds run as another profile.
     static let platformAuditKind = "audit-platform"
@@ -2815,10 +2825,15 @@ struct ReportEngine: Sendable {
         if let line = Self.slowLastLine(plan, lastDuration: lastDuration) {
             onLine(.init(timestamp: Date(), level: .info, text: line))
         }
+        // A Platform kind that is not due is named too: its skip proves its own profile, not the
+        // Jamf Pro one, and the honesty watcher needs the line to know that.
         if platformProfile != profile, platformUnavailable == nil,
-           plan.contains(where: { $0.skip == nil && Self.platformOnlyKinds.contains($0.kind) }) {
+           plan.contains(where: {
+               ($0.skip == nil || $0.skip?.isNotDue == true)
+                   && Self.platformOnlyKinds.contains($0.kind)
+           }) {
             onLine(.init(timestamp: Date(), level: .info,
-                         text: "[plan] Platform API kinds run as \(platformProfile)"))
+                         text: "\(Self.platformRunsAsPlanPrefix)\(platformProfile)"))
         }
 
         let bridge = CLIBridge()

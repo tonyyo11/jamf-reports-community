@@ -333,7 +333,8 @@ private func scheduledRunSingleBody(
     let productRefusal: () -> String? = {
         guard mode != .jamfCLIOnly, configError == nil else { return nil }
         return CollectRouter.runRefusal(
-            profile: profile, operation: "Scheduled \(mode.rawValue) run", config: routingConfig)
+            profile: profile, operation: "Scheduled \(mode.rawValue) run", config: routingConfig,
+            beforeWorkspaceSetup: true)
     }
     if let refusal = caseVariant ?? ProfileService.connectedProfileRefusal(of: profile)
         ?? productRefusal() {

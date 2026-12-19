@@ -1033,8 +1033,13 @@ of `ConfigView.swift:385-397`, `WorkspaceStore+Devices.swift`, `SchoolFleetServi
 snapshot that none of the summary's own figures read: its total, stale count, contact gap and
 security shares all read `cachedData(kind: "computers")` (`ReportEngine.swift`, the summary
 section), and `cachedData` records each kind it reads as a collection source. A workspace with only
-an older folder therefore has no Mac figures in the summary at all, so it has nothing to scope; the
-gap closes only by moving every summary reader to the alias list at once, which is its own change
+an older folder therefore has no Mac list in the summary, and the figures that need one are not
+scoped: the stale count and the contact gap read `computers`. The security-derived total and
+shares read `security`: they stay whole fleet, the marker records `macsKey` nil and
+`securityWholeFleet` true, and the screens say so (`ReportEngine.securityShareBasis`). So no
+figure is scoped against a snapshot it did not read, and the app is safe; an earlier version of
+this paragraph said legacy inventory leaves no Mac figures at all, which was wrong. The gap
+closes only by moving every summary reader to the alias list at once, which is its own change
 (`SourcesView.legacyCacheNames` names those folders as older builds' names). Read,
 not run: `rg -n 'cachedData\(kind: "computers' app/Sources/JamfReports/Engine`.
 

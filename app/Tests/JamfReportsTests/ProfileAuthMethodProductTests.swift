@@ -105,11 +105,11 @@ final class ProfileAuthMethodProductTests: XCTestCase {
             profile: "org", authMethod: "platform", in: dir)
         XCTAssertEqual(resolved?.isOrganizationLevel, true)
         XCTAssertEqual(resolved?.product, .pro)
-        XCTAssertNotNil(ProfileAuthMethod.refusal(profile: "org", operation: "Collect"))
+        XCTAssertNotNil(resolved?.proRefusal(profile: "org", operation: "Collect"))
     }
 
     func testAnUnresolvedProfileRuns() {
-        XCTAssertNil(ProfileAuthMethod.refusal(profile: "never-seeded", operation: "Collect"),
+        XCTAssertNil(ProfileAuthMethod.resolve(profile: "never-seeded"),
                      "no jamf-cli to ask: could not ask is not a refusal")
         XCTAssertFalse(ProfileAuthMethod.skipsProAuthProbe(profile: "never-seeded"))
     }

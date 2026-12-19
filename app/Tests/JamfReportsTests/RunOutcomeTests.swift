@@ -301,6 +301,48 @@ final class RunOutcomeTests: XCTestCase {
         XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .partial)
     }
 
+    /// The watcher's veto follows the engine's verdict (`judgedNotDue`): a Platform kind that ran
+    /// as another profile and was not due proves nothing about the Jamf Pro login, so every Jamf
+    /// Pro source failing is still nothing landed (exit 1), not residue (exit 7).
+    private let platformNotDue = "[skip] ddm-status: " + (ReportEngine.CollectSkipReason
+        .notDue(lastRun: nil, cadence: .seconds(86400)).skipDetail ?? "")
+    private let runsAs = ReportEngine.platformRunsAsPlanPrefix + "lab-API"
+
+    func testAPlatformNotDueOnItsOwnProfileIsNoProofForJamfPro() {
+        for order in [[runsAs, platformNotDue, nothing], [platformNotDue, runsAs, nothing]] {
+            let watcher = CollectHonestyWatcher()
+            order.forEach(watcher.observe)
+            XCTAssertTrue(watcher.nothingLanded, "\(order)")
+            XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .failed)
+        }
+    }
+
+    func testAPlatformNotDueOnTheJamfProProfileStillProvesIt() {
+        let watcher = CollectHonestyWatcher()
+        [platformNotDue, nothing].forEach(watcher.observe)
+        XCTAssertFalse(watcher.nothingLanded)
+        XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .partial)
+    }
+
+    /// Protect and Security Cloud log in as their own profiles and print the same not-due line
+    /// (`planAddOn`); it proves their login, not the Jamf Pro one.
+    func testAnAddOnNotDueIsNoProofForJamfPro() {
+        for kind in ["protect-overview", ReportEngine.securityRiskKind] {
+            let watcher = CollectHonestyWatcher()
+            watcher.observe("[skip] \(kind): " + (ReportEngine.CollectSkipReason
+                .notDue(lastRun: nil, cadence: .seconds(86400)).skipDetail ?? ""))
+            watcher.observe(nothing)
+            XCTAssertTrue(watcher.nothingLanded, kind)
+        }
+    }
+
+    func testAJamfProNotDueStillProvesItWhilePlatformRunsApart() {
+        let watcher = CollectHonestyWatcher()
+        [runsAs, platformNotDue, notDue, nothing].forEach(watcher.observe)
+        XCTAssertFalse(watcher.nothingLanded)
+        XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .partial)
+    }
+
     func testADeviceScanNotDueIsNoProof() {
         let watcher = CollectHonestyWatcher()
         watcher.observe("[skip] device scan: not due (last attempt: 2026-12-18)")

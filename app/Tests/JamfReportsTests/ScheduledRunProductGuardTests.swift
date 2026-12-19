@@ -28,9 +28,10 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private func schedule(_ mode: Schedule.RunMode) -> Schedule {
+    private func schedule(_ mode: Schedule.RunMode, profile: String? = nil) -> Schedule {
         Schedule(
-            name: "guard", profile: profile, schedule: "manual", cadence: "custom", mode: mode,
+            name: "guard", profile: profile ?? self.profile, schedule: "manual", cadence: "custom",
+            mode: mode,
             next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
             launchAgentLabel: nil, multiTarget: nil, tiers: nil, excludedProfiles: nil)
     }
@@ -118,6 +119,25 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         XCTAssertNoThrow(try Schedules.Add.record(
             name: "x", profile: profile, allProfiles: true, exclude: nil,
             mode: "snapshot-only", cadence: "Daily 06:20", tiers: nil, disabled: false))
+    }
+
+    /// A School login nobody has collected has no config.yaml, so a schedule's first run is not
+    /// read as Jamf Pro and refused: `CollectRouter.run` asks again after the workspace exists.
+    /// Another product's login with no config.yaml is still refused, in the shared gate and in
+    /// the run itself.
+    func testAFirstScheduledRunOfASchoolLoginIsNotRefusedButAnotherProductsIs() async throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        try ProductGuardSeed.seed(profile: "fresh-protect", product: "protect", in: root)
+        XCTAssertNil(
+            CollectRouter.scheduleRunRefusal(schedule(.jamfCLIFull, profile: "fresh-school")))
+        XCTAssertNotNil(
+            CollectRouter.scheduleRunRefusal(schedule(.jamfCLIFull, profile: "fresh-protect")))
+        let school = await runSchedule(
+            schedule(.jamfCLIFull, profile: "fresh-school"), verbose: false)
+        XCTAssertFalse(school.notRetiredReason?.contains("refused") == true, "\(school)")
+        let protect = await runSchedule(
+            schedule(.jamfCLIFull, profile: "fresh-protect"), verbose: false)
+        XCTAssertTrue(protect.notRetiredReason?.contains("refused") == true, "\(protect)")
     }
 }
 

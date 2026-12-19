@@ -349,7 +349,8 @@ environment `CollectRouter` resolved and refused or allowed from the task-local 
 config), a private `resolvePlatformRun` (`PlatformRun`) holds the route, the Platform profile's auth and level, the organization-level refusal and
 the host check, which runs only for a separate platform profile that resolves as usable (Platform auth or
 unresolved, not organization-level). `[plan] Platform API kinds run as <profile>` names a separate profile
-and `collectOneKind`'s `[info] collecting <kind> for <profile>` line names the profile a Platform-only kind
+(`ReportEngine.platformRunsAsPlanPrefix`, written when a Platform kind runs or is not due on it, so
+`CollectHonestyWatcher` can tell its not-due skip from a Jamf Pro one) and `collectOneKind`'s `[info] collecting <kind> for <profile>` line names the profile a Platform-only kind
 ran as. The dead verdicts judge only the outcomes that ran as `jamf_pro` (`ReportEngine.jamfProGroup`), so
 a dead Platform credential is Partial and a dead Jamf Pro credential is `authExpired` even when Platform
 kinds landed; the device scan follows that verdict, and today's summary is not written when nothing landed at

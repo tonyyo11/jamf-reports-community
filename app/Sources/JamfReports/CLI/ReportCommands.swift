@@ -127,12 +127,22 @@ struct Collect: AsyncParsableCommand {
         CollectRouter.runRefusal(profile: profile, operation: "Collect", config: config)
     }
 
+    /// The check `run()` makes before the workspace exists: a School login nobody has collected
+    /// passes, and `refusal` asks again once its config.yaml is written.
+    static func refusalBeforeWorkspace(profile: String, config: ReportConfig?) -> String? {
+        CollectRouter.runRefusal(
+            profile: profile, operation: "Collect", config: config, beforeWorkspaceSetup: true)
+    }
+
     func run() async throws {
         CLIRun.requireValidProfile(profile)
         let config = CLIRun.routingConfigOrFail(profile: profile)
         // Before the run record, the signals and the tick lock: nothing is created for a
-        // profile that belongs to another product.
-        if let refusal = Self.refusal(profile: profile, config: config) { CLIRun.fail(refusal) }
+        // profile that belongs to another product. A School login nobody has collected has no
+        // config.yaml yet, so it passes here and `prepared` below writes its School config.
+        if let refusal = Self.refusalBeforeWorkspace(profile: profile, config: config) {
+            CLIRun.fail(refusal)
+        }
         let tiers = try CLIRun.parseTiers(tiers)
         let (stop, outcome) = try await CLIRun.exclusively(profile: profile) {
             () -> (String?, RunOutcome) in

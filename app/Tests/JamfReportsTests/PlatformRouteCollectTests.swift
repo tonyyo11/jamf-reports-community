@@ -84,12 +84,14 @@ final class PlatformRouteCollectTests: XCTestCase {
     }
 
     @discardableResult
-    func collect(tiers: Set<CollectionTier> = [.inventory]) async throws -> [String] {
+    func collect(
+        tiers: Set<CollectionTier> = [.inventory], force: Bool = true
+    ) async throws -> [String] {
         let stub = try makeStub()
         let lines = Lines()
         try await ReportEngine.collect(
             workspace: WorkspaceID(validating: ws), profile: ws,
-            workspacePaths: WorkspacePaths.self, tiers: tiers, force: true,
+            workspacePaths: WorkspacePaths.self, tiers: tiers, force: force,
             locateJamfCLI: { stub },
             platformHosts: { _, _, _ in (nil, nil) },
             onLine: { lines.add($0.text) })
@@ -342,6 +344,27 @@ final class PlatformRouteCollectTests: XCTestCase {
         let lines = try await collect()
         XCTAssertFalse(lines.contains { $0.hasPrefix("[plan] Platform API kinds run as") },
                        "\(lines)")
+    }
+
+    /// Every Platform kind not due and every Jamf Pro source failing with a usage error (exit 2):
+    /// the log still names the Platform profile, so the watcher sees that the not-due skips
+    /// proved a login other than the one that failed, and the run is nothing landed (exit 1).
+    func testAPlatformKindNotDueStillNamesItsProfileAndProvesNothingForJamfPro() async throws {
+        try writeConfig("profiles:\n  jamf_pro: \(ws)\n  platform: \(ws)-API\n")
+        try answer("pro", "", exit: 2)
+        let state = StateFileStore(directory: try WorkspacePaths.stateDir(for: ws))
+        for kind in ReportEngine.platformOnlyKinds {
+            state.record(.landed, report: kind, at: Date())
+        }
+        let lines = try await collect(tiers: Set(CollectionTier.allCases), force: false)
+        XCTAssertTrue(lines.contains { $0.hasPrefix("[skip] ddm-status: not due") }, "\(lines)")
+        XCTAssertFalse(calls().contains { $0.hasPrefix("-p \(ws)-API ") }, "\(calls())")
+        XCTAssertTrue(lines.contains(ReportEngine.platformRunsAsPlanPrefix + "\(ws)-API"),
+                      "\(lines)")
+        let watcher = CollectHonestyWatcher()
+        lines.forEach(watcher.observe)
+        XCTAssertTrue(watcher.nothingLanded, "\(lines)")
+        XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .failed)
     }
 
     /// A peer set another tenant's `profiles.platform`, this run loaded it, and the file was
