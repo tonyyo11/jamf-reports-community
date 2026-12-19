@@ -517,16 +517,19 @@ struct SecurityPostureView: View {
     }
 
     /// Macs with any control or the bootstrap token reading off, as `securityGapCount` counts.
+    /// It follows the P0 and P1 counts, which count every device whatever the switch says, so
+    /// the list opens with unmanaged ones included.
     nonisolated static let securityGapQuery = DeviceQuery(
         platforms: [.macOS],
         predicates: [.anyOf((SecurityControl.allCases.map(\.fact) + [.bootstrapToken])
-            .map { .reading($0, .off) })])
+            .map { .reading($0, .off) })],
+        listsWholeFleet: true)
 
     /// The Macs on one exposed version, carrying their count. The row's version is merged
     /// ("26.7.0" folded into "26.7"), so the list matches the release, not the raw spelling.
     nonisolated static func exposureQuery(_ row: ExploitedExposure.Version) -> DeviceQuery {
         DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, row.version)],
-                    shown: ShownFigure(count: row.macs, figure: .other, wholeFleet: true))
+                    shown: ShownFigure(count: row.macs, figure: .other), listsWholeFleet: true)
     }
 
     private func actionTile(level: String, count: Int?, caption: String,

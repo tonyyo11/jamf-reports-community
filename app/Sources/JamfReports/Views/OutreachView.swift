@@ -169,7 +169,7 @@ struct OutreachView: View {
     /// Every Mac, unmanaged ones included: the figure is the count the screen left out.
     static func everyMacQuery(_ count: Int) -> DeviceQuery {
         DeviceQuery(platforms: [.macOS],
-                    shown: ShownFigure(count: count, figure: .other, wholeFleet: true))
+                    shown: ShownFigure(count: count, figure: .other), listsWholeFleet: true)
     }
 
     private var tierKPIGrid: some View {

@@ -232,7 +232,7 @@ struct PatchView: View {
     /// Mac whatever the switch says, so the list opens with unmanaged ones included.
     nonisolated static func failuresQuery(_ count: Int) -> DeviceQuery {
         DeviceQuery(platforms: [.macOS], predicates: [.reading(.patchFailures, .some)],
-                    shown: ShownFigure(count: count, figure: .other, wholeFleet: true))
+                    shown: ShownFigure(count: count, figure: .other), listsWholeFleet: true)
     }
 
     /// Rows in the PNG export, which draws every row it is given into a fixed-height image.

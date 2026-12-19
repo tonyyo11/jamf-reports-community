@@ -181,4 +181,27 @@ final class FleetScopeDevicesTests: XCTestCase {
             FleetScopeNote.forSummary(nil, saved: made.scope)?.sentences,
             ["Unmanaged Macs could not be counted this run."])
     }
+
+    /// A link that arrived carrying the kept-device predicate (a scoped count opened it) must
+    /// not keep excluding once the admin asks for unmanaged devices too.
+    func testIncludingUnmanagedStripsAKeptPredicateALinkBrought() {
+        let on = FleetScope(excludesUnmanaged: true)
+        let arrived = on.queryScope(DeviceQuery(platforms: [.macOS]))
+        XCTAssertTrue(arrived.predicates.contains(FleetScope.keptPredicate))
+        let included = DeviceListView.effectiveQuery(arrived, includesUnmanaged: true, scope: on)
+        XCTAssertFalse(included.predicates.contains(FleetScope.keptPredicate))
+        XCTAssertEqual(included.platforms, [.macOS])
+        // Leaving them out again adds the predicate once, whether or not the link carried it.
+        XCTAssertEqual(
+            DeviceListView.effectiveQuery(arrived, includesUnmanaged: false, scope: on), arrived)
+        XCTAssertEqual(
+            DeviceListView.effectiveQuery(
+                DeviceQuery(platforms: [.macOS]), includesUnmanaged: false, scope: on),
+            arrived)
+        // With the switch off nothing is added or removed.
+        XCTAssertEqual(
+            DeviceListView.effectiveQuery(
+                DeviceQuery(platforms: [.macOS]), includesUnmanaged: false, scope: .whole),
+            DeviceQuery(platforms: [.macOS]))
+    }
 }

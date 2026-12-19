@@ -12,6 +12,10 @@ struct DeviceQuery: Codable, Sendable, Equatable {
     var group: DeviceGroupField?
     var sort = DeviceSort(column: DeviceSort.name, ascending: true)
     var shown: ShownFigure?
+    /// The figure behind the link counts every device whatever `devices.exclude_unmanaged` says,
+    /// so the list opens with unmanaged devices included and shows the figure's devices. Kept
+    /// on the link, not the figure: a link from counts of failures has no count to carry.
+    var listsWholeFleet = false
 
     static let userInfoKey = "deviceQuery"
 
@@ -108,10 +112,12 @@ struct DeviceQuery: Codable, Sendable, Equatable {
         search: String = "",
         group: DeviceGroupField? = nil,
         sort: DeviceSort = DeviceSort(column: DeviceSort.name, ascending: true),
-        shown: ShownFigure? = nil
+        shown: ShownFigure? = nil,
+        listsWholeFleet: Bool = false
     ) {
         (self.platforms, self.predicates, self.search) = (platforms, predicates, search)
         (self.group, self.sort, self.shown) = (group, sort, shown)
+        self.listsWholeFleet = listsWholeFleet
     }
 }
 
@@ -308,18 +314,9 @@ struct DeviceSort: Codable, Sendable, Equatable {
 struct ShownFigure: Codable, Sendable, Equatable {
     var count: Int
     var figure: Figure
-    /// The figure counts every device whatever `devices.exclude_unmanaged` says, so the list it
-    /// opens starts with unmanaged devices included and shows the figure's devices.
-    var wholeFleet = false
 
     /// `fleet`: a Fleet count, from the summary written at collect time.
     enum Figure: String, Codable, Sendable, Equatable { case staleMacs, activeMacs, fleet, other }
-}
-
-extension DeviceQuery {
-    /// The link comes from a figure that counts every device: the list opens with unmanaged
-    /// devices included (the list's own "Leave unmanaged devices out" button undoes it).
-    var listsWholeFleet: Bool { shown?.wholeFleet == true }
 }
 
 struct DeviceQueryResult: Sendable, Equatable {

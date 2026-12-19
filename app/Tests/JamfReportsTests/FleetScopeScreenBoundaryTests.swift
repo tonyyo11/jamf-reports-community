@@ -117,7 +117,14 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
     func testALinkFromAScopedFigureKeepsTheListScoped() {
         XCTAssertFalse(DeviceQuery().listsWholeFleet)
         XCTAssertFalse(DeviceQuery(shown: ShownFigure(count: 2, figure: .fleet)).listsWholeFleet)
-        XCTAssertFalse(SecurityPostureView.securityGapQuery.listsWholeFleet)
+    }
+
+    /// The Open Devices row follows the P0 and P1 counts, which the Security Posture note names as
+    /// whole fleet; those count failures, not Macs, so the link carries no figure to compare.
+    func testTheSecurityGapLinkOpensTheListWithUnmanagedDevicesIncluded() {
+        let query = SecurityPostureView.securityGapQuery
+        XCTAssertTrue(query.listsWholeFleet)
+        XCTAssertNil(query.shown)
     }
 
     /// The exposure rows count the `os_version` rows of `security`, which the Security Posture

@@ -184,7 +184,8 @@ extension OverviewView {
     static func osReleaseQuery(_ row: OSDistribution, opensDeviceList: Bool) -> DeviceQuery? {
         guard opensDeviceList, let release = row.release else { return nil }
         return DeviceQuery(platforms: [.macOS], predicates: [.field(.osRelease, release)],
-                           shown: ShownFigure(count: row.count, figure: .other, wholeFleet: true))
+                           shown: ShownFigure(count: row.count, figure: .other),
+                           listsWholeFleet: true)
     }
 
     private var failingRulesDetail: some View {

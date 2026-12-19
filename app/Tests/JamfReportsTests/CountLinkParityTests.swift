@@ -415,12 +415,13 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertEqual(SecurityPostureView.securityGapQuery, DeviceQuery(
             platforms: [.macOS],
             predicates: [.anyOf([.fileVault, .sip, .firewall, .gatekeeper, .bootstrapToken]
-                .map { .reading($0, .off) })]),
-            "the same Macs an old Security link listed")
+                .map { .reading($0, .off) })],
+            listsWholeFleet: true),
+            "the same Macs an old Security link listed, from whole-fleet P0 and P1 counts")
         let row = ExploitedExposure.Version(version: "15.6", macs: 4, cves: [], fixedIn: nil)
         XCTAssertEqual(SecurityPostureView.exposureQuery(row), DeviceQuery(
             platforms: [.macOS], predicates: [.field(.osRelease, "15.6")],
-            shown: ShownFigure(count: 4, figure: .other, wholeFleet: true)),
+            shown: ShownFigure(count: 4, figure: .other), listsWholeFleet: true),
             "the exposure rows are the `os_version` rows, a whole-fleet figure")
     }
 
@@ -437,7 +438,7 @@ final class CountLinkParityTests: XCTestCase {
     func testPatchFailuresAndProtectAgentsCarryTheirCount() {
         XCTAssertEqual(PatchView.failuresQuery(3), DeviceQuery(
             platforms: [.macOS], predicates: [.reading(.patchFailures, .some)],
-            shown: ShownFigure(count: 3, figure: .other, wholeFleet: true)))
+            shown: ShownFigure(count: 3, figure: .other), listsWholeFleet: true))
         let finding = ProtectAgentHealth.Finding(
             share: MobileSummary.Share(met: 2, of: 9), baseline: nil, notEvaluated: nil)
         XCTAssertEqual(
@@ -737,7 +738,8 @@ final class CountLinkParityTests: XCTestCase {
         let query = try XCTUnwrap(OverviewView.osReleaseQuery(row, opensDeviceList: true))
         let rows = query.apply(to: devices, resolved: .none).rows
         XCTAssertEqual(rows.count, 2, "15.4 and 15.4.0, not 15.4.1")
-        XCTAssertEqual(query.shown, ShownFigure(count: 3, figure: .other, wholeFleet: true))
+        XCTAssertEqual(query.shown, ShownFigure(count: 3, figure: .other))
+        XCTAssertTrue(query.listsWholeFleet)
         XCTAssertNotNil(DeviceListText.difference(
             try XCTUnwrap(query.shown), listed: rows.count, noBinary: 0))
         let other = OSDistribution(version: "Other (2 versions)", count: 4, pct: 40,
