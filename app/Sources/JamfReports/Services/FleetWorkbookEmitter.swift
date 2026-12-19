@@ -251,6 +251,13 @@ enum FleetWorkbookEmitter {
     }
 
     private static func trendLine(_ model: FleetWorkbookModel) -> Data? {
+        let series = trendSeries(model)
+        return series.isEmpty ? nil : ChartRenderer.lineChart(series: series, yAxis: .percent,
+                                                               title: "Fleet Trend", yLabel: "Percent, or score out of 100")
+    }
+
+    /// The Fleet Trend chart's lines, one per KPI with a figure on some day.
+    static func trendSeries(_ model: FleetWorkbookModel) -> [ChartSeries] {
         typealias KPI = (label: String, metric: TrendSeries.Metric,
                          value: (FleetWorkbookModel.TrendPoint) -> Double?)
         let kpis: [KPI] = [
@@ -259,18 +266,33 @@ enum FleetWorkbookEmitter {
             ("Gatekeeper %", .gatekeeper, { $0.gatekeeperPct }),
             ("Patch %", .patch, { $0.patchPct }), ("OS Current %", .osCurrent, { $0.osCurrentPct }),
             ("Security Score", .securityScore, { $0.securityScore })]
-        let series = kpis.compactMap { kpi -> ChartSeries? in
+        var lines = kpis.compactMap { kpi -> ChartSeries? in
             let points = model.trend.compactMap { tp -> (date: Date, value: Double)? in
                 guard let date = SummaryJSONParser.dateFormatter.date(from: tp.date),
                       let value = kpi.value(tp) else { return nil }
                 return (date: date, value: value)
             }
-            return points.isEmpty ? nil
-                : ChartSeries(label: kpi.label,
-                              color: ChartPalette.cgColor(forMetric: kpi.metric), points: points)
+            guard !points.isEmpty else { return nil }
+            var series = ChartSeries(
+                label: kpi.label, color: ChartPalette.cgColor(forMetric: kpi.metric),
+                points: points)
+            series.definitionChanges = Set(
+                model.scopeBreaks.filter { $0.metric == kpi.metric }.map(\.date))
+                .compactMap(SummaryJSONParser.dateFormatter.date(from:)).sorted()
+            return series
         }
-        return series.isEmpty ? nil : ChartRenderer.lineChart(series: series, yAxis: .percent,
-                                                               title: "Fleet Trend", yLabel: "Percent, or score out of 100")
+        // The chart's one-line footnote names a clause per broken line, so the reason goes on the
+        // first of them (the latest break's), not on every line; it is English whatever the
+        // app's language.
+        if let first = lines.firstIndex(where: { !$0.definitionChanges.isEmpty }),
+           let metric = kpis.first(where: { $0.label == lines[first].label })?.metric,
+           let latest = model.scopeBreaks.filter({ $0.metric == metric })
+               .max(by: { $0.date < $1.date }) {
+            lines[first].definitionChangeReason = Localization.english {
+                FleetScope.changeReason(from: latest.from, to: latest.to)
+            }
+        }
+        return lines
     }
 
     // MARK: - Cell formatting

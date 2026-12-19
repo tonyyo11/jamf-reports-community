@@ -36,6 +36,9 @@ struct PeriodReportModel: Sendable {
         /// True when the two ends counted other devices (unmanaged devices left out at one end);
         /// `definitionChanged` is set with it.
         var scopeChanged: Bool = false
+        /// True when `scopeChanged` and an end's scope could not be established (an end that
+        /// recorded no count): that end is not "counted", so the note says so.
+        var scopeUncounted: Bool = false
     }
 
     /// The About-sheet note for a row whose `definitionChanged` is set.
@@ -53,6 +56,10 @@ struct PeriodReportModel: Sendable {
     static let scopeDefinitionNote = "Unmanaged devices were left out at one end of this period "
         + "and counted at the other, so a figure that counts devices is not compared across it; "
         + "the change is not shown."
+
+    static let scopeUnknownNote = "The devices counted at one end of this period could not be "
+        + "established (that day could not tell which devices were unmanaged), so a figure that "
+        + "counts devices is not compared across it; the change is not shown."
 
     /// The About-sheet note for a metric whose ends were recorded under different definitions.
     static func definitionNote(for metricID: String) -> String? {
@@ -104,9 +111,12 @@ struct PeriodReportModel: Sendable {
                 // nil is not zero: without both ends there is no defensible change.
                 // A patch figure from before `patchPctBasis` is a per-title mean, so its
                 // gap to a device-weighted end is the definition, not the fleet.
+                let reach = Self.scopeReach(of: metric.id)
                 let changedScope = s != nil && e != nil
-                    && !DailySummary.scopeComparable(
-                        Self.scopeReach(of: metric.id), startSummary, endSummary)
+                    && !DailySummary.scopeComparable(reach, startSummary, endSummary)
+                let uncounted = changedScope && [startSummary, endSummary].contains {
+                    $0?.scopeBasis(reach) == DailySummary.uncountedScope
+                }
                 let changedDefinition = changedScope || s != nil && e != nil
                     && Self.definitionDiffers(metric.id, startSummary, endSummary)
                 var change: Double?
@@ -114,7 +124,8 @@ struct PeriodReportModel: Sendable {
                 return Row(metricID: metric.id, label: metric.label, unit: metric.unit,
                            startValue: s, endValue: e, change: change,
                            startDate: period.start.resolved, endDate: period.end.resolved,
-                           definitionChanged: changedDefinition, scopeChanged: changedScope)
+                           definitionChanged: changedDefinition, scopeChanged: changedScope,
+                           scopeUncounted: uncounted)
             case .extensionAttribute(let name, let match):
                 return eaRow(metric: metric, name: name, match: match,
                              period: period, snapshots: eaSnapshots)

@@ -370,6 +370,13 @@ Each decision gives the options, the recommendation first, and where the recomme
 *   "Every count agrees" therefore means every recountable count, with the exceptions named on the
     screen. The security score mixes both lists; its basis records the scope and its card names the
     whole-fleet inputs.
+*   **Rollup weights.** A rollup weighs each figure by the Macs it was measured over. A scoped
+    figure (OS currency) weighs the kept Macs. A whole-fleet figure (patch, benchmark compliance)
+    and a `security` share of a `securityWholeFleet` day weigh the aggregate the day would have
+    counted with the switch off: the kept plus the left-out Macs, or the kept ones alone when the
+    day's `macsBase` ends in `:managed-only` (that aggregate never held the Macs left out). The
+    day before a flip and the day after therefore weigh a workspace alike. The score of a
+    recounted day mixes kept and whole-fleet factors, so it weighs the kept Macs.
 
 ### Decision 5: which flag wins
 
@@ -718,7 +725,8 @@ A = unaffected.
     `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`, `FleetWorkbookModel`.
 *   `FleetRollup`: a rollup over workspaces with different markers adds "mixed basis: N of M
     workspaces leave unmanaged devices out"; a conditional share on a `securityWholeFleet` day is
-    weighted by `totalDevices + macsLeftOut`.
+    weighted by the aggregate it was counted over: `totalDevices + macsLeftOut`, or `totalDevices`
+    alone when the day's `macsBase` ends in `:managed-only` (Decision 4, rollup weights).
 *   `DailySummary.forPresenting()` classifies the field for Present (counts, no names);
     `DailySummaryPresentingTests` fails until it does.
 *   **`filling(from:)` (`SummaryJSONParser.swift:417-484`) and `freshSummaryIsBetter`.** When the

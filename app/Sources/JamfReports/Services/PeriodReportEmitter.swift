@@ -168,8 +168,11 @@ enum PeriodReportEmitter {
         }
         var notes = m.rows.filter { $0.definitionChanged && !$0.scopeChanged }
             .compactMap { PeriodReportModel.definitionNote(for: $0.metricID) }
-        if m.rows.contains(where: \.scopeChanged) {
+        if m.rows.contains(where: { $0.scopeChanged && !$0.scopeUncounted }) {
             notes.append(PeriodReportModel.scopeDefinitionNote)
+        }
+        if m.rows.contains(where: \.scopeUncounted) {
+            notes.append(PeriodReportModel.scopeUnknownNote)
         }
         if !notes.isEmpty {
             r += 1
