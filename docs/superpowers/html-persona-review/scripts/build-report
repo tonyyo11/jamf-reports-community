@@ -1,0 +1,75 @@
+#!/bin/zsh
+# Build the HTML report from the committed fixtures, the way the `verify` skill does, and print
+# its path: build the debug binary, stage a workspace under app/.build/persona-review/stage.*
+# from the fixture kinds CSVFolderTests uses, run `jamf-reports html` on it.
+#
+# Usage: build-report [--no-build] [--repo DIR]
+#   --no-build  reuse app/.build/debug/JamfReports as it is.
+#   --repo DIR  the worktree to build (default: the one holding the current directory).
+# Prints "report: <path>" last. Exit: 0 written, 1 a step failed, 2 usage.
+# A sandboxed session may refuse the build (SwiftPM's own sandbox) and the report write
+# (Foundation's temp folder); those two steps then run outside the sandbox, nothing else does.
+set -euo pipefail
+
+build=1
+repo=""
+while (($#)); do
+  case "$1" in
+  --no-build) build=0 ;;
+  --repo)
+    repo="${2:?--repo needs a folder}"
+    shift
+    ;;
+  -h | --help)
+    sed -n '2,11p' "$0"
+    exit 0
+    ;;
+  *)
+    print -u2 "build-report: unknown argument $1"
+    exit 2
+    ;;
+  esac
+  shift
+done
+
+[[ -n "${repo}" ]] || repo="$(git rev-parse --show-toplevel)"
+fixtures="${repo}/app/Tests/JamfReportsTests/Fixtures/jamf-cli-data"
+bin="${repo}/app/.build/debug/JamfReports"
+[[ -d "${fixtures}" ]] || {
+  print -u2 "build-report: no fixtures at ${fixtures}"
+  exit 1
+}
+
+if ((build)); then
+  slot="${repo}/app/scripts/swift-test-slot.zsh"
+  if [[ -f "${slot}" ]]; then
+    (cd "${repo}/app" && zsh "${slot}" -- swift build --product JamfReports) >&2
+  else
+    (cd "${repo}/app" && swift build --product JamfReports) >&2
+  fi
+fi
+[[ -x "${bin}" ]] || {
+  print -u2 "build-report: ${bin} is missing; run without --no-build"
+  exit 1
+}
+
+# The CLI refuses a workspaces root under the temp folder, so the root sits in app/.build.
+mkdir -p "${repo}/app/.build/persona-review"
+root="$(mktemp -d "${repo}/app/.build/persona-review/stage.XXXXXX")"
+ws="${root}/persona-review"
+mkdir -p "${ws}/jamf-cli-data"
+print 'jamf_cli:\n  profile: "persona-review"\n  data_dir: "jamf-cli-data"' >"${ws}/config.yaml"
+for kind in overview security patch-status policy-status computers-list \
+  computer-extension-attributes ea-results classic-computer-groups mobile-devices-list; do
+  dest="${kind}"
+  [[ "${kind}" == computers-list ]] && dest=computers
+  cp -R "${fixtures}/${kind}" "${ws}/jamf-cli-data/${dest}"
+done
+
+JRC_WORKSPACES_ROOT="${root}" "${bin}" html --profile persona-review >&2
+out="$(find "${ws}/Generated Reports" -maxdepth 1 -name '*.html' -type f | head -n 1)"
+[[ -n "${out}" && -s "${out}" ]] || {
+  print -u2 "build-report: exit 0 but no non-empty .html in Generated Reports"
+  exit 1
+}
+print "report: ${out}"

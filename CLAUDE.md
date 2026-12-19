@@ -86,7 +86,8 @@ wave's one-shot reviewer seats as one workflow (`.claude/workflows/wave-review.j
 which runs the included CLI on the committed fixtures before a change is called done, and
 `format-diff`, which diffs the workbook, HTML headings, CLI help, config keys and catalog keys
 between two refs so an unannounced layout or contract change shows up without reading code. `render-previews` renders the `#Preview`s a change touches through the Xcode MCP and lists
-changed views that have none.
+changed views that have none. `html-persona-review` opens the HTML report built from the fixtures in the in-app browser and reviews it as four
+personas with measured probes; it is advisory, scored on seeded defects, and lives under `docs/superpowers/html-persona-review/` until `.claude/` takes new files.
 
 **No scaffolding without wiring.** Do not add a new
 Service/View/Model/Engine file unless a caller for it lands in the same

@@ -1,0 +1,145 @@
+{
+  "note": "A view is a frame width in CSS px and a theme. 640 stands for 200% zoom on a 1280 px window and 320 for 400%: layout reflow only, not text-only zoom. The browser tool cannot emulate reduced motion or increased contrast, so no persona claims either; the high-contrast reader gets the stricter thresholds instead. A view may carry its own `probes`; width changes nothing for contrast, so the narrow views run only the probes width can change.",
+  "personas": [
+    {
+      "id": "fleet-owner",
+      "who": "An owner who skims the report before a meeting and wants the Overview figures to be readable and unambiguous.",
+      "goal": "From the header and the Needs attention list alone, say how many Macs the report covers and what needs action; then read the first table of Security and compliance.",
+      "views": [
+        {
+          "width": 1280,
+          "theme": "light"
+        }
+      ],
+      "probes": [
+        "contrast",
+        "headings",
+        "names"
+      ],
+      "thresholds": {
+        "contrast": 4.5,
+        "contrastLarge": 3,
+        "target": 24
+      },
+      "judgment": [
+        "Does every figure in the header facts and Needs attention carry its unit and, for a share, its denominator?",
+        "Is any figure shown as 0 or blank where the report elsewhere says the data was not collected?",
+        "Is the first screen enough to answer the goal without opening a group?"
+      ]
+    },
+    {
+      "id": "keyboard-dark",
+      "who": "A reader who uses only the keyboard, in the dark theme.",
+      "goal": "Reach the Mobile devices group and its first table without a pointer, using the skip link, Tab and Enter or Space.",
+      "views": [
+        {
+          "width": 1280,
+          "theme": "dark"
+        }
+      ],
+      "probes": [
+        "focus",
+        "targets",
+        "contrast",
+        "names"
+      ],
+      "thresholds": {
+        "contrast": 4.5,
+        "contrastLarge": 3,
+        "target": 24
+      },
+      "keys": true,
+      "judgment": [
+        "Is the first Tab stop the skip link, and is it visible when focused?",
+        "Does Enter on the skip link move focus into the main content?",
+        "Does Enter or Space on a group summary open it, and is the focus indicator still visible afterwards?",
+        "Does any stop in the Tab order land somewhere invisible?"
+      ]
+    },
+    {
+      "id": "high-contrast",
+      "who": "A reader who needs strong contrast and large targets and zooms the page to 200%.",
+      "goal": "Read the Needs attention list and the first table of every group at 200% zoom without scrolling sideways.",
+      "views": [
+        {
+          "width": 1280,
+          "theme": "light"
+        },
+        {
+          "width": 640,
+          "theme": "light",
+          "probes": [
+            "reflow",
+            "targets"
+          ]
+        },
+        {
+          "width": 320,
+          "theme": "light",
+          "probes": [
+            "reflow",
+            "targets"
+          ]
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "probes": [
+            "contrast"
+          ]
+        }
+      ],
+      "probes": [
+        "contrast",
+        "targets",
+        "reflow"
+      ],
+      "thresholds": {
+        "contrast": 7,
+        "contrastLarge": 4.5,
+        "target": 44,
+        "expectMedia": [
+          "prefers-contrast"
+        ]
+      },
+      "judgment": [
+        "At 640 px is any value cut off, overlapped or reachable only by scrolling sideways?",
+        "Is any meaning carried by colour alone (a status shown with no word or mark)?"
+      ]
+    },
+    {
+      "id": "mobile-fleet-admin",
+      "who": "An admin who manages iPads and iPhones. There is no School HTML report, so this person stands in for the School admin of the brief.",
+      "goal": "Open the Mobile devices group, read how many iPads and iPhones there are and what the report says it could not know.",
+      "views": [
+        {
+          "width": 1280,
+          "theme": "light"
+        },
+        {
+          "width": 640,
+          "theme": "light",
+          "probes": [
+            "reflow",
+            "targets"
+          ]
+        }
+      ],
+      "probes": [
+        "headings",
+        "names",
+        "reflow",
+        "targets"
+      ],
+      "thresholds": {
+        "contrast": 4.5,
+        "contrastLarge": 3,
+        "target": 24
+      },
+      "judgment": [
+        "Are the device counts labelled with a unit, and is an unknown value shown as unknown rather than as a number?",
+        "Does the Mobile devices table stay readable at 640 px?"
+      ]
+    }
+  ]
+}
