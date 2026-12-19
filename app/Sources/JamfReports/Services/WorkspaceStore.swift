@@ -735,6 +735,11 @@ final class WorkspaceStore {
                 // Only on a switch: a reload on the same profile must keep unsaved Config edits.
                 Task { await loadConfigReportingError() }
                 refreshWorkspaceHealth()
+            } else {
+                // Same workspace: the rows above come from the policy and the schedule file,
+                // which know no next or last run. Only the health pass dates them again, so
+                // Refresh, a toggle and a finished Run each start one rather than leave dashes.
+                Task { await refreshAutomationHealth() }
             }
         }
     }

@@ -273,6 +273,7 @@ versions in this repository map to git tags.
 - A Protect or Security Cloud match rebuilt on the screen says it reads the newest collected files, whatever their age.
 - The Overview's agent cards divide by the same Mac count as the daily summary on a day whose total already left unmanaged Macs out.
 - The period report no longer compares a compliance estimate with a benchmark score. A Summary row across the two gives no change, and the Daily detail sheet marks the day, as the Trends screen and the alerts already did.
+- On Automation, Refresh, switching a schedule on or off and a finished Run no longer blank every Next Run and Last Run (the schedule rows are dated again after each).
 - On Automation, Next Run and the Next up callout showed a dash for every schedule on a real Mac. Each enabled schedule now shows when it next runs, as the Overview already did, and the Next Run column sorts by it.
 - The Next up callout on Automation read the text of the Next Run and Last Run columns, so a run more than a week old counted as next year and the countdown ring showed empty (the monthly demo schedule). It reads the schedule's own times.
 - A Jamf School collect where only a source that has never saved a snapshot fails (for example a key that does not allow one method), while the others are not due yet, now reads Partial instead of Failed. A source that saved before and now fails still reads Failed.

@@ -23,14 +23,18 @@ final class StaleHealthReadTests: XCTestCase {
         }
     }
 
-    private func makeStore(registrar: any TickerRegistrar = StubTickerRegistrar())
-        -> WorkspaceStore
-    {
+    private func makeStore(
+        registrar: any TickerRegistrar = StubTickerRegistrar(), discovering: [String] = []
+    ) -> WorkspaceStore {
         _ = useTemporaryTickLock()
         pinTickLockReleasedAt(nil)
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: registrar,
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            jamfCLIProfileNames: { [] },
+            discoverProfiles: {
+                discovering.map { JamfCLIProfile(name: $0, url: "", schedules: 0, status: .idle) }
+            },
+            jamfCLIInstallation: { nil })
         store.resolveAuthMethod = { _ in nil }
         AutomationHealthModel.shared.freshnessIssues = []
         AutomationHealthModel.shared.issues = []
@@ -201,6 +205,37 @@ final class StaleHealthReadTests: XCTestCase {
         XCTAssertNil(store.schedules[1].nextDate, "a disabled row loses the date it had")
         XCTAssertEqual(store.schedules[1].next, "—")
         XCTAssertNotNil(store.schedules[2].nextDate, "another workspace's row is dated too")
+    }
+
+    /// Refresh, a schedule toggle and a finished Run all end in `reloadFromDisk()`, which
+    /// rebuilds the rows from the policy and the schedule file: rows with no next run. On the
+    /// same workspace nothing else dated them again, so Next Run read "—" until some other
+    /// screen started a health pass. A row that stops qualifying must not keep an old date.
+    func testASameWorkspaceReloadDatesTheScheduleRowsAgain() async throws {
+        try useTemporaryRoot(creating: ["alpha"])
+        let defaults = UserDefaults.standard
+        let savedImport = defaults.object(forKey: ScheduleImport.defaultsKey)
+        defaults.set(true, forKey: ScheduleImport.defaultsKey)
+        addTeardownBlock { defaults.set(savedImport, forKey: ScheduleImport.defaultsKey) }
+        let mine = dailyScheduleFiringAtTen(profile: "alpha")
+        var record = try XCTUnwrap(ScheduleRecord(schedule: mine))
+        try ScheduleStore().upsert(record)
+        let store = makeStore(discovering: ["alpha"])
+        store.profile = "alpha"
+        func row() -> Schedule? {
+            store.schedules.first { $0.launchAgentLabel == mine.launchAgentLabel }
+        }
+
+        store.reloadFromDisk()
+        try await waitUntil { row()?.nextDate != nil }
+        XCTAssertEqual(row()?.next, row()?.nextDate.map(FileDisplay.date))
+
+        record.enabled = false
+        try ScheduleStore().upsert(record)
+        store.reloadFromDisk()
+        await store.refreshAutomationHealth()
+        XCTAssertNil(row()?.nextDate, "a disabled schedule has no next run")
+        XCTAssertEqual(row()?.next, "—")
     }
 }
 
