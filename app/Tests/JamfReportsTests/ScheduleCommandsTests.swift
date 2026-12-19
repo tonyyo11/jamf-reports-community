@@ -43,6 +43,17 @@ final class ScheduleCommandsTests: XCTestCase {
         XCTAssertTrue(r.enabled)
     }
 
+    /// A list that names no tier is no list, as `--scheduled-run --tiers ,` reads it: the
+    /// schedule's mode picks its tiers, not "every tier" stored in the record.
+    func testAddWithAnEmptyTierListStoresNoTiers() throws {
+        for list in ["", ",", " , "] {
+            let r = try Schedules.Add.record(
+                name: "n", profile: "alpha", allProfiles: false, exclude: nil,
+                mode: "snapshot-only", cadence: "Daily 06:20", tiers: list, disabled: false)
+            XCTAssertNil(r.tiers, "--tiers '\(list)'")
+        }
+    }
+
     func testAddAllProfilesWithExclusions() throws {
         let r = try Schedules.Add.record(
             name: "fleet", profile: "alpha", allProfiles: true, exclude: "dummy, sandbox",
@@ -73,6 +84,23 @@ final class ScheduleCommandsTests: XCTestCase {
             name: "x", profile: "alpha", allProfiles: false, exclude: nil,
             mode: "csv-assisted", cadence: "Daily 06:20", tiers: nil, disabled: false)) {
             XCTAssertTrue("\($0)".contains("jamf-cli-full"), "\($0)")
+        }
+    }
+
+    /// The spec's usage code: an unknown `--tiers` token is a mistyped word, exit 64 as for
+    /// `collect --tiers`, not the 1 of a refused schedule. `run()` ends the process for the
+    /// refusals it words itself (`Invalid`), so a bad token must leave it as the thrown error.
+    func testAddWithAnUnknownTierTokenThrowsUsageForExitSixtyFour() async throws {
+        let add = try Schedules.Add.parse([
+            "--name", "nightly", "--profile", "alpha", "--mode", "snapshot-only",
+            "--cadence", "Daily 06:20", "--tiers", "bogus",
+        ])
+        do {
+            try await add.run()
+            XCTFail("an unknown tier must not save a schedule")
+        } catch {
+            XCTAssertTrue(error is ValidationError, "\(error)")
+            XCTAssertEqual(CLIRun.failure(for: error)?.code, 64)
         }
     }
 

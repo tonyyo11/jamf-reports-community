@@ -379,7 +379,8 @@ struct ScheduleRunOutcome: Sendable {
             considered: considered,
             failureRetryCouldHelp: all.contains(where: \.failureRetryCouldHelp), ranToEnd: ranToEnd,
             notRetiredReason: notRetiredReason,
-            outcome: RunOutcome.worst(all.map(\.resolvedOutcome)))
+            // No profile ran (every one skipped or left out): nothing was done, not "ok".
+            outcome: RunOutcome.worst(all.map(\.resolvedOutcome)) ?? .skipped)
     }
 
     /// The code the process exits with for this run (`RunOutcome.exitCode(passthrough:)`).

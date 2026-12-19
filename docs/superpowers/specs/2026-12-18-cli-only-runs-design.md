@@ -183,7 +183,9 @@ sheetFailures:incomplete:nothingLanded:skipped:)` takes the first rule that appl
 1. `skipped` gives **skipped**. This is `RunProgress.refused`, the broad flag the scheduled body
    already sets for a product refusal, a stand-down and a School backup skip (P39). It is not the
    recorder's narrow `refused:` parameter (D2). A CLI run has no `RunProgress`; its
-   `finishSuccess` passes `honesty.stoodDown`.
+   `finishSuccess` passes `honesty.stoodDown`. After a report rendered, both go through
+   `CollectHonestyWatcher.reportOutcome(sheetFailures:)`, which passes `skipped` only when no
+   sheet failed to write: a stand-down skips the collect, never sheets that failed.
 2. A non-zero exit code gives **failed**. That includes a backup's jamf-cli 7 (P15, Q5).
 3. `nothingLanded` gives **failed**. That is a collect in which no source landed (P3, P5) and no
    kind was skipped as not due (P36). A not-due skip of a kind that ran as the Jamf Pro login is
@@ -205,6 +207,12 @@ other kind sets `sawNotDue`, and the line
 kinds run apart, `sawPlatformNotDue` is false too. The engine writes the plan line whenever a
 Platform kind runs or is not due on a profile of its own; a log with no such line has no Platform
 kind that could prove another login.
+
+A Jamf School collect prints its not-due `[skip]` lines only when every source it plans to
+attempt never landed (`vetoable` in `schoolCollect`), and `isCollectDead` reads the same value: a source
+that landed before and now fails keeps the run failed, as a revoked key would, whatever its exit
+code, instead of the other sources' recent landings rescuing it as partial. The skips stay in the
+`[plan]` lines, which the watcher ignores.
 
 School (P44): `schoolCollect` gains the same marker. After `reportUnlanded`, when the run attempted
 at least one command and `schoolSaved` is empty, it prints `ReportEngine.summaryNotWrittenMarker`
@@ -338,7 +346,7 @@ from any other command is partial. Wiki 07 says both.
 | `schedules run <label>` | the child's code: 0 on a failed run, 0 queued | The named label's outcome code, through `--tick --now` (below). 0 prints nothing new. 7 prints `[partial] schedule '<label>' finished partial; its Run History names what is missing` on stderr and exits 7. 75 prints the "queued" line on stdout and exits 75. Any other code prints `error: schedule exited N` as today and exits N. |
 | `--scheduled-run` | P8 | `scheduledRun` returns `outcome.outcome.exitCode(passthrough: outcome.exitCode)` (P9: today `outcome.exitCode`). `continuesLater` gives ok for the slice that ran, exit 0, as today. |
 | `--scheduled-run --mode backup`, and `schedules run` of a backup | jamf-cli's code (`HeadlessRun.swift:521`); 0 on a School skip; 0 when Protect fell short | jamf-cli's code passes through as today, with -2 giving 1. The School skip gives skipped, exit 0, and so does a backup that kept nothing (the CLI's rule, `RunOutcome.backup`). Protect short beside a Jamf Pro backup that stood gives partial, exit **7** (today 0); the scheduled path already has the watcher, so this lands in S7. |
-| multi-profile (`--all-profiles`, managed) | `ScheduleRunOutcome(over:)` gives exit 1 if any profile failed | The worst outcome across profiles: failed, then partial, then ok, then skipped. Failed+ok gives 1, partial+ok 7, ok+skipped 0, all skipped 0. Each profile's record has its own. |
+| multi-profile (`--all-profiles`, managed) | `ScheduleRunOutcome(over:)` gives exit 1 if any profile failed | The worst outcome across profiles: failed, then partial, then ok, then skipped. Failed+ok gives 1, partial+ok 7, ok+skipped 0, all skipped 0 (a run that ran no profile is skipped, `ScheduleRunOutcome(over:)`). Each profile's record has its own. |
 | `--tick` (a wake) | 0 / 1 / 75 | Unchanged. The per-schedule outcome goes to each record and to the `tick:` line (`App/Tick.swift:455-462`), which keeps its form but prints the mapped code and a verdict from the outcome: `exit 7 (incomplete)`, `exit 1 (failed)`, `exit 0 (skipped)`. Today a nothing-landed run prints `exit 0 (incomplete)`. |
 | `--tick --now <label>` | 0 / 1 / 75 | `runDue` returns `failed ? 1 : labelCode`, where `labelCode` is the named label's mapped outcome code. A stamp-save failure on the same wake (today 1) wins, because the tick's own state is wrong. A disabled label runs, as today (`Services/TickScheduler.swift:467-469`), and returns its code. A label with no schedule keeps today's `failed ? 1 : 0`. Other due schedules that ran on the same wake report only through their records. |
 
@@ -416,10 +424,16 @@ ten minutes).
 - `schedules list` and `capabilities` print one `ticker:` line:
   - `ticker: <status>, last wake <time>` when `lastWake` is fresh.
   - `[warn] ticker: <status>, no wake recorded` or `[warn] ticker: <status>, last wake <time>`
-    only when all three hold: `lastWake` is nil or stale, `lastTick` is nil or stale, and
+    only when all three hold: `lastWake` is nil or stale, `lastTick` is nil or stale (read only
+    while `lastWake` is nil: a Run now stamps `lastTick` and no wake), and
     `schedules.json` (`ScheduleStore.defaultURL`) was last modified more than two intervals ago.
     The warn names the fix: log out and in, or reboot.
   - Otherwise `ticker: <status>, no wake recorded yet`, with no warn.
+  - Just `ticker: <status>` when no hand-built schedule exists and managed automation is off
+    (`WorkspaceStore.wantsTicker`): removing the last schedule does not unregister the item, so
+    its silence is no fault.
+  - A Run now that a held lock turns away does not stamp `.tick.blocked`, as it does not stamp
+    `lastWake`: only a plain wake counts as the agent waking.
 - Why `lastTick` is in the rule: after an upgrade `lastWake` is nil while old schedules exist. A
   working agent's wakes keep `lastTick` fresh, so the first `schedules list` after an upgrade does
   not warn falsely. A `schedules run` also keeps `lastTick` fresh, so a dead agent is reported

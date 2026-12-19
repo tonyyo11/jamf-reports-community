@@ -4878,14 +4878,19 @@ struct ReportEngine: Sendable {
                 timestamp: Date(), level: .info,
                 text: "[skip] \(kind): \(CollectSkipReason.collectSkip.skipDetail ?? "")"))
         }
+        // A source not due proves the login only when every source this run plans to attempt
+        // (a run that stops early still counts the ones it did not reach) never landed: one that landed before and now fails keeps the run dead, as a revoked key
+        // would (School has no 401 probe). The one `vetoable` is read by the not-due lines below
+        // and by `isCollectDead`, so `CollectHonestyWatcher` reaches the same verdict.
+        let vetoable = plan.filter { $0.skip == nil }
+            .allSatisfy { stateStore?.lastRun(report: $0.kind) == nil }
         // A source this jamf-cli cannot serve says so with the version it found. A source not
-        // due gets the Jamf Pro loop's per-kind line too: `CollectHonestyWatcher` reads it as
-        // proof the server answered, so the one always-due kind failing alone is Partial. The
-        // other skips (tier, timeout hold, no Platform fields) stay in the `[plan]` lines, as
-        // before this change.
+        // due gets the Jamf Pro loop's per-kind line too when `vetoable`: the watcher reads it
+        // as proof the server answered, so the one always-due kind failing alone is Partial.
+        // The other skips (tier, timeout hold, no Platform fields) stay in the `[plan]` lines.
         for item in plan {
             guard let skip = item.skip, let detail = skip.skipDetail else { continue }
-            if case .needsJamfCLI = skip {} else if !skip.isNotDue { continue }
+            if case .needsJamfCLI = skip {} else if !skip.isNotDue || !vetoable { continue }
             onLine(.init(timestamp: Date(), level: .info, text: "[skip] \(item.kind): \(detail)"))
         }
         // Same gate as the Pro loop.
@@ -4977,13 +4982,8 @@ struct ReportEngine: Sendable {
         // outage, not a Partial run with exit 0.
         // A source skipped as not due proves the credential, as in the Pro loop: the kind that
         // never landed is always due, so alone it must not read as a dead tenant. Only when
-        // every failure is such a kind: School has no 401 probe, so a kind that landed before
-        // and now fails keeps the run dead, as a revoked key would.
-        let onlyNeverLandedFailed = schoolOutcomes.allSatisfy {
-            stateStore?.lastRun(report: $0.kind) == nil
-        }
-        let judgedNotDue = onlyNeverLandedFailed
-            ? plan.filter { $0.skip?.isNotDue == true }.count : 0
+        // every attempted kind is such a kind (`vetoable`, above).
+        let judgedNotDue = vetoable ? plan.filter { $0.skip?.isNotDue == true }.count : 0
         if Self.isCollectDead(
             schoolOutcomes, savedKinds: schoolSaved, skippedNotDueCount: judgedNotDue
         ) {

@@ -456,9 +456,10 @@ final class ManualCollectTickLockTests: XCTestCase {
 
     // MARK: - The tick's side
 
-    /// A wake that finds a GUI collect holding the lock queues exactly as it does behind
-    /// another tick: exit 75, the run-now marker kept, the refusal stamped. The GUI is a
-    /// spawned process here, since a tick in this process would read the lock as its own.
+    /// A Run now that finds a GUI collect holding the lock queues exactly as it does behind
+    /// another tick: exit 75, the run-now marker kept. The refusal is not stamped: only the
+    /// agent waking stamps it, and a Run now is not the agent. The GUI is a spawned process
+    /// here, since a tick in this process would read the lock as its own.
     func testATickDuringAManualCollectExitsQueuedAndKeepsItsMarker() async throws {
         _ = try useTemporaryRoot()
         let lock = TickLock(url: TickLock.defaultURL)
@@ -468,7 +469,7 @@ final class ManualCollectTickLockTests: XCTestCase {
             XCTAssertEqual(exit, TickRunner.queuedExitCode)
         }
         XCTAssertEqual(TickRunner.pendingRunNowLabels(), [label])
-        XCTAssertNotNil(TickLock.takeBlockedSince())
+        XCTAssertNil(TickLock.takeBlockedSince(), "a Run now is not the agent waking")
     }
 }
 

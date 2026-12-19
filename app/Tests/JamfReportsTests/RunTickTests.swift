@@ -115,6 +115,10 @@ final class RunTickTests: XCTestCase {
         // Managed only (no store): neither recorded is no warn; both stale warns.
         XCTAssertFalse(line(wake: nil, tick: nil, store: nil).contains("[warn]"))
         XCTAssertTrue(line(wake: old, tick: old, store: nil).hasPrefix("[warn]"))
+        // A Run now stamps `lastTick` and no wake: it does not vouch for an agent whose last
+        // wake is old.
+        XCTAssertTrue(line(wake: old, tick: 120, store: old).hasPrefix("[warn]"))
+        XCTAssertTrue(line(wake: old, tick: 120, store: nil).hasPrefix("[warn]"))
     }
 
     /// A run holding the lock past ten minutes turns every wake away; those stamp only
@@ -252,7 +256,80 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(exit, TickRunner.queuedExitCode)
         XCTAssertTrue(ran.values.isEmpty)
         XCTAssertEqual(TickRunner.pendingRunNowLabels(dir: env.markerDir), [label])
-        XCTAssertNotNil(TickLock.takeBlockedSince(url: env.blockedURL))
+    }
+
+    /// A wake the lock turned away is evidence the agent woke; a Run now (`schedules run`, the
+    /// GUI's button) turned away is not one, so it must not stamp `.tick.blocked`: that file
+    /// feeds the `ticker:` line and the off-gap and non-catch-up measures (as `lastWake` is
+    /// only stamped without `--now`).
+    func testOnlyAPlainWakeTheLockTurnedAwayStampsBlocked() async throws {
+        let env = try environment(perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        guard case .acquired(let held) = env.lock.claim() else { return XCTFail("no lock") }
+        defer { held.release() }
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+        XCTAssertNil(TickLock.latestBlocked(url: env.blockedURL), "a Run now is not a wake")
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(TickLock.latestBlocked(url: env.blockedURL), now)
+    }
+
+    /// Nothing in the store or the policy wants a ticker, so a silent one is not a fault: no
+    /// log-out advice for a Mac whose last schedule was removed (a removal does not unregister).
+    func testTickerLineDoesNotWarnWhenNoScheduleWantsATicker() {
+        var state = TickState()
+        state.lastWake = now.addingTimeInterval(-3_600)
+        state.lastTick = state.lastWake
+        let old = now.addingTimeInterval(-7_200)
+        XCTAssertTrue(TickerWakeCheck.line(
+            status: .enabled, state: state, storeModified: old, now: now).hasPrefix("[warn]"))
+        XCTAssertEqual(
+            TickerWakeCheck.line(
+                status: .enabled, state: state, storeModified: old, now: now,
+                wantsTicker: false),
+            "ticker: enabled")
+        XCTAssertEqual(
+            TickerWakeCheck.line(
+                status: .notRegistered, state: TickState(), storeModified: nil, now: now,
+                wantsTicker: false),
+            "ticker: notRegistered")
+    }
+
+    /// `report` is the line's one caller: it asks the policy and the stored schedules whether
+    /// anything needs a ticker, so the warning goes only where the silence is a fault.
+    func testTheTickerTextAsksThePolicyAndTheStoredSchedules() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ticker-text-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("schedules.json")
+        var state = TickState()
+        state.lastWake = now.addingTimeInterval(-3_600)
+        state.lastTick = state.lastWake
+        // The store is older than two intervals, so a silent ticker would warn.
+        try Data("[]".utf8).write(to: url)
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-7_200)], ofItemAtPath: url.path)
+        func text(managed: Bool) -> String {
+            var policy = AutomationPolicy()
+            policy.isManaged = managed
+            return TickerWakeCheck.text(
+                registrar: StubTickerRegistrar(status: .enabled), state: state, storeURL: url,
+                blocked: nil, now: now, policy: policy)
+        }
+        XCTAssertEqual(text(managed: false), "ticker: enabled", "no schedule, nothing needs it")
+        XCTAssertTrue(text(managed: true).hasPrefix("[warn]"), "managed automation needs it")
+
+        let schedule = Schedule(
+            name: "n", profile: "alpha", schedule: "Daily 06:20", cadence: "custom",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true)
+        try ScheduleStore(url: url).save([try XCTUnwrap(ScheduleRecord(schedule: schedule))])
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-7_200)], ofItemAtPath: url.path)
+        XCTAssertTrue(text(managed: false).hasPrefix("[warn]"), "a hand-built schedule needs it")
     }
 
     /// A run that outlasts the heartbeat limit gives the lock up and the tick ends itself,

@@ -274,6 +274,27 @@ final class ScheduledRunUndecodableConfigTests: XCTestCase {
         }
     }
 
+    /// A config.yaml that is a link to nothing is a config.yaml that cannot load, not an absent
+    /// one: the run fails with exit 1 and a record, as an undecodable file does, instead of
+    /// routing as Jamf Pro on no file. (It has no readable notify block, so no card can go.)
+    func testADanglingConfigLinkFailsTheRunWithARecord() async throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("config.yaml").path,
+            withDestinationPath: root.appendingPathComponent("gone.yaml").path)
+        for mode in [Schedule.RunMode.jamfCLIFull, .snapshotOnly] {
+            let outcome = await runSchedule(schedule(mode), verbose: false)
+            XCTAssertEqual(outcome.exitCode, 1, "\(mode)")
+            XCTAssertFalse(outcome.endsRetries, "\(mode): the tick must retry it")
+        }
+        let logs = try WorkspacePaths.runHistoryDir(for: profile)
+        let log = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: logs.path)
+            .first { $0.hasSuffix(".log") })
+        let text = try String(contentsOf: logs.appendingPathComponent(log), encoding: .utf8)
+        XCTAssertTrue(text.contains("config.yaml does not decode"), text)
+        XCTAssertFalse(text.contains(root.path), "no path in the record")
+    }
+
     /// Read as nil, a School profile would back up as Jamf Pro, so a backup fails like the
     /// other modes; a profile of another product is still refused once the file decodes.
     func testABackupFailsLikeTheOtherModes() async throws {

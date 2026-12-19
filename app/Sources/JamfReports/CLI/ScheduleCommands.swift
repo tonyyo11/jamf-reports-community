@@ -136,7 +136,10 @@ struct Schedules: AsyncParsableCommand {
                         config: config, beforeWorkspaceSetup: true)
                 if let refusal { throw Invalid(description: refusal) }
             }
-            let tierSet: Set<CollectionTier>? = try tiers.map(CLIRun.parseTiers)
+            // A list that names no tier stores none, as `--scheduled-run --tiers` reads it: the
+            // schedule's mode then picks its tiers.
+            let tierSet: Set<CollectionTier>? = try tiers.map(CLIRun.tierTokens)
+                .flatMap { $0.isEmpty ? nil : $0 }
             let excluded = exclude?.split(separator: ",")
                 .map(ProfileName.name(fromListElement:)).filter { !$0.isEmpty }
             let schedule = Schedule(
@@ -156,6 +159,10 @@ struct Schedules: AsyncParsableCommand {
                 record = try Self.record(
                     name: name, profile: profile, allProfiles: allProfiles, exclude: exclude,
                     mode: mode, cadence: cadence, tiers: tiers, disabled: disabled)
+            } catch let usage as ValidationError {
+                // An unknown tier is usage, exit 64, as with `collect --tiers`; every other
+                // refusal is exit 1.
+                throw usage
             } catch { CLIRun.fail("\(error)") }
             try ScheduleStore().upsert(record)
             // The launch-time bootstrap ran before this record existed, so on

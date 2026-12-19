@@ -98,7 +98,8 @@ func runTick(
     case .heldElsewhere:
         // Stamp the refusal before returning: the non-catch-up window and the off gap for the
         // wake that eventually gets in are measured from here, not from that wake's own clock.
-        TickLock.noteBlocked(url: environment.blockedURL, now: now)
+        // Only a wake: a Run now turned away is not the agent waking (as `lastWake` below).
+        if nowLabel == nil { TickLock.noteBlocked(url: environment.blockedURL, now: now) }
         fputs("[info] tick: another run holds the lock — queued markers run on the next wake\n",
               stderr)
         return TickRunner.queuedExitCode

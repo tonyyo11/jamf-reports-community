@@ -822,7 +822,7 @@ non-zero exit (7, or any exit with a `_failures.yaml`) that left files, or exit 
 `_failures.yaml` or with no objects exported (reason "no objects exported"), is partial; everything else, a timeout included, is failed and its files are
 removed. A part partial only because a clean run exported nothing (`isEmptyExport`) is reported
 as backed up: an `[ok]` line, the attention item cleared, no `[partial]`. A partial or failed
-Protect part never costs the Jamf Pro backup or changes its exit: the run logs a `[warn]` line
+Protect part never costs the Jamf Pro backup, but beside one that stood it makes the run partial and exit `7` (`RunOutcome.backup`): the run logs a `[warn]` line
 (naming `protect/_failures.yaml` when present) and a `[partial]` line that says how the Jamf Pro
 part ended (`ProtectBackup.proBackupClause`), so `CollectHonestyWatcher.incomplete` is true and Run History reads the run as Partial
 (the scheduled backup's completion line is itself a `[partial]` line, inside the 1 KB log tail

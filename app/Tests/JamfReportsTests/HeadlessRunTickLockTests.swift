@@ -74,6 +74,27 @@ final class HeadlessRunTickLockTests: XCTestCase {
             atPath: workspace.directory.appendingPathComponent("backups").path))
     }
 
+    /// A School login nobody has collected has no config.yaml. `run()`'s first check must let it
+    /// through, or the command ends the process with exit 1 before it reaches the lock: here it
+    /// gets as far as the queued code, and nothing is created for it.
+    func testAFirstSchoolCollectPassesTheFirstCheckAndIsQueuedBehindAnotherRun() async throws {
+        let workspace = try makeWorkspace()
+        let school = "fresh-school"
+        try ProductGuardSeed.seed(profile: school, product: "school", in: workspace.root)
+        let lock = TickLock(url: TickLock.defaultURL)
+        try await whileAnotherProcessHolds(lock) {
+            do {
+                try await Collect.parse(["--profile", school]).run()
+                XCTFail("a collect behind another run must be queued")
+            } catch let code as ExitCode {
+                XCTAssertEqual(code.rawValue, TickRunner.queuedExitCode)
+            }
+        }
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: workspace.root.appendingPathComponent(school).path),
+            "a queued run creates no workspace")
+    }
+
     func testTheCLIGenerateRunsHoldingTheLockAndGivesItBack() async throws {
         let workspace = try makeWorkspace()
         let lock = TickLock(url: TickLock.defaultURL)

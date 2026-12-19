@@ -168,6 +168,18 @@ final class RunOutcomeTests: XCTestCase {
         XCTAssertEqual(unknown, 0)
     }
 
+    /// A multi-profile run that ran no profile (every one skipped or left out) did what its
+    /// configuration says: skipped, as the spec's "all skipped" row, not an ok run.
+    func testARunOverNoProfilesIsSkippedNotOk() {
+        let none = ScheduleRunOutcome(over: [], ran: [])
+        XCTAssertEqual(none.outcome, .skipped)
+        XCTAssertEqual(none.processExitCode, 0)
+        let ran = ProfileOutcome(
+            profile: "alpha", exitCode: 0, incomplete: false, retryCouldHelp: false,
+            started: Date(), finished: Date(), outcome: .ok)
+        XCTAssertEqual(ScheduleRunOutcome(over: [ran], ran: [ran]).outcome, .ok)
+    }
+
     func testAStampSaveFailureWinsOverAnOkLabel() async {
         // Save 2 is the success stamp of a scheduled run.
         let code = await runDue(

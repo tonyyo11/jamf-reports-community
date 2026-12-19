@@ -66,6 +66,79 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         XCTAssertEqual(watcher.outcome(exitCode: 0, skipped: false), .failed)
     }
 
+    /// Landed `kinds` a minute ago (inside the refresh cadence: not due), except `old`, which
+    /// landed a month ago (due), so a run attempts only `old` and the rest are skipped as not due.
+    private func seedSchoolHistory(recent kinds: [String], old: [String] = []) throws {
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        for kind in kinds { store.record(.landed, report: kind, at: Date().addingTimeInterval(-60)) }
+        for kind in old {
+            store.record(.landed, report: kind, at: Date().addingTimeInterval(-30 * 86_400))
+        }
+    }
+
+    private func collectSchool(
+        exiting code: Int, lines: LineBox, watcher: CollectHonestyWatcher
+    ) async throws {
+        try installStub(executable: true, exitCode: code)
+        let stub: URL = bin
+        try await ReportEngine.schoolCollect(
+            workspace: WorkspaceID(validating: profile),
+            profile: profile, workspacePaths: WorkspacePaths.self,
+            locateJamfCLI: { stub },
+            onLine: { lines.append($0); watcher.observe($0.text) })
+    }
+
+    /// A not-due skip proves the login only for a source that never landed: the one that failed
+    /// here landed a month ago, so a revoked key would fail it just so. The watcher reads the
+    /// same verdict `isCollectDead` gives (exit 1 below), not the wider one the other kinds'
+    /// recent landings would give it.
+    func testASchoolSourceThatLandedBeforeIsNotRescuedByOtherSourcesNotDue() async throws {
+        let kinds = ReportEngine.schoolCommandMatrix(profile: profile).map(\.kind)
+        let failing = "school-users"
+        try seedSchoolHistory(recent: kinds.filter { $0 != failing }, old: [failing])
+        let lines = LineBox()
+        let watcher = CollectHonestyWatcher()
+        try await collectSchool(exiting: 2, lines: lines, watcher: watcher)
+        XCTAssertTrue(lines.texts.contains {
+            $0.hasPrefix("\(ReportEngine.summaryNotWrittenMarker) "
+                + ReportEngine.noSourceLandedReason)
+        }, "\(lines.texts)")
+        XCTAssertFalse(lines.texts.contains { $0.hasPrefix("[skip] ") && $0.contains("not due") },
+                       "no not-due line may stand as proof here: \(lines.texts)")
+        let outcome = watcher.outcome(exitCode: 0, skipped: false)
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(outcome.exitCode(passthrough: 0), 1)
+    }
+
+    /// The same run with exit 1 is a dead collect: the verdict the watcher's now agrees with.
+    func testASchoolSourceThatLandedBeforeKeepsAnExitOneRunDead() async throws {
+        let kinds = ReportEngine.schoolCommandMatrix(profile: profile).map(\.kind)
+        try seedSchoolHistory(recent: kinds.filter { $0 != "school-users" }, old: ["school-users"])
+        do {
+            try await collectSchool(exiting: 1, lines: LineBox(), watcher: CollectHonestyWatcher())
+            XCTFail("a source that landed before and now fails keeps the run dead")
+        } catch ReportEngineError.collectDead {}
+    }
+
+    /// A source that never landed is rescued by the others' not-due skips, whatever the exit
+    /// code: the login is proven, the run is partial (exit 7), and an exit 1 does not throw.
+    func testASchoolSourceThatNeverLandedIsRescuedByAnotherNotDue() async throws {
+        // `school-devices` is attempted whenever the device scan is due, so it never landed too.
+        let kinds = ReportEngine.schoolCommandMatrix(profile: profile).map(\.kind)
+        try seedSchoolHistory(
+            recent: kinds.filter { !["school-users", SchoolFleetService.devicesKind].contains($0) })
+        for exit in [1, 2] {
+            let lines = LineBox()
+            let watcher = CollectHonestyWatcher()
+            try await collectSchool(exiting: exit, lines: lines, watcher: watcher)
+            XCTAssertTrue(lines.texts.contains { $0.hasPrefix("[skip] school-overview: not due") },
+                          "exit \(exit): \(lines.texts)")
+            let outcome = watcher.outcome(exitCode: 0, skipped: false)
+            XCTAssertEqual(outcome, .partial, "exit \(exit)")
+            XCTAssertEqual(outcome.exitCode(passthrough: 0), 7, "exit \(exit)")
+        }
+    }
+
     /// UNCAPTURED fixture: go-keyring's error shape, printed on stderr only.
     private func installLockedKeychainStub() throws {
         let body = "#!/bin/sh\necho 'Error: reading keychain item jamf-cli/p/client-secret: "
