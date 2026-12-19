@@ -87,6 +87,33 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertNil(plain.highlights)
     }
 
+    /// The plot's right padding is the date label's room at Plain, and at Guided and above the
+    /// room of the line's name, which is capped, so a long benchmark name cannot squeeze the line.
+    /// The export reads the story level from the hero, so the image and the screen agree.
+    func testTheExportViewFollowsTheHeroStoryLevel() {
+        for story in ChartStory.allCases {
+            let hero = model(story: story)
+            let view = TrendsView.exportView(hero, axisLabel: hero.label)
+            XCTAssertEqual(view.labelsLineEnd, story.tellsTakeaway, "\(story)")
+            XCTAssertEqual(view.shadesAlerts, hero.shadesAlerts)
+        }
+    }
+
+    func testThePlotLeavesRoomForTheLineEndNameOnlyWhenItIsDrawn() {
+        let plain = model(story: .plain)
+        XCTAssertEqual(plain.plotEndPadding, TrendAxis.endLabelPadding)
+        let guided = model()
+        XCTAssertEqual(guided.plotEndPadding,
+                       max(TrendAxis.endLabelPadding, TrendLineEndLabel.padding(for: guided.label)))
+        let long = MetricLabelInputs(
+            benchmarkLabel: String(repeating: "Example Benchmark ", count: 8), edrAgentName: nil,
+            complianceIsProxy: false, staleDays: 30)
+        let capped = TrendsHeroModel.make(
+            store: store, metric: .compliance, range: .all, story: .guided, labels: long,
+            alertLevels: [], demoProfile: nil, demoScope: .whole, percentFormat: .standard)
+        XCTAssertEqual(capped.plotEndPadding, TrendLineEndLabel.maxWidth + TrendLineEndLabel.gap)
+    }
+
     func testTheFactsNameTheAlertLevelAndAtAnnotatedTheHighAndLow() {
         XCTAssertEqual(model().facts.map(\.text),
                        ["Alert below 85% · below it on 3 of 5 snapshots"])

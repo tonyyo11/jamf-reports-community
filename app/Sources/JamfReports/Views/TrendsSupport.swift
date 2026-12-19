@@ -234,7 +234,7 @@ struct TrendLineEndLabel: ChartContent {
 
     /// The longest the name runs before it is cut with an ellipsis.
     static let maxWidth: CGFloat = 140
-    private static let gap: CGFloat = 6
+    static let gap: CGFloat = 6
 
     /// How wide the name draws: `caption2` is 10 pt, and Helvetica measures a little narrower
     /// than the system font, so the estimate is padded.

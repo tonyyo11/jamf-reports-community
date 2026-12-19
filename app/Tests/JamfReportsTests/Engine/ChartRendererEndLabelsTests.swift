@@ -24,18 +24,39 @@ final class ChartRendererEndLabelsTests: XCTestCase {
         let lines = [series("Patch %", [60, 70, 80]), series("Stale %", [20, 15, 10], colour: 1)]
         let asOf = day("2026-12-03")
         XCTAssertEqual(
-            ChartRenderer.lineChart(series: lines, yAxis: .percent, title: "T", asOf: asOf),
-            ChartRenderer.lineChart(series: lines, yAxis: .percent, title: "T", asOf: asOf,
-                                    facts: nil, lineEndLabels: false))
+            try XCTUnwrap(ChartRenderer.lineChart(
+                series: lines, yAxis: .percent, title: "T", asOf: asOf)),
+            try XCTUnwrap(ChartRenderer.lineChart(
+                series: lines, yAxis: .percent, title: "T", asOf: asOf,
+                facts: nil, lineEndLabels: false)))
         XCTAssertEqual(
-            ChartRenderer.stackedAreaChart(series: lines, title: "T", asOf: asOf),
-            ChartRenderer.stackedAreaChart(series: lines, title: "T", asOf: asOf, facts: nil))
+            try XCTUnwrap(ChartRenderer.stackedAreaChart(series: lines, title: "T", asOf: asOf)),
+            try XCTUnwrap(ChartRenderer.stackedAreaChart(
+                series: lines, title: "T", asOf: asOf, facts: nil)))
         let bars = BarChartData(categories: ["a", "b"], values: [40, 60],
                                 colors: [ChartPalette.noDataColor, ChartPalette.noDataColor])
         XCTAssertEqual(
-            ChartRenderer.barChart(data: bars, yAxis: .percent, title: "T", asOf: asOf),
-            ChartRenderer.barChart(data: bars, yAxis: .percent, title: "T", asOf: asOf,
-                                   facts: nil))
+            try XCTUnwrap(ChartRenderer.barChart(
+                data: bars, yAxis: .percent, title: "T", asOf: asOf)),
+            try XCTUnwrap(ChartRenderer.barChart(
+                data: bars, yAxis: .percent, title: "T", asOf: asOf, facts: nil)))
+    }
+
+    /// What the report, PDF and workbook charts rely on: with no facts line and no inset the
+    /// layout is the one drawn before they existed (footnote 10 pt above the bottom pad, plot
+    /// right edge at the right margin). The same chart's image before and after the change was
+    /// compared byte for byte by hand; this pins the geometry that decides it.
+    func testWithoutFactsOrAnInsetTheLayoutIsTheOldOne() throws {
+        let size = ChartRenderer.defaultSize
+        let lay = ChartRenderer.layout(
+            size: size, title: "T", legend: ["A"], yLabel: "Macs", yTickLabels: ["0", "10"],
+            xLabelRowCount: 1, footnote: "note")
+        XCTAssertNil(lay.facts)
+        let note = try XCTUnwrap(lay.footnote)
+        XCTAssertEqual(note.maxY, size.height - ChartRenderer.Style.pad, accuracy: 0.001)
+        let rowHeight = ChartRenderer.lineHeight(ChartRenderer.Style.axisFont) + 4
+        XCTAssertEqual(lay.plot.maxY, note.minY - 10 - rowHeight - 6, accuracy: 0.001)
+        XCTAssertEqual(lay.plot.maxX, size.width - ChartRenderer.Style.rightMargin, accuracy: 0.001)
     }
 
     func testLabelsAndFactsChangeTheImage() throws {
@@ -141,7 +162,7 @@ final class ChartRendererEndLabelsTests: XCTestCase {
         }
     }
 
-    func testAFactsLineAloneTakesTheFootnotesPlaceAndAnImageWithoutOneIsUnchanged() {
+    func testAFactsLineAloneTakesTheFootnotesPlaceAndAnImageWithoutOneIsUnchanged() throws {
         let size = ChartRenderer.defaultSize
         func layout(note: String?, facts: String?) -> ChartRenderer.Layout {
             ChartRenderer.layout(size: size, title: nil, legend: [], yLabel: nil,
@@ -150,10 +171,9 @@ final class ChartRendererEndLabelsTests: XCTestCase {
         }
         let noteOnly = layout(note: "note", facts: nil)
         let factsOnly = layout(note: nil, facts: "facts")
-        XCTAssertEqual(factsOnly.facts?.minY, noteOnly.footnote?.minY)
+        XCTAssertEqual(try XCTUnwrap(factsOnly.facts).minY, try XCTUnwrap(noteOnly.footnote).minY)
         XCTAssertEqual(factsOnly.plot, noteOnly.plot)
         XCTAssertNil(noteOnly.facts)
-        XCTAssertGreaterThan(layout(note: "note", facts: "facts").plot.minY, 0)
         XCTAssertLessThan(layout(note: "note", facts: "facts").plot.height, noteOnly.plot.height)
     }
 

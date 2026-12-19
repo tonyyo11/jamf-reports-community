@@ -661,7 +661,7 @@ enum ChartRenderer {
         asOfLine(asOf).map { joinedNote($0, footer) } ?? footer
     }
 
-    static func joinedNote(_ a: String?, _ b: String?) -> String? {
+    private static func joinedNote(_ a: String?, _ b: String?) -> String? {
         let parts = [a, b].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: "  ·  ")
     }

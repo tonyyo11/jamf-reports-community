@@ -152,17 +152,25 @@ final class SlideImageTests: XCTestCase {
     }
 
     /// The story level reaches the renderer: Guided and Annotated name each line at its end,
-    /// Plain keeps the legend; the picture differs and the footer text does not.
+    /// Plain keeps the legend. The same slide is drawn at each level, so the story is the only
+    /// difference (Plain also drops the takeaway in the real flow, which would differ anyway).
     func testTheStoryLevelPicksLineEndLabels() throws {
-        let plain = try trend(SlideImage.chart(from: session(story: .plain)))
-        let guided = try trend(SlideImage.chart(from: session(story: .guided)))
-        let annotated = try trend(SlideImage.chart(from: session(story: .annotated)))
-        XCTAssertEqual([plain.story, guided.story, annotated.story], [.plain, .guided, .annotated])
-        let plainPNG = try XCTUnwrap(SlideImage.render(.trend(plain)))
-        let guidedPNG = try XCTUnwrap(SlideImage.render(.trend(guided)))
-        XCTAssertNotEqual(plainPNG, guidedPNG)
-        XCTAssertEqual(SlideImage.notes(for: .trend(plain)).first,
-                       SlideImage.notes(for: .trend(guided)).first)
+        let base = try trend(SlideImage.chart(from: session(story: .guided)))
+        func slide(_ story: ChartStory) -> TrendSlide {
+            TrendSlide(
+                metric: base.metric, title: base.title, series: base.series, yAxis: base.yAxis,
+                definitionChangeDays: base.definitionChangeDays,
+                definitionChangeReason: base.definitionChangeReason, takeaway: base.takeaway,
+                asOf: base.asOf, story: story)
+        }
+        let plain = try XCTUnwrap(SlideImage.render(.trend(slide(.plain))))
+        let guided = try XCTUnwrap(SlideImage.render(.trend(slide(.guided))))
+        let annotated = try XCTUnwrap(SlideImage.render(.trend(slide(.annotated))))
+        XCTAssertNotEqual(plain, guided, "Plain keeps the legend, Guided names the line")
+        XCTAssertEqual(guided, annotated)
+        XCTAssertEqual(try trend(SlideImage.chart(from: session(story: .plain))).story, .plain)
+        XCTAssertEqual(SlideImage.notes(for: .trend(slide(.plain))),
+                       SlideImage.notes(for: .trend(slide(.guided))), "the footer text is the same")
     }
 
     func testNothingToDrawGivesNoChart() {

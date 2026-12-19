@@ -143,9 +143,6 @@ extension TrendsView {
         let hero = Localization.english { heroModel }
         let pts = hero.points
         let m = metric
-        let dom = hero.domain
-        let changes = hero.definitionChanges
-        let levels = hero.alertLevels
 
         let (label, subtitle) = Self.exportTitles(
             points: pts, label: { metricLabel(m) }, takeaway: { hero.takeawayText })
@@ -156,16 +153,21 @@ extension TrendsView {
                 for: Localization.english { metricLabel(m) }, profile: workspaceStore.profile),
             percentFormat: percentFormat
         ) {
-            ChartExportView(trendPoints: pts, metric: m, domain: dom, axisLabel: label,
-                            definitionChanges: changes, gapBreaks: hero.gapBreaks,
-                            alertLevels: levels,
-                            shadesAlerts: hero.shadesAlerts,
-                            labelsLineEnd: hero.labelsLineEnd)
+            Self.exportView(hero, axisLabel: label)
         }
 
         if case .failure(let error) = exportResult {
             workspaceStore.toast = Toast(message: error.userMessage, style: .danger)
         }
+    }
+
+    /// The chart the export draws: the hero's own points and story-level choices.
+    static func exportView(_ hero: TrendsHeroModel, axisLabel: String) -> ChartExportView {
+        ChartExportView(
+            trendPoints: hero.points, metric: hero.metric, domain: hero.domain,
+            axisLabel: axisLabel, definitionChanges: hero.definitionChanges,
+            gapBreaks: hero.gapBreaks, alertLevels: hero.alertLevels,
+            shadesAlerts: hero.shadesAlerts, labelsLineEnd: hero.labelsLineEnd)
     }
 
     /// The exported image's title and subtitle. The image is output, so both are English, as
