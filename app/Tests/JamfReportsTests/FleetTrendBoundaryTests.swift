@@ -210,7 +210,8 @@ final class FleetTrendBoundaryTests: XCTestCase {
         let sentence = "FileVault %, SIP %, Firewall %, Gatekeeper %, OS Current %, Security Score "
             + "measured differently from Dec 2, 2026. \(Self.flipReason)"
         XCTAssertEqual(FleetWorkbookEmitter.trendBreakNote(model), sentence)
-        let sheet = try XCTUnwrap(FleetWorkbookEmitter.workbook(for: model).sheet(named: "Fleet Trend"))
+        let workbook = FleetWorkbookEmitter.workbook(for: model)
+        let sheet = try XCTUnwrap(workbook.sheet(named: "Fleet Trend"))
         let cells = sheet.cells.compactMap { cell -> (Int, String)? in
             if case .string(let text) = cell.value { return (cell.row, text) }
             return nil
@@ -229,24 +230,70 @@ final class FleetTrendBoundaryTests: XCTestCase {
             summariesByProfile: [("a", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")])],
             lookbackDays: 1, timestamp: "t"))
         XCTAssertNil(FleetWorkbookEmitter.trendBreakNote(model))
-        let sheet = try XCTUnwrap(FleetWorkbookEmitter.workbook(for: model).sheet(named: "Fleet Trend"))
+        let workbook = FleetWorkbookEmitter.workbook(for: model)
+        let sheet = try XCTUnwrap(workbook.sheet(named: "Fleet Trend"))
         XCTAssertEqual(sheet.imageEmbeds.first?.description,
                        "Line chart of fleet security controls over time.")
     }
 
     /// The reason is report text, so it stays English whatever the app's language. Under test
-    /// the catalog is absent, so only the pseudo-localization marks a wrapper that is missing.
+    /// the catalog is absent, so only the pseudo-localization marks a wrapper that is missing,
+    /// and the model is built inside it: the reason is made there.
     func testTheReasonStaysEnglishUnderPseudoLocalization() throws {
-        let model = try flipped()
-        Localization.$isPseudo.withValue(true) {
+        try Localization.$isPseudo.withValue(true) {
             XCTAssertTrue(FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut)
                 .contains("\u{27E6}"), "the control: unwrapped text is marked")
-            let reasons = FleetWorkbookEmitter.trendSeries(model).compactMap(\.definitionChangeReason)
+            let model = try flipped()
+            let made = model.definitionBreaks.compactMap(\.reason)
+            XCTAssertFalse(made.isEmpty)
+            XCTAssertFalse(made.joined().contains("\u{27E6}"), "\(made)")
+            let reasons = FleetWorkbookEmitter.trendSeries(model)
+                .compactMap(\.definitionChangeReason)
             XCTAssertEqual(reasons.count, 1)
             XCTAssertFalse(reasons.joined().contains("\u{27E6}"), "\(reasons)")
             let sentence = FleetWorkbookEmitter.trendBreakNote(model) ?? ""
             XCTAssertFalse(sentence.isEmpty)
             XCTAssertFalse(sentence.contains("\u{27E6}"), sentence)
         }
+    }
+
+    // MARK: A break on a day the group line has no point for
+
+    /// Patch has no group point on a day whose workspaces mix definitions, so a workspace's own
+    /// switch to the device-weighted figure on that day would break a line that is not drawn
+    /// there. The break moves to the next drawn day, so the line is still cut across it.
+    func testAPatchBreakOnADayWithNoGroupPointMovesToTheNextDrawnDay() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02", patchBasis: device),
+                   day("2026-12-03", patchBasis: device)]),
+            ("b", [day("2026-12-02")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let patch = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
+        XCTAssertEqual(patch.points.map(\.date), [try date("2026-12-01"), try date("2026-12-03")],
+                       "no point on the mixed day")
+        XCTAssertEqual(patch.definitionChanges, [try date("2026-12-03")])
+        XCTAssertTrue(try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+            .hasPrefix("Patch % measured differently from Dec 3, 2026."))
+    }
+
+    /// A workspace that records a different definition on the group's last drawn day has no
+    /// later day to break, so nothing is marked there.
+    func testABreakAfterTheLastDrawnDayIsDropped() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02")]),
+            ("b", [day("2026-12-01"), day("2026-12-02", patchBasis: device)]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let patch = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
+        XCTAssertEqual(patch.points.map(\.date), [try date("2026-12-01")])
+        XCTAssertEqual(patch.definitionChanges, [])
+        XCTAssertNil(FleetWorkbookEmitter.trendBreakNote(model))
     }
 }
