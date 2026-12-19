@@ -22,9 +22,16 @@ enum SortValue: Sendable, Equatable {
         }
     }
 
+    /// A number that is not a number (a reading of "nan") is absent: it equals nothing, so it
+    /// would break the order the rest keep.
+    private var measured: SortValue? {
+        if case .number(let n) = self, n.isNaN { return nil }
+        return self
+    }
+
     /// Whether `a` goes before `b`, nil on a tie. A missing value goes last in both directions.
     static func precedes(_ a: SortValue?, _ b: SortValue?, ascending: Bool) -> Bool? {
-        switch (a, b) {
+        switch (a?.measured, b?.measured) {
         case (nil, nil): return nil
         case (nil, _): return false
         case (_, nil): return true
@@ -72,8 +79,9 @@ struct TableSort<Row>: SortComparator, Sendable {
             set: { raw.wrappedValue = $0.first?.stored ?? "" })
     }
 
-    /// `rows` in `sort`'s order, or as given with no sort. Ties and values of no kind in common
-    /// keep the given order, which is the table's default (Swift's sort is not stable).
+    /// `rows` in `sort`'s order, or as given with no sort. Ties keep the given order, which is the
+    /// table's default (Swift's sort is not stable). A column must hold one kind of value: two
+    /// kinds compare equal, which is not an order.
     static func sorted(
         _ rows: [Row], by sort: TableSort?, value: (Row, String) -> SortValue?
     ) -> [Row] {

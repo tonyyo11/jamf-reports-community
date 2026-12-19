@@ -146,7 +146,34 @@ final class AuditTableSortTests: XCTestCase {
         }
     }
 
-    /// The CSV export is the data, not the screen: it reads the findings it is given in order.
+    /// The stored ids are what users' defaults hold, so a rename strands a saved sort.
+    func testTheStoredColumnIdsAndDefaultsAreFixed() {
+        XCTAssertEqual(AuditView.findingColumns, ["finding", "severity", "category", "affected"])
+        XCTAssertEqual(AuditView.hygieneColumns, ["name", "type", "id", "members"])
+        XCTAssertEqual(AuditView.duplicateColumns, ["serial", "names", "lastContact"])
+        XCTAssertEqual(AuditView.findingDefaultSort.stored, "finding:asc")
+        XCTAssertEqual(AuditView.hygieneDefaultSort.stored, "name:asc")
+    }
+
+    /// The committed snapshot, read as the table reads it, sorts by every column.
+    func testTheDuplicateSerialsFixtureSortsOnEveryColumn() throws {
+        let snapshot = DuplicateSerialService.load(dataDir: TestFixtures.dir("jamf-cli-data"))
+        XCTAssertTrue(snapshot.isDetected)
+        XCTAssertGreaterThan(snapshot.groups.count, 0)
+        for column in AuditView.DuplicateColumn.allCases {
+            let sorted = TableSort.sorted(
+                snapshot.groups, by: TableSort(column: column.rawValue),
+                value: AuditView.duplicateSortValue)
+            XCTAssertEqual(Set(sorted.map(\.serial)), Set(snapshot.groups.map(\.serial)),
+                           "\(column)")
+            XCTAssertTrue(snapshot.groups.contains {
+                AuditView.duplicateSortValue($0, column.rawValue) != nil
+            }, "\(column) reads a value on the fixture")
+        }
+    }
+
+    /// `AuditFinding.csv` writes the rows it is given in order (the export button passes the
+    /// source findings, not the sorted ones).
     func testCSVKeepsTheOrderItIsGiven() {
         let rows = [finding("zeta"), finding("alpha"), finding("mid")]
         let lines = AuditFinding.csv(rows).split(separator: "\n").dropFirst()

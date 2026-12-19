@@ -209,7 +209,7 @@ struct AuditView: View {
     private var findingsSort: Binding<[TableSort<AuditFinding>]> {
         TableSort.binding(
             raw: $findingsSortRaw,
-            default: TableSort(column: FindingColumn.finding.rawValue),
+            default: Self.findingDefaultSort,
             columns: Self.findingColumns)
     }
 
@@ -217,19 +217,25 @@ struct AuditView: View {
     private var hygieneSort: Binding<[TableSort<UnusedGroup>]> {
         TableSort.binding(
             raw: $hygieneSortRaw,
-            default: TableSort(column: HygieneColumn.name.rawValue),
+            default: Self.hygieneDefaultSort,
             columns: Self.hygieneColumns)
     }
 
-    /// The findings that match the search, in the table's sort. The tables sort in `body`:
-    /// they hold tens of rows, and `table-sort` shows in Instruments if one ever grows.
-    private var filteredFindings: [AuditFinding] {
-        let shown = findings.filter { finding in
+    /// The findings that match the search, in the order the source gave them.
+    private var matchingFindings: [AuditFinding] {
+        findings.filter { finding in
             query.isEmpty || finding.label.lowercased().contains(query.lowercased()) || finding.category.lowercased().contains(query.lowercased())
         }
-        return AppLogger.signpost("table-sort") {
+    }
+
+    /// The matches in the table's sort. The tables sort in `body`: they hold tens of rows, and
+    /// `table-sort` shows in Instruments if one ever grows. Read it once per table, and count
+    /// rows from `matchingFindings` or `unusedGroups`, which do not sort.
+    private var filteredFindings: [AuditFinding] {
+        AppLogger.signpost("table-sort") {
             TableSort.sorted(
-                shown, by: findingsSort.wrappedValue.first, value: Self.findingSortValue)
+                matchingFindings, by: findingsSort.wrappedValue.first,
+                value: Self.findingSortValue)
         }
     }
 
@@ -430,7 +436,7 @@ struct AuditView: View {
                         PNPButton(title: L("Copy All"), icon: "doc.on.clipboard", style: .neutral) {
                             copyAllGroups()
                         }
-                        .disabled(sortedHygiene.isEmpty)
+                        .disabled(unusedGroups.isEmpty)
                         .help("Copy all unused group IDs and names as tab-separated values")
                         PNPButton(
                             title: isRunningHygiene ? L("Analyzing…") : L("Analyze Groups"),
@@ -750,7 +756,7 @@ struct AuditView: View {
                         .width(28)
                     }
                     .pageTableHeight(
-                        rows: filteredFindings.count, rowHeight: PageTableMetrics.wrappedRowHeight,
+                        rows: matchingFindings.count, rowHeight: PageTableMetrics.wrappedRowHeight,
                         columns: [widths.finding, widths.severity, widths.category,
                                   widths.affected, 28, widths.recommendation])
                     .popover(item: $selectedFinding) { finding in
@@ -1175,7 +1181,7 @@ struct AuditView: View {
                             .width(min: 64, ideal: 64)
                         }
                         .pageTableHeight(
-                            rows: sortedHygiene.count, rowHeight: PageTableMetrics.wrappedRowHeight,
+                            rows: unusedGroups.count, rowHeight: PageTableMetrics.wrappedRowHeight,
                             columns: [260, typeWidth, 44, 64, 170, 64])
                     }
                 }

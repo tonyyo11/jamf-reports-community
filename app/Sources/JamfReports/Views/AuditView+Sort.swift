@@ -7,6 +7,10 @@ extension AuditView {
     enum HygieneColumn: String, CaseIterable { case name, type, id, members }
     enum DuplicateColumn: String, CaseIterable { case serial, names, lastContact }
 
+    /// Each table's default: the order it has always opened in. Duplicate serials has none.
+    static let findingDefaultSort = TableSort<AuditFinding>(column: FindingColumn.finding.rawValue)
+    static let hygieneDefaultSort = TableSort<UnusedGroup>(column: HygieneColumn.name.rawValue)
+
     static let findingColumns = FindingColumn.allCases.map(\.rawValue)
     static let hygieneColumns = HygieneColumn.allCases.map(\.rawValue)
     static let duplicateColumns = DuplicateColumn.allCases.map(\.rawValue)

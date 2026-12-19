@@ -2,7 +2,10 @@ import SwiftUI
 import XCTest
 @testable import JamfReports
 
+@MainActor
 final class TableSortTests: XCTestCase {
+    private final class Box { var raw = "" }
+
     private struct Row: Equatable { let name: String; let count: Int?; let version: String?
         let seen: Date? }
 
@@ -41,6 +44,19 @@ final class TableSortTests: XCTestCase {
 
     /// Numbers sort as numbers, not as text ("10" would come before "3"), and versions in
     /// version order ("16.115" above "16.99", "9.1" below both).
+    /// A reading of "nan" parses as a number that equals nothing; it is absent, so the rest
+    /// keep a strict order (the Devices table reads such text as a number).
+    func testANotANumberIsAbsentInBothDirections() {
+        let nan = SortValue.number(.nan)
+        XCTAssertEqual(SortValue.precedes(nan, .number(1), ascending: true), false)
+        XCTAssertEqual(SortValue.precedes(.number(1), nan, ascending: false), true)
+        XCTAssertNil(SortValue.precedes(nan, nan, ascending: true))
+        let keyed = ["x": SortValue.number(2), "n": nan, "y": SortValue.number(1)]
+        let order = TableSort.sorted(
+            ["n", "x", "y"], by: TableSort<String>(column: "v"), value: { row, _ in keyed[row] })
+        XCTAssertEqual(order, ["y", "x", "n"])
+    }
+
     func testNumbersAndVersionsSortByValue() {
         XCTAssertEqual(Array(sorted(rows, "count").prefix(3)), ["b", "c", "a"])
         XCTAssertEqual(sorted(rows, "version"), ["b", "c", "a", "none"])
@@ -92,23 +108,23 @@ final class TableSortTests: XCTestCase {
     }
 
     func testBindingReadsTheStoredSortOrTheDefaultAndWritesTheNewOne() {
-        var raw = ""
-        let rawBinding = Binding(get: { raw }, set: { raw = $0 })
+        let box = Box()
+        let rawBinding = Binding(get: { box.raw }, set: { box.raw = $0 })
         let columns = ["name", "count"]
         let opened = TableSort<Row>(column: "name")
         let sortOrder = TableSort<Row>.binding(raw: rawBinding, default: opened, columns: columns)
         XCTAssertEqual(sortOrder.wrappedValue, [opened])
 
         sortOrder.wrappedValue = [TableSort(column: "count", order: .reverse)]
-        XCTAssertEqual(raw, "count:desc")
+        XCTAssertEqual(box.raw, "count:desc")
         XCTAssertEqual(sortOrder.wrappedValue, [TableSort(column: "count", order: .reverse)])
 
-        raw = "removed:asc"
+        box.raw = "removed:asc"
         XCTAssertEqual(sortOrder.wrappedValue, [opened], "a column no longer drawn falls back")
 
         let unsorted = TableSort<Row>.binding(raw: rawBinding, default: nil, columns: columns)
         XCTAssertEqual(unsorted.wrappedValue, [], "a source-ordered table opens unsorted")
         unsorted.wrappedValue = []
-        XCTAssertEqual(raw, "", "an empty sort order clears the stored one")
+        XCTAssertEqual(box.raw, "", "an empty sort order clears the stored one")
     }
 }
