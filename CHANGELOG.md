@@ -430,8 +430,8 @@ versions in this repository map to git tags.
 - A device's page says "Jamf Pro last contact" and shows it, and its last inventory, as a short date like the rest of the page.
 - A point prints one value on Trends, the Overview cards, Present and the exported Trends images, so a share of 2499 of 2500 reads 99%, not 100%.
 - A PDF report that came out empty or not as a PDF (WebKit can report a print done when it stalls under load) now fails the export and logs why, instead of being saved and listed as a report.
-- `jamf-reports collect --profile <name>` for a Jamf School login that has no workspace yet is no longer refused as a Jamf School profile: it creates the workspace and collects School data on that first run. A Jamf Protect or Jamf Security Cloud login with no workspace is still refused before any folder is created.
-- A collect where every Jamf Pro source failed now exits 1, not 7, when the only sources skipped as not due are Platform API ones running as their own `profiles.platform` login: that skip says nothing about the Jamf Pro login. A source skipped as not due on the Jamf Pro login itself still leaves the run partial.
+- `jamf-reports collect --profile <name>` for a Jamf School login that has no workspace yet is no longer refused as a Jamf School profile: it creates the workspace and collects School data on that first run, and `schedules add` and a schedule's first run accept such a login the same way. A Jamf Protect or Jamf Security Cloud login with no workspace is still refused before any folder is created.
+- A collect where every Jamf Pro source failed with exit code 2 now exits 1, not 7, when the only sources skipped as not due are Platform API, Jamf Protect or Jamf Security Cloud ones that run as a login of their own: that skip says nothing about the Jamf Pro login. A source skipped as not due on the Jamf Pro login itself still leaves the run partial.
 
 ## [2.12.0] - 2026-11-23
 

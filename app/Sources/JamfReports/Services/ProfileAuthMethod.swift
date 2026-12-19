@@ -128,13 +128,6 @@ enum ProfileAuthMethod {
         return entry?.platformLevel.map { $0 == .organization } ?? true
     }
 
-    /// The refusal for running a Jamf Pro command on `profile`, or nil to run it. Nil too when
-    /// the profile could not be resolved: "could not ask" never blocks (see `resolve`). It runs
-    /// `config list` on a cache miss, so callers on the main actor go through `Task.detached`.
-    static func refusal(profile: String, operation: String) -> String? {
-        resolve(profile: profile)?.proRefusal(profile: profile, operation: operation)
-    }
-
     /// `Resolved.protectRefusal` for `profile`, nil too when it could not be resolved. Resolving
     /// can run `config list`, so it runs detached: callers are often on the main actor.
     static func protectRefusal(

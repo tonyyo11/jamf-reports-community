@@ -197,7 +197,9 @@ sheetFailures:incomplete:nothingLanded:skipped:)` takes the first rule that appl
 already matches at `ScheduledRunSignals.swift:682`, and only for `noSourceLandedReason`, not for
 `noJamfProSourceLandedReason`. When Platform kinds land, the run brought something back. That
 gives partial. The watcher also reads the `[skip] <kind>: not due (` lines. A line for a Platform-only
-kind sets `sawPlatformNotDue`, any other kind sets `sawNotDue`, and the line
+kind sets `sawPlatformNotDue`, a Jamf Protect or Jamf Security Cloud kind (`ReportEngine.addOnKinds`:
+each runs as a login of its own, and the engine's verdict never counts it) sets nothing, any
+other kind sets `sawNotDue`, and the line
 `[plan] Platform API kinds run as <profile>` (`ReportEngine.platformRunsAsPlanPrefix`) sets
 `platformRunsApart`. `nothingLanded` holds only when `sawNotDue` is false and, unless the Platform
 kinds run apart, `sawPlatformNotDue` is false too. The engine writes the plan line whenever a
@@ -508,6 +510,9 @@ again, route. With no config.yaml the first refusal lets a Jamf School login thr
 (`beforeWorkspaceSetup`): nothing local says which product it is until `ensureWorkspace` writes
 its School config, and reading it as Jamf Pro refused every first School collect. A Protect or
 Security Cloud login with no config.yaml is still refused first, so no folder is created for it.
+`schedules add`, a schedule's first run (`HeadlessRun`) and the Schedules screen's refusal
+(`CollectRouter.scheduleRunRefusal`) pass the same flag, since each reads a nil config before a
+workspace exists and the run asks again once it does.
 The refusal after the re-read decides School. Without the re-read, a first collect of a School profile would route nil as Jamf Pro
 into a workspace `ensureWorkspace` has just written as School (class 4). `ensureWorkspace` runs
 jamf-cli `config list` to learn a new profile's kind, inside the lock. A collect that creates

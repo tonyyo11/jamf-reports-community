@@ -133,7 +133,7 @@ struct Schedules: AsyncParsableCommand {
                     ? CollectRouter.backupRefusal(profile: profile, config: config)
                     : CollectRouter.runRefusal(
                         profile: profile, operation: "A \(runMode.rawValue) schedule",
-                        config: config)
+                        config: config, beforeWorkspaceSetup: true)
                 if let refusal { throw Invalid(description: refusal) }
             }
             let tierSet: Set<CollectionTier>? = try tiers.map(CLIRun.parseTiers)

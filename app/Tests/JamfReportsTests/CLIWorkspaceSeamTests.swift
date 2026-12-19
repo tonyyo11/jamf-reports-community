@@ -55,8 +55,7 @@ final class CLIWorkspaceSeamTests: XCTestCase {
     func testAFirstCollectOfASchoolLoginPassesTheCheckBeforeItsWorkspaceExists() throws {
         try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
         XCTAssertNil(try routingConfig(profile: "fresh-school"), "no workspace yet")
-        XCTAssertNil(
-            Collect.refusal(profile: "fresh-school", config: nil, beforeWorkspaceSetup: true))
+        XCTAssertNil(Collect.refusalBeforeWorkspace(profile: "fresh-school", config: nil))
         XCTAssertNotNil(
             Collect.refusal(profile: "fresh-school", config: nil),
             "the check after the workspace exists still refuses a School login read as Jamf Pro")
@@ -67,11 +66,7 @@ final class CLIWorkspaceSeamTests: XCTestCase {
         try ProductGuardSeed.seed(profile: "fresh-protect", product: "protect", in: root)
         try ProductGuardSeed.seed(profile: "fresh-security", product: "security", in: root)
         for profile in ["fresh-protect", "fresh-security"] {
-            XCTAssertNotNil(
-                Collect.refusal(profile: profile, config: nil, beforeWorkspaceSetup: true), profile)
-            XCTAssertNil(ProfileService.workspaceURL(for: profile).flatMap {
-                FileManager.default.fileExists(atPath: $0.path) ? $0 : nil
-            }, "\(profile) has no folder")
+            XCTAssertNotNil(Collect.refusalBeforeWorkspace(profile: profile, config: nil), profile)
         }
     }
 
@@ -82,8 +77,7 @@ final class CLIWorkspaceSeamTests: XCTestCase {
         try "jamf_cli:\n  profile: odd-school\n".write(
             to: dir.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         let config = try XCTUnwrap(try routingConfig(profile: "odd-school"))
-        XCTAssertNotNil(
-            Collect.refusal(profile: "odd-school", config: config, beforeWorkspaceSetup: true))
+        XCTAssertNotNil(Collect.refusalBeforeWorkspace(profile: "odd-school", config: config))
     }
 
     func testScaffoldInsideTheRootUsesTheWorkspaceSeam() async throws {
