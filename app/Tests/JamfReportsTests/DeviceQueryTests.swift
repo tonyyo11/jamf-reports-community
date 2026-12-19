@@ -206,6 +206,21 @@ final class DeviceQueryTests: XCTestCase {
         XCTAssertEqual(order(true), ["low", "med", "high1", "high2", "crit", "none"])
     }
 
+    /// A "nan" reading parses as a number that equals nothing; it sorts last, either way, and
+    /// the readings around it keep a strict order.
+    func testANotANumberFactReadingSortsLastInBothDirections() {
+        let devices = [
+            device("two", fileVault: .value("2")), device("nan", fileVault: .value("nan")),
+            device("one", fileVault: .value("1")),
+        ]
+        func order(_ ascending: Bool) -> [String] {
+            DeviceSort(column: DeviceFact.fileVault.rawValue, ascending: ascending)
+                .sorted(devices).map(\.key)
+        }
+        XCTAssertEqual(order(true), ["one", "two", "nan"])
+        XCTAssertEqual(order(false), ["two", "one", "nan"])
+    }
+
     /// Same level and score keep name order, whichever way risk sorts.
     func testEqualRisksKeepNameOrder() {
         func rated(_ key: String, _ level: DeviceRisk.Level, _ score: Int) -> FleetDevice {

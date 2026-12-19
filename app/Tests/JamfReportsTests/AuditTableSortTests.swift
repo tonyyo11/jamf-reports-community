@@ -3,7 +3,9 @@ import XCTest
 @testable import JamfReports
 
 /// The value each Health Audit column sorts by (`AuditView+Sort.swift`), through the shared
-/// `TableSort` rule.
+/// `TableSort` rule. Class-level `@MainActor`: the column statics sit on `View` types, which
+/// Swift 6.1 isolates to the main actor.
+@MainActor
 final class AuditTableSortTests: XCTestCase {
     private func finding(
         _ name: String, _ severity: String = "WARNING", affected: Int = 1,
@@ -175,10 +177,24 @@ final class AuditTableSortTests: XCTestCase {
                 value: AuditView.duplicateSortValue)
             XCTAssertEqual(Set(sorted.map(\.serial)), Set(snapshot.groups.map(\.serial)),
                            "\(column)")
+            if column == .serial {
+                XCTAssertEqual(sorted.map(\.serial), sorted.map(\.serial).sorted(), "serial order")
+            }
             XCTAssertTrue(snapshot.groups.contains {
                 AuditView.duplicateSortValue($0, column.rawValue) != nil
             }, "\(column) reads a value on the fixture")
         }
+    }
+
+    /// Last Contact sorts by the date the cell shows: newest first when reversed.
+    func testTheDuplicateSerialsFixtureSortsLastContactNewestFirstWhenReversed() throws {
+        let snapshot = DuplicateSerialService.load(dataDir: TestFixtures.dir("jamf-cli-data"))
+        let newest = TableSort.sorted(
+            snapshot.groups, by: TableSort(column: "lastContact", order: .reverse),
+            value: AuditView.duplicateSortValue
+        ).compactMap(AuditView.newestLastContact)
+        XCTAssertGreaterThan(newest.count, 1)
+        XCTAssertEqual(newest, newest.sorted(by: >))
     }
 
     /// `AuditFinding.csv` writes the rows it is given in order (the export button passes the
