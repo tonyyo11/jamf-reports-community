@@ -121,9 +121,10 @@ enum DemoData {
     /// every week; unpinned, it ended at 527, more Macs than the fleet has.
     private static let mscpBandTrend = trend(start: 460, end: 502, jitter: 8, pinnedLast: 502)
 
-    /// Active Macs: the fleet minus its stale Macs, as live summaries have
-    /// recorded it since 2.6 (`DailySummary.activeDeviceCount`). Ends at 498,
-    /// the 524-Mac fleet less the 26 the Stale card shows.
+    /// Active Macs: the fleet minus its stale Macs. A live summary counts the Macs with a date
+    /// within the stale days (`DailySummary.activeDeviceCount`), and the two agree here because
+    /// no demo Mac lacks a usable date or a Jamf binary. Ends at 498, the 524-Mac fleet less the
+    /// 26 the Stale card shows.
     static let activeDevicesTrend: [Double] = totalDevicesTrend.indices.map { i in
         totalDevicesTrend[i].rounded() - (staleTrend[safe: i] ?? 0).rounded()
     }
