@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -223,25 +224,27 @@ def die(msg):
 def write_bytes(path, data):
     """Every file this script writes goes through here. The data goes to a new file beside the
     target and replaces it in one step, so a link or hard link put at the name after a caller's
-    check is replaced and never written through; a link at the name is refused outright
-    (shortcut: a linked folder is checked by the callers; the mode ignores the umask)."""
-    tmp = None
+    check is replaced and never written through; a link at the name is refused outright. The mode
+    is 0o644 less the umask, as for a plain open (shortcut: a linked folder is checked by the
+    callers)."""
+    tmp = os.path.join(os.path.dirname(path) or ".", f".persona-{os.urandom(8).hex()}")
     try:
         if os.path.islink(path):
             raise OSError(errno.ELOOP, os.strerror(errno.ELOOP))
-        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".persona-")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
         with os.fdopen(fd, "wb") as fh:
-            os.fchmod(fh.fileno(), 0o644)
             fh.write(data)
         os.replace(tmp, path)
+        tmp = None
     except OSError as e:
-        if tmp:
-            with contextlib.suppress(OSError):
-                os.unlink(tmp)
         die(
             f"cannot write {path}: {e.strerror}"
             + (" (a link there is refused)" if e.errno == errno.ELOOP else "")
         )
+    finally:  # any exit, an interrupt included, leaves no temporary file
+        if tmp:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
 
 
 def write_file(path, text):
@@ -1145,6 +1148,29 @@ def selftest_cli():
         # a write that fails after the temp file exists leaves no temp file behind
         (d / "adir").mkdir()
         assert refuses(write_bytes, str(d / "adir"), b"x")
+        assert not [p for p in d.iterdir() if p.name.startswith(".persona-")]
+        for mask, want in ((0o022, 0o644), (0o077, 0o600)):  # the mode follows the umask
+            was = os.umask(mask)
+            try:
+                write_bytes(str(d / "mode.txt"), b"x")
+            finally:
+                os.umask(was)
+            assert stat.S_IMODE((d / "mode.txt").stat().st_mode) == want, oct(mask)
+        real_replace = os.replace
+
+        def interrupted(*_):
+            raise KeyboardInterrupt
+
+        os.replace = interrupted  # an exit that is not an OSError still leaves no temp file
+        try:
+            try:
+                write_bytes(str(d / "int.txt"), b"x")
+            except KeyboardInterrupt:
+                pass
+            else:
+                raise AssertionError("the interrupt did not reach write_bytes")
+        finally:
+            os.replace = real_replace
         assert not [p for p in d.iterdir() if p.name.startswith(".persona-")]
         # a FIFO where a manifest is expected is refused, not waited on
         fifo = str(d / "fifo.json")

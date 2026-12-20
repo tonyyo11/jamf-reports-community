@@ -44,7 +44,8 @@ file at that path, a manifest from before the mark included, is left alone and t
 by name and are replaced without that check: `stage` writes `harness.html`, `probes.js`,
 `personas.json` and the staged reports, `seed --out` writes `copy-*.html`, and `merge` writes
 `findings.json` and `findings.md`, so point each at a folder made for the run. Every write goes to
-a new file that then takes the name, so a hard link to the old file is left as it was:
+a new file that then takes the name, so a hard link to the old file is left as it was, a read-only
+file is replaced, a folder you cannot write to refuses the write, and the mode follows the umask:
 
 ```
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py stage \
