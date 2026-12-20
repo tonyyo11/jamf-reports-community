@@ -506,6 +506,10 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         let later = try finalize(FleetScopeWorkspace.day, keys: nil)
         XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
         XCTAssertEqual(later.securityCloudDeviceCount, 1, "the count is this run's own")
+        XCTAssertNil(first.matchesCarried, "a share this run measured is not marked")
+        XCTAssertEqual(
+            later.matchesCarried, CarriedMatches(securityCloud: true),
+            "the kept share is named on the day, so a rule on today's figure skips it")
     }
 
     /// Keys derived from files that leave out the same Macs as the day are the day's own: the
@@ -524,6 +528,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         let later = try finalize(FleetScopeWorkspace.day, keys: nil)
         XCTAssertEqual(later.securityCloudMatched, .init(met: 1, of: 1))
         XCTAssertEqual(later.securityCloudDeviceCount, 1)
+        XCTAssertNil(later.matchesCarried)
     }
 
     /// The summary builder treats a compliance file past `max_cache_age_hours` as absent and
@@ -579,6 +584,8 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(later.protectMatched, first.protectMatched)
         XCTAssertEqual(later.protectComputerCount, 1, "the count is this run's own")
         XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertNil(first.matchesCarried)
+        XCTAssertEqual(later.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
         XCTAssertEqual(
             lines.all.filter { $0.contains("the computers file could not be read") }.count, 2)
     }
@@ -610,6 +617,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(later.protectMatched, first.protectMatched)
         XCTAssertEqual(later.protectComputerCount, 1, "the count is this run's own")
         XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(later.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
         XCTAssertEqual(
             lines.all.filter { $0.contains("the computers file could not be read") }.count, 2,
             "one line for each match")
