@@ -198,6 +198,9 @@ enum CLIExecutorError: Error, Equatable {
     case binaryNotFound(String)
     case invalidProfile(String)
     case nonZeroExit(code: Int32, stderr: String)
+    /// jamf-cli never ran to an exit code: it could not be launched, or its output broke off.
+    /// `shown` is for a screen, in the app's language; `logged` is English, for a log line.
+    case didNotRun(shown: String, logged: String)
 }
 
 /// Default `CLIExecutor` that delegates to `CLIBridge.runAndCapture` for the
@@ -276,11 +279,9 @@ struct DefaultCLIExecutor: CLIExecutor {
             )
             let kept = buffer.capture()
             return CLICapture(exitCode: exitCode, stderr: kept.lines, droppedLines: kept.dropped)
-        } catch let bridgeError as CLIBridgeError {
-            // The cause is logged by the caller, and a log line stays English.
-            throw CLIExecutorError.nonZeroExit(code: -1, stderr: bridgeError.englishDescription)
         } catch {
-            throw CLIExecutorError.nonZeroExit(code: -1, stderr: error.englishDescription)
+            throw CLIExecutorError.didNotRun(
+                shown: error.localizedDescription, logged: error.englishDescription)
         }
     }
 
@@ -301,16 +302,16 @@ struct DefaultCLIExecutor: CLIExecutor {
                 timeout: timeout,
                 onLine: { line in stderrBuffer.append(line.text) }
             )
-        } catch let bridgeError as CLIBridgeError {
-            let accumulated = stderrBuffer.snapshot()
-            let stderrText = accumulated.isEmpty
-                ? bridgeError.englishDescription
-                : bridgeError.englishDescription + "\n" + accumulated
-            throw CLIExecutorError.nonZeroExit(code: -1, stderr: stderrText)
         } catch {
-            // Catch-all: if a future change causes runAndCapture to throw a
-            // non-CLIBridgeError type, convert it rather than propagate unknown.
-            throw CLIExecutorError.nonZeroExit(code: -1, stderr: error.englishDescription)
+            // Any error `runAndCapture` throws (a `CLIBridgeError` today) becomes one shape, with
+            // what jamf-cli had printed before it broke off.
+            let accumulated = stderrBuffer.snapshot()
+            func withStderr(_ text: String) -> String {
+                accumulated.isEmpty ? text : text + "\n" + accumulated
+            }
+            throw CLIExecutorError.didNotRun(
+                shown: withStderr(error.localizedDescription),
+                logged: withStderr(error.englishDescription))
         }
         if exitCode == CLIBridge.exitCodeTimedOut {
             let accumulated = stderrBuffer.snapshot()

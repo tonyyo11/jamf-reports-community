@@ -46,4 +46,26 @@ final class DefaultCLIExecutorTimeoutTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 20,
                           "returned at the per-call limit, not the 60 s default")
     }
+
+    /// A command that never launched has no exit code. The error carries its text twice: in the
+    /// app's language for a screen (the doctor shows it) and in English for a log line.
+    func test_aCommandThatCannotLaunchCarriesItsTextShownAndLogged() async throws {
+        let executor = DefaultCLIExecutor(
+            bridge: CLIBridge(), timeout: 5,
+            _testExecutable: URL(fileURLWithPath: "/nonexistent-folder/stub"))
+        let marker = "\u{27E6}"
+        let calls: [() async throws -> Void] = [
+            { _ = try await executor.execute(.proHelp) },
+            { _ = try await executor.executeCapturingStderr(.proHelp, timeout: 5) },
+        ]
+        for call in calls {
+            do {
+                try await Localization.$isPseudo.withValue(true) { try await call() }
+                XCTFail("a command that cannot launch must throw")
+            } catch let CLIExecutorError.didNotRun(shown, logged) {
+                XCTAssertTrue(shown.contains(marker), "shown: \(shown)")
+                XCTAssertFalse(logged.contains(marker), "logged: \(logged)")
+            }
+        }
+    }
 }

@@ -123,16 +123,19 @@ final class CLIDoctorService {
         do {
             let data = try await executor.execute(.proDoctor(profile: profile))
             guard let report = Self.parse(data) else {
-                return .failed(reason: "Could not parse jamf-cli doctor output.")
+                return .failed(reason: L("Could not parse jamf-cli doctor output."))
             }
             return .report(report)
         } catch CLIExecutorError.binaryNotFound {
             return .notInstalled
         } catch CLIExecutorError.invalidProfile {
-            return .failed(reason: "Invalid profile name.")
+            return .failed(reason: L("Invalid profile name."))
+        } catch let CLIExecutorError.didNotRun(shown, _) {
+            return .failed(reason: shown)
         } catch let CLIExecutorError.nonZeroExit(_, stderr) {
+            // jamf-cli's own words stay as it printed them.
             let trimmed = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            return .failed(reason: trimmed.isEmpty ? "jamf-cli doctor failed." : trimmed)
+            return .failed(reason: trimmed.isEmpty ? L("jamf-cli doctor failed.") : trimmed)
         } catch {
             return .failed(reason: error.localizedDescription)
         }
