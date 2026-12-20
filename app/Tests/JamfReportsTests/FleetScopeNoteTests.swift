@@ -193,7 +193,8 @@ final class FleetScopeNoteTests: XCTestCase {
         let keys = on.unmanagedKeys(
             computers: try rows("computers") + twins, compliance: try rows("device-compliance"))
         let run = SummaryScopeRun(
-            pairedByHand: on, keys: keys, aggregate: 30, base: "security", overview: try rows("overview"))
+            pairedByHand: on, keys: keys, aggregate: 30, base: "security",
+            overview: try rows("overview"))
         let note = try XCTUnwrap(FleetScopeNote(run: run))
         XCTAssertEqual(note.unmatched, 2)
         XCTAssertTrue(note.sentences.contains(
