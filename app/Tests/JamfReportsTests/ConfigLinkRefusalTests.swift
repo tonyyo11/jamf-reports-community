@@ -267,6 +267,50 @@ final class ConfigLinkRefusalTests: XCTestCase {
         XCTAssertTrue(WorkspaceStore.overviewRules(profile: "rules-ws").unreadable, "a dangling link")
     }
 
+    /// A link to a file that is gone is a config.yaml that does not load, not no config.yaml: the
+    /// Scoring card says it could not read the file and locks its edits, and the Config tab can
+    /// reveal the link (`fileExists` follows a link, so a dangling one read as absent).
+    func testTheScoringCardAndTheRevealButtonTreatADanglingLinkAsThere() throws {
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        defer {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        }
+        let workspace = folder.appendingPathComponent("card-ws", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let url = workspace.appendingPathComponent("config.yaml")
+        XCTAssertNil(ScoreFactorsSnapshot.load(profile: "card-ws").unread, "no file")
+        XCTAssertFalse(ConfigFileReading.canReveal(at: url), "no file")
+        try FileManager.default.createSymbolicLink(
+            at: url, withDestinationURL: workspace.appendingPathComponent("gone.yaml"))
+        XCTAssertEqual(ScoreFactorsSnapshot.load(profile: "card-ws").unread, .config)
+        XCTAssertTrue(ConfigFileReading.canReveal(at: url), "a dangling link")
+    }
+
+    /// View YAML on a link that leads nowhere says what it is, not "save first": a save refuses
+    /// the link, so that advice goes in a circle. A link to a file that is there opens that file.
+    func testViewYAMLNamesALinkThatLeadsNowhere() throws {
+        let workspace = folder.appendingPathComponent("open-ws", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let url = workspace.appendingPathComponent("config.yaml")
+        XCTAssertEqual(
+            ConfigFileReading.openRefusal(at: url)?.contains("does not exist yet"), true, "no file")
+        try FileManager.default.createSymbolicLink(
+            at: url, withDestinationURL: workspace.appendingPathComponent("gone.yaml"))
+        let refusal = try XCTUnwrap(ConfigFileReading.openRefusal(at: url), "a dangling link")
+        XCTAssertTrue(refusal.contains("is a link to another file"), refusal)
+        XCTAssertFalse(refusal.contains("save first"), refusal)
+        let real = workspace.appendingPathComponent("real.yaml")
+        try Data(good.utf8).write(to: real)
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createSymbolicLink(at: url, withDestinationURL: real)
+        XCTAssertNil(ConfigFileReading.openRefusal(at: url), "a link to a file that is there")
+        try FileManager.default.removeItem(at: url)
+        try Data(good.utf8).write(to: url)
+        XCTAssertNil(ConfigFileReading.openRefusal(at: url), "the file")
+    }
+
     func testTheErrorDescriptionNamesTheCause() throws {
         let url = folder.appendingPathComponent("config.yaml")
         let symbolic = try XCTUnwrap(ConfigLoader.LoadError.linked(url, hard: false).errorDescription)

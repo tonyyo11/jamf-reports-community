@@ -463,14 +463,13 @@ final class WorkspaceStore {
     }
 
     /// True when the active profile has a `config.yaml` on disk under
-    /// `~/Jamf-Reports/<profile>/`. Demo profiles always report `true` because
+    /// `~/Jamf-Reports/<profile>/`, a link included (one that leads nowhere is refused as a link,
+    /// and "Initialize" would not replace it). Demo profiles always report `true` because
     /// they don't have an on-disk workspace to initialize.
     var isWorkspaceInitialized: Bool {
         if demoMode { return true }
         guard let url = ProfileService.workspaceURL(for: profile) else { return false }
-        return FileManager.default.fileExists(
-            atPath: url.appendingPathComponent("config.yaml").path
-        )
+        return ConfigLoader.isPresent(url.appendingPathComponent("config.yaml"))
     }
 
     /// Profiles with a workspace on disk. An `.error` profile is left out even
