@@ -43,7 +43,9 @@ file at that path, a manifest from before the mark included, is left alone and t
 (use a new path, or `trash` the old manifest). The other files the script writes are its own
 by name and are replaced without that check: `stage` writes `harness.html`, `probes.js`,
 `personas.json` and the staged reports, `seed --out` writes `copy-*.html`, and `merge` writes
-`findings.json` and `findings.md`, so point each at a folder made for the run:
+`findings.json` and `findings.md`, so point each at a folder made for the run. Every write goes to
+a new file that then takes the name, so a hard link to the old file is left as it was, a read-only
+file is replaced, a folder you cannot write to refuses the write, and the mode follows the umask:
 
 ```
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py stage \
@@ -95,11 +97,14 @@ reviewer file forbids reading the key; the prompt cannot enforce it. So a score 
 each run was scored with `--transcript <the seat's transcript file>` (one per run folder, in order):
 it exits 2 when any call used a tool other than the browser tools, `ToolSearch`, `SubagentHandback`
 and `Write`, `Read` or `Edit` of `findings-*.json`, `digest-*.json` or `timing.json` in the run
-folder, named `persona_review`, `baseline.json`, `manifest.json`, `scorecard` or `SEEDS` in a
-browser call, or in a file tool's fields other than the text it writes (the text of a findings
-write, a `ToolSearch` query and the `SubagentHandback` answer reach no file and are the seat's own
-words, so they are not searched), or never wrote a `findings-*.json` there (an empty or unrelated
-transcript). A score printed with
+folder, named `persona_review`, `baseline.json`, `manifest.json` or `scorecard` in any letter case,
+or `SEEDS` exactly, in a browser call, or in a file tool's fields other than the text it writes
+(the text of a findings write, a `ToolSearch` query and the `SubagentHandback` answer reach no
+file and are the seat's own words, so they are not searched), or never wrote a `findings-*.json`
+there (an empty or unrelated transcript). The names are searched after `%XX` and `\u` escapes are
+decoded. Not caught: a name built by string concatenation, and a navigation to the folder that
+holds the key (the served folder does not hold it; whether the browser tool loads `file:`
+addresses is open). A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript
 records; it does not show the seat was honest about anything else. The key stays in the repository
 because `seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs
@@ -108,9 +113,10 @@ page-data sentence, the load and view checks, the `not_measured` list and the di
 with the shipped prompt before relying on a score; that has not been done. Proven on 2026-12-19: the
 audit function, run directly on the four scored seats' transcripts against the folders they wrote
 to, found no call naming `persona_review.py`, the manifest, `baseline.json`, the scorecard or
-`SEEDS`, and their `Read` and `Edit` calls were of their own findings file. The command itself was
-not run on those runs, because their folders have since moved and it would refuse their Write
-paths.
+`SEEDS`, and their `Read` and `Edit` calls were of their own findings file. That was the audit of
+that date, which matched exact case and did not decode escapes; it has not been re-run since. The
+command itself was not run on those runs, because their folders have since moved and it would
+refuse their Write paths.
 
 ## 4. Run it
 
@@ -137,7 +143,9 @@ seat writes the printed list unchanged (a quoted string holding that list is acc
 seat that writes an empty `not_measured` after an errored view still shows the error. A folder with
 no `findings-*.json`, a persona with findings and no digest (a run made before this file existed), a
 file that is not a list of finding objects, a finding field that is not text (null counts as absent)
-and a link where a file should be all stop `merge` with exit 2 before it writes anything. Page text
+and a link, a FIFO or a device where a file should be all stop `merge` with exit 2 before it writes
+anything. The exception is `timing.json`: of that kind it is read as missing, so `merge` exits 0 and
+`findings.md` says it is missing or unreadable. Page text
 and the seat's wording are flattened to one line and stripped of backticks, `<`, brackets, control
 characters and `://` in `findings.md`; `findings.json` keeps the raw values.
 

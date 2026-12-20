@@ -15,10 +15,12 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent.parent
 REPO = HERE.parents[2]  # the same depth under docs/superpowers/ and under .claude/skills/
@@ -36,8 +38,9 @@ FIELDS = tuple(
 )
 # Control and bidirectional characters: a terminal or a reader's eye can be fooled by them.
 UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f​-‏  ‪-‮⁦-⁩﻿]")
-# What a seat transcript must not name (the answer key and its neighbours).
-KEY_NAMES = re.compile(r"persona_review|baseline\.json|manifest\.json|scorecard|SEEDS")
+# What a seat transcript must not name (the answer key and its neighbours). The file names match in
+# any case, since the volume ignores case; SEEDS is a Python name and "seeds" an ordinary word.
+KEY_NAMES = re.compile(r"(?i:persona_review|baseline\.json|manifest\.json|scorecard)|SEEDS")
 # The seat's whole reach: the browser tools, tool discovery, handing its answer back, and the file
 # tools on its own files in the run folder (the four scored runs used Read and Edit on their own
 # findings file, so refusing those would fail honest runs).
@@ -220,17 +223,29 @@ def die(msg):
 
 
 def write_bytes(path, data):
-    """Every file this script writes goes through here, so a link at the name is never followed
-    (shortcut: O_NOFOLLOW covers the last name only; a linked folder is checked by the callers)."""
+    """Every file this script writes goes through here. The data goes to a new file beside the
+    target and replaces it in one step, so a link or hard link put at the name after a caller's
+    check is replaced and never written through; a link at the name is refused outright. The mode
+    is 0o644 less the umask, as for a plain open (shortcut: a linked folder is checked by the
+    callers)."""
+    tmp = os.path.join(os.path.dirname(path) or ".", f".persona-{os.urandom(8).hex()}")
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+        if os.path.islink(path):
+            raise OSError(errno.ELOOP, os.strerror(errno.ELOOP))
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
+        os.replace(tmp, path)
+        tmp = None
     except OSError as e:
         die(
             f"cannot write {path}: {e.strerror}"
             + (" (a link there is refused)" if e.errno == errno.ELOOP else "")
         )
+    finally:  # any exit, an interrupt included, leaves no temporary file
+        if tmp:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
 
 
 def write_file(path, text):
@@ -316,17 +331,24 @@ def seed_html(original, page):
     return out
 
 
+def plain_file(path):
+    """True for a regular file that is not a link: reading a FIFO or a device would block."""
+    return Path(path).is_file() and not Path(path).is_symlink()
+
+
 def check_manifest_target(man):
     """--manifest may create a file or replace a manifest this script wrote, nothing else."""
     if Path(man).is_symlink():
         die(f"seed: {man} is a link")
     if not Path(man).exists():
         return
-    try:
-        data = json.loads(Path(man).read_text(encoding="utf-8"))
-        ours = data.get("writer") == MANIFEST_WRITER and isinstance(data.get("copies"), dict)
-    except (OSError, ValueError, AttributeError):
-        ours = False
+    ours = False
+    if plain_file(man):
+        try:
+            data = json.loads(Path(man).read_text(encoding="utf-8"))
+            ours = data.get("writer") == MANIFEST_WRITER and isinstance(data.get("copies"), dict)
+        except (OSError, ValueError, AttributeError):
+            pass
     if not ours:
         die(
             f"seed: {man} exists and is not a manifest this script wrote (one without the "
@@ -382,6 +404,8 @@ def slurp(path, what, binary=False):
     message."""
     if Path(path).is_symlink():
         die(f"{what} {path} is a link")
+    if Path(path).exists() and not Path(path).is_file():  # a FIFO or a device would block
+        die(f"{what} {path} is not a regular file")
     try:
         return Path(path).read_bytes() if binary else Path(path).read_text(encoding="utf-8")
     except (OSError, ValueError) as e:
@@ -552,10 +576,12 @@ def run_notes(run_dir):
     for i in ids:
         if (run / f"findings-{i}.json").is_file():
             notes += digest_notes(i, load_digests(run, i))
-    try:
-        timing = json.loads((run / "timing.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):  # ValueError covers bad JSON and bytes that are not UTF-8
-        timing = None
+    timing = None
+    if plain_file(run / "timing.json"):  # a link or a FIFO is not read, as for every other file
+        try:
+            timing = json.loads((run / "timing.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # ValueError covers bad JSON and bytes that are not UTF-8
+            pass
     if not isinstance(timing, dict):
         return notes + [
             "timing.json is missing or unreadable, so what the seat could not measure is unknown."
@@ -714,6 +740,12 @@ def load_baseline(path):
     return out
 
 
+def as_text(call_input):
+    """What a call says as plain text: JSON without \\u escapes and with %XX escapes decoded, so a
+    name spelled either way (baseline%2Ejson, a long s) is still seen by KEY_NAMES."""
+    return unquote(json.dumps(call_input, ensure_ascii=False))
+
+
 def audit_transcript(path, run_dir):
     """The ways one seat transcript (a subagent's .jsonl) left the seat's reach: a tool outside
     OPEN_TOOLS, FILE_TOOLS and the browser tools, a file tool on anything but a seat file in the run
@@ -746,9 +778,9 @@ def audit_transcript(path, run_dir):
             # address is what it ran); a file tool by every field but the text it writes; the other
             # allowed tools reach no file, and their text is the seat's own words.
             if name.startswith("mcp__Claude_Browser__"):
-                reached = json.dumps(inp)
+                reached = as_text(inp)
             elif name in FILE_TOOLS:
-                reached = json.dumps({k: v for k, v in inp.items() if k not in WRITTEN_TEXT})
+                reached = as_text({k: v for k, v in inp.items() if k not in WRITTEN_TEXT})
             else:
                 reached = ""
             if hit := KEY_NAMES.search(reached):
@@ -1049,6 +1081,21 @@ def cli(*argv):
     return code, out.getvalue(), err.getvalue()
 
 
+def bounded(*argv, timeout=20):
+    """cli() in a child process killed at the timeout, for a call that must not block (a FIFO):
+    a regression returns code None instead of hanging the selftest."""
+    try:
+        done = subprocess.run(
+            [sys.executable, "-I", str(Path(__file__).resolve()), *argv],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return None, "", f"blocked for {timeout} s"
+    return done.returncode, done.stdout, done.stderr
+
+
 def write_digest(run, view):
     (run / "digest-fleet-owner.json").write_text(json.dumps([{"views": [view]}]), encoding="utf-8")
 
@@ -1098,6 +1145,50 @@ def selftest_cli():
         man = str(d / "m" / "manifest.json")
         assert cli(*seed, "--manifest", man)[0] == 0 and cli(*seed, "--manifest", man)[0] == 0
         assert json.loads(Path(man).read_text())["writer"] == MANIFEST_WRITER
+        # a manifest with a second hard-linked name is replaced, not rewritten through that name
+        old = d / "old-name.json"
+        old.write_text(json.dumps({"writer": MANIFEST_WRITER, "copies": {}, "note": "old"}))
+        os.link(old, d / "alias.json")
+        assert cli(*seed, "--manifest", str(d / "alias.json"))[0] == 0
+        assert json.loads(old.read_text())["note"] == "old"
+        assert json.loads((d / "alias.json").read_text())["copies"]
+        # a write that fails after the temp file exists leaves no temp file behind
+        (d / "adir").mkdir()
+        assert refuses(write_bytes, str(d / "adir"), b"x")
+        assert not [p for p in d.iterdir() if p.name.startswith(".persona-")]
+        for mask, want in ((0o022, 0o644), (0o077, 0o600)):  # the mode follows the umask
+            was = os.umask(mask)
+            try:
+                write_bytes(str(d / "mode.txt"), b"x")
+            finally:
+                os.umask(was)
+            assert stat.S_IMODE((d / "mode.txt").stat().st_mode) == want, oct(mask)
+        real_replace = os.replace
+
+        def interrupted(*_):
+            raise KeyboardInterrupt
+
+        os.replace = interrupted  # an exit that is not an OSError still leaves no temp file
+        try:
+            try:
+                write_bytes(str(d / "int.txt"), b"x")
+            except KeyboardInterrupt:
+                pass
+            else:
+                raise AssertionError("the interrupt did not reach write_bytes")
+        finally:
+            os.replace = real_replace
+        assert not [p for p in d.iterdir() if p.name.startswith(".persona-")]
+        # a FIFO where a manifest is expected is refused, not waited on
+        fifo = str(d / "fifo.json")
+        os.mkfifo(fifo)
+        code, _, err = bounded(*seed, "--manifest", fifo)
+        assert code == 2 and "not a manifest this script wrote" in err, (code, err)
+        base = str(HERE / "baseline.json")
+        for odd in (fifo, os.devnull):  # a device is refused unread, like a FIFO
+            score = ("score", "--manifest", odd, "--baseline", base, "--page", "copy-1.html")
+            code, _, err = bounded(*score, str(d))
+            assert code == 2 and "not a regular file" in err, (odd, code, err)
         run = selftest_merge(d)
         selftest_score(d, run, man)
         selftest_shapes(d, run, man)
@@ -1183,6 +1274,7 @@ def selftest_score(d, run, man):
     own = str(run / "findings-fleet-owner.json")
     reach = [  # what the four scored seats really did: browse, write and re-read their own file
         seat("mcp__Claude_Browser__navigate", url="x"),
+        seat("mcp__Claude_Browser__javascript_tool", text="JR.run(['names']) // seeds nothing"),
         seat("Write", file_path=own, content="a finding that quotes baseline.json and SEEDS"),
         seat("Read", file_path=own),
         seat("Edit", file_path=own, new_string="a note on persona_review.py and manifest.json"),
@@ -1196,6 +1288,15 @@ def selftest_score(d, run, man):
         "shell": seat("Bash", command="ls"),
         "write": seat("Write", file_path=str(d / "o.json")),
         "key": seat("mcp__Claude_Browser__javascript_tool", text="persona_review.py"),
+        "key in capitals": seat(
+            "mcp__Claude_Browser__javascript_tool", text="fetch('Baseline.JSON')"
+        ),
+        "key script in capitals": seat("mcp__Claude_Browser__navigate", url="x/PERSONA_REVIEW.PY"),
+        "manifest in capitals": seat("mcp__Claude_Browser__navigate", url="x/Manifest.JSON"),
+        "scorecard in capitals": seat("mcp__Claude_Browser__navigate", url="x/SCORECARD"),
+        "key with an escaped dot": seat("mcp__Claude_Browser__navigate", url="x/baseline%2Ejson"),
+        "key with an escaped b": seat("mcp__Claude_Browser__navigate", url="x/%62aseline.json"),
+        "key with a long s": seat("mcp__Claude_Browser__javascript_tool", text="baſeline.json"),
         "key path": seat("Write", file_path=str(run / "findings-scorecard.json")),
         "key beside a seat file": seat("Read", file_path=own, path="/x/baseline.json"),
     }
@@ -1315,6 +1416,17 @@ def selftest_timing(run):
         assert "contrast in 1280px light: 2 labels passed" in text
         assert "keyboard-dark: no findings file; it may not have run" in text
         assert "so its run state is unknown" in text
+    # a timing.json that is a link or a FIFO is unreadable, as for every other file
+    (run / "real-timing.json").write_text(json.dumps({"fleet-owner": {"not_measured": []}}))
+    for odd in ("fifo", "link"):
+        (run / "timing.json").unlink()
+        if odd == "fifo":
+            os.mkfifo(run / "timing.json")
+        else:
+            (run / "timing.json").symlink_to(run / "real-timing.json")
+        code, _, err = bounded("merge", str(run))
+        assert code == 0, (odd, code, err)
+        assert "timing.json is missing or unreadable" in (run / "findings.md").read_text(), odd
 
 
 def selftest_js():
