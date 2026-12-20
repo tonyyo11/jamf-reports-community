@@ -236,6 +236,11 @@ final class WorkspaceStore {
     /// health pass in that window reads a Login Items state the call is about to change, so
     /// `maybeNotifyOverdue` sends nothing while it is above 0. A count, not a flag: calls overlap.
     var policyOperationsInFlight = 0
+    /// When the count last left 0. The hold ends `policyOperationHoldLimit` after it: a
+    /// registration that never answers is itself "Automation is off", and must not keep the
+    /// card back for the rest of the run.
+    var policyOperationsSince: Date?
+    var policyOperationHoldLimit: TimeInterval = 60
     /// UserDefaults key for "user has explicitly chosen demo mode."
     /// Persisted by `setDemoMode(_:)`; consulted by `init` and
     /// `reloadFromDisk` to decide whether to enter demo on no-profiles.

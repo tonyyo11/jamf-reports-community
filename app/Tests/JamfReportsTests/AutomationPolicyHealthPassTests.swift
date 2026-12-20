@@ -94,6 +94,26 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
     }
 
+    /// A registration that never answers is itself "Automation is off": the hold has a limit,
+    /// so the card is not kept back for the rest of the run.
+    func testARegistrationThatNeverAnswersStopsHoldingTheCard() async throws {
+        let gate = RegistrationGate()
+        let store = makeStore(registrar: SettlingRegistrar(gate: gate))
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await waitUntil { gate.hasStarted }
+
+        await store.refreshAutomationHealth()
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "inside the limit the card is held")
+
+        store.policyOperationHoldLimit = 0
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "past it, the item that is off is reported")
+        XCTAssertNotNil(stampedDay)
+
+        gate.release()
+        await applying.value
+    }
+
     /// The hold is only for the operation's own window: an item that stays off after it is
     /// reported by the pass the operation ends with, and by any pass after it.
     func testAnItemLeftOffAfterTheOperationStillSendsItsCard() async throws {

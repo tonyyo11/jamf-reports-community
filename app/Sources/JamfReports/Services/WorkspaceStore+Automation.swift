@@ -345,6 +345,7 @@ extension WorkspaceStore {
     func applyAutomationPolicy() async {
         guard !demoMode else { return }
         // Until the registration answers below, a health pass reads Login Items mid-change.
+        if policyOperationsInFlight == 0 { policyOperationsSince = Date() }
         policyOperationsInFlight += 1
         // Off the main actor (L50), and awaited: a store read before the import fills it would
         // unregister the background item on the first launch after an upgrade.
@@ -379,6 +380,7 @@ extension WorkspaceStore {
             return registrar.status
         }.value
         policyOperationsInFlight -= 1
+        if policyOperationsInFlight == 0 { policyOperationsSince = nil }
         // The policy/store change above can change what schedules exist and
         // what "should have fired" means — recompute on the same chain so
         // both the schedule list and the dead-man banner reflect it at once. The reload leaves
@@ -1054,9 +1056,13 @@ extension WorkspaceStore {
         // The one place the app claims the day's card, so the one place to hold it back: a card
         // cannot be withdrawn, and its day stamp keeps a later, real one from going out. A
         // registration under way reads as "not registered"; the pass `applyAutomationPolicy`
-        // ends with reports whatever it leaves. (The tick's own digest, `HeadlessRun`, filters to
-        // `.overdue` and never reads the ticker, so it cannot send this card.)
-        guard policyOperationsInFlight == 0 else { return }
+        // ends with reports whatever it leaves, and a registration still silent after
+        // `policyOperationHoldLimit` is reported too. (The tick's own digest, `HeadlessRun`,
+        // filters to `.overdue` and never reads the ticker, so it cannot send this card.)
+        if policyOperationsInFlight > 0, let since = policyOperationsSince,
+           Date().timeIntervalSince(since) < policyOperationHoldLimit {
+            return
+        }
         // A case variant is never active, but its webhook and stamp would be another spelling's.
         guard ProfileService.caseVariantWorkspace(of: profile) == nil,
               let notify = SharedConfigPin.effectiveNotify(
