@@ -60,14 +60,30 @@ extension FileManager {
     /// would otherwise say "none collected" for such a folder asks this first. Nothing there at
     /// all is not unreadable: that is a folder never collected into.
     static func isUnreadableSnapshotFolder(_ dir: URL, fileExtension: String = "json") -> Bool {
+        guard let why = unreadableSnapshotFolderReason(dir, fileExtension: fileExtension) else {
+            return false
+        }
+        // The screen says only that the folder is not used; this names which check failed.
+        AppLogger.event(
+            .ui, .notice,
+            "\(ConfigSchema.displayText(dir.lastPathComponent)) is not read as a snapshot "
+                + "folder: \(why)")
+        return true
+    }
+
+    private static func unreadableSnapshotFolderReason(
+        _ dir: URL, fileExtension: String
+    ) -> String? {
         var info = stat()
         // ENOTDIR: a folder above `dir` is a plain file, so the data folder is not one.
-        guard lstat(dir.path, &info) == 0 else { return errno != ENOENT }
-        guard (info.st_mode & S_IFMT) == S_IFDIR else { return true }
-        guard (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) != nil else {
-            return true
+        guard lstat(dir.path, &info) == 0 else {
+            return errno == ENOENT ? nil : "it cannot be inspected"
         }
-        return plantedNewestSnapshot(in: dir, fileExtension: fileExtension) != nil
+        guard (info.st_mode & S_IFMT) == S_IFDIR else { return "it is not a folder" }
+        guard (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) != nil else {
+            return "it cannot be listed"
+        }
+        return plantedNewestSnapshot(in: dir, fileExtension: fileExtension)
     }
 
     /// `lstat`, so a link is not followed.
