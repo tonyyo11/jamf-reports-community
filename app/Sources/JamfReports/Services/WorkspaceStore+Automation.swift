@@ -379,8 +379,9 @@ extension WorkspaceStore {
         if policyOperationsInFlight == 0 { policyOperationsSince = nil }
     }
 
-    /// The registration step: registers the background item when `wantsTicker`, unregisters it
-    /// otherwise, and publishes the status read after. Shared by `applyAutomationPolicy` and the
+    /// The registration step: registers the background item when `wantsTicker` and the user has
+    /// not turned it off in Login Items, unregisters it otherwise, and publishes the status read
+    /// after. Shared by `applyAutomationPolicy` and the
     /// health pass's hand-over so neither has its own copy. A throw is logged, not rethrown: the
     /// status read says what is left, and either way the call has acted on what it was asked.
     private func alignTicker(wantsTicker: Bool) async {
@@ -390,7 +391,9 @@ extension WorkspaceStore {
         tickerStatus = await Task.detached(priority: .utility) { () -> TickerStatus in
             do {
                 if wantsTicker {
-                    try registrar.register()
+                    // Read here, next to the call: the user's choice in Login Items is never
+                    // registered over, whoever asks (as `bootstrapTickerHeadless`).
+                    if registrar.status != .requiresApproval { try registrar.register() }
                 } else {
                     try registrar.unregister()
                 }

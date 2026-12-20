@@ -124,13 +124,42 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
     /// The hold is only for the operation's own window: an item that stays off after it is
     /// reported by the pass the operation ends with, and by any pass after it.
     func testAnItemLeftOffAfterTheOperationStillSendsItsCard() async throws {
-        let registrar = StubTickerRegistrar(status: .requiresApproval)
+        let registrar = StubTickerRegistrar(status: .notRegistered)
         registrar.registerError = NSError(domain: "SMAppService", code: 1)
         let store = makeStore(registrar: registrar)
 
         await store.applyAutomationPolicy()
 
+        XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(WebhookCapture.posted.count, 1, "the operation's own pass reports it")
+        XCTAssertNotNil(stampedDay)
+    }
+
+    /// The apply is a registration step like the hand-over: an item the user turned off in
+    /// Login Items is not registered over, at launch or on any policy change, and the pass the
+    /// call ends with reports it.
+    func testApplyingThePolicyOverAnItemDisabledInLoginItemsDoesNotRegister() async throws {
+        let registrar = StubTickerRegistrar(status: .requiresApproval)
+        let store = makeStore(registrar: registrar)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(registrar.status, .requiresApproval)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertNotNil(stampedDay)
+    }
+
+    /// The guard reads the status next to `register()`, not the pass's earlier read: the user
+    /// turns the item off between the two.
+    func testAnItemTurnedOffAfterThePassReadItIsNotRegisteredOver() async throws {
+        let registrar = FlippingRegistrar()
+        let store = makeStore(registrar: registrar)
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "a real off, reported by the next pass")
         XCTAssertNotNil(stampedDay)
     }
 
@@ -504,5 +533,24 @@ private final class UnregisterGateRegistrar: TickerRegistrar, @unchecked Sendabl
         lock.withLock { current = .notRegistered }
     }
 
+    func openLoginItems() {}
+}
+
+/// Reads as not registered once, then as turned off in Login Items, whatever happens after.
+private final class FlippingRegistrar: TickerRegistrar, @unchecked Sendable {
+    private let lock = NSLock()
+    private var reads = 0
+    private var registers = 0
+
+    var status: TickerStatus {
+        lock.withLock {
+            reads += 1
+            return reads == 1 ? .notRegistered : .requiresApproval
+        }
+    }
+    var registerCalls: Int { lock.withLock { registers } }
+
+    func register() throws { lock.withLock { registers += 1 } }
+    func unregister() throws {}
     func openLoginItems() {}
 }
