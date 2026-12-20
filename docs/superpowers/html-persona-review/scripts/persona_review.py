@@ -44,6 +44,9 @@ KEY_NAMES = re.compile(r"persona_review|baseline\.json|manifest\.json|scorecard|
 OPEN_TOOLS = ("ToolSearch", "SubagentHandback")
 FILE_TOOLS = ("Write", "Read", "Edit")
 SEAT_FILES = re.compile(r"(findings-[\w-]+|digest-[\w-]+|timing)\.json")
+# seed writes this mark into its manifest, and replaces only a file that carries it: a "copies" key
+# alone is anyone's file.
+MANIFEST_WRITER = "html-persona-review seed"
 # What no run of this seat measures. findings.md prints these under "Not measured", and SKILL.md
 # carries the same lines as bullets (selftest checks both), so a clean list is never read as a clean page.
 NOT_MEASURED = (
@@ -319,11 +322,15 @@ def check_manifest_target(man):
     if not Path(man).exists():
         return
     try:
-        ours = isinstance(json.loads(Path(man).read_text(encoding="utf-8")).get("copies"), dict)
+        data = json.loads(Path(man).read_text(encoding="utf-8"))
+        ours = data.get("writer") == MANIFEST_WRITER and isinstance(data.get("copies"), dict)
     except (OSError, ValueError, AttributeError):
         ours = False
     if not ours:
-        die(f"seed: {man} exists and is not a manifest this script wrote; it is not overwritten")
+        die(
+            f"seed: {man} exists and is not a manifest this script wrote (one without the "
+            f"{MANIFEST_WRITER!r} mark is not); it is not overwritten, so give a new path"
+        )
 
 
 def cmd_seed(a):
@@ -337,7 +344,7 @@ def cmd_seed(a):
     original = slurp(fixture_source(a.report, a.allow_outside_fixtures, "seed"), "seed report")
     out.mkdir(parents=True, exist_ok=True)
     man.parent.mkdir(parents=True, exist_ok=True)
-    manifest = {"version": 1, "copies": {}}
+    manifest = {"version": 1, "writer": MANIFEST_WRITER, "copies": {}}
     for page, seeds in SEEDS.items():
         write_file(out / page, seed_html(original, page))
         manifest["copies"][page] = [
@@ -1044,8 +1051,19 @@ def selftest_cli():
         seed = ("seed", "--report", str(d / "r.html"), *ok, "--out", str(d / "seeded"))
         assert cli(*seed, "--manifest", str(d / "keep.txt"))[0] == 2
         assert (d / "keep.txt").read_text() == "keep"
+        # a "copies" key alone is anyone's file: only a manifest carrying seed's mark is replaced
+        for other in (
+            '{"copies": {}}',
+            '{"writer": "x", "copies": {}}',
+            json.dumps({"writer": MANIFEST_WRITER, "copies": []}),
+            "[1]",
+        ):
+            (d / "other.json").write_text(other)
+            assert cli(*seed, "--manifest", str(d / "other.json"))[0] == 2, other
+            assert (d / "other.json").read_text() == other, other
         man = str(d / "m" / "manifest.json")
         assert cli(*seed, "--manifest", man)[0] == 0 and cli(*seed, "--manifest", man)[0] == 0
+        assert json.loads(Path(man).read_text())["writer"] == MANIFEST_WRITER
         run = selftest_merge(d)
         selftest_score(d, run, man)
         selftest_shapes(d, run, man)

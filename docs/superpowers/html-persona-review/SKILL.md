@@ -38,7 +38,9 @@ committed fixtures, refuses a link at the source or at a destination name, and r
 that is not a plain file name (`harness.html` in any letter case included).
 `--allow-outside-fixtures` accepts a report from elsewhere: it says you vouch that the file is a
 fixture or demo report with no tenant data. `seed --report` follows the same rule, and `seed
---manifest` replaces only a manifest this script wrote:
+--manifest` replaces only a manifest this script wrote, which carries a `writer` mark; any other
+file at that path, a manifest from before the mark included, is left alone and the command stops
+(use a new path, or `trash` the old manifest):
 
 ```
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py stage \
