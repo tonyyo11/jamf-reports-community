@@ -44,7 +44,7 @@ extension ChartRenderer {
         var plot: CGRect
         var xLabelRows: [CGRect]
         /// The notes line's rows, top to bottom, and the text each draws. One row, unless the
-        /// image has a facts line and the notes do not fit one (`noteRows`).
+        /// notes do not fit one (`noteRows`).
         var notes: [CGRect]
         var noteLines: [String]
         /// The line above the notes: the as-of date, range and source of a slide image.
@@ -122,9 +122,7 @@ extension ChartRenderer {
             return CGRect(x: left, y: bottom - noteHeight, width: w, height: noteHeight)
         }
         let factsShown = facts?.isEmpty == false
-        let noteLines = factsShown
-            ? noteRows(footnote, maxWidth: size.width - left - Style.pad)
-            : [footnote].compactMap { $0 }.filter { !$0.isEmpty }
+        let noteLines = noteRows(footnote, maxWidth: size.width - left - Style.pad)
         var noteRects: [CGRect] = []
         for (index, text) in noteLines.reversed().enumerated() {
             let isTop = index == noteLines.count - 1
@@ -148,7 +146,7 @@ extension ChartRenderer {
     /// The most rows a slide image's notes take.
     static let maxNoteRows = 3
 
-    /// A slide image's notes, packed into rows: the parts a notes line joins (`noteSeparator`)
+    /// A chart's notes, packed into rows: the parts a notes line joins (`noteSeparator`)
     /// share a row while they fit it and start the next when they do not, so a definition-change
     /// reason and a takeaway that together run past the image are both read in full. A part wider
     /// than a row wraps by words onto the rows after it, and a word wider than a row is cut at

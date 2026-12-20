@@ -127,12 +127,12 @@ final class FleetPatchGapTests: XCTestCase {
     // MARK: The chart
 
     /// The workbook's own chart for each case; `JRC_PREVIEW_OUT=<folder>` saves the PNGs. The
-    /// footnote is one line: in a roll-out the patch line's own break clause (its long reason)
-    /// fills it and the gap clause is cut, so the whole sentence is in the sheet's note and the
-    /// alt text; where no break clause comes first the footnote shows the gap.
+    /// footnote wraps to rows, so in a roll-out the gap clause shows after the patch line's own
+    /// break clause (its long reason; `ChartFootnoteRenderTests` reads the rows); a case with no
+    /// gap adds nothing.
     func testTheChartDrawsEachCase() throws {
         let cases: [(name: String, members: [Member], footnoteShowsGap: Bool)] = [
-            ("fleet-trend-patch-gap-roll-out", fleet(aSwitch: 4, bSwitch: 6), false),
+            ("fleet-trend-patch-gap-roll-out", fleet(aSwitch: 4, bSwitch: 6), true),
             ("fleet-trend-patch-gap-roll-out-under-way", fleet(aSwitch: 7, bSwitch: nil), true),
             ("fleet-trend-patch-gap-different-for-good", fleet(aSwitch: nil, bSwitch: 1), true),
             ("fleet-trend-patch-one-definition", fleet(aSwitch: 5, bSwitch: 5), false),
