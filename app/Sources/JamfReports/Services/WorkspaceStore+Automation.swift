@@ -234,6 +234,10 @@ final class AutomationHealthModel {
     /// been confirmed against, this Mac's pin for the ACTIVE profile.
     var sharedConfigKeys: [String] = []
 
+    /// Shared-config keys this Mac took from config.yaml at first sight and still uses, waiting
+    /// for one acknowledgement in Config Doctor, for the ACTIVE profile.
+    var firstSightReviewKeys: [String] = []
+
     /// The active profile's `automation` folder is a link, so its state lives on this Mac.
     var automationFolderRefused = false
 
@@ -257,6 +261,7 @@ final class AutomationHealthModel {
         scheduleCovered = false
         freshnessIssues = []
         sharedConfigKeys = []
+        firstSightReviewKeys = []
         automationFolderRefused = false
         attentionItems = []
     }
@@ -631,13 +636,16 @@ extension WorkspaceStore {
         guard !demoMode else {
             AutomationHealthModel.shared.freshnessIssues = []
             AutomationHealthModel.shared.sharedConfigKeys = []
+            AutomationHealthModel.shared.firstSightReviewKeys = []
             AutomationHealthModel.shared.automationFolderRefused = false
             AutomationHealthModel.shared.attentionItems = []
             return
         }
         let profile = self.profile
         let sharedConfig = await Task.detached(priority: .utility) {
-            SharedConfigPin.check(profile: profile).drifts.map(\.key.rawValue)
+            let check = SharedConfigPin.check(profile: profile)
+            return (held: check.drifts.map(\.key.rawValue),
+                    review: check.review.map(\.key.rawValue))
         }.value
         let folderRefused = await Task.detached(priority: .utility) {
             ProfileService.workspaceURL(for: profile).map(AutomationStateFile.isRefused) ?? false
@@ -666,7 +674,8 @@ extension WorkspaceStore {
         // for another profile, or one a newer request has replaced, must not land.
         guard request == freshnessRequests, profile == self.profile else { return }
         AutomationHealthModel.shared.freshnessIssues = issues
-        AutomationHealthModel.shared.sharedConfigKeys = sharedConfig
+        AutomationHealthModel.shared.sharedConfigKeys = sharedConfig.held
+        AutomationHealthModel.shared.firstSightReviewKeys = sharedConfig.review
         AutomationHealthModel.shared.automationFolderRefused = folderRefused
         AutomationHealthModel.shared.attentionItems = AttentionItem.ordered(
             attention.filter { !AttentionDismissals.isDismissed($0) })

@@ -69,6 +69,7 @@ final class StaleHealthReadTests: XCTestCase {
         model.nextScheduledRun = Date()
         model.scheduleCovered = true
         model.sharedConfigKeys = ["k"]
+        model.firstSightReviewKeys = ["k"]
         model.automationFolderRefused = true
         addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
 
@@ -78,6 +79,7 @@ final class StaleHealthReadTests: XCTestCase {
         XCTAssertNil(model.nextScheduledRun)
         XCTAssertFalse(model.scheduleCovered)
         XCTAssertTrue(model.sharedConfigKeys.isEmpty)
+        XCTAssertTrue(model.firstSightReviewKeys.isEmpty)
         XCTAssertFalse(model.automationFolderRefused)
         XCTAssertTrue(model.attentionItems.isEmpty)
     }
@@ -121,6 +123,59 @@ final class StaleHealthReadTests: XCTestCase {
         store.profile = "alpha"
         await store.refreshDataFreshness()
         XCTAssertFalse(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+    }
+
+    // MARK: - First-sight review
+
+    private func writeSharedConfig(profile: String) throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try FileManager.default.createDirectory(
+            at: AppSupport.directory(), withIntermediateDirectories: true)
+        try """
+        shared_workspace:
+          enabled: true
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/a"
+        """.write(to: workspace.appendingPathComponent("config.yaml"),
+                  atomically: true, encoding: .utf8)
+        addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
+    }
+
+    func testARefreshPublishesTheKeysWaitingForFirstSightReviewAndNoHeldKeys() async throws {
+        try useTemporaryRoot(creating: ["alpha"])
+        try writeSharedConfig(profile: "alpha")
+        let store = makeStore()
+        store.profile = "alpha"
+        await store.refreshDataFreshness()
+        XCTAssertEqual(AutomationHealthModel.shared.firstSightReviewKeys, ["notify.url"])
+        XCTAssertTrue(AutomationHealthModel.shared.sharedConfigKeys.isEmpty)
+
+        let entries = SharedConfigPin.check(profile: "alpha").review
+        try SharedConfigPin.acknowledgeFirstSightReview(profile: "alpha", shown: entries)
+        await store.refreshDataFreshness()
+        XCTAssertTrue(AutomationHealthModel.shared.firstSightReviewKeys.isEmpty)
+    }
+
+    func testAHeldKeyIsInTheHeldListNotTheReviewList() async throws {
+        try useTemporaryRoot(creating: ["alpha"])
+        try writeSharedConfig(profile: "alpha")
+        SharedConfigPin.withFirstSightOrigin(.unattended) {
+            _ = SharedConfigPin.check(profile: "alpha")
+        }
+        let store = makeStore()
+        store.profile = "alpha"
+        await store.refreshDataFreshness()
+        XCTAssertEqual(AutomationHealthModel.shared.sharedConfigKeys, ["notify.url"])
+        XCTAssertTrue(AutomationHealthModel.shared.firstSightReviewKeys.isEmpty)
+    }
+
+    func testDemoModeShowsNoFirstSightReview() async throws {
+        AutomationHealthModel.shared.firstSightReviewKeys = ["notify.url"]
+        addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
+        let store = WorkspaceStore(demoMode: true)
+        await store.refreshDataFreshness()
+        XCTAssertTrue(AutomationHealthModel.shared.firstSightReviewKeys.isEmpty)
     }
 
     // MARK: - Automation health
