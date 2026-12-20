@@ -196,6 +196,24 @@ final class FleetChangeSurfaceTests: XCTestCase {
             summaries: [try storedSummary(extra)], format: .standard))
     }
 
+    /// The digest sets the sentence after the Mac counts and before the next part, each with
+    /// the digest's "; ".
+    func testTheDigestSetsTheDaysNoteBetweenTheMacCountsAndTheNextPart() {
+        var computers = ComputerChanges(
+            currentStamp: "20261102T060000", baselineStamp: "20261101T060000",
+            currentCount: 3, priorCount: 2, joined: 1, left: 0, osChanged: 0, becameStale: 0,
+            noLongerStale: 0, fileVaultOff: 0, fileVaultStoppedReporting: 0)
+        computers.scope = RecordedFleetScope.unmanagedOut
+        computers.leftScope = 0
+        computers.enteredScope = 0
+        computers.unkeyedDays = ["2026-11-02", "2026-11-01"]
+        let changes = FleetChangeSummary(
+            computers: computers, patch: PatchChanges(startedFailing: 2))
+        XCTAssertEqual(
+            ScheduledRunSignals.changesText(changes),
+            "1 enrolled; " + Self.twoDaysNote + "; 2 patch policy failures started")
+    }
+
     func testTheOverviewNamesTheDaysTheComputersListAlonePlaced() throws {
         let both = try storedChanges(#","unkeyed_days":["2026-11-02","2026-11-01"]"#)
         XCTAssertEqual(both.computerNote, Self.twoDaysNote)
