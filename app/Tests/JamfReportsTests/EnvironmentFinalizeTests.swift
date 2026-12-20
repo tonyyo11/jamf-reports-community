@@ -58,7 +58,9 @@ final class EnvironmentFinalizeTests: XCTestCase {
             base, to: dir.appendingPathComponent("summary_\(day).json"), onLine: nil)
     }
 
-    private enum Inventory { case none, computers, empty, school }
+    private enum Inventory {
+        case none, computers, empty, school, unreadableComputers, unreadableSchool
+    }
 
     private static func save(_ text: String, _ kind: String, _ dataDir: URL) throws {
         try ReportEngine.saveSnapshot(data: Data(text.utf8), kind: kind, dataDir: dataDir)
@@ -88,6 +90,8 @@ final class EnvironmentFinalizeTests: XCTestCase {
         case .none: break
         case .computers: try save("[" + serials.joined(separator: ",") + "]", "computers", dataDir)
         case .empty: try save("[]", "computers", dataDir)
+        case .unreadableComputers: try save("not json", "computers", dataDir)
+        case .unreadableSchool: try save("not json", "school-devices", dataDir)
         case .school:
             let udids = ["00000000-0000-4000-8000-00000000c001",
                          "00000000-0000-4000-8000-00000000c002",
@@ -329,6 +333,53 @@ final class EnvironmentFinalizeTests: XCTestCase {
         let s = try summary()
         XCTAssertEqual(s.protectComputerCount, 3)
         XCTAssertNil(s.protectMatched)
+    }
+
+    // MARK: An inventory the match cannot use, case by case
+
+    private func leftOutLines(_ o: Options) -> [String] {
+        o.lines.all.filter { $0.contains("match left out") }
+    }
+
+    func testAnUnreadableComputersFileLeavesTheMatchOutAndTheMorningsShareStands() async throws {
+        try makeRoot()
+        try await run(proFile)
+        XCTAssertEqual(try summary().protectMatched, .init(met: 2, of: 3), "set up: the morning")
+        var afternoon = Options()
+        afternoon.writesMDMSummary = false
+        afternoon.inventory = .unreadableComputers
+        afternoon.landedKinds = ["protect-computers"]
+        try await run(proFile, afternoon)
+        let s = try summary()
+        XCTAssertEqual(s.protectMatched, .init(met: 2, of: 3))
+        XCTAssertEqual(s.matchesCarried?.protect, true, "the day says it kept the share")
+        XCTAssertEqual(
+            leftOutLines(afternoon),
+            ["[info] Jamf Protect match left out: the computers file could not be read"])
+    }
+
+    func testAnUnreadableSchoolListLeavesTheMatchOutAndSaysWhy() async throws {
+        try makeRoot()
+        var o = Options()
+        o.inventory = .unreadableSchool
+        try await run(schoolFile, o)
+        XCTAssertNil(try summary().protectMatched)
+        XCTAssertEqual(
+            leftOutLines(o),
+            ["[info] Jamf Protect match left out: the school-devices file could not be read"])
+    }
+
+    func testAListThatReadsAsEmptyIsNoMatchAndNeedsNoReasonLine() async throws {
+        try makeRoot()
+        for (yaml, inventory) in [(proFile, Inventory.empty), (schoolFile, Inventory.none)] {
+            try? FileManager.default.removeItem(at: file())
+            var o = Options()
+            o.inventory = inventory
+            try await run(yaml, o)
+            XCTAssertNil(try summary().protectMatched, "\(inventory)")
+            XCTAssertEqual(
+                leftOutLines(o), [], "a list read as empty is a measurement, \(inventory)")
+        }
     }
 
     private func dataDir() throws -> URL { try WorkspacePaths.dataDir(for: ws) }

@@ -487,13 +487,17 @@ struct DailySummary: Codable, Identifiable, Sendable {
         // A share taken from `older` brings `older`'s mark with it; this day's own share keeps
         // this day's. `filling` never marks a share itself: only a run that withheld the match
         // does (`withEnvironment`).
+        // A run that could not read `computers` has no Macs to compare: finalize withholds its
+        // matches and the day's earlier share stands (`ignoringMacs`).
+        let macsUnread = fleetScope?.computersUnreadable == true
         let protectShare = protectMatched ?? (
-            RecordedFleetScope.sameDevicesLeftOut(fleetScope, older.fleetScope, mobile: false)
+            RecordedFleetScope.sameDevicesLeftOut(
+                fleetScope, older.fleetScope, mobile: false, ignoringMacs: macsUnread)
                 ? olderMacs?.protectMatched : nil)
         let securityCloudShare = securityCloudMatched
             ?? (differs.macs || differs.mobile
                 || !RecordedFleetScope.sameDevicesLeftOut(
-                    fleetScope, older.fleetScope, mobile: true)
+                    fleetScope, older.fleetScope, mobile: true, ignoringMacs: macsUnread)
                 ? nil : older.securityCloudMatched)
         let carried = CarriedMatches(
             protect: (protectMatched == nil ? older.matchesCarried : matchesCarried)?.protect
