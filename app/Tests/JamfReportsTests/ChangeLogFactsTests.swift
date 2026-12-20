@@ -403,6 +403,46 @@ final class ChangeLogFactsTests: XCTestCase {
         XCTAssertNotNil(seen)
     }
 
+    private func schoolDay(
+        devicesFile contents: String
+    ) throws -> Result<DayFacts, NotComparedWhy> {
+        try place(Data(contents.utf8), kind: "school-devices", stamp: stampTwo)
+        let files = try XCTUnwrap(
+            try? ChangeLogFacts.dayFiles(
+                .jamfSchool, day: dayTwo, dataDir: dataDir, maxCacheAgeHours: 168).get())
+        return try facts(.jamfSchool, files, day: dayTwo)
+    }
+
+    /// jamf-cli prints an empty list as `null`, which the Devices list reads as no devices: the
+    /// change log's day reads the same file the same way, not as unreadable.
+    func testASchoolDevicesFileOfNullIsADayWithNoDevices() throws {
+        for contents in ["null", " null\n", "[]"] {
+            let day = try success(schoolDay(devicesFile: contents))
+            XCTAssertTrue(day.devices.isEmpty, contents)
+            XCTAssertEqual(day.lookupUnread, 0, contents)
+        }
+    }
+
+    /// A scalar or text is no list: it stays unreadable, as before `null` was read.
+    func testASchoolDevicesFileThatIsNoListIsStillUnreadable() throws {
+        for contents in ["7", "\"null\"", "true", "nul"] {
+            guard case .failure(.unreadable) = try schoolDay(devicesFile: contents) else {
+                return XCTFail("expected an unreadable day for \(contents)")
+            }
+        }
+    }
+
+    /// The one reader of a snapshot's shape: `null` is an empty list in both modes.
+    func testTheSnapshotRowReaderTakesNullAsAnEmptyListInBothModes() {
+        for strict in [false, true] {
+            XCTAssertEqual(DeviceInventoryService.rows(decoding: Data("null".utf8), strict: strict)?
+                .count, 0, "strict \(strict)")
+            XCTAssertNil(DeviceInventoryService.rows(decoding: Data("7".utf8), strict: strict))
+        }
+        XCTAssertEqual(DeviceInventoryService.rows(decoding: Data("{}".utf8))?.count, 0)
+        XCTAssertNil(DeviceInventoryService.rows(decoding: Data("{}".utf8), strict: true))
+    }
+
     func testSchoolRepeatedAndPositionalKeysAreLeftOutAndCounted() throws {
         try SchoolRows.write(
             [
