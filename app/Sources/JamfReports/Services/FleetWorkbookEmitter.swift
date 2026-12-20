@@ -133,12 +133,13 @@ enum FleetWorkbookEmitter {
             ws.write(m.label, row: i + 1, col: 0, format: .cell)
             ws.write(FleetReportEmitter.format(m.value, unit: m.unit), row: i + 1, col: 1, format: .cell)
         }
-        // The Security Score reads "—" when the group's workspaces are scored differently: say why
-        // in the free row under the table, as the Fleet Summary does. No figure or chart moves.
-        if let note = model.withheld.first(where: {
-            $0 == FleetRollup.scoreGroupNote || $0 == FleetRollup.scoreGroupMarkNote
-        }) {
-            ws.write("Note: " + note, row: controls.count + 1, col: 0, format: .yellow)
+        // The Security Score or Patch % reads "—" when the group's workspaces measured it
+        // differently: say why in the free rows under the table (above the chart, which sits at
+        // `controls.count + 3`), as the Fleet Summary does. No figure or chart moves.
+        let absent = [FleetRollup.patchGroupNote, FleetRollup.scoreGroupNote,
+                      FleetRollup.scoreGroupMarkNote]
+        for (i, note) in model.withheld.filter({ absent.contains($0) }).enumerated() {
+            ws.write("Note: " + note, row: controls.count + 1 + i, col: 0, format: .yellow)
         }
         let present = controls.filter { $0.value != nil }
         guard !present.isEmpty else { return }

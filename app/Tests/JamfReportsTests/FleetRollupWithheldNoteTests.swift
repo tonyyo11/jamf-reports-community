@@ -226,11 +226,14 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         XCTAssertTrue(out.csv.contains { $0.hasPrefix("Macs,") && !$0.hasSuffix(",—,—") })
     }
 
+    /// Today's workspaces agree and the definition moved between the two days: the patch figure
+    /// is shown, with no Previous. Workspaces that differ today have none at all
+    /// (`FleetRollupPatchGroupTests`).
     func testAPatchFigureOnTwoDefinitionsSaysSo() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
         let out = try outputs([
-            ("a", [day("2026-12-01", patchBasis: nil),
-                   day("2026-12-02", patchBasis: DailySummary.deviceWeightedPatchBasis)]),
-            ("b", [day("2026-12-01"), day("2026-12-02")]),
+            ("a", [day("2026-12-01", patchBasis: nil), day("2026-12-02", patchBasis: device)]),
+            ("b", [day("2026-12-01", patchBasis: nil), day("2026-12-02", patchBasis: device)]),
         ])
         XCTAssertEqual(notes(out.csv), [Self.patch])
         XCTAssertEqual(notes(out.sheet), [Self.patch])
@@ -318,7 +321,8 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
             ("a", [day("2026-12-01"),
                    day("2026-12-02", scope: Self.kept,
                        patchBasis: DailySummary.deviceWeightedPatchBasis)]),
-            ("b", [day("2026-12-01"), day("2026-12-02")]),
+            ("b", [day("2026-12-01"),
+                   day("2026-12-02", patchBasis: DailySummary.deviceWeightedPatchBasis)]),
         ])
         let expected = ["mixed basis: 1 of 2 workspaces leave unmanaged devices out",
                         Self.scopeChanged(), Self.patch]

@@ -65,6 +65,10 @@ struct FleetRollup: Sendable, Equatable {
     static let patchBasisNote =
         "Patch compliance was recorded under different definitions across the workspaces or "
         + "days compared (device-weighted from 2.9), so it shows no previous value or change."
+    /// The group's patch figure itself is absent, as the score's is (`groupPatch`).
+    static let patchGroupNote =
+        "Patch compliance is not shown for the group: its workspaces recorded it on different "
+        + "definitions (device-weighted from 2.9)."
     static let scoreBasisNote =
         "The security score was recorded under different definitions across the workspaces or "
         + "days compared (its factors or their weights changed), so it shows no previous value "
@@ -133,11 +137,16 @@ struct FleetRollup: Sendable, Equatable {
                            \.firewallPct, metric: .firewall),
             weightedMetric("gatekeeper", "Gatekeeper %", current, previousOf(.gatekeeper),
                            \.gatekeeperPct, metric: .gatekeeper),
-            // Across the per-title mean and the device-weighted figure there is no prior. Patch
-            // counts the whole fleet either way, so it weighs every Mac on both days.
-            weightedMetric("patch", "Patch %", current,
-                           samePatchBasis(current + previous) ? previousOf(.patch) : [],
-                           \.patchPct, metric: .patch),
+            // Absent where the workspaces that have a figure recorded different definitions (the
+            // per-title mean and the device-weighted one): the mean of them is no patch figure
+            // (`groupPatch`). Patch counts the whole fleet either way, so it weighs every Mac.
+            Metric(
+                key: "patch", label: "Patch %", unit: .percent,
+                value: groupPatch(current),
+                previous: deviceWeighted(
+                    samePatchBasis(patchContributors(current + previous))
+                        ? previousOf(.patch) : [],
+                    \.patchPct, reach: TrendSeries.Metric.patch.scopeReach)),
             weightedMetric("osCurrent", "OS Current %", current, previousOf(.osCurrent),
                            \.osCurrentPct, metric: .osCurrent),
             // A changed `score_factors` list moves the score without the fleet changing.
@@ -189,7 +198,10 @@ struct FleetRollup: Sendable, Equatable {
         current: [DailySummary], previous: [DailySummary]
     ) -> [String] {
         var notes: [String] = []
-        if previous.contains(where: { $0.patchPct != nil }), !samePatchBasis(current + previous) {
+        if !samePatchBasis(patchContributors(current)) {
+            notes.append(patchGroupNote)
+        } else if previous.contains(where: { $0.patchPct != nil }),
+                  !samePatchBasis(patchContributors(current + previous)) {
             notes.append(patchBasisNote)
         }
         if !sameScoreBasis(scoreContributors(current)) {
@@ -295,6 +307,26 @@ struct FleetRollup: Sendable, Equatable {
     /// (`patchPctBasis`): the per-title mean before it, device-weighted after.
     static func samePatchBasis(_ summaries: [DailySummary]) -> Bool {
         Set(summaries.filter { $0.patchPct != nil }.map(\.patchPctBasis)).count <= 1
+    }
+
+    /// The summaries that put a point on the group's patch figure: one, and a Mac count it
+    /// weighs by. A workspace with no Macs adds nothing to the mean and so no definition to it.
+    private static func patchContributors(_ summaries: [DailySummary]) -> [DailySummary] {
+        summaries.filter {
+            $0.patchPct != nil && $0.rollupWeight(TrendSeries.Metric.patch.scopeReach) > 0
+        }
+    }
+
+    /// The group's patch figure from one day's summaries, one per workspace: none where the
+    /// workspaces that have one recorded different definitions, as a weighted mean of them is a
+    /// level no workspace was measured on. The roll-up's current figure and each day of the Fleet
+    /// Trend line are this one rule, as for `groupScore`.
+    static func groupPatch(_ summaries: [DailySummary]) -> Double? {
+        let reporting = patchContributors(summaries)
+        return samePatchBasis(reporting)
+            ? deviceWeighted(
+                reporting, \.patchPct, reach: TrendSeries.Metric.patch.scopeReach)
+            : nil
     }
 
     /// Whether every summary with a security score recorded it on one `securityScoreBasis`.
