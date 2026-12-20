@@ -366,6 +366,21 @@ final class StaleBasisReportsTests: XCTestCase {
         XCTAssertEqual(try row(dash, "Compliance Posture", "Mac-3")[3], "Yes")
     }
 
+    /// A device-compliance snapshot that does not decode is not a fleet with no stale Macs: the
+    /// stale row shows a dash beside the managed share's dash, never a measured 0.
+    func testCompliancePostureShowsADashForStaleMacsWhenTheSnapshotDoesNotDecode() throws {
+        let dash = try dashboard("", compliance: contactRows)
+        let folder = dash.dataDir.appendingPathComponent("device-compliance")
+        for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try Data("{ not valid json".utf8).write(to: folder.appendingPathComponent(file))
+        }
+        try dash.writeCompliancePosture()
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Stale Devices (>30 days)")[1],
+                       "\u{2014}")
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Device Compliance (managed %)")[1],
+                       "\u{2014}")
+    }
+
     /// The Patch Summary Dashboard's window names the rule it counted: with no `computers`
     /// snapshot, the check-in alone.
     func testThePatchSummaryWindowNamesTheAppliedRuleWithNoComputersSnapshot() throws {

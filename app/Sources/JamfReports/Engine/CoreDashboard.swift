@@ -3715,9 +3715,13 @@ struct CoreDashboard: Sendable {
                 .map { percentLabel($0, total: totalDevices) } ?? "\u{2014}"
         }
 
-        // Device compliance snapshot
-        let deviceCompItems = (try? loadDeviceComplianceRows()) ?? []
-        let staleCount = deviceCompItems.filter(isStaleDevice).count
+        // Device compliance snapshot: nil when there is none or it does not decode (logged), so
+        // the stale count is not measured, not zero.
+        let deviceCompRows = loadLatestTyped(
+            names: Self.complianceKinds, as: [DeviceComplianceRow].self
+        ).map(keptCompliance)
+        let deviceCompItems = deviceCompRows ?? []
+        let staleCount = deviceCompRows.map { $0.filter(isStaleDevice).count }
         let managedCount = deviceCompItems.filter { $0.managed == true }.count
         let deviceTotal = deviceCompItems.count
         let compliancePct: Double = deviceTotal > 0
@@ -3754,7 +3758,7 @@ struct CoreDashboard: Sendable {
              patchPct.map { PercentFormat.whole.text($0) } ?? "\u{2014}",
              patchPct, nil),
             ("Stale Devices (>\(config.thresholds?.resolvedStaleDays ?? 30) days)",
-             "\(staleCount)",
+             staleCount.map(String.init) ?? "\u{2014}",
              nil, nil),
         ]
 
