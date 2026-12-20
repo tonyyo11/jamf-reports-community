@@ -364,7 +364,9 @@ struct SecurityCloudCorrelation: Sendable {
     }
 
     /// Against Jamf Pro: the `computers` snapshot plus the mobile devices' `general.udid`; nil
-    /// when neither snapshot exists. Protect's match stays computers only. `read` is a read of
+    /// when neither snapshot exists, and when either is on disk and unreadable (the match
+    /// would read the devices it cannot see as unmatched). Protect's match stays computers
+    /// only. `read` is a read of
     /// the `computers` snapshot the caller already made under the same scope and keys (see
     /// `ProtectProCorrelation.load`); without one this reads it.
     static func load(
@@ -373,7 +375,9 @@ struct SecurityCloudCorrelation: Sendable {
         computers read: DeviceInventoryService.ComputerRecordsRead? = nil
     ) -> SecurityCloudCorrelation? {
         // An unreadable `computers` file is not "no Macs": a match over the mobile devices alone
-        // would replace one that counts both, so the caller keeps the one it holds.
+        // would replace one that counts both, so the caller keeps the one it holds. An unreadable
+        // mobile list is not "no mobile devices" either.
+        guard !mobile.inventoryUnreadable else { return nil }
         let computers: (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])?
         switch read ?? DeviceInventoryService.readComputerRecordsSplit(
             profile: profile, scope: scope, keys: keys) {

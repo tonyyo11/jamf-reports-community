@@ -232,7 +232,8 @@ struct SecurityCloudPartView: View {
             skip: gate?.skipReason, confirmed: gate?.confirmed ?? true, collected: collected,
             // Only a Jamf Pro inventory matches: a School inventory exists and cannot.
             matchable: workspace.environmentProducts.has(.jamfPro),
-            opens: workspace.opensDeviceList, scope: store.fleetScope)
+            opens: workspace.opensDeviceList, scope: store.fleetScope,
+            mobileUnreadable: store.unreadable[.jamfProMobile] != nil)
         let key = modelKey
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == modelKey },
@@ -247,7 +248,7 @@ struct SecurityCloudPartView: View {
                     skipReason: inputs.skip, confirmed: inputs.confirmed,
                     collected: inputs.collected, matchable: inputs.matchable,
                     opensDeviceList: inputs.opens, scope: inputs.scope,
-                    matchIsScoped: scoped != nil)
+                    matchIsScoped: scoped != nil, mobileUnreadable: inputs.mobileUnreadable)
             }
         ) else { return }
         model = made

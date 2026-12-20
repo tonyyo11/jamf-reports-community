@@ -266,6 +266,10 @@ struct MobileFleetService: Sendable {
         /// The kind folder the device rows came from (`deviceKind` or `legacyInventoryKind`);
         /// nil when none was read.
         var inventoryKind: String?
+        /// A mobile device file of either kind is on disk and neither it nor the list could be
+        /// read: the rows are missing because the read failed, which a count of 0 devices does
+        /// not say.
+        var inventoryUnreadable = false
 
         // MARK: - Computed properties
 
@@ -455,6 +459,7 @@ struct MobileFleetService: Sendable {
             lhs.snapshotDate == rhs.snapshotDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.inventoryCollected == rhs.inventoryCollected &&
+            lhs.inventoryUnreadable == rhs.inventoryUnreadable &&
             lhs.latestByFeed == rhs.latestByFeed &&
             lhs.updateErrors == rhs.updateErrors
         }
@@ -485,6 +490,7 @@ struct MobileFleetService: Sendable {
             listURL: listURL, inventoryURL: source?.url, inventoryRows: source?.devices,
             profilesURL: newest("classic-ios-profiles"))
         snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
+        snapshot.inventoryUnreadable = !candidates.isEmpty && !snapshot.inventoryCollected
         guard snapshot.isDetected else { return snapshot }
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
             SOFAFeedService.load(dataDir: dir).rows)

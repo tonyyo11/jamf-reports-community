@@ -274,7 +274,8 @@ extension ReportEngine {
     /// The Security Cloud figures (P12), read only when `landed` has `security-risk` and its
     /// newest snapshot reads; nil otherwise. The match uses `SecurityCloudCorrelation`, the one
     /// calculator, against the Jamf Pro computers and mobile devices, and is left out when
-    /// either snapshot is past `max_cache_age_hours`. A Jamf School environment gets no match:
+    /// either snapshot is past `max_cache_age_hours` or the mobile list is on disk and could
+    /// not be read (the day keeps its earlier share). A Jamf School environment gets no match:
     /// School devices reach Security Cloud by management ID, not UDID (Security Cloud spec,
     /// "Identity keys"), and the reduced rows keep no management ID, so a UDID match would read
     /// near 0 of N.
@@ -299,6 +300,12 @@ extension ReportEngine {
                 dataDir: dataDir, kinds: kinds, maxCacheAgeHours: maxCacheAgeHours,
                 now: now) {
                 logMatchLeftOut("Security Cloud", kind: stale, hours: maxCacheAgeHours, onLine)
+                withheld = true
+            } else if mobile.inventoryUnreadable {
+                // Not the mobile rows' absence: a read that failed, so the day keeps its share.
+                logMatchLeftOut(
+                    "Security Cloud", reason: "the mobile device snapshot could not be read",
+                    onLine)
                 withheld = true
             } else if let withheldReason {
                 logMatchLeftOut("Security Cloud", reason: withheldReason, onLine)

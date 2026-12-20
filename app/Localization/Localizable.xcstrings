@@ -108091,6 +108091,46 @@
         }
       }
     },
+    "No match figure: the mobile device snapshot could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Zuordnungswert: Der Snapshot der Mobilgeräte konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cifra de coincidencias: no se pudo leer la instantánea de dispositivos móviles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de chiffre de correspondance : l’instantané des appareils mobiles n’a pas pu être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun valore di corrispondenza: impossibile leggere lo snapshot dei dispositivi mobili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致数なし。モバイルデバイスのスナップショットを読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem número de correspondências: não foi possível ler o snapshot de dispositivos móveis."
+          }
+        }
+      }
+    },
     "No members" : {
       "localizations" : {
         "de" : {
