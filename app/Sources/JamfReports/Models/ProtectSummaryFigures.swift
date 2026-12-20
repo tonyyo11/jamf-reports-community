@@ -7,6 +7,9 @@ struct ProtectSummaryFigures: Equatable, Sendable {
         var count: Int
         /// nil when there is nothing to match against; see `ProtectProCorrelation.matchedShare`.
         var matched: MobileSummary.Share?
+        /// The match was not made because an input was past `max_cache_age_hours`, so this run
+        /// measured no share: the summary keeps the earlier `matched` instead of blanking it.
+        var matchWithheld = false
     }
 
     struct Alerts: Equatable, Sendable {

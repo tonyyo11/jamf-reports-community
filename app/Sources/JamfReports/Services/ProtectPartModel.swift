@@ -100,9 +100,11 @@ enum ProtectPartModel {
 
     /// The match the screen shows and the note under it. With the switch on the match is built
     /// by the entry point the summary writes its share with, over the kept Macs on both sides, so
-    /// the screen and the day show one figure and the note names only what was left out. nil match
-    /// means the store's own (whole-fleet) match stands: the switch is off, or no inventory could
-    /// be read to rebuild it; the note then says that match counts every device.
+    /// the screen and the day show one figure and the note names only what was left out. The one
+    /// difference: the screen derives the Macs left out from the newest compliance file of any
+    /// age, where the day withholds its share when that file is past `max_cache_age_hours`. nil
+    /// match means the store's own (whole-fleet) match stands: the switch is off, or no inventory
+    /// could be read to rebuild it; the note then says that match counts every device.
     static func matchUnderScope(
         protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool,
         devices: [FleetDevice], scope: FleetScope

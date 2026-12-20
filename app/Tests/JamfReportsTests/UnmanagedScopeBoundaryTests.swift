@@ -347,9 +347,9 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
     /// Finalize with no keys derives them from the newest `computers` and `device-compliance`
     /// files, with no age rule, where the summary builder reads both under `max_cache_age_hours`.
     /// A compliance file past the limit would give another exclusion set than the day was
-    /// counted under, so both consumers leave the match out, as for an inventory past the limit
-    /// (the earlier share stands). Keys the run built are its own and are used as they are.
-    func testAMatchThatDerivesItsKeysIsLeftOutWhenTheComplianceFileIsPastTheAgeLimit() throws {
+    /// counted under, so both consumers withhold the match and say so. Keys the run built are its
+    /// own and are used as they are; with the switch off the file's age does not matter.
+    func testAMatchThatDerivesItsKeysIsWithheldWhenTheComplianceFileIsPastTheAgeLimit() throws {
         try fixture.install()
         try writeRiskRows()
         try fixture.write("protect-computers", rows: [
@@ -358,26 +358,30 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         ])
         let now = FleetScopeWorkspace.day.addingTimeInterval(2 * 86_400)
         let workspace = try WorkspaceID(validating: fixture.profile)
-        let scope = FleetScope(excludesUnmanaged: true)
-        let own = scope.unmanagedKeys(
+        let on = FleetScope(excludesUnmanaged: true)
+        let own = on.unmanagedKeys(
             computers: try fixture.fixtureRows("computers"),
             compliance: try fixture.fixtureRows("device-compliance"))
-        let lines = LineLog()
-        func protect(_ keys: UnmanagedKeys?) -> MobileSummary.Share?? {
-            ReportEngine.protectSummaryFigures(
+        let protectLines = LineLog(), securityCloudLines = LineLog()
+        func protect(
+            _ keys: UnmanagedKeys?, scope: FleetScope
+        ) throws -> ProtectSummaryFigures.Computers {
+            try XCTUnwrap(ReportEngine.protectSummaryFigures(
                 dataDir: fixture.dataDir, workspace: workspace, landed: ["protect-computers"],
                 maxCacheAgeHours: 72, now: now, scope: scope, keys: keys,
-                onLine: { lines.add($0.text) })?.computers.map(\.matched)
+                onLine: { protectLines.add($0.text) })?.computers)
         }
-        func securityCloud(_ keys: UnmanagedKeys?) -> Bool? {
-            ReportEngine.securityCloudSummaryFigures(
+        func securityCloud(
+            _ keys: UnmanagedKeys?, scope: FleetScope
+        ) throws -> SecurityCloudSummaryFigures {
+            try XCTUnwrap(ReportEngine.securityCloudSummaryFigures(
                 dataDir: fixture.dataDir, workspace: workspace, landed: ["security-risk"],
                 maxCacheAgeHours: 72, now: now, scope: scope, mobileScope: .whole, keys: keys,
-                onLine: { lines.add($0.text) }).map { $0.matched != nil }
+                onLine: { securityCloudLines.add($0.text) }))
         }
         // Set up: with the compliance file inside the limit, deriving the keys counts the match.
-        XCTAssertNotNil(protect(nil) ?? nil, "set up: Protect counts it")
-        XCTAssertEqual(securityCloud(nil), true, "set up: Security Cloud counts it")
+        XCTAssertNotNil(try protect(nil, scope: on).matched, "set up: Protect counts it")
+        XCTAssertNotNil(try securityCloud(nil, scope: on).matched, "set up: Security Cloud does")
 
         // The compliance file is three days older than the computers file: past 72 hours.
         let compliance = try fixture.fixtureRows("device-compliance")
@@ -386,11 +390,69 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         try fixture.write(
             "device-compliance", rows: compliance,
             day: FleetScopeWorkspace.day.addingTimeInterval(-3 * 86_400))
-        XCTAssertNil(protect(nil) ?? nil, "Protect: the earlier share stands")
-        XCTAssertEqual(securityCloud(nil), false, "Security Cloud: no match is recorded")
-        XCTAssertTrue(lines.all.contains { $0.contains("device-compliance") }, "\(lines.all)")
-        XCTAssertNotNil(protect(own) ?? nil, "the run's own keys are used as they are")
-        XCTAssertEqual(securityCloud(own), true)
+        let protectLine =
+            "[info] Jamf Protect match left out: device-compliance is older than 72 hours"
+        let securityCloudLine =
+            "[info] Security Cloud match left out: device-compliance is older than 72 hours"
+        let derivedProtect = try protect(nil, scope: on)
+        XCTAssertEqual(derivedProtect.matchWithheld, true)
+        XCTAssertNil(derivedProtect.matched)
+        XCTAssertEqual(derivedProtect.count, 2, "the count is this run's own")
+        let derivedSecurityCloud = try securityCloud(nil, scope: on)
+        XCTAssertEqual(derivedSecurityCloud.matchWithheld, true)
+        XCTAssertNil(derivedSecurityCloud.matched)
+        XCTAssertEqual(derivedSecurityCloud.count, 3)
+        XCTAssertTrue(protectLines.all.contains(protectLine), "\(protectLines.all)")
+        XCTAssertTrue(
+            securityCloudLines.all.contains(securityCloudLine), "\(securityCloudLines.all)")
+
+        let ownProtect = try protect(own, scope: on)
+        XCTAssertEqual(ownProtect.matchWithheld, false, "the run's own keys are used as they are")
+        XCTAssertNotNil(ownProtect.matched)
+        XCTAssertEqual(try securityCloud(own, scope: on).matchWithheld, false)
+        XCTAssertEqual(
+            try protect(nil, scope: .whole).matchWithheld, false,
+            "the switch is off: no keys to derive")
+        XCTAssertEqual(try securityCloud(nil, scope: .whole).matchWithheld, false)
+    }
+
+    /// The summary the later run writes keeps the share the day already had when the match is
+    /// withheld, beside this run's own counts.
+    func testAWithheldMatchLeavesTheDaysEarlierShareInTheSummary() throws {
+        try fixture.install()
+        try writeRiskRows()
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        let first = try finalize(FleetScopeWorkspace.day, keys: try XCTUnwrap(landed.scopeKeys))
+        XCTAssertEqual(first.securityCloudMatched, .init(met: 1, of: 2), "set up: the day's share")
+        // A newer computers file names Mac 10 unmanaged, so keys derived from the files would
+        // count another set than the day did, as the aged compliance file below can.
+        try flipMac10Unmanaged()
+        try FileManager.default.removeItem(
+            at: fixture.dataDir.appendingPathComponent("device-compliance"))
+        try fixture.write(
+            "device-compliance", rows: try fixture.fixtureRows("device-compliance"),
+            day: FleetScopeWorkspace.day.addingTimeInterval(-8 * 86_400))
+        let later = try finalize(FleetScopeWorkspace.day, keys: nil)
+        XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(later.securityCloudDeviceCount, first.securityCloudDeviceCount)
+    }
+
+    func testAWithheldProtectMatchKeepsTheEarlierShareAndTakesTheNewCount() {
+        let summary = DailySummary(
+            date: "2026-11-07", totalDevices: 10, fileVaultPct: 90, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", protectComputerCount: 5, protectMatched: .init(met: 4, of: 5))
+        let withheld = ProtectSummaryFigures(
+            computers: .init(count: 7, matched: nil, matchWithheld: true))
+        let kept = summary.withEnvironment(products: nil, protect: withheld)
+        XCTAssertEqual(kept.protectComputerCount, 7)
+        XCTAssertEqual(kept.protectMatched, .init(met: 4, of: 5))
+        let measured = ProtectSummaryFigures(computers: .init(count: 7, matched: nil))
+        XCTAssertNil(summary.withEnvironment(products: nil, protect: measured).protectMatched,
+                     "a match this run made as nothing to match replaces the earlier one")
     }
 
     func testADayKeptAsItWasLeavesNoKeysForTheFinalizeToCountUnder() throws {

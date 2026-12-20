@@ -378,7 +378,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
     }
 
     /// This summary with `products` unioned in (nil leaves it) and the four Protect fields
-    /// replaced by each group of `protect` that this run measured.
+    /// replaced by each group of `protect` that this run measured. A match this run withheld
+    /// (`matchWithheld`) was not measured, so the earlier share stays beside the new count.
     func withEnvironment(
         products added: [String]?, protect: ProtectSummaryFigures?,
         securityCloud: SecurityCloudSummaryFigures? = nil,
@@ -390,7 +391,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         if let added { resolved.products = Array(Set(products ?? []).union(added)).sorted() }
         if let computers = protect?.computers {
             resolved.protectComputerCount = computers.count
-            resolved.protectMatched = computers.matched
+            if !computers.matchWithheld { resolved.protectMatched = computers.matched }
         }
         if let alerts = protect?.alerts {
             resolved.protectOpenAlerts = alerts.open
@@ -407,7 +408,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
         }
         if let securityCloud {
             resolved.securityCloudDeviceCount = securityCloud.count
-            resolved.securityCloudMatched = securityCloud.matched
+            if !securityCloud.matchWithheld {
+                resolved.securityCloudMatched = securityCloud.matched
+            }
             resolved.securityCloudRiskCounts = securityCloud.riskCounts
         }
         if let health = serverHealth, let expiries = health.expiries {

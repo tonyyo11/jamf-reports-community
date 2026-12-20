@@ -105,7 +105,8 @@ extension ReportEngine {
     /// match goes through `ProtectProCorrelation.load`, the Protect screen's own calculator,
     /// against Jamf School devices only when `school` is set; it is left out of a Protect-only
     /// environment (`hasInventory` false) and against an inventory snapshot past
-    /// `max_cache_age_hours`, the summary builder's own rule.
+    /// `max_cache_age_hours`, the summary builder's own rule; in that case the figures say it
+    /// was withheld, so the day's earlier share stands.
     static func protectSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
@@ -134,7 +135,8 @@ extension ReportEngine {
                     protect: snapshot.computers, profile: workspace.name, demoMode: false,
                     school: school, scope: scope, keys: keys)?.matchedShare
                 : nil
-            figures.computers = .init(count: snapshot.computers.count, matched: matched)
+            figures.computers = .init(
+                count: snapshot.computers.count, matched: matched, matchWithheld: stale != nil)
         }
         if readable("protect-alerts"), !snapshot.unreadableKinds.contains("protect-alerts") {
             figures.alerts = protectAlertFigures(snapshot.alerts)
@@ -184,13 +186,13 @@ extension ReportEngine {
     /// snapshot too when the Macs left out are derived from the newest files (`keys` nil with the
     /// switch on: a kept day, or a rebuild that did not land). The summary builder reads that
     /// snapshot under `max_cache_age_hours`, so a derivation from one past the limit would count
-    /// another exclusion set than the day was counted under; the match is left out then and the
-    /// earlier share stands. A source turned off is not known here: an old file of one still
-    /// counts, as far as the age rule lets it.
+    /// another exclusion set than the day was counted under; the match is withheld then and the
+    /// day's earlier share stands (`matchWithheld`). A source turned off is not known here: an
+    /// old file of one still counts, as far as the age rule lets it.
     private static func matchInputKinds(
         inventory: [String], scope: FleetScope, keys: UnmanagedKeys?
     ) -> [String] {
-        inventory + (scope.excludesUnmanaged && keys == nil ? CoreDashboard.complianceKinds : [])
+        inventory + (scope.excludesUnmanaged && keys == nil ? ["device-compliance"] : [])
     }
 
     /// The first of `kinds` whose newest snapshot exists and is past the age limit; nil when
@@ -249,6 +251,7 @@ extension ReportEngine {
         guard landed.contains(securityRiskKind),
               let rows = SecurityRiskRow.load(dataDir: dataDir) else { return nil }
         var correlation: SecurityCloudCorrelation?
+        var withheld = false
         if hasInventory, !school {
             // The mobile rows come from whichever kind the reader picks (it can be the legacy one).
             let mobile = MobileFleetService.load(dataDir: dataDir)
@@ -259,13 +262,14 @@ extension ReportEngine {
                 dataDir: dataDir, kinds: kinds, maxCacheAgeHours: maxCacheAgeHours,
                 now: now) {
                 logMatchLeftOut("Security Cloud", kind: stale, hours: maxCacheAgeHours, onLine)
+                withheld = true
             } else {
                 correlation = SecurityCloudCorrelation.load(
                     rows: rows, profile: workspace.name, mobile: mobile, scope: scope,
                     mobileScope: mobileScope, keys: keys)
             }
         }
-        return .init(rows: rows, correlation: correlation)
+        return .init(rows: rows, correlation: correlation, matchWithheld: withheld)
     }
 
     /// Adds `products` and the Protect figures to today's summary (P9-R1, R2, R4). Creates a

@@ -9,16 +9,21 @@ struct SecurityCloudSummaryFigures: Equatable, Sendable {
     var matched: MobileSummary.Share?
     /// By lower-cased `riskCategory`; nil when no row carries one.
     var riskCounts: [String: Int]?
+    /// The match was not made because an input was past `max_cache_age_hours`, so this run
+    /// measured no share: the summary keeps the earlier `matched` instead of blanking it.
+    var matchWithheld = false
 }
 
 extension SecurityCloudSummaryFigures {
     /// The one builder of the figures, for the engine and the demo: every row counts, the match
     /// is the correlation's (nil when none could be made). In an extension to keep the
     /// memberwise initializer.
-    init(rows: [SecurityRiskRow], correlation: SecurityCloudCorrelation?) {
+    init(
+        rows: [SecurityRiskRow], correlation: SecurityCloudCorrelation?, matchWithheld: Bool = false
+    ) {
         self.init(
             count: rows.count, matched: correlation?.matchedShare,
-            riskCounts: SecurityRiskRow.riskCounts(rows))
+            riskCounts: SecurityRiskRow.riskCounts(rows), matchWithheld: matchWithheld)
     }
 }
 
