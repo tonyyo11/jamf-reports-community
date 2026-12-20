@@ -273,6 +273,21 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
             atPath: area.appendingPathComponent("Jamf-Reports/\(profile)/config.yaml").path))
     }
 
+    /// The folder is on shared storage (a sync marker) and no link leads into it: the link on
+    /// the way leads to a local folder, as `/var` does.
+    func testARealSharedFolderReachedThroughALocalLinkedFolderStillSaves() throws {
+        let area = try folder("real-area")
+        let shared = area.appendingPathComponent("Team", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: shared.appendingPathComponent(".stfolder"), withIntermediateDirectories: true)
+        try link(home.appendingPathComponent("area-link"), to: area)
+        let root = home.appendingPathComponent("area-link/Team", isDirectory: true)
+
+        try save(root)
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: shared.appendingPathComponent("\(profile)/config.yaml").path))
+    }
+
     func testAPlainLocalRootStillSaves() throws {
         let root = try folder("plain-root")
         try save(root)

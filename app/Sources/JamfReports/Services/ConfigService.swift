@@ -826,22 +826,22 @@ enum ConfigService {
     /// or leads to, shared or synced storage. `configURL` resolves the root before
     /// `rejectLinkedWorkspaceFolder` sees the path, so a root reached through a link would read
     /// as the plain local folder it leads to. The path is walked a component at a time as the
-    /// kernel resolves it (`LinkWalk`): every link on the way, in the root's own path and in the
-    /// text of each link met, is judged by the folder that holds it (`provider(for:)` resolves
-    /// links, so a link's own path would read as where it leads), and the end of the walk by
-    /// where it leads. A real folder, on shared storage or not, saves; so does a link or a chain
-    /// of links on a local disk. A chain the kernel cannot follow (a loop, or more than 32 links)
-    /// has no end to judge: the save fails on it with the system's own error, and a link met
-    /// before that point is still judged.
+    /// kernel resolves it (`LinkWalk`), in the root's own path and in the text of each link met.
+    /// Each link is judged by the folder that holds it (`provider(for:)` resolves links, so a
+    /// link's own path would read as where it leads) and by the folder it leads to. A real
+    /// folder, on shared storage or not, saves; so does a link or a chain of links on a local
+    /// disk, and a real folder reached through a local link (`/var` is one). A chain the kernel
+    /// cannot follow (a loop, or more than 32 links) has no end to judge: the save fails on it
+    /// with the system's own error, and every link met before that point is still judged.
     static func rejectLinkedWorkspacesFolder(
         for operation: String, under root: URL? = nil,
         isSharedStorage: (URL) -> Bool = { sharedForLinkRefusal($0) }
     ) throws {
         let stored = root ?? ProfileService.workspacesRoot()
         let walk = LinkWalk(stored.path)
-        guard !walk.linkParents.isEmpty,
-              walk.linkParents.contains(where: isSharedStorage)
-                || (walk.finished && isSharedStorage(walk.end)) else { return }
+        guard walk.links.contains(where: {
+            isSharedStorage($0.parent) || ($0.lead.map(isSharedStorage) ?? false)
+        }) else { return }
         AppLogger.event(.collect, .error,
             "\(operation) refused: the workspaces folder is a link into shared storage")
         throw ConfigError.linkedWorkspacesFolder(link: stored.standardizedFileURL, target: walk.end)
@@ -854,32 +854,54 @@ enum ConfigService {
         /// Links followed before the kernel gives up (ELOOP).
         static let maxLinks = 32
 
+        /// A link met on the way.
+        struct Link {
+            /// The folder that holds it, resolved.
+            let parent: URL
+            /// The folder its text leads to, once every link in that text is resolved; nil when
+            /// the walk stopped inside it.
+            var lead: URL?
+        }
+
         /// Where the path leads, links resolved; a name that does not exist is kept as written.
         let end: URL
-        /// The folder that holds each link met, resolved, in the order met.
-        let linkParents: [URL]
+        /// The links met, in the order met.
+        let links: [Link]
         /// False when the walk stopped at `maxLinks` links (a loop, or too long a chain).
         let finished: Bool
 
+        private enum Step {
+            case name(String)
+            /// The text of link `n` is used up: the folder reached is where it leads.
+            case leave(Int)
+        }
+
         init(_ path: String) {
-            var pending = Array(path.split(separator: "/").map(String.init).reversed())
+            var pending = path.split(separator: "/").reversed().map { Step.name(String($0)) }
             var resolved: [String] = []
-            var parents: [URL] = []
+            var links: [Link] = []
             var finished = true
-            while let name = pending.popLast() {
-                if name == "." { continue }
-                if name == ".." { _ = resolved.popLast(); continue }
-                let here = "/" + (resolved + [name]).joined(separator: "/")
-                // Not a link, a missing name, or a folder the kernel cannot search either: a name.
-                guard let text = try? FileManager.default.destinationOfSymbolicLink(atPath: here)
-                else { resolved.append(name); continue }
-                guard parents.count < Self.maxLinks else { finished = false; break }
-                parents.append(Self.folder(resolved))
-                if text.hasPrefix("/") { resolved = [] }
-                pending.append(contentsOf: text.split(separator: "/").map(String.init).reversed())
+            walk: while let step = pending.popLast() {
+                switch step {
+                case .leave(let index): links[index].lead = Self.folder(resolved)
+                case .name("."): continue
+                case .name(".."): _ = resolved.popLast()
+                case .name(let name):
+                    // Not a link, a missing name, or a folder the kernel cannot search either: a
+                    // plain name.
+                    guard let text = try? FileManager.default.destinationOfSymbolicLink(
+                        atPath: "/" + (resolved + [name]).joined(separator: "/"))
+                    else { resolved.append(name); continue }
+                    guard links.count < Self.maxLinks else { finished = false; break walk }
+                    links.append(Link(parent: Self.folder(resolved)))
+                    pending.append(.leave(links.count - 1))
+                    if text.hasPrefix("/") { resolved = [] }
+                    let parts = text.split(separator: "/").reversed().map { Step.name(String($0)) }
+                    pending.append(contentsOf: parts)
+                }
             }
             self.end = Self.folder(resolved)
-            self.linkParents = parents
+            self.links = links
             self.finished = finished
         }
 
