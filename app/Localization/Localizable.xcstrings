@@ -110223,6 +110223,86 @@
         }
       }
     },
+    "No values collected yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Werte erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no se han recopilado valores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune valeur collectée pour l’instant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun valore ancora raccolto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "値はまだ収集されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda sem valores coletados"
+          }
+        }
+      }
+    },
+    "No values could be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es konnten keine Werte gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer valores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune valeur n’a pu être lue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere alcun valore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "値を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler nenhum valor"
+          }
+        }
+      }
+    },
     "No version data for %@ in the latest collect" : {
       "localizations" : {
         "de" : {
@@ -154863,12 +154943,12 @@
         }
       }
     },
-    "The Extension Attribute definitions could not be read, so types are guessed from the values and an Extension Attribute with no values is missing." : {
+    "The Extension Attribute definitions could not be read, so types are guessed from the values and any Extension Attribute with no values is left out." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Definitionen der Erweiterungsattribute konnten nicht gelesen werden; daher werden die Typen aus den Werten abgeleitet, und ein Erweiterungsattribut ohne Werte fehlt."
+            "value" : "Die Definitionen der Erweiterungsattribute konnten nicht gelesen werden; daher werden die Typen aus den Werten abgeleitet, und Erweiterungsattribute ohne Werte fehlen."
           }
         },
         "es" : {
@@ -154880,13 +154960,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les définitions des attributs d’extension n’ont pas pu être lues ; les types sont donc déduits des valeurs et un attribut d’extension sans valeur est absent."
+            "value" : "Les définitions des attributs d’extension n’ont pas pu être lues ; les types sont donc déduits des valeurs et tout attribut d’extension sans valeur est absent."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile leggere le definizioni degli attributi di estensione, quindi i tipi vengono dedotti dai valori e un attributo di estensione senza valori non compare."
+            "value" : "Non è stato possibile leggere le definizioni degli attributi di estensione, quindi i tipi vengono dedotti dai valori e gli attributi di estensione senza valori non compaiono."
           }
         },
         "ja" : {
@@ -154898,7 +154978,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler as definições dos atributos de extensão, então os tipos são deduzidos dos valores e um atributo de extensão sem valores fica de fora."
+            "value" : "Não foi possível ler as definições dos atributos de extensão, então os tipos são deduzidos dos valores e todo atributo de extensão sem valores fica de fora."
           }
         }
       }
@@ -156665,6 +156745,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler os dados coletados, então as parcelas não são exibidas."
+          }
+        }
+      }
+    },
+    "The collected values and the Extension Attribute definitions could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die erfassten Werte und die Definitionen der Erweiterungsattribute konnten nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los valores recopilados ni las definiciones de los atributos de extensión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les valeurs collectées et les définitions des attributs d’extension n’ont pas pu être lues."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere i valori raccolti né le definizioni degli attributi di estensione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集済みの値と拡張属性の定義を読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os valores coletados nem as definições dos atributos de extensão."
           }
         }
       }

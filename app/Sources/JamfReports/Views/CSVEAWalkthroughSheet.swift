@@ -56,6 +56,11 @@ struct CSVEAWalkthroughSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     guidanceCard
+                    // Above the list it qualifies: set by the load, so it moves nothing under a
+                    // click, and the Add button below stays in view when the list is long.
+                    if let loadWarning {
+                        loadWarningBanner(loadWarning)
+                    }
                     TipView(WalkthroughTips.adoptTarget)
                     if !loaded {
                         loadingState
@@ -63,9 +68,6 @@ struct CSVEAWalkthroughSheet: View {
                         noCandidatesState
                     } else {
                         candidatesCard
-                    }
-                    if let loadWarning {
-                        errorBanner(loadWarning)
                     }
                     if let adoptError {
                         errorBanner(adoptError)
@@ -190,6 +192,8 @@ struct CSVEAWalkthroughSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(ea.name), \(ea.type)")
+            // The label replaces the row's text, so the note is spoken as the hint.
+            .accessibilityHint(rowNotes[ea.id] ?? "")
             .accessibilityValue(selected.contains(ea.id) ? L("Selected") : L("Not selected"))
             .accessibilityAddTraits(.isButton)
 
@@ -361,9 +365,9 @@ struct CSVEAWalkthroughSheet: View {
         }
     }
 
-    /// The empty state of the collected list. A file that could not be read is not a fleet that
-    /// collected none, so it never says "collected yet"; everything left is already tracked wins
-    /// over it, since the banner names the unreadable file.
+    /// The empty state of the collected list. A file that could not be read whole (unreadable or
+    /// cut short) is not a fleet that collected none, so it never says "collected yet";
+    /// everything left is already tracked wins over it, since the banner names the file.
     static func emptyState(
         read: CollectedEARead?, alreadyTracked: Int
     ) -> (title: String, message: String) {
@@ -371,12 +375,22 @@ struct CSVEAWalkthroughSheet: View {
             return (L("Every collected EA is already tracked."),
                     L("All \(alreadyTracked) are in config.yaml."))
         }
-        if read?.unreadable.isEmpty == false {
+        if read?.warning != nil {
             return (L("Collected Extension Attributes could not be read."),
                     L("Refresh from the Overview to collect them again, or import a CSV export once."))
         }
         return (L("No Extension Attributes collected yet."),
                 L("Refresh from the Overview to collect them, or import a CSV export once."))
+    }
+
+    /// A collected file that could not be read whole: a warning, not a failed action.
+    private func loadWarningBanner(_ message: String) -> some View {
+        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(Theme.Colors.fg2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func errorBanner(_ message: String) -> some View {

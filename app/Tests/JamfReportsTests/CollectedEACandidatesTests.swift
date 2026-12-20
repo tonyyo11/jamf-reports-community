@@ -188,9 +188,10 @@ final class CollectedEACandidatesTests: XCTestCase {
         XCTAssertTrue(read.candidates.isEmpty)
         let text = CSVEAWalkthroughSheet.emptyState(read: read, alreadyTracked: 0)
         XCTAssertEqual(text.title, "Collected Extension Attributes could not be read.")
-        let warning = try XCTUnwrap(read.warning)
-        XCTAssertTrue(warning.contains("values file could not be read"))
-        XCTAssertTrue(warning.contains("definitions could not be read"))
+        XCTAssertEqual(
+            read.warning,
+            "The collected values and the Extension Attribute definitions could not be read.",
+            "one sentence, not two about the same empty list")
     }
 
     @MainActor
@@ -221,7 +222,53 @@ final class CollectedEACandidatesTests: XCTestCase {
         XCTAssertEqual(
             read.warning,
             "The Extension Attribute definitions could not be read, so types are guessed from the "
-                + "values and an Extension Attribute with no values is missing.")
+                + "values and any Extension Attribute with no values is left out.")
+    }
+
+    /// With the definitions unreadable a row with no value came from the values file alone, so
+    /// its note does not say "Defined in Jamf Pro".
+    func test_aRowWithNoValueDoesNotClaimADefinitionWhenDefinitionsCouldNotBeRead() throws {
+        let empty = #"[{"definition_id":"1","device":"Mac-1","ea_name":"Falcon","value":""}]"#
+        let read = CollectedEACandidates.load(
+            dataDir: try dataFolder(values: empty, definitions: "{"), tracked: [])
+        XCTAssertEqual(read.candidates.map(\.name), ["Falcon"])
+        XCTAssertTrue(read.candidates.allSatisfy(\.hasNoValues))
+        XCTAssertEqual(read.noValuesNote, "No values collected yet")
+        XCTAssertEqual(
+            CollectedEARead(
+                candidates: [], unreadable: ["computer-extension-attributes", "ea-results"]
+            ).noValuesNote, "No values could be read")
+    }
+
+    /// A cut-short file whose rows give no candidate is still not "collected yet".
+    @MainActor
+    func test_aSalvagedFileWithNoCandidateDoesNotSayNothingWasCollected() {
+        let read = CollectedEARead(candidates: [], unreadable: [], valuesSalvaged: true)
+        XCTAssertEqual(
+            CSVEAWalkthroughSheet.emptyState(read: read, alreadyTracked: 0).title,
+            "Collected Extension Attributes could not be read.")
+    }
+
+    /// A kind folder that is a link, and a newest entry that is not a regular file, are there
+    /// and cannot be read: not "none collected".
+    func test_aLinkedKindFolderOrANewestEntryThatIsNotAFileIsUnreadable() throws {
+        let dir = try dataFolder(values: nil, definitions: Self.definedOnce)
+        let elsewhere = dir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("ea-results", isDirectory: true),
+            withDestinationURL: elsewhere)
+        var read = CollectedEACandidates.load(dataDir: dir, tracked: [])
+        XCTAssertEqual(read.unreadable, ["ea-results"], "the linked folder is named")
+        XCTAssertEqual(read.candidates.map(\.name), ["Declared"], "the other kind still offers")
+
+        let planted = try dataFolder(values: Self.oneValue, definitions: Self.definedOnce)
+        try FileManager.default.createSymbolicLink(
+            at: planted.appendingPathComponent(
+                "computer-extension-attributes/computer-extension-attributes_20260401T000000.json"),
+            withDestinationURL: elsewhere)
+        read = CollectedEACandidates.load(dataDir: planted, tracked: [])
+        XCTAssertEqual(read.unreadable, ["computer-extension-attributes"])
     }
 
     /// A truncated values file decodes the rows before the cut. The list keeps them and says the

@@ -40,23 +40,33 @@ struct CollectedEARead: Sendable {
 
     /// What the walkthrough says about the files it could not read whole; nil when all read.
     var warning: String? {
+        let values = unreadable.contains(CollectedEACandidates.valuesKind)
+        let definitions = unreadable.contains(CollectedEACandidates.definitionsKind)
+        if values && definitions {
+            return L("The collected values and the Extension Attribute definitions could not be read.")
+        }
         var sentences: [String] = []
-        if unreadable.contains(CollectedEACandidates.valuesKind) {
+        if values {
             sentences.append(L("The collected values file could not be read, so no values are shown."))
         } else if valuesSalvaged {
             sentences.append(L("The newest collected values file was cut short, so the list may be missing Extension Attributes and values."))
         }
-        if unreadable.contains(CollectedEACandidates.definitionsKind) {
-            sentences.append(L("The Extension Attribute definitions could not be read, so types are guessed from the values and an Extension Attribute with no values is missing."))
+        if definitions {
+            sentences.append(L("The Extension Attribute definitions could not be read, so types are guessed from the values and any Extension Attribute with no values is left out."))
         }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 
-    /// The caption of a defined Extension Attribute that has no value in the list.
+    /// The caption of an Extension Attribute that has no value in the list. "Defined in Jamf
+    /// Pro" is only said when the definitions were read: without them the row came from the
+    /// values file alone.
     var noValuesNote: String {
-        valuesIncomplete
-            ? L("Defined in Jamf Pro; no values could be read")
-            : L("Defined in Jamf Pro; no values collected yet")
+        switch (unreadable.contains(CollectedEACandidates.definitionsKind), valuesIncomplete) {
+        case (false, true): L("Defined in Jamf Pro; no values could be read")
+        case (false, false): L("Defined in Jamf Pro; no values collected yet")
+        case (true, true): L("No values could be read")
+        case (true, false): L("No values collected yet")
+        }
     }
 }
 
@@ -73,8 +83,15 @@ enum CollectedEACandidates {
         var unreadable: [String] = []
         var salvaged = false
         func read<T>(_ kind: String, decode: (Data) -> T?) -> T? {
-            guard let file = FileManager.newestJSONFile(
-                in: dataDir.appendingPathComponent(kind, isDirectory: true)) else { return nil }
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            // A linked folder, or a newest entry that is not a regular file, is there and
+            // cannot be read: the seam every reader that claims "none collected" asks first.
+            if FileManager.isLink(folder)
+                || FileManager.plantedNewestSnapshot(in: folder, fileExtension: "json") != nil {
+                unreadable.append(kind)
+                return nil
+            }
+            guard let file = FileManager.newestJSONFile(in: folder) else { return nil }
             if let data = BoundedFile.readLogged(file, inside: dataDir) {
                 if let value = decode(data) { return value }
                 AppLogger.event(.collect, .error, "\(kind): newest snapshot could not be decoded")
