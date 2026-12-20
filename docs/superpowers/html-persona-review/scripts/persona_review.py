@@ -934,7 +934,31 @@ def selftest():
     selftest_inputs()
     selftest_cli()
     selftest_js()
+    selftest_fixture_counts()
     print("selftest passed")
+
+
+def selftest_fixture_counts():
+    """The Mac counts SKILL.md names as the fixtures' one allowed disagreement are what the
+    committed fixtures hold, so the exception cannot outlive a change to them."""
+    data = SOURCE_ROOTS[1] / "jamf-cli-data"
+
+    def read(kind):
+        return json.loads((data / kind / f"{kind}.json").read_text(encoding="utf-8"))
+
+    rows = read("overview")
+    overview = [r.get("value") for r in rows if r.get("resource") == "Managed Computers"]
+    devices = [r for r in read("security") if r.get("section") == "device"]
+    got = (len(read("computers-list")), overview, len(devices))
+    assert got == (3, ["101"], 101), f"the fixtures' Mac counts changed: {got}; update SKILL.md"
+    skill = " ".join((HERE / "SKILL.md").read_text(encoding="utf-8").split())
+    for phrase in (
+        "`computers` file has 3 rows",
+        "`overview` file says 101",
+        "has 101 device rows",
+        "A count that differs from the source it names",  # the exception is not wider than this
+    ):
+        assert phrase in skill, f"SKILL.md no longer says: {phrase}"
 
 
 def refuses(fn, *args):

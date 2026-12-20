@@ -160,8 +160,11 @@ characters and `://` in `findings.md`; `findings.json` keeps the raw values.
   test.
 - The staged fixtures disagree on the Mac count by design: the `computers` file has 3 rows, the
   `overview` file says 101 and the `security` file has 101 device rows. The report names each source
-  ("Macs: 3 (computers list)", "from the security report"), so a "Macs" finding that does not say it
-  lacks a source is the fixture, not a defect. The `security` file reports SIP for 1 Mac and
+  ("Macs: 3 (computers list)", "from the security report"). That disagreement between correct
+  counts is the whole exception: a count equal to the number in the source it names (3 for the
+  computers list, 101 for the overview and security files) is the fixture, not a defect. A count that
+  differs from the source it names, a count that names no source, or one source given two different
+  counts is a defect; report it. The `security` file reports SIP for 1 Mac and
   `NOT_COLLECTED` for 100, and the `patch-status` file holds two titles with no devices; a share with
   no base or a "0 titles behind" on them is a defect.
 - "Focus unmeasurable" means the page showed no ring on the known-good control, not that focus is fine.
