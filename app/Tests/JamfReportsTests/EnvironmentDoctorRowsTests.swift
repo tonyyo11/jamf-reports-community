@@ -208,6 +208,43 @@ final class EnvironmentDoctorRowsTests: XCTestCase {
         XCTAssertEqual(ExportNaming.filePrefix(profile: "Fabrikam"), "acmecorp")
     }
 
+    /// A config.yaml no reader can use (here a link) names no login; the pin this Mac made
+    /// when the file could be read still holds the Protect login it named, and a bundle made to
+    /// debug that file hides it.
+    func testTheLoginsThisMacPinnedAreSeededForAConfigNoReaderCanUse() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("jrc-pinlogin-\(UUID().uuidString)")
+        try fm.createDirectory(
+            at: root.appendingPathComponent("Fabrikam"), withIntermediateDirectories: true)
+        let elsewhere = root.appendingPathComponent("elsewhere.yaml")
+        try "protect:\n  profile: fabrikam-protect\n".write(
+            to: elsewhere, atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(
+            at: root.appendingPathComponent("Fabrikam/config.yaml"), withDestinationURL: elsewhere)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        // After the root is set: the app's support folder moves with it under a test.
+        let appSupport = AppSupport.resolved(home: fm.homeDirectoryForCurrentUser)
+        var pin = try JSONDecoder().decode(SharedConfigPin.self, from: Data("{}".utf8))
+        pin.protectProfile = "fabrikam-protect"
+        pin.platformProfile = "fabrikam-platform"
+        let store = try XCTUnwrap(
+            SharedConfigPin.storeURL(workspace: "Fabrikam", appSupport: appSupport))
+        try fm.createDirectory(
+            at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try SharedConfigPin.save(pin, profile: "Fabrikam", appSupport: appSupport)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? fm.removeItem(at: root)
+        }
+        XCTAssertNotNil(EnvironmentProfiles.read(workspace: "Fabrikam").unreadable)
+        XCTAssertEqual(
+            SharedConfigPin.load(profile: "Fabrikam", appSupport: appSupport)?.protectProfile,
+            "fabrikam-protect")
+        let forms = LogRedactor.profileNameForms(of: "Fabrikam")
+        XCTAssertTrue(forms.contains("fabrikam-protect"), "\(forms)")
+        XCTAssertTrue(forms.contains("fabrikam-platform"), "\(forms)")
+    }
+
     /// The seed matches whole words in any case, so a prefix spelled like the default, a year or a
     /// date, or a word the logs are made of is not seeded: it would mask that text everywhere.
     func testAFilePrefixThatWouldMaskOrdinaryTextSeedsNothing() throws {
