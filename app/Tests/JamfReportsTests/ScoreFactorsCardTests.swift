@@ -101,6 +101,15 @@ final class ScoreFactorsCardTests: XCTestCase {
         XCTAssertEqual(status(sip, judgedNone), "No data yet")
     }
 
+    func testStatusSaysCouldNotBeReadWhenTheDataOrConfigWasUnreadable() {
+        let sip = Factor(.sip, weight: 10)
+        for unread in [ScoreFactorsSnapshot.Unread.config, .data] {
+            XCTAssertEqual(
+                status(sip, ScoreFactorsSnapshot(unread: unread)), "Could not be read",
+                "unread data is not \"no data yet\" (\(unread))")
+        }
+    }
+
     func testStatusNamesAControlSetToIgnore() {
         let policy = SecurityControlPolicy(sip: .ignore, gatekeeper: .warning)
         XCTAssertEqual(status(Factor(.sip, weight: 10), policy: policy),

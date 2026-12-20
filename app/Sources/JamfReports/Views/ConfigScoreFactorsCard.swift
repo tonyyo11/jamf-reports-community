@@ -279,7 +279,10 @@ struct ScoreFactorsCard: View {
         default:
             break
         }
-        guard let share = snapshot.measures[factor.key]?.share else { return L("No data yet") }
+        // Data that is there and could not be read is not "no data yet".
+        guard let share = snapshot.measures[factor.key]?.share else {
+            return snapshot.unread == nil ? L("No data yet") : L("Could not be read")
+        }
         return L("\(format.text(share)) of Macs pass")
     }
 
