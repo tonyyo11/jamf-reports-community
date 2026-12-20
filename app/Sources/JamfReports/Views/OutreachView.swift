@@ -100,9 +100,30 @@ struct OutreachView: View {
         StaleRule(days: configuredStaleDays, basis: snapshot.staleBasis)
     }
 
-    /// A Mac's stale age as the table shows it: days, or "never" for a Mac without a date the
-    /// rule counts.
-    private func ageText(_ device: DeviceInventoryRecord) -> String {
+    /// A Mac's stale age as the table shows it: days, "Never" for a Mac without a date the rule
+    /// counts, or a dash for a Mac with none. The source's own day count stands in when the rule
+    /// reads no date. The spoken label says the same in words, as the Devices list does.
+    static func daysSinceCell(_ age: StaleAge?, basis: String) -> (text: String, spoken: String) {
+        switch age {
+        case .never?:
+            return (L("Never"), L("Never"))
+        case .days(let days)?:
+            let text = String(days)
+            return (text, days == 1 ? L("\(text) day since \(basis)")
+                                    : L("\(text) days since \(basis)"))
+        case nil:
+            return ("\u{2014}", L("Unknown"))
+        }
+    }
+
+    private func ageCell(_ device: DeviceInventoryRecord) -> (text: String, spoken: String) {
+        let age = device.staleAge(staleRule, now: screenNow)
+            ?? device.daysSinceContact.map(StaleAge.days)
+        return Self.daysSinceCell(age, basis: staleRule.basisPhrase)
+    }
+
+    /// The same age in the copied CSV, which stays English like every export.
+    private func csvAge(_ device: DeviceInventoryRecord) -> String {
         guard let age = device.staleAge(staleRule, now: screenNow) else {
             return device.daysSinceContact.map(String.init) ?? "\u{2014}"
         }
@@ -367,8 +388,8 @@ struct OutreachView: View {
                         .width(min: 100, ideal: 100)
 
                         TableColumn("Days Since") { device in
-                            let age = ageText(device)
-                            Text(age)
+                            let cell = ageCell(device)
+                            Text(cell.text)
                                 .font(Theme.Fonts.mono(11, weight: .semibold))
                                 .foregroundStyle(Self.daysSinceColor(
                                     device.staleAge(staleRule, now: screenNow),
@@ -377,8 +398,7 @@ struct OutreachView: View {
                                 // The relative date had a column of its own, which made the
                                 // table about 110 pt wider than the page at the default window.
                                 .help(relativeDate(from: device.lastContact))
-                                .accessibilityLabel(
-                                    age == "1" ? L("\(age) day since \(staleRule.basisPhrase)") : L("\(age) days since \(staleRule.basisPhrase)"))
+                                .accessibilityLabel(cell.spoken)
                         }
                         .width(min: 80, ideal: 80)
                     }
@@ -442,7 +462,7 @@ struct OutreachView: View {
             let serial = StaleDeviceService.csvField(device.displaySerial)
             let email = StaleDeviceService.csvField(device.email)
             let dept = StaleDeviceService.csvField(device.department)
-            csv += "\(name),\(serial),\(email),\(dept),\(ageText(device))\n"
+            csv += "\(name),\(serial),\(email),\(dept),\(csvAge(device))\n"
         }
         copy(text: csv, then: L("Copied table data"))
     }

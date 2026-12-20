@@ -21,6 +21,26 @@ final class OutreachViewTests: XCTestCase {
         XCTAssertEqual(OutreachView.fallbackSerial("C02XK1ZZJGH5"), "C02XK1ZZJGH5")
     }
 
+    // MARK: - Days Since cell
+
+    /// The cell's text and its spoken label come from the stale age, so a Mac that never had
+    /// the date is not read as "never days since check-in" and one with no date as "- days".
+    func testTheDaysSinceCellSpeaksEachAgeInItsOwnWords() {
+        let basis = "check-in"
+        let one = OutreachView.daysSinceCell(.days(1), basis: basis)
+        XCTAssertEqual(one.text, "1")
+        XCTAssertEqual(one.spoken, "1 day since check-in")
+        let many = OutreachView.daysSinceCell(.days(12), basis: basis)
+        XCTAssertEqual(many.text, "12")
+        XCTAssertEqual(many.spoken, "12 days since check-in")
+        let never = OutreachView.daysSinceCell(.never, basis: basis)
+        XCTAssertEqual(never.text, "Never")
+        XCTAssertEqual(never.spoken, "Never", "no day count to speak")
+        let none = OutreachView.daysSinceCell(nil, basis: basis)
+        XCTAssertEqual(none.text, "\u{2014}")
+        XCTAssertEqual(none.spoken, "Unknown", "no date: not '- days since check-in'")
+    }
+
     // MARK: - Days Since colour
 
     private func daysSinceColor(_ age: StaleAge?, days: Int) -> Color {
