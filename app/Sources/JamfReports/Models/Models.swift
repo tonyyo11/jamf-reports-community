@@ -1475,8 +1475,13 @@ struct TrendSeries: Identifiable, Sendable {
             if case .compliance = self, complianceIsProxy {
                 return L("Compliance (4-control proxy)")
             }
-            if case .compliance = self, let b = benchmarkLabel, !b.isEmpty { return b }
-            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty { return L("\(e) coverage") }
+            // Both names come from config.yaml: capped and stripped like every file text.
+            if case .compliance = self, let b = benchmarkLabel, !b.isEmpty {
+                return ConfigSchema.displayText(b)
+            }
+            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty {
+                return L("\(ConfigSchema.displayText(e)) coverage")
+            }
             return displayLabel
         }
         var unit: String {

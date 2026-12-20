@@ -192,17 +192,25 @@ extension ChartRenderer {
         guard width(word) > maxWidth else { return [word] }
         var pieces: [String] = []
         var piece = ""
+        var length = 0
         for character in word {
             let next = piece + String(character)
-            if piece.isEmpty || width(next) <= maxWidth {
+            if piece.isEmpty || (length < measuredCharacterCap && width(next) <= maxWidth) {
                 piece = next
+                length += 1
             } else {
                 pieces.append(piece)
                 piece = String(character)
+                length = 1
             }
         }
         return pieces + [piece]
     }
+
+    /// The most characters one piece or one fitted line is measured over. A row holds a few
+    /// hundred visible characters, so only zero-width ones (a run of U+200B in a device name)
+    /// get past it; without the cap each step measures the whole growing text again.
+    private static let measuredCharacterCap = 512
 
     // MARK: - Y axis
 
@@ -322,7 +330,7 @@ extension ChartRenderer {
     static func fitted(_ text: String, fontSize: CGFloat, maxWidth: CGFloat,
                        bold: Bool = false) -> String {
         guard textWidth(text, fontSize: fontSize, bold: bold) > maxWidth else { return text }
-        var chars = Array(text)
+        var chars = Array(text.prefix(measuredCharacterCap))
         while !chars.isEmpty {
             chars.removeLast()
             let candidate = String(chars).trimmingCharacters(in: .whitespaces) + "…"
