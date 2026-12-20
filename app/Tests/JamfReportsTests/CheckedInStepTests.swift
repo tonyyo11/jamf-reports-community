@@ -54,6 +54,21 @@ final class CheckedInStepTests: XCTestCase {
                        ["Checked in recently"])
     }
 
+    /// One reading of "only the mark changed", which the Trends note, the group roll-up's note
+    /// and the period report's note all ask.
+    func testOnlyTheMarkSeparatingTwoBasesIsTold() {
+        XCTAssertTrue(SecurityScoreFactor.differOnlyByMark([before, after]))
+        XCTAssertTrue(SecurityScoreFactor.differOnlyByMark([after, before, after]))
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark([before, before]), "one basis")
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark([nil, nil]), "none recorded")
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark([before, nil]),
+                       "a day with no basis weighed other inputs, not another count")
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark(
+            [before, "filevault=20,sip=10,checked_in@2=5"]), "a weight changed")
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark(
+            [before, after, "filevault=15,checked_in@2=5"]), "a factor left")
+    }
+
     func testTheScoreIsNotComparedAcrossTheStep() {
         let days = [scored("2026-12-01", before), scored("2026-12-02", after, score: 80)]
         XCTAssertFalse(MetricAlertEvaluator.sameBasis(.securityScore, days[1], days[0]))

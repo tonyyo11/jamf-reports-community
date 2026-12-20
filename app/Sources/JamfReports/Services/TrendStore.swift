@@ -649,7 +649,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         before: String, basis: String, date: String
     ) -> String? {
         let plain = SecurityScoreFactor.withoutDefinitionMarks
-        guard before != basis, plain(before) == plain(basis) else { return nil }
+        guard SecurityScoreFactor.differOnlyByMark([before, basis]) else { return nil }
         if before == plain(before) {
             return L("The Security Score is measured differently from \(date): \"Checked in\" now leaves out Macs with no usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so the change can account for the step there.")
         }

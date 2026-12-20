@@ -39,6 +39,10 @@ struct PeriodReportModel: Sendable {
         /// True when `scopeChanged` and an end's scope could not be established (an end that
         /// recorded no count): that end is not "counted", so the note says so.
         var scopeUncounted: Bool = false
+        /// True when the security score's two ends differ only by the checked-in count's mark
+        /// (`SecurityScoreFactor.differOnlyByMark`): the note then says so, not that inputs
+        /// changed.
+        var scoreMarkOnly: Bool = false
     }
 
     /// The About-sheet note for a row whose `definitionChanged` is set.
@@ -48,6 +52,10 @@ struct PeriodReportModel: Sendable {
     static let securityScoreDefinitionNote = "The security score changed definition during this "
         + "period (it weighs a different set of inputs at the two ends, such as the EDR agent "
         + "and mSCP compliance); the change is not shown."
+
+    static let securityScoreMarkNote = "The security score changed how it counts \"Checked in\" "
+        + "during this period (Macs with no usable date, a date in the future or no Jamf binary "
+        + "were counted at one end and left out at the other); the change is not shown."
 
     static let staleDefinitionNote = "The stale rule (thresholds.stale_device_days or "
         + "stale_basis) changed during this period and the days at one end could not be counted "
@@ -62,10 +70,10 @@ struct PeriodReportModel: Sendable {
         + "counts devices is not compared across it; the change is not shown."
 
     /// The About-sheet note for a metric whose ends were recorded under different definitions.
-    static func definitionNote(for metricID: String) -> String? {
+    static func definitionNote(for metricID: String, markOnly: Bool = false) -> String? {
         switch metricID {
         case "patchPct": return patchDefinitionNote
-        case "securityScore": return securityScoreDefinitionNote
+        case "securityScore": return markOnly ? securityScoreMarkNote : securityScoreDefinitionNote
         case "staleCount": return staleDefinitionNote
         default: return nil
         }
@@ -152,7 +160,10 @@ struct PeriodReportModel: Sendable {
                            startValue: s, endValue: e, change: change,
                            startDate: period.start.resolved, endDate: period.end.resolved,
                            definitionChanged: changedDefinition, scopeChanged: changedScope,
-                           scopeUncounted: uncounted)
+                           scopeUncounted: uncounted,
+                           scoreMarkOnly: metric.id == "securityScore"
+                               && SecurityScoreFactor.differOnlyByMark(
+                                   [startSummary, endSummary].map { $0?.securityScoreBasis }))
             case .extensionAttribute(let name, let match):
                 return eaRow(metric: metric, name: name, match: match,
                              period: period, snapshots: eaSnapshots)

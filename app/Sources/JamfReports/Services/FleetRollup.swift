@@ -69,6 +69,13 @@ struct FleetRollup: Sendable, Equatable {
         "The security score was recorded under different definitions across the workspaces or "
         + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
+    /// The same factors at the same weights, counted two ways
+    /// (`SecurityScoreFactor.differOnlyByMark`).
+    static let scoreMarkNote =
+        "The security score counted \"Checked in\" two ways across the workspaces or days "
+        + "compared (Macs with no usable date, a date in the future or no Jamf binary were "
+        + "counted at one end and left out at the other), so it shows no previous value or "
+        + "change."
 
     /// Aggregate `current` summaries (and `previous` for deltas). The caller
     /// passes one latest summary per profile in the group, and the matching
@@ -171,7 +178,9 @@ struct FleetRollup: Sendable, Equatable {
         }
         if previous.contains(where: { $0.securityScore != nil }),
            !sameScoreBasis(current + previous) {
-            notes.append(scoreBasisNote)
+            let scored = (current + previous).filter { $0.securityScore != nil }
+            notes.append(SecurityScoreFactor.differOnlyByMark(scored.map(\.securityScoreBasis))
+                ? scoreMarkNote : scoreBasisNote)
         }
         return notes
     }
