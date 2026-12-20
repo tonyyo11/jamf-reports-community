@@ -707,7 +707,7 @@ enum DiagnosticBundleService {
         connectedProfiles: [String]? = nil
     ) -> [String] {
         let names = [profile] + (connectedProfiles
-            ?? EnvironmentProfiles.read(workspace: profile).connectedProfiles)
+            ?? EnvironmentProfiles.read(workspace: profile).seedLogins(workspace: profile))
         let siblings = names.flatMap { connections.scopeIDs(sharingConnectionWith: $0) }
         guard FileManager.default.fileExists(atPath: configURL.path) else { return siblings }
         guard let text = ProfileService.readConfigFileText(at: configURL) else {

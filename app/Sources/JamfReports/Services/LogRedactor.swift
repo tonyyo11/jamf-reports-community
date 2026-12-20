@@ -277,7 +277,7 @@ enum LogRedactor {
         let environment = environment ?? EnvironmentProfiles.read(workspace: profile)
         // The MDM slot is the workspace's own name wherever anything runs, so it adds no seed;
         // `isValid` caps a login's length.
-        let logins = environment.connectedProfiles.filter {
+        let logins = environment.seedLogins(workspace: profile).filter {
             $0.count >= 4 && !commonLogWords.contains($0.lowercased()) && ProfileService.isValid($0)
         }
         // `output.file_prefix` is usually the organisation's name and starts every report name.
