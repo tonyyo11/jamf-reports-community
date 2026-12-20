@@ -177860,6 +177860,46 @@
         }
       }
     },
+    "config.yaml could not be read, so what this workspace collects cannot be listed. Fix it in Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher lässt sich nicht anzeigen, was dieser Arbeitsbereich erfasst. Beheben Sie das in Config Doctor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml, por lo que no se puede mostrar qué recopila este espacio de trabajo. Corríjalo en Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu ; il est donc impossible d’afficher ce que collecte cet espace de travail. Corrigez-le dans Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml, quindi non è possibile elencare i dati raccolti da questo spazio di lavoro. Correggere il file in Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めなかったため、このワークスペースの収集内容を表示できません。Config Doctor で修正してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então não dá para listar o que este espaço de trabalho coleta. Corrija no Config Doctor."
+          }
+        }
+      }
+    },
     "config.yaml could not be read: %@" : {
       "localizations" : {
         "de" : {

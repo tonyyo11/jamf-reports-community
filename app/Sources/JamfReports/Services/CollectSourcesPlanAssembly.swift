@@ -5,6 +5,14 @@ import Foundation
 /// reads the same on both. The loaded config, the readers that spawn jamf-cli or touch the
 /// workspace, and the clock-free state files come in as parameters, so a test injects them.
 enum CollectSourcesPlanAssembly {
+    /// Shown where a plan would be when config.yaml is there and does not decode.
+    static var unreadableConfigText: String {
+        L("""
+            config.yaml could not be read, so what this workspace collects cannot be listed. \
+            Fix it in Config Doctor.
+            """)
+    }
+
     struct Result: Sendable {
         let plan: CollectSourcesPlan
         let product: ProfileProductType
