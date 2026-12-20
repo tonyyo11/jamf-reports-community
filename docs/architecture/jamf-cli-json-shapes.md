@@ -147,8 +147,9 @@ reads `name`, `userCount` and `locationId` and shows no description.
 The app reads a School list through `ReportEngine.recordRows` (a list of records, `null`, or a
 `{results: [...]}` envelope), the reader the workbook loader and the server-health reductions
 use; no captured School list was an envelope, so that acceptance rests on the shared reader and
-not on a School capture. The workbook loader also
-takes `items`, `nodes` and `data` envelopes, which no capture shows either.
+not on a School capture. The change log's day reads a saved devices file through
+`DeviceInventoryService.rows(decoding:)`, which takes `null` as no rows by the same rule. The
+workbook loader also takes `items`, `nodes` and `data` envelopes, which no capture shows either.
 `protect overview` and `school overview` print `{section, resource, value}` rows. The keys are the
 same at 1.18.0 and 1.29.0, except a plan's `unifiedLoggingFilterSets`, which 1.18.0 lacks.
 
