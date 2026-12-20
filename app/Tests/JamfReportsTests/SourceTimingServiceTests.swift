@@ -74,16 +74,31 @@ final class SourceTimingServiceTests: XCTestCase {
             "a failed start was still a start as that login; a plan skip and a held login were not")
     }
 
-    func testALoginLongerThanAProfileNeedsIsUnknownAndNeverCut() async throws {
+    /// The stub executor accepts any name, so this is the store's own rule: a name the launcher
+    /// would refuse is never kept, whole or cut.
+    func testALoginThatIsNotAUsableProfileNameIsNeverStored() async throws {
         _ = useTemporaryTickLock()
-        let long = String(repeating: "p", count: SourceTiming.maxLoginLength + 1)
-        let executor = StubTimingExecutor()
+        for name in [String(repeating: "p", count: 200), "lab\u{7}x", " lab"] {
+            let executor = StubTimingExecutor()
+            let result = try await SourceTimingService.run(
+                profile: name, kinds: ["computers"], executor: executor,
+                dependencies: timingDependencies(directory: try timingTempFolder()))
+            XCTAssertEqual(executor.asks.map(\.profile), [name])
+            XCTAssertNil(result.record.commands[0].login, name)
+            XCTAssertTrue(result.record.isWithinBounds)
+        }
+    }
+
+    /// The same run through the real executor, which refuses the name before it starts anything:
+    /// a launch failure that names no login, since nothing was started as it.
+    func testARefusedLoginIsALaunchFailureAndNamesNoLogin() async throws {
+        _ = useTemporaryTickLock()
         let result = try await SourceTimingService.run(
-            profile: long, kinds: ["computers"], executor: executor,
+            profile: "lab\u{7}x", kinds: ["computers"],
+            executor: DefaultCLIExecutor(bridge: CLIBridge()),
             dependencies: timingDependencies(directory: try timingTempFolder()))
-        XCTAssertEqual(executor.asks.map(\.profile), [long], "the command still ran as it")
+        XCTAssertEqual(result.record.commands.map(\.outcome), [.launchFailed])
         XCTAssertNil(result.record.commands[0].login)
-        XCTAssertTrue(result.record.isWithinBounds)
     }
 
     func testAHeldLockRefusesTheRunAndRunsNothing() async throws {

@@ -88,18 +88,23 @@ final class SourceTimingReviewTests: XCTestCase {
         XCTAssertNil(back.commands[0].login)
     }
 
-    func testASavedLoginPastTheLimitIsUnreadable() throws {
+    /// A hand-made file naming a login no run could have started is unreadable, at the edges of
+    /// what `ProfileService.isValid` accepts: 120 encoded bytes, no control character.
+    func testASavedLoginNoRunCouldHaveStartedIsUnreadable() throws {
         let folder = try timingTempFolder()
         let dependencies = timingDependencies(directory: folder)
-        var long = record(wallSeconds: 1)
-        long.commands[0].login = String(repeating: "p", count: SourceTiming.maxLoginLength + 1)
-        try saved(long, in: folder)
+        var named = record(wallSeconds: 1)
+        for refused in [String(repeating: "p", count: 121), "lab\u{7}x", " lab"] {
+            named.commands[0].login = refused
+            try saved(named, in: folder)
+            XCTAssertEqual(
+                SourceTimingService.load(profile: "lab", dependencies: dependencies), .unreadable,
+                refused)
+        }
+        named.commands[0].login = String(repeating: "p", count: 120)
+        try saved(named, in: folder)
         XCTAssertEqual(
-            SourceTimingService.load(profile: "lab", dependencies: dependencies), .unreadable)
-        long.commands[0].login = String(repeating: "p", count: SourceTiming.maxLoginLength)
-        try saved(long, in: folder)
-        XCTAssertEqual(
-            SourceTimingService.load(profile: "lab", dependencies: dependencies), .result(long))
+            SourceTimingService.load(profile: "lab", dependencies: dependencies), .result(named))
     }
 
     /// A damaged or hand-made file is "could not read", never a trap on the screen that opens it.

@@ -797,10 +797,10 @@ still owed. The record (`SourceTiming`) is `source-timing.json` under `Workspace
 newest run only, 0600 through `AtomicInstall.write` inside the hold, so a second run cannot write
 between this run's last command and its write; per Mac and outside the workspace; a run that measured
 nothing leaves the last file. Each started command stores `login`, the `--profile` it ran as (the name config.yaml holds for
-the row's product, at most 256 characters; absent for a command that did not start and in a file
+the row's product, only a name `ProfileService.isValid` accepts; absent for a command that did not start and in a file
 saved before the field, which read as unknown, never as the workspace's login); the bundle replaces it
 with a `login-` placeholder when it redacts. A saved file whose times are not finite or are over a day, or
-whose login is longer than that, reads as
+whose login `ProfileService.isValid` refuses, reads as
 unreadable (`SourceTiming.isWithinBounds`); a run whose record is out of bounds keeps the last
 file (`Saved.notKept`). The record is cut to fit the 1 MB `BoundedFile` read cap, the fastest calls
 dropped first (`callsSeen` still counts them all). `SourceTimingService.forget(profile:)` removes
