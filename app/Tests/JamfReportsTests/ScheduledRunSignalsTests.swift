@@ -167,6 +167,30 @@ final class ScheduledRunSignalsTests: XCTestCase {
                 rules: rules + [below], current: current, history: history).count, 3)
     }
 
+    /// Two drop rules on one metric and threshold with different lookbacks are two rules: each
+    /// has its own dedup key, so one tripping first does not silence the other for the day.
+    func testDropRulesThatDifferOnlyInTheirLookbackHaveDistinctDedupKeys() throws {
+        func day(_ date: String, patch: Double) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 100, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: patch)
+        }
+        let current = day("2026-07-10", patch: 60)
+        let history = [day("2026-07-03", patch: 90), day("2026-07-09", patch: 75), current]
+        let rules = [
+            AlertRule(metric: "patch_pct", when: "drops_more_than", threshold: 10, lookbackDays: 1),
+            AlertRule(metric: "patch_pct", when: "drops_more_than", threshold: 10, lookbackDays: 7),
+        ]
+        let hits = ScheduledRunSignals.evaluateHits(
+            rules: rules, current: current, history: history)
+        XCTAssertEqual(hits.count, 2, "set up: both rules trip")
+        let keys = hits.map(MetricAlertEvaluator.dedupKey(for:))
+        XCTAssertEqual(Set(keys).count, 2, "\(keys)")
+        XCTAssertEqual(
+            keys, ScheduledRunSignals.evaluateHits(rules: rules, current: current, history: history)
+                .map(MetricAlertEvaluator.dedupKey(for:)), "a rule keeps its key from run to run")
+    }
+
     // MARK: - CLIRunSignals seams
 
     func testCLILabelsAreDistinctAndValid() throws {

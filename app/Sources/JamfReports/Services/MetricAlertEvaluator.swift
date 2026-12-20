@@ -450,7 +450,8 @@ enum MetricAlertEvaluator {
             let msg = "\(shown(value, metric, pf)) — dropped \(dropText)\(unit) vs "
                 + "\(priorSummary.date) (\(shown(priorValue, metric, pf)))"
             return makeHit(metric: metric, current: current, value: value, prior: priorValue,
-                           ruleDescription: "drops_more_than \(trim(threshold))",
+                           ruleDescription: "drops_more_than \(trim(threshold)) "
+                               + "over \(rule.resolvedLookbackDays)d",
                            message: msg)
         }
     }
@@ -524,8 +525,8 @@ enum MetricAlertEvaluator {
     }
 
     /// Stable per-rule dedup identity for a hit. `metricLabel` maps 1:1 to the
-    /// metric and `ruleDescription` restates the operator + threshold, so two
-    /// runs that trip the same rule produce the same key — the per-day ledger
+    /// metric and `ruleDescription` restates the operator, the threshold and, for a drop rule,
+    /// the lookback, so two runs that trip the same rule produce the same key — the per-day ledger
     /// uses it to card each rule at most once per day. Derived from the hit's own
     /// fields (no separate rule handle needed).
     static func dedupKey(for hit: MetricAlertHit) -> String {
