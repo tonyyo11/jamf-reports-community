@@ -15,7 +15,8 @@ final class MobileListUnreadableTests: XCTestCase {
         for (kind, text) in files {
             let dir = root.appendingPathComponent(kind, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try Data(text.utf8).write(to: dir.appendingPathComponent("\(kind)_20261101T060000.json"))
+            let file = dir.appendingPathComponent("\(kind)_20261101T060000.json")
+            try Data(text.utf8).write(to: file)
         }
         return root
     }
