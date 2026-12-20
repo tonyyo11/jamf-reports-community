@@ -136,3 +136,120 @@ final class NullListScanReaderTests: NullListSnapshotCase {
         XCTAssertTrue(MDMCommandHealthService.load(dataDir: dataDir).readFailed)
     }
 }
+
+/// The report engine's own inputs: the daily summary, the HTML report's counts, the OS chart and
+/// the sheets each read a saved `null` list exactly as they read `[]`. Each case builds the same
+/// workspace twice, the list under test saved once as `null` and once as `[]`, and compares.
+final class NullListEngineReaderTests: NullListSnapshotCase {
+
+    private let now = Date()
+
+    /// A workspace with a security report and a computers snapshot, and `kind` saved as `text`.
+    private func workspace(kind: String, text: String) throws -> URL {
+        let dir = dataDir.deletingLastPathComponent().appendingPathComponent("ws-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("data", isDirectory: true)
+        var report = GoldenFleetWorkspace.securitySummaryPayload(
+            total: 2, filevault: 1, sip: 2, firewall: 1, gatekeeper: 2)
+        report.append(GoldenFleetWorkspace.securityDeviceRow(
+            name: "mac-1", serial: "NULLLIST01", osVersion: "15.4.1", fileVault: "ENCRYPTED",
+            sip: "ENABLED", firewall: true, gatekeeper: "APP_STORE"))
+        report.append(GoldenFleetWorkspace.securityDeviceRow(
+            name: "mac-2", serial: "NULLLIST02", osVersion: "15.4.1", fileVault: "UNENCRYPTED",
+            sip: "ENABLED", firewall: false, gatekeeper: "APP_STORE"))
+        if kind == "security" {
+            // The summary falls back to the inventory summary for the Mac total.
+            _ = try GoldenFleetWorkspace.writeSnapshot(
+                kind: "inventory-summary", dataDir: dir, at: now,
+                rows: [["os_version": "15.4.1", "count": 2]])
+        } else {
+            _ = try GoldenFleetWorkspace.writeSnapshot(
+                kind: "security", dataDir: dir, at: now, rows: report)
+        }
+        let kindDir = dir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
+        try Data(text.utf8).write(
+            to: kindDir.appendingPathComponent("\(kind)_\(GoldenFleetClock.stamp(now)).json"))
+        return dir
+    }
+
+    /// The day's summary as sorted JSON, for a workspace.
+    private func summary(_ dir: URL) throws -> String {
+        let summaries = dir.deletingLastPathComponent().appendingPathComponent("summaries")
+        ReportEngine(config: ReportConfig().withDefaults(), dataDir: dir)
+            .emitSummaryJSON(summariesDir: summaries, day: now)
+        let parsed = try XCTUnwrap(
+            SummaryJSONParser.parseDirectory(summaries).first, "no summary written")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return String(decoding: try encoder.encode(parsed), as: UTF8.self)
+    }
+
+    func testTheDailySummaryReadsANullListAsItReadsAnEmptyOne() throws {
+        for kind in ["security", "inventory-summary", "device-compliance", "patch-status"] {
+            let null = try summary(try workspace(kind: kind, text: "null"))
+            let empty = try summary(try workspace(kind: kind, text: "[]"))
+            XCTAssertEqual(null, empty, kind)
+        }
+    }
+
+    /// With no inventory summary the chart falls back to the day's OS-current share; a `null`
+    /// list is an inventory summary with no rows, which draws nothing, as `[]` does.
+    func testTheOSChartReadsANullInventorySummaryAsItReadsAnEmptyOne() throws {
+        let day = try SummaryJSONParser.decode(Data(
+            #"{"date":"2026-12-20","totalDevices":2,"osCurrentPct":80,"source":"jamf-cli"}"#.utf8))
+        func chartExists(_ text: String) throws -> Bool {
+            let dir = try workspace(kind: "inventory-summary", text: text)
+            return ReportEngine(config: ReportConfig().withDefaults(), dataDir: dir)
+                .osAdoptionBarData(summaries: [day]) != nil
+        }
+        XCTAssertEqual(try chartExists("null"), try chartExists("[]"))
+    }
+
+    func testTheExtensionAttributeSheetsDoNotWarnForANullDefinitionList() throws {
+        try save("computer-extension-attributes", "null")
+        let sink = NullListLineSink()
+        _ = EASheets.load(
+            config: try ConfigLoader.loadFromString(
+                "custom_eas:\n  - name: Lab User\n    column: Lab\n    type: text\n"),
+            workbook: Workbook(), dataDir: dataDir, now: now, onLine: { sink.add($0.text) })
+        XCTAssertEqual(sink.lines.filter { $0.contains("computer-extension-attributes") }, [])
+    }
+
+    func testTheDeviceComplianceSheetReadsANullListAsNoRows() throws {
+        try save("device-compliance", "null")
+        let workbook = Workbook()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: workbook)
+        XCTAssertNoThrow(try dash.writeDeviceCompliance(), "a null list is a sheet with no rows")
+        XCTAssertNotNil(workbook.sheet(named: "Device Compliance"))
+    }
+
+    /// The dashboard's typed reader decodes whatever list type its caller names.
+    func testTheDashboardsTypedReaderTakesANullListAsAnEmptyOne() throws {
+        try save("security", "null")
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+        let rows = dash.loadLatestTyped(names: ["security"], as: [SecurityReportItem].self)
+        XCTAssertEqual(rows?.count, 0)
+        try save("security", "{}", stamp: "20261202T060000")
+        let other = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+        XCTAssertNil(other.loadLatestTyped(names: ["security"], as: [SecurityReportItem].self),
+                     "an object is still not a list")
+    }
+
+    /// The drift reads two saved files of a kind; a `null` side is a side with no rows.
+    func testPatchFailureDriftReadsANullSideAsNoRows() throws {
+        let result = PatchFailureDrift.load(
+            current: try writeKind(PatchFailureDrift.kind, "null", stamp: "20261202T060000"),
+            baseline: try writeKind(PatchFailureDrift.kind, "[]", stamp: "20261201T060000"),
+            dataDir: dataDir, computers: ComputerDateIndex([]))
+        XCTAssertNoThrow(try result.get())
+    }
+
+    private func writeKind(_ kind: String, _ text: String, stamp: String) throws -> URL {
+        try save(kind, text, stamp: stamp)
+        return dataDir.appendingPathComponent(kind, isDirectory: true)
+            .appendingPathComponent("\(kind)_\(stamp).json")
+    }
+}

@@ -69,7 +69,7 @@ struct PatchFailureDrift {
         func rows(_ url: URL) -> Result<[PatchFailureRow], SnapshotReadFailure> {
             SnapshotPair.read(url, limit: BoundedFile.limit(forKind: kind), dataDir: dataDir)
                 .flatMap { data in
-                    (try? JSONDecoder().decode([PatchFailureRow].self, from: data))
+                    (try? JSONDecoder().decode([PatchFailureRow].self, from: data.nullAsEmptyList))
                         .map { .success($0) }
                         ?? .failure(SnapshotReadFailure(.undecodable, file: url))
                 }

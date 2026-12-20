@@ -930,7 +930,8 @@ struct ReportEngine: Sendable {
         // Security report: total_devices + per-control counts + per-device
         // sections (decoded once, used for both the summary and the proxy).
         if let secData = cachedData(kind: "security"),
-           let items = try? JSONDecoder().decode([SecurityReportItem].self, from: secData) {
+           let items = try? JSONDecoder().decode(
+               [SecurityReportItem].self, from: secData.nullAsEmptyList) {
             var deviceGapCounts: [Int] = []
             hardware = HardwareEncryption.index(dataDir: dataDir, for: securityPolicy)
             for item in items {
@@ -972,7 +973,7 @@ struct ReportEngine: Sendable {
         // snapshot it came from are chosen together, as every other reader of the aggregate does.
         let inventory: [InventorySummaryRow]? = totalDevices == 0
             ? cachedData(kind: "inventory-summary").flatMap {
-                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0)
+                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.nullAsEmptyList)
             }
             : nil
         let macAggregate = SummaryScopeRun.macAggregate(
@@ -1070,7 +1071,8 @@ struct ReportEngine: Sendable {
         var computerDates: ComputerDateIndex? = nil
         var allComplianceRows: [DeviceComplianceRow]? = nil
         if let compData = cachedData(kind: "device-compliance"),
-           let everyRow = try? JSONDecoder().decode([DeviceComplianceRow].self, from: compData) {
+           let everyRow = try? JSONDecoder().decode(
+               [DeviceComplianceRow].self, from: compData.nullAsEmptyList) {
             allComplianceRows = everyRow
             let rows = everyRow.filter {
                 macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
@@ -1125,7 +1127,8 @@ struct ReportEngine: Sendable {
                 if !kept.isEmpty { osCurrentPct = osCurrent(counts: osCounts, of: kept.count) }
             }
         } else if let invData = cachedData(kind: "inventory-summary"),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: invData),
+           let rows = try? JSONDecoder().decode(
+               [InventorySummaryRow].self, from: invData.nullAsEmptyList),
            totalDevices > 0 {
             let osCounts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
             osCurrentPct = osCurrent(counts: osCounts, of: totalDevices)
@@ -1293,7 +1296,8 @@ struct ReportEngine: Sendable {
         var patchPct: Double? = nil
         var patchRows: [PatchStatusRow]? = nil
         if let patchData = cachedData("patch-status"),
-           let rows = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData) {
+           let rows = try? JSONDecoder().decode(
+               [PatchStatusRow].self, from: patchData.nullAsEmptyList) {
             patchPct = PatchStatusService.fleetCompliancePct(rows)
             patchRows = rows
         }
@@ -1803,7 +1807,8 @@ struct ReportEngine: Sendable {
         summaries: [DailySummary]
     ) -> (data: BarChartData, footnote: String?, asOf: Date?)? {
         if let inventory = try? Self.loadLatestSnapshot(kind: "inventory-summary", dataDir: dataDir),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: inventory.data) {
+           let rows = try? JSONDecoder().decode(
+               [InventorySummaryRow].self, from: inventory.data.nullAsEmptyList) {
             let sofaRows = SOFAFeedService.load(dataDir: dataDir).rows
             guard let (bars, hasFeed) = OSAdoptionChart.figures(rows: rows, sofaRows: sofaRows)
             else { return nil }
@@ -4425,7 +4430,8 @@ struct ReportEngine: Sendable {
         // `.landed` when the merged snapshot was written, `.failed` when it was not.
         // Read patch-status snapshot to get title list.
         guard let patchData = try? loadLatestSnapshotData(kind: "patch-status", dataDir: dataDir),
-              let patchItems = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData)
+              let patchItems = try? JSONDecoder().decode(
+                  [PatchStatusRow].self, from: patchData.nullAsEmptyList)
         else {
             onLine(.init(timestamp: Date(), level: .warn,
                          text: "[warn] patch-release-dates: no patch-status snapshot; skipping"))

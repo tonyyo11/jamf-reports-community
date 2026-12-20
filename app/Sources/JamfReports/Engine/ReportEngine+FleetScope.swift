@@ -106,7 +106,8 @@ extension SummaryScopeRun {
         guard scope.excludesUnmanaged else { return nil }
         let inventory = ["inventory-summary", "inventory_summary"].lazy
             .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
-            .compactMap { try? JSONDecoder().decode([InventorySummaryRow].self, from: $0) }.first
+            .compactMap { try? JSONDecoder().decode(
+                [InventorySummaryRow].self, from: $0.nullAsEmptyList) }.first
         return SummaryScopeRun(
             scope: scope, keys: keys(scope: scope, dataDir: dataDir), securityTotal: securityTotal,
             inventory: inventory, overview: overviewRows(dataDir: dataDir))

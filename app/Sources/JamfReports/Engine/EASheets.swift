@@ -288,7 +288,8 @@ struct EASheets: Sendable {
         case .unreadable(let why): definitionsProblem = why
         case .data(let data):
             do {
-                let defined = try JSONDecoder().decode([ExtensionAttribute].self, from: data)
+                let defined = try JSONDecoder().decode(
+                    [ExtensionAttribute].self, from: data.nullAsEmptyList)
                 names = defined.isEmpty ? nil : Set(defined.map { key($0.name) })
             } catch {
                 definitionsProblem = reason(error)

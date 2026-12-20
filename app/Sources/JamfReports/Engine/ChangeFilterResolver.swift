@@ -168,7 +168,8 @@ enum ChangeFilterResolver {
         let kind = PatchFailureDrift.kind
         let found = try file(kind: kind, stamp: stamp, dataDir: dataDir)
         let data = try read(found.url, limit: BoundedFile.limit(forKind: kind), dataDir: dataDir)
-        guard let rows = try? JSONDecoder().decode([PatchFailureRow].self, from: data) else {
+        guard let rows = try? JSONDecoder().decode(
+            [PatchFailureRow].self, from: data.nullAsEmptyList) else {
             throw Failed(outcome: .unreadable(.undecodable))
         }
         try checkCancelled()

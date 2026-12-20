@@ -908,7 +908,8 @@ struct HtmlReport: Sendable {
     /// Macs behind its P0 gaps, from one decode.
     func securityCounts() -> (fleet: SecurityFleetCounts?, p0Gaps: P0Gaps) {
         guard let data = loadJSONData(kind: "security"),
-              let items = try? JSONDecoder().decode([SecurityReportItem].self, from: data)
+              let items = try? JSONDecoder().decode(
+                  [SecurityReportItem].self, from: data.nullAsEmptyList)
         else { return (nil, P0Gaps()) }
         let policy = config.resolvedSecurityPolicy
         let hardware = HardwareEncryption.index(dataDir: dataDir, for: policy)
