@@ -55,19 +55,24 @@ final class CheckCommandTerminalTests: XCTestCase {
         XCTAssertTrue(String(decoding: bytes, as: UTF8.self).contains("\u{1B}]0;owned"))
     }
 
-    /// The paths printed for `data_dir` use the same writer: a `data_dir` a peer wrote names the
-    /// folder, so the lines that show it must not be a bare print or fputs.
-    func testNoCheckCommandLineIsABarePrintOrFputsOfAPath() throws {
+    /// Every line `check` writes goes through the one writer. A `data_dir` a peer wrote names the
+    /// folder, and a bare `print` is buffered while the writer is not, so one stray line also
+    /// comes out of order when stdout is a pipe.
+    func testNoCheckCommandLineIsABarePrintOrFputs() throws {
         let source = try String(
             contentsOf: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Sources/JamfReports/App/HeadlessRun.swift"),
             encoding: .utf8)
-        for line in source.split(separator: "\n") where line.contains("dataDir.path)") {
+        let start = try XCTUnwrap(source.range(of: "func runCheck(profile: String)"))
+        let end = try XCTUnwrap(source.range(of: "private func checkLine("))
+        let body = source[start.lowerBound..<end.lowerBound]
+        XCTAssertGreaterThan(body.components(separatedBy: "checkLine(").count - 1, 8)
+        for line in body.split(separator: "\n") {
             XCTAssertFalse(
-                line.contains("print(\"") || line.contains("fputs("),
-                "a data_dir path printed without the terminal writer: \(line)")
+                line.contains("print(") || line.contains("fputs("),
+                "a check line written without the terminal writer: \(line)")
         }
     }
 }

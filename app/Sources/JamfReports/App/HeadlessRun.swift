@@ -1035,24 +1035,26 @@ func runSchedule(
 @Sendable
 func runCheck(profile: String) -> Int32 {
     guard ProfileService.isValid(profile) else {
-        fputs("[error] Invalid profile '\(ConfigSchema.displayText(profile))'\n", stderr)
+        checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     guard let workspace = ProfileService.workspaceURL(for: profile) else {
-        fputs("[error] No workspace for profile '\(profile)'\n", stderr)
+        checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        fputs("[error] config.yaml not found at \(configURL.path)\n", stderr)
+        checkLine("[error] config.yaml not found at \(configURL.path)", to: .standardError)
         return 1
     }
     do {
         let config = try ConfigLoader.load(from: configURL)
         let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
-        print("[ok] config.yaml decoded successfully")
+        checkLine("[ok] config.yaml decoded successfully")
         // A peer on a shared workspace can write config.yaml, so the value is shown filtered.
-        print("[ok] \(environment.isSchool ? "Jamf School" : "Jamf Pro") profile: "
+        checkLine("[ok] \(environment.isSchool ? "Jamf School" : "Jamf Pro") profile: "
             + (environment.mdm.map(ConfigSchema.displayText) ?? "(not set)"))
         // A data_dir the path rules refuse is reported, not swapped for the default folder.
         var isDir: ObjCBool = false
@@ -1061,8 +1063,9 @@ func runCheck(profile: String) -> Int32 {
             dataDir = try WorkspacePaths.dataDir(for: profile)
         } catch {
             dataDir = nil
-            fputs(LogRedactor.redact(
-                "[warn] \(WorkspacePaths.dataDirRefusal(error, profile: profile))") + "\n", stderr)
+            checkLine(LogRedactor.redact(
+                "[warn] \(WorkspacePaths.dataDirRefusal(error, profile: profile))"),
+                to: .standardError)
         }
         if let dataDir, !FileManager.default.fileExists(atPath: dataDir.path, isDirectory: &isDir) {
             checkLine("[warn] data_dir does not exist yet (no collect run): \(dataDir.path)")
@@ -1072,10 +1075,11 @@ func runCheck(profile: String) -> Int32 {
         } else if let dataDir {
             do {
                 let snapshotCount = try FileManager.default.contentsOfDirectory(atPath: dataDir.path).count
-                print("[ok] cached snapshots in data_dir: \(snapshotCount)")
+                checkLine("[ok] cached snapshots in data_dir: \(snapshotCount)")
             } catch {
-                fputs(LogRedactor.redact(
-                    "[warn] could not read data_dir: \(error.englishDescription)") + "\n", stderr)
+                checkLine(LogRedactor.redact(
+                    "[warn] could not read data_dir: \(error.englishDescription)"),
+                    to: .standardError)
             }
         }
 
@@ -1086,7 +1090,8 @@ func runCheck(profile: String) -> Int32 {
         // report, same rules, one implementation.
         return printDoctorReport(ConfigDoctorService.run(profile: profile))
     } catch {
-        fputs(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))") + "\n", stderr)
+        checkLine(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))"),
+                  to: .standardError)
         return 1
     }
 }

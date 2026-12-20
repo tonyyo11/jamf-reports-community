@@ -283,7 +283,7 @@ versions in this repository map to git tags.
 - The HTML report's Needs attention lines for stale Macs, contact gaps and Macs without the Jamf binary count a Mac listed on two rows of the computer list once, as the follow-up list shows it.
 - The extension attribute walkthrough offers the CSV import once its collected data has loaded, so a file picked first is no longer replaced when the data arrives. The merge notice no longer comes back after a merge finishes when an earlier read lands late.
 - A file or folder name read from another Mac's data folder now shows on one line in the inventory import error, the HTML report's dashboard note and the diagnostic bundle's folder listing, and a value's shape in the extension attribute checks no longer carries a line break.
-- `jamf-reports check` no longer sends control characters from a name or a folder path to the terminal as they are written; they show as text, as in the other commands.
+- `jamf-reports check` no longer sends control characters from a name or a folder path to the terminal as they are written; they show as text, as in the other commands, and its lines come out in order when the output is piped.
 - Names and values read from another Mac's files now show on one line in the Devices warnings, the Security Posture and Compliance Posture errors and the Extension Attribute walkthrough.
 - Overview no longer shows the previous workspace's "switched since the run" note after you change workspace or turn demo mode on or off.
 - The collected-data walkthrough for extension attributes reads config.yaml and the data folder in the background, so it opens without waiting on a slow share.
