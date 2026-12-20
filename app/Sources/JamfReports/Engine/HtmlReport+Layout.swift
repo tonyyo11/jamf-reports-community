@@ -282,7 +282,8 @@ extension HtmlReport {
         case .timeline: return buildTimelineSection()
         case .recentFailures:
             return buildRecentFailures(
-                patchFailures: inputs.patchFailures, updateFailures: inputs.updateFailures)
+                patchFailures: inputs.patchFailures, updateFailures: inputs.updateFailures,
+                unreadableScans: inputs.unreadableFailureScans)
         case .purchaseCohorts: return buildPurchaseCohorts(computersInventory: inputs.macRows)
         case .buildingBreakdown: return buildBuildingBreakdown(computersInventory: inputs.macRows)
         case .departmentBreakdown:
@@ -368,8 +369,13 @@ extension HtmlReport {
                     + "latest \(latest.date)")
             }
         case .failures:
-            parts.append("\(inputs.patchFailures.count) patch · "
-                + "\(f.plural(inputs.updateFailures.count, "update failure"))")
+            let unreadable = inputs.unreadableFailureScans
+            let patch = unreadable.contains("patch")
+                ? "patch scan could not be read" : "\(inputs.patchFailures.count) patch"
+            let update = unreadable.contains("update")
+                ? "update scan could not be read"
+                : f.plural(inputs.updateFailures.count, "update failure")
+            parts.append("\(patch) · \(update)")
         case .breakdowns:
             parts = group.members.filter { shown.contains($0) }.map { $0.title.lowercased() }
         case .mobile:

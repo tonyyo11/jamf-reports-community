@@ -1,0 +1,75 @@
+import XCTest
+@testable import JamfReports
+
+/// A failure scan whose file is there but cannot be read is said in the HTML report; an empty
+/// scan and no scan are not, and neither reads as the other.
+@MainActor
+final class HtmlFailureScanUnreadableTests: XCTestCase {
+    private func report(_ files: [String: String]) throws -> HtmlReport {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HtmlScanUnreadable-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dataDir) }
+        for (kind, text) in files {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try text.write(
+                to: folder.appendingPathComponent("\(kind)_2026-12-20T060000.json"),
+                atomically: true, encoding: .utf8)
+        }
+        return HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+    }
+
+    private func section(_ report: HtmlReport, _ inputs: HtmlReport.Inputs) -> HtmlBlock {
+        report.buildRecentFailures(
+            patchFailures: inputs.patchFailures, updateFailures: inputs.updateFailures,
+            unreadableScans: inputs.unreadableFailureScans)
+    }
+
+    func testAnAbsentOrEmptyScanIsNotUnreadable() throws {
+        for files in [[:], ["patch-device-failures": "[]"], ["patch-device-failures": "null"]] {
+            let report = try report(files)
+            let inputs = report.loadInputs(for: [.recentFailures])
+            XCTAssertTrue(inputs.unreadableFailureScans.isEmpty, "\(files)")
+            XCTAssertEqual(
+                section(report, inputs).omission, "no patch or update failures in the snapshots")
+        }
+    }
+
+    func testAScanThatCannotBeParsedOrIsNotAListIsSaidNotListedAsNone() throws {
+        for text in ["not json", #"{"a": 1}"#, "[1, 2]"] {
+            let report = try report(["patch-device-failures": text])
+            let inputs = report.loadInputs(for: [.recentFailures])
+            XCTAssertEqual(inputs.unreadableFailureScans, ["patch"], text)
+            let block = section(report, inputs)
+            XCTAssertTrue(block.isShown, text)
+            XCTAssertTrue(
+                block.html.contains("The patch failure scan could not be read"), block.html)
+            XCTAssertFalse(block.html.contains("Recent failures ("), "no count for no rows")
+        }
+    }
+
+    func testTheOtherScansRowsStayListedBesideTheNote() throws {
+        let report = try report([
+            "update-device-failures": "not json",
+            "patch-device-failures": #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#,
+        ])
+        let inputs = report.loadInputs(for: [.recentFailures])
+        XCTAssertEqual(inputs.unreadableFailureScans, ["update"])
+        let html = section(report, inputs).html
+        XCTAssertTrue(html.contains("The update failure scan could not be read"), html)
+        XCTAssertTrue(html.contains("Recent failures (1)"), html)
+        XCTAssertTrue(html.contains("Mac-9"), html)
+    }
+
+    /// The section's headline and the needs-attention list say it too, so nothing reads "0".
+    func testTheHeadlineAndTheAttentionListSayTheScanCouldNotBeRead() throws {
+        let report = try report(["patch-device-failures": "not json"])
+        let inputs = report.loadInputs(for: [.recentFailures])
+        let headline = report.groupSummary(.failures, shown: [.recentFailures], inputs: inputs)
+        XCTAssertEqual(headline, "patch scan could not be read · 0 update failures")
+        let items = report.attentionItems(inputs, shown: [.recentFailures]).map(\.text)
+        XCTAssertTrue(
+            items.contains("The patch failure scan could not be read, so its failures are not "
+                + "counted."), "\(items)")
+    }
+}
