@@ -452,9 +452,12 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertEqual(ProfileService.caseVariantWorkspace(of: profile.uppercased()), profile)
         // The local-only listing: a workspace no jamf-cli profile names.
         XCTAssertEqual(ProfileService.localOnlyWorkspaces(under: root, cliNames: []), [profile])
-        // The data-folder read errors instead of answering the default for a file it cannot read.
-        XCTAssertThrowsError(
-            try WorkspacePaths.dataDir(workspace: ProfileService.workspaceURL(for: profile)!))
+        // A config.yaml it cannot read applies the pin (`SharedConfigPin.pathOverrides`), so the
+        // data-folder read answers the default folder for it instead of erroring.
+        XCTAssertEqual(
+            try WorkspacePaths.dataDir(workspace: ProfileService.workspaceURL(for: profile)!)
+                .lastPathComponent,
+            "jamf-cli-data")
     }
 
     func testTheConfigResetMovesADanglingLinkAside() async throws {
