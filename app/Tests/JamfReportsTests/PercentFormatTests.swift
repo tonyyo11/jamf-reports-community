@@ -35,6 +35,15 @@ final class PercentFormatTests: XCTestCase {
         XCTAssertEqual(whole.text(1, of: 3), "33%")
     }
 
+    /// A share with no denominator is absent, never 0%: a bar width or a spoken label that
+    /// keeps the number needs it as a value, not only as text.
+    func testAShareWithoutADenominatorIsNil() {
+        XCTAssertNil(PercentFormat.share(5, of: 0))
+        XCTAssertNil(PercentFormat.share(0, of: -1))
+        XCTAssertEqual(PercentFormat.share(1, of: 4), 25)
+        XCTAssertEqual(PercentFormat.share(0, of: 4), 0, "none of a real total is 0%")
+    }
+
     func testPointsHaveTheFiguresPrecision() {
         XCTAssertEqual(one.points(0.4), "0.4 pp")
         XCTAssertEqual(whole.points(0.4), "0 pp")

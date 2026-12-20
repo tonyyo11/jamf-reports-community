@@ -70,9 +70,11 @@ struct PatchStatusService: Sendable {
             return devices.mapValues(\.count)
         }
 
-        /// Total unique devices that have at least one patch failure.
-        var devicesWithFailures: Int {
-            Set(failures.map { $0.deviceId.isEmpty ? $0.device : $0.deviceId }).count
+        /// Total unique devices that have at least one patch failure; nil when no failure scan
+        /// was read, since the empty list then means "not scanned", not "none failing".
+        var devicesWithFailures: Int? {
+            guard failuresScanned else { return nil }
+            return Set(failures.map { $0.deviceId.isEmpty ? $0.device : $0.deviceId }).count
         }
 
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind

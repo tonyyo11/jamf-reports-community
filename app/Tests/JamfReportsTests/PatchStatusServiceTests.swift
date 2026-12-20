@@ -201,6 +201,29 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.failingDevicesByTitle, [:], "a scan with no rows: 0, not a dash")
     }
 
+    func testTheFailuresTileShowsADashAndTheReasonWithoutAScan() {
+        XCTAssertEqual(PatchView.failuresTile(nil).value, "—")
+        XCTAssertEqual(PatchView.failuresTile(nil).sub, "Failure scan not run")
+        XCTAssertEqual(PatchView.failuresTile(0).value, "0", "a scan that found none: a true 0")
+        XCTAssertEqual(PatchView.failuresTile(0).sub, "Requiring attention")
+        XCTAssertEqual(PatchView.failuresTile(12).value, "12")
+    }
+
+    func testDevicesWithFailuresCountsDevicesOnceOnceScanned() {
+        func failure(_ policy: String, device: String) -> PatchFailureRow {
+            PatchFailureRow(
+                policy: policy, policyId: policy, device: device, deviceId: device,
+                statusDate: "2026-11-01", attempt: 1, lastAction: "Failed", serial: "",
+                osVersion: "", username: "")
+        }
+        var snapshot = PatchStatusService.Snapshot(
+            titles: [], failures: [failure("Firefox", device: "1"), failure("Zoom", device: "1"),
+                                   failure("Zoom", device: "2")],
+            sourceFile: nil, snapshotDate: nil)
+        snapshot.failuresScanned = true
+        XCTAssertEqual(snapshot.devicesWithFailures, 2, "two devices across three rows")
+    }
+
     func testFailingDevicesJoinPolicyNamesToTitlesAndCountDevicesOnce() {
         func failure(_ policy: String, device: String) -> PatchFailureRow {
             PatchFailureRow(
@@ -369,7 +392,7 @@ final class PatchStatusServiceTests: XCTestCase {
 
         XCTAssertEqual(snapshot.totalTitles, 1)
         XCTAssertEqual(snapshot.failures.count, 0)
-        XCTAssertEqual(snapshot.devicesWithFailures, 0)
+        XCTAssertNil(snapshot.devicesWithFailures, "no scan read: no count, not 0")
         XCTAssertNil(snapshot.failingDevicesByTitle, "no scan read: a dash, not 0")
         XCTAssertEqual(snapshot.fleetCompliancePct, 50.0)
     }

@@ -215,17 +215,26 @@ struct PatchView: View {
                 action: titleFilterAction(.failing, count: snapshot.failingTitleCount),
                 actionHint: L("Filters the patch titles table to failing titles")
             )
+            let failing = snapshot.devicesWithFailures
+            let failingTile = Self.failuresTile(failing)
             StatTile(
                 label: L("Devices With Failures"),
-                value: "\(snapshot.devicesWithFailures)",
-                sub: L("Requiring attention"),
+                value: failingTile.value,
+                sub: failingTile.sub,
                 fillsHeight: true,
-                action: snapshot.devicesWithFailures > 0 ? {
-                    Self.failuresQuery(snapshot.devicesWithFailures).open()
+                action: (failing ?? 0) > 0 ? {
+                    Self.failuresQuery(failing ?? 0).open()
                 } : nil,
                 actionHint: L("Opens Devices, listing the Macs with a failed patch")
             )
         }
+    }
+
+    /// The Devices With Failures tile's figure and caption. No failure scan read: a dash and
+    /// the reason, as the Failures column shows, where 0 would claim a fleet with none failing.
+    nonisolated static func failuresTile(_ count: Int?) -> (value: String, sub: String) {
+        guard let count else { return ("—", L("Failure scan not run")) }
+        return ("\(count)", L("Requiring attention"))
     }
 
     /// The Macs with a failed patch, carrying the count the tile shows. The tile counts every
@@ -906,6 +915,23 @@ struct PatchTitlesTableExport: View {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true
     return pagePreview(PatchView(), workspace: workspace)
+}
+
+/// The Devices With Failures tile with no failure scan read, a scan that found none, and one
+/// that found some. Demo data always has a scan, so the dash is not reachable from the screen.
+#Preview("Patch failures tile: scanned or not") {
+    EqualHeightTileGrid(minTileWidth: 220) {
+        ForEach([nil, 0, 12] as [Int?], id: \.self) { count in
+            let tile = PatchView.failuresTile(count)
+            StatTile(
+                label: L("Devices With Failures"), value: tile.value, sub: tile.sub,
+                fillsHeight: true)
+        }
+    }
+    .padding(20)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 
 /// The PNG export's table on its canvas, as saved: demo titles, then the worst case (titles and

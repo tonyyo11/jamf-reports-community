@@ -538,6 +538,7 @@ versions in this repository map to git tags.
 - The Jamf School Overview says both Macs and mobile devices could not be counted when no School devices were read. The Protect match card no longer says every Mac was left out when a kept Mac had no serial number or UDID. Setting up a workspace whose config.yaml cannot be read says the file was left as it is, since the folders around it are still created.
 - File names shown in Devices warnings and in the log no longer carry line breaks or other control characters.
 - A day whose record holds a whole-fleet Mac count past the allowed range is no longer skipped by history, a same-day rebuild or a workspace merge; the count is ignored instead.
+- Patch Compliance's Devices With Failures tile shows a dash and "Failure scan not run" when no failure scan was collected, as the Failures column beside it does, instead of 0 on a screen that looks clean. OS Updates counts a plan state in any case or spelling (`PlanCompleted`, `PLAN_COMPLETED`) the same way the plan state chart colours it: the Plans Completed tile no longer reads 0 for another spelling, the Failing Plans tile counts `PLAN_FAILED`, and a plan's pill follows the same reading. Both plan tiles show a dash and "Plan states not reported" when plans exist but their states were not. A share with no total to divide by (a plan state or an update status share) reads as a dash on screen and in the spoken label, not 0%.
 
 ## [2.12.0] - 2026-11-23
 

@@ -391,6 +391,86 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.plansFailedFromStates, 3737)
     }
 
+    /// The donut colours a state without its underscores and in any case, and the Failing Plans
+    /// tile counts the same slices: one reading of a state, not one per screen.
+    func testPlanStatesReadWithoutCaseOrUnderscoresInEveryCount() {
+        func snapshot(_ states: [(String, Int)]) -> UpdateStatusService.Snapshot {
+            UpdateStatusService.Snapshot(
+                total: 10, planTotal: states.reduce(0) { $0 + $1.1 }, statusBreakdown: [],
+                planStateBreakdown: states.map { .init(label: $0.0, count: $0.1, colorHex: 0) },
+                errorDevices: [], failedPlans: [], sourceFile: nil, snapshotDate: nil)
+        }
+        XCTAssertEqual(
+            snapshot([("PLAN_FAILED", 4), ("plan_exception", 2), ("PlanCanceled", 1),
+                      ("PlanCompleted", 9)]).plansFailedFromStates,
+            6, "failed and exception in any spelling; canceled is not a failure")
+    }
+
+    func testPlanStateKindReadsAnySpellingOfAState() {
+        let cases: [(String, UpdateStatusService.PlanStateKind)] = [
+            ("PlanCompleted", .completed), ("PLAN_COMPLETED", .completed),
+            ("plancompleted", .completed), ("PlanFailed", .failed), ("plan_failed", .failed),
+            ("PlanException", .exception), ("PLAN_EXCEPTION", .exception),
+            ("PlanCanceled", .canceled), ("PLAN_CANCELLED", .canceled),
+            ("PendingPlanValidation", .inProgress), ("PlanInProgress", .inProgress),
+            ("", .inProgress),
+        ]
+        for (state, kind) in cases {
+            XCTAssertEqual(UpdateStatusService.planStateKind(for: state), kind, state)
+        }
+    }
+
+    /// The Plans Completed tile looked "PlanCompleted" up by exact case and printed 0 for any
+    /// other spelling, while the donut beside it painted the slice green.
+    func testPlansCompletedCountsEverySpellingAndIsUnknownWithoutASummary() {
+        func snapshot(planTotal: Int, _ states: [(String, Int)]) -> UpdateStatusService.Snapshot {
+            UpdateStatusService.Snapshot(
+                total: 10, planTotal: planTotal, statusBreakdown: [],
+                planStateBreakdown: states.map { .init(label: $0.0, count: $0.1, colorHex: 0) },
+                errorDevices: [], failedPlans: [], sourceFile: nil, snapshotDate: nil)
+        }
+        XCTAssertEqual(
+            snapshot(planTotal: 12, [("PLAN_COMPLETED", 5), ("plancompleted", 4), ("PlanFailed", 3)])
+                .plansCompletedFromStates, 9)
+        XCTAssertEqual(
+            snapshot(planTotal: 3, [("PlanFailed", 3)]).plansCompletedFromStates, 0,
+            "a summary with no completed plan: a true 0")
+        let unreported = snapshot(planTotal: 7, [])
+        XCTAssertNil(unreported.plansCompletedFromStates, "plans but no summary: unknown")
+        XCTAssertNil(unreported.plansFailedFromStates)
+        XCTAssertEqual(snapshot(planTotal: 0, []).plansCompletedFromStates, 0, "no plans at all")
+    }
+
+    func testThePlanPillAgreesWithTheDonutOnEverySpelling() {
+        XCTAssertEqual(UpdatesView.pillTone(for: "PlanCompleted"), .teal)
+        XCTAssertEqual(UpdatesView.pillTone(for: "PLAN_COMPLETED"), .teal)
+        for state in ["PlanFailed", "PLAN_FAILED", "plan_exception", "PlanCanceled"] {
+            XCTAssertEqual(UpdatesView.pillTone(for: state), .danger, state)
+        }
+        XCTAssertEqual(UpdatesView.pillTone(for: "PendingPlanValidation"), .muted)
+    }
+
+    func testPlanTilesShowADashAndTheReasonWhenStatesWereNotReported() {
+        XCTAssertEqual(UpdatesView.plansText(nil), "—")
+        XCTAssertEqual(UpdatesView.plansText(0), "0")
+        XCTAssertEqual(UpdatesView.plansText(656), "656")
+        XCTAssertEqual(UpdatesView.planTileSub(nil, "Successfully finished"),
+                       "Plan states not reported")
+        XCTAssertEqual(UpdatesView.planTileSub(3, "Successfully finished"), "Successfully finished")
+    }
+
+    /// With no total there is no share: the spoken line drops the percent clause, and the
+    /// printed one is a dash (`PercentFormat`), where both said 0 percent.
+    func testAStatusBarWithNoTotalSpeaksNoPercent() {
+        let slice = UpdateStatusService.Snapshot.Slice(label: "INSTALLED", count: 5, colorHex: 0)
+        let format = PercentFormat.whole
+        let name = ManagementDetail.displayValue("INSTALLED")
+        XCTAssertEqual(UpdatesView.statusSpoken(slice, of: 0, format),
+                       "\(name) update status, 5 update statuses")
+        XCTAssertEqual(UpdatesView.statusSpoken(slice, of: 10, format),
+                       "\(name) update status, 50 percent, 5 update statuses")
+    }
+
     func testFailuresSnapshotReportsScanAvailable() throws {
         let json = """
         [
