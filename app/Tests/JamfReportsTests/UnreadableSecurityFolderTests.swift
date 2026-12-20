@@ -102,4 +102,45 @@ final class UnreadableSecurityFolderTests: XCTestCase {
         try Data("{ not json".utf8).write(to: made.snapshot)
         XCTAssertEqual(ScoreFactorsSnapshot.load(profile: profile).unread, .data)
     }
+
+    // MARK: Folder shapes
+
+    /// A plain file where the folder should be listed as empty, so it read as nothing collected.
+    func testAPlainFileNamedSecurityIsAFailureNotNothingCollected() throws {
+        let made = try fixture()
+        try FileManager.default.removeItem(at: made.securityDir)
+        try Data("not a folder".utf8).write(to: made.securityDir)
+        XCTAssertTrue(FileManager.isUnreadableSnapshotFolder(made.securityDir))
+        assertBothLoadersFail("a plain file where the security folder should be")
+        XCTAssertEqual(ScoreFactorsSnapshot.load(profile: profile).unread, .data)
+    }
+
+    func testASecurityFolderThatCannotBeListedIsAFailureNotNothingCollected() throws {
+        let made = try fixture()
+        XCTAssertEqual(chmod(made.securityDir.path, 0o000), 0)
+        addTeardownBlock { _ = chmod(made.securityDir.path, 0o755) }
+        try XCTSkipIf(
+            (try? FileManager.default.contentsOfDirectory(atPath: made.securityDir.path)) != nil,
+            "this account can list a folder with no permissions")
+        XCTAssertTrue(FileManager.isUnreadableSnapshotFolder(made.securityDir))
+        assertBothLoadersFail("a security folder that cannot be listed")
+    }
+
+    func testMissingAndEmptyFoldersAreNotUnreadable() throws {
+        let made = try fixture()
+        let missing = made.dataDir.appendingPathComponent("never-collected", isDirectory: true)
+        XCTAssertFalse(FileManager.isUnreadableSnapshotFolder(missing))
+        let empty = made.dataDir.appendingPathComponent("empty-kind", isDirectory: true)
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        XCTAssertFalse(FileManager.isUnreadableSnapshotFolder(empty))
+        XCTAssertFalse(FileManager.isUnreadableSnapshotFolder(made.securityDir))
+    }
+
+    /// The error card says the read failed; a chip saying the kind was never collected beside it
+    /// would contradict it.
+    func testTheFreshnessChipExpectsNothingWhenTheReadFailed() {
+        XCTAssertEqual(
+            SecurityPostureView.expectedFreshnessKinds(.failed("could not read")), [])
+        XCTAssertEqual(SecurityPostureView.expectedFreshnessKinds(.empty), ["security"])
+    }
 }

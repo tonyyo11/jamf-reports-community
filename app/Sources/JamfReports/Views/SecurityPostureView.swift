@@ -48,6 +48,12 @@ struct SecurityPostureView: View {
         }
     }
 
+    /// A snapshot that failed to read has no dates, so "security · never collected" would sit
+    /// beside the card that says the read failed.
+    static func expectedFreshnessKinds(_ snapshot: SecurityPostureService.Snapshot) -> [String] {
+        snapshot.loadError == nil ? ["security"] : []
+    }
+
     @ViewBuilder
     private var content: some View {
         // Shared StaleDataBanner surfaces snapshot freshness above the main content.
@@ -59,7 +65,7 @@ struct SecurityPostureView: View {
             // digest-level collectionSources belongs on summary screens only.
             FreshnessChipRow(
                 sourceDates: snapshot.sourceDates,
-                expectedKinds: ["security"]
+                expectedKinds: Self.expectedFreshnessKinds(snapshot)
             )
         }
 
@@ -893,6 +899,16 @@ struct ScoreBreakdownList: View {
     return SecurityPostureView(pinned: snapshot)
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// A security folder the app cannot read: the error card, which says so and does not say that
+/// nothing is collected.
+#Preview("Security Posture: security folder not readable") {
+    SecurityPostureView(pinned: .failed(SecurityPostureService.unreadableReason))
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }

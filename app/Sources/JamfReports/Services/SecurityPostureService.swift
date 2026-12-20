@@ -97,7 +97,7 @@ struct SecurityPostureService: Sendable {
         case decodeFailed(String)
     }
 
-    private static var unreadableReason: String {
+    static var unreadableReason: String {
         L("Couldn't read the latest security snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
     }
 
