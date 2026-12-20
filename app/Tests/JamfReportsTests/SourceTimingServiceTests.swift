@@ -482,6 +482,38 @@ final class SourceTimingServiceTests: XCTestCase {
         SourceTimingService.forget(profile: "lab", dependencies: dependencies)
     }
 
+    /// A caller that can run again (a merge's journal step) needs the failure; one that cannot
+    /// (`forget`) logs it. A result that is not there is a removal that worked.
+    func testRemovingAResultThatCannotBeRemovedThrowsAndAMissingOneDoesNot() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let dependencies = timingDependencies(directory: folder)
+        try SourceTimingService.remove(profile: "lab", dependencies: dependencies)
+        _ = try await run(
+            kinds: ["computers"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(timingCall("/api/v4/computers-inventory")),
+            ]),
+            dependencies: dependencies)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o500], ofItemAtPath: folder.path)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        }
+        XCTAssertThrowsError(try SourceTimingService.remove(
+            profile: "lab", dependencies: dependencies))
+        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
+        XCTAssertNotEqual(
+            SourceTimingService.load(profile: "lab", dependencies: dependencies), .none,
+            "the result is still there")
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        try SourceTimingService.remove(profile: "lab", dependencies: dependencies)
+        XCTAssertEqual(SourceTimingService.load(profile: "lab", dependencies: dependencies), .none)
+        try SourceTimingService.remove(profile: "lab", dependencies: dependencies)
+    }
+
     func testRemovingAWorkspaceForgetsItsTimingResult() throws {
         let root = try timingTempFolder()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)

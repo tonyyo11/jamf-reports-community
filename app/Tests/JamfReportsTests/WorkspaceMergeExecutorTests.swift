@@ -363,6 +363,31 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         XCTAssertEqual(forgotten.all, [src])
     }
 
+    /// A removal that fails fails its step: the journal stays there and a Resume removes the
+    /// result, instead of a finished merge that leaves a retired name's result behind.
+    func testAFailedRemovalOfTheSourcesSavedSourceTimingKeepsTheStepOpen() async throws {
+        struct Refused: Error {}
+        let plain = try journal()
+        let removal = try XCTUnwrap(plain.plan.steps.firstIndex {
+            $0.action == .tail(.removeSourcePin)
+        })
+        var failing = deps()
+        failing.forgetTiming = { _ in throw Refused() }
+        do {
+            try await WorkspaceMergeExecutor.run(plain, deps: failing)
+            XCTFail("a removal that fails must fail its step")
+        } catch WorkspaceMergeExecutor.RunError.step(let at, _) {
+            XCTAssertEqual(at, removal)
+        }
+        let pending = try XCTUnwrap(
+            WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
+        XCTAssertEqual(pending.done, removal, "the journal stays at the step that failed")
+        let forgotten = Calls()
+        try await WorkspaceMergeExecutor.run(pending, deps: deps(forgotten: forgotten))
+        XCTAssertEqual(forgotten.all, [src], "a Resume removes it")
+        XCTAssertNil(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
+    }
+
     func testScheduleRetarget() throws {
         let store = ScheduleStore(url: root.appendingPathComponent("schedules.json"))
         let json = """

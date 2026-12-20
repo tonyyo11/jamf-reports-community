@@ -17,8 +17,9 @@ enum WorkspaceMergeExecutor {
             throws -> Void
         var rewritePolicy: @Sendable (_ from: String, _ to: String, _ keepTargetExcluded: Bool)
             async -> Void
-        /// Drops the saved Source timing result of the merged-away workspace.
-        var forgetTiming: @Sendable (_ workspace: String) -> Void
+        /// Drops the saved Source timing result of the merged-away workspace. A failure fails
+        /// the step, so a Resume runs it again.
+        var forgetTiming: @Sendable (_ workspace: String) throws -> Void
         var appSupport: URL
         /// How often the run renews its claims; a test renews before every step.
         var claimRenewal: TimeInterval = WorkspaceMergeExecutor.claimRenewal
@@ -39,7 +40,7 @@ enum WorkspaceMergeExecutor {
                 copyBenchmarks: { try WorkspaceMergeExecutor.copyBenchmarks($0, $1) },
                 retargetSchedules: { try ScheduleStore().retarget(from: $0, to: $1, keepTargetIn: $2) },
                 rewritePolicy: rewritePolicy,
-                forgetTiming: { SourceTimingService.forget(profile: $0) },
+                forgetTiming: { try SourceTimingService.remove(profile: $0) },
                 appSupport: AppSupport.directory())
         }
     }
@@ -402,7 +403,7 @@ enum WorkspaceMergeExecutor {
                 workspace: plan.source, appSupport: deps.appSupport), exists(pin) {
                 try FileManager.default.removeItem(at: pin)
             }
-            deps.forgetTiming(plan.source)
+            try deps.forgetTiming(plan.source)
         case .moveSource:
             let destination = merged.appendingPathComponent("workspace", isDirectory: true)
             if exists(destination), !exists(sourceWS) { return }

@@ -338,15 +338,23 @@ enum SourceTimingService {
             "Source timing: \(record.commands.count) commands (\(words)); \(kept)")
     }
 
-    /// Removes the saved result of `profile`, for a workspace that is removed. A missing file is
-    /// fine; any other failure is logged and the removal stands.
-    static func forget(profile: String, dependencies: Dependencies = .live) {
+    /// Removes the saved result of `profile`. A missing file is a removal that worked; any other
+    /// failure throws, so a caller that can run again keeps its step open.
+    static func remove(profile: String, dependencies: Dependencies = .live) throws {
         do {
             try FileManager.default.removeItem(
                 at: try fileURL(profile: profile, dependencies: dependencies))
         } catch let error as NSError
             where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
             return
+        }
+    }
+
+    /// `remove` for a workspace that is removed, which has no step to run again: a failure is
+    /// logged and the removal stands.
+    static func forget(profile: String, dependencies: Dependencies = .live) {
+        do {
+            try remove(profile: profile, dependencies: dependencies)
         } catch {
             AppLogger.event(
                 .collect, .error, "Source timing result not removed: \(error.englishDescription)")
