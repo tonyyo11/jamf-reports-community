@@ -93,6 +93,10 @@ final class FleetRollupPatchGroupTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(metric.value), 90, accuracy: 0.001)
         XCTAssertEqual(try XCTUnwrap(metric.previous), 90, accuracy: 0.001)
         XCTAssertTrue(out.withheld.isEmpty, "\(out.withheld)")
+        // The Fleet Trend line draws the same days: the workspace with no Macs blanks none.
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        XCTAssertEqual(model.trend.compactMap(\.patchPct), [90, 90])
     }
 
     /// A definition that changed between the two days leaves the current figure alone: it is one
