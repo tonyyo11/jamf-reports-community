@@ -50,7 +50,8 @@ struct SecurityPostureService: Sendable {
         /// measured (`SecurityScoreInputs.measures`); empty leaves the score with no data.
         var scoreFactors: [SecurityScoreFactor] = []
         var scoreMeasures: [String: SecurityScoreMeasure] = [:]
-        /// `thresholds.stale_device_days` and `stale_basis`, for the check-in factor's label.
+        /// `thresholds.stale_device_days` and the basis the factor counted under (`stale_basis`,
+        /// or the check-in alone without a `computers` snapshot), for the check-in factor's label.
         var staleDays: Int?
         var staleBasis: [StaleBasis] = StaleBasis.default
         /// Macs behind a fix for an actively exploited vulnerability, from the cached SOFA
@@ -131,7 +132,8 @@ struct SecurityPostureService: Sendable {
             snapshot.scoreMeasures = measures(
                 for: factors, snapshot: snapshot, scope: scope, dataDir: dir, config: config)
             snapshot.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
-            snapshot.staleBasis = config?.thresholds?.resolvedStaleBasis ?? StaleBasis.default
+            snapshot.staleBasis = SecurityScoreInputs.checkedInRule(
+                config: config, dataDir: dir).basis
             snapshot.exposure = SOFAScoreFeed.load(dataDir: dir).map { feed in
                 ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
                                           feed: feed, now: Date())

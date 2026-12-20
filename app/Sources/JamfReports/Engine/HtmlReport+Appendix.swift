@@ -64,8 +64,10 @@ extension HtmlReport {
     private func definitionList(_ inputs: Inputs, glance: Glance?) -> String {
         let f = HtmlSectionFormatters.self
         let rule = config.staleRule
+        // The score counted "Checked in" under the rule the snapshots allowed (`applied`).
+        let scored = rule.applied(hasComputers: !inputs.computers.isEmpty)
         let factorText = config.resolvedScoreFactors.map {
-            "\($0.label(staleDays: rule.days, staleBasis: rule.basis)) "
+            "\($0.label(staleDays: scored.days, staleBasis: scored.basis)) "
                 + SecurityScoreFactor.weightText($0.weight)
         }.joined(separator: ", ")
         let compliance: String

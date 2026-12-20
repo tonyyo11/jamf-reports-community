@@ -759,6 +759,21 @@ final class HtmlReportLayoutTests: XCTestCase {
 
     // MARK: - Appendix
 
+    /// The score counted "Checked in" under the rule the snapshots allowed: with no `computers`
+    /// rows a basis that reads their dates counts the check-in alone, and the label says so.
+    func testTheAppendixNamesTheDatesTheCheckedInFactorCountedUnder() async throws {
+        let yaml = "thresholds:\n  stale_device_days: 45\n  stale_basis: [check_in, inventory]\n"
+        func appendix(_ fleet: Fleet) async throws -> String {
+            let html = try await render(fleet)
+            let start = try XCTUnwrap(html.range(of: "id=\"audit-appendix\""))
+            return String(html[start.lowerBound...]).replacingOccurrences(of: "<wbr>", with: "")
+        }
+        let both = try await appendix(Fleet(yaml: yaml))
+        XCTAssertTrue(both.contains("Checked in and inventoried within 45 days 5"), both)
+        let none = try await appendix(Fleet(staleMacs: 0, freshMacs: 0, yaml: yaml))
+        XCTAssertTrue(none.contains("Checked in within 45 days 5"), none)
+    }
+
     func testTheAppendixListsSourcesDefinitionsPolicyAndOmissions() async throws {
         let html = try await render(Fleet(yaml: """
         security_policy:
