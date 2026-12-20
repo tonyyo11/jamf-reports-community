@@ -625,7 +625,7 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let environment = EnvironmentProfiles.read(workspace: "Fabrikam")
         XCTAssertNotNil(environment.unreadable)
         XCTAssertEqual(environment.connectedProfiles, [])
-        let pin = try XCTUnwrap(SharedConfigPin.current(workspace: folder))
+        let pin = try XCTUnwrap(SharedConfigPin.current(workspace: folder, profile: nil))
         XCTAssertEqual(
             [pin.platformProfile, pin.protectProfile, pin.securityCloudProfile],
             ["Zenithapi", "Quasarshield", "Nimbusrisk"])

@@ -411,15 +411,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// The pinned values as config.yaml holds them now, read the way `WorkspacePaths`,
     /// `RetentionConfig` and `NotifyConfig` read them. Nil when the file is missing or unreadable.
     /// `profile` is the workspace's name, which the product depends on (`school_cli.profile` is
-    /// the workspace's own or another login); without it the product is not read.
-    static func current(workspace: URL, profile: String? = nil) -> SharedConfigPin? {
+    /// the workspace's own or another login). A caller that reads one other field passes nil and
+    /// gets an empty product, so a read that diffs or pins every key must pass the name.
+    static func current(workspace: URL, profile: String?) -> SharedConfigPin? {
         let url = workspace.appendingPathComponent("config.yaml")
         guard let text = try? ConfigLoader.readText(at: url) else { return nil }
         return current(fromYAML: text, profile: profile)
     }
 
     /// The pinned values `text` holds, read as `current(workspace:)` reads the file.
-    static func current(fromYAML text: String, profile: String? = nil) -> SharedConfigPin? {
+    static func current(fromYAML text: String, profile: String?) -> SharedConfigPin? {
         guard let root = try? ConfigLoader.rawMapping(fromYAML: text) else { return nil }
         func raw(_ section: String, _ key: String) -> Any? {
             ConfigLoader.rawValue(at: [section, key], in: root)

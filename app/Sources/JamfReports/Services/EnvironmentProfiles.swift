@@ -106,7 +106,7 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// is the one that must hide them. A workspace with no pin and no readable text adds none.
     func seedLogins(workspace: String) -> [String] {
         guard unreadable != nil, let folder = ProfileService.workspaceURL(for: workspace),
-              let pin = SharedConfigPin.current(workspace: folder)
+              let pin = SharedConfigPin.current(workspace: folder, profile: nil)
                 ?? SharedConfigPin.load(
                     profile: workspace,
                     appSupport: AppSupport.resolved(

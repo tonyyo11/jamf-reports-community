@@ -256,8 +256,8 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         let platform = ScaffoldService.minimalConfigYAML(
             profile: "p", eas: [], workspace: .init(platform: true))
         let oauth = ScaffoldService.minimalConfigYAML(profile: "p", eas: [], workspace: .init())
-        XCTAssertEqual(SharedConfigPin.current(fromYAML: platform)?.platformProfile, "p")
-        XCTAssertEqual(SharedConfigPin.current(fromYAML: oauth)?.platformProfile, "")
+        XCTAssertEqual(SharedConfigPin.current(fromYAML: platform, profile: nil)?.platformProfile, "p")
+        XCTAssertEqual(SharedConfigPin.current(fromYAML: oauth, profile: nil)?.platformProfile, "")
     }
 }
 

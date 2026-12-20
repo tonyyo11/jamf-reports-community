@@ -111,6 +111,6 @@ final class ConfigReadCapTests: XCTestCase {
         let workspace = root.appendingPathComponent("pinprofile", isDirectory: true)
         try fileManager.createDirectory(at: workspace, withIntermediateDirectories: true)
         _ = try write(5 * 1_048_576, in: workspace)
-        XCTAssertNil(SharedConfigPin.current(workspace: workspace))
+        XCTAssertNil(SharedConfigPin.current(workspace: workspace, profile: nil))
     }
 }
