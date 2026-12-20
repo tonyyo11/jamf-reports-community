@@ -604,8 +604,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         return try body()
     }
 
-    /// `withFirstSightOrigin` for an async body.
-    static func withFirstSightOrigin<T>(
+    /// `withFirstSightOrigin` for an async body. `T` is `Sendable` as in `AttentionLog.recording`:
+    /// Swift 6.1 refuses a result sent back out of the isolation the body ran in.
+    static func withFirstSightOrigin<T: Sendable>(
         _ origin: FirstSightOrigin,
         isolation: isolated (any Actor)? = #isolation,
         _ body: () async throws -> T
