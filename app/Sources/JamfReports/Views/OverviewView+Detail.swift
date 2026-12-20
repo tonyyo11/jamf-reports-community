@@ -325,11 +325,12 @@ extension OverviewView {
     }
 
     /// Whether the latest day's Active count is the older one, which counted every Mac that was
-    /// not stale. Only a day that has a count and read that definition says so: demo mode, a
-    /// profile before its first summary and a day with no stale measure have none, and the
-    /// tile counts them as it does today. The hint and the Devices link both read this.
-    static func olderActive(in summaries: [DailySummary]) -> Bool {
-        summaries.last?.activeCountIsOlder ?? false
+    /// not stale. Only a day that has a count and read that definition says so: a profile before
+    /// its first summary and a day with no stale measure have none (the tile then states no
+    /// figure: `currentPoints` is empty), and demo mode draws its own figure whatever live
+    /// summaries the store kept. The hint and the Devices link both read this.
+    static func olderActive(in summaries: [DailySummary], demoMode: Bool) -> Bool {
+        !demoMode && (summaries.last?.activeCountIsOlder ?? false)
     }
 
     /// The Macs the Active card says it does not count: the latest loaded day's, and none in
@@ -339,8 +340,10 @@ extension OverviewView {
     }
 
     /// The Active tile's detail for the latest loaded day (`olderActive(in:)` picks the wording).
-    static func activeDevicesHint(rule: StaleRule, in summaries: [DailySummary]) -> String {
-        activeDevicesHint(rule: rule, dated: !olderActive(in: summaries))
+    static func activeDevicesHint(
+        rule: StaleRule, in summaries: [DailySummary], demoMode: Bool
+    ) -> String {
+        activeDevicesHint(rule: rule, dated: !olderActive(in: summaries, demoMode: demoMode))
     }
 
     /// What the Active tile counts. "Not counted" names Macs only on a day that read the dated
@@ -372,7 +375,8 @@ extension OverviewView {
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
             Self.activeDevicesHint(
-                rule: workspace.configState.staleRule, in: trendStore.filteredSummaries)
+                rule: workspace.configState.staleRule, in: trendStore.filteredSummaries,
+                demoMode: workspace.demoMode)
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")
@@ -462,7 +466,8 @@ extension OverviewView {
         Self.relatedDestinations(
             metric, latest: latest, opensDeviceList: workspace.opensDeviceList,
             staleDays: workspace.configState.staleRule.days,
-            olderActive: Self.olderActive(in: trendStore.filteredSummaries))
+            olderActive: Self.olderActive(
+                in: trendStore.filteredSummaries, demoMode: workspace.demoMode))
     }
 
     /// The drill-down's buttons on a workspace: no device list where it has none.
