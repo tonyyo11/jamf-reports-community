@@ -54,16 +54,12 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         + "counted at one end and left out at the other), so it shows no previous value or change."
 
     /// The three families a scope withhold names, one per way the two figure sets can differ.
-    func testTheRowsAScopeWithholdNamesFollowWhichSetDidNotCompare() {
+    func testTheRowsAScopeWithholdNamesFollowWhichReachesItTouched() {
+        XCTAssertEqual(FleetRollup.scopeRows(of: [.macs, .security]), Self.bothRows)
+        XCTAssertEqual(FleetRollup.scopeRows(of: [.macs]), Self.macRows)
         XCTAssertEqual(
-            FleetRollup.scopeRows(macsComparable: false, securityComparable: false),
-            Self.bothRows)
-        XCTAssertEqual(
-            FleetRollup.scopeRows(macsComparable: false, securityComparable: true),
-            Self.macRows)
-        XCTAssertEqual(
-            FleetRollup.scopeRows(macsComparable: true, securityComparable: false),
-            Self.shareRows, "the default arm: the Macs compare, the security figures do not")
+            FleetRollup.scopeRows(of: [.security]), Self.shareRows,
+            "the default arm: the security figures alone")
     }
 
     /// A default-config upgrader's two bases: the same native factors, one written with the
