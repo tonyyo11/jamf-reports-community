@@ -277,10 +277,6 @@ extension HtmlReport {
             inputs.securityUnmatchedMacs = security.unmatchedMacs
             applyScope(run, security: security, to: &inputs)
         }
-        inputs.staleMacCount = staleComputers(inputs.macRows, now: now).count
-        inputs.binaryMissingCount = binaryMissingComputers(inputs.computers).count
-        if run != nil { inputs.keptBinaryMissingCount = binaryMissingComputers(inputs.macRows).count }
-        inputs.contactGapCounts = contactGapCounts(inputs.macRows, now: now)
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
         let merged = ManagementReport.merged(
@@ -293,6 +289,16 @@ extension HtmlReport {
             diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
         inputs.interventions = ManagementReport.Interventions(
             merged: merged, health: inputs.management)
+        // Counted one row per Mac, as the follow-up list holds them, so a Mac listed twice is one
+        // Mac in a sentence as it is in the table.
+        func perMac(_ rows: [[String: Any]]) -> [[String: Any]] {
+            rowsOnePerMac(rows, interventions: inputs.interventions, now: now)
+        }
+        let macs = perMac(inputs.macRows)
+        inputs.staleMacCount = staleComputers(macs, now: now).count
+        inputs.binaryMissingCount = binaryMissingComputers(perMac(inputs.computers)).count
+        if run != nil { inputs.keptBinaryMissingCount = binaryMissingComputers(macs).count }
+        inputs.contactGapCounts = contactGapCounts(macs, now: now)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {

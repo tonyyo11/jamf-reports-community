@@ -213,6 +213,9 @@ final class ManagementReadersMergedTests: XCTestCase {
         let macs = pair.0.interventionMacs(
             pair.1.computers, now: Date(), interventions: pair.1.interventions)
         XCTAssertEqual(macs.map { pair.0.inventoryName($0.item) }.sorted(), ["Mac-30", "Mac-31"])
+        XCTAssertEqual(pair.1.staleMacCount, 2, "the sentence counts the Macs the list holds")
+        XCTAssertEqual(
+            pair.1.contactGapCounts.values.reduce(0, +), macs.filter { $0.gap != nil }.count)
     }
 
     // MARK: - The snapshot instant and the rows left out

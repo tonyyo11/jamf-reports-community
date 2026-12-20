@@ -250,6 +250,14 @@ extension HtmlReport {
         return missing + gaps + managed + staleOnly
     }
 
+    /// The rows with each Mac once, the rows `interventionMacs` lists, for the counts that sit
+    /// beside the list.
+    func rowsOnePerMac(
+        _ rows: [[String: Any]], interventions: ManagementReport.Interventions, now: Date
+    ) -> [[String: Any]] {
+        interventions.onePerMac(rows) { staleRuleAge(of: $0, now: now) }.map(\.item)
+    }
+
     /// The Macs the "Needs attention" stale, contact-gap and Jamf-binary lines count: stale
     /// under the stale rule, with the oldest counted date's age and the primary user; the Macs
     /// MDM reaches whose Jamf binary or inventory lags, with their Last Contact and which gap;
