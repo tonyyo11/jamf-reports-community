@@ -183416,6 +183416,46 @@
         }
       }
     },
+    "jamf-cli could not read the profile %@, so the profiles block was not written. Check the profile in jamf-cli, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli konnte das Profil %@ nicht lesen, daher wurde der Block profiles nicht geschrieben. Prüfen Sie das Profil in jamf-cli und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli no pudo leer el perfil %@, por lo que no se escribió el bloque profiles. Revise el perfil en jamf-cli e inténtelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli n’a pas pu lire le profil %@ ; le bloc profiles n’a donc pas été écrit. Vérifiez le profil dans jamf-cli, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli non è riuscito a leggere il profilo %@, quindi il blocco profiles non è stato scritto. Controlla il profilo in jamf-cli, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliがプロファイル%@を読み取れなかったため、profilesブロックは書き込まれませんでした。jamf-cliでプロファイルを確認してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O jamf-cli não conseguiu ler o perfil %@, então o bloco profiles não foi gravado. Verifique o perfil no jamf-cli e tente novamente."
+          }
+        }
+      }
+    },
     "jamf-cli could not register %@: %@" : {
       "localizations" : {
         "de" : {

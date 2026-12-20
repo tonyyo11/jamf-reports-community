@@ -672,7 +672,7 @@ final class ExistingCLISetupFlowTests: XCTestCase {
 
         _ = try ProfilesConfigWriter.save(
             .platform, to: "Example-API", workspace: "Example", appSupport: support,
-            workspaceAuth: { _ in nil })
+            workspaceAuth: { _ in .init(authMethod: "oauth2", isTenantLevel: false) })
         _ = try OnboardingFlow.writeProtectConfig(
             profileSlug: "Example", protectProfileName: "Example-Protect", appSupport: support)
 

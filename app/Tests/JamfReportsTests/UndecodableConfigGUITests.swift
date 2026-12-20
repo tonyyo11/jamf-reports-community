@@ -374,7 +374,8 @@ final class UndecodableConfigGUITests: XCTestCase {
         }, "saveBlock")
         refusedAsALink({
             _ = try ProfilesConfigWriter.save(
-                .platform, to: profile, workspace: profile, workspaceAuth: { _ in nil })
+                .platform, to: profile, workspace: profile,
+                workspaceAuth: { _ in .init(authMethod: "oauth2", isTenantLevel: false) })
         }, "ProfilesConfigWriter.save")
         XCTAssertTrue(linkSurvives())
     }
