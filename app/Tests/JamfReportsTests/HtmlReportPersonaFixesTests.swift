@@ -62,6 +62,52 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
 
     func testATileStatesItsStatusInWordsAsWellAsColour() {
         let report = HtmlReport(
+    /// A control most Macs did not report is not "on track" however clean the few that did
+    /// are; failures and warnings that were measured still show, and exactly half is not most.
+    func testATileMostMacsLeftUnreportedIsNeverOnTrack() throws {
+        let report = HtmlReport(
+            config: ReportConfig().withDefaults(),
+            dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        let fleet = SecurityFleetCounts(
+            totalDevices: 100,
+            controls: [
+                .sip: .init(level: .fail, on: 1, fail: 0, warning: 0, notReported: 99),
+                .firewall: .init(level: .fail, on: 50, fail: 0, warning: 0, notReported: 50),
+                .gatekeeper: .init(level: .fail, on: 1, fail: 0, warning: 1, notReported: 98),
+                .fileVault: .init(level: .fail, on: 0, fail: 40, warning: 0, notReported: 60),
+            ],
+            fileVaultOffHardwareEncrypted: 0)
+        let html = report.buildSummaryTiles(
+            total: 100, fileVaultPct: 0, sipPct: 1, firewallPct: 50, gatekeeperPct: 1,
+            fleet: fleet)
+        let tiles = html.components(separatedBy: "<div class=\"tile ").dropFirst()
+        func tile(_ label: String) throws -> String {
+            try XCTUnwrap(tiles.first { $0.contains(">\(label)<") })
+        }
+        let sip = try tile("SIP")
+        XCTAssertTrue(sip.hasPrefix("\">"), "no colour class: \(sip)")
+        XCTAssertFalse(sip.contains("On track"), sip)
+        XCTAssertTrue(sip.contains("tile-value\">1.0%<"), sip)
+        XCTAssertTrue(sip.contains("not reported: 99"), sip)
+        XCTAssertTrue(try tile("Firewall").hasPrefix("ok\""), "half is not most")
+        XCTAssertTrue(try tile("Firewall").contains("On track"))
+        XCTAssertTrue(try tile("Gatekeeper").hasPrefix("warn\""), "a measured warning stays")
+        let fileVault = try tile("FileVault")
+        XCTAssertTrue(fileVault.hasPrefix("bad\""), "a measured failure stays: \(fileVault)")
+        XCTAssertTrue(fileVault.contains("Needs action"), fileVault)
+    }
+
+    func testTheFixtureSIPTileMostlyUnreportedHasNoStatus() throws {
+        let report = try fixtureReport()
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        let html = report.buildSecurityControls(inputs).html
+        let tiles = html.components(separatedBy: "<div class=\"tile ").dropFirst()
+        let sip = try XCTUnwrap(tiles.first { $0.contains(">SIP<") })
+        XCTAssertTrue(sip.hasPrefix("\">"), "no colour class: \(sip)")
+        XCTAssertFalse(sip.contains("On track"), sip)
+        XCTAssertTrue(sip.contains("not reported: 100"), sip)
+    }
+
             config: ReportConfig().withDefaults(),
             dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
         let html = report.buildSummaryTiles(

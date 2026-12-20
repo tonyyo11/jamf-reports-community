@@ -241,7 +241,8 @@ struct HtmlReport: Sendable {
 
     /// A security tile's colour under the workspace's policy: the share of Macs not failing
     /// the control (the tile's own share without fleet counts), amber instead of green while
-    /// some Macs only warn, none when no Mac is left to grade.
+    /// some Macs only warn, none when no Mac is left to grade. Never green while most Macs
+    /// have not reported the control: a share of the few that did is not "on track".
     private func securityTileClass(
         _ control: SecurityControl, pct: Double, fleet: SecurityFleetCounts?
     ) -> String {
@@ -250,8 +251,9 @@ struct HtmlReport: Sendable {
         }
         guard let share = fleet.nonFailingPct(control) else { return "" }
         let statusClass = colorClass(share)
-        let warnings = fleet.controls[control]?.warning ?? 0
-        return statusClass == "ok" && warnings > 0 ? "warn" : statusClass
+        guard statusClass == "ok" else { return statusClass }
+        if (fleet.controls[control]?.warning ?? 0) > 0 { return "warn" }
+        return fleet.mostlyUnreported(control) ? "" : statusClass
     }
 
     /// The Security and compliance group's controls: the four control tiles under the

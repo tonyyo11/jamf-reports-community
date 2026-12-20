@@ -82,6 +82,15 @@ struct SecurityFleetCounts: Sendable, Equatable {
         return Double(counted - counts.fail) / Double(counted) * 100
     }
 
+    /// More than half the Macs did not report `control`, so no share of the rest is a statement
+    /// about the fleet: a report must not call it on track. False at `ignore`, with no count
+    /// for the control or with no Mac.
+    func mostlyUnreported(_ control: SecurityControl) -> Bool {
+        guard let counts = controls[control], counts.level != .ignore, totalDevices > 0
+        else { return false }
+        return counts.notReported * 2 > totalDevices
+    }
+
     /// A control's share for the score: Macs on or at a warning (a warning is not a gap) over
     /// the Macs measured. Macs that did not report the control, and the Macs the hardware rule
     /// does not count for FileVault, are left out; when that is every Mac the control has no
