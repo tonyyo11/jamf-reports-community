@@ -119,7 +119,7 @@ final class FleetScopeNoteTests: XCTestCase {
     /// says how many were left out, not that none could be counted.
     func testADayWithEveryMacLeftOutStillSaysHowManyWereLeftOut() throws {
         let json = #"{"date":"2026-12-01","totalDevices":0,"source":"jamf-cli","#
-            + #""fleetScope":{"key":"unmanaged-out","macsLeftOut":6}}"#
+            + #""fleetScope":{"key":"unmanaged-out","macsKey":"unmanaged-out","macsLeftOut":6}}"#
         let summary = try JSONDecoder().decode(DailySummary.self, from: Data(json.utf8))
         XCTAssertEqual(
             try XCTUnwrap(summary.scopeNote).sentences,
@@ -177,7 +177,7 @@ final class FleetScopeNoteTests: XCTestCase {
         XCTAssertNil(built.mobileLeftOut)
         XCTAssertTrue(built.mobileUncounted, "mobile devices exist and the day keyed none")
         XCTAssertEqual(built.unreadableSources, [.compliance])
-        XCTAssertEqual(built.mobileUnknown, 1)
+        XCTAssertNil(built.mobileUnknown, "the writer records that count only beside a mobile key")
         let noMobile = try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: false))
         XCTAssertFalse(noMobile.mobileUncounted)
     }

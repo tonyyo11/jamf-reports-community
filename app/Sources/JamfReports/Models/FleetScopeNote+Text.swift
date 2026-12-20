@@ -11,16 +11,21 @@ extension FleetScopeNote {
         wholeFleet: [String] = []
     ) {
         guard let recorded else { return nil }
+        // A count is read under its population's key only: a key the writer never makes leaves
+        // the population as one that was not counted.
+        let macs = recorded.scopesMacs, mobile = recorded.scopesMobile
         self.init(
-            macsLeftOut: recorded.macsLeftOut, mobileLeftOut: recorded.mobileLeftOut,
-            macsUnknown: recorded.macsUnknown, mobileUnknown: recorded.mobileUnknown,
-            unreadableSources: Set((recorded.unreadableSources ?? []).compactMap(
+            macsLeftOut: macs ? recorded.macsLeftOut : nil,
+            mobileLeftOut: mobile ? recorded.mobileLeftOut : nil,
+            macsUnknown: macs ? recorded.macsUnknown : nil,
+            mobileUnknown: mobile ? recorded.mobileUnknown : nil,
+            unreadableSources: Set((macs ? recorded.unreadableSources ?? [] : []).compactMap(
                 UnmanagedKeys.Source.init(rawValue:))),
             wholeFleetFigures: (recorded.securityWholeFleet ? [L("Security Posture")] : [])
                 + wholeFleet,
-            macsAbsent: !hasMacs && !recorded.scopesMacs,
-            mobileUncounted: hasMobile && !recorded.scopesMobile,
-            macsLeftOutNoBinary: recorded.macsLeftOutNoBinary)
+            macsAbsent: !hasMacs && !macs,
+            mobileUncounted: hasMobile && !mobile,
+            macsLeftOutNoBinary: macs ? recorded.macsLeftOutNoBinary : nil)
     }
 
     /// The note a run supports, with the Macs its join could not place, which the day's marker
