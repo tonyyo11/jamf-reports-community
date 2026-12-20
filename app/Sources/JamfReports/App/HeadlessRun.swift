@@ -380,8 +380,10 @@ private func scheduledRunSingleBody(
     if let recorder {
         AttentionLog.current?.record(
             into: recorder.statusURL, runLog: recorder.logURL.lastPathComponent)
+        AttentionLog.clear(.runLogNotWritten)
     } else {
         fputs("[warn] could not open run record in automation/logs — run will not appear in Run History\n", stderr)
+        AttentionLog.raiseRunLogNotWritten(workspace: workspace, label: runLabel)
     }
     // Every finish below goes through here, so the record and the outcome the tick carries to
     // the process exit agree, a run with no record included.

@@ -97,6 +97,28 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder))
     }
 
+    /// A run that cannot open its run log leaves nothing in Run History, so it raises a Needs
+    /// attention item in the run's own status file, and the next run that records clears it.
+    func testARunThatCannotWriteItsRunLogRaisesAnItemTheNextRecordedRunClears() async throws {
+        try ProductGuardSeed.seed(profile: profile, product: "protect", in: root)
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try WorkspacePaths.makeOwnerOnlySubfolder(["automation", "logs"], under: workspace)
+        let logs = workspace.appendingPathComponent("automation/logs", isDirectory: true)
+        func setMode(_ mode: Int16) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: mode)], ofItemAtPath: logs.path)
+        }
+        addTeardownBlock { try? setMode(0o700) }
+        try setMode(0)
+        _ = await runSchedule(schedule(.jamfCLIOnly), verbose: false)
+        XCTAssertTrue(AttentionLog.openItems(profile: profile).contains { $0.code == .runLogNotWritten },
+                      "\(AttentionLog.openItems(profile: profile))")
+
+        try setMode(0o700)
+        _ = await runSchedule(schedule(.jamfCLIOnly), verbose: false)
+        XCTAssertFalse(AttentionLog.openItems(profile: profile).contains { $0.code == .runLogNotWritten })
+    }
+
     func testAScheduleThatReadsOnlyTheCacheIsNotRefused() async throws {
         try ProductGuardSeed.seed(profile: profile, product: "protect", in: root)
         _ = await runSchedule(schedule(.jamfCLIOnly), verbose: false)

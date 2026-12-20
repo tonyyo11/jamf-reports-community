@@ -48,6 +48,16 @@ final class AttentionLog: Sendable {
         log.state.withLock { $0.changes[code] = .raised(clean) }
     }
 
+    /// A scheduled run whose recorder could not open its log has no status file of its own, so the
+    /// item goes into the one its label names (when `automation/` exists and the label is one
+    /// this app wrote); the next run that records clears it.
+    static func raiseRunLogNotWritten(workspace: URL, label: String) {
+        guard LaunchAgentWriter.isValidLabel(label),
+              let folder = existingAutomationFolder(in: workspace) else { return }
+        current?.record(into: folder.appendingPathComponent("\(label)_status.json"), runLog: nil)
+        raise(.runLogNotWritten, "This run could not write its run log.")
+    }
+
     /// The check behind `codes` ran and passed.
     static func clear(_ codes: AttentionCode...) {
         guard let log = current else { return }

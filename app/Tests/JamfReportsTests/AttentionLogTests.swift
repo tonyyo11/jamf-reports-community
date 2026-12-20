@@ -98,6 +98,38 @@ final class AttentionLogTests: XCTestCase {
         XCTAssertEqual(item?.message, "again")
     }
 
+    /// A scheduled run whose recorder could not open its log has no status file of its own: the
+    /// item goes into the one its label names, and the next run that records clears it.
+    func testARunThatCouldNotWriteItsRunLogRaisesAnItemUntilARecordedRunClearsIt() throws {
+        let label = "\(LaunchAgentWriter.labelPrefix).attn.daily"
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try run(usesAppRecord: false, now: at(0)) {
+            AttentionLog.raiseRunLogNotWritten(workspace: workspace, label: label)
+        }
+        let open = AttentionLog.openItems(profile: profile)
+        XCTAssertEqual(open.map(\.code), [.runLogNotWritten])
+        XCTAssertNil(open.first?.runLog, "no run log was written to name")
+        XCTAssertEqual(AttentionCode.runLogNotWritten.destination, .runHistory)
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: try automation().appendingPathComponent("\(label)_status.json").path))
+
+        try run(into: "daily", usesAppRecord: false, now: at(100)) {
+            AttentionLog.clear(.runLogNotWritten)
+        }
+        XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
+    }
+
+    /// The label names a file: one that is not a label this app wrote names nothing.
+    func testAnInvalidLabelRaisesNothingAndWritesNoFile() throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try run(usesAppRecord: false, now: at(0)) {
+            AttentionLog.raiseRunLogNotWritten(workspace: workspace, label: "../escape")
+        }
+        XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(
+            atPath: try automation().path), [])
+    }
+
     func testAClearRemovesOnlyThatCodeOfThatProfile() {
         let open = [item(.schoolZeroDevices, seen: at(0)), item(.webhookRejected, seen: at(0)),
                     item(.schoolZeroDevices, profile: "other", seen: at(0))]
