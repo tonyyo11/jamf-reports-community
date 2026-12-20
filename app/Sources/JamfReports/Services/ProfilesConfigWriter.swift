@@ -175,9 +175,9 @@ enum ProfilesConfigWriter {
         if let name, !ProfileService.isValid(name) { throw WriteError.invalidSlotProfile(name) }
         var config: ReportConfig?
         if let url = ProfileService.workspaceURL(for: profile)?
-            .appendingPathComponent("config.yaml"),
-            FileManager.default.fileExists(atPath: url.path) {
-            do { config = try ConfigLoader.load(from: url) } catch {
+            .appendingPathComponent("config.yaml") {
+            // `loadIfPresent`, not `fileExists`: a dangling link is a config that does not load.
+            do { config = try ConfigLoader.loadIfPresent(from: url) } catch {
                 throw WriteError.configDoesNotLoad(ConfigLoader.screenText(for: error))
             }
         }
