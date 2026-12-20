@@ -148,17 +148,11 @@ struct OverviewChanges: Equatable, Sendable {
             worse: (count ?? 0) > 0 && kind.worsens)
     }
 
-    /// The day a part's earlier snapshot was taken, from its stamp; nil when it does not parse.
-    private static func stampDay(_ stamp: String?) -> String? {
-        stamp.flatMap(PatchReleaseDateService.stampDate)
-            .map(SummaryJSONParser.dateFormatter.string(from:))
-    }
-
     /// The day the Mac counts compare with.
-    var computersSince: String? { Self.stampDay(computers?.baselineStamp) }
+    var computersSince: String? { FleetChangeSummary.day(ofStamp: computers?.baselineStamp) }
 
     /// The day the patch rows compare with.
-    var patchSince: String? { Self.stampDay(patch?.baselineStamp) }
+    var patchSince: String? { FleetChangeSummary.day(ofStamp: patch?.baselineStamp) }
 
     /// Why the counts are missing, or the notes under them (a large change, the days the
     /// computers list alone placed), one per line; nil when none applies.
@@ -206,9 +200,7 @@ struct OverviewChanges: Equatable, Sendable {
 
     /// The scan's day when it differs from `day`; nil when its stamp does not parse.
     var patchScanDay: String? {
-        guard let stamp = patch?.currentStamp,
-              let date = PatchReleaseDateService.stampDate(stamp) else { return nil }
-        let scanDay = SummaryJSONParser.dateFormatter.string(from: date)
+        guard let scanDay = FleetChangeSummary.day(ofStamp: patch?.currentStamp) else { return nil }
         return scanDay == day ? nil : scanDay
     }
 

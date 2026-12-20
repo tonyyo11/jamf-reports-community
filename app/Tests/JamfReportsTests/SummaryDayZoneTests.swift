@@ -53,6 +53,29 @@ final class SummaryDayZoneTests: XCTestCase {
         }
     }
 
+    /// A day the writer prints is the day of the part's own stamp, in each of those zones, also
+    /// for a stamp inside the hour the day skipped (a Mac in another zone wrote it).
+    func testAStampDayIsTheDayWrittenInAZoneWithNoMidnight() throws {
+        for (name, year, month, day) in Self.zonesWithoutMidnight {
+            let zone = try XCTUnwrap(TimeZone(identifier: name))
+            NSTimeZone.default = zone
+            SummaryJSONParser.dateFormatter.timeZone = zone
+            let text = String(format: "%04d-%02d-%02d", year, month, day)
+            for time in ["003000", "120000"] {
+                let stamp = String(format: "%04d%02d%02dT", year, month, day) + time
+                XCTAssertEqual(FleetChangeSummary.day(ofStamp: stamp), text, "\(name) \(stamp)")
+                var part = ComputerChanges(
+                    currentStamp: stamp, baselineStamp: stamp, currentCount: 1, priorCount: 1)
+                part.scope = RecordedFleetScope.unmanagedOut
+                part.unkeyedDays = [text]
+                XCTAssertTrue(part.isValid, "\(name) \(stamp)")
+                let card = OverviewChanges(
+                    day: text, computers: part, benchmarks: nil, patch: nil, agents: [])
+                XCTAssertEqual(card.computersSince, text, "\(name) \(stamp): the caption's day")
+            }
+        }
+    }
+
     /// The writer prints the day the shared formatter prints for a date, not one from a
     /// formatter of its own: with the two set to different zones they would name different days.
     func testTheWriterPrintsTheDayTheSharedFormatterPrints() throws {

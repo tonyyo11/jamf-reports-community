@@ -1046,7 +1046,8 @@ ComputerChanges { current_stamp, baseline_stamp, current_count, prior_count: Int
   filevault_rule: String (8 hex), baseline_unreadable: Bool?, large_change_percent: Int?,
   joined, left, os_changed, became_stale, no_longer_stale, filevault_off,
   filevault_stopped_reporting, unidentified, ambiguous: Int?,
-  unkeyed_days: [String]? }   // days the unmanaged scope placed by the computers list alone
+  scope: String?,             // the scope the counts were taken under; absent: whole fleet
+  unkeyed_days: [String]? }   // days the scope placed by the computers list alone
 PatchChanges { current_stamp, baseline_stamp, started_failing, stopped_failing,
   left_out, not_in_computers: Int? }
 BenchmarkChanges { current_stamp, baseline_stamp, newly_failing, not_compared: Int? }
@@ -1060,11 +1061,12 @@ DeviceChanges (B4) { current_stamp, baseline_stamp, current_count, prior_count,
     malformed part becomes nil.
 *   `FleetChangeSummary.validated()` drops any part with a negative count, or with
     `joined`/`left` above `max(current_count, prior_count)` (a part missing either count fails
-    that check), or with `unkeyed_days` holding more than two entries or an entry that is not
-    an ASCII `yyyy-MM-dd` calendar day. A string where the list belongs fails the decode, which
-    drops the part the same way; an absent field and `[]` both say nothing. It runs in
-    `DailySummary.init(from:)`, right after `changes` is decoded, so `numbersAreInRange`, which
-    does not look at `changes`, never sees a bad part.
+    that check), or with a non-empty `unkeyed_days` that holds more than two entries, an entry
+    that is not an ASCII `yyyy-MM-dd` calendar day, an entry that is not the day of the part's
+    `current_stamp` or `baseline_stamp`, or no `scope`. A string where the list belongs fails
+    the decode, which drops the part the same way; an absent field and `[]` both say nothing.
+    It runs in `DailySummary.init(from:)`, right after `changes` is decoded, so
+    `numbersAreInRange`, which does not look at `changes`, never sees a bad part.
 *   `filling(from:)` takes each part whole from the newer summary when present, else from
     the older one.
 *   `freshSummaryIsBetter` counts a part present only in the new summary as an upgrade.
