@@ -106,12 +106,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Services/WorkspaceStore+Refresh.swift": Site(
             2, "`audit` refuses on its own read; the health strip's collects route on "
                 + "`routingConfig`."),
-        "Views/AuditView.swift": Site(
-            1, "Open, no epic yet: reads an undecodable file as absent, to be routed with "
-                + "the view."),
-        "Views/CompliancePostureView.swift": Site(
-            1, "Open, no epic yet: answers `unreadable: false` for an undecodable file, to "
-                + "be routed with the view."),
         "Views/ConfigView.swift": Site(
             1, "The parse notes are empty for a file that cannot be read; the load error "
                 + "shows beneath."),
