@@ -1176,11 +1176,14 @@ struct ProtectView: View {
         L("Collect \(inventory.product) inventory to match Protect computers to \(inventory.product).")
     }
     /// The line for a match with nothing to match against: the inventory was never collected,
-    /// or the Unmanaged setting left every Mac out of it, which collecting does not change.
+    /// or the Unmanaged setting left out every Mac that could have matched, which collecting
+    /// does not change. A kept Mac with no serial or UDID is not inventory either, and it is
+    /// not left out, so the sentence then says which Macs the setting took.
     nonisolated static func emptyInventoryText(_ match: ProtectProCorrelation) -> String {
-        match.leftOutSize > 0
+        guard match.leftOutSize > 0 else { return noInventoryText(match.inventory) }
+        return match.noIdentifierRecords.isEmpty
             ? L("Every \(match.inventory.product) Mac was left out because unmanaged devices are left out, so there is nothing to match Protect computers to.")
-            : noInventoryText(match.inventory)
+            : L("Every \(match.inventory.product) Mac with a serial number or UDID was left out because unmanaged devices are left out, so there is nothing to match Protect computers to.")
     }
     nonisolated static var matchFootnote: String {
         L("Matched by hardware UUID or serial number, never by name.")
