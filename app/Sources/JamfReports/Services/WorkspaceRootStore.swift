@@ -62,9 +62,9 @@ enum WorkspaceRootStore {
     /// Resolution order — first match wins:
     /// 1. `JRC_TEST_WORKSPACES_ROOT` (DEBUG only) so tests are never affected
     ///    by a real preference on the developer's machine.
-    /// 2. In DEBUG, a test process reading the standard preferences gets a temporary
-    ///    folder of its own, as `AppSupport` does, so a test that sets no root never
-    ///    writes the real one, whatever `JRC_WORKSPACES_ROOT` holds.
+    /// 2. A test process (any build) reading the standard preferences gets a temporary
+    ///    folder of its own, as `AppSupport` and the diagnostics folder do, so a test that
+    ///    sets no root never writes the real one, whatever `JRC_WORKSPACES_ROOT` holds.
     /// 3. A root a configuration profile sets, ahead of the variable below so a shell cannot
     ///    steer a managed Mac elsewhere.
     /// 4. `JRC_WORKSPACES_ROOT` — explicit, used by headless runs.
@@ -83,13 +83,14 @@ enum WorkspaceRootStore {
         if let path = environment["JRC_TEST_WORKSPACES_ROOT"], !path.isEmpty {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
+        #endif
         // Before the headless variable, so a root exported in the developer's shell for the
         // CLI cannot send a test run to their real workspaces. A test that checks resolution
-        // passes its own preferences suite.
+        // passes its own preferences suite. In every build: a release-configuration test build
+        // has no variable above, and must still never reach the real root.
         if NSClassFromString("XCTestCase") != nil, defaults === UserDefaults.standard {
             return testProcessRoot
         }
-        #endif
 
         if ManagedPreference.isForced(defaultsKey, defaults: defaults),
            let managed = defaults.string(forKey: defaultsKey),
@@ -145,11 +146,9 @@ enum WorkspaceRootStore {
         return defaultRoot
     }
 
-    #if DEBUG
     /// One per test process, so what a test writes early in a run is read back later in it.
     private static let testProcessRoot = FileManager.default.temporaryDirectory
         .appendingPathComponent("jrc-workspaces-\(UUID().uuidString)", isDirectory: true)
-    #endif
 
     /// `~/Jamf-Reports` — the value used when nothing is configured.
     static var defaultRoot: URL {

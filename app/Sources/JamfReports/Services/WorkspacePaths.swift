@@ -229,17 +229,13 @@ enum WorkspacePaths {
     /// the saved Source timing result live here, and removing a test workspace forgets the
     /// result of the same name, which would delete the developer's own.
     private static var logsHome: URL {
-        #if DEBUG
         if NSClassFromString("XCTestCase") != nil { return testLogsHome }
-        #endif
         return FileManager.default.homeDirectoryForCurrentUser
     }
 
-    #if DEBUG
     /// One per test process, as `AppSupport` keeps its own.
     private static let testLogsHome = FileManager.default.temporaryDirectory
         .appendingPathComponent("jrc-logs-home-\(UUID().uuidString)", isDirectory: true)
-    #endif
 
     /// A fixed folder below a workspace (or below a config-derived folder such as `data_dir`),
     /// refused when any component of it is a symbolic link. A peer on a shared folder can

@@ -43,8 +43,9 @@ New services and business-logic functions should have a corresponding
   lookup find none, and profile discovery reads no jamf-cli config file. A test that needs one
   injects a stub that is not named `jamf-cli`.
 - A test never touches the real workspaces root, tick lock, schedule store or run-now markers:
-  set `JRC_TEST_WORKSPACES_ROOT` for a workspace root, and the debug build gives each test
-  process its own Application Support folder.
+  set `JRC_TEST_WORKSPACES_ROOT` for a workspace root (a debug build reads it), and under
+  XCTest every build gives each test process its own workspaces root, Application Support
+  folder and logs home when none is set.
 - `swift test --filter <Suite>` runs one suite. Never run two `swift test` at once in one
   checkout.
 - `.githooks/pre-push` runs the CI-parity `swift build --build-tests` once enabled with
