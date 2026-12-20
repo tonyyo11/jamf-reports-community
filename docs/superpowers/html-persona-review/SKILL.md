@@ -38,7 +38,12 @@ committed fixtures, refuses a link at the source or at a destination name, and r
 that is not a plain file name (`harness.html` in any letter case included).
 `--allow-outside-fixtures` accepts a report from elsewhere: it says you vouch that the file is a
 fixture or demo report with no tenant data. `seed --report` follows the same rule, and `seed
---manifest` replaces only a manifest this script wrote:
+--manifest` replaces only a manifest this script wrote, which carries a `writer` mark; any other
+file at that path, a manifest from before the mark included, is left alone and the command stops
+(use a new path, or `trash` the old manifest). The other files the script writes are its own
+by name and are replaced without that check: `stage` writes `harness.html`, `probes.js`,
+`personas.json` and the staged reports, `seed --out` writes `copy-*.html`, and `merge` writes
+`findings.json` and `findings.md`, so point each at a folder made for the run:
 
 ```
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py stage \
@@ -90,8 +95,11 @@ reviewer file forbids reading the key; the prompt cannot enforce it. So a score 
 each run was scored with `--transcript <the seat's transcript file>` (one per run folder, in order):
 it exits 2 when any call used a tool other than the browser tools, `ToolSearch`, `SubagentHandback`
 and `Write`, `Read` or `Edit` of `findings-*.json`, `digest-*.json` or `timing.json` in the run
-folder, named `persona_review`, `baseline.json`, `manifest.json`, `scorecard` or `SEEDS`, or never
-wrote a `findings-*.json` there (an empty or unrelated transcript). A score printed with
+folder, named `persona_review`, `baseline.json`, `manifest.json`, `scorecard` or `SEEDS` in a
+browser call, or in a file tool's fields other than the text it writes (the text of a findings
+write, a `ToolSearch` query and the `SubagentHandback` answer reach no file and are the seat's own
+words, so they are not searched), or never wrote a `findings-*.json` there (an empty or unrelated
+transcript). A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript
 records; it does not show the seat was honest about anything else. The key stays in the repository
 because `seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs
@@ -119,8 +127,10 @@ python3 docs/superpowers/html-persona-review/scripts/persona_review.py merge <RU
 the most serious first, with the personas and views that saw it. A severity outside MUST-FIX,
 SHOULD-FIX and CONSIDER is listed under OTHER SEVERITY and counted, with a note on stderr. The file
 ends with a "Not measured" section: personas with no findings file, what the probes reported in each
-persona's `digest-<persona>.json` (a view that errored, a probe unmeasurable, skipped text, findings
-past the cap, a view or probe with no result), what the seat put in `not_measured` in `timing.json`,
+persona's `digest-<persona>.json` (a view that errored, a probe unmeasurable, skipped text, labels
+passed against the nearest solid colour only, controls that took no keyboard focus so their focus
+indicator was not checked, findings past the cap, a view or probe with no result), what the seat
+put in `not_measured` in `timing.json`,
 and the fixed limits below. The digest is what `JR.digest()` prints: the page keeps what `JR.sweep`
 and `JR.run` returned, because the seat cannot hold a variable between its browser calls, and the
 seat writes the printed list unchanged (a quoted string holding that list is accepted too), so a
@@ -155,10 +165,15 @@ characters and `://` in `findings.md`; `findings.json` keeps the raw values.
   the scale is lost. It is a hand check, not a seeded defect: a ninth seed would change the 7-of-8
   bar above, which was set before the scored runs, so the SVG branch has no seed and no automated
   test.
-- The staged fixtures disagree on the Mac count by design: the `computers` file has 3 rows, the
-  `overview` file says 101 and the `security` file has 101 device rows. The report names each source
-  ("Macs: 3 (computers list)", "from the security report"), so a "Macs" finding that does not say it
-  lacks a source is the fixture, not a defect. The `security` file reports SIP for 1 Mac and
+- The staged fixtures disagree on the Mac count by design: the `computers` file has 3 rows, while
+  the `security` file's summary says 101 (`total_devices`, the figure the report prints) and the file
+  has 101 device rows. (The `overview` file's Managed Computers row also says 101, but the report
+  reads the security summary, so it names no overview source.) The report names each source it uses
+  ("Macs: 3 (computers list)", "from the security report"). That disagreement between correct
+  counts is the whole exception: a Mac count equal to the number in the source it names (3 for the
+  computers list, 101 for the security report) is the fixture, not a defect. A Mac count that
+  differs from the source it names, a Mac count that names no source, or one source given two
+  different counts is a defect; report it. The `security` file reports SIP for 1 Mac and
   `NOT_COLLECTED` for 100, and the `patch-status` file holds two titles with no devices; a share with
   no base or a "0 titles behind" on them is a defect.
 - "Focus unmeasurable" means the page showed no ring on the known-good control, not that focus is fine.

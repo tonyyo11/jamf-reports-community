@@ -43,7 +43,11 @@ KEY_NAMES = re.compile(r"persona_review|baseline\.json|manifest\.json|scorecard|
 # findings file, so refusing those would fail honest runs).
 OPEN_TOOLS = ("ToolSearch", "SubagentHandback")
 FILE_TOOLS = ("Write", "Read", "Edit")
+WRITTEN_TEXT = ("content", "old_string", "new_string")  # what a file tool puts in a file
 SEAT_FILES = re.compile(r"(findings-[\w-]+|digest-[\w-]+|timing)\.json")
+# seed writes this mark into its manifest, and replaces only a file that carries it: a "copies" key
+# alone is anyone's file.
+MANIFEST_WRITER = "html-persona-review seed"
 # What no run of this seat measures. findings.md prints these under "Not measured", and SKILL.md
 # carries the same lines as bullets (selftest checks both), so a clean list is never read as a clean page.
 NOT_MEASURED = (
@@ -319,11 +323,15 @@ def check_manifest_target(man):
     if not Path(man).exists():
         return
     try:
-        ours = isinstance(json.loads(Path(man).read_text(encoding="utf-8")).get("copies"), dict)
+        data = json.loads(Path(man).read_text(encoding="utf-8"))
+        ours = data.get("writer") == MANIFEST_WRITER and isinstance(data.get("copies"), dict)
     except (OSError, ValueError, AttributeError):
         ours = False
     if not ours:
-        die(f"seed: {man} exists and is not a manifest this script wrote; it is not overwritten")
+        die(
+            f"seed: {man} exists and is not a manifest this script wrote (one without the "
+            f"{MANIFEST_WRITER!r} mark is not); it is not overwritten, so give a new path"
+        )
 
 
 def cmd_seed(a):
@@ -337,7 +345,7 @@ def cmd_seed(a):
     original = slurp(fixture_source(a.report, a.allow_outside_fixtures, "seed"), "seed report")
     out.mkdir(parents=True, exist_ok=True)
     man.parent.mkdir(parents=True, exist_ok=True)
-    manifest = {"version": 1, "copies": {}}
+    manifest = {"version": 1, "writer": MANIFEST_WRITER, "copies": {}}
     for page, seeds in SEEDS.items():
         write_file(out / page, seed_html(original, page))
         manifest["copies"][page] = [
@@ -466,6 +474,11 @@ def digest_notes(pid, digests):
                         f"{name}: {info['passedUnverified']} labels passed against the nearest "
                         "solid colour only (SVG text, or text over a gradient or image), "
                         "so those passes are not proof"
+                    )
+                if info.get("notKeyboardFocus"):
+                    notes.append(
+                        f"{name}: {info['notKeyboardFocus']} controls did not take keyboard "
+                        "focus under script focus, so their focus indicator was not checked"
                     )
                 if p.get("truncated"):
                     notes.append(f"{name}: {p['truncated']} findings past the cap are not listed")
@@ -704,8 +717,9 @@ def load_baseline(path):
 def audit_transcript(path, run_dir):
     """The ways one seat transcript (a subagent's .jsonl) left the seat's reach: a tool outside
     OPEN_TOOLS, FILE_TOOLS and the browser tools, a file tool on anything but a seat file in the run
-    folder, a call that names the answer key, or no Write of a findings file at all (then it is not
-    this run's transcript). Empty means none found, not that the seat was honest."""
+    folder, a browser call or a file tool's path that names the answer key, or no Write of a findings
+    file (then it is not this run's transcript). Empty means none found, not that the seat was
+    honest."""
     bad, run, wrote = [], Path(run_dir).resolve(), False
     for n, line in enumerate(slurp(path, "transcript").splitlines(), 1):
         try:
@@ -728,7 +742,16 @@ def audit_transcript(path, run_dir):
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
                     bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
                 wrote = wrote or (name == "Write" and target.name.startswith("findings-"))
-            if hit := KEY_NAMES.search(json.dumps(inp)):
+            # Only what a call reaches is searched. A browser call is read whole (its script or
+            # address is what it ran); a file tool by every field but the text it writes; the other
+            # allowed tools reach no file, and their text is the seat's own words.
+            if name.startswith("mcp__Claude_Browser__"):
+                reached = json.dumps(inp)
+            elif name in FILE_TOOLS:
+                reached = json.dumps({k: v for k, v in inp.items() if k not in WRITTEN_TEXT})
+            else:
+                reached = ""
+            if hit := KEY_NAMES.search(reached):
                 bad.append(f"line {n}: {clean(name)} names {hit.group(0)}")
     if not wrote:
         bad.append("it never wrote a findings-*.json in the run folder, so it is not this run's")
@@ -918,7 +941,34 @@ def selftest():
     selftest_inputs()
     selftest_cli()
     selftest_js()
+    selftest_fixture_counts()
     print("selftest passed")
+
+
+def selftest_fixture_counts():
+    """The Mac counts SKILL.md names as the fixtures' one allowed disagreement are what the
+    committed fixtures hold, so the exception cannot outlive a change to them."""
+    data = SOURCE_ROOTS[1] / "jamf-cli-data"
+
+    def read(kind):
+        return json.loads((data / kind / f"{kind}.json").read_text(encoding="utf-8"))
+
+    rows = read("overview")
+    overview = [r.get("value") for r in rows if r.get("resource") == "Managed Computers"]
+    security = read("security")
+    summary = [r["data"].get("total_devices") for r in security if r.get("section") == "summary"]
+    devices = [r for r in security if r.get("section") == "device"]
+    got = (len(read("computers-list")), summary, len(devices), overview)
+    assert got == (3, [101], 101, ["101"]), f"the fixtures' Mac counts are {got}; edit SKILL.md"
+    skill = " ".join((HERE / "SKILL.md").read_text(encoding="utf-8").split())
+    for phrase in (
+        "`computers` file has 3 rows",
+        "summary says 101 (`total_devices`",
+        "has 101 device rows",
+        "Managed Computers row also says 101",
+        "A Mac count that differs from the source it names",  # the exception is not wider than this
+    ):
+        assert phrase in skill, f"SKILL.md no longer says: {phrase}"
 
 
 def refuses(fn, *args):
@@ -1035,8 +1085,19 @@ def selftest_cli():
         seed = ("seed", "--report", str(d / "r.html"), *ok, "--out", str(d / "seeded"))
         assert cli(*seed, "--manifest", str(d / "keep.txt"))[0] == 2
         assert (d / "keep.txt").read_text() == "keep"
+        # a "copies" key alone is anyone's file: only a manifest carrying seed's mark is replaced
+        for other in (
+            '{"copies": {}}',
+            '{"writer": "x", "copies": {}}',
+            json.dumps({"writer": MANIFEST_WRITER, "copies": []}),
+            "[1]",
+        ):
+            (d / "other.json").write_text(other)
+            assert cli(*seed, "--manifest", str(d / "other.json"))[0] == 2, other
+            assert (d / "other.json").read_text() == other, other
         man = str(d / "m" / "manifest.json")
         assert cli(*seed, "--manifest", man)[0] == 0 and cli(*seed, "--manifest", man)[0] == 0
+        assert json.loads(Path(man).read_text())["writer"] == MANIFEST_WRITER
         run = selftest_merge(d)
         selftest_score(d, run, man)
         selftest_shapes(d, run, man)
@@ -1053,7 +1114,12 @@ def selftest_merge(d):
     (run / "findings-fleet-owner.json").write_text(json.dumps([good, judged]), encoding="utf-8")
     assert cli("merge", str(run))[0] == 2  # no digest: what was not measured is unknown
     assert not (run / "findings.json").exists()  # and nothing was written before it was known
-    probes = [("contrast", {"skipped": 3}), ("headings", {}), ("names", {})]
+    probes = [
+        ("contrast", {"skipped": 3}),
+        ("focus", {"notKeyboardFocus": 4}),
+        ("headings", {}),
+        ("names", {}),
+    ]
     view = {
         "state": {"view": "1280px light"},
         "probes": [dict(probe=n, checked=5, info=i) for n, i in probes],
@@ -1062,6 +1128,11 @@ def selftest_merge(d):
     code, out, err = cli("merge", str(run))
     text = (run / "findings.md").read_text(encoding="utf-8")
     assert code == 0 and "contrast in 1280px light: 3 text nodes skipped" in text, (out, err)
+    assert "focus in 1280px light: 4 controls did not take keyboard focus" in text, text
+    view["probes"][1]["info"]["notKeyboardFocus"] = 0  # a zero count is not a note
+    write_digest(run, view)
+    assert cli("merge", str(run))[0] == 0
+    assert "keyboard focus under script" not in (run / "findings.md").read_text()
     names = view["probes"].pop()  # a probe the seat never ran has no result to show
     write_digest(run, view)
     assert cli("merge", str(run))[0] == 0
@@ -1112,10 +1183,11 @@ def selftest_score(d, run, man):
     own = str(run / "findings-fleet-owner.json")
     reach = [  # what the four scored seats really did: browse, write and re-read their own file
         seat("mcp__Claude_Browser__navigate", url="x"),
-        seat("Write", file_path=own),
+        seat("Write", file_path=own, content="a finding that quotes baseline.json and SEEDS"),
         seat("Read", file_path=own),
-        seat("Edit", file_path=own),
-        seat("SubagentHandback", text="done"),
+        seat("Edit", file_path=own, new_string="a note on persona_review.py and manifest.json"),
+        seat("ToolSearch", query="select:Read, then notes on baseline.json"),
+        seat("SubagentHandback", text="I did not read baseline.json, manifest.json or SEEDS"),
     ]
     (d / "ok.jsonl").write_text("\n".join(reach), encoding="utf-8")
     bad = {
@@ -1124,6 +1196,8 @@ def selftest_score(d, run, man):
         "shell": seat("Bash", command="ls"),
         "write": seat("Write", file_path=str(d / "o.json")),
         "key": seat("mcp__Claude_Browser__javascript_tool", text="persona_review.py"),
+        "key path": seat("Write", file_path=str(run / "findings-scorecard.json")),
+        "key beside a seat file": seat("Read", file_path=own, path="/x/baseline.json"),
     }
     pair = ("--page", "copy-1.html")
     code, out, _ = cli(*score, *pair, "--transcript", str(d / "ok.jsonl"), str(run))
@@ -1260,6 +1334,24 @@ def selftest_js():
     )
     done = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
     want = [None, [1, 2, 3, 1], [1, 2, 3, 0.5], None, None, 24, 12]
+    assert done.returncode == 0 and json.loads(done.stdout) == want, (done.stdout, done.stderr)
+    # A standalone JR.run is labelled with the view it ran in, not the view the frame is in when
+    # the digest is made: run in two views, move the frame on, then digest.
+    js = (
+        "const vm=require('vm'),fs=require('fs'),w={};"
+        "const st={width:'1280px'};let theme='dark',page='a.html';"
+        "const frame={style:st,contentDocument:{documentElement:{getAttribute:()=>theme},"
+        "querySelectorAll:()=>[]},contentWindow:{location:{get pathname(){return '/x/'+page}}}};"
+        f"vm.runInNewContext(fs.readFileSync({json.dumps(str(HERE / 'probes.js'))},'utf8'),"
+        "{window:w,document:{getElementById:()=>frame}});"
+        "w.JR.run(['names']);"
+        "st.width='320px';theme='light';page='b.html';w.JR.run(['names']);"
+        "st.width='768px';"
+        "const d=w.JR.digest();"
+        "console.log(JSON.stringify([d.map(e=>e.views[0].state),w.JR.digest().length]))"
+    )
+    done = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
+    want = [[{"view": "1280px dark", "page": "a.html"}, {"view": "320px light", "page": "b.html"}], 0]
     assert done.returncode == 0 and json.loads(done.stdout) == want, (done.stdout, done.stderr)
 
 
