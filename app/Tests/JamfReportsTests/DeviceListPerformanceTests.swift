@@ -140,9 +140,9 @@ final class DeviceListPerformanceTests: XCTestCase {
     }
 
     private static func spin(until what: String, _ done: () -> Bool) throws {
-        let deadline = Date().addingTimeInterval(60)
+        let deadline = ContinuousClock.now + .seconds(60)
         while !done() {
-            guard Date() < deadline else {
+            guard ContinuousClock.now < deadline else {
                 throw NSError(domain: "DeviceListPerformanceTests", code: 1, userInfo: [
                     NSLocalizedDescriptionKey: "Timed out waiting for \(what)"])
             }
