@@ -586,11 +586,11 @@ final class MobileFleetServiceTests: XCTestCase {
         """
         let listJSON = """
         [
-          {"mobileDeviceId":"1","deviceType":"iOS",
+          {"id":"1","deviceType":"iOS",
            "hardware":{"model":"iPhone 5 (CDMA)","modelIdentifier":"iPhone5,2"}},
-          {"mobileDeviceId":"2","deviceType":"iOS",
+          {"id":"2","deviceType":"iOS",
            "hardware":{"model":"iPad Air","modelIdentifier":"iPad13,1"}},
-          {"mobileDeviceId":"3","deviceType":"tvOS",
+          {"id":"3","deviceType":"tvOS",
            "hardware":{"model":"Apple TV 4K","modelIdentifier":"AppleTV5,3"}}
         ]
         """
@@ -613,6 +613,47 @@ final class MobileFleetServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.iPhoneCount, 1)
         XCTAssertEqual(snapshot.iPadCount, 1)
         XCTAssertEqual(snapshot.appleTVCount, 1)
+    }
+
+    /// The families and "Other" count the devices `totalDevices` counts. A list row no
+    /// inventory device joins is no device of the total, and an inventory device with no list
+    /// row and no hardware of its own is one no family names.
+    func testTheFamiliesAndOtherCountTheDevicesTheTotalCounts() throws {
+        let inventory = try JSONDecoder().decode([MobileDeviceInventoryItem].self, from: Data("""
+        [
+          {"mobileDeviceId":"1","deviceType":"iOS","hardware":null},
+          {"mobileDeviceId":"2","deviceType":"iOS","hardware":null},
+          {"mobileDeviceId":"3","deviceType":"iOS","hardware":null},
+          {"mobileDeviceId":"4","deviceType":"iOS","hardware":null}
+        ]
+        """.utf8))
+        let list = try JSONDecoder().decode([MobileDeviceListRow].self, from: Data("""
+        [
+          {"id":"1","hardware":{"model":"iPhone 15","modelIdentifier":"iPhone16,1"}},
+          {"id":"2","hardware":{"model":"iPad Air","modelIdentifier":"iPad13,1"}},
+          {"id":"3","hardware":{"model":"Pixel 8"},"deviceType":"Android"},
+          {"id":"8","hardware":{"model":"iPad Air","modelIdentifier":"iPad13,1"}},
+          {"id":"9","hardware":{"model":"iPad Air","modelIdentifier":"iPad13,1"}}
+        ]
+        """.utf8))
+        let snapshot = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: list, richDevices: inventory, profiles: [],
+            sourceFile: nil, snapshotDate: nil)
+
+        XCTAssertEqual(snapshot.totalDevices, 4)
+        XCTAssertEqual(snapshot.iPhoneCount, 1)
+        XCTAssertEqual(snapshot.iPadCount, 1, "the two rows no device joins are not counted")
+        XCTAssertEqual(snapshot.otherCount, 2, "the Pixel and the device with no list row")
+        XCTAssertEqual(
+            snapshot.iPadCount + snapshot.iPhoneCount + snapshot.appleTVCount
+                + snapshot.visionProCount + snapshot.otherCount, snapshot.totalDevices)
+
+        let listOnly = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: list, richDevices: [], profiles: [],
+            sourceFile: nil, snapshotDate: nil)
+        XCTAssertEqual(listOnly.totalDevices, 5)
+        XCTAssertEqual(listOnly.iPadCount, 3)
+        XCTAssertEqual(listOnly.otherCount, 1)
     }
 
     /// When rich inventory-details DOES carry hardware, counts classify from it.

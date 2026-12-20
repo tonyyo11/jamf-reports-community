@@ -273,43 +273,24 @@ struct MobileFleetService: Sendable {
             richDevices.isEmpty ? lightDevices.count : richDevices.count
         }
 
-        /// (model, modelIdentifier, deviceType) tuples for form-factor counting,
-        /// drawn from whichever snapshot actually carries hardware model data.
-        /// A legacy `mobile-device-inventory-details` snapshot can have a null
-        /// `hardware` section while the list snapshot beside it carries it (the
-        /// dummy tenant is exactly this), so prefer the populated source rather
-        /// than collapsing iPad/iPhone counts to 0 by classifying on the
-        /// OS-family `deviceType` alone.
-        private var formFactorInputs: [(model: String?, modelIdentifier: String?, deviceType: String?)] {
-            let rich: [(String?, String?, String?)] = richDevices.map {
-                ($0.hardware?.model, $0.hardware?.modelIdentifier, $0.deviceType)
+        /// The form factor of each device `totalDevices` counts, so the families and "Other" add
+        /// up to it: an inventory device through `formFactor(of:listRow:)`, joined to its list row
+        /// by id (a legacy `mobile-device-inventory-details` snapshot can have a null `hardware`
+        /// section while the list beside it carries the model), or each list row when no
+        /// inventory was collected. A list row no inventory device joins is no device of the total.
+        private var formFactors: [FormFactor] {
+            guard !richDevices.isEmpty else {
+                return lightDevices.map(MobileFleetService.formFactor(of:))
             }
-            if rich.contains(where: { $0.0 != nil || $0.1 != nil }) {
-                return rich.map { (model: $0.0, modelIdentifier: $0.1, deviceType: $0.2) }
+            let listRows = lightDevicesByID
+            return richDevices.map { device in
+                MobileFleetService.formFactor(
+                    of: device, listRow: device.mobileDeviceId.flatMap { listRows[$0] })
             }
-            let light: [(String?, String?, String?)] = lightDevices.map {
-                // Older flat list shape put the marketing name in top-level
-                // `model` and the form factor in `type`; the current shape uses
-                // `hardware.model` / `deviceType`. Coalesce so both classify.
-                ($0.hardware?.model ?? $0.model, $0.hardware?.modelIdentifier, $0.deviceType ?? $0.type)
-            }
-            if light.contains(where: { $0.0 != nil || $0.1 != nil }) {
-                return light.map { (model: $0.0, modelIdentifier: $0.1, deviceType: $0.2) }
-            }
-            // Neither snapshot carries a hardware model — fall back to the source
-            // that drives `totalDevices` so form-factor + total stay aligned.
-            let fallback = richDevices.isEmpty ? light : rich
-            return fallback.map { (model: $0.0, modelIdentifier: $0.1, deviceType: $0.2) }
         }
 
         private func formFactorCount(_ factor: FormFactor) -> Int {
-            formFactorInputs.filter {
-                MobileFleetService.classifyFormFactor(
-                    model: $0.model,
-                    modelIdentifier: $0.modelIdentifier,
-                    deviceType: $0.deviceType
-                ) == factor
-            }.count
+            formFactors.filter { $0 == factor }.count
         }
 
         /// List rows keyed by id, to join an inventory row to its list row:
@@ -332,11 +313,9 @@ struct MobileFleetService: Sendable {
 
         var visionProCount: Int { formFactorCount(.visionPro) }
 
-        /// Devices no family above names (an iPod touch, a model it does not know), so the
-        /// cards add up to `totalDevices` whichever snapshot the families were read from.
-        var otherCount: Int {
-            max(totalDevices - iPadCount - iPhoneCount - appleTVCount - visionProCount, 0)
-        }
+        /// Devices no family above names (an iPod touch, a model it does not know), counted
+        /// over the same devices as the families, so the cards add up to `totalDevices`.
+        var otherCount: Int { formFactorCount(.other) }
 
         var managedCount: Int {
             richDevices.filter { MobileSummary.managedFlag(of: $0) == true }.count
