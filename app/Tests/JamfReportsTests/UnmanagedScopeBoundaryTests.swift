@@ -344,6 +344,55 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertNil(try share(nil), "set up: a rebuild drops Mac 10 and its Protect row")
     }
 
+    /// Finalize with no keys derives them from the newest `computers` and `device-compliance`
+    /// files, with no age rule, where the summary builder reads both under `max_cache_age_hours`.
+    /// A compliance file past the limit would give another exclusion set than the day was
+    /// counted under, so both consumers leave the match out, as for an inventory past the limit
+    /// (the earlier share stands). Keys the run built are its own and are used as they are.
+    func testAMatchThatDerivesItsKeysIsLeftOutWhenTheComplianceFileIsPastTheAgeLimit() throws {
+        try fixture.install()
+        try writeRiskRows()
+        try fixture.write("protect-computers", rows: [
+            ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
+            ["uuid": "00008101-FIXTURE0001", "hostname": "left-out-mac"],
+        ])
+        let now = FleetScopeWorkspace.day.addingTimeInterval(2 * 86_400)
+        let workspace = try WorkspaceID(validating: fixture.profile)
+        let scope = FleetScope(excludesUnmanaged: true)
+        let own = scope.unmanagedKeys(
+            computers: try fixture.fixtureRows("computers"),
+            compliance: try fixture.fixtureRows("device-compliance"))
+        let lines = LineLog()
+        func protect(_ keys: UnmanagedKeys?) -> MobileSummary.Share?? {
+            ReportEngine.protectSummaryFigures(
+                dataDir: fixture.dataDir, workspace: workspace, landed: ["protect-computers"],
+                maxCacheAgeHours: 72, now: now, scope: scope, keys: keys,
+                onLine: { lines.add($0.text) })?.computers.map(\.matched)
+        }
+        func securityCloud(_ keys: UnmanagedKeys?) -> Bool? {
+            ReportEngine.securityCloudSummaryFigures(
+                dataDir: fixture.dataDir, workspace: workspace, landed: ["security-risk"],
+                maxCacheAgeHours: 72, now: now, scope: scope, mobileScope: .whole, keys: keys,
+                onLine: { lines.add($0.text) }).map { $0.matched != nil }
+        }
+        // Set up: with the compliance file inside the limit, deriving the keys counts the match.
+        XCTAssertNotNil(protect(nil) ?? nil, "set up: Protect counts it")
+        XCTAssertEqual(securityCloud(nil), true, "set up: Security Cloud counts it")
+
+        // The compliance file is three days older than the computers file: past 72 hours.
+        let compliance = try fixture.fixtureRows("device-compliance")
+        try FileManager.default.removeItem(
+            at: fixture.dataDir.appendingPathComponent("device-compliance"))
+        try fixture.write(
+            "device-compliance", rows: compliance,
+            day: FleetScopeWorkspace.day.addingTimeInterval(-3 * 86_400))
+        XCTAssertNil(protect(nil) ?? nil, "Protect: the earlier share stands")
+        XCTAssertEqual(securityCloud(nil), false, "Security Cloud: no match is recorded")
+        XCTAssertTrue(lines.all.contains { $0.contains("device-compliance") }, "\(lines.all)")
+        XCTAssertNotNil(protect(own) ?? nil, "the run's own keys are used as they are")
+        XCTAssertEqual(securityCloud(own), true)
+    }
+
     func testADayKeptAsItWasLeavesNoKeysForTheFinalizeToCountUnder() throws {
         try fixture.install()
         let landed = LandedSources()
@@ -406,4 +455,12 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertNil(after.fleetScope)
         XCTAssertEqual(after.securityCloudMatched, .init(met: 2, of: 3))
     }
+}
+
+/// The log lines a finalize sends, collected from whichever thread writes them.
+private final class LineLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String] = []
+    func add(_ text: String) { lock.withLock { stored.append(text) } }
+    var all: [String] { lock.withLock { stored } }
 }

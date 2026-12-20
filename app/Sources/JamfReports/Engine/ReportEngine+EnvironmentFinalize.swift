@@ -121,7 +121,10 @@ extension ReportEngine {
         var figures = ProtectSummaryFigures()
         if readable("protect-computers"), !snapshot.unreadableKinds.contains("protect-computers") {
             let stale = hasInventory ? staleInventoryKind(
-                dataDir: dataDir, kinds: [school ? "school-devices" : "computers"],
+                dataDir: dataDir,
+                kinds: matchInputKinds(
+                    inventory: [school ? "school-devices" : "computers"],
+                    scope: school ? .whole : scope, keys: keys),
                 maxCacheAgeHours: maxCacheAgeHours, now: now) : nil
             if let stale {
                 logMatchLeftOut("Jamf Protect", kind: stale, hours: maxCacheAgeHours, onLine)
@@ -175,6 +178,19 @@ extension ReportEngine {
             grouping: open.compactMap { $0.severity?.lowercased() }, by: { $0 }
         ).mapValues(\.count)
         return .init(open: open.count, counts: bySeverity.isEmpty ? nil : bySeverity)
+    }
+
+    /// The snapshots a match reads, for the age rule: its inventory, and the `device-compliance`
+    /// snapshot too when the Macs left out are derived from the newest files (`keys` nil with the
+    /// switch on: a kept day, or a rebuild that did not land). The summary builder reads that
+    /// snapshot under `max_cache_age_hours`, so a derivation from one past the limit would count
+    /// another exclusion set than the day was counted under; the match is left out then and the
+    /// earlier share stands. A source turned off is not known here: an old file of one still
+    /// counts, as far as the age rule lets it.
+    private static func matchInputKinds(
+        inventory: [String], scope: FleetScope, keys: UnmanagedKeys?
+    ) -> [String] {
+        inventory + (scope.excludesUnmanaged && keys == nil ? CoreDashboard.complianceKinds : [])
     }
 
     /// The first of `kinds` whose newest snapshot exists and is past the age limit; nil when
@@ -236,7 +252,9 @@ extension ReportEngine {
         if hasInventory, !school {
             // The mobile rows come from whichever kind the reader picks (it can be the legacy one).
             let mobile = MobileFleetService.load(dataDir: dataDir)
-            let kinds = ["computers"] + [mobile.inventoryKind].compactMap { $0 }
+            let kinds = matchInputKinds(
+                inventory: ["computers"] + [mobile.inventoryKind].compactMap { $0 },
+                scope: scope, keys: keys)
             if let stale = staleInventoryKind(
                 dataDir: dataDir, kinds: kinds, maxCacheAgeHours: maxCacheAgeHours,
                 now: now) {

@@ -554,8 +554,10 @@ struct ReportEngine: Sendable {
                 if Self.writeSummaryFile(fresh, to: summaryFile, onLine: onLine) { return .wrote }
                 // The file still holds the earlier run's counts, so the finalize does not take
                 // the keys of a rebuild that did not land: it derives them from the newest
-                // files, as under the kept branch below. Nothing user-visible moves unless
-                // those files changed since the rebuild read them.
+                // files, as under the kept branch below, and leaves a match out when the
+                // compliance file it reads is past `max_cache_age_hours`
+                // (`matchInputKinds`). It does not know a source turned off, and the files may
+                // have changed since the rebuild read them.
                 Self.landedSources?.scopeKeys = nil
                 return .writeFailed
             }
