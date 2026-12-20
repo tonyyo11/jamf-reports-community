@@ -200,14 +200,16 @@ struct ProtectProCorrelation: Sendable {
     /// nil when there is no Jamf Pro `computers` snapshot (or, for Jamf School, no
     /// `school-devices` snapshot) to match against. `computers` is a read of that snapshot the
     /// caller already made under the same scope and keys, so a run that also matches Security
-    /// Cloud parses a large file once; without one this reads it.
+    /// Cloud parses a large file once; without one this reads it. `schoolSnapshot` is the same
+    /// for the School device list.
     static func load(
         protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool = false,
         scope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
-        computers: DeviceInventoryService.ComputerRecordsRead? = nil
+        computers: DeviceInventoryService.ComputerRecordsRead? = nil,
+        schoolSnapshot: SchoolFleetService.Snapshot? = nil
     ) -> ProtectProCorrelation? {
         if school, !demoMode {
-            let snapshot = SchoolFleetService.load(profile: profile)
+            let snapshot = schoolSnapshot ?? SchoolFleetService.load(profile: profile)
             guard snapshot.devicesDate != nil else { return nil }
             return build(protect: protect, school: snapshot.devices, scope: scope)
         }

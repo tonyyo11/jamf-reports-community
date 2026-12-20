@@ -132,11 +132,21 @@ extension ReportEngine {
             } else if hasInventory, let withheldReason {
                 logMatchLeftOut("Jamf Protect", reason: withheldReason, onLine)
             }
-            let withheld = stale != nil || (hasInventory && withheldReason != nil)
+            var withheld = stale != nil || (hasInventory && withheldReason != nil)
+            // A School device list that is there and cannot be read is no inventory to match,
+            // as a `computers` file that cannot be: the share the day has stands.
+            let schoolSnapshot = school && hasInventory && !withheld
+                ? SchoolFleetService.load(profile: workspace.name) : nil
+            if schoolSnapshot?.unreadable.contains(SchoolFleetService.devicesKind) == true {
+                logMatchLeftOut(
+                    "Jamf Protect", reason: "the school-devices file could not be read", onLine)
+                withheld = true
+            }
             let matched = hasInventory && !withheld
                 ? ProtectProCorrelation.load(
                     protect: snapshot.computers, profile: workspace.name, demoMode: false,
-                    school: school, scope: scope, keys: keys, computers: computers)?.matchedShare
+                    school: school, scope: scope, keys: keys, computers: computers,
+                    schoolSnapshot: schoolSnapshot)?.matchedShare
                 : nil
             figures.computers = .init(
                 count: snapshot.computers.count, matched: matched, matchWithheld: withheld)
@@ -193,8 +203,9 @@ extension ReportEngine {
     /// `max_cache_age_hours` and the sources turned off, and the files may be newer). They stand
     /// for the day only when they reproduce what its marker recorded
     /// (`RecordedFleetScope.describes`). A `computers` file that is there and cannot be read is no
-    /// inventory to match. Either way the matches are withheld and the day's earlier shares stand;
-    /// a match with no earlier share stays nil as before. Read only when a match will use it.
+    /// inventory to match, whether the run holds the keys or not. Either way the matches are
+    /// withheld and the day's earlier shares stand; a match with no earlier share stays nil as
+    /// before. Read only when a match will use it.
     private static func matchInputs(
         _ held: UnmanagedKeys?, recorded: RecordedFleetScope?, scope: FleetScope,
         workspace: WorkspaceID, reads: Bool
@@ -203,11 +214,11 @@ extension ReportEngine {
         guard reads else { return (held, nil, nil) }
         let read = DeviceInventoryService.readComputerRecordsSplit(
             profile: workspace.name, scope: scope, keys: held)
-        guard held == nil else { return (held, nil, read) }
         switch read {
-        case .absent: return (nil, nil, read)
-        case .unreadable: return (nil, "the computers file could not be read", read)
+        case .absent: return (held, nil, read)
+        case .unreadable: return (held, "the computers file could not be read", read)
         case .read(_, _, let derived):
+            guard held == nil else { return (held, nil, read) }
             guard let derived, let recorded else { return (derived, nil, read) }
             return recorded.describes(derived)
                 ? (derived, nil, read)

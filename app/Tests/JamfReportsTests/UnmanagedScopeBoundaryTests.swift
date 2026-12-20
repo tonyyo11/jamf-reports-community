@@ -574,6 +574,43 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             lines.all.filter { $0.contains("the computers file could not be read") }.count, 2)
     }
 
+    /// The same file damaged after the run that built the day: that run holds the keys, so it never
+    /// derives them, and the match still has to see that there is no inventory to count.
+    func testAnUnreadableComputersFileLeavesTheDaysSharesWhenTheRunHoldsTheKeys() throws {
+        try fixture.install()
+        try writeRiskRows()
+        try fixture.write("protect-computers", rows: [
+            ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
+            ["uuid": "00008101-FIXTURE0001", "hostname": "left-out-mac"],
+        ])
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        let keys = try XCTUnwrap(landed.scopeKeys)
+        let first = try finalize(FleetScopeWorkspace.day, keys: keys, protect: true)
+        XCTAssertNotNil(first.protectMatched, "set up: the day has a Protect share")
+        XCTAssertNotNil(first.securityCloudMatched, "set up: the day has a Security Cloud share")
+        try Data("not json".utf8).write(
+            to: try XCTUnwrap(
+                FileManager.default.enumerator(
+                    at: fixture.dataDir.appendingPathComponent("computers"),
+                    includingPropertiesForKeys: nil)?.allObjects.compactMap { $0 as? URL }
+                    .first { $0.pathExtension == "json" }))
+        try fixture.write("protect-computers", rows: [
+            ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
+        ])
+        let lines = LineLog()
+        let later = try finalize(
+            FleetScopeWorkspace.day, keys: keys, protect: true, onLine: lines)
+        XCTAssertEqual(later.protectMatched, first.protectMatched)
+        XCTAssertEqual(later.protectComputerCount, 1, "the count is this run's own")
+        XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(
+            lines.all.filter { $0.contains("the computers file could not be read") }.count, 2,
+            "one line for each match")
+    }
+
     /// The marker describes keys that left out as many Macs, with as many unflagged, and read the
     /// same sources; no other keys, and no marker of a day that did not scope the Macs.
     func testAMarkerDescribesOnlyKeysThatLeaveOutTheSameMacs() throws {
