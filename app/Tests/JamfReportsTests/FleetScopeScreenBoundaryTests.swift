@@ -115,7 +115,17 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         var unkeyed: [String] = []
         for case let url as URL in try XCTUnwrap(FileManager.default.enumerator(
             at: views, includingPropertiesForKeys: nil)) where url.pathExtension == "swift" {
-            let text = try String(contentsOf: url, encoding: .utf8)
+            // Code only, so a comment naming the key cannot satisfy it, and not the line that
+            // loads the Mac list (`loadFleetDevices`), which keys on the same store key for a read
+            // that is not the scope's. A screen may build its key in a helper, so the name only
+            // has to appear in the code that is left.
+            let lines = try String(contentsOf: url, encoding: .utf8)
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .filter {
+                    !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
+                        && !$0.contains("loadFleetDevices")
+                }
+            let text = lines.joined(separator: "\n")
             guard text.contains("FleetScope.load(") || text.contains("ScreenLoad.scope(") else {
                 continue
             }
