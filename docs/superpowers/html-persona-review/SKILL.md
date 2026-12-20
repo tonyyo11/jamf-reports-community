@@ -40,7 +40,10 @@ that is not a plain file name (`harness.html` in any letter case included).
 fixture or demo report with no tenant data. `seed --report` follows the same rule, and `seed
 --manifest` replaces only a manifest this script wrote, which carries a `writer` mark; any other
 file at that path, a manifest from before the mark included, is left alone and the command stops
-(use a new path, or `trash` the old manifest):
+(use a new path, or `trash` the old manifest). The other files the script writes are its own
+by name and are replaced without that check: `stage` writes `harness.html`, `probes.js`,
+`personas.json` and the staged reports, `seed --out` writes `copy-*.html`, and `merge` writes
+`findings.json` and `findings.md`, so point each at a folder made for the run:
 
 ```
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py stage \
