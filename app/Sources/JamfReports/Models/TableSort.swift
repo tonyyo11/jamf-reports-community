@@ -127,6 +127,7 @@ struct SortedRows<Row: Equatable & Sendable>: Equatable, Sendable {
         let rows = await ScreenLoad.paint(stillCurrent: { true }) {
             AppLogger.signpost("table-sort") { TableSort.sorted(source, by: sort, value: value) }
         }
+        // No sort is the empty key: nothing was sorted, not a sort that read nothing.
         return rows.map { SortedRows(source: source, sort: sort?.stored ?? "", rows: $0) }
     }
 }

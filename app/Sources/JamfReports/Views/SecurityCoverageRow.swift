@@ -43,8 +43,10 @@ struct SecurityCoverageRow: View {
                 line.leftOut?.figure ?? line.managed,
                 note: line.managedNotReported > 0
                     ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil,
-                linked: line.leftOut?.opensDevices ?? true)
-            if let leftOut = line.leftOut, let text = SecurityCoverageText.leftOutCaption(leftOut) {
+                leftOut: line.leftOut)
+            if let leftOut = line.leftOut,
+               let text = SecurityCoverageText.leftOutCaption(
+                leftOut, linked: workspace.opensDeviceList) {
                 caption(text)
             }
             // A line the scope left no kept device has nothing to count layers over.
@@ -75,10 +77,11 @@ struct SecurityCoverageRow: View {
     @ViewBuilder
     private func figureRow(
         _ title: String, _ figure: SecurityCoverage.Figure?, note: String? = nil,
-        help: String? = nil, linked: Bool = true
+        help: String? = nil, leftOut: SecurityCoverage.LeftOut? = nil
     ) -> some View {
         if let figure {
-            if workspace.opensDeviceList, figure.count > 0, linked {
+            if workspace.opensDeviceList,
+               SecurityCoverageText.rowOpensDevices(figure, leftOut: leftOut) {
                 Button { figure.query.open() } label: {
                     rowContent(title, SecurityCoverageText.valueText(figure, format: format),
                                note: note, linked: true)
@@ -230,6 +233,9 @@ func securityCoverageLeftOutCaptionPreview(blankFlagMacs: Int = 2) -> some View 
 }
 #Preview("Security coverage, equal counts of different devices") {
     securityCoverageLeftOutCaptionPreview(blankFlagMacs: 1)
+}
+#Preview("Security coverage, none left out, one kept Mac flagged unmanaged") {
+    securityCoverageLeftOutCaptionPreview(blankFlagMacs: 0)
 }
 #Preview("Security coverage") { securityCoveragePreview() }
 #endif

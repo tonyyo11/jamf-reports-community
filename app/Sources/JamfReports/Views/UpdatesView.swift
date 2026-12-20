@@ -357,6 +357,7 @@ struct UpdatesView: View {
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color.white.opacity(0.06))
+                    // An unread share draws an empty track; the figure above reads the dash.
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color(hex: slice.colorHex))
                         .frame(width: max(0, min(
@@ -519,11 +520,12 @@ struct UpdatesView: View {
         _ slice: UpdateStatusService.Snapshot.Slice, of total: Int, _ percentFormat: PercentFormat
     ) -> String {
         let name = ManagementDetail.displayValue(slice.label)
-        guard let share = PercentFormat.share(slice.count, of: total) else {
-            return "\(name) update status, \(slice.count) update statuses"
+        let count = slice.count
+        guard let share = PercentFormat.share(count, of: total) else {
+            return L("\(name) update status, \(count) update statuses")
         }
-        return "\(name) update status, \(percentFormat.numberText(share)) percent, "
-            + "\(slice.count) update statuses"
+        let percent = percentFormat.numberText(share)
+        return L("\(name) update status, \(percent) percent, \(count) update statuses")
     }
 
     private func truncatedError(_ error: String) -> String {

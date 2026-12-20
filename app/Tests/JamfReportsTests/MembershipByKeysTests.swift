@@ -519,6 +519,8 @@ final class MembershipByKeysTests: XCTestCase {
             SecurityCoverageText.leftOutCaption(left),
             "The link opens the devices whose own flag says unmanaged: 1. "
                 + "They are not the devices counted here.")
+        XCTAssertNil(SecurityCoverageText.leftOutCaption(left, linked: false),
+                     "a workspace with no device list draws no link, so no sentence names one")
         XCTAssertEqual(try XCTUnwrap(coverage.macs).devices.count, 2, "m1 and m2 are counted")
     }
 
@@ -578,10 +580,53 @@ final class MembershipByKeysTests: XCTestCase {
         let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
         XCTAssertEqual([left.count, left.listed.count], [2, 0])
         XCTAssertFalse(left.opensDevices, "the Unmanaged list holds none of them")
-        XCTAssertEqual(
-            SecurityCoverageText.leftOutCaption(left),
-            "The link opens the devices whose own flag says unmanaged: 0. "
-                + "They are not the devices counted here.")
+        XCTAssertNil(SecurityCoverageText.leftOutCaption(left),
+                     "no link is drawn, so no sentence says where it opens")
+    }
+
+    /// Nothing left out and one kept Mac whose own flag says unmanaged: the row's figure is 0
+    /// and the Unmanaged list it opens holds 1. The link follows the list; an ordinary figure's
+    /// follows its own count.
+    func testTheLeftOutLinkFollowsTheListItOpensNotTheFigureShown() throws {
+        func mac(_ key: String, reads: Bool) -> FleetDevice {
+            var mac = device(scopeKept: true, managed: reads)
+            mac.key = key
+            mac.layers[.securityCloud] = .record
+            return mac
+        }
+        let coverage = SecurityCoverage.compute(
+            devices: [mac("m1", reads: true), mac("m2", reads: false)],
+            counted: [.securityCloud], inventory: .jamfPro, protect: nil, securityCloud: nil,
+            withheld: [:], dates: .init(), layerHistory: [], scope: on)
+        let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
+        XCTAssertEqual([left.count, left.listed.count], [0, 1])
+        XCTAssertTrue(SecurityCoverageText.rowOpensDevices(left.figure, leftOut: left),
+                      "the list holds a device, so the link opens something")
+
+        let figure = { (count: Int) in
+            SecurityCoverage.Figure(count: count, of: nil, query: left.listed.query, ofQuery: nil)
+        }
+        XCTAssertFalse(SecurityCoverageText.rowOpensDevices(figure(0), leftOut: nil),
+                       "an ordinary figure of 0 opens nothing")
+        XCTAssertTrue(SecurityCoverageText.rowOpensDevices(figure(3), leftOut: nil))
+        let emptyList = SecurityCoverage.LeftOut(count: 2, listed: figure(0), differs: true)
+        XCTAssertFalse(SecurityCoverageText.rowOpensDevices(emptyList.figure, leftOut: emptyList),
+                       "two left out and nothing in the list: no link")
+    }
+
+    /// A row carrying `id` and `general.id` of different values: the keys, the dates and the
+    /// Devices record read the one the top level holds, which is where Jamf Pro's list puts it.
+    func testTheKeysTheDatesAndTheDeviceRecordReadOneIDFromARowCarryingTwo() {
+        let row: [String: Any] = [
+            "id": 7, "general": ["id": "9", "name": "a"], "hardware": ["serialNumber": "S1"],
+        ]
+        XCTAssertEqual(ComputerDates(identifiersOf: row).jamfID, "7")
+        XCTAssertEqual(ComputerDates(item: row).jamfID, "7")
+        XCTAssertEqual(DeviceInventoryService.recordFromComputer(row, source: "computers").jamfID,
+                       "7")
+        let older: [String: Any] = ["general": ["id": "9", "name": "a"]]
+        XCTAssertEqual(DeviceInventoryService.recordFromComputer(older, source: "computers").jamfID,
+                       "9", "a row with no top-level id still reads the older shape")
     }
 
     /// The keys join on identifiers and a flag only: the identifier-only decode must read them

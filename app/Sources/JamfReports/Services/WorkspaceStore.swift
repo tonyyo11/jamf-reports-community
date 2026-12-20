@@ -232,6 +232,15 @@ final class WorkspaceStore {
     /// Internal for the `WorkspaceStore+Automation.swift` extension.
     var freshnessRequests = 0
     var healthRequests = 0
+    /// `applyAutomationPolicy` calls between their start and the registration's answer. A
+    /// health pass in that window reads a Login Items state the call is about to change, so
+    /// `maybeNotifyOverdue` sends nothing while it is above 0. A count, not a flag: calls overlap.
+    var policyOperationsInFlight = 0
+    /// When the count last left 0. The hold ends `policyOperationHoldLimit` after it: a
+    /// registration that never answers is itself "Automation is off", and must not keep the
+    /// card back for the rest of the run.
+    var policyOperationsSince: Date?
+    var policyOperationHoldLimit: TimeInterval = 60
     /// UserDefaults key for "user has explicitly chosen demo mode."
     /// Persisted by `setDemoMode(_:)`; consulted by `init` and
     /// `reloadFromDisk` to decide whether to enter demo on no-profiles.
@@ -713,7 +722,12 @@ final class WorkspaceStore {
 
     /// Reload from disk — called from the sidebar refresh and after onboarding.
     /// Respects an explicit user demo-mode preference set via `setDemoMode(_:)`.
-    func reloadFromDisk() {
+    ///
+    /// Each outcome starts a health pass that dates the schedule rows and the banner again.
+    /// `refreshesHealth: false` is for a caller that awaits its own pass right after
+    /// (`applyAutomationPolicy`): a second one is a second scan, and the older of the two
+    /// publishes nothing.
+    func reloadFromDisk(refreshesHealth: Bool = true) {
         let wasDemo = demoMode
         let userForcedDemo = UserDefaults.standard.bool(forKey: Self.forceDemoModeKey)
         // A demo the operator chose stays one whatever jamf-cli lists, so it is not asked.
@@ -748,12 +762,16 @@ final class WorkspaceStore {
             refreshEnvironmentProducts()
             Task { await refreshAuthStatus() }
             if wasDemo {
-                restoreLiveStateAfterDemo()
+                restoreLiveStateAfterDemo(refreshesHealth: refreshesHealth)
             } else if switched {
                 // Only on a switch: a reload on the same profile must keep unsaved Config edits.
                 Task { await loadConfigReportingError() }
-                refreshWorkspaceHealth()
-            } else {
+                if refreshesHealth {
+                    refreshWorkspaceHealth()
+                } else {
+                    AutomationHealthModel.shared.clearWorkspaceState()
+                }
+            } else if refreshesHealth {
                 // Same workspace: the rows above come from the policy and the schedule file,
                 // which know no next or last run. Only the health pass dates them again, so
                 // Refresh, a toggle and a finished Run each start one rather than leave dashes.
@@ -767,13 +785,14 @@ final class WorkspaceStore {
     /// reloaded neither. Until Config opened or the profile changed, the demo's benchmark and
     /// agent labelled the live screens, and Devices scored real Macs against the demo agent's
     /// connected_value. The demo values are dropped first, so a failed load cannot keep them.
-    private func restoreLiveStateAfterDemo() {
+    private func restoreLiveStateAfterDemo(refreshesHealth: Bool) {
         configState = .defaultState
         _loadedDoc = nil
         _savedState = nil
         rebuildCustomEAs()
         Task {
             await loadConfigReportingError()
+            guard refreshesHealth else { return }
             await refreshAutomationHealth()
             await refreshDataFreshness()
         }

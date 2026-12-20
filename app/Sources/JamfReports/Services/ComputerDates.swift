@@ -91,8 +91,16 @@ struct ComputerDates: Sendable, Hashable {
         let general = item["general"] as? [String: Any] ?? [:]
         let hardware = item["hardware"] as? [String: Any] ?? [:]
         return (
-            numericID(item["id"]) ?? numericID(general["id"]),
+            jamfID(of: item),
             text(hardware, ["serialNumber"]) ?? text(general, ["serialNumber"]))
+    }
+
+    /// A row's Jamf ID: the top-level `id`, where Jamf Pro's list puts it, else `general.id`
+    /// (older snapshots and fixtures). The Devices record reads it from here too, so the keys,
+    /// the dates and the record cannot name one Mac by two IDs.
+    static func jamfID(of item: [String: Any]) -> String? {
+        let general = item["general"] as? [String: Any] ?? [:]
+        return numericID(item["id"]) ?? numericID(general["id"])
     }
 
     private static func text(_ values: [String: Any], _ keys: [String]) -> String? {
