@@ -93,6 +93,15 @@ extension HtmlReport {
         if let collected = snapshotDates.max() {
             facts.append(("Data collected", Self.mediumDateTime(collected)))
         }
+        // "Data collected" is the newest source, so a source that is not current is named here.
+        if !inputs.staleSources.isEmpty {
+            let named = inputs.staleSources.prefix(3).compactMap { source in
+                source.date.map { "\(source.label), \(Self.mediumDateTime($0))" }
+            }
+            let more = inputs.staleSources.count - named.count
+            facts.append(("Older data", named.joined(separator: "; ")
+                + (more > 0 ? " and \(more) more" : "")))
+        }
         let recorded = inputs.summaries.last?.provenance?.jamfCLIVersion
         if let version = (jamfCLIVersion ?? recorded).flatMap(Self.versionNumber(in:)) {
             facts.append(("jamf-cli", version))
@@ -130,7 +139,7 @@ extension HtmlReport {
         return trimmed
     }
 
-    private static func mediumDateTime(_ date: Date) -> String {
+    static func mediumDateTime(_ date: Date) -> String {
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "en_US_POSIX")
         fmt.dateStyle = .medium
@@ -337,6 +346,9 @@ extension HtmlReport {
           text-decoration: none;
         }
         .skip-link:focus { top: 0; }
+        /* The skip link's target takes focus so the next Tab starts inside it; it is not a
+           control, so it has no ring. */
+        main:focus { outline: none; }
         \(HtmlSectionFormatters.additionalCSS)
         @media (prefers-contrast: more) {
           :root[data-theme="light"] { --accent-text: \(accentLightMore); }
@@ -346,9 +358,6 @@ extension HtmlReport {
           :target { transition: none; }
         }
         /* Print: light colours, no controls, and every group open (the script opens them
-        /* The skip link's target takes focus so the next Tab starts inside it; it is not a
-           control, so it has no ring. */
-        main:focus { outline: none; }
            before printing; the PDF export renders them open). */
         @media print {
           :root, [data-theme="dark"] {

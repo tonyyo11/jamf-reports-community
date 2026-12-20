@@ -229,6 +229,13 @@ struct HtmlReport: Sendable {
         """
     }
 
+    /// A cache-age limit in the largest whole unit: 168 reads "7 days", 36 reads "36 hours".
+    static func ageLimitText(hours: Int) -> String {
+        hours % 24 == 0
+            ? HtmlSectionFormatters.plural(hours / 24, "day")
+            : HtmlSectionFormatters.plural(hours, "hour")
+    }
+
     /// The words for a tile's border colour, so the status is not carried by colour alone.
     private static func tileStatusWord(_ statusClass: String) -> String? {
         switch statusClass {
@@ -281,6 +288,15 @@ struct HtmlReport: Sendable {
             fleet: inputs.fleet,
             noneKept: inputs.scopeRun?.keptMacs == 0,
             totalSource: inputs.macCountsDiffer ? inputs.totalDevicesSource : nil)
+        // The tiles are the security snapshot's; one older than the cache limit says so.
+        let age = inputs.staleSources.first { $0.kind == "security" }.flatMap { source in
+            source.date.map {
+                "\n<p class=\"block-note\">The security report is from "
+                    + HtmlSectionFormatters.escapeHTML(Self.mediumDateTime($0))
+                    + ", more than \(Self.ageLimitText(hours: ReportConfig.cacheAgeHours(config))) "
+                    + "before this report. The figures below are as of that date.</p>"
+            }
+        } ?? ""
         // Without fleet counts the sentence could only say it has none to word.
         let note = inputs.fleet.map { $0.totalDevices > 0 } == true
             ? "\n<p class=\"block-note\">"
@@ -289,7 +305,7 @@ struct HtmlReport: Sendable {
             : ""
         return .shown(HtmlSectionFormatters.block(
             id: "security-controls", title: "Security controls",
-            body: tiles + note + buildP0GapTable(inputs.p0Gaps, p0: inputs.p0)))
+            body: age + tiles + note + buildP0GapTable(inputs.p0Gaps, p0: inputs.p0)))
     }
 
     /// The compliance hero and the devices with the most failures. Omitted when the
@@ -613,6 +629,7 @@ struct HtmlReport: Sendable {
 
         let history = loadHistory(path: histPath)
         guard history.count >= 2 else {
+            let count = history.count == 1 ? "1 snapshot" : "\(history.count) snapshots"
             return HtmlSectionFormatters.block(
                 id: "os-adoption-trend", title: "Mac count history",
                 body: "<p class=\"empty-note\">Not enough history yet (\(count)). "
@@ -629,7 +646,6 @@ struct HtmlReport: Sendable {
     /// config.yaml names (`WorkspacePaths.resolve`): relative to the workspace and inside it,
     /// an absolute path outside it only with `output.allow_absolute_paths`, never a system or
     /// credentials folder, and, as for every file the report writes, never `/Users/Shared`,
-            let count = history.count == 1 ? "1 snapshot" : "\(history.count) snapshots"
     /// `~/Public` or `/tmp`. It must also end in `.json`, so it cannot name config.yaml or a
     /// shell profile. Blank or refused, it is `html_history.json` beside the report; a
     /// refused path is one `[warn]` line.

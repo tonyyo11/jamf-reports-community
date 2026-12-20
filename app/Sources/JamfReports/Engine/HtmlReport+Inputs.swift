@@ -65,6 +65,10 @@ extension HtmlReport {
         var totalDevices: Int = 0
         /// The report `totalDevices` comes from, named where another source counts differently.
         var totalDevicesSource = "security report"
+        /// Sources whose newest snapshot is older than `jamf_cli.max_cache_age_hours`, the limit
+        /// server health, deployments and the safety net already judge by. The report shows
+        /// them as of their own date, never as collected with the rest. Empty at a limit of 0.
+        var staleSources: [DataSource] = []
         /// Macs in `computers` that are stale under the stale rule, over the kept Macs.
         var staleMacCount: Int = 0
         /// Macs in `computers` that are unmanaged and have never checked in (`BinaryMissing`),
@@ -330,6 +334,13 @@ extension HtmlReport {
             }
         }
         inputs.sources = sources
+        let limit = ReportConfig.cacheAgeHours(config)
+        if limit > 0 {
+            let cutoff = now.addingTimeInterval(-Double(limit) * 3600)
+            inputs.staleSources = sources.filter {
+                $0.kind != "snapshots/summaries" && ($0.date.map { $0 < cutoff } ?? false)
+            }
+        }
         return inputs
     }
 
