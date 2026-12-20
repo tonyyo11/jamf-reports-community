@@ -563,6 +563,23 @@ final class ConfigDoctorServiceTests: XCTestCase {
         XCTAssertTrue(rule?.detail.contains("unknown metric") ?? false)
     }
 
+    /// The four management share keys are known to the alert rule check, as every key a rule can
+    /// carry is; a misspelling of one is still named.
+    func testTheFourManagementKeysPassTheAlertRuleCheck() throws {
+        let keys = ["mdm_profile_not_expired_pct", "user_approved_mdm_pct",
+                    "automated_enrollment_pct", "attested_pct"]
+        let rules = keys.map { "    - metric: \($0)\n      when: below\n      threshold: 90\n" }
+            + ["    - metric: attested_percent\n      when: below\n      threshold: 90\n"]
+        let config = try makeConfig("alerts:\n  enabled: true\n  rules:\n" + rules.joined())
+        let rows = ConfigDoctorService.evaluate(
+            config: config, parseError: nil, eaCoverageNames: [])
+        for index in keys.indices {
+            XCTAssertNil(row(rows, id: "alerts.rule.\(index)"), keys[index])
+        }
+        XCTAssertEqual(row(rows, id: "alerts.rule.4")?.severity, .fail, "a misspelled key")
+        XCTAssertEqual(config.alerts?.resolvedRules.count, 4)
+    }
+
     func testTheCredentialMetricAcceptsOnlyBelowAndDoctorSaysSo() throws {
         let yaml = """
         alerts:

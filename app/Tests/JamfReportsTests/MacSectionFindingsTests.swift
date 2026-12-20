@@ -609,6 +609,30 @@ final class MacSectionFindingsTests: XCTestCase {
         XCTAssertNil(school.management, "a School day has no Mac shares")
     }
 
+    /// The Jamf Pro run's summary carries the four shares the newest `computers` snapshot gives
+    /// (3 of the 5 Macs user-approved here); a workspace with no Jamf Pro source writes none, the
+    /// Security Cloud-only claim in the CHANGELOG.
+    func testAProSummaryCarriesTheSharesAndASecurityCloudOnlyOneDoesNot() throws {
+        let rows: [[String: Any]] = (1...5).map { id in
+            let general: [String: Any] = [
+                "name": "Mac-\(id)", "managed": true, "remoteManagement": ["managed": true],
+                "lastCheckIn": "2026-12-12T12:00:00Z", "reportDate": "2026-12-12T12:00:00Z",
+                "userApprovedMdm": id <= 3,
+            ]
+            return ["id": String(id), "general": general,
+                    "hardware": ["serialNumber": "SER\(id)"],
+                    "operatingSystem": ["version": "26.0"]]
+        }
+        try land("computers", JSONSerialization.data(withJSONObject: rows))
+        let pro = try finalizedSummary()
+        XCTAssertEqual(pro.management?.userApprovedMdm, MobileSummary.Share(met: 3, of: 5))
+        XCTAssertEqual(pro.management?.basis, ManagementSummary.definition)
+        XCTAssertNil(pro.management?.attested, "no Mac reports an attestation status")
+        let securityCloud = try finalizedSummary(
+            yaml: "profiles:\n  security_cloud: macsections\n")
+        XCTAssertNil(securityCloud.management)
+    }
+
     func testTheCountsSurviveARoundTripAndALaterDayFillsFromAnEarlierOne() throws {
         let measured = DailySummary(
             date: day, totalDevices: 5, fileVaultPct: nil, compliancePct: nil, staleCount: nil,

@@ -404,6 +404,29 @@ final class TrendsHeroModelTests: XCTestCase {
             "90 of 100 identified Jamf Protect computers"])
     }
 
+    /// The four management shares print the count behind the figure under their own noun, from
+    /// the same stored share the alert reads (`TrendStore.share`); deleting a case there loses
+    /// the line and keeps the number.
+    func testEveryManagementShareReadsItsCountLine() {
+        func day(_ metric: TrendSeries.Metric) -> DailySummary {
+            let share = MobileSummary.Share(met: 3, of: 4)
+            let figures = ManagementSummaryFigures(management: ManagementSummary(
+                basis: ManagementSummary.definition,
+                mdmProfileNotExpired: metric == .mdmProfileNotExpired ? share : nil,
+                userApprovedMdm: metric == .userApprovedMdm ? share : nil,
+                automatedEnrollment: metric == .automatedEnrollment ? share : nil,
+                attested: metric == .attested ? share : nil))
+            return shareDay(0, protect: nil).withEnvironment(
+                products: nil, protect: nil, management: figures)
+        }
+        for metric in TrendSeries.Metric.managementMetrics {
+            let readout = hero([day(metric)], metric).readout(for: nil)
+            XCTAssertEqual(readout.number, "75%", metric.rawValue)
+            XCTAssertEqual(readout.countLine, "3 of 4 reporting managed Macs", metric.rawValue)
+            XCTAssertTrue(readout.reservesCountLine, metric.rawValue)
+        }
+    }
+
     func testComparablePointsKeepTheShare() {
         func osDay(_ index: Int, met: Int) -> DailySummary {
             var mobile = MobileSummary(managed: 10, unmanaged: 0)
