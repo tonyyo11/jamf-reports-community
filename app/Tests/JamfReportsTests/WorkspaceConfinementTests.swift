@@ -96,6 +96,16 @@ final class WorkspaceConfinementTests: XCTestCase {
         XCTAssertThrowsError(try WorkspacePaths.diagnosticsDir(for: "bad\nname", home: home))
     }
 
+    /// The saved Source timing result and the bundle zip share this folder, and a removal forgets
+    /// the result of the same name: a test that reached the real one would delete a developer's.
+    func testTheDefaultDiagnosticsFolderIsNotTheLoginsOwnUnderATest() throws {
+        let dir = try WorkspacePaths.diagnosticsDir(for: profile)
+        let real = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs", isDirectory: true)
+        XCTAssertFalse(dir.path.hasPrefix(real.path), dir.path)
+        XCTAssertTrue(dir.path.hasSuffix("/Library/Logs/JamfReports/diagnostics/\(profile)"))
+    }
+
     // MARK: - Diagnostic bundle
 
     func testASymlinkedAutomationFolderYieldsNoLogsAndASkipEntry() throws {

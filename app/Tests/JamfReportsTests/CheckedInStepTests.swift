@@ -20,6 +20,20 @@ final class CheckedInStepTests: XCTestCase {
         XCTAssertTrue(note.contains("measured differently from 2026-12-02"), note)
         XCTAssertTrue(note.contains("\"Checked in\" now leaves out Macs with no usable date"), note)
         XCTAssertFalse(note.contains("Config › Scoring"), note)
+        XCTAssertTrue(note.contains("can account for the step there"), note)
+        XCTAssertFalse(note.contains("not the fleet"), note)
+    }
+
+    /// A build from before the mark can write a later day on a shared workspace: the step then
+    /// runs the other way and is still only the checked-in definition.
+    func testAReturnToTheOlderDefinitionSaysSoWithoutTheConfigSentence() throws {
+        let note = try XCTUnwrap(TrendStore.securityScoreDefinitionNote(
+            in: [scored("2026-12-01", after), scored("2026-12-02", before)], edrAgentName: nil))
+        XCTAssertTrue(note.contains("measured differently from 2026-12-02"), note)
+        XCTAssertTrue(note.contains("\"Checked in\" now counts Macs with no usable date"), note)
+        XCTAssertTrue(note.contains("can account for the step there"), note)
+        XCTAssertFalse(note.contains("Config › Scoring"), note)
+        XCTAssertFalse(note.contains("weighs"), note)
     }
 
     func testAChangedWeightOnTheSameDayStillGetsTheFactorsNote() throws {
@@ -27,6 +41,7 @@ final class CheckedInStepTests: XCTestCase {
             in: [scored("2026-12-01", before),
                  scored("2026-12-02", "filevault=20,sip=10,checked_in@2=5")], edrAgentName: nil))
         XCTAssertTrue(note.contains("Config › Scoring"), note)
+        XCTAssertTrue(note.contains("the change can account for the step there"), note)
     }
 
     /// Only the checked-in word carries the mark; an `@7` on another factor is a different word.

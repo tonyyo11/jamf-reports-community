@@ -82,12 +82,14 @@ final class ActiveDeviceCountTests: XCTestCase {
         let older = day(ages: nil)
         XCTAssertEqual(dated.activeDefinition, .dated, "set up")
         XCTAssertEqual(older.activeDefinition, .notStale, "set up")
-        XCTAssertTrue(OverviewView.activeCountIsDated(dated))
-        XCTAssertFalse(OverviewView.activeCountIsDated(older))
+        XCTAssertFalse(OverviewView.olderActive(in: [dated]))
+        XCTAssertTrue(OverviewView.olderActive(in: [older]))
+        XCTAssertTrue(OverviewView.olderActive(in: [dated, older]), "the latest day decides")
+        XCTAssertFalse(OverviewView.olderActive(in: [older, dated]), "the latest day decides")
         // No day (demo mode, or before the first summary loads) and a day with no stale measure
         // have no old-definition count to describe, so they keep the dated wording.
-        XCTAssertTrue(OverviewView.activeCountIsDated(nil))
-        XCTAssertTrue(OverviewView.activeCountIsDated(day(stale: nil, ages: nil)))
+        XCTAssertFalse(OverviewView.olderActive(in: []))
+        XCTAssertFalse(OverviewView.olderActive(in: [day(stale: nil, ages: nil)]))
         for rule in [StaleRule(days: 30), StaleRule(days: 30, basis: [.contact])] {
             XCTAssertTrue(
                 OverviewView.activeDevicesHint(rule: rule, dated: true).contains("are not counted"))
@@ -95,6 +97,20 @@ final class ActiveDeviceCountTests: XCTestCase {
             XCTAssertFalse(hint.contains("not counted"), hint)
             XCTAssertTrue(hint.contains("not stale"), hint)
         }
+    }
+
+    /// The Devices link names the figure kind the latest day's own definition counted, read from
+    /// real days and not from a flag a caller passes by hand.
+    func testTheActiveLinkNamesTheFigureTheLatestDayCounted() throws {
+        func figure(_ days: [DailySummary]) throws -> ShownFigure.Figure {
+            let link = try XCTUnwrap(OverviewView.relatedDestinations(
+                .activeDevices, latest: 3, opensDeviceList: true, staleDays: 30,
+                olderActive: OverviewView.olderActive(in: days)).first?.query)
+            return try XCTUnwrap(link.shown).figure
+        }
+        XCTAssertEqual(try figure([day(ages: ages)]), .activeMacs)
+        XCTAssertEqual(try figure([day(ages: nil)]), .activeMacsNotStale)
+        XCTAssertEqual(try figure([]), .activeMacs)
     }
 }
 

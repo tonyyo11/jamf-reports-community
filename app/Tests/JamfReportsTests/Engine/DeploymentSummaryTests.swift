@@ -70,7 +70,7 @@ final class DeploymentSummaryTests: XCTestCase {
             summariesDir: try WorkspacePaths.summariesDir(for: ws), dataDir: try dataDir(),
             environment: environment, workspace: try WorkspaceID(validating: ws),
             landed: [.jamfPro: landed.union(["computers"])], day: .testNoon,
-            deploymentLevels: levels, onLine: { _ in })
+            deploymentLevels: levels, scopeKeys: nil, onLine: { _ in })
     }
 
     // MARK: - Writing

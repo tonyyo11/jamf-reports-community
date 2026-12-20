@@ -27,8 +27,13 @@ struct SummaryScopeRun {
     /// The `security` shares are whole fleet because their rows could not be recounted.
     var securityWholeFleet = false
 
+    /// The aggregate and its base from the caller's own hands: a reader that pairs them itself can
+    /// disagree with the summary, so the readers use `init(scope:keys:securityTotal:...)` below.
+    /// The `pairedByHand` label is the one token `UnmanagedMacTotalTests` scans the sources for,
+    /// whatever the call looks like around it.
     init(
-        scope: FleetScope, keys: UnmanagedKeys?, aggregate: Int, base: String, overview: [Any]?
+        pairedByHand scope: FleetScope, keys: UnmanagedKeys?, aggregate: Int, base: String,
+        overview: [Any]?
     ) {
         self.scope = scope
         self.keys = keys
@@ -129,7 +134,7 @@ extension SummaryScopeRun {
     ) {
         let chosen = Self.macAggregate(securityTotal: securityTotal, inventory: inventory)
         self.init(
-            scope: scope, keys: keys, aggregate: chosen.total, base: chosen.base,
+            pairedByHand: scope, keys: keys, aggregate: chosen.total, base: chosen.base,
             overview: overview)
     }
 

@@ -453,7 +453,7 @@ final class MacSectionFindingsTests: XCTestCase {
             summariesDir: try WorkspacePaths.summariesDir(for: ws), dataDir: try dataDir,
             environment: environment, workspace: try WorkspaceID(validating: ws),
             landed: [.jamfPro: landed], day: now,
-            thresholds: config.thresholds ?? ThresholdsConfig(),
+            thresholds: config.thresholds ?? ThresholdsConfig(), scopeKeys: nil,
             onLine: { _ in })
         let file = try WorkspacePaths.summariesDir(for: ws)
             .appendingPathComponent("summary_\(day).json")

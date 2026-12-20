@@ -206,12 +206,13 @@ used only for a row with no day count. The Compliance Posture table shows each M
 and lists the longest silence first.
 **Active is not "not stale" (3.0).** A Mac is active when its stale age is a day count from 0 to
 `stale_device_days` and it is not binary missing (`StaleRule.isActive`), so a Mac with no counted
-date, a date in the future or, under a basis without `check_in`, no Jamf binary is neither active
-nor stale ("unaged"). The two `isStale` forms differ on the last of them (the summary form counts a
-binary-missing Mac, `isStale(_:binaryMissing:now:)` does not); do not mix them. `StaleAgeCounts`
-keeps its stale buckets and adds three optional overlays: `future` (a subset of `days["0"]`),
-`binaryMissing` (a subset of `days` by key; a future binary-missing Mac counts in `future` only) and
-`undated` (no counted date, no flag). `active(atDays:)` and `unaged(atDays:)` are nil when an overlay
+date and no jamf-cli stale flag, a date in the future or, under a basis without `check_in`, no Jamf
+binary is neither active nor stale ("unaged"); with the flag set and no counted date it is stale
+(`StaleRule.isStale` falls back to the flag). The two `isStale` forms differ on the last of them
+(the summary form counts a binary-missing Mac, `isStale(_:binaryMissing:now:)` does not); do not mix
+them. `StaleAgeCounts` keeps its stale buckets and adds three optional overlays: `future` (a subset
+of `days["0"]`), `binaryMissing` (a subset of `days` by key; a future binary-missing Mac counts in
+`future` only) and `undated` (no counted date, no flag). `active(atDays:)` and `unaged(atDays:)` are nil when an overlay
 is absent, the threshold is outside 0 to 1000 or an overlay is larger than its bucket, and a day
 that cannot say reads `DailySummary.activeDeviceCount` as the total less the stale Macs, marked
 `activeDefinition` `notStale`. Four feeders agree: the summary (`StaleAgeCounts.measure` over the

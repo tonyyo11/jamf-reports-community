@@ -47,12 +47,13 @@ final class EnvironmentFinalizeTests: XCTestCase {
         try SummaryJSONParser.decode(Data(contentsOf: file()))
     }
 
-    private static func writeMDMSummary() throws {
+    private static func writeMDMSummary(fleetScope: RecordedFleetScope? = nil) throws {
         let dir = try WorkspacePaths.summariesDir(for: ws)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let base = DailySummary(
             date: day, totalDevices: 5, fileVaultPct: nil, compliancePct: nil, staleCount: nil,
-            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli")
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli",
+            fleetScope: fleetScope)
         ReportEngine.writeSummaryFile(
             base, to: dir.appendingPathComponent("summary_\(day).json"), onLine: nil)
     }
@@ -112,6 +113,8 @@ final class EnvironmentFinalizeTests: XCTestCase {
 
     private struct Options {
         var writesMDMSummary = true
+        /// What the Pro collect's summary resolved: the marker it records and the keys it hands on.
+        var scoped: (marker: RecordedFleetScope, keys: UnmanagedKeys)?
         var proError: (any Error)?
         var protect = true
         var inventory = Inventory.computers
@@ -135,7 +138,8 @@ final class EnvironmentFinalizeTests: XCTestCase {
                 }
                 if let error = o.proError { throw error }
                 ReportEngine.landedSources?.record(.jamfPro, ["computers"])
-                if o.writesMDMSummary { try Self.writeMDMSummary() }
+                ReportEngine.landedSources?.scopeKeys = o.scoped?.keys
+                if o.writesMDMSummary { try Self.writeMDMSummary(fleetScope: o.scoped?.marker) }
                 return .collected
             },
             schoolCollect: { _, _, _, _, _, _, _ in
@@ -162,6 +166,32 @@ final class EnvironmentFinalizeTests: XCTestCase {
         XCTAssertEqual(s.protectAlertCounts, ["high": 1, "medium": 1])
         XCTAssertEqual(s.protectMatched, .init(met: 2, of: 3))
         XCTAssertNil(s.collectionSources?["protect-alerts"])
+    }
+
+    /// The router's closure hands the keys the day resolved to the finalize step. Nothing else
+    /// crosses that closure: the finalize functions are tested with keys passed by hand, so a
+    /// router that passed nil would otherwise pass every test. The inventory file names no
+    /// unmanaged Mac; only the keys leave Mac 2 out, and the Protect row that matches it with it.
+    func testTheRouterHandsTheDaysKeysToTheFinalize() async throws {
+        try makeRoot()
+        let on = FleetScope(excludesUnmanaged: true)
+        func row(_ id: String, _ serial: String, managed: Bool) -> [String: Any] {
+            ["id": id, "hardware": ["serialNumber": serial],
+             "general": ["remoteManagement": ["managed": managed]]]
+        }
+        var o = Options()
+        o.scoped = (
+            marker: RecordedFleetScope(macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 1),
+            keys: try XCTUnwrap(on.unmanagedKeys(
+                computers: [row("1", "SYNTH0000001", managed: true),
+                            row("2", "SYNTH0000002", managed: false)],
+                compliance: [])))
+        try await run(proFile, o)
+        XCTAssertEqual(try summary().protectMatched, .init(met: 1, of: 2))
+
+        try FileManager.default.removeItem(at: file())
+        try await run(proFile)
+        XCTAssertEqual(try summary().protectMatched, .init(met: 2, of: 3), "set up: no keys")
     }
 
     func testFailedMDMWithProtectAndNoSummaryWritesNone() async throws {
@@ -417,7 +447,7 @@ final class EnvironmentFinalizeTests: XCTestCase {
             environment: EnvironmentProfiles.resolve(
                 config: try ConfigLoader.loadFromString(yaml), workspace: ws),
             workspace: try WorkspaceID(validating: ws), landed: landed, day: .testNoon,
-            onLine: { _ in })
+            scopeKeys: nil, onLine: { _ in })
         return try summary().products
     }
 

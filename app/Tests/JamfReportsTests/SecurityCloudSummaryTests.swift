@@ -85,7 +85,7 @@ final class SecurityCloudSummaryTests: XCTestCase {
         ReportEngine.finalizeEnvironmentSummary(
             summariesDir: try summariesDir(), dataDir: try dataDir(), environment: environment,
             workspace: try WorkspaceID(validating: ws), landed: landed, day: .testNoon,
-            maxCacheAgeHours: maxAge, onLine: { _ in })
+            maxCacheAgeHours: maxAge, scopeKeys: nil, onLine: { _ in })
     }
 
     private let both: [EnvironmentProducts.Product: Set<String>] = [

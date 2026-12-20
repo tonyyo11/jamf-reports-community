@@ -70,7 +70,8 @@ final class ServerHealthSummaryTests: XCTestCase {
         ReportEngine.finalizeEnvironmentSummary(
             summariesDir: try WorkspacePaths.summariesDir(for: ws), dataDir: try dataDir(),
             environment: environment, workspace: try WorkspaceID(validating: ws),
-            landed: landed, day: .testNoon, maxCacheAgeHours: maxAge, onLine: { _ in })
+            landed: landed, day: .testNoon, maxCacheAgeHours: maxAge, scopeKeys: nil,
+            onLine: { _ in })
     }
 
     func testACAExpiredYesterdayIsStoredAndDecodes() throws {

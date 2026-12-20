@@ -312,13 +312,13 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertFalse(WorkspaceStore.opensDeviceList(protect))
         // A drill-down keeps its other screens and drops every Devices link.
         let offered = OverviewView.relatedDestinations(
-            .protectDisconnected, latest: 3, opensDeviceList: false, staleDays: 30)
+            .protectDisconnected, latest: 3, opensDeviceList: false, staleDays: 30, olderActive: false)
         XCTAssertEqual(offered.map(\.tab), [.protectDashboard])
         XCTAssertTrue(OverviewView.relatedDestinations(
-            .protectDisconnected, latest: 3, opensDeviceList: true, staleDays: 30)
+            .protectDisconnected, latest: 3, opensDeviceList: true, staleDays: 30, olderActive: false)
             .contains { $0.tab == .devices })
         XCTAssertTrue(OverviewView.relatedDestinations(
-            .fileVault, latest: 90, opensDeviceList: false, staleDays: 30).isEmpty)
+            .fileVault, latest: 90, opensDeviceList: false, staleDays: 30, olderActive: false).isEmpty)
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
             EnvironmentProducts(products: [.jamfPro, .protect], composition: .macsOnly)))
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
@@ -724,6 +724,45 @@ final class CountLinkParityTests: XCTestCase {
                 ShownFigure(count: 5, figure: .activeMacs), listed: listed.count, noBinary: 0),
             "The Overview shows 5, counted when data was collected. This list shows 3 from the "
             + "device inventory.")
+    }
+
+    /// A compliance row with a day count beside a `computers` row with no dates: the card's
+    /// binary-missing rule (the decoder's) and the Devices record's (the merged one) both say the
+    /// Mac has checked in, so the Active card and its list leave it out for the same reason. The
+    /// `computers` row alone is what reads never checked in, which is why the merge matters.
+    func testAComplianceDayCountBesideABareComputersRowIsOneVerdictOnCardAndList() throws {
+        let row = try JSONDecoder().decode(
+            DeviceComplianceRow.self,
+            from: Data(#"{"name":"M","serial":"S9","managed":false,"days_since_contact":"20"}"#.utf8))
+        let index = ComputerDateIndex([
+            ComputerDates(jamfID: "9", serial: "S9", managedState: "false"),
+            ComputerDates(jamfID: "8", serial: "S8", managedState: "false")])
+        // A row of the same index with no day count must read binary missing, so the card's
+        // `false` below comes from the day count and not from a Mac the index failed to find.
+        let bare = try JSONDecoder().decode(
+            DeviceComplianceRow.self,
+            from: Data(#"{"name":"N","serial":"S8","managed":false}"#.utf8))
+        XCTAssertTrue(bare.isBinaryMissing(computers: index), "set up: the index finds the Mac")
+        XCTAssertFalse(row.isBinaryMissing(computers: index), "the card")
+
+        var merged = DeviceInventoryRecord.empty(id: "serial:s9", source: "computers.json")
+        (merged.serial, merged.managedState, merged.carriesDates) = ("S9", "false", true)
+        XCTAssertTrue(merged.isBinaryMissing, "set up: the computers row alone never checked in")
+        var compliance = DeviceInventoryRecord.empty(id: "serial:s9", source: "device-compliance.json")
+        (compliance.serial, compliance.managedState, compliance.daysSinceContact) = ("S9", "false", 20)
+        merged.merge(compliance)
+        XCTAssertEqual(merged.daysSinceContact, 20)
+        XCTAssertFalse(merged.isBinaryMissing, "the list")
+        // The verdict the Active count asks, on both sides: the day count is the row's whole
+        // date under the default basis, 20 days within 30.
+        let rule = StaleRule(days: 30)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(row.isActive(rule, computers: index, now: now), "the card")
+        XCTAssertTrue(
+            rule.isActive(merged.staleInputs, binaryMissing: merged.isBinaryMissing, now: now),
+            "the list")
+        XCTAssertFalse(
+            bare.isActive(rule, computers: index, now: now), "the control is in neither")
     }
 
     /// A macOS Distribution row opens the Macs on its release ("15.4" takes "15.4.0" too) with

@@ -157,7 +157,7 @@ final class FleetScopeNoteTests: XCTestCase {
         // Macs 7 and 8 share a serial but each has its own Jamf ID, so a row carrying both
         // identifiers finds them: the fixture alone leaves none unplaced.
         let placed = SummaryScopeRun(
-            scope: on,
+            pairedByHand: on,
             keys: on.unmanagedKeys(
                 computers: try rows("computers"), compliance: try rows("device-compliance")),
             aggregate: 30, base: "security", overview: try rows("overview"))
@@ -171,7 +171,7 @@ final class FleetScopeNoteTests: XCTestCase {
         let keys = on.unmanagedKeys(
             computers: try rows("computers") + twins, compliance: try rows("device-compliance"))
         let run = SummaryScopeRun(
-            scope: on, keys: keys, aggregate: 30, base: "security", overview: try rows("overview"))
+            pairedByHand: on, keys: keys, aggregate: 30, base: "security", overview: try rows("overview"))
         let note = try XCTUnwrap(FleetScopeNote(run: run))
         XCTAssertEqual(note.unmatched, 2)
         XCTAssertTrue(note.sentences.contains(
@@ -181,7 +181,7 @@ final class FleetScopeNoteTests: XCTestCase {
             "unmanaged devices left out: Macs 4; kept with no managed state: Macs 2; "
                 + "kept unmatched: Macs 2; of the Macs, no Jamf binary: 1")
         XCTAssertNil(FleetScopeNote(run: SummaryScopeRun(
-            scope: .whole, keys: nil, aggregate: 30, base: "security", overview: nil)))
+            pairedByHand: .whole, keys: nil, aggregate: 30, base: "security", overview: nil)))
         var one = note
         one.unmatched = 1
         XCTAssertTrue(one.sentences.contains(

@@ -152,7 +152,7 @@ final class FleetRollupWeightTests: XCTestCase {
             computers: try rows("computers"), compliance: try rows("device-compliance"))
         func recorded(aggregate: Int) throws -> RecordedFleetScope {
             try XCTUnwrap(SummaryScopeRun(
-                scope: on, keys: keys, aggregate: aggregate, base: "security",
+                pairedByHand: on, keys: keys, aggregate: aggregate, base: "security",
                 overview: try rows("overview")).recorded)
         }
         // The overview's Managed Computers is 26: an aggregate of 26 is that already.

@@ -316,7 +316,11 @@ struct ShownFigure: Codable, Sendable, Equatable {
     var figure: Figure
 
     /// `fleet`: a Fleet count, from the summary written at collect time.
-    enum Figure: String, Codable, Sendable, Equatable { case staleMacs, activeMacs, fleet, other }
+    /// `activeMacsNotStale`: the Active count of a day the older definition counted, every Mac
+    /// that was not stale, so it holds Macs the list it opens leaves out.
+    enum Figure: String, Codable, Sendable, Equatable {
+        case staleMacs, activeMacs, activeMacsNotStale, fleet, other
+    }
 }
 
 struct DeviceQueryResult: Sendable, Equatable {

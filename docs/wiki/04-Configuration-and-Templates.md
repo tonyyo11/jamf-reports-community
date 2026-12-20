@@ -169,7 +169,8 @@ managed state and is counted").
   keep counting every device.
 - Some figures read Jamf's inventory summary, which counts every device: the Overview's OS
   distribution, the workbook's Inventory Summary and Hardware Models tabs, the OS adoption chart
-  and Present. The Security Posture page's macOS version distribution counts every Mac too.
+  and the macOS adoption chart in Present (its device counts follow the setting). The Security
+  Posture page's macOS version distribution counts every Mac too.
 - The change is not retroactive. Days before you turned it on stay counted over every device, and
   Trends marks the day it changed ("Unmanaged devices are left out from this day") instead of
   drawing a fall in the fleet; a metric alert that compares across the change does not fire on

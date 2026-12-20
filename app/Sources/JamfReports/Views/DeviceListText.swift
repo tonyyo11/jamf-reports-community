@@ -430,9 +430,15 @@ enum DeviceListText {
                 ? L("\(noBinary) more has no Jamf binary and is listed under that reason.")
                 : L("\(noBinary) more have no Jamf binary and are listed under that reason.")
             return (fleet + [more]).joined(separator: " ")
-        case .activeMacs:
-            return [L("The Overview shows \(shown.count), counted when data was collected."),
-                    L("This list shows \(listed) from the device inventory.")].joined(separator: " ")
+        case .activeMacs, .activeMacsNotStale:
+            let counts = [L("The Overview shows \(shown.count), counted when data was collected."),
+                          L("This list shows \(listed) from the device inventory.")]
+            // The older count is the larger one: a list longer than it has another cause.
+            guard shown.figure == .activeMacsNotStale, listed < shown.count else {
+                return counts.joined(separator: " ")
+            }
+            let older = L("That day's count is the older one, which includes Macs with no usable date, a date in the future or no Jamf binary; this list leaves them out.")
+            return (counts + [older]).joined(separator: " ")
         case .other:
             // Health Audit, Platform, mobile findings and others link here, not only the Overview.
             return [L("That count was \(shown.count) when data was collected."),
