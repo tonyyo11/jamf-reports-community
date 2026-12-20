@@ -212,12 +212,32 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         XCTAssertNil(BoundedFile.readNewestSnapshotLogged(
             newest, kind: ["policy-status"], inside: data))
         let log = AttentionLog(profile: "refusal-test", usesAppRecord: false)
+        let lines = Lines()
         AttentionLog.$current.withValue(log) {
-            ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: nil)
+            ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
         }
-        if case .raised? = log.changes[.snapshotTooLarge] {
-            XCTFail("a snapshot that is not a regular file is not \"too large to read\"")
+        guard case .cleared? = log.changes[.snapshotTooLarge] else {
+            return XCTFail("a snapshot that is not a regular file is not \"too large to read\"")
         }
+        XCTAssertEqual(lines.all, [
+            "[warn] the policy-status snapshot was not read: not a regular file: "
+                + "the tabs that use it are left out",
+        ])
+    }
+
+    /// A snapshot folder's name is a peer's text: a line break in it cannot start a log line.
+    func testASizeRefusalKindHasNoLineBreakFromTheFolderName() throws {
+        let file = data.appendingPathComponent(
+            "ea-results\n[warn] forged/ea-results_20261117T120000.json")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 3 * 1_048_576).write(to: file)
+        XCTAssertNil(BoundedFile.readSnapshotLogged(file, limit: 2 * 1_048_576))
+        XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["ea-results[warn] forged"])
+        let lines = Lines()
+        ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
+        XCTAssertEqual(lines.all.count, 1)
+        XCTAssertFalse(lines.all.joined().contains("\n"), "\(lines.all)")
     }
 
     /// The PDF builds the HTML report, whose appendix lists this run's refusals: it starts

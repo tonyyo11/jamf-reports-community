@@ -250,7 +250,9 @@ enum BoundedFile {
     }
 
     private static func noteSizeRefusal(_ url: URL, limit: Int) {
-        let kind = url.deletingLastPathComponent().lastPathComponent
+        // A folder name is a peer's text and reaches a log line: control characters and line
+        // breaks come out, as they do from the file name in the line below.
+        let kind = ConfigSchema.displayText(url.deletingLastPathComponent().lastPathComponent)
             .replacingOccurrences(of: "_", with: "-")
         let bytes = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
             as? NSNumber)?.intValue ?? limit

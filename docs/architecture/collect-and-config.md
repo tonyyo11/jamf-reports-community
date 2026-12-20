@@ -678,11 +678,19 @@ over `slowSourceThreshold` (120 s) to the end, shortest first; everything else k
 order, and `slowLastLine` logs `[plan] running last (slow on their last run): …`.
 **Refused for size (2.12).** `BoundedFile.readLogged` records a snapshot over its limit as a
 `SizeRefusal` (kind, MB, limit; `allSizeRefusals`, reset by `resetSizeRefusals` at the start of
-`generate` and `generateHTML`). `CoreDashboardError`/`SchoolDashboardError.noCachedData` word the
-skip line from it ("the ea-results snapshot is 402 MB, over the 256 MB this Mac reads; left
-out"), `ReportEngine.reportSizeRefusals` logs one `[warn]` per kind and raises
-`AttentionCode.snapshotTooLarge` (cleared by a workbook run with none), and the HTML appendix
-lists it under "Not included". The per-device scan kinds are inventory kinds (256 MB).
+`generate`, `generateHTML`, `generatePDF` and the Jamf School report). `CoreDashboardError`/
+`SchoolDashboardError.noCachedData` word the skip line from it ("the ea-results snapshot is 402
+MB, over the 256 MB this Mac reads; left out"), `ReportEngine.reportSizeRefusals` logs one `[warn]`
+per kind and raises `AttentionCode.snapshotTooLarge` (cleared by a workbook run with none), and
+the HTML appendix lists it under "Not included". The per-device scan kinds are inventory kinds
+(256 MB).
+**Refused for another reason (3.0).** The two tab loaders read their newest snapshot through
+`BoundedFile.readNewestSnapshotLogged`, which records a refusal other than size or a missing file
+(a folder where the file should be, a link, a read error) as an `OtherRefusal` under the kind's own
+name, the first of the names the loader passes; no other read records one. `Failure.refusalReason`
+is its fixed English text (no path, link destination or system message). The same skip line and
+`reportSizeRefusals`' `[warn]` carry it; the tab stays skipped, so the run is not `[partial]`,
+and Needs attention stays size-only. The HTML appendix and the HTML loaders still name size only.
 **Early summary (2.12).** Before the first slow source and before a due device scan, `collect`
 writes today's summary once (`writeEarlySummary`), only when every source attempted so far
 landed, so the dead-run verdicts at the end still decide a run with a failure; the end of the
