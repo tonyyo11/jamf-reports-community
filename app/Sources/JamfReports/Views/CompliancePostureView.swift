@@ -45,6 +45,12 @@ struct CompliancePostureView: View {
         baselinesEmpty && snapshot.loadError == nil
     }
 
+    /// Both mSCP notes say the control-gap proxy stands in, and a failed read draws no proxy:
+    /// beside the error card they would promise a view that is not there.
+    static func showsMSCPBanners(_ snapshot: CompliancePostureService.Snapshot) -> Bool {
+        snapshot.loadError == nil
+    }
+
     /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
     static func errorCommands(_ reason: String) -> [String] {
         reason == CompliancePostureService.unreadableReason
@@ -85,7 +91,7 @@ struct CompliancePostureView: View {
             CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
         }
 
-        if mscpUnreadable {
+        if mscpUnreadable && Self.showsMSCPBanners(snapshot) {
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
                 action: InlineBannerAction(
@@ -101,7 +107,7 @@ struct CompliancePostureView: View {
             }
         }
 
-        if mscpConfigUnreadable {
+        if mscpConfigUnreadable && Self.showsMSCPBanners(snapshot) {
             InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
                 Text("config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. The Config tab says what is wrong with the file.")
             }
@@ -893,6 +899,12 @@ struct ControlGapRow: View {
 #Preview("Compliance Posture: folder not readable") {
     pagePreview(CompliancePostureView(
         pinned: .failed(CompliancePostureService.unreadableReason)))
+}
+/// Both at once, as for a linked config.yaml: the error card alone, with no note about a view
+/// that stands in.
+#Preview("Compliance Posture: failed read with config.yaml unreadable") {
+    pagePreview(CompliancePostureView(
+        pinned: .failed(CompliancePostureService.unreadableReason), configUnreadable: true))
 }
 #Preview("Compliance Posture: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

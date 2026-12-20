@@ -43,6 +43,14 @@ final class CompliancePostureBaselineConfigTests: XCTestCase {
         XCTAssertTrue(CompliancePostureView.loadBaselineOutcome(profile: profile).configUnreadable)
     }
 
+    /// A config.yaml the path rules refuse makes the data folder unusable too: the screen shows
+    /// the error card alone, not that card beside notes about a proxy it does not draw.
+    func testTheMSCPNotesStayOffAFailedRead() {
+        XCTAssertFalse(CompliancePostureView.showsMSCPBanners(
+            .failed(CompliancePostureService.unreadableReason)))
+        XCTAssertTrue(CompliancePostureView.showsMSCPBanners(.empty))
+    }
+
     func testNoConfigAndAConfigWithNoBaselinesAreNotUnreadable() throws {
         _ = try workspace(config: nil)
         XCTAssertFalse(CompliancePostureView.loadBaselineOutcome(profile: profile).configUnreadable)
