@@ -203,6 +203,16 @@ enum CLIExecutorError: Error, Equatable {
     case didNotRun(shown: String, logged: String)
 }
 
+extension CLIExecutorError: LocalizedError {
+    /// Only `didNotRun` carries text for a reader; the other cases keep Foundation's generic
+    /// line. A log line reads `englishDescription`, which runs this under `Localization.english`,
+    /// so it gets `logged` while a screen reading `localizedDescription` gets `shown`.
+    var errorDescription: String? {
+        guard case let .didNotRun(shown, logged) = self else { return nil }
+        return Localization.isEnglishOnly ? logged : shown
+    }
+}
+
 /// Default `CLIExecutor` that delegates to `CLIBridge.runAndCapture` for the
 /// `jamf-cli` binary located on `PATH`.
 ///

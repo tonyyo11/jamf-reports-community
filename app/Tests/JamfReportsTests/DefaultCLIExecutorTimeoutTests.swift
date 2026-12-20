@@ -62,9 +62,17 @@ final class DefaultCLIExecutorTimeoutTests: XCTestCase {
             do {
                 try await Localization.$isPseudo.withValue(true) { try await call() }
                 XCTFail("a command that cannot launch must throw")
-            } catch let CLIExecutorError.didNotRun(shown, logged) {
+            } catch let error as CLIExecutorError {
+                guard case let .didNotRun(shown, logged) = error else {
+                    return XCTFail("not a didNotRun: \(error)")
+                }
                 XCTAssertTrue(shown.contains(marker), "shown: \(shown)")
                 XCTAssertFalse(logged.contains(marker), "logged: \(logged)")
+                // A log line reads `englishDescription` of whatever was thrown, so that is where
+                // the English text has to come out, and a screen reading `localizedDescription`
+                // gets the shown text.
+                XCTAssertEqual(error.englishDescription, logged)
+                XCTAssertEqual(error.localizedDescription, shown)
             }
         }
     }
