@@ -272,7 +272,7 @@ final class CoreDashboardSecurityTests: XCTestCase {
 
     /// Fixture `security.json` (the dummy tenant's `pro report security`): 101 Macs, FileVault
     /// 100, SIP 1, Firewall 0, Gatekeeper 100. SIP is NOT_COLLECTED on 100 rows, so its status
-    /// grades the one Mac that reported it.
+    /// is Not counted: the one Mac that reported it is no call on the fleet.
     func testCompliancePostureStatusesOnTheSecurityFixture() throws {
         let json = try XCTUnwrap(fixtureData(kind: "security"))
         let dir = try makeTempDir()
@@ -283,7 +283,7 @@ final class CoreDashboardSecurityTests: XCTestCase {
 
         let expected: [(String, String, String, CellFormat)] = [
             ("FileVault Encrypted", "100 (99.0%)", "GREEN", .green),
-            ("SIP Enabled", "1 (1.0%)", "GREEN", .green),
+            ("SIP Enabled", "1 (1.0%)", "Not counted", .cell),
             ("Firewall Enabled", "0 (0.0%)", "RED", .red),
             ("Gatekeeper Enabled", "100 (99.0%)", "GREEN", .green),
         ]
@@ -613,7 +613,8 @@ final class CoreDashboardSecurityTests: XCTestCase {
 
     /// On the real-shape fixture: Firewall at ignore is "Not counted", and the rows that fail
     /// nothing stay green. SIP at warning has no Mac to warn about: the 100 that did not
-    /// report it are neither.
+    /// report it are neither, and the one that did is no call on the fleet, so it is Not
+    /// counted too.
     func testCompliancePostureShowsWarningsAndNotCountedControls() throws {
         let json = try XCTUnwrap(fixtureData(kind: "security"))
         let dir = try makeTempDir()
@@ -629,8 +630,8 @@ final class CoreDashboardSecurityTests: XCTestCase {
 
         let sip = try row(dash, "Compliance Posture", "SIP Enabled")
         XCTAssertEqual(sip[1]?.text, "1 (1.0%)")
-        XCTAssertEqual(sip[2]?.text, "GREEN")
-        XCTAssertEqual(sip[2]?.format, .green)
+        XCTAssertEqual(sip[2]?.text, "Not counted")
+        XCTAssertEqual(sip[2]?.format, .cell)
         let firewall = try row(dash, "Compliance Posture", "Firewall Enabled")
         XCTAssertEqual(firewall[1]?.text, "0 (0.0%)", "the value column is the fact")
         XCTAssertEqual(firewall[2]?.text, "Not counted")
@@ -706,6 +707,35 @@ final class CoreDashboardSecurityTests: XCTestCase {
         XCTAssertEqual(amber[2]?.format, .yellow)
     }
 
+    /// More than half the Macs did not report SIP, so a clean share of the rest is Not counted
+    /// (the HTML tile has no status word); exactly half is graded (the four-Mac test above),
+    /// and a measured failure still grades red over the few that reported.
+    func testCompliancePostureIsNotCountedForMostlyUnreportedButStillRedOnAFailure() throws {
+        func device(_ serial: String, _ sip: String) -> [String: Any] {
+            ["section": "device", "name": "Lab-" + serial, "serial": serial,
+             "os_version": "15.4.1", "filevault": "ENCRYPTED", "sip": sip, "firewall": true,
+             "gatekeeper": "ENABLED"]
+        }
+        let summary: [String: Any] = ["section": "summary", "data": [
+            "total_devices": 4, "filevault_encrypted": 4, "sip_enabled": 1,
+            "firewall_enabled": 4, "gatekeeper_enabled": 4]]
+        for (reported, status, format) in [
+            ("ENABLED", "Not counted", CellFormat.cell), ("DISABLED", "RED", .red),
+        ] {
+            let report = [summary, device("A", reported), device("B", "NOT_COLLECTED"),
+                          device("C", "NOT_COLLECTED"), device("D", "NOT_COLLECTED")]
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try seedJSON(String(decoding: try JSONSerialization.data(withJSONObject: report),
+                                as: UTF8.self), kind: "security", in: dir)
+            let dash = try dashboard("", dataDir: dir)
+            try dash.writeCompliancePosture()
+            let cells = try row(dash, "Compliance Posture", "SIP Enabled")
+            XCTAssertEqual(cells[2]?.text, status, reported)
+            XCTAssertEqual(cells[2]?.format, format, reported)
+        }
+    }
+
     /// Ten Macs: five encrypted, three Apple silicon and two Intel with FileVault off, the
     /// hardware level at `ignore`. The three are not counted, so FileVault is graded on 5 of
     /// the 7 Macs left (71.4%, RED), the share the score and the CSV sheet use; with them in
@@ -759,7 +789,7 @@ final class CoreDashboardSecurityTests: XCTestCase {
         try seedJSON(json, kind: "security", in: dir)
         let note = "Security rows follow this workspace's security policy: they are graded on the "
             + "Macs not failing, AMBER also covers warnings, and Not counted means the control is "
-            + "set to ignore or no Mac is left to grade."
+            + "set to ignore, no Mac is left to grade or most Macs did not report it."
         for yaml in [
             "security_policy:\n  controls:\n    sip: warning\n",
             "security_policy:\n  controls:\n    firewall: ignore\n",

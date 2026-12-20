@@ -421,12 +421,14 @@ final class SecurityPolicyConsistencyTests: XCTestCase {
         XCTAssertNil(s.risk["FXTR0105AA"], "FXTR0105AA has no computers record")
     }
 
-    /// The HTML tiles and the Compliance Posture sheet grade FileVault and Firewall alike, and
-    /// the FileVault tile's note counts the Macs the posture services moved.
+    /// The HTML tiles and the Compliance Posture sheet grade all four controls alike, and the
+    /// FileVault tile's note counts the Macs the posture services moved.
     private func assertGradesAgree(_ s: Surfaces, policy: String) throws {
         let sheetStatus = ["ok": "GREEN", "warn": "AMBER", "bad": "RED", "": "Not counted"]
         for (tileLabel, rowLabel) in [("FileVault", "FileVault Encrypted"),
-                                       ("Firewall", "Firewall Enabled")] {
+                                       ("SIP", "SIP Enabled"),
+                                       ("Firewall", "Firewall Enabled"),
+                                       ("Gatekeeper", "Gatekeeper Enabled")] {
             let htmlClass = try tile(s, tileLabel).cssClass
             let status = try row(s, "Compliance Posture", rowLabel)[2]?.text
             XCTAssertEqual(sheetStatus[htmlClass], status,

@@ -3793,7 +3793,8 @@ struct CoreDashboard: Sendable {
         if !config.resolvedSecurityPolicy.gradesLikeTheDefault {
             ws.write("Security rows follow this workspace's security policy: they are graded on "
                      + "the Macs not failing, AMBER also covers warnings, and Not counted means "
-                     + "the control is set to ignore or no Mac is left to grade.",
+                     + "the control is set to ignore, no Mac is left to grade or most Macs did "
+                     + "not report it.",
                      row: row, col: 0, format: .subtitle)
             row += 1
         }
@@ -3866,10 +3867,11 @@ struct CoreDashboard: Sendable {
             + "out of the shares above."
     }
 
-    /// A security row's status under the workspace's policy: not counted at `ignore` or with
-    /// no Mac left to grade, else
-    /// graded on the share of Macs not failing the control, amber instead of green when some
-    /// Macs only warn.
+    /// A security row's status under the workspace's policy: not counted at `ignore`, with no
+    /// Mac left to grade or when most Macs did not report the control (a share of the few that
+    /// did is no call on the fleet, as in the HTML tiles), else graded on the share of Macs not
+    /// failing the control, amber instead of green when some Macs only warn. A measured failure
+    /// still grades red or amber over a few Macs.
     private func securityRagStatus(
         _ control: SecurityControl, fleet: SecurityFleetCounts?
     ) -> (String, CellFormat) {
@@ -3883,10 +3885,9 @@ struct CoreDashboard: Sendable {
             return ("Not counted", .cell)
         }
         let status = ragStatus(pct: fleet?.nonFailingPct(control))
-        guard status.0 == "GREEN", (fleet?.controls[control]?.warning ?? 0) > 0 else {
-            return status
-        }
-        return ("AMBER", .yellow)
+        guard status.0 == "GREEN" else { return status }
+        if (fleet?.controls[control]?.warning ?? 0) > 0 { return ("AMBER", .yellow) }
+        return fleet?.mostlyUnreported(control) == true ? ("Not counted", .cell) : status
     }
 
     /// Return RAG (RED/AMBER/GREEN) label and cell format for a percentage.
