@@ -241,6 +241,12 @@ final class WorkspaceStore {
     /// card back for the rest of the run.
     var policyOperationsSince: Date?
     var policyOperationHoldLimit: TimeInterval = 60
+    /// What the last registration or unregistration of the background item acted on: whether
+    /// the policy and the schedule store wanted it. False until one has answered, so a launch,
+    /// a policy a screen wrote and has not applied, and leaving demo mode all read "nothing
+    /// has acted yet". In memory only: an app update can drop the registration, and a copy
+    /// that outlived the process would read as acted on.
+    var appliedWantsTicker = false
     /// UserDefaults key for "user has explicitly chosen demo mode."
     /// Persisted by `setDemoMode(_:)`; consulted by `init` and
     /// `reloadFromDisk` to decide whether to enter demo on no-profiles.

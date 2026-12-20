@@ -345,8 +345,7 @@ extension WorkspaceStore {
     func applyAutomationPolicy() async {
         guard !demoMode else { return }
         // Until the registration answers below, a health pass reads Login Items mid-change.
-        if policyOperationsInFlight == 0 { policyOperationsSince = Date() }
-        policyOperationsInFlight += 1
+        beginTickerOperation()
         // Off the main actor (L50), and awaited: a store read before the import fills it would
         // unregister the background item on the first launch after an upgrade.
         let importLegacy = importLegacySchedules
@@ -357,8 +356,34 @@ extension WorkspaceStore {
         let hasHandBuilt = await Task.detached(priority: .utility) {
             !ScheduleStore().load().isEmpty
         }.value
-        let wantsTicker = Self.wantsTicker(
-            policy: AutomationPolicy.current(), hasHandBuilt: hasHandBuilt)
+        await alignTicker(wantsTicker: Self.wantsTicker(
+            policy: AutomationPolicy.current(), hasHandBuilt: hasHandBuilt))
+        endTickerOperation()
+        // The policy/store change above can change what schedules exist and
+        // what "should have fired" means — recompute on the same chain so
+        // both the schedule list and the dead-man banner reflect it at once. The reload leaves
+        // the pass to this call, which awaits it: its own would be overtaken by this one.
+        reloadFromDisk(refreshesHealth: false)
+        await refreshAutomationHealth()
+    }
+
+    /// Counted from the start of a registration step to its answer: a health pass in that
+    /// window reads Login Items mid-change, so `maybeNotifyOverdue` holds its card.
+    private func beginTickerOperation() {
+        if policyOperationsInFlight == 0 { policyOperationsSince = Date() }
+        policyOperationsInFlight += 1
+    }
+
+    private func endTickerOperation() {
+        policyOperationsInFlight -= 1
+        if policyOperationsInFlight == 0 { policyOperationsSince = nil }
+    }
+
+    /// The registration step: registers the background item when `wantsTicker`, unregisters it
+    /// otherwise, and publishes the status read after. Shared by `applyAutomationPolicy` and the
+    /// health pass's hand-over so neither has its own copy. A throw is logged, not rethrown: the
+    /// status read says what is left, and either way the call has acted on what it was asked.
+    private func alignTicker(wantsTicker: Bool) async {
         let registrar = tickerRegistrar
         // register/unregister and the status read are blocking XPC calls into
         // the Login Items service — never on the main actor.
@@ -379,14 +404,28 @@ extension WorkspaceStore {
             }
             return registrar.status
         }.value
-        policyOperationsInFlight -= 1
-        if policyOperationsInFlight == 0 { policyOperationsSince = nil }
-        // The policy/store change above can change what schedules exist and
-        // what "should have fired" means — recompute on the same chain so
-        // both the schedule list and the dead-man banner reflect it at once. The reload leaves
-        // the pass to this call, which awaits it: its own would be overtaken by this one.
-        reloadFromDisk(refreshesHealth: false)
-        await refreshAutomationHealth()
+        appliedWantsTicker = wantsTicker
+    }
+
+    /// A pass that finds the item unregistered, wanted, and not acted on by any registration
+    /// since this process started has read a state nothing has had the chance to change yet:
+    /// a launch whose apply is still queued behind slower work, a policy written whose apply
+    /// was cancelled, leaving demo mode (which never applies). It registers the item now and
+    /// runs the pass again, which clears the banner or reports an item that is still off, and
+    /// the caller stops: that pass publishes, notifies and reads the freshness once. Only an
+    /// unregistered item: `requiresApproval` is the user's choice in Login Items, a real
+    /// "off" that is reported at once and never registered over (as `bootstrapTickerHeadless`).
+    /// Returns whether it handed over.
+    private func registerTickerIfNothingHasActed(
+        wanted: Bool, status: TickerStatus, now: Date
+    ) async -> Bool {
+        guard wanted, status == .notRegistered, !appliedWantsTicker,
+              policyOperationsInFlight == 0, !demoMode else { return false }
+        beginTickerOperation()
+        await alignTicker(wantsTicker: true)
+        endTickerOperation()
+        await refreshAutomationHealth(now: now)
+        return true
     }
 
     // MARK: - Dead-man switch compute
@@ -421,7 +460,7 @@ extension WorkspaceStore {
         typealias HealthPass = (
             status: TickerStatus, issues: [AutomationHealthIssue],
             lastRuns: [String: RunHistoryService.RunSummary], tickState: TickState,
-            nextRun: Date?, nextFires: [String: Date?], covered: Bool)
+            nextRun: Date?, nextFires: [String: Date?], covered: Bool, wantsTicker: Bool)
         let evaluated = await Task.detached(priority: .utility) { () -> HealthPass in
             let status = registrar.status
             // With nothing scheduled an unregistered ticker is not a fault.
@@ -443,7 +482,8 @@ extension WorkspaceStore {
                         hasAgent: stored.map { $0.toSchedule() }
                             .contains { $0.profile == profile && $0.enabled },
                         policyIsManaged: policy.isManaged,
-                        excluded: policy.excludedWorkspaces.contains(profile)))
+                        excluded: policy.excludedWorkspaces.contains(profile)),
+                    wantsTicker: wantsTicker)
         }.value
         // A later request or a profile switch overtook this read: what it found is for
         // something else, and the newer request publishes its own.
@@ -466,6 +506,8 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.scheduleCovered = evaluated.covered
         AutomationHealthModel.shared.evaluatedProfile = profile
 
+        if await registerTickerIfNothingHasActed(
+            wanted: evaluated.wantsTicker, status: evaluated.status, now: now) { return }
         await maybeNotifyOverdue(issues: issues, profile: profile)
         await refreshDataFreshness()
     }
@@ -1055,8 +1097,9 @@ extension WorkspaceStore {
         guard !overdue.isEmpty else { return }
         // The one place the app claims the day's card, so the one place to hold it back: a card
         // cannot be withdrawn, and its day stamp keeps a later, real one from going out. A
-        // registration under way reads as "not registered"; the pass `applyAutomationPolicy`
-        // ends with reports whatever it leaves, and a registration still silent after
+        // registration under way reads as "not registered"; the pass that call (or the pass's
+        // own hand-over, `registerTickerIfNothingHasActed`) ends with reports whatever it
+        // leaves, and a registration still silent after
         // `policyOperationHoldLimit` is reported too. (The tick's own digest, `HeadlessRun`,
         // filters to `.overdue` and never reads the ticker, so it cannot send this card.)
         if policyOperationsInFlight > 0, let since = policyOperationsSince,

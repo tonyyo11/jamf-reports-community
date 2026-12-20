@@ -6,6 +6,10 @@ import XCTest
 /// would send the daily "Automation is off" card, which cannot be withdrawn and whose day
 /// stamp keeps a later real overdue card from going out. And the pass its own reload used to
 /// start made the awaited one a second read that published nothing.
+///
+/// A pass that finds the item unregistered with nothing acted on yet (a launch whose apply is
+/// still queued, a policy written and not yet applied, leaving demo mode) registers it before
+/// it reports anything, unless the user turned it off in Login Items.
 @MainActor
 final class AutomationPolicyHealthPassTests: XCTestCase {
     private var workspace: URL!
@@ -82,6 +86,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
 
         await store.refreshAutomationHealth()
 
+        XCTAssertEqual(registrar.registerCalls, 1, "the pass leaves the registration to the call")
         XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [.tickerDisabled],
                        "the banner may show what the pass read; only the card is held back")
         XCTAssertTrue(WebhookCapture.posted.isEmpty, "no card while the registration runs")
@@ -98,7 +103,8 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
     /// so the card is not kept back for the rest of the run.
     func testARegistrationThatNeverAnswersStopsHoldingTheCard() async throws {
         let gate = RegistrationGate()
-        let store = makeStore(registrar: SettlingRegistrar(gate: gate))
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
         let applying = Task { @MainActor in await store.applyAutomationPolicy() }
         try await waitUntil { gate.hasStarted }
 
@@ -109,6 +115,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         await store.refreshAutomationHealth()
         XCTAssertEqual(WebhookCapture.posted.count, 1, "past it, the item that is off is reported")
         XCTAssertNotNil(stampedDay)
+        XCTAssertEqual(registrar.registerCalls, 1, "and no second registration is started")
 
         gate.release()
         await applying.value
@@ -127,13 +134,277 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertNotNil(stampedDay)
     }
 
-    func testAHealthPassWithNoOperationInFlightSendsTheCard() async throws {
-        let store = makeStore(registrar: StubTickerRegistrar(status: .notRegistered))
+    // MARK: - A pass that finds the item unregistered registers it first
+
+    private var today: String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
+    }
+
+    /// Nothing is scheduled, so an unregistered item is the right state.
+    private func scheduleNothing() throws { try ScheduleStore().save([]) }
+
+    /// The policy alone wants the item: a screen wrote it and its apply has not run.
+    private func writeManagedPolicy() {
+        var policy = AutomationPolicy()
+        policy.isManaged = true
+        UserDefaults.standard.set(policy.serialize(), forKey: AutomationPolicy.storageKey)
+    }
+
+    private var issueKinds: [AutomationHealthIssue.Kind] {
+        AutomationHealthModel.shared.issues.map(\.kind)
+    }
+
+    func testAPassThatFindsTheItemUnregisteredRegistersItAndSendsNoCard() async throws {
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        let pass = Task { @MainActor in await store.refreshAutomationHealth() }
+        try await waitUntil { gate.hasStarted }
+
+        XCTAssertEqual(issueKinds, [.tickerDisabled], "the banner shows what the pass read")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        gate.release()
+        await pass.value
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.status, .enabled)
+        XCTAssertEqual(issueKinds, [], "cleared by the pass the registration ends with")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        XCTAssertNil(stampedDay)
+    }
+
+    /// The user's own choice is not undone, and it is a real "off": card and banner together.
+    func testAnItemDisabledInLoginItemsIsReportedWithoutRegistering() async throws {
+        let registrar = StubTickerRegistrar(status: .requiresApproval)
+        let store = makeStore(registrar: registrar)
 
         await store.refreshAutomationHealth()
 
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(issueKinds, [.tickerDisabled])
         XCTAssertEqual(WebhookCapture.posted.count, 1)
         XCTAssertNotNil(stampedDay)
+    }
+
+    func testARegistrationThatThrowsIsReportedOnceAfterTheAttempt() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        registrar.registerError = NSError(domain: "SMAppService", code: 1)
+        let store = makeStore(registrar: registrar)
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(issueKinds, [.tickerDisabled])
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertNotNil(stampedDay)
+    }
+
+    func testLaterPassesOverAnItemDisabledInLoginItemsAreQuiet() async throws {
+        let registrar = StubTickerRegistrar(status: .requiresApproval)
+        let store = makeStore(registrar: registrar)
+        for _ in 0..<4 { await store.refreshAutomationHealth() }
+
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "one card a day")
+        XCTAssertEqual(registrar.registerCalls, 0)
+    }
+
+    func testLaterPassesAfterAFailedRegistrationAreQuiet() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        registrar.registerError = NSError(domain: "SMAppService", code: 1)
+        let store = makeStore(registrar: registrar)
+        for _ in 0..<4 { await store.refreshAutomationHealth() }
+
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertEqual(registrar.registerCalls, 1, "acted on once; the next passes do not retry")
+    }
+
+    func testAnItemTheUserTurnsOffAfterRegistrationIsReportedNotRegisteredAgain() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(registrar.status, .enabled)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+
+        registrar.status = .requiresApproval
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 1, "the apply's own call only")
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
+    func testAnUnregisteredItemNothingWantsIsNotAFault() async throws {
+        try scheduleNothing()
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// A dev build with no bundled agent: registration does not apply there.
+    func testAnUnavailableItemIsNeitherReportedNorRegistered() async throws {
+        let registrar = StubTickerRegistrar(status: .unavailable)
+        let store = makeStore(registrar: registrar)
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The older pass's answer is dropped, so only the newer one starts a registration.
+    func testTwoPassesAtOnceRegisterTheItemOnce() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+
+        let first = Task { @MainActor in await store.refreshAutomationHealth() }
+        let second = Task { @MainActor in await store.refreshAutomationHealth() }
+        await first.value
+        await second.value
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The hand-over comes before the webhook's own guards: a workspace that sends nothing
+    /// still gets its item registered.
+    func testTheItemIsRegisteredInAWorkspaceWithNoWebhook() async throws {
+        try "".write(to: workspace.appendingPathComponent("config.yaml"),
+                     atomically: true, encoding: .utf8)
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// Documents the limit the controller left for its own design: one stamp covers both
+    /// cards, so an overdue digest earlier in the day keeps this card back.
+    func testARealOffIsNotSentOnADayAnOverdueDigestAlreadyClaimed() async throws {
+        DayMarker(name: "overdue-notify").stamp(day: today, in: workspace)
+        let registrar = StubTickerRegistrar(status: .requiresApproval)
+        let store = makeStore(registrar: registrar)
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(issueKinds, [.tickerDisabled], "the banner still shows it")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        XCTAssertEqual(registrar.registerCalls, 0)
+    }
+
+    /// A screen wrote the policy and its debounced apply was cancelled: no call ever runs.
+    func testAPolicyWrittenWithNoApplyAfterItIsRegisteredByThePass() async throws {
+        try scheduleNothing()
+        writeManagedPolicy()
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// What an apply acted on is what the next pass compares, not the policy as it stands
+    /// when the call answers: this one unregistered, and the policy turned on meanwhile.
+    func testAPolicyThatTurnsOnDuringAnApplyIsRegisteredByTheNextPass() async throws {
+        try scheduleNothing()
+        let gate = RegistrationGate()
+        let registrar = UnregisterGateRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await waitUntil { gate.hasStarted }
+        writeManagedPolicy()
+        gate.release()
+        await applying.value
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.status, .enabled)
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    func testADemoSessionRegistersNothing() async throws {
+        writeManagedPolicy()
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        store.demoMode = true
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(issueKinds, [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    func testLeavingDemoModeWithAutomationOnRegistersTheItem() async throws {
+        let defaults = UserDefaults.standard
+        let savedForced = defaults.object(forKey: WorkspaceStore.forceDemoModeKey)
+        addTeardownBlock { defaults.set(savedForced, forKey: WorkspaceStore.forceDemoModeKey) }
+        writeManagedPolicy()
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        store.demoMode = true
+
+        store.setDemoMode(false)
+        try await waitUntil {
+            registrar.registerCalls == 1 && AutomationHealthModel.shared.issues.isEmpty
+        }
+
+        XCTAssertFalse(store.demoMode)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        XCTAssertNil(stampedDay)
+    }
+
+    /// The hold is only for the missing registration: a schedule that is overdue while the item
+    /// is enabled goes out on the pass that finds it, with nothing applied yet.
+    func testAnOverdueScheduleIsReportedWhileNothingHasBeenApplied() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
+
+        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+
+        XCTAssertEqual(issueKinds, [.overdue])
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertEqual(registrar.registerCalls, 0)
+    }
+
+    /// The next launch is a new store: what the last one acted on is not remembered, because
+    /// an update can drop the registration.
+    func testANewStoreStartsWithNothingActedOn() async throws {
+        let first = StubTickerRegistrar(status: .notRegistered)
+        await makeStore(registrar: first).applyAutomationPolicy()
+        XCTAssertEqual(first.registerCalls, 1)
+
+        let second = StubTickerRegistrar(status: .notRegistered)
+        await makeStore(registrar: second).refreshAutomationHealth()
+
+        XCTAssertEqual(second.registerCalls, 1)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The hand-over ends the pass that started it: the one its registration runs reads the
+    /// data freshness, so it is read once, not twice.
+    func testAHandedOverPassReadsDataFreshnessOnce() async throws {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .notRegistered))
+        let before = store.freshnessRequests
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(store.freshnessRequests - before, 1)
     }
 
     /// The pass its own reload started made the awaited one the older request: it read for
@@ -197,16 +468,41 @@ private final class SettlingRegistrar: TickerRegistrar, @unchecked Sendable {
     private let gate: RegistrationGate
     private let lock = NSLock()
     private var current: TickerStatus = .notRegistered
+    private var registers = 0
 
     init(gate: RegistrationGate) { self.gate = gate }
 
     var status: TickerStatus { lock.withLock { current } }
+    var registerCalls: Int { lock.withLock { registers } }
 
     func register() throws {
+        lock.withLock { registers += 1 }
         gate.holdHere()
         lock.withLock { current = .enabled }
     }
 
     func unregister() throws {}
+    func openLoginItems() {}
+}
+
+/// Reads as enabled; `unregister()` waits at the gate and `register()` answers at once.
+private final class UnregisterGateRegistrar: TickerRegistrar, @unchecked Sendable {
+    private let gate: RegistrationGate
+    private let lock = NSLock()
+    private var current: TickerStatus = .enabled
+    private var registers = 0
+
+    init(gate: RegistrationGate) { self.gate = gate }
+
+    var status: TickerStatus { lock.withLock { current } }
+    var registerCalls: Int { lock.withLock { registers } }
+
+    func register() throws { lock.withLock { registers += 1; current = .enabled } }
+
+    func unregister() throws {
+        gate.holdHere()
+        lock.withLock { current = .notRegistered }
+    }
+
     func openLoginItems() {}
 }
