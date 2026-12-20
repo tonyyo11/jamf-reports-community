@@ -97,7 +97,7 @@ struct SplitCollectCard: View {
 
 #if DEBUG
 #Preview {
-    let workspace = WorkspaceStore(demoMode: false)
+    let workspace = WorkspaceStore(demoMode: true)
     workspace.splitCollectRows = [
         SplitCollectRow(label: "a", name: "Managed freshness", done: 19, of: 31, left: 12,
                         retrying: false),

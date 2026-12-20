@@ -473,7 +473,7 @@ private struct EDRAgentPickerRow: View {
 @MainActor
 func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
     ScoreFactorsCard(pinned: pin)
-        .environment(WorkspaceStore(demoMode: false))
+        .environment(WorkspaceStore(demoMode: true))
         .padding(20)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
