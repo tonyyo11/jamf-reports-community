@@ -84,8 +84,10 @@ final class ActiveDeviceCountTests: XCTestCase {
         XCTAssertEqual(older.activeDefinition, .notStale, "set up")
         XCTAssertFalse(OverviewView.olderActive(in: [dated], demoMode: false))
         XCTAssertTrue(OverviewView.olderActive(in: [older], demoMode: false))
-        XCTAssertTrue(OverviewView.olderActive(in: [dated, older], demoMode: false), "the latest day decides")
-        XCTAssertFalse(OverviewView.olderActive(in: [older, dated], demoMode: false), "the latest day decides")
+        XCTAssertTrue(
+            OverviewView.olderActive(in: [dated, older], demoMode: false), "the latest day decides")
+        XCTAssertFalse(
+            OverviewView.olderActive(in: [older, dated], demoMode: false), "the latest day decides")
         // No day (demo mode, or before the first summary loads) and a day with no stale measure
         // have no old-definition count to describe, so they keep the dated wording.
         XCTAssertFalse(OverviewView.olderActive(in: [], demoMode: false))
@@ -139,8 +141,9 @@ final class ActiveDeviceCountTests: XCTestCase {
                 in: text, range: NSRange(text.startIndex..., in: text))
         }
         let flag = #"demoMode:\s*workspace\.demoMode\)"#
-        XCTAssertEqual(try count(#"olderActive\(\s*in:\s*trendStore\.filteredSummaries,\s*"# + flag), 1,
-                       "the Devices link")
+        XCTAssertEqual(
+            try count(#"olderActive\(\s*in:\s*trendStore\.filteredSummaries,\s*"# + flag), 1,
+            "the Devices link")
         XCTAssertEqual(try count(#"in:\s*trendStore\.filteredSummaries,\s*"# + flag), 2,
                        "the hint and the link")
         XCTAssertEqual(try count(#"filteredSummaries\s*\)"#), 0, "a read that passes no flag")
@@ -151,10 +154,13 @@ final class ActiveDeviceCountTests: XCTestCase {
     func testTheOverviewReadsTheLatestDayForTheActiveHintAndTheUncountedMacs() {
         let rule = StaleRule(days: 30)
         let dated = day(ages: ages), older = day(ages: nil)
-        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [older, dated], demoMode: false)
-            .hasPrefix("Macs with a date within 30d."), "the newest day is dated")
-        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [dated, older], demoMode: false)
-            .hasPrefix("Every Mac that is not stale at 30d"), "the newest day is the older count")
+        XCTAssertTrue(
+            OverviewView.activeDevicesHint(rule: rule, in: [older, dated], demoMode: false)
+                .hasPrefix("Macs with a date within 30d."), "the newest day is dated")
+        XCTAssertTrue(
+            OverviewView.activeDevicesHint(rule: rule, in: [dated, older], demoMode: false)
+                .hasPrefix("Every Mac that is not stale at 30d"),
+            "the newest day is the older count")
         XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [], demoMode: false)
             .hasPrefix("Macs with a date within 30d."), "no day yet reads as the dated count")
         XCTAssertEqual(OverviewView.unagedMacs(in: [older, dated], demoMode: false), 3)
