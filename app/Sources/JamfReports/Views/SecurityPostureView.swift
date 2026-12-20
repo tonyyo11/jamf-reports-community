@@ -870,6 +870,7 @@ struct ScoreBreakdownList: View {
         wholeFleetFigures: [
             L("Action Items"), L("Agent coverage"), L("macOS Version Distribution"),
             L("Patch compliance"), L("Compliance benchmark"),
+            L("Actively Exploited Vulnerabilities"),
         ]))
         .padding()
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
@@ -892,6 +893,15 @@ struct ScoreBreakdownList: View {
     return SecurityPostureView(pinned: snapshot)
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// Nothing collected yet: the empty state, which is not the refused-folder state.
+#Preview("Security Posture: nothing collected yet") {
+    SecurityPostureView(pinned: .empty)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }

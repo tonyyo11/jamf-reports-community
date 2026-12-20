@@ -171,6 +171,7 @@ final class LocalizationLayoutTests: XCTestCase {
                 wholeFleetFigures: [
                     L("Action Items"), L("Agent coverage"), L("macOS Version Distribution"),
                     L("Patch compliance"), L("Compliance benchmark"),
+                    L("Actively Exploited Vulnerabilities"),
                 ])
             let scopedPages: [(name: String, view: AnyView, workspace: WorkspaceStore)] =
                 scopedTabs.map {

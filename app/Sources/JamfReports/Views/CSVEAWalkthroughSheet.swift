@@ -12,6 +12,11 @@ struct CSVEAWalkthroughSheet: View {
     let profile: String
     /// A read to show instead of reading the workspace: a preview hands it in.
     var preloaded: CollectedEARead?
+    #if DEBUG
+    /// An adoption confirmation to show with `preloaded`, so a preview draws it beside the
+    /// load warning.
+    var previewConfirmation: String?
+    #endif
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorSchemeContrast) private var contrast
@@ -455,6 +460,9 @@ struct CSVEAWalkthroughSheet: View {
         defer { loaded = true }
         if let preloaded {
             apply(preloaded)
+            #if DEBUG
+            confirmation = previewConfirmation
+            #endif
             return
         }
         let profile = profile
@@ -649,6 +657,23 @@ private func previewCandidate(
                 previewCandidate("Last Backup"),
             ],
             unreadable: [CollectedEACandidates.definitionsKind], valuesSalvaged: true)
+    )
+    .frame(width: 460, height: 600)
+    .preferredColorScheme(.dark)
+}
+
+/// The values-cut-short warning above the list and an adoption confirmation below it.
+#Preview("EA sheet: warning beside the adoption confirmation") {
+    CSVEAWalkthroughSheet(
+        profile: "preview",
+        preloaded: CollectedEARead(
+            candidates: [
+                previewCandidate("Falcon State", values: 41, type: "boolean", sample: "connected"),
+                previewCandidate("Last Backup"),
+            ],
+            unreadable: [CollectedEACandidates.definitionsKind], valuesSalvaged: true),
+        previewConfirmation: CSVEAWalkthroughSheet.adoptionMessage(
+            eas: 1, agents: 0, notes: [], profile: "preview")
     )
     .frame(width: 460, height: 600)
     .preferredColorScheme(.dark)
