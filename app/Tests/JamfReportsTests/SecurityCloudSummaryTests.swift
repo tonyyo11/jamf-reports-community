@@ -296,6 +296,41 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertEqual(measured?.matchWithheld, false)
     }
 
+    /// A day that recorded which mobile devices it left out keeps its share when the list now
+    /// leaves out others (`describesMobile`), and measures one when the list leaves out the same.
+    func testAMobileListThatLeavesOutOtherDevicesThanTheDayWithholdsTheMatch() throws {
+        try makeRoot()
+        try computers()
+        try mobile()
+        try save(String(decoding: reducedFixture(), as: UTF8.self), "security-risk")
+        let scope = FleetScope(excludesUnmanaged: true)
+        let split = scope.partition(
+            MobileFleetService.load(dataDir: try dataDir()).richDevices,
+            managed: MobileSummary.managedFlag(of:))
+        func figures(_ recorded: RecordedFleetScope, _ lines: Lines) throws
+            -> SecurityCloudSummaryFigures? {
+            ReportEngine.securityCloudSummaryFigures(
+                dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
+                landed: ["security-risk"], now: .testNoon, mobileScope: scope, keys: nil,
+                withheldReason: nil, recordedMobile: recorded, onLine: { lines.add($0.text) })
+        }
+        let other = Lines()
+        let withheld = try figures(
+            RecordedFleetScope(mobileKey: "k", mobileLeftOut: split.leftOut + 3), other)
+        XCTAssertEqual(withheld?.matchWithheld, true)
+        XCTAssertNil(withheld?.matched)
+        XCTAssertEqual(other.all, [
+            "[info] Security Cloud match left out: the mobile list now leaves out other devices "
+                + "than the day",
+        ])
+        let same = Lines()
+        let measured = try figures(
+            RecordedFleetScope(
+                mobileKey: "k", mobileLeftOut: split.leftOut, mobileUnknown: split.unknown), same)
+        XCTAssertEqual(measured?.matchWithheld, false)
+        XCTAssertEqual(same.all, [])
+    }
+
     func testAWithheldProtectMatchLogsTheSameLine() throws {
         try makeRoot()
         try computers(stamp: "20200101T080000")

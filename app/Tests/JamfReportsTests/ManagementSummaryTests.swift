@@ -260,7 +260,8 @@ final class ManagementSummaryTests: XCTestCase {
     }
 
     /// A Jamf Pro workspace offers the four lines (never as an Overview score card); a School
-    /// workspace, a Protect-only one and a School demo workspace do not.
+    /// workspace, a Protect-only one, a Security Cloud-only one and a School demo workspace do
+    /// not.
     func testOnlyAJamfProWorkspaceWithMacsOffersTheFourLines() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-mgmt-gate-\(UUID().uuidString)", isDirectory: true)
@@ -286,6 +287,9 @@ final class ManagementSummaryTests: XCTestCase {
         try Data("profiles:\n  protect: acme\n".utf8).write(to: config)
         store.refreshEnvironmentProducts()
         XCTAssertTrue(Set(store.availableMetrics).isDisjoint(with: lines), "Protect only")
+        try Data("profiles:\n  security_cloud: acme\n".utf8).write(to: config)
+        store.refreshEnvironmentProducts()
+        XCTAssertTrue(Set(store.availableMetrics).isDisjoint(with: lines), "Security Cloud only")
         let demo = WorkspaceStore(demoMode: true)
         XCTAssertTrue(lines.allSatisfy { demo.availableMetrics.contains($0) }, "the Jamf Pro demo")
         demo.setProfile("meridianedu")
