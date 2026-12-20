@@ -8,10 +8,17 @@
 <body>
 <p>A hand check for the contrast probe's SVG branch; see SKILL.md.</p>
 <svg viewBox="0 0 100 40" width="400" height="160" xmlns="http://www.w3.org/2000/svg">
-<defs><linearGradient id="g"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
-<text id="big" x="2" y="12" style="fill:#888888;font-size:7px">28 px once scaled: large, passes at 3:1</text>
-<text id="small" x="2" y="26" style="fill:#888888;font-size:3px">12 px once scaled: fails at 4.5:1</text>
-<text id="fallback" x="2" y="36" style="fill:url(#g) #ff0000;font-size:3px">url() paint with a fallback: skipped</text>
+<defs>
+<linearGradient id="g">
+<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/>
+</linearGradient>
+</defs>
+<text id="big" x="2" y="12" style="fill:#888888;font-size:7px">
+28 px once scaled: large, passes at 3:1</text>
+<text id="small" x="2" y="26" style="fill:#888888;font-size:3px">
+12 px once scaled: fails at 4.5:1</text>
+<text id="fallback" x="2" y="36" style="fill:url(#g) #ff0000;font-size:3px">
+url() paint with a fallback: skipped</text>
 </svg>
 </body>
 </html>

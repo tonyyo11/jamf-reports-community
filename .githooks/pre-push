@@ -43,7 +43,8 @@ esac
 
 # The HTML persona review seat's own checks (standard-library Python, about a second).
 echo "pre-push: persona seat selftest..."
-if ! python3 -I "$repo_root/docs/superpowers/html-persona-review/scripts/persona_review.py" selftest; then
+persona_seat="$repo_root/docs/superpowers/html-persona-review/scripts/persona_review.py"
+if ! python3 -I "$persona_seat" selftest; then
   echo "pre-push: persona seat selftest failed or could not run, push blocked" >&2
   exit 1
 fi
