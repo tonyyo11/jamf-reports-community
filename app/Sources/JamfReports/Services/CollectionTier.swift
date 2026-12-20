@@ -37,6 +37,16 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
         }
     }
 
+    /// `displayName` in the app's language, for a label or sentence on screen. `displayName`
+    /// stays English because the status line it feeds is a value other code reads.
+    var shownName: String {
+        switch self {
+        case .refresh:   return L("Refresh")
+        case .inventory: return L("Inventory")
+        case .scan:      return L("Scan")
+        }
+    }
+
     /// Return the tier for a jamf-cli report kind, or nil for unknown names.
     ///
     /// Callers must treat nil as "this report isn't part of the new tier

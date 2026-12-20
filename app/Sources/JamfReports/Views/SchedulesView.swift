@@ -1076,7 +1076,7 @@ private struct NewScheduleSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(spacing: 14) {
                                     ForEach(CollectionTier.allCases, id: \.self) { tier in
-                                        Toggle(tier.displayName, isOn: tierBinding(tier))
+                                        Toggle(tier.shownName, isOn: tierBinding(tier))
                                             .toggleStyle(.checkbox)
                                     }
                                 }

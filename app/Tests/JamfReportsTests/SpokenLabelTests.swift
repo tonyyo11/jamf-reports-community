@@ -129,4 +129,48 @@ final class SpokenLabelTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(marked { line([40, 30]) }).hasPrefix(mark))
         XCTAssertTrue(try XCTUnwrap(marked { line([30, 30]) }).hasPrefix(mark))
     }
+
+    // MARK: Words slotted into a sentence
+
+    private func run(
+        _ status: Schedule.LastStatus, running: Bool = false
+    ) -> RunHistoryService.RunSummary {
+        .init(
+            logURL: URL(fileURLWithPath: "/tmp/run.log"), label: "x", name: "Nightly",
+            date: Date(timeIntervalSince1970: 0), exitCode: 0, status: status, duration: nil,
+            isRunning: running)
+    }
+
+    func testARunRowSpeaksItsStatusAsOneTranslatedPhrase() {
+        XCTAssertEqual(RunsView.spokenStatus(run(.ok)), "Status: OK")
+        XCTAssertEqual(RunsView.spokenStatus(run(.fail)), "Status: Failed")
+        XCTAssertEqual(RunsView.spokenStatus(run(.inProgress)), "Status: In progress")
+        XCTAssertEqual(RunsView.spokenStatus(run(.ok, running: true)), "Status: Running")
+        for status in Schedule.LastStatus.allCases {
+            let spoken = marked { RunsView.spokenStatus(run(status)) }
+            XCTAssertTrue(spoken.hasPrefix(mark), "\(status)")
+        }
+        XCTAssertTrue(marked { RunsView.spokenStatus(run(.ok, running: true)) }.hasPrefix(mark))
+    }
+
+    func testADeclarationSpeaksItsDeviceCountAsATranslatedPhrase() {
+        func entry(_ devices: Int) -> DDMBlueprintService.Snapshot.Declaration {
+            .init(source: "Wi-Fi", type: "wifi", declarations: 1, devices: devices,
+                  successful: 2, unsuccessful: 1)
+        }
+        XCTAssertEqual(DDMBlueprintView.declarationA11y(entry(1)),
+                       "Wi-Fi, wifi, 1 device, 2 successful, 1 unsuccessful")
+        XCTAssertEqual(DDMBlueprintView.declarationA11y(entry(3)),
+                       "Wi-Fi, wifi, 3 devices, 2 successful, 1 unsuccessful")
+        let spoken = marked { DDMBlueprintView.declarationA11y(entry(3)) }
+        XCTAssertTrue(spoken.contains("\(mark)3 devices"), "the count is its own translated phrase")
+    }
+
+    func testATierIsNamedInTheAppsLanguageWhileItsStatusNameStaysEnglish() {
+        for tier in CollectionTier.allCases {
+            XCTAssertEqual(tier.shownName, tier.displayName)
+            XCTAssertTrue(marked { tier.shownName }.hasPrefix(mark), "\(tier)")
+            XCTAssertFalse(marked { tier.displayName }.hasPrefix(mark), "\(tier)")
+        }
+    }
 }
