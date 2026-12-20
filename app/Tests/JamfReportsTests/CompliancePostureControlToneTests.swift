@@ -46,14 +46,22 @@ final class CompliancePostureControlToneTests: XCTestCase {
     }
 
     /// The report's tiles and the workbook's rows use `SecurityFleetCounts`; a control row on this
-    /// screen must flip at the same count or the two disagree about one control.
+    /// screen must flip at the same count or the two disagree about one control. The report
+    /// asks the instance, built from its own counts, not the static the row calls.
     func testTheRowAndTheReportDrawTheLineAtTheSameCount() {
         for total in [1, 2, 3, 10, 101] {
             for notReported in 0...total {
+                let report = SecurityFleetCounts(
+                    totalDevices: total,
+                    controls: [.sip: .init(
+                        level: .fail, on: 0, fail: 0, warning: 0, notReported: notReported)],
+                    fileVaultOffHardwareEncrypted: 0)
                 XCTAssertEqual(
                     gap(total: total, notReported: notReported).mostlyUnreported,
-                    SecurityFleetCounts.mostlyUnreported(notReported: notReported, of: total),
-                    "\(notReported) of \(total)")
+                    report.mostlyUnreported(.sip), "\(notReported) of \(total)")
+                XCTAssertEqual(
+                    report.mostlyUnreported(.sip),
+                    SecurityFleetCounts.mostlyUnreported(notReported: notReported, of: total))
             }
         }
         XCTAssertFalse(SecurityFleetCounts.mostlyUnreported(notReported: 0, of: 0))

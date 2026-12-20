@@ -240,17 +240,17 @@ struct ScoreFactorsCard: View {
 
     // MARK: Pure helpers
 
-    /// Whether the factor list and the EDR picker take edits. An edit writes the whole list,
-    /// built from what the card read: before this profile's read lands, or when config.yaml
-    /// could not be read (the agents, baselines and saved list are unknown), it would be built
-    /// without them. `WorkspaceStore.saveScoreFactors` refuses the second case too, for a file
-    /// that stopped loading after this read.
     /// With config.yaml unread the list the workspace saved is not known, so the header does not
     /// say it is the defaults or how many factors it holds.
     static func listIsKnown(_ snapshot: ScoreFactorsSnapshot) -> Bool {
         snapshot.unread != .config
     }
 
+    /// Whether the factor list and the EDR picker take edits. An edit writes the whole list,
+    /// built from what the card read: before this profile's read lands, or when config.yaml
+    /// could not be read (the agents, baselines and saved list are unknown), it would be built
+    /// without them. `WorkspaceStore.saveScoreFactors` refuses the second case too, for a file
+    /// that stopped loading after this read.
     static func editsEnabled(snapshot: ScoreFactorsSnapshot, demo: Bool, loaded: Bool) -> Bool {
         !demo && loaded && snapshot.unread != .config
     }

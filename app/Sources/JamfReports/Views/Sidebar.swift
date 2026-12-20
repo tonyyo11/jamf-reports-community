@@ -21,9 +21,9 @@ struct Sidebar: View {
     @State private var chipHovered: Bool = false
     @FocusState private var chipFocused: Bool
     @State private var hoveredItem: Tab? = nil
-    /// Live badge counts, read off the main actor: `body` re-runs on every hover.
     /// The profile's task and a refresh request both read the badge counts: the later one paints.
     @State private var badgeReads = ReadSequence()
+    /// Live badge counts, read off the main actor: `body` re-runs on every hover.
     @State private var liveTrendCount = 0
     @State private var liveReportCount = 0
     /// Newest data-folder mtime per profile, read off the main actor; an absent key is unread.
