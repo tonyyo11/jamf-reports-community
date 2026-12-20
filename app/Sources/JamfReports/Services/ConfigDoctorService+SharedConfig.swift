@@ -10,6 +10,10 @@ extension ConfigDoctorService {
         profile: String, appSupport: URL = AppSupport.directory()
     ) -> [DoctorRow] {
         let check = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        return driftRows(check) + firstSightReviewRows(check)
+    }
+
+    private static func driftRows(_ check: SharedConfigPin.Check) -> [DoctorRow] {
         guard !check.drifts.isEmpty else { return [] }
         let unreadable = check.pinned == nil
         let items = check.drifts.map { drift in
@@ -32,6 +36,35 @@ extension ConfigDoctorService {
         )]
     }
 
+    /// One `.warn` row for the values this Mac took from config.yaml at first sight and still
+    /// uses, with one Confirm for all of them (`SharedConfigPin.acknowledgeFirstSightReview`).
+    /// A value with hidden characters is shown but left out of the Confirm, since the value
+    /// shown would differ from the one confirmed.
+    private static func firstSightReviewRows(_ check: SharedConfigPin.Check) -> [DoctorRow] {
+        guard !check.review.isEmpty else { return [] }
+        let answerable = check.review.filter { !ConfigSchema.hasHiddenCharacters($0.current) }
+        let items = check.review.map { entry in
+            DoctorRowItem(
+                id: entry.key.rawValue,
+                text: reviewText(entry, workspace: check.workspace)
+                    + (answerable.contains(entry)
+                        ? "" : L("\n  contains hidden characters and cannot be confirmed here")))
+        }
+        return [DoctorRow(
+            id: "shared_config.first_sight_review",
+            severity: .warn,
+            title: L("First-sight values to review on this Mac"),
+            detail: items.map(\.text).joined(separator: "\n\n"),
+            hint: L("""
+                These values were in this workspace's config.yaml when this Mac first saw it, \
+                and runs on this Mac use them now. Confirm them if you expect them. A value \
+                that changes later shows as a changed key.
+                """),
+            action: answerable.isEmpty ? nil : .acknowledgeFirstSightReview(answerable),
+            items: items
+        )]
+    }
+
     /// The key, the value pinned and the value now, each as typed (control characters removed,
     /// nothing cut short before the 1024-character limit), and for a folder where it lands.
     /// The webhook and the timestamp authority show their host and a short fingerprint, never
@@ -39,21 +72,34 @@ extension ConfigDoctorService {
     private static func sharedConfigText(
         _ drift: SharedConfigPin.Drift, workspace: URL?
     ) -> String {
-        let key = drift.key == .notifyURL ? "notify.url" : drift.key.rawValue
         var lines = [
-            key,
+            drift.key.rawValue,
             L("  pinned: \(drift.pinnedIsNote ? drift.pinned : sharedConfigValue(drift.pinned))"),
             L("  now:    \(sharedConfigValue(drift.current))"),
         ]
-        if drift.key.isFolder, let workspace, !drift.current.isEmpty {
-            let destination = WorkspacePaths.destination(of: drift.current, workspace: workspace)
-            let path = ConfigSchema.fullDisplayText(destination.path)
-            let text = path.truncated ? L("\(path.text) (truncated)") : path.text
-            lines.append(destination.insideWorkspace
-                ? L("  lands:  \(text) (inside this workspace)")
-                : L("  lands:  \(text) (outside this workspace)"))
-        }
+        lines += landsLine(of: drift.key, current: drift.current, workspace: workspace)
         return lines.joined(separator: "\n")
+    }
+
+    private static func reviewText(
+        _ entry: SharedConfigPin.ReviewEntry, workspace: URL?
+    ) -> String {
+        ([entry.key.rawValue, L("  now:    \(sharedConfigValue(entry.current))")]
+            + landsLine(of: entry.key, current: entry.current, workspace: workspace))
+            .joined(separator: "\n")
+    }
+
+    /// For a folder or file key, where its value lands.
+    private static func landsLine(
+        of key: SharedConfigPin.Key, current: String, workspace: URL?
+    ) -> [String] {
+        guard key.isFolder, let workspace, !current.isEmpty else { return [] }
+        let destination = WorkspacePaths.destination(of: current, workspace: workspace)
+        let path = ConfigSchema.fullDisplayText(destination.path)
+        let text = path.truncated ? L("\(path.text) (truncated)") : path.text
+        return [destination.insideWorkspace
+            ? L("  lands:  \(text) (inside this workspace)")
+            : L("  lands:  \(text) (outside this workspace)")]
     }
 
     private static func sharedConfigValue(_ value: String) -> String {

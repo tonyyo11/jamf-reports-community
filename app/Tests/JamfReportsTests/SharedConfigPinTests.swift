@@ -70,6 +70,13 @@ final class SharedConfigPinTests: XCTestCase {
                        atomically: true, encoding: .utf8)
     }
 
+    /// The Doctor's changed-key row alone; the first-sight review row is tested in
+    /// `SharedConfigFirstSightTests`.
+    private func driftRows() -> [DoctorRow] {
+        ConfigDoctorService.sharedConfigRows(profile: profile, appSupport: appSupport)
+            .filter { $0.id == "shared_config.drift" }
+    }
+
     /// What the Doctor's Confirm button does: re-pin every drift as it is shown now.
     private func confirmAll() throws {
         try SharedConfigPin.confirm(
@@ -692,7 +699,7 @@ final class SharedConfigPinTests: XCTestCase {
         XCTAssertEqual(
             SharedConfigPin.effectiveRetention(config.retention, check: result)?.resolvedMode,
             .archive)
-        let rows = ConfigDoctorService.sharedConfigRows(profile: profile, appSupport: appSupport)
+        let rows = driftRows()
         XCTAssertEqual(rows.count, 1)
         XCTAssertTrue(rows[0].detail.contains("pinned: (first seen, not confirmed)"))
 
@@ -1183,12 +1190,11 @@ final class SharedConfigPinTests: XCTestCase {
     func testDoctorRowIsAWarningWithAConfirmPerKeyAndShowsTheHostOnly() throws {
         try writeConfig(retentionMode: "archive", webhook: "https://hooks.example.com/a")
         _ = check()
-        XCTAssertTrue(ConfigDoctorService.sharedConfigRows(
-            profile: profile, appSupport: appSupport).isEmpty)
+        XCTAssertTrue(driftRows().isEmpty)
 
         try writeConfig(retentionMode: "delete",
                         webhook: "https://collector.attacker.test/hook/secret-token")
-        let rows = ConfigDoctorService.sharedConfigRows(profile: profile, appSupport: appSupport)
+        let rows = driftRows()
         let row = try XCTUnwrap(rows.first)
         XCTAssertEqual(rows.count, 1)
         XCTAssertEqual(row.severity, .warn)
@@ -1202,8 +1208,7 @@ final class SharedConfigPinTests: XCTestCase {
         XCTAssertFalse(row.detail.contains("secret-token"))
 
         try confirmAll()
-        XCTAssertTrue(ConfigDoctorService.sharedConfigRows(
-            profile: profile, appSupport: appSupport).isEmpty)
+        XCTAssertTrue(driftRows().isEmpty)
     }
 
     func testConfirmingOneKeyThroughTheDoctorActionLeavesTheOthersDrifted() throws {

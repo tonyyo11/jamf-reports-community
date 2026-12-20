@@ -4,6 +4,46 @@
     "" : {
       "shouldTranslate" : false
     },
+    "\n  contains hidden characters and cannot be confirmed here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  enthält versteckte Zeichen; hier kann es nicht bestätigt werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  contiene caracteres ocultos; no se puede confirmar aquí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  contient des caractères masqués ; impossible de le confirmer ici"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  contiene caratteri nascosti; qui non può essere confermato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  非表示文字が含まれています。ここでは確認できません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  contém caracteres ocultos; não é possível confirmar aqui"
+          }
+        }
+      }
+    },
     "\n  contains hidden characters: fix it in config.yaml; it cannot be confirmed here" : {
       "localizations" : {
         "de" : {
@@ -79531,6 +79571,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valores vistos pela primeira vez confirmados neste Mac"
+          }
+        }
+      }
+    },
+    "First-sight values to review on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim ersten Mal gesehene Werte, die auf diesem Mac zu prüfen sind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos por primera vez que debe revisar en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeurs vues pour la première fois à examiner sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valori visti per la prima volta da rivedere su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで初回に検出され、確認が必要な値"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos pela primeira vez para revisar neste Mac"
           }
         }
       }
@@ -162648,6 +162728,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estas configurações diferem, e os valores deste espaço de trabalho são mantidos: %@"
+          }
+        }
+      }
+    },
+    "These values were in this workspace's config.yaml when this Mac first saw it, and runs on this Mac use them now. Confirm them if you expect them. A value that changes later shows as a changed key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Werte standen in der config.yaml dieses Arbeitsbereichs, als dieser Mac sie zum ersten Mal sah, und Läufe auf diesem Mac verwenden sie jetzt. Bestätigen Sie sie, wenn Sie sie erwarten. Ein Wert, der sich später ändert, erscheint als geänderter Schlüssel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos valores estaban en el config.yaml de este espacio de trabajo cuando este Mac lo vio por primera vez, y las ejecuciones en este Mac los usan ahora. Confírmelos si los espera. Un valor que cambie después aparece como una clave modificada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces valeurs figuraient dans le config.yaml de cet espace de travail lorsque ce Mac l’a vu pour la première fois, et les exécutions sur ce Mac les utilisent maintenant. Confirmez-les si vous les attendez. Une valeur qui change ensuite apparaît comme une clé modifiée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi valori erano nel config.yaml di questo spazio di lavoro quando questo Mac lo ha visto per la prima volta e le esecuzioni su questo Mac li usano ora. Confermarli se sono attesi. Un valore che cambia in seguito appare come chiave modificata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの値は、このMacがこのワークスペースを初めて見たときに config.yaml に含まれていたもので、このMacでの実行は現在それらを使用しています。想定どおりであれば確認してください。後で値が変わると、変更されたキーとして表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estes valores estavam no config.yaml deste espaço de trabalho quando este Mac o viu pela primeira vez, e as execuções neste Mac os usam agora. Confirme-os se os espera. Um valor que mudar depois aparece como uma chave alterada."
           }
         }
       }

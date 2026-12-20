@@ -667,4 +667,148 @@ final class SharedConfigFirstSightTests: XCTestCase {
         }
         XCTAssertEqual(callers, 2, "the definition and the one call in the process entry")
     }
+
+    // MARK: - Config Doctor
+
+    private static let reviewRowID = "shared_config.first_sight_review"
+
+    private func doctorRows() -> [DoctorRow] {
+        ConfigDoctorService.sharedConfigRows(profile: profile, appSupport: appSupport)
+    }
+
+    private func reviewRow() -> DoctorRow? { doctorRows().first { $0.id == Self.reviewRowID } }
+
+    func testTheDoctorShowsTheReviewAsOneWarnRowWithOneConfirm() throws {
+        try writeInherited()
+        _ = check()
+        XCTAssertEqual(doctorRows().map(\.id), [Self.reviewRowID], "no drift row: nothing is held")
+        let row = try XCTUnwrap(reviewRow())
+        XCTAssertEqual(row.severity, .warn)
+        XCTAssertEqual(row.items.map(\.id), allReviewed.map(\.rawValue))
+        XCTAssertTrue(row.items.allSatisfy { $0.action == nil }, "one Confirm for the row")
+        XCTAssertEqual(row.action, .acknowledgeFirstSightReview(check().review))
+    }
+
+    func testTheDoctorShowsTheWebhookAsItsHostNeverTheFullURL() throws {
+        try writeInherited(webhook: "https://hooks.example.com/services/T0/B0/secrettoken")
+        _ = check()
+        let row = try XCTUnwrap(reviewRow())
+        let shown = row.detail + row.items.map(\.text).joined()
+        XCTAssertTrue(shown.contains("hooks.example.com"), shown)
+        XCTAssertFalse(shown.contains("secrettoken"), shown)
+        XCTAssertFalse(shown.contains("https://"), shown)
+    }
+
+    func testTheConfirmAnswersWithTheTokensShownAndClearsTheRow() throws {
+        try writeInherited()
+        _ = check()
+        guard case .acknowledgeFirstSightReview(let entries)? = reviewRow()?.action else {
+            return XCTFail("expected the review action")
+        }
+        try acknowledge(entries)
+        XCTAssertTrue(doctorRows().isEmpty)
+        XCTAssertNotNil(webhookInForce, "the webhook keeps working")
+    }
+
+    func testAChangeAfterTheRowWasShownIsRefusedAndTheRowStays() throws {
+        try writeInherited()
+        _ = check()
+        guard case .acknowledgeFirstSightReview(let entries)? = reviewRow()?.action else {
+            return XCTFail("expected the review action")
+        }
+        try writeInherited(webhook: "https://hooks.example.com/b")
+        XCTAssertThrowsError(try acknowledge(entries)) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .reviewChanged(.notifyURL))
+        }
+        XCTAssertEqual(try storedPin().firstSightReview.count, allReviewed.count)
+    }
+
+    func testAHeldKeyShowsInTheDriftRowAndNotInTheReviewRow() throws {
+        try SharedConfigPin.withFirstSightOrigin(.unattended) {
+            try writeInherited()
+            _ = check()
+        }
+        let rows = doctorRows()
+        XCTAssertEqual(Set(rows.map(\.id)), [Self.reviewRowID, "shared_config.drift"])
+        let drift = try XCTUnwrap(rows.first { $0.id == "shared_config.drift" })
+        XCTAssertEqual(Set(drift.items.map(\.id)),
+                       [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
+        let review = try XCTUnwrap(rows.first { $0.id == Self.reviewRowID })
+        XCTAssertEqual(review.items.map(\.id), [
+            Key.notifyDetail.rawValue, Key.notifyHeartbeat.rawValue, Key.brandingLogoPath.rawValue,
+        ])
+    }
+
+    func testADriftedReviewKeyLeavesTheReviewRowForTheDriftRow() throws {
+        try writeInherited()
+        _ = check()
+        try writeInherited(webhook: "https://hooks.example.com/b")
+        let rows = doctorRows()
+        let drift = try XCTUnwrap(rows.first { $0.id == "shared_config.drift" })
+        XCTAssertEqual(drift.items.map(\.id), [Key.notifyURL.rawValue])
+        let review = try XCTUnwrap(rows.first { $0.id == Self.reviewRowID })
+        XCTAssertFalse(review.items.contains { $0.id == Key.notifyURL.rawValue })
+    }
+
+    func testAJamfSchoolWorkspaceShowsOnlyItsWebhookAndDetailForReview() throws {
+        try write("""
+        shared_workspace:
+          enabled: true
+        profiles:
+          jamf_school: \(profile)
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/a"
+          detail: minimal
+        """)
+        _ = check()
+        XCTAssertEqual(try XCTUnwrap(reviewRow()).items.map(\.id),
+                       [Key.notifyDetail.rawValue, Key.notifyURL.rawValue])
+    }
+
+    func testAProtectOnlyWorkspaceShowsItsLoginAsHeldAndItsWebhookForReview() throws {
+        try write("""
+        shared_workspace:
+          enabled: true
+        profiles:
+          protect: \(profile)
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/a"
+        """)
+        _ = check()
+        let rows = doctorRows()
+        XCTAssertEqual(try XCTUnwrap(rows.first { $0.id == "shared_config.drift" }).items.map(\.id),
+                       [Key.protectProfile.rawValue])
+        XCTAssertEqual(try XCTUnwrap(rows.first { $0.id == Self.reviewRowID }).items.map(\.id),
+                       [Key.notifyURL.rawValue])
+    }
+
+    func testAValueWithHiddenCharactersIsShownButLeftOutOfTheConfirm() throws {
+        try writeInherited(logo: "logo\u{200B}.png")
+        _ = check()
+        let row = try XCTUnwrap(reviewRow())
+        let hidden = try XCTUnwrap(row.items.first { $0.id == Key.brandingLogoPath.rawValue })
+        XCTAssertTrue(hidden.text.contains("hidden characters"), hidden.text)
+        guard case .acknowledgeFirstSightReview(let entries)? = row.action else {
+            return XCTFail("the other values can still be confirmed")
+        }
+        XCTAssertFalse(entries.contains { $0.key == .brandingLogoPath })
+        XCTAssertEqual(entries.count, allReviewed.count - 1)
+    }
+
+    func testTheReviewRowNeverSendsAPersonToHandEditConfigYaml() throws {
+        try writeInherited(logo: "logo\u{200B}.png")
+        _ = check()
+        let row = try XCTUnwrap(reviewRow())
+        let words = ([row.title, row.detail, row.hint ?? ""] + row.items.map(\.text))
+            .joined(separator: " ")
+        XCTAssertFalse(words.contains("fix it in config.yaml"), words)
+    }
+
+    func testNothingToReviewIsNoRow() throws {
+        try write("shared_workspace:\n  enabled: true\n")
+        _ = check()
+        XCTAssertNil(reviewRow())
+    }
 }
