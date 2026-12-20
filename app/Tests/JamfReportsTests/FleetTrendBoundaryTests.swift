@@ -179,6 +179,58 @@ final class FleetTrendBoundaryTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [])
     }
 
+    /// A workspace that records nothing on a day and counts no devices on the next is gone from
+    /// the line from the first day: the break is on the day the line changes, not the day after.
+    func testAWorkspaceThatStopsAfterAGapDayBreaksTheLineWhereItLosesTheWorkspace() throws {
+        let members = [
+            ("a", [day("2026-12-01", scope: Self.kept),
+                   day("2026-12-03", scope: Self.kept, devices: 0)]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let line = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "FileVault %" })
+        XCTAssertEqual(line.points.count, 3)
+        XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")])
+        let note = try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+        XCTAssertTrue(note.contains("from Dec 2, 2026. A workspace counts no devices in this "
+                                    + "figure from this day"), note)
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// When no one else plots on the gap day the line first loses the workspace on the next day
+    /// that has a point.
+    func testAStopAfterAGapDayNobodyPlottedBreaksOnTheNextDayWithAPoint() throws {
+        let members = [
+            ("a", [day("2026-12-01", scope: Self.kept),
+                   day("2026-12-03", scope: Self.kept, devices: 0)]),
+            ("b", [day("2026-12-01"), day("2026-12-03"), day("2026-12-04")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let line = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "FileVault %" })
+        XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// A workspace that comes back after a gap day joins the line on the day it has a point, with
+    /// the line already drawn from the others on the gap day.
+    func testAWorkspaceThatReturnsAfterAGapDayBreaksTheLineOnItsFirstDayBack() throws {
+        let members = [
+            ("a", [day("2026-12-01", scope: Self.kept, devices: 0),
+                   day("2026-12-03", scope: Self.kept)]),
+            ("b", [day("2026-12-02"), day("2026-12-03"), day("2026-12-04")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let line = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "FileVault %" })
+        XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")])
+        assertEveryBreakIsDrawn(model)
+    }
+
     /// With no other workspace the group has no point on the day A counts nothing, and the break
     /// the basis compare finds on the return is the only one.
     func testAWorkspaceThatStopsCountingAloneKeepsTheOneBreakOnItsReturn() throws {

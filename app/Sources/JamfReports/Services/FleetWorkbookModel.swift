@@ -199,7 +199,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// the one scope and breaks only on its own basis: the security score by each workspace's
     /// own days, patch by the group's own (`patchBreaks`). A workspace that stops counting
     /// devices in a figure (every Mac left out), or counts them again, while another workspace
-    /// still plots changes the group point with no basis to compare, so that day breaks too.
+    /// still plots changes the group point with no basis to compare, so the first day the line gains
+    /// or loses it breaks too (`countChanges`).
     private static func definitionBreaks(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> [DefinitionBreak] {
@@ -211,10 +212,11 @@ struct FleetWorkbookModel: Sendable, Equatable {
             var membersPlotting: [String: Int] = [:]
             for dates in plotted { for date in dates { membersPlotting[date, default: 0] += 1 } }
             let ofMembers = members.indices.flatMap { index -> [DefinitionBreak] in
-                let others: (String) -> Bool = {
+                // The days another workspace puts a point on the line, oldest first.
+                let others = membersPlotting.keys.filter {
                     membersPlotting[$0, default: 0] - (plotted[index].contains($0) ? 1 : 0) > 0
-                }
-                return memberBreaks(members[index].summaries, metric, othersPlot: others)
+                }.sorted()
+                return memberBreaks(members[index].summaries, metric, otherDays: others)
             }
             // A break belongs on a day the group line has a point, which the trend itself says
             // (`groupPatch` is nil on a day whose workspaces mix patch definitions).
@@ -235,15 +237,14 @@ struct FleetWorkbookModel: Sendable, Equatable {
     }
 
     private static func memberBreaks(
-        _ summaries: [DailySummary], _ metric: TrendSeries.Metric,
-        othersPlot: (String) -> Bool
+        _ summaries: [DailySummary], _ metric: TrendSeries.Metric, otherDays: [String]
     ) -> [DefinitionBreak] {
         // A day the group line has no point for (a weight of 0) is no "day before" and cannot
         // carry a basis break. Patch's own-basis days are the group's, not a workspace's: a
         // workspace's switch can land on a day the line mixes definitions and has no point.
         var found = metric == .patch ? [] : ownBasisBreaks(
             summaries.filter { $0.rollupWeight(metric.scopeReach) > 0 }, metric)
-        for change in countChanges(summaries, metric, othersPlot: othersPlot)
+        for change in countChanges(summaries, metric, otherDays: otherDays)
         where !found.contains(where: { $0.date == change.date }) {
             found.append(DefinitionBreak(
                 metric: metric, date: change.date,
@@ -292,21 +293,25 @@ struct FleetWorkbookModel: Sendable, Equatable {
         + "workspace again."
 
     /// The days a scoped workspace went from having a point on the group line for `metric` to
-    /// none, or back, while another workspace still had one on the day the group line has its
-    /// other point: the line joins the two compositions with nothing to say they cover
-    /// different sets. A workspace with no figure for `metric` never had a point to lose.
+    /// none, or back, while another workspace still had one: the line joins the two
+    /// compositions with nothing to say they cover different sets. A workspace with no figure for
+    /// `metric` never had a point to lose. The break falls where the line changes: a workspace
+    /// that stops is gone from the first day another workspace plots after its last point, which
+    /// can be a day it recorded nothing; one that returns is back on its first day with a point.
     private static func countChanges(
-        _ summaries: [DailySummary], _ metric: TrendSeries.Metric,
-        othersPlot: (String) -> Bool
+        _ summaries: [DailySummary], _ metric: TrendSeries.Metric, otherDays: [String]
     ) -> [(date: String, counts: Bool)] {
         let days = summaries.sorted { $0.date < $1.date }
         return zip(days, days.dropFirst()).compactMap { before, day in
             let counted = plots(day, metric)
             guard counted != plots(before, metric),
-                  before.fleetScope != nil || day.fleetScope != nil,
-                  othersPlot(counted ? before.date : day.date)
+                  before.fleetScope != nil || day.fleetScope != nil
             else { return nil }
-            return (day.date, counted)
+            if counted {
+                return otherDays.contains { $0 >= before.date && $0 < day.date }
+                    ? (day.date, true) : nil
+            }
+            return otherDays.first { $0 > before.date && $0 <= day.date }.map { ($0, false) }
         }
     }
 
