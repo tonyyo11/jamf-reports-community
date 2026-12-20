@@ -211,10 +211,11 @@ enum WorkspaceMigration {
     /// enrichment because we only need directory names here. The config check
     /// keeps the chmod sweep off other folders in a root that is shared, such as
     /// an "Archive" beside the workspaces now that capitals are valid.
-    /// A config.yaml that is a dangling link still marks a workspace (`isConfirmedPresent` looks at
-    /// the entry, not its target), so that workspace is tightened and marked like any other. A
-    /// folder this user cannot search does not: the sweep would change a folder that may be
-    /// no workspace at all.
+    /// A config.yaml that is a dangling link still marks a workspace (`isPresentUnlessUnsearchable`
+    /// looks at the entry, not its target), so that workspace is tightened and marked like any
+    /// other. A folder this user cannot search does not: the sweep would change a folder that may
+    /// be no workspace at all. A folder that failed for another reason stays in the list, so the
+    /// sweep fails on it and the sentinel is not stamped.
     private static func discoverProfiles(under root: URL) -> [String] {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(
@@ -242,7 +243,7 @@ enum WorkspaceMigration {
                 }
                 return vals?.isDirectory == true
             }
-            .filter { ConfigLoader.isConfirmedPresent($0.appendingPathComponent("config.yaml")) }
+            .filter { ConfigLoader.isPresentUnlessUnsearchable($0.appendingPathComponent("config.yaml")) }
             .compactMap { ProfileName.name(fromPathComponent: $0.lastPathComponent) }
             .filter(ProfileService.isValid)
     }

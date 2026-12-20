@@ -1646,12 +1646,15 @@ enum ConfigLoader {
         return errno != ENOENT && errno != ENOTDIR
     }
 
-    /// `isPresent`, but only when `lstat` succeeds (a dangling link still does). For a caller that
-    /// changes something on the strength of the answer, such as the sweep that makes a folder a
-    /// workspace: a folder this user cannot search proves nothing about what is in it.
-    static func isConfirmedPresent(_ url: URL) -> Bool {
+    /// `isPresent`, except a folder this user cannot search (EACCES, EPERM) counts as absent. For
+    /// a caller that changes something on the strength of the answer, such as the sweep that makes
+    /// a folder a workspace: it proves nothing about what is in the folder, and no retry changes
+    /// it. Any other failure (a share that timed out) stays present, so the caller fails on it and
+    /// tries again, as it does for any workspace it cannot finish.
+    static func isPresentUnlessUnsearchable(_ url: URL) -> Bool {
         var info = stat()
-        return lstat(url.path, &info) == 0
+        if lstat(url.path, &info) == 0 { return true }
+        return errno != ENOENT && errno != ENOTDIR && errno != EACCES && errno != EPERM
     }
 
     /// The config at `url`: nil when nothing is there, a throw for anything there that does not
