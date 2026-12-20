@@ -257,7 +257,8 @@ extension HtmlReport {
             let kind = ReportEngine.platformAuditKind
             if let url = newestSnapshotURL(kind: kind),
                let data = BoundedFile.readLogged(url, inside: dataDir),
-               let platform = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] {
+               let platform = (try? JSONSerialization.jsonObject(
+                   with: data, options: .fragmentsAllowed)).flatMap(ReportEngine.recordRows(of:)) {
                 sources.append(.init(
                     label: "Platform audit checks", kind: kind,
                     date: FileManager.snapshotDate(of: url)))
@@ -323,12 +324,12 @@ extension HtmlReport {
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {
             // A computers snapshot that is there but does not read as a list is not an empty
-            // inventory (`rows` returns [] for both).
+            // inventory (`rows` returns [] for both); a saved `null` is the empty list.
             let computersRead = !inputs.computers.isEmpty
                 || newestSnapshotURL(kind: "computers").map { _ in
-                    (loadJSONData(kind: "computers").flatMap {
-                        try? JSONSerialization.jsonObject(with: $0)
-                    } as? [Any]) != nil
+                    loadJSONData(kind: "computers").flatMap {
+                        try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
+                    }.map { $0 is NSNull || $0 is [Any] } ?? false
                 } ?? true
             inputs.safetyNet = EnrollmentSafetyNet.load(
                 dataDir: dataDir,
@@ -469,7 +470,8 @@ extension HtmlReport {
         guard let dir = protectDir else { return .notConfigured }
         guard let file = newestSnapshotURL(kind: "protect-computers") else { return .notCollected }
         guard let data = BoundedFile.readLogged(file, inside: dir),
-              let rows = try? JSONDecoder().decode([ProtectComputerRow].self, from: data)
+              let rows = try? JSONDecoder().decode(
+                  [ProtectComputerRow].self, from: data.nullAsEmptyList)
         else { return .unreadable }
         guard let result = ProtectAgentHealthLoader.load(
             dataDir: dir, computers: rows, computersFile: file) else { return .noComputers }

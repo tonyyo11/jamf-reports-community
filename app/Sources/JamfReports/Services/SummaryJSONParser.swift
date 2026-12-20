@@ -95,7 +95,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
              osVersionCounts,
              // 3.0: which devices the figures counted; written only while unmanaged devices
              // are left out, so a day without it counted the whole fleet.
-             fleetScope
+             fleetScope,
+             // 3.0: the match shares kept from an earlier run, so a rule on today's figure skips
+             // them; absent on a day that kept none and on days written before it.
+             matchesCarried
     }
 
     var id: String { date }
@@ -246,6 +249,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// on. Nil is the whole fleet and is never back-filled; `scopeBasis(_:)` is the one reader
     /// every comparison uses, beside (never inside) a metric's own basis.
     private(set) var fleetScope: RecordedFleetScope?
+    /// Which of `protectMatched` and `securityCloudMatched` this day kept from an earlier run
+    /// instead of measuring (`CarriedMatches`); nil when it kept none.
+    private(set) var matchesCarried: CarriedMatches?
 
     /// Value of `patchPctBasis` for the device-weighted definition.
     static let deviceWeightedPatchBasis = "device"
@@ -370,6 +376,16 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return resolved
     }
 
+    /// Names a match share as kept from an earlier run (`true`) or measured by this one
+    /// (`false`); a share left as `nil` keeps its mark. Only a share the day holds stays marked.
+    private mutating func setCarried(protect: Bool? = nil, securityCloud: Bool? = nil) {
+        var marks = matchesCarried ?? CarriedMatches()
+        if let protect { marks.protect = protect }
+        if let securityCloud { marks.securityCloud = securityCloud }
+        matchesCarried = marks.holding(
+            protect: protectMatched != nil, securityCloud: securityCloudMatched != nil)
+    }
+
     /// Each agent's coverage: this run's where it measured the agent, else the earlier one's.
     private func mergedAgentCoverage(_ older: [String: Double]?) -> [String: Double]? {
         guard let older else { return securityAgentCoverage }
@@ -392,6 +408,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         if let computers = protect?.computers {
             resolved.protectComputerCount = computers.count
             if !computers.matchWithheld { resolved.protectMatched = computers.matched }
+            resolved.setCarried(protect: computers.matchWithheld)
         }
         if let alerts = protect?.alerts {
             resolved.protectOpenAlerts = alerts.open
@@ -411,6 +428,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             if !securityCloud.matchWithheld {
                 resolved.securityCloudMatched = securityCloud.matched
             }
+            resolved.setCarried(securityCloud: securityCloud.matchWithheld)
             resolved.securityCloudRiskCounts = securityCloud.riskCounts
         }
         if let health = serverHealth, let expiries = health.expiries {
@@ -448,9 +466,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// included), so the figures and the marker that describes them stay one day's. The same
     /// for a population this run measured as empty (`withholds`): its nil figures say none is
     /// kept, so the morning's would sit beside a count of zero. A match share (Protect, Security
-    /// Cloud) is also kept only from a day that left out the same devices
-    /// (`RecordedFleetScope.sameDevicesLeftOut`): finalize may withhold a new match, and the
-    /// share it keeps must not describe other Macs than the marker beside it.
+    /// Cloud) is also kept only from a day that left out as many devices
+    /// (`RecordedFleetScope.sameDevicesLeftOut`, which compares counts, not which devices):
+    /// finalize may withhold a new match, and the share it keeps was counted over as many
+    /// left-out devices as the marker beside it names.
     func filling(from older: DailySummary) -> DailySummary {
         let differs = withholds(from: older)
         let olderIsReal = older.complianceIsProxy == false && complianceIsProxy != false
@@ -465,6 +484,22 @@ struct DailySummary: Codable, Identifiable, Sendable {
         let olderMobile = differs.mobile ? nil : older
         // Only the Mac part counts Macs; the benchmark and patch parts stand on their own.
         let olderChanges = differs.macs ? older.changes?.withoutComputers : older.changes
+        // A share taken from `older` brings `older`'s mark with it; this day's own share keeps
+        // this day's. `filling` never marks a share itself: only a run that withheld the match
+        // does (`withEnvironment`).
+        let protectShare = protectMatched ?? (
+            RecordedFleetScope.sameDevicesLeftOut(fleetScope, older.fleetScope, mobile: false)
+                ? olderMacs?.protectMatched : nil)
+        let securityCloudShare = securityCloudMatched
+            ?? (differs.macs || differs.mobile
+                || !RecordedFleetScope.sameDevicesLeftOut(
+                    fleetScope, older.fleetScope, mobile: true)
+                ? nil : older.securityCloudMatched)
+        let carried = CarriedMatches(
+            protect: (protectMatched == nil ? older.matchesCarried : matchesCarried)?.protect
+                ?? false,
+            securityCloud: (securityCloudMatched == nil
+                ? older.matchesCarried : matchesCarried)?.securityCloud ?? false)
         // A breakdown comes with its total, never beside the other day's: the range check
         // rejects counts above the total. A `{met, of}` share stands alone.
         let protectAlertsFromOlder = protectOpenAlerts == nil && protectAlertCounts == nil
@@ -509,9 +544,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             products: products.map { Array(Set($0).union(older.products ?? [])).sorted() }
                 ?? older.products,
             protectComputerCount: protectComputerCount ?? older.protectComputerCount,
-            protectMatched: protectMatched ?? (
-                RecordedFleetScope.sameDevicesLeftOut(fleetScope, older.fleetScope, mobile: false)
-                    ? olderMacs?.protectMatched : nil),
+            protectMatched: protectShare,
             protectOpenAlerts: protectAlertsFromOlder ? older.protectOpenAlerts : protectOpenAlerts,
             protectAlertCounts: protectAlertsFromOlder
                 ? older.protectAlertCounts : protectAlertCounts,
@@ -522,11 +555,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
                 ? older.securityCloudDeviceCount : securityCloudDeviceCount,
             // The share counts Macs and mobile devices both, so either population's scope or an
             // empty measurement of it stops the older share.
-            securityCloudMatched: securityCloudMatched
-                ?? (differs.macs || differs.mobile
-                    || !RecordedFleetScope.sameDevicesLeftOut(
-                        fleetScope, older.fleetScope, mobile: true)
-                    ? nil : older.securityCloudMatched),
+            securityCloudMatched: securityCloudShare,
             securityCloudRiskCounts: securityCloudFromOlder
                 ? older.securityCloudRiskCounts : securityCloudRiskCounts,
             osMajorCounts: Self.mergedByPlatform(
@@ -555,6 +584,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             staleSource: staleFromOlder ? older.staleSource : staleSource,
             osVersionCounts: Self.mergedByPlatform(
                 osVersionCounts, older.osVersionCounts, macs: !differs.macs, mobile: !differs.mobile),
+            matchesCarried: carried,
             fleetScope: fleetScope
         )
     }
@@ -664,9 +694,12 @@ struct DailySummary: Codable, Identifiable, Sendable {
         staleAges: StaleAgeCounts? = nil,
         staleSource: StaleSource? = nil,
         osVersionCounts: [String: Int]? = nil,
+        matchesCarried: CarriedMatches? = nil,
         fleetScope: RecordedFleetScope? = nil
     ) {
         self.fleetScope = fleetScope
+        self.matchesCarried = matchesCarried?.holding(
+            protect: protectMatched != nil, securityCloud: securityCloudMatched != nil)
         self.changes = changes
         // A rule or ages without the count they describe say nothing.
         self.staleRule = staleCount == nil ? nil : staleRule
@@ -826,6 +859,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
             DeploymentSummaryGroup.self, forKey: .patchPolicyHealth)) ?? nil
         // `RecordedFleetScope` never throws: an unreadable marker is a basis of its own.
         fleetScope = try container.decodeIfPresent(RecordedFleetScope.self, forKey: .fleetScope)
+        // A malformed mark reads as none: it must not hide the day.
+        matchesCarried = ((try? container.decodeIfPresent(
+            CarriedMatches.self, forKey: .matchesCarried)) ?? nil)?
+            .holding(protect: protectMatched != nil, securityCloud: securityCloudMatched != nil)
         // A malformed part costs that part, never the day.
         changes = (try? container.decodeIfPresent(FleetChangeSummary.self, forKey: .changes))?
             .flatMap { $0.validated() }
@@ -904,6 +941,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         try container.encodeIfPresent(staleAges, forKey: .staleAges)
         try container.encodeIfPresent(staleSource, forKey: .staleSource)
         try container.encodeIfPresent(fleetScope, forKey: .fleetScope)
+        try container.encodeIfPresent(matchesCarried, forKey: .matchesCarried)
     }
 }
 

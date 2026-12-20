@@ -321,6 +321,36 @@ final class StaleRecountTests: XCTestCase {
                 SummaryJSONParser.dateFormatter.string(from: now.addingTimeInterval(-3_600)))
     }
 
+    /// A `null` newest compliance snapshot is passed over for the newest earlier one that has
+    /// rows, as one that does not decode is, and never pins the day to zero stale Macs.
+    func testANullNewestSnapshotDoesNotPinTheDayToZero() throws {
+        let dir = try dataDir()
+        let (file, day) = try onlySnapshot(in: dir)
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyyMMdd'T'HHmmss"
+        let earlier = file.deletingLastPathComponent().appendingPathComponent(
+            "device-compliance_\(format.string(from: now.addingTimeInterval(-7_200))).json")
+        try Data(contentsOf: file).write(to: earlier)
+        try Data("null".utf8).write(to: file)
+        let rule = StaleRule(days: 30)
+        let ages = try XCTUnwrap(
+            TrendStore.snapshotStaleAges(days: [day], rule: rule, dataDir: dir)[day])
+        XCTAssertGreaterThan(ages.count(atDays: rule.days) ?? 0, 0)
+    }
+
+    /// A snapshot holding `[]` is measured as zero stale, as it always was, so a changed
+    /// threshold recounts its day to 0 and not to no figure: only a `null` file is passed over.
+    func testAnEmptyListIsStillMeasuredAsZeroStale() throws {
+        let dir = try dataDir()
+        let (file, day) = try onlySnapshot(in: dir)
+        try Data("[]".utf8).write(to: file)
+        let rule = StaleRule(days: 30)
+        let ages = try XCTUnwrap(
+            TrendStore.snapshotStaleAges(days: [day], rule: rule, dataDir: dir)[day])
+        XCTAssertEqual(ages.count(atDays: rule.days), 0)
+    }
+
     /// A read that fails once (a file evicted or busy) records nothing, so the next load
     /// measures the day instead of keeping its old-rule count for good.
     func testASnapshotThatWasUnreadableOnceIsMeasuredOnTheNextLoad() throws {

@@ -39,11 +39,12 @@ extension FileManager {
     /// link, folder or other non-regular file. The pickers above drop a link that resolves
     /// outside `dir`, so one planted at the newest stamp would read as "never collected"; a
     /// caller that claims something about the cache (the collect's "using cached" note, the
-    /// dashboard section) asks this first. A screen that only reads data keeps the drop: a
-    /// refused link is not data. A link that stays inside `dir` is reported too, though the
-    /// pickers would have resolved it: nothing here writes one. The listing follows a folder
-    /// swapped for a link after the caller confined it; nothing is opened, only the newest name
-    /// is read.
+    /// dashboard section) asks this first. A screen that only reads data keeps the drop, unless
+    /// it asks `isUnreadableSnapshotFolder` as Security Posture, Compliance Posture and the
+    /// Scoring card do: a refused link is not data. A link that stays inside `dir` is reported
+    /// too, though the pickers would have resolved it: nothing here writes one. The listing
+    /// follows a folder swapped for a link after the caller confined it; nothing is opened,
+    /// only the newest name is read.
     static func plantedNewestSnapshot(in dir: URL, fileExtension: String) -> String? {
         let entries = (try? FileManager.default.contentsOfDirectory(
             at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
@@ -51,6 +52,38 @@ extension FileManager {
                 among: entries.filter { $0.pathExtension.lowercased() == fileExtension }),
               !isRegularFile(newest) else { return nil }
         return ConfigSchema.displayText(newest.lastPathComponent) + ": not a regular file"
+    }
+
+    /// Whether something is there at the kind folder `dir` and it cannot be read as a snapshot
+    /// folder: a link or a plain file where the folder should be, a folder that cannot be
+    /// listed, or a newest `fileExtension` entry that is not a regular file. A reader that
+    /// would otherwise say "none collected" for such a folder asks this first. Nothing there at
+    /// all is not unreadable: that is a folder never collected into.
+    static func isUnreadableSnapshotFolder(_ dir: URL, fileExtension: String = "json") -> Bool {
+        guard let why = unreadableSnapshotFolderReason(dir, fileExtension: fileExtension) else {
+            return false
+        }
+        // The screen says only that the folder is not used; this names which check failed.
+        AppLogger.event(
+            .ui, .notice,
+            "\(ConfigSchema.displayText(dir.lastPathComponent)) is not read as a snapshot "
+                + "folder: \(why)")
+        return true
+    }
+
+    private static func unreadableSnapshotFolderReason(
+        _ dir: URL, fileExtension: String
+    ) -> String? {
+        var info = stat()
+        // ENOTDIR: a folder above `dir` is a plain file, so the data folder is not one.
+        guard lstat(dir.path, &info) == 0 else {
+            return errno == ENOENT ? nil : "it cannot be inspected"
+        }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else { return "it is not a folder" }
+        guard snapshotFolderEntries(in: dir, includingPropertiesForKeys: nil) != nil else {
+            return "it cannot be listed"
+        }
+        return plantedNewestSnapshot(in: dir, fileExtension: fileExtension)
     }
 
     /// `lstat`, so a link is not followed.

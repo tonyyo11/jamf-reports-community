@@ -101,9 +101,11 @@ struct OverviewView: View {
             Task { await loadTrendsOffMain() }
         }
         .onChange(of: workspace.profile) { _, _ in
-            // The next tenant's sections show loading, never the last one's data.
+            // The next tenant's sections show loading, never the last one's data, and its note
+            // never says what the last one's saved setting was.
             live = .empty
             liveLoaded = false
+            savedScope = nil
             checklist = nil
             Task {
                 await loadTrendsOffMain()
@@ -134,6 +136,7 @@ struct OverviewView: View {
         }
         .onChange(of: workspace.demoMode) { _, _ in
             // A flip under one profile name is no profile change: the store still needs its scan.
+            savedScope = nil
             Task { await loadTrendsOffMain() }
         }
         .onChange(of: defaultTrendRangeRaw) { _, _ in

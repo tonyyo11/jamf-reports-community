@@ -18,6 +18,8 @@ to 1.29.0 for environment-scope Platform profiles (1.28), the spec-derived resou
 and `pro report security`, which 1.24–1.27 sent to the Security Cloud gate. 2.11 moved the runnable floor to 1.29.0 and deleted the 1.28 and 1.29 gates (epic #226); the version gates that remain are the
 `ReportEngine.minimumJamfCLI` table (2.13).
 
+**An empty list.** Go prints a nil slice as `null` and an empty one as `[]`, so which a jamf-cli command prints is its own: Jamf School's devices list prints `null` (captured), and Jamf Pro's computer list prints `[]` (captured 2026-12-20: `jamf-cli -p <profile> pro computers list --filter 'general.name=="<name of no Mac>"' --output json` exited 0 and printed `[]`, 3 bytes with the newline, so that command also accepts `--filter`). Other Jamf Pro commands were seen printing `null` for a list field of an object (the update-status scan's `error_devices`), and no other Jamf Pro list command has been captured empty. A typed decode of a list a collect saved passes its bytes through `Data.nullAsEmptyList` (`Engine/ServerHealthReduction.swift`, beside `ReportEngine.listRows(of:)`): exactly `null`, JSON whitespace aside, becomes `[]`. It checks bytes and parses nothing, so a truncated file stays unreadable. `NullListDecodeScanTests` fails on a decode of a list type, or a `LenientElement<…>.rows` call, that neither takes the helper (`rows(at:nullIsEmpty: true)` for `LenientElement`) nor is listed there as strict with its reason: files the app writes itself (the device scan's kinds, `patch-release-dates`, `patch-device-failures`, `security-risk`, the benchmark payload), objects and fields. A `null` compliance or inventory list in the daily summary, a `null` snapshot in the stale recount and a `null` EA results day in the coverage drift stay unread, so a `null` never becomes the measured zero (or the fall to 0%) that `[]` is.
+
 **`pro report security --output json`**
 ```json
 [
@@ -148,7 +150,9 @@ The app reads a School list through `ReportEngine.recordRows` (a list of records
 `{results: [...]}` envelope), the reader the workbook loader and the server-health reductions
 use; no captured School list was an envelope, so that acceptance rests on the shared reader and
 not on a School capture. The change log's day reads a saved devices file through
-`DeviceInventoryService.rows(decoding:)`, which takes `null` as no rows by the same rule. The
+`DeviceInventoryService.rows(decoding:)`, which takes `null` as no rows by the same rule; a day it
+reads as empty after a day with devices (or the reverse) is flagged `large` at any fleet size
+(`SnapshotFleetDrift.largeChangePercent`), so the return is not read as new devices. The
 workbook loader also takes `items`, `nodes` and `data` envelopes, which no capture shows either;
 for any other answer (an object with none of these, a list of non-records) it throws `SchoolListUnreadable`, a failed tab, where the Overview reader marks the source unreadable.
 `protect overview` and `school overview` print `{section, resource, value}` rows. The keys are the
@@ -163,7 +167,7 @@ both. The app keeps `keystoreDetails.expiration` alone.
 `pro classic-restricted-software list --output json` (1.38.0, a Jamf Pro test server with two
 records): a bare list of `{id, name}`, `id` a number. An empty server is unseen, so the reduction
 reads `null`, `[]` and `{results: [...]}` as `ReportEngine.listRows(of:)` does (`null` is a zero
-because jamf-cli prints an empty Go slice as `null`). The rows are counted only when every entry is
+too: Go prints a nil slice as `null`). The rows are counted only when every entry is
 a record; a list with an entry that is not one gives no count. `get <id>` was read
 on the same two records: `general{id, name, process_name, kill_process, delete_executable,
 send_notification, display_message, match_exact_process_name, site}` with the three flags present

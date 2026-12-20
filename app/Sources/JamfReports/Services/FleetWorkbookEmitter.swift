@@ -201,7 +201,8 @@ enum FleetWorkbookEmitter {
                 color: ChartPalette.complianceBandColorsWithNoData[idx]) : nil
         }
         if let png = ChartRenderer.donutChart(
-            slices: slices, title: group.baseline, footer: "Total devices: \(b.total)") {
+            slices: slices, title: ConfigSchema.displayText(group.baseline),
+            footer: "Total devices: \(ExportText.count(b.total))") {
             ws.insertImage(row: startRow, col: 3, data: png,
                            filename: "fleet-bands-\(ExportNaming.sanitize(group.baseline)).png",
                            description: "Donut chart of \(group.baseline) compliance bands.")
@@ -217,6 +218,7 @@ enum FleetWorkbookEmitter {
     }
 
     private static func bandStackplot(_ group: FleetWorkbookModel.BandGroup) -> Data? {
+        let shown = ConfigSchema.displayText(group.baseline)
         // 5 bands only — "No Data" has no area in a stacked trend (the donut includes it; this doesn't).
         let bandKeys: [(label: String, value: (MSCPBandCounts) -> Int)] = [
             ("Pass", { $0.pass }), ("Low", { $0.low }), ("Med-Low", { $0.medLow }),
@@ -230,7 +232,7 @@ enum FleetWorkbookEmitter {
                 label: bk.label, color: ChartPalette.complianceBandColors[idx], points: points)
         }
         return ChartRenderer.stackedAreaChart(
-            series: series, title: "\(group.baseline) — Bands Over Time", yLabel: "Macs")
+            series: series, title: "\(shown) — Bands Over Time", yLabel: "Macs")
     }
 
     // MARK: - Fleet Trend
@@ -267,8 +269,8 @@ enum FleetWorkbookEmitter {
     }
 
     /// Which lines changed definition on which day and why: one sentence per day and reason,
-    /// oldest day first, naming the lines in the chart's order, then why the group score is left
-    /// out (`scoreGapNote`); nil when none did. English whatever the app's language.
+    /// oldest day first, naming the lines in the chart's order, then why the group patch figure
+    /// and score are left out (`gapNote`); nil when none did. English whatever the app's language.
     static func trendBreakNote(_ model: FleetWorkbookModel) -> String? {
         var groups: [(day: String, reason: String, labels: [String])] = []
         for kpi in trendKPIs() {
@@ -292,8 +294,31 @@ enum FleetWorkbookEmitter {
                 return "\(group.labels.joined(separator: ", ")) measured differently from \(day)."
                     + (group.reason.isEmpty ? "" : " " + group.reason)
             }
-        let all = sentences + [scoreGapNote(model)].compactMap { $0 }
+        let all = sentences + [gapNote(model)].compactMap { $0 }
         return all.isEmpty ? nil : all.joined(separator: " ")
+    }
+
+    /// Why the group Patch % has no figure on some days, or on any: its workspaces recorded it
+    /// on different definitions (`FleetRollup.groupPatch`). Said where the line stops, as the
+    /// score's is.
+    static func patchGapNote(_ model: FleetWorkbookModel) -> String? {
+        guard let gap = model.patchGap else { return nil }
+        if gap.drawsNothing {
+            return "Patch compliance is not drawn for the group: \(FleetRollup.patchGroupCause). "
+                + "Each workspace's own Trends shows its patch compliance."
+        }
+        let calendar = ChartRenderer.chartCalendar()
+        let days = gap.days.compactMap(SummaryJSONParser.dateFormatter.date(from:)).map {
+            ChartRenderer.dayLabel($0, calendar: calendar, withYear: false)
+        }
+        return "Patch compliance is not drawn on \(ChartRenderer.namedLines(days)): "
+            + "\(FleetRollup.patchGroupCause)."
+    }
+
+    /// Both gap notes, in the chart's line order (patch, then the score); nil when no line has one.
+    static func gapNote(_ model: FleetWorkbookModel) -> String? {
+        let notes = [patchGapNote(model), scoreGapNote(model)].compactMap { $0 }
+        return notes.isEmpty ? nil : notes.joined(separator: " ")
     }
 
     /// Why the group Security Score has no figure on some days, or on any: its workspaces are
@@ -326,7 +351,7 @@ enum FleetWorkbookEmitter {
         let series = trendSeries(model)
         return series.isEmpty ? nil : ChartRenderer.lineChart(
             series: series, yAxis: .percent, title: "Fleet Trend",
-            yLabel: "Percent, or score out of 100", footnote: scoreGapNote(model))
+            yLabel: "Percent, or score out of 100", footnote: gapNote(model))
     }
 
     private typealias Break = FleetWorkbookModel.DefinitionBreak

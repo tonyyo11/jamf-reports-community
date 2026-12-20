@@ -214,7 +214,8 @@ struct GroupInventoryService: Sendable {
     ) -> [ClassicGroupRow] {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
-        if let groups = try? JSONDecoder().decode([ClassicGroupRow].self, from: data) {
+        if let groups = try? JSONDecoder().decode(
+            [ClassicGroupRow].self, from: data.nullAsEmptyList) {
             success = true
             return groups
         }
@@ -229,7 +230,8 @@ struct GroupInventoryService: Sendable {
     private static func loadMembership(
         from url: URL?
     ) -> (computer: [String: GroupsListRow], mobile: [String: GroupsListRow]) {
-        guard let url, let rows = LenientElement<GroupsListRow>.rows(at: url, logging: .collect)
+        guard let url, let rows = LenientElement<GroupsListRow>.rows(
+            at: url, logging: .collect, nullIsEmpty: true)
         else { return ([:], [:]) }
         var computer: [String: GroupsListRow] = [:]
         var mobile: [String: GroupsListRow] = [:]
@@ -254,8 +256,10 @@ struct GroupInventoryService: Sendable {
 
     /// Ids in the newest Analyze Groups result, which lists the unused computer groups. Nil
     /// when there is no result or it is not a list: an unreadable file is not "nothing unused".
+    /// A `null` analysis is read as one that found none, which is "nothing unused".
     private static func loadAnalysis(from url: URL?) -> Set<String>? {
-        guard let url, let rows = LenientElement<AnalyzedGroup>.rows(at: url, logging: .collect)
+        guard let url, let rows = LenientElement<AnalyzedGroup>.rows(
+            at: url, logging: .collect, nullIsEmpty: true)
         else { return nil }
         return Set(rows.compactMap(\.id))
     }

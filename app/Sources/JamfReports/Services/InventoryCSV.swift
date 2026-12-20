@@ -11,7 +11,9 @@ enum InventoryCSV {
     struct ReadError: Error, LocalizedError, Equatable {
         let fileName: String
         let reason: String
-        var errorDescription: String? { "inventory CSV \(fileName) not read: \(reason)" }
+        var errorDescription: String? {
+            "inventory CSV \(ConfigSchema.displayText(fileName)) not read: \(reason)"
+        }
     }
 
     /// The bytes of the regular file at `url`, at most `limit`. A link is refused unless

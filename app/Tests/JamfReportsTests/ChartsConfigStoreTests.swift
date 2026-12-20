@@ -39,18 +39,48 @@ final class ChartsConfigStoreTests: XCTestCase {
     // MARK: - Customize Apply
 
     /// Apply writes the charts block, then the html one. A failed html write keeps the note
-    /// the charts write already made.
+    /// the charts write already made. The html write is made to fail by taking write access to
+    /// the folder away once the charts write has landed.
     func testApplyKeepsTheChartsNoteWhenTheHTMLWriteFails() throws {
-        try write("charts:\n  # team note\n  save_png: true\nhtml: off\n")
+        try write("charts:\n  # team note\n  save_png: true\n")
+        let folder = try configURL().deletingLastPathComponent()
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        }
         var notes: [ProfileSaveNote] = []
 
         XCTAssertThrowsError(try CustomizeView.writeOptions(
             ChartsOptions(savePNGs: false, perMajorCharts: true), withWorkbook: true,
-            percentDecimals: 1, profile: profile) { notes.append($0) })
+            percentDecimals: 1, profile: profile) {
+                notes.append($0)
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: 0o500], ofItemAtPath: folder.path)
+            })
 
         XCTAssertEqual(notes.count, 1)
         XCTAssertEqual(notes.first?.profile, profile)
         XCTAssertTrue(notes.first?.line.contains("config.yaml.bak-") ?? false, "\(notes)")
+    }
+
+    /// A file that does not load is not written over with the Customize values read from
+    /// defaults: Apply refuses at the first write and keeps no note.
+    func testApplyWritesNothingOverAFileThatDoesNotLoad() throws {
+        let text = "charts:\n  # team note\n  save_png: true\nhtml: off\n"
+        try write(text)
+        var notes: [ProfileSaveNote] = []
+
+        XCTAssertThrowsError(try CustomizeView.writeOptions(
+            ChartsOptions(savePNGs: false, perMajorCharts: true), withWorkbook: true,
+            percentDecimals: 1, profile: profile) { notes.append($0) }
+        ) { error in
+            guard case ConfigService.ConfigError.doesNotLoad = error else {
+                return XCTFail("expected doesNotLoad, got \(error)")
+            }
+        }
+
+        XCTAssertTrue(notes.isEmpty)
+        XCTAssertEqual(try readBack(), text)
     }
 
     // MARK: - Round trip

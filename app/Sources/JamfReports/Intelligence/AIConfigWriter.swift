@@ -41,7 +41,9 @@ enum AIConfigWriter {
         if config.isEnabled, AIPolicy.current(defaults: defaults) == .off {
             throw WriteError.turnedOffByPolicy
         }
-        return try ConfigService.saveBlock(key: "ai", profile: profile) {
+        return try ConfigService.saveBlock(
+            key: "ai", profile: profile, verifyText: ConfigService.requireLoads
+        ) {
             apply(config, to: &$0)
         }
     }

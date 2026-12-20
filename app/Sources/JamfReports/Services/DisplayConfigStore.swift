@@ -31,7 +31,9 @@ enum DisplayConfigWriter {
         guard ProfileService.isValid(profile) else {
             throw HTMLReportConfigWriter.WriteError.invalidProfile(profile)
         }
-        return try ConfigService.saveBlock(key: "display", profile: profile) {
+        return try ConfigService.saveBlock(
+            key: "display", profile: profile, verifyText: ConfigService.requireLoads
+        ) {
             apply(percentDecimals: percentDecimals, to: &$0)
         }
     }

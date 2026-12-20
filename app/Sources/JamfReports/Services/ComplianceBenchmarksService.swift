@@ -200,7 +200,8 @@ struct ComplianceBenchmarksService: Sendable {
     // MARK: - Internals
 
     static func decodeRules(at url: URL) -> [Snapshot.Rule]? {
-        LenientElement<RawRule>.rows(at: url, logging: .platform).map(rules(from:))
+        LenientElement<RawRule>.rows(at: url, logging: .platform, nullIsEmpty: false)
+            .map(rules(from:))
     }
 
     /// The rules in bytes already read; nil when they are not a list of rows.
@@ -224,7 +225,9 @@ struct ComplianceBenchmarksService: Sendable {
     }
 
     private static func decodeDevices(at url: URL) -> [Snapshot.Device]? {
-        guard let items = LenientElement<RawDevice>.rows(at: url, logging: .platform) else {
+        guard let items = LenientElement<RawDevice>.rows(
+            at: url, logging: .platform, nullIsEmpty: false)
+        else {
             return nil
         }
         return items.map { raw in

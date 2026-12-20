@@ -734,6 +734,7 @@ extension WorkspaceMergeExecutorTests {
         for item in cases {
             try write(#"{"date":"\#(item.date)","totalDevices":5,"source":"jamf-cli","#
                 + #""protectMatched":{"met":4,"of":5},"securityCloudMatched":{"met":2,"of":3},"#
+                + #""matchesCarried":{"protect":true,"securityCloud":true},"#
                 + scope() + "}", src, name(item.date))
         }
         let j = try journal()
@@ -750,6 +751,12 @@ extension WorkspaceMergeExecutorTests {
             XCTAssertEqual(
                 filled.securityCloudMatched, item.securityCloud ? .init(met: 2, of: 3) : nil,
                 "Security Cloud \(item.date)")
+            XCTAssertEqual(
+                filled.matchesCarried,
+                item.protect || item.securityCloud
+                    ? CarriedMatches(protect: item.protect, securityCloud: item.securityCloud)
+                    : nil,
+                "the mark follows the share it describes, \(item.date)")
         }
     }
 

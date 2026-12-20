@@ -540,7 +540,7 @@ struct ReportEngine: Sendable {
             // the existing file. The rebuild keeps every value the existing summary had that
             // this run cannot measure, so nothing goes from known to nil. A population this
             // run measured as empty has no figures to keep, and a match share is kept only from
-            // a day that left out the same devices (`filling`).
+            // a day that left out as many devices (`filling`).
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
@@ -930,7 +930,8 @@ struct ReportEngine: Sendable {
         // Security report: total_devices + per-control counts + per-device
         // sections (decoded once, used for both the summary and the proxy).
         if let secData = cachedData(kind: "security"),
-           let items = try? JSONDecoder().decode([SecurityReportItem].self, from: secData) {
+           let items = try? JSONDecoder().decode(
+               [SecurityReportItem].self, from: secData.nullAsEmptyList) {
             var deviceGapCounts: [Int] = []
             hardware = HardwareEncryption.index(dataDir: dataDir, for: securityPolicy)
             for item in items {
@@ -972,7 +973,7 @@ struct ReportEngine: Sendable {
         // snapshot it came from are chosen together, as every other reader of the aggregate does.
         let inventory: [InventorySummaryRow]? = totalDevices == 0
             ? cachedData(kind: "inventory-summary").flatMap {
-                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0)
+                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.nullAsEmptyList)
             }
             : nil
         let macAggregate = SummaryScopeRun.macAggregate(
@@ -998,7 +999,7 @@ struct ReportEngine: Sendable {
             // when some row carries a general section: an old flat list has no managed flag.
             if scope.excludesUnmanaged,
                let inventory = try? JSONDecoder().decode(
-                   [MobileDeviceInventoryItem].self, from: mobileData),
+                   [MobileDeviceInventoryItem].self, from: mobileData.nullAsEmptyList),
                inventory.contains(where: { $0.general != nil }) {
                 let kept = scope.partition(inventory, managed: MobileSummary.managedFlag(of:))
                 mobileKey = RecordedFleetScope.unmanagedOut
@@ -1069,6 +1070,8 @@ struct ReportEngine: Sendable {
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         var allComplianceRows: [DeviceComplianceRow]? = nil
+        // A `null` list stays unread, so the stale count stays nil: `[]` is a measured zero, and
+        // `null` must not become that zero.
         if let compData = cachedData(kind: "device-compliance"),
            let everyRow = try? JSONDecoder().decode([DeviceComplianceRow].self, from: compData) {
             allComplianceRows = everyRow
@@ -1293,7 +1296,8 @@ struct ReportEngine: Sendable {
         var patchPct: Double? = nil
         var patchRows: [PatchStatusRow]? = nil
         if let patchData = cachedData("patch-status"),
-           let rows = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData) {
+           let rows = try? JSONDecoder().decode(
+               [PatchStatusRow].self, from: patchData.nullAsEmptyList) {
             patchPct = PatchStatusService.fleetCompliancePct(rows)
             patchRows = rows
         }
@@ -1803,7 +1807,8 @@ struct ReportEngine: Sendable {
         summaries: [DailySummary]
     ) -> (data: BarChartData, footnote: String?, asOf: Date?)? {
         if let inventory = try? Self.loadLatestSnapshot(kind: "inventory-summary", dataDir: dataDir),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: inventory.data) {
+           let rows = try? JSONDecoder().decode(
+               [InventorySummaryRow].self, from: inventory.data.nullAsEmptyList) {
             let sofaRows = SOFAFeedService.load(dataDir: dataDir).rows
             guard let (bars, hasFeed) = OSAdoptionChart.figures(rows: rows, sofaRows: sofaRows)
             else { return nil }
@@ -1849,11 +1854,15 @@ struct ReportEngine: Sendable {
             guard slices.contains(where: { $0.count > 0 }) else { continue }
 
             let baseline = idx < baselines.count ? baselines[idx] : nil
-            var footer = "Total systems: \(result.totalDevices)"
-            if let rc = baseline?.ruleCount { footer += " · Baseline: \(rc) auditable rules" }
+            var footer = "Total systems: \(ExportText.count(result.totalDevices))"
+            if let rc = baseline?.ruleCount {
+                let rules = ExportText.counted(rc, "auditable rule", "auditable rules")
+                footer += " · Baseline: \(rules)"
+            }
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
-            let donutTitle = "\(result.name) — compliance bands, all Macs"
+            let shownName = ConfigSchema.displayText(result.name)
+            let donutTitle = "\(shownName) — compliance bands, all Macs"
             if let png = ChartRenderer.donutChart(slices: slices, title: donutTitle, footer: footer,
                                                   asOf: eaResultsDate) {
                 let fname = "mscp-donut-\(idx).png"
@@ -1877,12 +1886,14 @@ struct ReportEngine: Sendable {
         guard !points.isEmpty else { return embedRow }
 
         let stackSeries = MSCPChartDataBuilder.toStackedSeries(points: points)
-        let trendTitle = "mSCP/STIG Compliance Trend — \(primaryBaseline.name)"
+        let shownBaseline = ConfigSchema.displayText(primaryBaseline.name)
+        let trendTitle = "mSCP/STIG Compliance Trend — \(shownBaseline)"
         // The trend leaves No Data out (no area to stack it in); say how many, so its total
         // is not read against the donut's.
         let noData = points.last?.counts.noData ?? 0
         let note = noData > 0
-            ? "Not shown: \(noData) \(noData == 1 ? "Mac" : "Macs") with no compliance data on the last day."
+            ? "Not shown: \(ExportText.counted(noData, "Mac", "Macs")) with no compliance data"
+                + " on the last day."
             : nil
         if let png = ChartRenderer.stackedAreaChart(
             series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,
@@ -3281,12 +3292,19 @@ struct ReportEngine: Sendable {
         return error
     }
 
-    /// One `[warn]` and a Needs attention item per snapshot this report could not read for its
-    /// size; clears the item when there is none. `artifact` is what the data was left out of.
+    /// One `[warn]` per snapshot this report could not read, for its size or for another reason
+    /// (a folder where the file should be, a link, a read error), and a Needs attention item per
+    /// size refusal; clears the item when there is none. A tab left out is a skip, not a
+    /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
     static func reportSizeRefusals(
         artifact: String, clearsWhenNone: Bool = true,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
+        for other in BoundedFile.allOtherRefusals {
+            let text = "[warn] \(other.sentence): the \(artifact) that use it are left out"
+            AppLogger.report.warning("\(text, privacy: .private)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: text))
+        }
         let refusals = BoundedFile.allSizeRefusals
         guard !refusals.isEmpty else {
             if clearsWhenNone { AttentionLog.clear(.snapshotTooLarge) }
@@ -4427,6 +4445,8 @@ struct ReportEngine: Sendable {
         guard let patchData = try? loadLatestSnapshotData(kind: "patch-status", dataDir: dataDir),
               let patchItems = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData)
         else {
+            // A `null` patch-status stays unread here: an empty title list would write an empty
+            // patch-release-dates file and drop every carried patch-version-dates row.
             onLine(.init(timestamp: Date(), level: .warn,
                          text: "[warn] patch-release-dates: no patch-status snapshot; skipping"))
             return nil
@@ -4646,11 +4666,11 @@ struct ReportEngine: Sendable {
         )
         let raw: Any
         do {
-            raw = try JSONSerialization.jsonObject(with: data)
+            raw = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
         } catch {
             throw ReportEngineError.snapshotParseError("computers: \(error.englishDescription)")
         }
-        guard var rows = raw as? [[String: Any]] else {
+        guard var rows = recordRows(of: raw) else {
             throw ReportEngineError.snapshotParseError("computers: unexpected JSON shape")
         }
 
@@ -4830,6 +4850,8 @@ struct ReportEngine: Sendable {
         // generation too. PDF is built on top of HTML; the underlying snapshot
         // data must be verified before either artifact is produced.
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
+        // The HTML appendix lists the refusals of this run, not an earlier one's.
+        BoundedFile.resetSizeRefusals()
         // The HTML goes to a temp file first; the PDF is rendered from its text.
         let tmpDir = FileManager.default.temporaryDirectory
         let tmpHTML = tmpDir.appendingPathComponent(
@@ -5369,6 +5391,7 @@ struct ReportEngine: Sendable {
         // dir and share the manifest discipline; integrity violations here
         // should abort the run, not silently render against tampered data.
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
+        BoundedFile.resetSizeRefusals()
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
         let workbook = Workbook(accentColor: accent, percentFormat: config.percentFormat)
         // The workspace's daily summaries feed the Trends tab; none leaves it out.
@@ -5385,6 +5408,7 @@ struct ReportEngine: Sendable {
             } ?? [])
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
         let (_, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
+        reportSizeRefusals(artifact: "tabs", onLine: onLine)
 
         workbook.arrange(by: sheets)
         try workbook.write(to: outputURL)

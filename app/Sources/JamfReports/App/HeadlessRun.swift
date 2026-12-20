@@ -1035,24 +1035,26 @@ func runSchedule(
 @Sendable
 func runCheck(profile: String) -> Int32 {
     guard ProfileService.isValid(profile) else {
-        fputs("[error] Invalid profile '\(ConfigSchema.displayText(profile))'\n", stderr)
+        checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     guard let workspace = ProfileService.workspaceURL(for: profile) else {
-        fputs("[error] No workspace for profile '\(profile)'\n", stderr)
+        checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        fputs("[error] config.yaml not found at \(configURL.path)\n", stderr)
+        checkLine("[error] config.yaml not found at \(configURL.path)", to: .standardError)
         return 1
     }
     do {
         let config = try ConfigLoader.load(from: configURL)
         let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
-        print("[ok] config.yaml decoded successfully")
+        checkLine("[ok] config.yaml decoded successfully")
         // A peer on a shared workspace can write config.yaml, so the value is shown filtered.
-        print("[ok] \(environment.isSchool ? "Jamf School" : "Jamf Pro") profile: "
+        checkLine("[ok] \(environment.isSchool ? "Jamf School" : "Jamf Pro") profile: "
             + (environment.mdm.map(ConfigSchema.displayText) ?? "(not set)"))
         // A data_dir the path rules refuse is reported, not swapped for the default folder.
         var isDir: ObjCBool = false
@@ -1061,20 +1063,23 @@ func runCheck(profile: String) -> Int32 {
             dataDir = try WorkspacePaths.dataDir(for: profile)
         } catch {
             dataDir = nil
-            fputs(LogRedactor.redact(
-                "[warn] \(WorkspacePaths.dataDirRefusal(error, profile: profile))") + "\n", stderr)
+            checkLine(LogRedactor.redact(
+                "[warn] \(WorkspacePaths.dataDirRefusal(error, profile: profile))"),
+                to: .standardError)
         }
         if let dataDir, !FileManager.default.fileExists(atPath: dataDir.path, isDirectory: &isDir) {
-            print("[warn] data_dir does not exist yet (no collect run): \(dataDir.path)")
+            checkLine("[warn] data_dir does not exist yet (no collect run): \(dataDir.path)")
         } else if let dataDir, !isDir.boolValue {
-            fputs("[warn] data_dir path exists but is not a directory: \(dataDir.path)\n", stderr)
+            checkLine("[warn] data_dir path exists but is not a directory: \(dataDir.path)",
+                  to: .standardError)
         } else if let dataDir {
             do {
                 let snapshotCount = try FileManager.default.contentsOfDirectory(atPath: dataDir.path).count
-                print("[ok] cached snapshots in data_dir: \(snapshotCount)")
+                checkLine("[ok] cached snapshots in data_dir: \(snapshotCount)")
             } catch {
-                fputs(LogRedactor.redact(
-                    "[warn] could not read data_dir: \(error.englishDescription)") + "\n", stderr)
+                checkLine(LogRedactor.redact(
+                    "[warn] could not read data_dir: \(error.englishDescription)"),
+                    to: .standardError)
             }
         }
 
@@ -1085,9 +1090,19 @@ func runCheck(profile: String) -> Int32 {
         // report, same rules, one implementation.
         return printDoctorReport(ConfigDoctorService.run(profile: profile))
     } catch {
-        fputs(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))") + "\n", stderr)
+        checkLine(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))"),
+                  to: .standardError)
         return 1
     }
+}
+
+/// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
+/// and the data folder, which a peer on a shared workspace can write, so the line goes through
+/// the writer that makes text safe for a terminal. Escaped for a pipe or a file too: `check`
+/// is read by a person, and a `check | tee log` or a captured log reaches a terminal later; a
+/// script reads its exit code, not its text.
+private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
+    CLIRun.write(CLIRun.terminalSafe(text) + "\n", to: stream)
 }
 
 /// Render a `DoctorReport` as `check` output and turn it into an exit code.
@@ -1096,10 +1111,10 @@ func runCheck(profile: String) -> Int32 {
 /// dozens of them and burying three warnings in that list is how a check gets
 /// ignored. Only `.fail` sets a non-zero exit — a warning is something to look
 /// at, not a reason to fail a scripted run.
-func printDoctorReport(_ report: DoctorReport) -> Int32 {
+func printDoctorReport(_ report: DoctorReport, to stream: FileHandle = .standardOutput) -> Int32 {
     let actionable = report.rows.filter { $0.severity != .pass }
 
-    print("[ok] config checks passed: \(report.passCount)")
+    checkLine("[ok] config checks passed: \(report.passCount)", to: stream)
     for row in actionable.sorted(by: { severityRank($0.severity) < severityRank($1.severity) }) {
         let tag: String
         switch row.severity {
@@ -1114,14 +1129,15 @@ func printDoctorReport(_ report: DoctorReport) -> Int32 {
         // the header and each "fix:" line detached from the finding it
         // belonged to. The exit code is the machine-readable signal; a
         // readable report is worth more than per-row stream convention.
-        print("[\(tag)] \(row.title): \(row.detail)")
+        let title = CLIRun.rowText(row.title), detail = CLIRun.rowText(row.detail)
+        checkLine("[\(tag)] \(title): \(detail)", to: stream)
         if let hint = row.hint {
-            print("        fix: \(hint)")
+            checkLine("        fix: \(CLIRun.rowText(hint))", to: stream)
         }
         // Confirming a shared-config change is the operator's look at the values, so the command
         // line has no confirm of its own.
         if row.id == "shared_config.drift" {
-            print("        confirm in the app: Config Doctor")
+            checkLine("        confirm in the app: Config Doctor", to: stream)
         }
     }
 
@@ -1132,7 +1148,7 @@ func printDoctorReport(_ report: DoctorReport) -> Int32 {
         return 1
     }
     if report.warnCount > 0 {
-        print("[warn] \(report.warnCount) check(s) need attention")
+        checkLine("[warn] \(report.warnCount) check(s) need attention", to: stream)
     }
     return 0
 }
@@ -1151,33 +1167,37 @@ private func severityRank(_ severity: DoctorSeverity) -> Int {
 @Sendable
 func runSchoolCheck(profile: String) -> Int32 {
     guard ProfileService.isValid(profile) else {
-        fputs("[error] Invalid profile '\(ConfigSchema.displayText(profile))'\n", stderr)
+        checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     guard let workspace = ProfileService.workspaceURL(for: profile) else {
-        fputs("[error] No workspace for profile '\(profile)'\n", stderr)
+        checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        fputs("[error] config.yaml not found at \(configURL.path)\n", stderr)
+        checkLine("[error] config.yaml not found at \(configURL.path)", to: .standardError)
         return 1
     }
     do {
         let config = try ConfigLoader.load(from: configURL)
         // Without this a Jamf Pro workspace prints a [miss] line per School kind and exits 0.
         guard ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool else {
-            fputs("[error] '\(profile)' is not a Jamf School workspace (school_cli.enabled is "
-                + "not set in its config.yaml); use `jamf-reports check` instead\n", stderr)
+            checkLine("[error] '\(ConfigSchema.displayText(profile))' is not a Jamf School "
+                + "workspace (school_cli.enabled is not set in its config.yaml); use "
+                + "`jamf-reports check` instead", to: .standardError)
             return 1
         }
-        print("[ok] config.yaml decoded successfully")
+        checkLine("[ok] config.yaml decoded successfully")
         if let dataDir = try? WorkspacePaths.dataDir(for: profile) {
-            schoolCheckLines(profile: profile, dataDir: dataDir).forEach { print($0) }
+            schoolCheckLines(profile: profile, dataDir: dataDir).forEach { checkLine($0) }
         }
         return 0
     } catch {
-        fputs(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))") + "\n", stderr)
+        checkLine(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))"),
+                  to: .standardError)
         return 1
     }
 }

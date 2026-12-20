@@ -267,8 +267,9 @@ struct MobileFleetService: Sendable {
         /// nil when none was read.
         var inventoryKind: String?
         /// A mobile device file of either kind is on disk and neither it nor the list could be
-        /// read: the rows are missing because the read failed, which a count of 0 devices does
-        /// not say.
+        /// read, or a link sits at the newest stamp of the kind the rows came from (of either
+        /// kind when none were read): the rows are missing or stand in from an older file
+        /// because the read failed, which a count of 0 devices does not say.
         var inventoryUnreadable = false
 
         // MARK: - Computed properties
@@ -490,7 +491,16 @@ struct MobileFleetService: Sendable {
             listURL: listURL, inventoryURL: source?.url, inventoryRows: source?.devices,
             profilesURL: newest("classic-ios-profiles"))
         snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
-        snapshot.inventoryUnreadable = !candidates.isEmpty && !snapshot.inventoryCollected
+        // The picker drops a link planted at the newest stamp, which would read as no devices or
+        // let an older file of its kind stand in; the other readers ask `newestIsPlanted` first
+        // too. Rows read from the other kind stay a read inventory, so only the kind the rows
+        // came from counts, or either kind when none were read.
+        let planted = [deviceKind, legacyInventoryKind].contains {
+            (snapshot.inventoryKind == nil || snapshot.inventoryKind == $0)
+                && ServerHealth.newestIsPlanted(dataDir: dir, kind: $0)
+        }
+        snapshot.inventoryUnreadable = planted
+            || (!candidates.isEmpty && !snapshot.inventoryCollected)
         guard snapshot.isDetected else { return snapshot }
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
             SOFAFeedService.load(dataDir: dir).rows)
@@ -538,7 +548,8 @@ struct MobileFleetService: Sendable {
     /// Throws `.undecodable` where `inventoryRows(at:)` returns nil for a read and a decode
     /// failure alike.
     static func inventoryRows(decoding data: Data) throws -> [MobileDeviceInventoryItem] {
-        guard let devices = try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: data)
+        guard let devices = try? JSONDecoder().decode(
+            [MobileDeviceInventoryItem].self, from: data.nullAsEmptyList)
         else { throw SnapshotReadFailure(.undecodable) }
         return devices.filter(carriesInventory)
     }
@@ -555,7 +566,8 @@ struct MobileFleetService: Sendable {
 
     /// The light list's rows in a file's bytes; throws `.undecodable`.
     static func listRows(decoding data: Data) throws -> [MobileDeviceListRow] {
-        guard let devices = try? JSONDecoder().decode([MobileDeviceListRow].self, from: data)
+        guard let devices = try? JSONDecoder().decode(
+            [MobileDeviceListRow].self, from: data.nullAsEmptyList)
         else { throw SnapshotReadFailure(.undecodable) }
         return devices
     }
@@ -657,7 +669,8 @@ struct MobileFleetService: Sendable {
     /// present, falling back to `results.count`). Returns nil when the data
     /// decodes as neither — absence is never reported as 0.
     static func deviceCount(fromMobileDevicesListData data: Data) -> Int? {
-        if let devices = try? JSONDecoder().decode([MobileDeviceListRow].self, from: data) {
+        if let devices = try? JSONDecoder().decode(
+            [MobileDeviceListRow].self, from: data.nullAsEmptyList) {
             return devices.count
         }
         if let envelope = try? JSONDecoder().decode(MobileDevicesListEnvelope.self, from: data) {
@@ -693,7 +706,8 @@ struct MobileFleetService: Sendable {
     ) -> [MobileConfigProfileRow] {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
-        if let profiles = try? JSONDecoder().decode([MobileConfigProfileRow].self, from: data) {
+        if let profiles = try? JSONDecoder().decode(
+            [MobileConfigProfileRow].self, from: data.nullAsEmptyList) {
             success = true
             return profiles
         }

@@ -487,6 +487,54 @@ final class ChangeLogBuildTests: XCTestCase {
         XCTAssertEqual(kept.count, 3, "the full days' history stays")
     }
 
+    // MARK: - An empty devices file between two full days
+
+    /// A Mac day whose devices file holds `answer` (`null` or `[]`) and an empty compliance list.
+    private func emptyMacDay(_ day: String, answer: String, in space: Space) throws {
+        let folder = space.dataDir.appendingPathComponent("computers", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(answer.utf8).write(
+            to: folder.appendingPathComponent("computers_\(stamp(day)).json"))
+        try place([], kind: "device-compliance", day: day, in: space)
+    }
+
+    /// Three Macs, a day whose devices file is empty, the same three Macs. An empty file is also
+    /// what a partial collect or a site-limited login writes, and a fleet of 3 is under the large
+    /// change rule's thresholds, so the day the Macs leave and the day they return are marked
+    /// large like any partial collect, and the Changed filter does not read the return as new.
+    func testAnEmptyMacFileBetweenTwoFullDaysIsALargeChangeAndNoMacIsNew() async throws {
+        for answer in ["null", "[]"] {
+            let space = try makeSpace()
+            try macDay(days[0], try macRows(1...3), in: space)
+            try emptyMacDay(days[1], answer: answer, in: space)
+            try macDay(days[2], try macRows(1...3), in: space)
+
+            try await route(space)
+
+            let written = try dayLines(space)
+            XCTAssertEqual(written.map(\.st), [.baseline, .compared, .compared], answer)
+            XCTAssertEqual(written[1].left, 3, answer)
+            XCTAssertEqual(written[2].joined, 3, answer)
+            XCTAssertEqual(written.dropFirst().map(\.large), [true, true], answer)
+            XCTAssertEqual(
+                ChangeLogView.filterEligible(ChangeLogView.visible(try log(space)).lines).count, 0,
+                "\(answer): the Macs that come back are not new")
+        }
+    }
+
+    /// A source whose list is empty every day has nothing to compare and nothing to flag.
+    func testAMacFileThatIsEmptyEveryDayIsNeverALargeChange() async throws {
+        let space = try makeSpace()
+        for day in days.prefix(3) { try emptyMacDay(day, answer: "[]", in: space) }
+
+        try await route(space)
+
+        let written = try dayLines(space)
+        XCTAssertEqual(written.map(\.st), [.baseline, .compared, .compared])
+        XCTAssertEqual(written.dropFirst().map(\.large), [false, false])
+        XCTAssertEqual(try changes(space).count, 0)
+    }
+
     // MARK: - Stale rules per day
 
     func testNoSummariesFolderBuildsAtOnceWithNoStaleLines() async throws {

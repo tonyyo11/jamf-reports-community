@@ -41,6 +41,8 @@ struct TrendsHeroModel {
     let currentPoint: TrendPoint?
     let delta: Double
     let takeawayText: String?
+    /// The same sentence as an exported image prints it, counts of 1,000 or more grouped.
+    let exportTakeawayText: String?
     let facts: [TrendStoryFact]
     let highlights: TrendHighlights?
     let definitionCaption: String?
@@ -181,6 +183,8 @@ struct TrendsHeroModel {
             currentPoint: demo ? points.last : store.currentPoints(metric: metric).last,
             delta: (changeValues.last ?? 0) - (changeValues.first ?? 0),
             takeawayText: takeaway(metric: metric, label: label, run: statsRun, story: story),
+            exportTakeawayText: takeaway(
+                metric: metric, label: label, run: statsRun, story: story, groupsCounts: true),
             facts: facts(metric: metric, points: points, levels: levels, highlights: highlights,
                          story: story, format: percentFormat, history: history),
             highlights: highlights,
@@ -288,7 +292,8 @@ struct TrendsHeroModel {
     /// The hero's one-line takeaway over the days measured the same way; nil with fewer than
     /// two, and for the band chart, which has no one figure.
     private static func takeaway(
-        metric: TrendSeries.Metric, label: String, run: [TrendPoint], story: ChartStory
+        metric: TrendSeries.Metric, label: String, run: [TrendPoint], story: ChartStory,
+        groupsCounts: Bool = false
     ) -> String? {
         guard metric != .mscpBandTrend, story.tellsTakeaway else { return nil }
         guard run.count >= 2, let first = run.first, let last = run.last else { return nil }
@@ -297,7 +302,8 @@ struct TrendsHeroModel {
             label: label, unit: metric.unit, first: first.printedValue, last: last.printedValue,
             since: TrendsView.takeawaySince(first.date),
             // Whole, as the hero number and Min · Max · Avg print it beside this line.
-            format: .whole, range: TrendChange.range(of: run.map(\.printedValue)))
+            format: .whole, range: TrendChange.range(of: run.map(\.printedValue)),
+            groupsCounts: groupsCounts)
     }
 
     /// What the loaded history says about where the figure was and was not recorded. Demo mode

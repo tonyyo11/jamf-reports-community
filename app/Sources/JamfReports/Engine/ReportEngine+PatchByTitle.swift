@@ -40,7 +40,9 @@ extension ReportEngine {
     /// The safe title ids of a `classic-patch-titles list` answer, in its order; nil when the
     /// answer is not that list.
     static func patchTitleIDs(from data: Data) -> [String]? {
-        guard let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+        guard let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed),
+              let rows = object is NSNull ? [] : object as? [[String: Any]] else {
             return nil
         }
         return rows.compactMap { row -> String? in

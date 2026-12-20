@@ -80,7 +80,9 @@ enum ChartsConfigWriter {
         _ options: ChartsOptions, profile: String
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
-        return try ConfigService.saveBlock(key: "charts", profile: profile) {
+        return try ConfigService.saveBlock(
+            key: "charts", profile: profile, verifyText: ConfigService.requireLoads
+        ) {
             apply(options, to: &$0)
         }
     }

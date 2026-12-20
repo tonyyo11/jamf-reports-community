@@ -132,6 +132,38 @@ final class AuditRowsTests: XCTestCase {
         XCTAssertTrue(drift.resolved.isEmpty)
     }
 
+    /// A config.yaml that is there and does not load says nothing about where the Platform checks
+    /// run: their earlier rows are unknown, as for a source turned off, not resolved.
+    func testAnUnreadConfigMakesThePlatformChecksUnknown() {
+        let scope = finding("platform", "Empty platform scope")
+        XCTAssertEqual(
+            AuditRows.platformSource(read: (nil, true), workspace: "example"), .unknown)
+        XCTAssertEqual(
+            AuditRows.platformSource(read: (nil, false), workspace: "example"), .inAudit)
+        let now = AuditRows.platformFindings(.unknown) { [scope] }
+        XCTAssertNil(now)
+        let drift = AuditRows.drift(
+            audit: [], before: [scope], platform: now, platformBefore: nil)
+        XCTAssertTrue(drift.resolved.isEmpty)
+    }
+
+    /// A Platform profile that is named and unusable here (invalid, or changed by a peer and not
+    /// confirmed) is not "no findings"; only no Platform profile at all leaves nothing to run.
+    func testAnUnusablePlatformProfileMakesThePlatformChecksUnknown() {
+        for reason in [EnvironmentProfiles.invalidPlatformReason,
+                       EnvironmentProfiles.heldPlatformReason] {
+            XCTAssertEqual(
+                AuditRows.platformSource(
+                    route: .unavailable(reason), workspace: "example", collectSkip: []),
+                .unknown, reason)
+        }
+        XCTAssertEqual(
+            AuditRows.platformSource(
+                route: .unavailable(EnvironmentProfiles.noPlatformReason),
+                workspace: "example", collectSkip: []),
+            .inAudit)
+    }
+
     func testTurningTheSourceOffLeavesThePlatformChecksOut() {
         let route = PlatformRoute.profile("example-platform")
         XCTAssertTrue(AuditRows.includesPlatform(route: route, workspace: "example", collectSkip: []))
@@ -280,6 +312,17 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertFalse(inputs.platformAuditNotRead)
         XCTAssertEqual(inputs.auditFindings.count, 1)
         XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
+    }
+
+    /// jamf-cli prints `null` for a list with no rows: the same answer as `[]`.
+    func testASavedNullIsTheChecksAllPassing() throws {
+        let dir = dataDir.appendingPathComponent(ReportEngine.platformAuditKind, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: dir.appendingPathComponent(
+            "\(ReportEngine.platformAuditKind)_20261201T060000.json"))
+        let inputs = try htmlInputs()
+        XCTAssertFalse(inputs.platformAuditNotRead)
+        XCTAssertEqual(inputs.auditFindings.count, 1)
     }
 
     func testPlatformRowsJoinTheFindings() throws {

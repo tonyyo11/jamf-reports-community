@@ -80,17 +80,18 @@ extension PatchReleaseDateService {
 
     /// One sidecar. Each row decodes on its own, so one odd row costs that row, not the file.
     static func versionDates(at url: URL) -> VersionDatesRead {
+        let name = ConfigSchema.displayText(url.lastPathComponent)
         guard let stamp = snapshotStamp(of: url) else {
-            return .unreadable("\(url.lastPathComponent) has no snapshot stamp")
+            return .unreadable("\(name) has no snapshot stamp")
         }
         guard let data = BoundedFile.readSnapshotLogged(url) else {
-            return .unreadable("\(url.lastPathComponent) could not be read")
+            return .unreadable("\(name) could not be read")
         }
         guard let rows = LenientElement<PatchVersionDate>.rows(in: data) else {
-            return .unreadable("\(url.lastPathComponent) could not be decoded")
+            return .unreadable("\(name) could not be decoded")
         }
         if rows.skipped > 0 {
-            AppLogger.event(.report, .notice, "\(ConfigSchema.displayText(url.lastPathComponent)): "
+            AppLogger.event(.report, .notice, "\(name): "
                 + "skipped \(rows.skipped) rows that are not version dates")
         }
         return .rows(rows.rows, stamp: stamp, bytes: data)

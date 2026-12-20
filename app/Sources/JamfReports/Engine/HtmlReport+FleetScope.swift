@@ -41,7 +41,8 @@ extension HtmlReport {
         let fromSecurity = secData.flatMap { asInt($0["total_devices"]) }
         let inventory = ["inventory-summary", "inventory_summary"].lazy
             .compactMap { loadJSONData(kind: $0) }
-            .compactMap { try? JSONDecoder().decode([InventorySummaryRow].self, from: $0) }
+            .compactMap { try? JSONDecoder().decode(
+                [InventorySummaryRow].self, from: $0.nullAsEmptyList) }
             .first
         return SummaryScopeRun(
             scope: scope, keys: keys, securityTotal: fromSecurity, inventory: inventory,
@@ -71,7 +72,8 @@ extension HtmlReport {
     /// and the Mac total the shares divide by. With no run it is `securityCounts` as it was.
     func scopedSecurityCounts(run: SummaryScopeRun?) -> SecurityCounts {
         guard let run, let data = loadJSONData(kind: "security"),
-              let items = try? JSONDecoder().decode([SecurityReportItem].self, from: data)
+              let items = try? JSONDecoder().decode(
+                  [SecurityReportItem].self, from: data.nullAsEmptyList)
         else {
             let plain = securityCounts()
             return SecurityCounts(fleet: plain.fleet, whole: plain.fleet, p0Gaps: plain.p0Gaps)

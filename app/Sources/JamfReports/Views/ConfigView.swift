@@ -31,6 +31,10 @@ func safeElementBinding<T>(
 struct ConfigView: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
+    /// A problem to show instead of reading one, for a state the demo data does not reach.
+    private let pinnedProblem: String?
+
+    init(pinnedProblem: String? = nil) { self.pinnedProblem = pinnedProblem }
 
     enum ConfigTab: String, CaseIterable {
         case agents, eas, thresholds, platform, output, scoring, fromFile
@@ -160,7 +164,7 @@ struct ConfigView: View {
     /// when the editor copes but the report engine cannot parse the file —
     /// the engine decoder's key-path detail (#181).
     private var configProblem: String? {
-        workspace.configError ?? engineParseDetail
+        pinnedProblem ?? workspace.configError ?? engineParseDetail
     }
 
     /// Re-run the engine's strict parse and keep its key-path detail for the
@@ -1220,5 +1224,10 @@ private struct OutputTab: View {
 
 #if DEBUG
 #Preview("Config") { pagePreview(ConfigView()) }
+/// config.yaml is a link: the recovery card with the app's own sentence for it.
+#Preview("Config: config.yaml is a link") {
+    pagePreview(ConfigView(pinnedProblem: ConfigLoader.screenText(
+        for: ConfigLoader.LoadError.linked(URL(fileURLWithPath: "/tmp/config.yaml"), hard: false))))
+}
 #Preview("Config, Output tab") { pagePreview(OutputTab()) }
 #endif

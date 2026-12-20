@@ -80,7 +80,8 @@ enum DeviceScanPasses {
     /// with how many unsafe ids were left out. Nil when the data is not a list of computers.
     static func scanTargets(from data: Data)
         -> (targets: [ReportEngine.DeviceScanTarget], unsafe: Int)? {
-        guard let all = try? JSONDecoder().decode([ReportEngine.DeviceScanTarget].self, from: data)
+        guard let all = try? JSONDecoder().decode(
+            [ReportEngine.DeviceScanTarget].self, from: data.nullAsEmptyList)
         else { return nil }
         var targets: [ReportEngine.DeviceScanTarget] = []
         var seen = Set<String>()

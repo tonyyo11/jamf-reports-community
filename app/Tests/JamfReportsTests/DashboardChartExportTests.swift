@@ -253,20 +253,20 @@ final class DashboardChartExportTests: XCTestCase {
     /// for one, the same on every export (the slide's range line, the Trends subtitle, the
     /// adoption footnote, the table's "not shown" line and the totals under the donuts).
     func testExportCountTextsGroupDigitsAndSaySingularForOne() throws {
-        XCTAssertEqual(DashboardChartExport.counted(1, "device", "devices"), "1 device")
-        XCTAssertEqual(DashboardChartExport.counted(0, "device", "devices"), "0 devices")
-        XCTAssertEqual(DashboardChartExport.counted(1_234, "plan", "plans"), "1,234 plans")
+        XCTAssertEqual(ExportText.counted(1, "device", "devices"), "1 device")
+        XCTAssertEqual(ExportText.counted(0, "device", "devices"), "0 devices")
+        XCTAssertEqual(ExportText.counted(1_234, "plan", "plans"), "1,234 plans")
         let first = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-06T12:00:00Z"))
         let last = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-05T12:00:00Z"))
         XCTAssertEqual(
-            DashboardChartExport.snapshotRange(first: first, last: last, count: 30),
+            ExportText.snapshotRange(first: first, last: last, count: 30),
             "\(SummaryJSONParser.dateFormatter.string(from: first)) → "
                 + "\(SummaryJSONParser.dateFormatter.string(from: last)) · 30 snapshots")
         XCTAssertTrue(
-            DashboardChartExport.snapshotRange(first: first, last: last, count: 1_234)
+            ExportText.snapshotRange(first: first, last: last, count: 1_234)
                 .hasSuffix("· 1,234 snapshots"))
         XCTAssertTrue(
-            DashboardChartExport.snapshotRange(first: first, last: first, count: 1)
+            ExportText.snapshotRange(first: first, last: first, count: 1)
                 .hasSuffix("· 1 snapshot"))
         XCTAssertEqual(PatchTitlesTableExport.omittedLine(1), "+ 1 more title not shown")
         XCTAssertEqual(PatchTitlesTableExport.omittedLine(7), "+ 7 more titles not shown")
@@ -286,9 +286,9 @@ final class DashboardChartExportTests: XCTestCase {
     /// The Extension Attributes value export's footer names its source and its rows, and its
     /// canvas renders live and in demo mode (written for a person to look at when asked).
     func testTheValueExportFooterNamesItsSourceAndRows() throws {
-        XCTAssertEqual(DashboardChartExport.count(1_234), "1,234")
-        XCTAssertEqual(DashboardChartExport.count(999), "999")
-        XCTAssertEqual(DashboardChartExport.count(1_234_567), "1,234,567")
+        XCTAssertEqual(ExportText.count(1_234), "1,234")
+        XCTAssertEqual(ExportText.count(999), "999")
+        XCTAssertEqual(ExportText.count(1_234_567), "1,234,567")
         XCTAssertEqual(
             BarChartExportView.footerText(source: "ea-results", rows: 1_234),
             "Source: ea-results · Rows: 1,234")

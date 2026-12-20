@@ -889,7 +889,7 @@ struct CoreDashboard: Sendable {
     /// sheet ([fail]) instead of skipping it.
     private func loadAllDeviceComplianceRows() throws -> [DeviceComplianceRow] {
         let data = try loadLatestJSONData(names: Self.complianceKinds)
-        return try JSONDecoder().decode([DeviceComplianceRow].self, from: data)
+        return try JSONDecoder().decode([DeviceComplianceRow].self, from: data.nullAsEmptyList)
     }
 
     /// The rows a Mac figure counts: `loadAllDeviceComplianceRows` less the Macs the fleet scope
@@ -2457,7 +2457,8 @@ struct CoreDashboard: Sendable {
             guard let file = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
             else { return nil }
             guard let data = try? loadLatestJSONData(names: names),
-                  let rows = try? JSONDecoder().decode([ProtectComputerRow].self, from: data)
+                  let rows = try? JSONDecoder().decode(
+                      [ProtectComputerRow].self, from: data.nullAsEmptyList)
             else {
                 onLine?(.init(timestamp: Date(), level: .warn, text:
                     "[warn] Protect agents left out of the workbook: the newest "
@@ -3206,6 +3207,9 @@ struct CoreDashboard: Sendable {
         var fileVaultPct: Double?
         var sipPct: Double?
         var firewallPct: Double?
+        /// The stale threshold the four tier counts were bucketed under, which names their
+        /// day ranges.
+        var staleDays = 30
         var recentCount: Int?
         var offlineCount: Int?
         var inactiveCount: Int?
@@ -3356,6 +3360,7 @@ struct CoreDashboard: Sendable {
     /// `stale_basis` lists, which is the row's check-in day count (`days_since_contact`, or
     /// legacy `days_since_checkin`) unless the basis counts more.
     private func applyStaleAndManaged(to m: inout ExecutiveSummaryMetrics) {
+        m.staleDays = config.staleRule.days
         guard let all = loadLatestTyped(
             names: Self.complianceKinds, as: [DeviceComplianceRow].self), !all.isEmpty
         else { return }
@@ -3383,6 +3388,19 @@ struct CoreDashboard: Sendable {
         m.offlineCount = tierCounts[.offline]
         m.inactiveCount = tierCounts[.inactive]
         m.dormantCount = tierCounts[.dormant]
+    }
+
+    /// The Executive Summary's tier row label, naming the day range of the stale threshold the
+    /// counts used ("Recent (0–30d)", "Stale — Offline (31–90d)" at the default). English, as
+    /// every workbook label is.
+    private static func tierLabel(_ tier: StaleDeviceService.Tier, staleDays: Int) -> String {
+        let range = tier.dayRange(staleDays: staleDays, separator: "–")
+        switch tier {
+        case .recent: return "Recent (\(range))"
+        case .offline: return "Stale — Offline (\(range))"
+        case .inactive: return "Stale — Inactive (\(range))"
+        case .dormant: return "Stale — Dormant (\(range))"
+        }
     }
 
     /// Pure render helper: write metric rows from `metrics` into `ws`.
@@ -3432,11 +3450,11 @@ struct CoreDashboard: Sendable {
             ("FileVault Coverage", fmtPct(m.fileVaultPct)),
             ("SIP Coverage", fmtPct(m.sipPct)),
             ("Firewall Coverage", fmtPct(m.firewallPct)),
-            // "Recent" (0–30d) is healthy — only Offline/Inactive/Dormant are stale.
-            ("Recent (0–30d)", fmtInt(m.recentCount)),
-            ("Stale — Offline (31–90d)", fmtInt(m.offlineCount)),
-            ("Stale — Inactive (91–180d)", fmtInt(m.inactiveCount)),
-            ("Stale — Dormant (180d+)", fmtInt(m.dormantCount)),
+            // "Recent" is healthy — only Offline/Inactive/Dormant are stale.
+            (Self.tierLabel(.recent, staleDays: m.staleDays), fmtInt(m.recentCount)),
+            (Self.tierLabel(.offline, staleDays: m.staleDays), fmtInt(m.offlineCount)),
+            (Self.tierLabel(.inactive, staleDays: m.staleDays), fmtInt(m.inactiveCount)),
+            (Self.tierLabel(.dormant, staleDays: m.staleDays), fmtInt(m.dormantCount)),
             ("P0 Action Items (FV/SIP/FW gaps)", fmtInt(m.actionItemsP0)),
             ("P1 Action Items (Gatekeeper gaps)", fmtInt(m.actionItemsP1)),
         ]
@@ -3446,8 +3464,9 @@ struct CoreDashboard: Sendable {
             metricRows.insert((SecurityFleetCounts.hardwareEncryptedRowLabel, "\(n)"), at: at + 1)
         }
         // The tiers hold the Macs in contact and the stale ones; say how many are in neither.
+        let dormantLabel = Self.tierLabel(.dormant, staleDays: m.staleDays)
         if let n = m.unagedCount, n > 0,
-           let at = metricRows.firstIndex(where: { $0.0 == "Stale — Dormant (180d+)" }) {
+           let at = metricRows.firstIndex(where: { $0.0 == dormantLabel }) {
             metricRows.insert((Self.notCountedLabel, "\(n)"), at: at + 1)
         }
         // A Mac whose value Jamf did not report is in neither P0 nor P1; say how many.
@@ -3929,7 +3948,7 @@ struct CoreDashboard: Sendable {
             return nil
         }
         do {
-            return try JSONDecoder().decode(type, from: rawData)
+            return try JSONDecoder().decode(type, from: rawData.nullAsEmptyList)
         } catch {
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"
@@ -3984,7 +4003,8 @@ struct CoreDashboard: Sendable {
         snapshotData.attempts.withLock { $0 += 1 }
         #endif
         // An unreadable newest file is "no snapshot" (logged by name), not a thrown I/O error.
-        guard let data = BoundedFile.readLogged(url, inside: dataDir) else {
+        guard let data = BoundedFile.readNewestSnapshotLogged(url, kind: names, inside: dataDir)
+        else {
             snapshotData.failed.withLock { $0.insert(url) }
             throw CoreDashboardError.noCachedData(names: names)
         }
@@ -4028,11 +4048,18 @@ struct CoreDashboard: Sendable {
             #if DEBUG
             snapshotData.parses.withLock { $0 += 1 }
             #endif
-            cache[url] = try? JSONSerialization.jsonObject(with: data)
+            cache[url] = try? Self.parseSnapshot(data)
             return cache[url]
         }
         // Not cached: parse again so the caller gets the parser's own error.
-        return try parsed ?? JSONSerialization.jsonObject(with: data)
+        return try parsed ?? Self.parseSnapshot(data)
+    }
+
+    /// A saved snapshot's tree. jamf-cli prints `null` for an empty list, which Foundation
+    /// refuses unless fragments are allowed; it reads as no rows, as `[]` does.
+    private static func parseSnapshot(_ data: Data) throws -> Any {
+        let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        return object is NSNull ? [Any]() : object
     }
 
     #if DEBUG
@@ -4325,8 +4352,8 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
         case .noServerHealthData:
             return "No server-health source has been collected for this server"
         case .noCachedData(let names):
-            if let refusal = BoundedFile.sizeRefusal(forAnyOf: names) {
-                return "\(refusal.sentence); left out"
+            if let refusal = BoundedFile.refusalSentence(forAnyOf: names) {
+                return "\(refusal); left out"
             }
             return "No cached jamf-cli snapshot found for: \(names.joined(separator: ", "))"
         }

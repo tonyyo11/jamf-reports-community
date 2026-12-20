@@ -295,6 +295,10 @@ struct SecurityAgent: Identifiable, Sendable {
     enum Trend: String, Sendable { case up, flat, down }
     var id: String { name }
     let name: String
+    /// `name` and `column` come from config.yaml, so a screen shows them capped and cleaned like
+    /// any file text; `name` stays as written for identity.
+    var displayName: String { ConfigSchema.displayText(name) }
+    var displayColumn: String { ConfigSchema.displayText(column) }
     let installed: Int
     let pct: Double
     let column: String
@@ -544,6 +548,8 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     var source: String
     /// Whether the internal volume is hardware-encrypted (`HardwareEncryption`); nil unknown.
     var hardwareEncrypted: Bool? = nil
+    /// Two rows of this Mac disagreed about `hardwareEncrypted` (`merge`), so it stays nil.
+    var hardwareEncryptedConflicted = false
     /// Identifiers that, with `jamfID` and `serial`, say two rows are one Mac
     /// (`DeviceRecordMerger`). Nil when no source carried one. Nothing fills
     /// `platformID` yet: no Devices source reads the Platform API's device ID.
@@ -563,6 +569,8 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     var neverInventoried = false
     /// The management fields of the `computers` row (`ManagementHealth`); nil from any other source.
     var management: ManagementFacts? = nil
+    /// Two rows of this Mac disagreed about `management` (`merge`), so it stays nil.
+    var managementConflicted = false
 
     var displayName: String { name.isEmpty ? L("Unknown device") : name }
     var displaySerial: String { serial.isEmpty ? L("No serial") : serial }
@@ -629,17 +637,13 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
         firewall = firstNonEmpty(firewall, other.firewall)
         gatekeeper = firstNonEmpty(gatekeeper, other.gatekeeper)
         bootstrapToken = firstNonEmpty(bootstrapToken, other.bootstrapToken)
-        // Sources that disagree are not a guess either way (the hardware index's rule).
-        if let mine = hardwareEncrypted, let theirs = other.hardwareEncrypted {
-            hardwareEncrypted = mine == theirs ? mine : nil
-        } else {
-            hardwareEncrypted = hardwareEncrypted ?? other.hardwareEncrypted
-        }
-        if let mine = management, let theirs = other.management {
-            management = mine == theirs ? mine : nil
-        } else {
-            management = management ?? other.management
-        }
+        // Sources that disagree are not a guess either way, in any row order. A row with no
+        // answer takes the other's; `HardwareEncryption.index` treats that row as ambiguous.
+        (hardwareEncrypted, hardwareEncryptedConflicted) = Self.settled(
+            (hardwareEncrypted, hardwareEncryptedConflicted),
+            (other.hardwareEncrypted, other.hardwareEncryptedConflicted))
+        (management, managementConflicted) = Self.settled(
+            (management, managementConflicted), (other.management, other.managementConflicted))
         for failure in other.patchFailures where !patchFailures.contains(failure) {
             patchFailures.append(failure)
         }
@@ -649,6 +653,19 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
                 if !acc.contains(item) { acc.append(item) }
             }
             .joined(separator: " + ")
+    }
+
+    /// One fact of two merged rows. A row without it takes the other's, equal values stand, and
+    /// two that differ leave it unknown for good: `conflicted` keeps a later row from bringing
+    /// back one of the answers, so the order of a Mac's rows does not decide the verdict.
+    private static func settled<T: Equatable>(
+        _ mine: (value: T?, conflicted: Bool), _ theirs: (value: T?, conflicted: Bool)
+    ) -> (T?, Bool) {
+        if mine.conflicted || theirs.conflicted { return (nil, true) }
+        guard let first = mine.value, let second = theirs.value else {
+            return (mine.value ?? theirs.value, false)
+        }
+        return first == second ? (first, false) : (nil, true)
     }
 
     static func empty(id: String, source: String) -> DeviceInventoryRecord {
@@ -1462,8 +1479,13 @@ struct TrendSeries: Identifiable, Sendable {
             if case .compliance = self, complianceIsProxy {
                 return L("Compliance (4-control proxy)")
             }
-            if case .compliance = self, let b = benchmarkLabel, !b.isEmpty { return b }
-            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty { return L("\(e) coverage") }
+            // Both names come from config.yaml: capped and stripped like every file text.
+            if case .compliance = self, let b = benchmarkLabel, !b.isEmpty {
+                return ConfigSchema.displayText(b)
+            }
+            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty {
+                return L("\(ConfigSchema.displayText(e)) coverage")
+            }
             return displayLabel
         }
         var unit: String {

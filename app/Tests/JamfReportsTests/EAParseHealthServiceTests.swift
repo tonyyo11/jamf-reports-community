@@ -298,6 +298,38 @@ final class EAParseHealthServiceTests: XCTestCase {
         XCTAssertEqual(Service.coverageDrift(dataDir: dir), [])
     }
 
+    /// A `null` day is passed over, so the drift is taken between the two newest days with
+    /// rows, not read as every EA falling to 0%.
+    func testCoverageDriftSkipsANullDay() throws {
+        let older = [("Mac1", "FileVault", "Encrypted"), ("Mac2", "FileVault", "Encrypted")]
+        let newer = [("Mac1", "FileVault", "Encrypted"), ("Mac2", "FileVault", "")]
+        func drift(newestDay text: String?) throws -> [Service.CoverageDrift] {
+            let dir = try makeTempDataDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try writeSnapshot(in: dir, name: "ea-results_20260601T080000.json", rows: older)
+            try writeSnapshot(in: dir, name: "ea-results_20260602T080000.json", rows: newer)
+            if let text {
+                try Data(text.utf8).write(
+                    to: dir.appendingPathComponent("ea-results/ea-results_20260603T080000.json"))
+            }
+            return Service.coverageDrift(dataDir: dir)
+        }
+        let without = try drift(newestDay: nil)
+        XCTAssertEqual(try XCTUnwrap(without.first).currentPct, 50, accuracy: 0.001)
+        XCTAssertEqual(try drift(newestDay: "null"), without)
+    }
+
+    /// Two days that each hold `[]` are a computed drift of nothing, a stable reading, and not
+    /// "not enough days to compare": only a `null` day is passed over.
+    func testTwoEmptyDaysAreAStableReadingNotInsufficientData() throws {
+        let dir = try makeTempDataDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for name in ["ea-results_20260601T080000.json", "ea-results_20260602T080000.json"] {
+            try Data("[]".utf8).write(to: dir.appendingPathComponent("ea-results/\(name)"))
+        }
+        XCTAssertEqual(Service.coverageDriftOutcome(dataDir: dir), .computed([]))
+    }
+
     func testCoverageDriftMissingDirectoryReturnsEmpty() {
         let dir = URL(fileURLWithPath: "/nonexistent-\(UUID().uuidString)")
         XCTAssertEqual(Service.coverageDrift(dataDir: dir), [])

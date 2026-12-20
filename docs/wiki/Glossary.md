@@ -651,8 +651,9 @@ device has never had counts as older than any number of days, except Last Contac
 ignored when missing. The Overview counts stale Macs from compliance data, including Macs
 with no Jamf binary; Devices counts from the device inventory and lists a Mac with no binary
 under its own reason, so the two figures can differ.
-Outreach dashboard tiers further bucket by that stale age into Recent (0–30d) / Offline
-(31–90d) / Inactive (91–180d) / Dormant (180d+). *see also: contact gap, recon.*
+Outreach dashboard tiers further bucket by that stale age into Recent / Offline / Inactive /
+Dormant: up to the threshold, up to 3 times it, up to 6 times it, and beyond (0–30d / 31–90d /
+91–180d / 181d and over at the default of 30). *see also: contact gap, recon.*
 
 ### Stand-down
 A scheduled collect declining to run because another Mac collected the same

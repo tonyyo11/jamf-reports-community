@@ -278,7 +278,7 @@ final class SlideImageTests: XCTestCase {
         let changed = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-12-03"))
         let dates = try ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]
             .map { try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: $0)) }
-        let reason = FleetScope.changeReason(from: "", to: "unmanagedOut")
+        let reason = FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut)
         return .trend(TrendSlide(
             metric: .stale, title: title,
             series: [ChartSeries(
@@ -295,7 +295,7 @@ final class SlideImageTests: XCTestCase {
     func testALongDefinitionChangeReasonIsNotCut() throws {
         let chart = try longReasonChart()
         let notes = try XCTUnwrap(SlideImage.notes(for: chart).last)
-        let reason = FleetScope.changeReason(from: "", to: "unmanagedOut")
+        let reason = FleetScope.changeReason(from: "", to: RecordedFleetScope.unmanagedOut)
         // The room the layout gives a footer row, not a wider one a row could pass.
         let size = ChartRenderer.defaultSize
         let lay = ChartRenderer.layout(

@@ -112,6 +112,23 @@ enum CollectedEACandidates {
     static let valuesKind = "ea-results"
     static let definitionsKind = "computer-extension-attributes"
 
+    /// The walkthrough's whole read: the workspace's data folder (`.noDataFolder` when the path
+    /// rules refuse it), the columns config.yaml already tracks, then the files. Both reads
+    /// touch the workspace folder, so the sheet runs this off the main actor.
+    static func load(profile: String) -> CollectedEARead {
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .collect) else {
+            return .noDataFolder
+        }
+        return load(dataDir: dir, tracked: trackedColumns(profile: profile))
+    }
+
+    /// Columns `config.yaml` already tracks as custom EAs or security agents; none when it does
+    /// not load, which the adopt step then refuses on its own read.
+    static func trackedColumns(profile: String) -> Set<String> {
+        guard let state = try? ConfigService.load(profile: profile).state else { return [] }
+        return Set(state.customEAs.map(\.column) + state.securityAgents.map(\.column))
+    }
+
     /// Candidates from the newest `ea-results` and `computer-extension-attributes` snapshots of
     /// `dataDir`, flagged against the columns `config.yaml` already tracks. A kind with no file
     /// is absent; a kind whose file cannot be read or decoded is named in `unreadable`, and an
@@ -123,8 +140,7 @@ enum CollectedEACandidates {
             let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
             // A linked folder, or a newest entry that is not a regular file, is there and
             // cannot be read: the seam every reader that claims "none collected" asks first.
-            if FileManager.isLink(folder)
-                || FileManager.plantedNewestSnapshot(in: folder, fileExtension: "json") != nil {
+            if FileManager.isUnreadableSnapshotFolder(folder) {
                 unreadable.append(kind)
                 return nil
             }
@@ -146,7 +162,7 @@ enum CollectedEACandidates {
             return decoded.rows
         } ?? []
         let definitions = read(definitionsKind) {
-            try? JSONDecoder().decode([ExtensionAttribute].self, from: $0)
+            try? JSONDecoder().decode([ExtensionAttribute].self, from: $0.nullAsEmptyList)
         } ?? []
         return CollectedEARead(
             candidates: build(rows: rows, definitions: definitions, tracked: tracked),

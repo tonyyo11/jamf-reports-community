@@ -80,6 +80,9 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
             for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config,
             computerDates: dates)
         snapshot.scopeNote = posture.scopeNote
+        // A file that was there and did not read leaves no share to show; "No data yet" is for
+        // a folder with nothing in it.
+        if posture.loadError != nil { snapshot.unread = .data }
         return snapshot
     }
 }
@@ -133,6 +136,7 @@ struct ScoreFactorsCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 ScoreFactorsHeader(
                     count: factors.count, isDefault: workspace.securityPolicy.scoreFactors == nil,
+                    listKnown: Self.listIsKnown(snapshot),
                     demo: workspace.demoMode, onDefaults: { save(nil) })
                 Text(Self.intro)
                     .font(.caption)
@@ -145,9 +149,9 @@ struct ScoreFactorsCard: View {
                 EDRAgentPickerRow(names: agentNames, onFailure: { saveFailure = $0 },
                                   onSaved: noting)
             }
-            // An edit before this profile's read lands would write a list built without it.
-            .disabled(workspace.demoMode || loadedProfile != workspace.profile
-                || snapshot.unread == .config)
+            .disabled(!Self.editsEnabled(
+                snapshot: snapshot, demo: workspace.demoMode,
+                loaded: pinned != nil || loadedProfile == workspace.profile))
             .help(workspace.demoMode ? DemoData.liveOnlyHelp : "")
         }
         .accessibilityElement(children: .contain)
@@ -236,6 +240,21 @@ struct ScoreFactorsCard: View {
 
     // MARK: Pure helpers
 
+    /// With config.yaml unread the list the workspace saved is not known, so the header does not
+    /// say it is the defaults or how many factors it holds.
+    static func listIsKnown(_ snapshot: ScoreFactorsSnapshot) -> Bool {
+        snapshot.unread != .config
+    }
+
+    /// Whether the factor list and the EDR picker take edits. An edit writes the whole list,
+    /// built from what the card read: before this profile's read lands, or when config.yaml
+    /// could not be read (the agents, baselines and saved list are unknown), it would be built
+    /// without them. `WorkspaceStore.saveScoreFactors` refuses the second case too, for a file
+    /// that stopped loading after this read.
+    static func editsEnabled(snapshot: ScoreFactorsSnapshot, demo: Bool, loaded: Bool) -> Bool {
+        !demo && loaded && snapshot.unread != .config
+    }
+
     static func unreadSentence(_ unread: ScoreFactorsSnapshot.Unread) -> String {
         switch unread {
         case .config:
@@ -286,6 +305,13 @@ struct ScoreFactorsCard: View {
     ) -> String {
         if let control = factor.kind.control, policy.level(for: control) == .ignore {
             return L("Not counted: \(control.displayName) is set to Ignore above")
+        }
+        // The agent and baseline names live in config.yaml: unread, they are unknown, not absent.
+        if snapshot.unread == .config {
+            switch factor.kind {
+            case .agent, .mscp: return L("Could not be read")
+            default: break
+            }
         }
         switch factor.kind {
         case .agent where SecurityControlPolicy.configuredName(
@@ -348,6 +374,7 @@ struct ScoreFactorsCard: View {
 private struct ScoreFactorsHeader: View {
     let count: Int
     let isDefault: Bool
+    let listKnown: Bool
     let demo: Bool
     let onDefaults: () -> Void
 
@@ -355,9 +382,11 @@ private struct ScoreFactorsHeader: View {
         HStack {
             SectionHeader(title: L("Security Score Factors"))
             Spacer()
-            Pill(text: isDefault ? L("Defaults")
-                    : count == 1 ? L("\(count) factor") : L("\(count) factors"), tone: .teal,
-                 icon: isDefault ? "checkmark" : "slider.horizontal.3")
+            if listKnown {
+                Pill(text: isDefault ? L("Defaults")
+                        : count == 1 ? L("\(count) factor") : L("\(count) factors"), tone: .teal,
+                     icon: isDefault ? "checkmark" : "slider.horizontal.3")
+            }
             PNPButton(title: L("Use defaults"), size: .sm, action: onDefaults)
                 .disabled(demo || isDefault)
                 .help(demo ? DemoData.liveOnlyHelp
@@ -471,11 +500,26 @@ private struct EDRAgentPickerRow: View {
 }
 
 #if DEBUG
+@MainActor
+private func unwritableStore(
+    factors: [SecurityScoreFactor]? = nil
+) -> WorkspaceStore {
+    let store = WorkspaceStore(demoMode: false)
+    store.profile = ""
+    store.securityPolicy.scoreFactors = factors
+    return store
+}
+
 /// The card with a snapshot a failed read leaves, dark, at the minimum page width.
 @MainActor
-func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
+func scoreFactorsPreview(
+    _ pin: ScoreFactorsSnapshot, factors: [SecurityScoreFactor]? = nil
+) -> some View {
+    // A pinned card is editable unless the state turns it off, and a canvas click must not write
+    // a real file: an empty profile name is one the writers refuse (a demo store would dim the
+    // card and hide the state under review).
     ScoreFactorsCard(pinned: pin)
-        .environment(WorkspaceStore(demoMode: true))
+        .environment(unwritableStore(factors: factors))
         .padding(20)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
@@ -484,6 +528,16 @@ func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
 
 #Preview("Scoring: config.yaml unread") {
     scoreFactorsPreview(ScoreFactorsSnapshot(unread: .config))
+}
+/// The list names an agent and an mSCP factor, whose names live in the file that was not read.
+#Preview("Scoring: config.yaml unread, agent and baseline factors") {
+    scoreFactorsPreview(
+        ScoreFactorsSnapshot(unread: .config),
+        factors: [
+            SecurityScoreFactor(.fileVault, weight: 15),
+            SecurityScoreFactor(.agent, weight: 10, target: "Falcon"),
+            SecurityScoreFactor(.mscp, weight: 10),
+        ])
 }
 #Preview("Scoring: collected data unread") {
     scoreFactorsPreview(ScoreFactorsSnapshot(

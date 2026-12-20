@@ -203,6 +203,8 @@ struct AuditView: View {
     /// config.yaml is there and does not load: the cards below judge by the built-in defaults.
     @State private var configUnreadable = false
     @State private var mobileFindingList: [AuditFinding] = []
+    /// The profile's load and a scope reload both read the mobile findings: the later one paints.
+    @State private var mobileReads = ReadSequence()
     @State private var mobileScopeNote: FleetScopeNote?
 
     @State private var isRunningAudit = false
@@ -1346,9 +1348,12 @@ struct AuditView: View {
     /// when a save or a collect may have moved it (`savedScopeLoadKey`), without the loading
     /// card the reload of every other part brings.
     private func loadMobileFindings(profile: String) async {
+        let ticket = mobileReads.begin()
         let staleDays = workspace.configState.staleRule.days
         guard let mobile = await ScreenLoad.paint(
-            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            stillCurrent: {
+                profile == workspace.profile && !workspace.demoMode && mobileReads.isLatest(ticket)
+            },
             read: {
                 mobileDevicesFindings(
                     profile: profile, staleDays: staleDays, now: Date(),
@@ -1435,10 +1440,8 @@ struct AuditView: View {
         let auditSnapshots = await bridge.cachedJSONSnapshots(profile: loadProfile, type: "audit", limit: 2)
         guard !superseded() else { return }
         let platformSource = await Task.detached(priority: .userInitiated) {
-            let config = ProfileService.workspaceURL(for: loadProfile).flatMap {
-                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-            }
-            return AuditRows.platformSource(config: config, workspace: loadProfile)
+            AuditRows.platformSource(
+                read: ConfigLoader.read(profile: loadProfile), workspace: loadProfile)
         }.value
         let platformSnapshots = platformSource == .snapshot
             ? await bridge.cachedJSONSnapshots(
@@ -1470,7 +1473,8 @@ struct AuditView: View {
             let decoded = split.shown
             failedCommandTotal = split.failedCommandTotal
             findings = AuditRows.merged(decoded, platform: platformNow ?? [])
-            platformChecksNotRead = platformSource == .snapshot && platformNow == nil
+            platformChecksNotRead = [.snapshot, .unknown].contains(platformSource)
+                && platformNow == nil
             platformStamp = stamp
             lastAuditDate = current.modified
 

@@ -10,8 +10,8 @@ struct SecurityCloudSummaryFigures: Equatable, Sendable {
     /// By lower-cased `riskCategory`; nil when no row carries one.
     var riskCounts: [String: Int]?
     /// The match was not made because an input was past `max_cache_age_hours`, could not be read
-    /// or leaves out other Macs than the day did, so this run measured no share: the summary
-    /// keeps the earlier `matched` instead of blanking it.
+    /// or leaves out a different number of Macs than the day did, so this run measured no share:
+    /// the summary keeps the earlier `matched` instead of blanking it.
     var matchWithheld = false
 }
 
@@ -134,7 +134,9 @@ struct SecurityRiskRow: Decodable, Equatable, Sendable {
         return osType == osType.uppercased() ? osType.capitalized : osType
     }
 
-    /// The rows in a `security-risk` snapshot; nil when `data` is not a list of objects.
+    /// The rows in a `security-risk` snapshot; nil when `data` is not a list of objects. The app
+    /// saves it after `reducingSecurityRisk`, which writes `[]` for a `null` answer, so `null`
+    /// here is a damaged file.
     static func rows(from data: Data) -> [SecurityRiskRow]? {
         try? JSONDecoder().decode([SecurityRiskRow].self, from: data)
     }

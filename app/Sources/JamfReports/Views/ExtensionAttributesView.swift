@@ -650,7 +650,7 @@ struct BarChartExportView: View {
     /// count groups its digits as an en_US `Text` literal did before this was a plain string (a
     /// `verbatim:` interpolation prints "1234").
     nonisolated static func footerText(source: String, rows: Int) -> String {
-        "Source: \(source) · Rows: \(DashboardChartExport.count(rows))"
+        "Source: \(source) · Rows: \(ExportText.count(rows))"
     }
 
     private struct ExportBar: Identifiable {
@@ -769,7 +769,7 @@ struct BarChartExportView: View {
             Text(label.uppercased())
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.Chart.textTertiary)
-            Text(verbatim: DashboardChartExport.count(count))
+            Text(verbatim: ExportText.count(count))
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.Chart.textPrimary)
         }

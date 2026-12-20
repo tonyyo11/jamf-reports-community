@@ -216,7 +216,7 @@ struct PatchView: View {
                 actionHint: L("Filters the patch titles table to failing titles")
             )
             let failing = snapshot.devicesWithFailures
-            let failingTile = Self.failuresTile(failing)
+            let failingTile = Self.failuresTile(failing, unreadable: snapshot.failuresUnreadable)
             StatTile(
                 label: L("Devices With Failures"),
                 value: failingTile.value,
@@ -233,9 +233,21 @@ struct PatchView: View {
 
     /// The Devices With Failures tile's figure and caption. No failure scan read: a dash and
     /// the reason, as the Failures column shows, where 0 would claim a fleet with none failing.
-    nonisolated static func failuresTile(_ count: Int?) -> (value: String, sub: String) {
-        guard let count else { return ("—", L("Failure scan not run")) }
+    /// A scan file that is there and cannot be read says so, not that no scan was run.
+    nonisolated static func failuresTile(
+        _ count: Int?, unreadable: Bool
+    ) -> (value: String, sub: String) {
+        guard let count else {
+            let reason = unreadable
+                ? L("Failure scan could not be read") : L("Failure scan not run")
+            return ("—", reason)
+        }
         return ("\(count)", L("Requiring attention"))
+    }
+
+    /// The Failures column's text for a title when no failure scan was read.
+    nonisolated static func failuresColumnFallback(unreadable: Bool) -> String {
+        unreadable ? L("Failure scan could not be read") : L("No failure scan collected")
     }
 
     /// The Macs with a failed patch, carrying the count the tile shows. The tile counts every
@@ -319,6 +331,8 @@ struct PatchView: View {
                     .help("Save the patch titles table as a PNG image")
                 }
                 let failingDevices = snapshot.failingDevicesByTitle
+                let noFailureScan = Self.failuresColumnFallback(
+                    unreadable: snapshot.failuresUnreadable)
                 // The longer headers ("Latest Version", "Days Behind") did not fit their columns
                 // on a 640 pt page; the workbook keeps those names. Each header title keeps its
                 // width in any language, and Title gives up what that costs: it takes what the
@@ -417,7 +431,7 @@ struct PatchView: View {
                             .accessibilityLabel(failureCount.map {
                                 $0 == 1 ? L("\($0) device with patch failures")
                                     : L("\($0) devices with patch failures")
-                            } ?? L("No failure scan collected"))
+                            } ?? noFailureScan)
                             .countHelp(.patchFailures(failureCount))
                     }
                     .width(min: failures.min, ideal: failures.ideal, max: failures.max)
@@ -816,7 +830,7 @@ struct PatchTitlesTableExport: View {
     nonisolated static func omittedLine(_ omitted: Int) -> String {
         omitted == 1
             ? "+ 1 more title not shown"
-            : "+ \(DashboardChartExport.count(omitted)) more titles not shown"
+            : "+ \(ExportText.count(omitted)) more titles not shown"
     }
 
     var body: some View {
@@ -918,12 +932,15 @@ struct PatchTitlesTableExport: View {
     return pagePreview(PatchView(), workspace: workspace)
 }
 
-/// The Devices With Failures tile with no failure scan read, a scan that found none, and one
-/// that found some. Demo data always has a scan, so the dash is not reachable from the screen.
+/// The Devices With Failures tile with no failure scan read, a scan file that cannot be read, a
+/// scan that found none, and one that found some. Demo data always has a scan, so the dashes are
+/// not reachable from the screen.
 #Preview("Patch failures tile: scanned or not") {
     EqualHeightTileGrid(minTileWidth: 220) {
-        ForEach([nil, 0, 12] as [Int?], id: \.self) { count in
-            let tile = PatchView.failuresTile(count)
+        let cases: [(count: Int?, unreadable: Bool)] = [
+            (nil, false), (nil, true), (0, false), (12, false)]
+        ForEach(Array(cases.enumerated()), id: \.offset) { _, item in
+            let tile = PatchView.failuresTile(item.count, unreadable: item.unreadable)
             StatTile(
                 label: L("Devices With Failures"), value: tile.value, sub: tile.sub,
                 fillsHeight: true)

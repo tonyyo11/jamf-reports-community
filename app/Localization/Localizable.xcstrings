@@ -9649,6 +9649,52 @@
         }
       }
     },
+    "%@ severity alerts: %lld of %lld total" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnungen mit Schweregrad %@: %lld von %lld gesamt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ severity alerts: %2$lld of %3$lld total"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas de gravedad %@: %lld de %lld en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertes de gravité %@ : %lld sur %lld au total"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avvisi di gravità %@: %lld su %lld totali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重大度%1$@のアラート: 全%3$lld件中%2$lld件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertas de severidade %@: %lld de %lld no total"
+          }
+        }
+      }
+    },
     "%@ severity alerts: %lld of %lld total, %@ percent" : {
       "localizations" : {
         "de" : {
@@ -13342,6 +13388,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %lld dispositivos, %@"
+          }
+        }
+      }
+    },
+    "%@: %lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld von %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$lld of %3$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld de %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : %lld sur %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld di %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %3$lld件中%2$lld件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %lld de %lld"
           }
         }
       }
@@ -61509,6 +61601,46 @@
         }
       }
     },
+    "Couldn't read the latest compliance snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Compliance-Snapshot konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de cumplimiento: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de conformité — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di conformità: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のコンプライアンススナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de conformidade mais recente — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
     "Couldn't read the latest security snapshot — %@." : {
       "localizations" : {
         "de" : {
@@ -61545,6 +61677,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de segurança mais recente — %@."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest security snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Sicherheits-Snapshot konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de seguridad: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de sécurité — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のセキュリティスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de segurança mais recente — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
           }
         }
       }
@@ -76746,6 +76918,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Títulos com falha"
+          }
+        }
+      }
+    },
+    "Failure scan could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlerscan konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el análisis de fallos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’analyse des échecs n’a pas pu être lue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere la scansione degli errori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗スキャンを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a varredura de falhas"
           }
         }
       }
@@ -179897,6 +180109,46 @@
         }
       }
     },
+    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. The Config tab says what is wrong with the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Der Tab Konfiguration zeigt, was mit der Datei nicht stimmt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. La pestaña Configuración indica qué le pasa al archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. L’onglet Config indique ce qui ne va pas dans le fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. La scheda Config indica cosa non va nel file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。ファイルの問題は構成タブで確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. A aba Config mostra o que há de errado com o arquivo."
+          }
+        }
+      }
+    },
     "config.yaml could not be read, so the shares and the Unmanaged devices setting are not shown and the factors cannot be edited until it can." : {
       "localizations" : {
         "de" : {
@@ -180017,6 +180269,46 @@
         }
       }
     },
+    "config.yaml could not be read: it is missing, too large, not UTF-8 text or not a regular file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden: Die Datei fehlt, ist zu groß, ist kein UTF-8-Text oder ist keine reguläre Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml: falta, es demasiado grande, no es texto UTF-8 o no es un archivo normal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu : le fichier est absent, trop volumineux, n’est pas du texte UTF-8 ou n’est pas un fichier ordinaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml: manca, è troppo grande, non è testo UTF-8 o non è un file normale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めませんでした。ファイルがない、大きすぎる、UTF-8 テキストではない、または通常のファイルではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml: ele não existe, é grande demais, não é texto UTF-8 ou não é um arquivo comum."
+          }
+        }
+      }
+    },
     "config.yaml could not be read; Jamf Pro is not backed up here (%@). Fix the file in Config Doctor, then choose." : {
       "localizations" : {
         "de" : {
@@ -180133,6 +180425,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O config.yaml ainda não existe. Salvar a partir de outra aba o cria."
+          }
+        }
+      }
+    },
+    "config.yaml does not load, so nothing was saved: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml lässt sich nicht laden, daher wurde nichts gespeichert: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no se carga, así que no se ha guardado nada: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ne se charge pas, donc rien n’a été enregistré : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non si carica, quindi non è stato salvato nulla: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めないため、何も保存されませんでした: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não carrega, então nada foi salvo: %@"
           }
         }
       }
@@ -185710,6 +186042,52 @@
         }
       }
     },
+    "lookback_days %lld is outside 1 to %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld liegt außerhalb von 1 bis %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "lookback_days %1$lld is outside 1 to %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld está fuera del rango de 1 a %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld est hors de la plage de 1 à %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld è fuori dall’intervallo da 1 a %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lldは1〜%lldの範囲外です"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld está fora do intervalo de 1 a %lld"
+          }
+        }
+      }
+    },
     "mSCP Compliance" : {
       "localizations" : {
         "de" : {
@@ -188986,6 +189364,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não reportado: %lld"
+          }
+        }
+      }
+    },
+    "not reported: %lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht gemeldet: %lld von %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no notificado: %lld de %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non signalé : %lld sur %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non riportato: %lld su %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未報告: %lld/%lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não reportado: %lld de %lld"
           }
         }
       }

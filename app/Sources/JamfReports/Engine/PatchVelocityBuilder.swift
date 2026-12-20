@@ -239,7 +239,8 @@ enum PatchVelocityBuilder {
         var byDay: [String: DayRows] = [:]
         for url in jsonFiles {
             guard let data = BoundedFile.readLogged(url, inside: dataDir) else { continue }
-            guard let rows = try? JSONDecoder().decode([PatchStatusRow].self, from: data) else {
+            guard let rows = try? JSONDecoder().decode(
+                [PatchStatusRow].self, from: data.nullAsEmptyList) else {
                 AppLogger.platform.notice(
                     "PatchVelocityBuilder: patch-status \(url.lastPathComponent, privacy: .private) undecodable — skipped"
                 )

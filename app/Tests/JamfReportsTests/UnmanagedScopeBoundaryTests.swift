@@ -29,9 +29,10 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
 
     // MARK: a share kept from an earlier run
 
-    /// A rebuild carries the earlier match shares only from a day that left out the same Macs:
-    /// finalize can withhold the new match, and the share kept must describe the marker's Macs.
-    func testARebuildKeepsAnEarlierMatchShareOnlyFromADayThatLeftOutTheSameDevices() {
+    /// A rebuild carries the earlier match shares only from a day that left out as many Macs:
+    /// finalize can withhold the new match, and the share kept was counted over as many left-out
+    /// Macs as the marker names. The marker lists counts, so this is not proof of the same Macs.
+    func testARebuildKeepsAnEarlierMatchShareOnlyFromADayThatLeftOutAsManyDevices() {
         func scope(macs: Int, mobile: Int = 2) -> RecordedFleetScope {
             RecordedFleetScope(
                 macsKey: Self.out, mobileKey: Self.out, macsLeftOut: macs, mobileLeftOut: mobile)
@@ -373,8 +374,8 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             .init(met: 1, of: 2),
             "the newer file leaves out another Mac than the day did, so the day's share stands")
         XCTAssertEqual(
-            lines.leftOut, ["[info] Security Cloud match left out: the files now leave out other "
-                + "Macs than the day"],
+            lines.leftOut, ["[info] Security Cloud match left out: the files now count a different "
+                + "number of Macs than the day"],
             "withheld by the marker, not by the age of a file")
         guard case .read(_, _, let derived?) = DeviceInventoryService.readComputerRecordsSplit(
             profile: fixture.profile, scope: FleetScopeWorkspace.on)
@@ -455,7 +456,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         let workspace = try WorkspaceID(validating: fixture.profile)
         let on = FleetScope(excludesUnmanaged: true)
         let protectLines = LineLog(), securityCloudLines = LineLog()
-        let why = "the files now leave out other Macs than the day"
+        let why = "the files now count a different number of Macs than the day"
         func protect(withheld reason: String?) throws -> ProtectSummaryFigures.Computers {
             try XCTUnwrap(ReportEngine.protectSummaryFigures(
                 dataDir: fixture.dataDir, workspace: workspace, landed: ["protect-computers"],
@@ -506,9 +507,13 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         let later = try finalize(FleetScopeWorkspace.day, keys: nil)
         XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
         XCTAssertEqual(later.securityCloudDeviceCount, 1, "the count is this run's own")
+        XCTAssertNil(first.matchesCarried, "a share this run measured is not marked")
+        XCTAssertEqual(
+            later.matchesCarried, CarriedMatches(securityCloud: true),
+            "the kept share is named on the day, so a rule on today's figure skips it")
     }
 
-    /// Keys derived from files that leave out the same Macs as the day are the day's own: the
+    /// Keys derived from files that leave out as many Macs as the day are the day's own: the
     /// match counts, so a kept day still takes the newest Security Cloud rows.
     func testKeysDerivedFromFilesThatAgreeWithTheDayCountTheNewMatch() throws {
         try fixture.install()
@@ -524,6 +529,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         let later = try finalize(FleetScopeWorkspace.day, keys: nil)
         XCTAssertEqual(later.securityCloudMatched, .init(met: 1, of: 1))
         XCTAssertEqual(later.securityCloudDeviceCount, 1)
+        XCTAssertNil(later.matchesCarried)
     }
 
     /// The summary builder treats a compliance file past `max_cache_age_hours` as absent and
@@ -579,6 +585,8 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(later.protectMatched, first.protectMatched)
         XCTAssertEqual(later.protectComputerCount, 1, "the count is this run's own")
         XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertNil(first.matchesCarried)
+        XCTAssertEqual(later.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
         XCTAssertEqual(
             lines.all.filter { $0.contains("the computers file could not be read") }.count, 2)
     }
@@ -610,6 +618,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(later.protectMatched, first.protectMatched)
         XCTAssertEqual(later.protectComputerCount, 1, "the count is this run's own")
         XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(later.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
         XCTAssertEqual(
             lines.all.filter { $0.contains("the computers file could not be read") }.count, 2,
             "one line for each match")

@@ -33,6 +33,16 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// The days the group Security Score has no figure because the workspaces that scored them
     /// used different definitions; nil when every day with a score has one.
     var scoreGap: ScoreGap? = nil
+    /// The days the group Patch % has no figure because the workspaces that recorded it used
+    /// different definitions; nil when every day with a patch figure has one.
+    var patchGap: PatchGap? = nil
+
+    /// The days the group Patch % is left out, oldest first, and whether that is every day with a
+    /// patch figure, so the line is gone.
+    struct PatchGap: Sendable, Equatable {
+        let days: [String]
+        let drawsNothing: Bool
+    }
 
     /// The days a group figure is left out, oldest first, and whether that is every day with a
     /// score (a fleet whose workspaces are scored differently for good), so the line is gone.
@@ -134,7 +144,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
             mixedScope: rollup.mixedScope,
             withheld: rollup.withheld,
             definitionBreaks: definitionBreaks(members),
-            scoreGap: scoreGap(members)
+            scoreGap: scoreGap(members),
+            patchGap: patchGap(members)
         )
     }
 
@@ -256,16 +267,17 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// The breaks that fall on a day the line has a point. The score line has none on a day its
     /// workspaces mix definitions, so a workspace's own scope change on such a day breaks the
     /// line where it draws again: dropped, the line would rejoin across it. Another figure's
-    /// workspace that plots on its flip day always has a point there.
+    /// workspace that plots on its flip day always has a point there. A break on the line's
+    /// first drawn day, carried or not, has no day before it to differ from and is dropped.
     private static func onDrawnDays(
         _ found: [DefinitionBreak], drawn: Set<String>, metric: TrendSeries.Metric
     ) -> [DefinitionBreak] {
         let ahead = drawn.sorted()
         return found.compactMap { entry in
-            if drawn.contains(entry.date) { return entry }
-            guard metric == .securityScore, let next = ahead.first(where: { $0 > entry.date })
-            else { return nil }
-            return DefinitionBreak(metric: metric, date: next, reason: entry.reason)
+            let date = drawn.contains(entry.date) ? entry.date
+                : metric == .securityScore ? ahead.first(where: { $0 > entry.date }) : nil
+            guard let date, date != ahead.first else { return nil }
+            return DefinitionBreak(metric: metric, date: date, reason: entry.reason)
         }
     }
 
@@ -404,6 +416,17 @@ struct FleetWorkbookModel: Sendable, Equatable {
             markOnly: left.allSatisfy {
                 FleetRollup.scoreGroupDiffersByMarkOnly(scoredDays[$0] ?? [])
             })
+    }
+
+    /// The days `FleetRollup.groupPatch` leaves out, from the days that have a patch figure at
+    /// all: a day no workspace recorded it on is an absence, not a mix of definitions.
+    private static func patchGap(
+        _ members: [(profile: String, summaries: [DailySummary])]
+    ) -> PatchGap? {
+        let patchDays = daysByDate(members).filter { $0.value.contains { plots($0, .patch) } }
+        let left = patchDays.filter { FleetRollup.groupPatch($0.value) == nil }.keys.sorted()
+        guard !left.isEmpty else { return nil }
+        return PatchGap(days: left, drawsNothing: left.count == patchDays.count)
     }
 
     private static func trend(

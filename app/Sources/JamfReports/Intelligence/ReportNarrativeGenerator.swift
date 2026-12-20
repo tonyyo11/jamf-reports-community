@@ -42,10 +42,13 @@ struct ReportNarrativeInput: Sendable {
         appendPct(&lines, "FileVault coverage", metrics.fileVaultPct)
         appendPct(&lines, "SIP coverage", metrics.sipPct)
         appendPct(&lines, "Firewall coverage", metrics.firewallPct)
-        appendInt(&lines, "Recently seen devices (0-30d)", metrics.recentCount)
-        appendInt(&lines, "Stale devices offline (31-90d)", metrics.offlineCount)
-        appendInt(&lines, "Stale devices inactive (91-180d)", metrics.inactiveCount)
-        appendInt(&lines, "Stale devices dormant (180d+)", metrics.dormantCount)
+        func range(_ tier: StaleDeviceService.Tier) -> String {
+            tier.dayRange(staleDays: metrics.staleDays, separator: "-")
+        }
+        appendInt(&lines, "Recently seen devices (\(range(.recent)))", metrics.recentCount)
+        appendInt(&lines, "Stale devices offline (\(range(.offline)))", metrics.offlineCount)
+        appendInt(&lines, "Stale devices inactive (\(range(.inactive)))", metrics.inactiveCount)
+        appendInt(&lines, "Stale devices dormant (\(range(.dormant)))", metrics.dormantCount)
         // The tiers leave these out: the model must not read them as seen recently.
         if let n = metrics.unagedCount, n > 0 {
             appendInt(

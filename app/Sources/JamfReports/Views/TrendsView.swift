@@ -304,12 +304,17 @@ struct TrendsView: View {
 
     /// A metric value as the hero shows it, whole. No value is a dash: "0%" would read as
     /// measured.
-    nonisolated static func metricValueText(_ value: Double?, unit: String) -> String {
+    nonisolated static func metricValueText(
+        _ value: Double?, unit: String, groupsCounts: Bool = false
+    ) -> String {
         guard let value else { return "—" }
         if unit == "%" { return PercentFormat.whole.text(value) }
         // A mean of counts (1.5 devices) keeps its tenth; 2 would overstate it.
         let isWhole = abs(value - value.rounded()) < 0.05
-        return (isWhole ? "\(Int(value.rounded()))" : String(format: "%.1f", value)) + unit
+        let whole = Int(value.rounded())
+        let digits = isWhole
+            ? (groupsCounts ? ExportText.count(whole) : "\(whole)") : String(format: "%.1f", value)
+        return digits + unit
     }
 
     /// One point as a screen prints it: a share by its own counts (`TrendPoint.printedValue`)
@@ -317,9 +322,10 @@ struct TrendsView: View {
     /// tenth). The one formatter for a single point;
     /// `metricValueText` stays for a bare number (an alert level, an average).
     nonisolated static func pointValueText(
-        _ point: TrendPoint, format: PercentFormat, unit: String
+        _ point: TrendPoint, format: PercentFormat, unit: String, groupsCounts: Bool = false
     ) -> String {
-        unit == "%" ? format.text(point.printedValue) : metricValueText(point.value, unit: unit)
+        unit == "%" ? format.text(point.printedValue)
+            : metricValueText(point.value, unit: unit, groupsCounts: groupsCounts)
     }
 
     /// Min, max and mean of the values in range, or nil when there are none.

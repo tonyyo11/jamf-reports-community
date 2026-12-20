@@ -7,6 +7,8 @@ import XCTest
 /// summary reads as "not today" and the card is skipped.
 final class MetricAlertRunDayTests: XCTestCase {
     private let profile = "alertday"
+    /// A valid LaunchAgent label, which the run recorder requires.
+    private static let labelPrefix = "com.github.tonyyo11.jamf-reports-community.alertday"
     nonisolated(unsafe) private var root: URL!
     nonisolated(unsafe) private var workspace: URL!
     nonisolated(unsafe) private var config: ReportConfig!
@@ -59,6 +61,84 @@ final class MetricAlertRunDayTests: XCTestCase {
             config: config, profile: profile, workspace: workspace, recorder: nil,
             now: afterMidnight)
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// A summary dated after the run day (a clock set wrong on the machine that wrote it, a file
+    /// put there) is a day that has not happened. It is neither today's figures nor a reason to
+    /// skip them: the alert reads the day dated today.
+    /// Plants a summary dated the day after the run's start and returns its date.
+    @discardableResult
+    private func plantTomorrowsSummary() throws -> String {
+        let tomorrow = SummaryJSONParser.dateFormatter.string(
+            from: Calendar.current.date(byAdding: .day, value: 1, to: .testNoon) ?? .testNoon)
+        try #"{"date":"\#(tomorrow)","totalDevices":9,"source":"jamf-cli"}"#.write(
+            to: WorkspacePaths.summariesDir(for: profile)
+                .appendingPathComponent("summary_\(tomorrow).json"),
+            atomically: true, encoding: .utf8)
+        return tomorrow
+    }
+
+    /// The run log is where a left-out day is found, from the digest's path as well as the
+    /// alerts': each names itself, and the digest's line does not depend on alerts being on.
+    func testTheRunLogNamesALaterDayFromTheDigestAndFromTheAlerts() async throws {
+        let tomorrow = try plantTomorrowsSummary()
+        func log(
+            _ label: String, _ run: (ScheduledRunRecorder) async -> Void
+        ) async throws -> String {
+            let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+            await run(recorder)
+            recorder.finish(outcome: .ok)
+            return try String(contentsOf: recorder.logURL, encoding: .utf8)
+        }
+        let digest = try await log("\(Self.labelPrefix).digest") {
+            await ScheduledRunSignals.notifyScheduledRun(
+                config: config, profile: profile, mode: .jamfCLIFull, artifact: nil,
+                recorder: $0, now: .testNoon)
+        }
+        XCTAssertTrue(digest.contains("dated \(tomorrow)"), digest)
+        XCTAssertTrue(digest.contains("the success digest leaves it out"), digest)
+        XCTAssertFalse(digest.contains("alert evaluation"), digest)
+        let alerts = try await log("\(Self.labelPrefix).alerts") {
+            await ScheduledRunSignals.notifyMetricAlerts(
+                config: config, profile: profile, workspace: workspace, recorder: $0,
+                now: .testNoon)
+        }
+        XCTAssertTrue(alerts.contains("alert evaluation leaves it out"), alerts)
+    }
+
+    /// A rule the run drops is named in the run log with the check it failed.
+    func testTheRunLogNamesTheCheckADroppedRuleFailed() async throws {
+        let configURL = workspace.appendingPathComponent("config.yaml")
+        try ("notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+            + "alerts:\n  enabled: true\n  rules:\n"
+            + "    - {metric: \"total_devices\", when: \"above\", threshold: 0}\n"
+            + "    - {metric: \"patch_pct\", when: \"drops_more_than\", threshold: 5,"
+            + " lookback_days: 0}\n"
+            + "    - {metric: \"patch_pct\", when: \"sideways\", threshold: 5}\n")
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(
+            workspace: workspace, label: "\(Self.labelPrefix).dropped"))
+        await ScheduledRunSignals.notifyMetricAlerts(
+            config: try ConfigLoader.load(from: configURL), profile: profile,
+            workspace: workspace, recorder: recorder, now: .testNoon)
+        recorder.finish(outcome: .ok)
+        let log = try String(contentsOf: recorder.logURL, encoding: .utf8)
+        XCTAssertTrue(
+            log.contains("when='drops_more_than': lookback_days 0 outside 1 to 3650"), log)
+        XCTAssertTrue(
+            log.contains("when='sideways': unknown metric/operator or invalid threshold"), log)
+    }
+
+    func testASummaryDatedAfterTheRunDayDoesNotStopTheAlert() async throws {
+        let tomorrow = try plantTomorrowsSummary()
+        XCTAssertEqual(
+            TrendStore.readSummaries(profile: profile, now: .testNoon).last?.date, tomorrow,
+            "set up: the reader keeps the later day, so it is the newest")
+        await ScheduledRunSignals.notifyMetricAlerts(
+            config: config, profile: profile, workspace: workspace, recorder: nil,
+            now: .testNoon)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
     }
 
     func testACLIRunAlertsOnItsStartDay() async {

@@ -186,8 +186,8 @@ extension DailySummary {
     /// two-population basis is a joined string, never the plain key.
     func leftOutCounts(_ reach: ScopeReach) -> [Int?] {
         guard let scope = fleetScope else { return [] }
-        let macs = scope.macsKey == RecordedFleetScope.unmanagedOut ? [scope.macsLeftOut] : []
-        let mobile = scope.mobileKey == RecordedFleetScope.unmanagedOut ? [scope.mobileLeftOut] : []
+        let macs = scope.scopesMacs ? [scope.macsLeftOut] : []
+        let mobile = scope.scopesMobile ? [scope.mobileLeftOut] : []
         switch reach {
         case .none: return []
         case .macs: return macs
@@ -299,8 +299,16 @@ extension FleetScope {
     /// The caption beside a chart marker where a figure's scope changed between two measured
     /// days (`from` and `to` are `DailySummary.scopeBasis` values).
     static func changeReason(from: String, to: String) -> String {
+        // A basis is "" (whole fleet) or population keys joined with "+". A key the writer
+        // never makes is one that did not read: that day's scope is unknown, as an uncounted
+        // one is, and no sentence says what the setting did across it.
+        func isKnown(_ basis: String) -> Bool {
+            basis.isEmpty
+                || basis.split(separator: "+").contains { $0 == RecordedFleetScope.unmanagedOut }
+        }
         // A figure over two populations names the one it could not count after a "+".
-        if from.contains(DailySummary.uncountedScope) || to.contains(DailySummary.uncountedScope) {
+        if from.contains(DailySummary.uncountedScope) || to.contains(DailySummary.uncountedScope)
+            || !isKnown(from) || !isKnown(to) {
             return L("Unmanaged devices could not be counted on one of these days, so it is not compared with the day beside it.")
         }
         if to.isEmpty {
@@ -311,9 +319,11 @@ extension FleetScope {
 }
 
 extension RecordedFleetScope {
-    /// Whether two days left out the same devices: the same count left out, the same count with
-    /// no flag and the same sources unreadable, for the mobile devices too when `mobile`. Two days
-    /// with no marker count the same (both whole fleet); one without does not.
+    /// Whether two days left out as many devices: the same count left out, the same count with
+    /// no flag and the same sources unreadable, for the mobile devices too when `mobile`. It
+    /// compares counts, not which devices (the marker lists none): a swap of equally many
+    /// left-out devices passes, so keeping an earlier share is allowed, not proven right. Two
+    /// days with no marker count the same (both whole fleet); one without does not.
     static func sameDevicesLeftOut(
         _ one: RecordedFleetScope?, _ other: RecordedFleetScope?, mobile: Bool
     ) -> Bool {
@@ -325,14 +335,6 @@ extension RecordedFleetScope {
                 && (one.mobileUnknown ?? 0) == (other.mobileUnknown ?? 0))
     }
 
-    /// Whether `keys` leave out the Macs this marker says the day left out: the same count left
-    /// out, the same count with no flag, the same sources unreadable. Keys a later run derives
-    /// from the newest files stand for the day only when they reproduce this; a newer file, a
-    /// source the day treated as absent (turned off or past `max_cache_age_hours`) or another
-    /// spelling of a kind gives keys that do not. It compares counts, not which Macs: a swap of
-    /// equally many left-out Macs passes. A marker of a day that did not scope the Macs
-    /// describes no keys. An unknown count the marker omits is 0 (a day written before the
-    /// field).
     /// Whether the mobile list `devices` leaves out, under `scope`, the mobile devices this
     /// marker says the day left out (the same counts as `describes` compares for the Macs).
     func describesMobile(_ devices: [MobileDeviceInventoryItem], under scope: FleetScope) -> Bool {
@@ -341,6 +343,14 @@ extension RecordedFleetScope {
         return mobileLeftOut == split.leftOut && (mobileUnknown ?? 0) == split.unknown
     }
 
+    /// Whether `keys` leave out the Macs this marker says the day left out: the same count left
+    /// out, the same count with no flag, the same sources unreadable. Keys a later run derives
+    /// from the newest files stand for the day only when they reproduce this; a newer file, a
+    /// source the day treated as absent (turned off or past `max_cache_age_hours`) or another
+    /// spelling of a kind gives keys that do not. It compares counts, not which Macs: a swap of
+    /// equally many left-out Macs passes. A marker of a day that did not scope the Macs
+    /// describes no keys. An unknown count the marker omits is 0 (a day written before the
+    /// field).
     func describes(_ keys: UnmanagedKeys) -> Bool {
         guard scopesMacs, let macsLeftOut else { return false }
         return macsLeftOut == keys.unmanagedCount && (macsUnknown ?? 0) == keys.unknownCount

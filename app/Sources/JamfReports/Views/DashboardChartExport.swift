@@ -14,29 +14,6 @@ import AppKit
 @MainActor
 enum DashboardChartExport {
 
-    /// A count as an exported image prints it: English, digits grouped ("1,234"), like the bar
-    /// labels beside it. The image renders in English whatever the app's language is, so this
-    /// does not follow the screen's locale.
-    nonisolated static func count(_ n: Int) -> String {
-        n.formatted(.number.locale(Locale(identifier: "en_US")))
-    }
-
-    /// A count and its noun as an exported image prints them: "1 device", "1,234 devices".
-    nonisolated static func counted(_ n: Int, _ one: String, _ many: String) -> String {
-        n == 1 ? "1 \(one)" : "\(count(n)) \(many)"
-    }
-
-    /// "2026-11-06 → 2026-12-05 · 30 snapshots", or "2026-12-05 · 1 snapshot": the range line of
-    /// a slide image and of the Trends export, one text for both.
-    nonisolated static func snapshotRange(
-        first: Date, last: Date, count n: Int
-    ) -> String {
-        let day = SummaryJSONParser.dateFormatter
-        let from = day.string(from: first)
-        if first == last { return "\(from) · 1 snapshot" }
-        return "\(from) → \(day.string(from: last)) · \(counted(n, "snapshot", "snapshots"))"
-    }
-
     /// Distinguishes the two failure modes so callers can give the user an
     /// accurate explanation. Render failures point at the SwiftUI/ImageRenderer
     /// path (rare; usually a SwiftUI/AppKit bug). Write failures are common

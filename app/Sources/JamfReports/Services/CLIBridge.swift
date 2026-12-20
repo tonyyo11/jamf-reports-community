@@ -103,6 +103,7 @@ final class CLIBridge {
     }
 
     struct CachedJSONSnapshot: Sendable {
+        /// The file's bytes; a file holding `null` (an empty list) reads as `[]`.
         let data: Data
         /// When it was collected: the filename stamp, else the file's modification time.
         let modified: Date
@@ -166,11 +167,18 @@ final class CLIBridge {
                     // not render green in AuditView.
                     // Structural JSON probe is the
                     // cheapest check that catches every case the
-                    // downstream decoder would. Default JSONSerialization
-                    // rejects bare fragments (strings, numbers, null) at
-                    // the top level — every jamf-cli output is an array
-                    // or object, so a fragment is by definition truncated.
-                    guard (try? JSONSerialization.jsonObject(with: data, options: [])) != nil else {
+                    // downstream decoder would. Every jamf-cli list is an array or an
+                    // object, so a string, number or boolean at the top level is truncated.
+                    // `null` is the exception: jamf-cli prints it for an empty list, so
+                    // it is the newest snapshot and has no rows. It is returned as `[]`
+                    // so every caller's list decoder reads it so; skipping it would show
+                    // the next older snapshot as current.
+                    let probed = try? JSONSerialization.jsonObject(
+                        with: data, options: [.fragmentsAllowed])
+                    if probed is NSNull {
+                        return CachedJSONSnapshot(data: Data("[]".utf8), modified: item.modified)
+                    }
+                    guard probed is [Any] || probed is [String: Any] else {
                         AppLogger.cli.warning(
                             "cachedJSONSnapshots: rejecting corrupted JSON \(item.url.lastPathComponent, privacy: .private)"
                         )

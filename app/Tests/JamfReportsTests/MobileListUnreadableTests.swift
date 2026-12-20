@@ -38,6 +38,39 @@ final class MobileListUnreadableTests: XCTestCase {
         XCTAssertFalse(MobileFleetService.load(dataDir: try dataDir([:])).inventoryUnreadable)
     }
 
+    /// A link at the newest stamp is dropped by the picker, so with nothing else on disk the
+    /// kind would read as never collected, and beside an older file the older one would stand in
+    /// without a word. Every other reader asks `ServerHealth.newestIsPlanted` first.
+    func testALinkAtTheNewestStampIsFlaggedNotReadAsNoDevices() throws {
+        for kind in kinds {
+            let alone = try dataDir([:])
+            try plantLink(kind: kind, stamp: "20261101T060000", in: alone)
+            XCTAssertTrue(MobileFleetService.load(dataDir: alone).inventoryUnreadable, kind)
+
+            let older = try dataDir([kind: "[]"])
+            try plantLink(kind: kind, stamp: "20261102T060000", in: older)
+            XCTAssertTrue(MobileFleetService.load(dataDir: older).inventoryUnreadable, kind)
+        }
+    }
+
+    /// Rows read from one kind stay a read inventory whatever sits at the other kind's newest
+    /// stamp, as `testRowsReadFromTheOtherKindMeanTheInventoryWasRead` pins for a corrupt file.
+    func testALinkInTheKindTheRowsDidNotComeFromDoesNotFlagTheInventory() throws {
+        for (read, other) in [(kinds[0], kinds[1]), (kinds[1], kinds[0])] {
+            let root = try dataDir([read: "[]"])
+            try plantLink(kind: other, stamp: "20261102T060000", in: root)
+            XCTAssertFalse(MobileFleetService.load(dataDir: root).inventoryUnreadable, read)
+        }
+    }
+
+    private func plantLink(kind: String, stamp: String, in root: URL) throws {
+        let dir = root.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("\(kind)_\(stamp).json"),
+            withDestinationURL: root.appendingPathComponent("elsewhere.json"))
+    }
+
     func testRowsReadFromTheOtherKindMeanTheInventoryWasRead() throws {
         let rows = #"[{"mobileDeviceId":"1","deviceType":"iOS","general":{"udid":"U1"}}]"#
         let snapshot = MobileFleetService.load(dataDir: try dataDir([

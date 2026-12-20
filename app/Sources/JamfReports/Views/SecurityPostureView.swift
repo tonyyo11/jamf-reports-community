@@ -48,18 +48,37 @@ struct SecurityPostureView: View {
         }
     }
 
+    /// A snapshot that failed to read has no dates, so "security · never collected" would sit
+    /// beside the card that says the read failed.
+    static func expectedFreshnessKinds(_ snapshot: SecurityPostureService.Snapshot) -> [String] {
+        snapshot.loadError == nil ? ["security"] : []
+    }
+
+    /// The same for the "never collected" banner above the chips.
+    static func showsCollectNowBanner(_ snapshot: SecurityPostureService.Snapshot) -> Bool {
+        snapshot.loadError == nil
+    }
+
+    /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
+    static func errorCommands(_ reason: String) -> [String] {
+        reason == SecurityPostureService.unreadableReason
+            ? [] : [L("Re-run collection from Data Sources, then Refresh.")]
+    }
+
     @ViewBuilder
     private var content: some View {
         // Shared StaleDataBanner surfaces snapshot freshness above the main content.
         // Suppressed in demo mode (the demo dataset is intentionally static and
         // not user-perceivably "stale"). Renders nothing when source is .fresh.
         if !workspace.demoMode {
-            CollectNowBanner(source: snapshot.cacheSource, tiers: [.refresh])
+            if Self.showsCollectNowBanner(snapshot) {
+                CollectNowBanner(source: snapshot.cacheSource, tiers: [.refresh])
+            }
             // Per-kind file dates are the honest per-screen signal here;
             // digest-level collectionSources belongs on summary screens only.
             FreshnessChipRow(
                 sourceDates: snapshot.sourceDates,
-                expectedKinds: ["security"]
+                expectedKinds: Self.expectedFreshnessKinds(snapshot)
             )
         }
 
@@ -68,7 +87,7 @@ struct SecurityPostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read security data"),
                     message: reason,
-                    commands: [L("Re-run collection from Data Sources, then Refresh.")],
+                    commands: Self.errorCommands(reason),
                     retry: { reloads += 1 }
                 )
             }
@@ -635,12 +654,13 @@ struct SecurityPostureView: View {
     nonisolated static func osFootnote(hasTotal: Bool, total: Int, demo: Bool) -> String {
         let source = FigureSource.named("pro report security", demo: demo)
         guard hasTotal else { return "Source: \(source)" }
-        let devices = total == 1 ? "1 device" : "\(DashboardChartExport.count(total)) devices"
+        let devices = ExportText.counted(total, "device", "devices")
         return "Source: \(source) · \(devices)"
     }
 
     private func exportOSChart() {
-        let rows = osChartRows
+        // The export prints English, so its "Other (N versions)" row is built in English too.
+        let (rows, otherLabel) = Localization.english { (osChartRows, osOtherLabel) }
         let total = Self.versionRowsTotal(snapshot)
         let result = DashboardChartExport.run(
             title: "macOS Version Distribution",
@@ -650,7 +670,7 @@ struct SecurityPostureView: View {
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
-            SecurityPostureOSDonutExport(rows: rows, otherLabel: osOtherLabel, totalDevices: total)
+            SecurityPostureOSDonutExport(rows: rows, otherLabel: otherLabel, totalDevices: total)
         }
         if case .failure(let error) = result {
             workspace.toast = Toast(message: error.userMessage, style: .danger)
@@ -870,6 +890,7 @@ struct ScoreBreakdownList: View {
         wholeFleetFigures: [
             L("Action Items"), L("Agent coverage"), L("macOS Version Distribution"),
             L("Patch compliance"), L("Compliance benchmark"),
+            L("Actively Exploited Vulnerabilities"),
         ]))
         .padding()
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
@@ -892,6 +913,25 @@ struct ScoreBreakdownList: View {
     return SecurityPostureView(pinned: snapshot)
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// A security folder the app cannot read: the error card, which says so and does not say that
+/// nothing is collected.
+#Preview("Security Posture: security folder not readable") {
+    SecurityPostureView(pinned: .failed(SecurityPostureService.unreadableReason))
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// Nothing collected yet: the empty state, which is not the refused-folder state.
+#Preview("Security Posture: nothing collected yet") {
+    SecurityPostureView(pinned: .empty)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }

@@ -115,6 +115,25 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
         }
     }
 
+    /// `createProtectOnlyEnvironment` is the one place that throws `.workspaceHasConfig`: a
+    /// config.yaml already there is kept as it is, and the refusal says so.
+    func testAProtectOnlyEnvironmentOverAnExistingConfigIsRefusedAndLeftAlone() throws {
+        try makeWorkspace(config: good)
+        let support = root.appendingPathComponent("support", isDirectory: true)
+        XCTAssertThrowsError(
+            try OnboardingFlow.createProtectOnlyEnvironment(login: profile, appSupport: support)
+        ) { error in
+            guard case OnboardingFlow.FlowError.workspaceHasConfig(let name) = error else {
+                return XCTFail("expected workspaceHasConfig, got \(error)")
+            }
+            XCTAssertEqual(name, profile)
+            let text = error.localizedDescription
+            XCTAssertTrue(text.hasSuffix("That config.yaml was left as it is."), text)
+            XCTAssertFalse(error.localizedDescription.contains("Nothing was changed"))
+        }
+        XCTAssertEqual(try String(contentsOf: configURL, encoding: .utf8), good)
+    }
+
     func testTheRefusalNamesTheWorkspaceAndTheKeyPathNotThePath() throws {
         try makeWorkspace(config: broken)
         let flow = flow()

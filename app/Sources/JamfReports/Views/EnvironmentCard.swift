@@ -15,6 +15,8 @@ struct EnvironmentCard: View {
     @State private var actionError: String?
     @State private var backupNote: String?
     @State private var pendingMerge: WorkspaceMergeJournal.Pending = .none
+    /// The workspace task, the sheet's dismissal and a failed merge each reload the journal.
+    @State private var journalReads = ReadSequence()
     @State private var mergeSession: MergeSession?
     @State private var confirmStartOver = false
     /// `WorkspaceMergeCandidates.list`, read in a task: it checks a folder per profile.
@@ -193,10 +195,11 @@ struct EnvironmentCard: View {
 
     private func reloadPendingMerge() async {
         let target = state.workspace
+        let ticket = journalReads.begin()
         let journal = demo ? .none : await Task.detached {
             WorkspaceMergeJournal.state(target: target)
         }.value
-        guard target == state.workspace else { return }
+        guard target == state.workspace, journalReads.isLatest(ticket) else { return }
         pendingMerge = journal
     }
 
@@ -234,6 +237,7 @@ struct EnvironmentCard: View {
 
     /// Discovery, the sidebar and the active profile (P5's owner switch) read the new layout.
     private func mergeFinished(_ folder: String) {
+        _ = journalReads.begin()
         pendingMerge = .none
         workspace.toast = Toast(
             message: L("Merge finished. The source folder is in \(ConfigSchema.fullDisplayText(folder).text)."),
