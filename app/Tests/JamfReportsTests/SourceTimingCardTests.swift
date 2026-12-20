@@ -177,8 +177,13 @@ final class SourceTimingCardTests: XCTestCase {
             dependencies: timingDependencies(version: version, directory: directory))
     }
 
+    /// Bounded: a run that never ends fails the test instead of hanging it.
     private func waitUntilIdle(_ model: SourceTimingCardModel) async throws {
-        while model.running { try await Task.sleep(for: .milliseconds(10)) }
+        let end = ContinuousClock.now + .seconds(60)
+        while model.running {
+            guard ContinuousClock.now < end else { throw SourceTimingFlag.TimedOut() }
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     func testARunShowsItsResultAndTheSavedFile() async throws {
@@ -216,11 +221,11 @@ final class SourceTimingCardTests: XCTestCase {
             captures: ["computers": timingCapture(timingCall("/api/v4/computers-inventory"))],
             beforeAnswer: { _ in
                 entered.set()
-                while !release.isSet { try? await Task.sleep(for: .milliseconds(10)) }
+                try? await release.wait()
             })
         let cardModel = model(executor: executor, directory: try timingTempFolder())
         cardModel.start(profile: "lab", kinds: ["computers", "scripts"])
-        while !entered.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        try await entered.wait()
         cardModel.stop()
         release.set()
         try await waitUntilIdle(cardModel)
@@ -256,7 +261,7 @@ final class SourceTimingCardTests: XCTestCase {
         _ = useTemporaryTickLock()
         let release = SourceTimingFlag()
         let executor = StubTimingExecutor(beforeAnswer: { _ in
-            while !release.isSet { try? await Task.sleep(for: .milliseconds(10)) }
+            try? await release.wait()
         })
         let cardModel = model(executor: executor, directory: try timingTempFolder())
         cardModel.start(profile: "lab", kinds: ["computers"])
