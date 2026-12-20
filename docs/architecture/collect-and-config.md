@@ -216,9 +216,10 @@ of `days["0"]`), `binaryMissing` (a subset of `days` by key; a future binary-mis
 is absent, the threshold is outside 0 to 1000 or an overlay is larger than its bucket, and a day
 that cannot say reads `DailySummary.activeDeviceCount` as the total less the stale Macs, marked
 `activeDefinition` `notStale`. Four feeders agree: the summary (`StaleAgeCounts.measure` over the
-kept rows), the recount (`TrendStore.measureStaleDays`: a per-Mac cache entry without `future` is
-measured again, or served as it is when the load has no budget left), the workbook's Active Devices
-and Patch Summary Dashboard (`CoreDashboard.isActiveDevice`) and the `checked_in` score factor
+kept rows), the recount (`TrendStore.measureStaleDays`: a cache entry of the current `StaleAgesStore.version`
+is served as it is, one under another version, or none, is measured again unless the load has no
+budget left), the workbook's Active Devices, Patch Summary Dashboard, Check-in Health and
+Executive Summary tiers (`CoreDashboard.isActive`) and the `checked_in` score factor
 (`SecurityScoreInputs`: active passes, stale fails, unaged is left out; its basis word is
 `checked_in@2`, which `SecurityScoreFactor.labels(inBasis:)` reads as the same factor). The stale backfill
 measures every day from before 2.13 through `StaleAgeCounts.measure`, so each day it can measure again
