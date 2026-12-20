@@ -28,7 +28,8 @@ enum DiagnosticBundleError: Error, LocalizedError {
         case .invalidProfile(let p): ProfileName.invalidMessage(p)
         case .archiveFailed(let msg): "Could not create diagnostic archive: \(msg)"
         case .linkedWorkspaceFolder(let p):
-            "The workspace folder for \(ConfigSchema.displayText(p)) is a link on shared storage, so no diagnostic bundle was made from it."
+            // Shown in Settings through `localizedDescription`, so it goes through the catalog.
+            L("The workspace folder for \(ConfigSchema.displayText(p)) is a link on shared storage, so no diagnostic bundle was made from it.")
         }
     }
 }

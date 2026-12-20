@@ -160117,6 +160117,46 @@
         }
       }
     },
+    "The workspace folder for %@ is a link on shared storage, so no diagnostic bundle was made from it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereichsordner für %@ ist ein Link auf geteiltem Speicher, daher wurde daraus kein Diagnosepaket erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta del espacio de trabajo de %@ es un enlace en almacenamiento compartido, por lo que no se creó ningún paquete de diagnóstico a partir de ella."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de l’espace de travail pour %@ est un lien sur un stockage partagé ; aucun lot de diagnostic n’a donc été créé à partir de celui-ci."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella dello spazio di lavoro per %@ è un link su archiviazione condivisa, quindi non è stato creato alcun pacchetto diagnostico da essa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のワークスペースフォルダは共有ストレージ上のリンクのため、そこから診断バンドルは作成されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta do espaço de trabalho de %@ é um link em armazenamento compartilhado, portanto nenhum pacote de diagnóstico foi criado a partir dela."
+          }
+        }
+      }
+    },
     "The workspace folder for '%@' belongs to profile '%@', which differs from it only by letter case, so nothing runs for '%@'. Use '%@', or add this profile again in jamf-cli under a name that differs by more than case." : {
       "localizations" : {
         "de" : {
