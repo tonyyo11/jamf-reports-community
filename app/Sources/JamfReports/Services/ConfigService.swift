@@ -898,10 +898,14 @@ enum ConfigService {
         CloudStorage.isSharedStorage(url, volumeIsLocal: volumeIsLocal, probesMountedVolumes: true)
     }
 
-    /// A path for a message: `~` for home, control characters out (a link's destination is text
-    /// a peer chose).
+    /// A path for a message: `~` for home, control characters out (a link's destination is
+    /// text a person did not type). Shown whole, since the message asks them to choose the
+    /// folder it names; `(truncated)` when `fullDisplayText` cut it at its limit.
     private static func shownPath(_ url: URL) -> String {
-        ConfigSchema.displayText((url.path as NSString).abbreviatingWithTildeInPath)
+        // Cut before `~` is applied: `abbreviatingWithTildeInPath` itself stops at 1024 characters.
+        let shown = ConfigSchema.fullDisplayText(url.path)
+        let text = (shown.text as NSString).abbreviatingWithTildeInPath
+        return shown.truncated ? L("\(text) (truncated)") : text
     }
 
     private static func rejectSymlinkDestination(_ url: URL) throws {

@@ -61,17 +61,26 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         try FileManager.default.contentsOfDirectory(atPath: folder.path)
     }
 
+    /// The refusal's text, for a test that reads what a person is told.
+    @discardableResult
     private func assertRefused(
         leadingTo shown: String = "~/", _ attempt: () throws -> Void, line: UInt = #line
-    ) {
+    ) -> String {
+        var text = ""
         XCTAssertThrowsError(try attempt(), line: line) { error in
             guard case ConfigService.ConfigError.linkedWorkspacesFolder = error else {
                 return XCTFail("expected linkedWorkspacesFolder, got \(error)", line: line)
             }
-            let text = (error as? LocalizedError)?.errorDescription ?? ""
+            text = (error as? LocalizedError)?.errorDescription ?? ""
             XCTAssertTrue(text.contains("nothing was saved"), line: line)
             XCTAssertTrue(text.contains("is a symbolic link to \(shown)"), text, line: line)
         }
+        return text
+    }
+
+    /// A path as the refusal shows it: `~` for the home folder.
+    private func shown(_ url: URL) -> String {
+        (url.path as NSString).abbreviatingWithTildeInPath
     }
 
     func testALinkedRootOnSharedStorageIsRefusedAndNothingIsWritten() throws {
@@ -79,9 +88,10 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         let root = try mountPath()
         try link(root, to: target)
 
-        assertRefused { try save(root) }
+        let text = assertRefused { try save(root) }
         assertRefused { try saveNotify(root) }
 
+        XCTAssertTrue(text.contains("symbolic link to \(shown(target)). It sits"), text)
         XCTAssertEqual(try entries(in: target), [], "the link's target gained nothing")
     }
 
@@ -285,7 +295,9 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
             atPath: inner.appendingPathComponent("rel").path, withDestinationPath: "../x")
         try link(home.appendingPathComponent("abs"), to: home.appendingPathComponent("w/a"))
 
-        let shapes = ["via/../x", "via/rel", "abs/b/../x", "abs/./b//c/", "w/a/b/c", "via/rel/../.."]
+        let shapes = [
+            "via/../x", "via/rel", "abs/b/../x", "abs/./b//c/", "w/a/b/c", "via/rel/../..",
+        ]
         for path in shapes {
             let full = home.path + "/" + path
             let walked = ConfigService.LinkWalk(full).end.path
@@ -318,6 +330,40 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
                 "\(count) links")
         }
         XCTAssertFalse(ConfigService.LinkWalk(previous.path).finished)
+    }
+
+    func testTheRefusalShowsTheWholePathOfBothFolders() throws {
+        let target = try folder("a-folder-with-a-long-name-the-link-leads-to-for-this-test")
+        let root = try mountPath()
+        try link(root, to: target)
+        XCTAssertGreaterThan(shown(root).count, 60)
+        XCTAssertGreaterThan(shown(target).count, 60)
+
+        let text = assertRefused { try save(root) }
+        let sentence = "location \(shown(root)) is a symbolic link to \(shown(target)). It sits"
+        XCTAssertTrue(text.contains(sentence), text)
+        XCTAssertFalse(text.contains("…"), text)
+    }
+
+    func testTheRefusalShowsNoControlCharacterOfALinkTarget() throws {
+        let target = try folder("planted\u{1B}[2J\u{202E}name")
+        let root = try mountPath()
+        try link(root, to: target)
+
+        let text = assertRefused { try save(root) }
+        XCTAssertTrue(text.contains("planted[2Jname. It sits"), text)
+        XCTAssertFalse(text.contains("\u{1B}"), "an escape sequence")
+        XCTAssertFalse(text.contains("\u{202E}"), "a right-to-left override")
+    }
+
+    func testAPathPastTheDisplayLimitSaysItWasCut() {
+        let long = URL(
+            fileURLWithPath: "/" + String(repeating: "a", count: 1100), isDirectory: true)
+        let error = ConfigService.ConfigError.linkedWorkspacesFolder(link: long, target: long)
+        let text = error.errorDescription ?? ""
+        XCTAssertTrue(text.contains(String(repeating: "a", count: 1000)), "most of it is shown")
+        XCTAssertFalse(text.contains(String(repeating: "a", count: 1100)), "not all of it")
+        XCTAssertEqual(text.components(separatedBy: "(truncated)").count - 1, 2, text)
     }
 
     func testTheSeamJudgesTheRootsParentAndWhereTheLinkLeads() throws {
