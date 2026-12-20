@@ -266,15 +266,29 @@ final class SharedConfigProductPinTests: XCTestCase {
 
     /// A first sight or an adoption while the file names no product pins "none". A peer who then
     /// names one is drift, and `resolve` has no pinned product to hold, so it follows the file.
-    func testAPinTakenWhileTheFileNamesNoProductHoldsNoProduct() throws {
+    /// A pin taken while the file names no product holds none. A product named later is a first
+    /// sight, not drift: it is pinned as found and listed once for review, and every later edit
+    /// is held against it.
+    func testAProductNamedAfterAnEmptyPinIsAFirstSightForReview() throws {
         try write(shared + "profiles:\n  platform: \(profile)\n")
         _ = check()
         XCTAssertEqual(try storedPin().product, "")
         XCTAssertTrue(try storedPin().pinnedKeys.contains(Key.product.rawValue))
+
         try write(shapes[0].school)
-        XCTAssertNil(SharedConfigPin.pinnedProduct(profile: profile, appSupport: appSupport))
+        let first = check()
+        XCTAssertFalse(first.isDrifted(.product), "a first sight is not drift")
+        XCTAssertTrue(first.review.contains { $0.key == .product }, "it is listed for review")
+        XCTAssertEqual(try storedPin().product, "jamf_school")
         XCTAssertTrue(try resolve().isSchool)
-        XCTAssertTrue(check().isDrifted(.product))
+
+        try SharedConfigPin.acknowledgeFirstSightReview(
+            profile: profile, shown: first.review, appSupport: appSupport)
+        XCTAssertFalse(check().review.contains { $0.key == .product }, "answered once")
+
+        try write(shapes[0].pro)
+        XCTAssertTrue(check().isDrifted(.product), "a later edit is held against the pin")
+        XCTAssertTrue(try resolve().isSchool, "this Mac still runs what it first saw")
     }
 
     // MARK: - Where the pin is read

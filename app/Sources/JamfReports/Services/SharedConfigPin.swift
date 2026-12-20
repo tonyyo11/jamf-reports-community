@@ -385,11 +385,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// `pin` with a first-sight pin for each key it holds no value for, nil when it holds them
     /// all. The same unconfirmed rule applies to those keys as at a workspace's first sight.
+    /// A pin that holds no product (config.yaml named none when it was taken) takes the one the
+    /// file names now as a first sight, listed once in `firstSightReview`: a product a peer
+    /// completes there is seen, not drift, and every later edit is held against it.
     static func adoptingMissingKeys(
         _ pin: SharedConfigPin, current: SharedConfigPin, workspace: URL, profile: String
     ) -> SharedConfigPin? {
         let missing = Set(Key.allCases.filter { !pin.pinnedKeys.contains($0.rawValue) })
-        guard !missing.isEmpty else { return nil }
         var upgraded = pin
         for key in missing {
             key.copy(from: current, into: &upgraded)
@@ -403,7 +405,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         upgraded.unconfirmed += unconfirmedKeys(
             current: current, workspace: workspace, profile: profile, among: missing
         ).map(\.rawValue)
-        return upgraded
+        if upgraded.product.isEmpty, !current.product.isEmpty {
+            Key.product.copy(from: current, into: &upgraded)
+            if !upgraded.firstSightReview.contains(Key.product.rawValue) {
+                upgraded.firstSightReview.append(Key.product.rawValue)
+            }
+        }
+        return upgraded == pin ? nil : upgraded
     }
 
     // MARK: - Reading config.yaml
