@@ -161,13 +161,24 @@ final class LocalizationLayoutTests: XCTestCase {
             scoped.configState.excludeUnmanaged = true
             let scopedTabs = [
                 Tab.overview, .trends, .groupInventory, .policyProfile, .updates,
-                .securityPosture, .protectDashboard,
+                .protectDashboard,
             ]
+            // The demo's Security Posture snapshot carries no scope note, so its page is pinned
+            // to one that does, with every whole-fleet figure the page can name.
+            var securityNoted = DemoData.securityPostureSnapshot
+            securityNoted.scopeNote = FleetScopeNote(
+                macsLeftOut: 4, macsUnknown: 2,
+                wholeFleetFigures: [
+                    L("Action Items"), L("Agent coverage"), L("macOS Version Distribution"),
+                    L("Patch compliance"), L("Compliance benchmark"),
+                ])
             let scopedPages: [(name: String, view: AnyView, workspace: WorkspaceStore)] =
                 scopedTabs.map {
                     ("unmanaged-left-out-\($0.rawValue)",
                      AnyView(TabPage(tab: .constant($0), onboardingRun: 0)), scoped)
                 }
+                + [("unmanaged-left-out-\(Tab.securityPosture.rawValue)",
+                    AnyView(SecurityPostureView(pinned: securityNoted)), scoped)]
             for (name, view, workspace) in pages + scopedPages {
                 // Each page's SwiftUI graph is freed before the next: tall pages otherwise
                 // exhaust the graph's tables and abort the process.
