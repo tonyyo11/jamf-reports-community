@@ -163,4 +163,33 @@ final class FleetRollupScoreGroupTests: XCTestCase {
             XCTAssertEqual(all.first { $0.row == label.row && $0.col == 1 }?.text, "60.0%", name)
         }
     }
+
+    // MARK: The chart
+
+    /// The Security Posture chart sits where it did whichever way the score reads, with one bar
+    /// fewer when it is absent. `JRC_PREVIEW_OUT=<folder>` saves both pictures.
+    func testThePostureChartKeepsItsPlaceAndDropsOnlyTheScoreBar() throws {
+        var pictures: [String: Data] = [:]
+        var rows: [Int] = []
+        for (name, other) in [("fleet-posture-score-absent", Self.heavier),
+                              ("fleet-posture-score-shown", Self.lighter)] {
+            let model = try XCTUnwrap(FleetWorkbookModel.build(
+                groupName: "g", summariesByProfile: twoWorkspaces(a: Self.lighter, b: other),
+                lookbackDays: 1, timestamp: "t"))
+            let sheet = try XCTUnwrap(
+                FleetWorkbookEmitter.workbook(for: model).sheet(named: "Security Posture"))
+            let image = try XCTUnwrap(sheet.imageEmbeds.first, name)
+            pictures[name] = image.data
+            rows.append(image.row)
+            let out = ProcessInfo.processInfo.environment["JRC_PREVIEW_OUT"]
+            if let folder = out, !folder.isEmpty {
+                let dir = URL(fileURLWithPath: folder, isDirectory: true)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try image.data.write(to: dir.appendingPathComponent("\(name).png"))
+            }
+        }
+        XCTAssertEqual(Set(rows).count, 1, "the picture is anchored on the same row either way")
+        XCTAssertNotEqual(pictures["fleet-posture-score-absent"],
+                          pictures["fleet-posture-score-shown"], "the score bar is the difference")
+    }
 }
