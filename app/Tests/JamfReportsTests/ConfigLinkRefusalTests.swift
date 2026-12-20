@@ -172,9 +172,13 @@ final class ConfigLinkRefusalTests: XCTestCase {
         }
     }
 
-    func testAnotherErrorKeepsItsOwnScreenText() {
+    /// The loader's own text for a file that is missing, too large or not text carries its path;
+    /// the screen shows one sentence without it.
+    func testAnotherErrorShowsOneSentenceWithNoPath() {
         let error = ConfigLoader.LoadError.fileNotFound(folder)
-        XCTAssertEqual(ConfigLoader.screenText(for: error), error.localizedDescription)
+        let text = ConfigLoader.screenText(for: error)
+        XCTAssertFalse(text.contains(folder.path), text)
+        XCTAssertNotEqual(text, error.localizedDescription)
     }
 
     /// The fallback sites (the Generate error, the environment's unreadable state, onboarding,
