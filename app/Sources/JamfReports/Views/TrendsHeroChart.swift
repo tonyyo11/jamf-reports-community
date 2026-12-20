@@ -444,7 +444,7 @@ struct TrendsHeroChart: View {
                 .disabled(!actions.opensSummariesFolder)
                 .help(!actions.opensSummariesFolder
                       ? TrendsView.demoSummariesFolderHelp
-                      : "Open the summaries directory where archived summary.json snapshots live.")
+                      : L("Open the summaries directory where archived summary.json snapshots live."))
             }
         }
     }

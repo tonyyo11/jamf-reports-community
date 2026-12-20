@@ -1463,7 +1463,7 @@ struct TrendSeries: Identifiable, Sendable {
                 return L("Compliance (4-control proxy)")
             }
             if case .compliance = self, let b = benchmarkLabel, !b.isEmpty { return b }
-            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty { return "\(e) coverage" }
+            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty { return L("\(e) coverage") }
             return displayLabel
         }
         var unit: String {

@@ -215,7 +215,7 @@ extension OverviewView {
                 .accessibilityLabel("Open \(metricDetailTitle(metric)) details")
                 // With no value, the hover says what the card needs instead.
                 .help(hasData
-                      ? "Open \(metricDetailTitle(metric)) details" : metric.dataRequirement)
+                      ? L("Open \(metricDetailTitle(metric)) details") : metric.dataRequirement)
             }
         }
         .frame(maxWidth: .infinity)

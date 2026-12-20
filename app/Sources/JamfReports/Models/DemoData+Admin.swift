@@ -319,7 +319,7 @@ extension DemoData {
             SnapshotFamily(
                 name: "summaries", glob: "*summary*.json", snapshotCount: count,
                 latestDate: latest, totalBytes: Int64(count) * 6_144,
-                usedBy: "Trends · Overview score cards"),
+                usedBy: LK("Trends · Overview score cards")),
         ]
     }
 

@@ -27,7 +27,7 @@ extension TrendsView {
                         .disabled(workspaceStore.demoMode)
                         .help(workspaceStore.demoMode
                               ? Self.demoSummariesFolderHelp
-                              : "Open the archived summaries folder so you can inspect or copy snapshot JSON.")
+                              : L("Open the archived summaries folder so you can inspect or copy snapshot JSON."))
                         PNPButton(
                             title: isArchiving ? L("Archiving…") : L("Archive now"),
                             icon: isArchiving ? "hourglass" : "icloud.and.arrow.up",
