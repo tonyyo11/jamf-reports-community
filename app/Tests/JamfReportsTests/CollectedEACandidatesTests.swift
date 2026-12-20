@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 @testable import JamfReports
 
+@MainActor
 final class CollectedEACandidatesTests: XCTestCase {
 
     private func rows(_ ea: String, _ values: [String]) -> [EAResultRow] {
@@ -169,7 +170,6 @@ final class CollectedEACandidatesTests: XCTestCase {
 
     /// The values file reads as `{`: every defined Extension Attribute shows with no value, which
     /// is not "no values collected yet", and the banner says what could not be read.
-    @MainActor
     func test_unreadableValuesAreNotNoValuesCollectedYet() throws {
         let dir = try dataFolder(values: "{", definitions: Self.definedOnce)
         let read = CollectedEACandidates.load(dataDir: dir, tracked: [])
@@ -181,7 +181,6 @@ final class CollectedEACandidatesTests: XCTestCase {
             read.warning, "The collected values file could not be read, so no values are shown.")
     }
 
-    @MainActor
     func test_withNothingReadableTheEmptyStateSaysItCouldNotBeRead() throws {
         let dir = try dataFolder(values: "{", definitions: "{")
         let read = CollectedEACandidates.load(dataDir: dir, tracked: [])
@@ -194,7 +193,6 @@ final class CollectedEACandidatesTests: XCTestCase {
             "one sentence, not two about the same empty list")
     }
 
-    @MainActor
     func test_noFilesAtAllStillSaysNothingWasCollected() throws {
         let read = CollectedEACandidates.load(
             dataDir: try dataFolder(values: nil, definitions: nil), tracked: [])
@@ -206,7 +204,6 @@ final class CollectedEACandidatesTests: XCTestCase {
         XCTAssertEqual(read.noValuesNote, "Defined in Jamf Pro; no values collected yet")
     }
 
-    @MainActor
     func test_everythingTrackedWinsOverTheUnreadableEmptyState() {
         let read = CollectedEARead(candidates: [], unreadable: ["ea-results"])
         XCTAssertEqual(
@@ -277,7 +274,6 @@ final class CollectedEACandidatesTests: XCTestCase {
 
     /// A refused data folder reads nothing: the empty state and the notice say so, not "collected
     /// yet".
-    @MainActor
     func test_aRefusedDataFolderIsNotNothingCollectedYet() {
         let read = CollectedEARead.noDataFolder
         XCTAssertEqual(
@@ -301,7 +297,6 @@ final class CollectedEACandidatesTests: XCTestCase {
     }
 
     /// A cut-short file whose rows give no candidate is still not "collected yet".
-    @MainActor
     func test_aSalvagedFileWithNoCandidateDoesNotSayNothingWasCollected() {
         let read = CollectedEARead(candidates: [], unreadable: [], valuesSalvaged: true)
         XCTAssertEqual(
