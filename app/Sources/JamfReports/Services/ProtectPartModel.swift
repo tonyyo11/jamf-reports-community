@@ -112,7 +112,7 @@ enum ProtectPartModel {
             scope: scope) : nil
         return (match, FleetScopeNote.matchShare(
             devices: devices, scope: scope, macsOnly: true,
-            wholeFleetFigure: match == nil ? L("Protect match") : nil))
+            wholeFleetFigure: match == nil ? L("Protect match") : nil, rebuilt: match != nil))
     }
 
     // MARK: - Agent versions

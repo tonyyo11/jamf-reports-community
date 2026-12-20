@@ -92,7 +92,7 @@ struct ExtensionAttributesView: View {
             CSVEAWalkthroughSheet(profile: workspace.profile)
         }
         .task(id: "\(dataSource)|\(reloads)") { await load() }
-        .wholeFleetCaption([L("Extension Attributes")], note: $wholeFleetNote)
+        .wholeFleetCaption(note: $wholeFleetNote)
         .onChange(of: dataSource) { _, _ in
             // The picked attribute belongs to the old source; the load picks the new default.
             selectedEA = nil

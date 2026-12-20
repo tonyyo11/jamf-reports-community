@@ -10,6 +10,8 @@ struct GroupsView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     /// The searches table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is unsorted.
     @AppStorage("tableSort.groups.searches") private var searchesSortRaw = ""
 
@@ -22,6 +24,7 @@ struct GroupsView: View {
                 // The demo dataset is frozen on purpose; an age warning on it is noise.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: wholeFleetNote)
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("groups"))
@@ -53,6 +56,7 @@ struct GroupsView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .wholeFleetCaption(note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -582,6 +586,12 @@ struct SearchRowWrapper: Identifiable, Sendable {
 }
 #if DEBUG
 #Preview("Groups & Searches") { sortedPagePreview(GroupsView(), sorts: [:], height: 2_000) }
+
+#Preview("Groups & Searches: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(GroupsView(), workspace: workspace)
+}
 #Preview("Groups & Searches, sorted") {
     sortedPagePreview(
         GroupsView(),

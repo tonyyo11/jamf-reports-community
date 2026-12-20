@@ -130,7 +130,7 @@ struct CompliancePostureView: View {
         // screen's note.
         guard let scope = await ScreenLoad.scope(
             of: workspace, stillCurrent: { source == dataSource }) else { return }
-        scopeNote = FleetScopeNote.wholeFleetScreen([L("Compliance Posture")], scope: scope)
+        scopeNote = FleetScopeNote.wholeFleetScreen(scope: scope)
         guard !workspace.demoMode else {
             snapshot = DemoData.compliancePostureSnapshot
             mscpResults = DemoData.complianceBaselineResults

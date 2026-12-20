@@ -380,7 +380,7 @@ struct TrendsView: View {
             } else if !workspaceStore.demoMode && trendStore.isEmpty {
                 emptyState
             } else {
-                heroHeader
+                heroPageHeader
                 // PR-13: shared StaleDataBanner surfaces freshness above
                 // the hero chart. Suppressed in demo mode (the demo
                 // dataset is intentionally static and not user-perceivably
@@ -398,6 +398,7 @@ struct TrendsView: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                ScopeFootnote(notes: scopeNotes)
                 let hero = heroModel
                 HeroSelectionHost(resetOn: range) {
                     TrendsHeroChart(model: hero, selection: $0, actions: heroActions)
@@ -412,6 +413,8 @@ struct TrendsView: View {
                 range = preferred
             }
         }
+        // Another workspace's saved setting is never this one's note.
+        .onChange(of: "\(workspaceStore.demoMode)|\(workspaceStore.profile)") { savedScope = nil }
         // A config save raises the key, so a flip of the switch before the next run is said.
         .task(id: Self.savedScopeKey(workspaceStore.overviewHealthLoadKey, reloads: reloadCount)) {
             guard !workspaceStore.demoMode else {
@@ -537,19 +540,27 @@ struct TrendsView: View {
 /// `unmanagedLeftOut` turns the device-scope switch on, so the header's note shows.
 @MainActor
 func trendsPreview(
-    _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false
+    _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false,
+    height: CGFloat = 1400, school: Bool = false
 ) -> some View {
-    let workspace = WorkspaceStore(demoMode: true)
+    let workspace = school ? schoolPreviewWorkspace() : WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = unmanagedLeftOut
     return TrendsView(metric: metric, opening: OpeningFigureState(done: true))
         .environment(workspace)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Trends: Stability hero") { trendsPreview() }
 #Preview("Trends: Macs left out") { trendsPreview(unmanagedLeftOut: true) }
+/// Tall enough to show the note and the chart under the metric picker at the narrowest width.
+#Preview("Trends: Macs left out, note above the chart") {
+    trendsPreview(unmanagedLeftOut: true, height: 2_600)
+}
+#Preview("Trends: School, devices left out") {
+    trendsPreview(unmanagedLeftOut: true, height: 2_600, school: true)
+}
 #Preview("Trends: a product's own count") {
     trendsPreview(.securityCloudDevices, unmanagedLeftOut: true)
 }

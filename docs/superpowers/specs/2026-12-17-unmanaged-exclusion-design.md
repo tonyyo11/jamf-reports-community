@@ -341,6 +341,17 @@ Each decision gives the options, the recommendation first, and where the recomme
     for the whole fleet"): patch coverage per title and `PatchStatusService.fleetCompliancePct`, the
     `overview` rows, the `os_version` rows of `security`, group member counts, policy and profile
     scope, Platform benchmarks and audits.
+    *Captioned (screens review, round four).* Screens: Patch, Extension Attributes, Compliance
+    Benchmarks, DDM Blueprint, Compliance Posture, Groups & Searches, Policy & Profile Health and
+    OS Updates, through `wholeFleetCaption`. Workbook sheets (an English note in the sheet's
+    blank third row, `wholeFleetSheetNote`): Fleet Overview, Patch Compliance, Inventory Summary,
+    Hardware Models, Patch Failures, Update Status, Update Failures, Compliance Devices,
+    Compliance Rules, DDM Status, Blueprint Status, DDM Device Status, EA Coverage, Policy
+    Health, Smart Groups, Group Hygiene, Protect Overview, Protect Computers and every typed
+    custom EA tab. *Bare on purpose:* EA Definitions, EA Warnings, Protect Alerts, Protect Plans
+    and Protect Threat Overview (they list definitions, alerts or plans, not devices). *Bare,
+    not yet captioned:* the Audit screen's jamf-cli finding counts and the Health Audit Summary
+    sheet; the Audit screen is a larger layout and gets its own change.
 *   **A screen and the summary show one match share (screens review).** With the switch on, the
     Protect and Security Cloud screens build their match through the same scoped entry points as
     the summary (`ProtectProCorrelation.load`, `SecurityCloudCorrelation.load`), so both show the

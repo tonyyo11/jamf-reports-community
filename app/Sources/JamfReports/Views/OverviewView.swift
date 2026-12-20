@@ -78,7 +78,9 @@ struct OverviewView: View {
     var overviewWholeFleetCount: Int {
         workspace.demoMode
             ? DemoData.totalDevices
-            : OverviewLiveDataLoader.wholeFleetMacs(of: trendStore.filteredSummaries.last)
+            : OverviewLiveDataLoader.wholeFleetMacs(
+                of: trendStore.filteredSummaries.last,
+                overviewUnmanaged: live.overviewUnmanagedMacs)
     }
 
     var body: some View {

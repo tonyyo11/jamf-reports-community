@@ -83,6 +83,10 @@ struct ProtectProCorrelation: Sendable {
     var protectCount = 0
     /// How many inventory records the match ran against.
     var inventorySize = 0
+    /// Records the scope left out that could have matched (a UDID or serial). With
+    /// `inventorySize` 0 and this above 0 the inventory is not missing: the setting left every
+    /// Mac out, and collecting it again would change nothing.
+    var leftOutSize = 0
     var matched = 0
     var ambiguous = 0
     var noIdentifier = 0
@@ -152,6 +156,9 @@ struct ProtectProCorrelation: Sendable {
             .filter { $0 < pro.count }
         // A record with no UDID or serial can never match, so it is not inventory to match against.
         result.inventorySize = pro.filter {
+            $0.identifier(.udid) != nil || $0.identifier(.serial) != nil
+        }.count
+        result.leftOutSize = leftOut.filter {
             $0.identifier(.udid) != nil || $0.identifier(.serial) != nil
         }.count
         result.proWithoutProtect = pro.enumerated()
@@ -349,8 +356,15 @@ struct SecurityCloudCorrelation: Sendable {
         rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot,
         scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> SecurityCloudCorrelation? {
-        let computers = DeviceInventoryService.cachedComputerRecordsSplit(
-            profile: profile, scope: scope, keys: keys)
+        // An unreadable `computers` file is not "no Macs": a match over the mobile devices alone
+        // would replace one that counts both, so the caller keeps the one it holds.
+        let computers: (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])?
+        switch DeviceInventoryService.readComputerRecordsSplit(
+            profile: profile, scope: scope, keys: keys) {
+        case .unreadable: return nil
+        case .absent: computers = nil
+        case .read(let kept, let leftOut): computers = (kept, leftOut)
+        }
         guard computers != nil || mobile.isDetected else { return nil }
         let split = mobileScope.partition(
             mobile.richDevices, managed: MobileSummary.managedFlag(of:))

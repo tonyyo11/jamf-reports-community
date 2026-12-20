@@ -340,4 +340,19 @@ struct FleetScopeNote: Sendable, Equatable {
     /// Jamf School devices of no known platform that were left out: neither the Macs' nor the
     /// mobile devices' count holds them. nil or 0 says nothing.
     var unplatformedLeftOut: Int?
+    /// The whole screen counts every device (a page of whole-fleet figures), so the note says
+    /// that of the screen and names no figure.
+    var coversWholeScreen = false
+    /// The match this note sits beside was rebuilt on screen from the newest collected files, of
+    /// any age and without the keys the day's summary resolved, so it can differ from the
+    /// summary's own share when a file is older than the cache limit.
+    var readsNewestFiles = false
+
+    /// A note that only says devices are counted whole: nothing was left out, so nothing in it
+    /// is a count of devices the switch hid.
+    var countsEveryDevice: Bool {
+        (coversWholeScreen || !wholeFleetFigures.isEmpty) && macsAbsent && mobileLeftOut == nil
+            && !mobileUncounted && switchedSinceRun == nil && unreadableSources.isEmpty
+            && unplatformedLeftOut == nil
+    }
 }

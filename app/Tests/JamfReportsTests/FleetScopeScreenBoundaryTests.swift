@@ -31,19 +31,21 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
 
     // MARK: The note a whole-fleet screen draws
 
-    func testAWholeFleetScreenSaysItsFiguresCountEveryDeviceOnlyWithTheSwitchOn() {
-        let note = FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: FleetScopeWorkspace.on)
+    func testAWholeFleetScreenSaysItsFiguresCountEveryDeviceOnlyWithTheSwitchOn() throws {
+        let note = FleetScopeNote.wholeFleetScreen(scope: FleetScopeWorkspace.on)
         XCTAssertEqual(
-            note?.sentences,
-            ["These figures count every device, unmanaged ones included: Patch Compliance."])
-        XCTAssertNil(FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: .whole))
+            note?.sentences, ["This screen counts every device, unmanaged ones included."],
+            "a screen of whole-fleet figures says so of the screen and names no figure")
+        XCTAssertEqual(try XCTUnwrap(note).countsEveryDevice, true)
+        XCTAssertEqual(ScopeFootnote.symbol([note]), "eye", "nothing was left out")
+        XCTAssertNil(FleetScopeNote.wholeFleetScreen(scope: .whole))
     }
 
     func testAWholeFleetScreenSaysTheMacsCouldNotBeCountedWhenConfigCouldNotBeRead() {
         var unreadable = FleetScope.whole
         unreadable.unreadable = true
         XCTAssertEqual(
-            FleetScopeNote.wholeFleetScreen(["Patch Compliance"], scope: unreadable)?.sentences,
+            FleetScopeNote.wholeFleetScreen(scope: unreadable)?.sentences,
             ["Unmanaged Macs could not be counted this run."])
     }
 
@@ -214,6 +216,56 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
             note?.sentences,
             ["Unmanaged Macs could not be counted this run.",
              "Unmanaged mobile devices could not be counted this run."])
+    }
+
+    /// A district with no Macs is not told its unmanaged Macs could not be counted, and one with
+    /// no mobile devices is not told of mobile ones; Present reads the same snapshot the same way.
+    /// The caption modifier every whole-fleet screen carries reads the saved setting again when
+    /// the workspace, a collect or config save, or Refresh moves its key, and clears first when the
+    /// workspace changes (screens review, the modifier's real triggers).
+    func testTheWholeFleetCaptionReadsAgainOnEveryTriggerAndClearsOnAWorkspaceChange() {
+        let store = liveStore()
+        let source = WholeFleetCaption.dataSource(demoMode: store.demoMode, profile: store.profile)
+        let base = WholeFleetCaption.readKey(
+            dataSource: source, loadKey: store.overviewHealthLoadKey, refreshes: 0)
+        XCTAssertEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: source, loadKey: store.overviewHealthLoadKey, refreshes: 0),
+            "nothing moved, so the setting is not read again")
+        XCTAssertNotEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: source, loadKey: store.overviewHealthLoadKey, refreshes: 1), "Refresh")
+        XCTAssertNotEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: source, loadKey: store.overviewHealthLoadKey + "|saved", refreshes: 0),
+            "a collect or a config save")
+        let other = WholeFleetCaption.dataSource(demoMode: store.demoMode, profile: "another")
+        XCTAssertNotEqual(source, other, "another workspace clears the caption")
+        XCTAssertNotEqual(
+            source, WholeFleetCaption.dataSource(demoMode: !store.demoMode, profile: store.profile),
+            "demo mode on or off clears it")
+        XCTAssertNotEqual(
+            base, WholeFleetCaption.readKey(
+                dataSource: other, loadKey: store.overviewHealthLoadKey, refreshes: 0))
+    }
+
+    func testAnUnreadableConfigNamesOnlyThePopulationsTheDistrictHas() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        var mobileOnly = DemoData.schoolSnapshot
+        mobileOnly.devices = mobileOnly.devices.filter { $0.platform != "macOS" }
+        XCTAssertFalse(mobileOnly.devices.isEmpty)
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: mobileOnly, scope: unreadable)?.sentences,
+            ["Unmanaged mobile devices could not be counted this run."])
+        var macsOnly = DemoData.schoolSnapshot
+        macsOnly.devices = macsOnly.devices.filter { $0.platform == "macOS" }
+        XCTAssertFalse(macsOnly.devices.isEmpty)
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: macsOnly, scope: unreadable)?.sentences,
+            ["Unmanaged Macs could not be counted this run."])
+        XCTAssertEqual(mobileOnly.unreadableScopeNote, SchoolOverviewView.scopeNote(
+            snapshot: mobileOnly, scope: unreadable), "one note for both surfaces")
     }
 
     func testTheDemoReadsTheLiveSettingNotAFile() async {

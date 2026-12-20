@@ -80,7 +80,7 @@ struct PatchView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
-        .wholeFleetCaption([L("Patch Compliance")], note: $wholeFleetNote)
+        .wholeFleetCaption(note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }

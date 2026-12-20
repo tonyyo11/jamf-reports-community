@@ -205,6 +205,31 @@ final class IssuesBlockTextTests: XCTestCase {
         XCTAssertNil(IssueFigure.protectHighAlerts.query(shown: 2, in: school), "alerts, not devices")
     }
 
+    /// A row's list holds the devices its figure counts. A figure the setting never narrows
+    /// (`scopeReach` none: patch compliance, the Protect counts) opens with unmanaged devices in;
+    /// one it narrows opens with them out, so the list keeps the setting's filter.
+    func testEveryIssueRowListsTheDevicesItsFigureCounts() throws {
+        let day9 = DailySummary(
+            date: day(9), totalDevices: 100, fileVaultPct: 80, compliancePct: nil, staleCount: 10,
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: 60, source: "jamf-cli")
+        let rows = health([day9]).crossed
+        let wholeFleet: Set<IssueFigure> = [.patch, .protectDisconnected, .protectSignaturesBehind]
+        for figure in wholeFleet {
+            let query = try XCTUnwrap(figure.query(shown: 1, in: pro), "\(figure)")
+            XCTAssertTrue(query.listsWholeFleet, "\(figure) counts unmanaged Macs")
+        }
+        XCTAssertTrue(try XCTUnwrap(rows.first { $0.figure == .patch }?.query).listsWholeFleet,
+                      "the row a day builds carries the same query")
+        for figure in IssueFigure.allCases {
+            guard let query = figure.query(shown: 1, in: pro) else { continue }
+            XCTAssertEqual(query.listsWholeFleet, wholeFleet.contains(figure),
+                           "\(figure): \(figure.metric.scopeReach)")
+            XCTAssertEqual(query.listsWholeFleet, figure.metric.scopeReach == .none, "\(figure)")
+        }
+        XCTAssertFalse(try XCTUnwrap(rows.first { $0.figure == .fileVault }?.query).listsWholeFleet)
+        XCTAssertFalse(try XCTUnwrap(rows.first { $0.figure == .staleMacs }?.query).listsWholeFleet)
+    }
+
     func testARowReadsAsOneSentence() throws {
         let row = try firstRow(.patch, health([summary(8, patch: 90), summary(9, patch: 60)]))
         XCTAssertEqual(

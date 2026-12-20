@@ -205,7 +205,7 @@ struct SchoolOverviewView: View {
     static func scopeNote(
         snapshot: SchoolFleetService.Snapshot, scope: FleetScope
     ) -> FleetScopeNote? {
-        if scope.unreadable { return FleetScopeNote(macsLeftOut: nil, mobileUncounted: true) }
+        if scope.unreadable { return snapshot.unreadableScopeNote }
         return scope.excludesUnmanaged ? snapshot.scoped(by: scope).scopeNote : nil
     }
 
@@ -240,6 +240,13 @@ struct SchoolOverviewView: View {
 #Preview("School Overview") {
     sortedPagePreview(
         SchoolOverviewView(), sorts: [:], height: 4_800, workspace: schoolPreviewWorkspace())
+}
+
+/// The unmanaged switch on: the device tiles' scope note at the top of the page.
+#Preview("School Overview: unmanaged left out") {
+    let workspace = schoolPreviewWorkspace()
+    workspace.configState.excludeUnmanaged = true
+    return sortedPagePreview(SchoolOverviewView(), sorts: [:], height: 1_400, workspace: workspace)
 }
 
 #Preview("School Overview, enrollment sorted by status") {

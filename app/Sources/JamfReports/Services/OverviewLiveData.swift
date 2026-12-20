@@ -81,6 +81,10 @@ struct OverviewLiveData: Sendable {
     var failingRulesReportingMacs = 0
 
     var agents: [SecurityAgent] = []
+    /// The newest `pro overview`'s unmanaged Mac count, read with the switch on beside the agent
+    /// cards: the whole-fleet Mac total of a managed-only day is the day's total plus this
+    /// (`FleetScope.keptMacTotal`). nil when there is no readable overview.
+    var overviewUnmanagedMacs: Int?
     /// Configured agents no Mac reports a value for — usually a column name
     /// that does not match the extension attribute.
     var agentsWithoutValues: [String] = []
@@ -149,6 +153,10 @@ enum OverviewLiveDataLoader {
         }
         if wanted.contains(.securityAgents) {
             loadAgents(into: &data, agents: agents, eaRows: eaRows)
+            if scope.excludesUnmanaged {
+                data.overviewUnmanagedMacs = SiteScope.fleetTotal(
+                    SummaryScopeRun.overviewRows(dataDir: dataDir), resource: "Unmanaged Computers")
+            }
         }
         if wanted.contains(.recentActivity) {
             try Task.checkCancellation()
@@ -292,12 +300,18 @@ enum OverviewLiveDataLoader {
 
     /// The Macs an agent share divides by. An agent's installed count counts every Mac that
     /// reports (its `ea-results` rows cannot be joined to the managed flag), so with the scope on
-    /// it divides by the kept Macs plus the ones the day's marker says it left out, as the
-    /// summary's EDR figure does (`wholeMacs`).
-    static func wholeFleetMacs(of summary: DailySummary?) -> Int {
+    /// it divides by the whole fleet the summary's EDR figure divides by (`wholeMacs`): the kept
+    /// Macs plus the ones the day's marker says it left out, or on a day whose total was already
+    /// managed-only the day's total plus the overview's own unmanaged count, since the marker
+    /// holds only the rows this login reads. `overviewUnmanaged` is `OverviewLiveData`'s.
+    static func wholeFleetMacs(of summary: DailySummary?, overviewUnmanaged: Int? = nil) -> Int {
         guard let summary else { return 0 }
-        let leftOut = summary.fleetScope?.macsKey != nil ? summary.fleetScope?.macsLeftOut : nil
-        return summary.totalDevices + (leftOut ?? 0)
+        guard let marker = summary.fleetScope, marker.macsKey != nil else {
+            return summary.totalDevices
+        }
+        let managedOnly = marker.macsBase?.hasSuffix(DailySummary.managedOnlyBaseSuffix) == true
+        return summary.totalDevices + ((managedOnly ? overviewUnmanaged : nil)
+            ?? marker.macsLeftOut ?? 0)
     }
 
     /// Agent cards as a share of `fleet`, the latest summary's device count —

@@ -39,7 +39,7 @@ final class FleetScopeAuditMobileTests: XCTestCase {
         XCTAssertEqual(sentences.first, "2 unmanaged mobile devices are left out of these figures.")
         XCTAssertEqual(
             sentences.last,
-            "These figures count every device, unmanaged ones included: Not managed.")
+            "Figures that count every device, unmanaged ones included: Not managed.")
     }
 
     func testTheSwitchOffKeepsEveryFindingAsBefore() throws {

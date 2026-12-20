@@ -1023,7 +1023,9 @@ struct ProtectView: View {
         }
     }
 
-    private func fixedMatchCard(title: String, text: String?) -> some View {
+    private func fixedMatchCard(
+        title: String, text: String?, note: FleetScopeNote? = nil
+    ) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 8) {
                 SectionHeader(title: title)
@@ -1032,6 +1034,7 @@ struct ProtectView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
+                ScopeFootnote(note: note)
             }
         }
     }
@@ -1042,7 +1045,9 @@ struct ProtectView: View {
         // No inventory record to match against: a workspace with Jamf Pro whose computers have
         // not been collected. The figures would all read 0.
         if match.inventorySize == 0 {
-            fixedMatchCard(title: L("\(product) match"), text: Self.noInventoryText(match.inventory))
+            fixedMatchCard(
+                title: L("\(product) match"), text: Self.emptyInventoryText(match),
+                note: matchScopeNote)
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
@@ -1151,6 +1156,13 @@ struct ProtectView: View {
         _ inventory: ProtectProCorrelation.Inventory
     ) -> String {
         L("Collect \(inventory.product) inventory to match Protect computers to \(inventory.product).")
+    }
+    /// The line for a match with nothing to match against: the inventory was never collected,
+    /// or the Unmanaged setting left every Mac out of it, which collecting does not change.
+    nonisolated static func emptyInventoryText(_ match: ProtectProCorrelation) -> String {
+        match.leftOutSize > 0
+            ? L("Every \(match.inventory.product) Mac was left out because unmanaged devices are left out, so there is nothing to match Protect computers to.")
+            : noInventoryText(match.inventory)
     }
     nonisolated static var matchFootnote: String {
         L("Matched by hardware UUID or serial number, never by name.")
@@ -1442,16 +1454,28 @@ private struct ProtectAlertsSeverityExport: View {
 
 /// The demo part under the Security host, dark, at the minimum page width.
 @MainActor
-func protectPartPreview(unmanagedLeftOut: Bool = false) -> some View {
+func protectPartPreview(
+    unmanagedLeftOut: Bool = false, height: CGFloat = 1400, from top: CGFloat = 0
+) -> some View {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = unmanagedLeftOut
     return PartHostView(selection: .constant(.protectDashboard))
         .environment(workspace)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)
+        .offset(y: -top)
+        .frame(
+            width: PageScaffold<EmptyView>.minSupportedWidth, height: height - top,
+            alignment: .top)
+        .clipped()
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Jamf Protect") { protectPartPreview() }
 #Preview("Jamf Protect: unmanaged left out") { protectPartPreview(unmanagedLeftOut: true) }
+/// The Computers grid, whose second line indents past the agent columns: the page drawn tall
+/// and shown from the grid's top, so the render is not scaled down to fit.
+#Preview("Jamf Protect: computers grid") {
+    protectPartPreview(unmanagedLeftOut: true, height: 3_600, from: 2_350)
+}
 #endif

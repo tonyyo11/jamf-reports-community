@@ -71426,6 +71426,46 @@
         }
       }
     },
+    "Every %@ Mac was left out because unmanaged devices are left out, so there is nothing to match Protect computers to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %@-Macs wurden ausgelassen, weil nicht verwaltete Geräte ausgelassen werden. Es gibt daher nichts, womit Protect-Computer abgeglichen werden könnten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los Mac de %@ se dejaron fuera porque los dispositivos no gestionados se dejan fuera, así que no hay nada con lo que relacionar los ordenadores de Protect."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les Mac de %@ ont été exclus, car les appareils non gérés sont exclus : il n’y a rien à quoi faire correspondre les ordinateurs Protect."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i Mac di %@ sono stati esclusi perché i dispositivi non gestiti vengono esclusi, quindi non c’è nulla con cui confrontare i computer Protect."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外のデバイスを除外しているため、%@のMacはすべて除外されました。Protectのコンピュータと照合する対象がありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os Macs do %@ foram deixados de fora porque os dispositivos não gerenciados são deixados de fora, então não há nada com o que comparar os computadores do Protect."
+          }
+        }
+      }
+    },
     "Every %lld minute" : {
       "localizations" : {
         "de" : {
@@ -75827,6 +75867,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indicadores do gráfico de comparação"
+          }
+        }
+      }
+    },
+    "Figures that count every device, unmanaged ones included: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen, die alle Geräte zählen, auch nicht verwaltete: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifras que cuentan todos los dispositivos, incluidos los no gestionados: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffres qui comptent tous les appareils, y compris les non gérés : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati che contano tutti i dispositivi, compresi quelli non gestiti: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理対象外を含むすべてのデバイスを数える数値: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Números que contam todos os dispositivos, inclusive os não gerenciados: %@."
           }
         }
       }
@@ -160643,6 +160723,46 @@
         }
       }
     },
+    "This match reads the newest collected files, whatever their age." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Abgleich liest die neuesten erfassten Dateien, unabhängig von ihrem Alter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta comparación lee los archivos recopilados más recientes, sea cual sea su antigüedad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette correspondance lit les fichiers collectés les plus récents, quel que soit leur âge."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa corrispondenza legge i file raccolti più recenti, indipendentemente dalla loro età."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この照合は、収集済みの最新のファイルを、古さに関係なく読み込みます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta correspondência lê os arquivos coletados mais recentes, seja qual for a idade deles."
+          }
+        }
+      }
+    },
     "This prefix cannot start a file name, so reports keep jamf." : {
       "localizations" : {
         "de" : {
@@ -161039,6 +161159,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este agendamento não pode ser editado aqui."
+          }
+        }
+      }
+    },
+    "This screen counts every device, unmanaged ones included." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Bildschirm zählt alle Geräte, auch nicht verwaltete."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pantalla cuenta todos los dispositivos, incluidos los no gestionados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet écran compte tous les appareils, y compris les non gérés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa schermata conta tutti i dispositivi, compresi quelli non gestiti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面は、管理対象外を含むすべてのデバイスを数えています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta tela conta todos os dispositivos, inclusive os não gerenciados."
           }
         }
       }

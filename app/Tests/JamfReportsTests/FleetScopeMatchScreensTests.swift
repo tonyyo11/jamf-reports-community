@@ -93,6 +93,40 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         XCTAssertFalse(read, "no scope, nothing to rebuild")
     }
 
+    /// A `computers` file that is there and cannot be read is not an inventory of no Macs: the
+    /// Protect screen, the Security Cloud screen and the coverage row all keep the match the
+    /// store holds, where an empty inventory would have replaced it with "no inventory".
+    func testAnUnreadableComputersFileLeavesTheStoredMatchAtEveryScreen() throws {
+        try installComputers()
+        let protect = [try protectRow(uuid: "udid-left", serial: "SER301"),
+                       try protectRow(uuid: "udid-kept", serial: "SER302")]
+        let stored = ProtectProCorrelation.load(protect: protect, profile: profile, demoMode: false)
+        XCTAssertEqual(stored?.matchedShare, MobileSummary.Share(met: 2, of: 2), "set up")
+        let file = dataDir.appendingPathComponent("computers/computers_20261217T060000.json")
+        try Data("[{\"id\": ".utf8).write(to: file)
+
+        XCTAssertNil(DeviceInventoryService.cachedComputerRecordsSplit(profile: profile, scope: on))
+        guard case .unreadable = DeviceInventoryService.readComputerRecordsSplit(
+            profile: profile, scope: on) else { return XCTFail("a truncated file is unreadable") }
+        let made = ProtectPartModel.matchUnderScope(
+            protect: protect, profile: profile, demoMode: false, school: false,
+            devices: [mac("a", managed: true)], scope: on)
+        XCTAssertNil(made.match, "the store's own match stands")
+        let mobile = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: [], richDevices: [], profiles: [],
+            sourceFile: nil, snapshotDate: nil)
+        XCTAssertNil(
+            SecurityCloudCorrelation.load(
+                rows: [SecurityRiskRow(externalId: "udid-kept", osType: "macOS")], profile: profile,
+                mobile: mobile, scope: on, mobileScope: on),
+            "mobile devices alone would be a different inventory from the one the store matched")
+        let matches = PartHostView.coverageMatches(
+            stored: (protect: stored, securityCloud: nil), counted: [.protect],
+            inventory: .jamfPro, profile: profile, demoMode: false, scope: on, withheld: [:],
+            protectRows: { protect }, securityCloudRead: nil)
+        XCTAssertEqual(matches.protect?.matchedShare, stored?.matchedShare)
+    }
+
     /// The store builds no match for a withheld layer, so the row must not rebuild one: it
     /// would print platform lines from a list the card says it is withholding.
     func testTheCoverageRowRebuildsNoWithheldLayerAndReadsNoRowsForIt() throws {
@@ -193,6 +227,28 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         XCTAssertNil(made.note)
     }
 
+    /// A match the screen rebuilds reads the newest files of any age, where the day's summary
+    /// reads them under the cache limit, so both cards say so; the store's own match does not.
+    func testARebuiltMatchSaysItReadsTheNewestFilesWhateverTheirAge() throws {
+        try installComputers()
+        let sentence = "This match reads the newest collected files, whatever their age."
+        let rebuilt = ProtectPartModel.matchUnderScope(
+            protect: [try protectRow(uuid: "udid-kept")], profile: profile, demoMode: false,
+            school: false, devices: [mac("a", managed: true)], scope: on)
+        XCTAssertNotNil(rebuilt.match)
+        XCTAssertTrue(try XCTUnwrap(rebuilt.note).englishText.contains(sentence))
+        let stored = ProtectPartModel.matchUnderScope(
+            protect: [try protectRow(uuid: "udid-kept")], profile: profile, demoMode: false,
+            school: false, devices: [mac("a", managed: true)], scope: .whole)
+        XCTAssertNil(stored.note, "the switch off draws no note")
+        let direct = FleetScopeNote.matchShare(
+            devices: [mac("a", managed: true)], scope: on, macsOnly: true, rebuilt: true)
+        XCTAssertEqual(direct?.sentences.last, sentence)
+        XCTAssertFalse(try XCTUnwrap(FleetScopeNote.matchShare(
+            devices: [mac("a", managed: true)], scope: on, macsOnly: true)).englishText
+            .contains("newest collected files"))
+    }
+
     func testTheProtectScreenSaysItCountsEveryMacWhenTheScopedMatchCannotBeRead() throws {
         // No computers snapshot: the scoped entry point returns nil, the store's match stays,
         // and the note says that match counts every device.
@@ -201,7 +257,7 @@ final class FleetScopeMatchScreensTests: XCTestCase {
             school: false, devices: [mac("a", managed: true)], scope: on)
         XCTAssertNil(made.match)
         XCTAssertTrue(try XCTUnwrap(made.note).englishText.contains(
-            "These figures count every device, unmanaged ones included: Protect match."))
+            "count every device, unmanaged ones included: Protect match."))
     }
 
     func testAnUnreadableConfigSaysTheMacsCouldNotBeCountedOnTheProtectScreen() throws {
@@ -243,6 +299,6 @@ final class FleetScopeMatchScreensTests: XCTestCase {
         }
         XCTAssertFalse(try XCTUnwrap(note(scoped: true)).contains("count every device"))
         XCTAssertTrue(try XCTUnwrap(note(scoped: false)).contains(
-            "These figures count every device, unmanaged ones included: Security Cloud match."))
+            "count every device, unmanaged ones included: Security Cloud match."))
     }
 }

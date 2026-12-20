@@ -11,6 +11,8 @@ struct PolicyProfileView: View {
     /// The `dataSource` `snapshot` was read for; the content waits for it to match.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// The caption: these figures count every device whatever the unmanaged switch says.
+    @State private var wholeFleetNote: FleetScopeNote?
     @State private var selectedTab: Tab
     /// Each table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is its default.
     @AppStorage("tableSort.policies.findings") private var findingsSortRaw = ""
@@ -46,6 +48,7 @@ struct PolicyProfileView: View {
                 // The demo dataset is frozen on purpose; an age warning on it is noise.
                 lastModified: workspace.demoMode ? nil : snapshot.snapshotDate
             )
+            ScopeFootnote(note: wholeFleetNote)
 
             SegmentedControl(
                 selection: $selectedTab,
@@ -94,6 +97,7 @@ struct PolicyProfileView: View {
         }
         .tint(Theme.Colors.goldBright)
         .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .wholeFleetCaption(note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -537,6 +541,12 @@ extension PolicyProfileView {
 
 #if DEBUG
 #Preview("Policy and profiles") { sortedPagePreview(PolicyProfileView(), sorts: [:]) }
+
+#Preview("Policy and profiles: unmanaged left out") {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.excludeUnmanaged = true
+    return pagePreview(PolicyProfileView(), workspace: workspace)
+}
 #Preview("Profile failures") {
     sortedPagePreview(PolicyProfileView(selectedTab: .profiles), sorts: [:])
 }

@@ -644,7 +644,8 @@ struct CoreDashboard: Sendable {
                                       subtitle: snapshotSubtitle(
                                           names: ["patch-device-failures", "patch_device_failures"],
                                           generated: ts),
-                                      ncols: 8)
+                                      ncols: 8,
+                                      scope: wholeFleetSheetNote(["Patch Failures"]))
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 24)
         ws.setColumnWidth(2, 2, 16)
@@ -692,7 +693,8 @@ struct CoreDashboard: Sendable {
                                       subtitle: snapshotSubtitle(
                                           names: ["update-status", "update_status"],
                                           generated: ts),
-                                      ncols: 4)
+                                      ncols: 4,
+                                      scope: wholeFleetSheetNote(["Update Status"]))
         ws.setColumnWidth(0, 0, 28)
         ws.setColumnWidth(1, 1, 14)
 
@@ -742,7 +744,8 @@ struct CoreDashboard: Sendable {
                                       subtitle: snapshotSubtitle(
                                           names: ["update-device-failures", "update_device_failures"],
                                           generated: ts),
-                                      ncols: 8)
+                                      ncols: 8,
+                                      scope: wholeFleetSheetNote(["Update Failures"]))
         ws.setColumnWidth(0, 0, 26)
         ws.setColumnWidth(1, 1, 14)
         ws.setColumnWidth(2, 2, 14)
@@ -952,7 +955,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Policy Health")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Policy Health"),
-                                      subtitle: "Generated: \(ts)", ncols: 6)
+                                      subtitle: "Generated: \(ts)", ncols: 6,
+                                      scope: wholeFleetSheetNote(["Policy Health"]))
         ws.setColumnWidth(0, 0, 14)
         ws.setColumnWidth(1, 1, 36)
         ws.setColumnWidth(2, 2, 24)
@@ -1190,7 +1194,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("EA Coverage")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("EA Coverage"),
-                                      subtitle: "Generated: \(ts)", ncols: 5)
+                                      subtitle: "Generated: \(ts)", ncols: 5,
+                                      scope: wholeFleetSheetNote(["EA Coverage"]))
         ws.setColumnWidth(0, 0, 28)
         ws.setColumnWidth(1, 1, 20)
         ws.setColumnWidth(2, 2, 16)
@@ -1468,7 +1473,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Group Hygiene")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Group Hygiene: Unused Groups"),
-                                      subtitle: "Generated: \(ts)", ncols: 4)
+                                      subtitle: "Generated: \(ts)", ncols: 4,
+                                      scope: wholeFleetSheetNote(["Group Hygiene: Unused Groups"]))
         ws.setColumnWidth(0, 0, 45)
         ws.setColumnWidth(1, 1, 15)
         ws.setColumnWidth(2, 2, 15)
@@ -1807,7 +1813,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Smart Groups")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Smart Groups"),
-                                      subtitle: "Generated: \(ts)", ncols: 7)
+                                      subtitle: "Generated: \(ts)", ncols: 7,
+                                      scope: wholeFleetSheetNote(["Smart Groups"]))
         ws.setColumnWidth(0, 0, 40)
         ws.setColumnWidth(1, 1, 16)
         ws.setColumnWidth(2, 2, 16)
@@ -2146,7 +2153,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Compliance Devices")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Compliance Devices"),
-                                      subtitle: "Generated: \(ts)", ncols: 6)
+                                      subtitle: "Generated: \(ts)", ncols: 6,
+                                      scope: wholeFleetSheetNote(["Compliance Devices"]))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 28)
         ws.setColumnWidth(2, 5, 14)
@@ -2177,7 +2185,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Compliance Rules")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Compliance Rules"),
-                                      subtitle: "Generated: \(ts)", ncols: 8)
+                                      subtitle: "Generated: \(ts)", ncols: 8,
+                                      scope: wholeFleetSheetNote(["Compliance Rules"]))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 40)
         ws.setColumnWidth(2, 6, 12)
@@ -2211,7 +2220,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("DDM Status")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("DDM Status"),
-                                      subtitle: "Generated: \(ts)", ncols: 6)
+                                      subtitle: "Generated: \(ts)", ncols: 6,
+                                      scope: wholeFleetSheetNote(["DDM Status"]))
         ws.setColumnWidth(0, 0, 40)
         ws.setColumnWidth(1, 2, 14)
         ws.setColumnWidth(3, 5, 14)
@@ -2241,7 +2251,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Blueprint Status")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Blueprint Status"),
-                                      subtitle: "Generated: \(ts)", ncols: 6)
+                                      subtitle: "Generated: \(ts)", ncols: 6,
+                                      scope: wholeFleetSheetNote(["Blueprint Status"]))
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 2, 16)
         ws.setColumnWidth(3, 5, 14)
@@ -2272,7 +2283,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("DDM Device Status")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("DDM Device Status"),
-                                      subtitle: "Generated: \(ts)", ncols: 11)
+                                      subtitle: "Generated: \(ts)", ncols: 11,
+                                      scope: wholeFleetSheetNote(["DDM Device Status"]))
         ws.setColumnWidth(0, 0, 10)
         ws.setColumnWidth(1, 1, 30)
         ws.setColumnWidth(2, 5, 14)
@@ -2390,7 +2402,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Protect Overview")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Protect Overview"),
-                                      subtitle: "Generated: \(ts)", ncols: 3)
+                                      subtitle: "Generated: \(ts)", ncols: 3,
+                                      scope: wholeFleetSheetNote(["Protect Overview"]))
         ws.setColumnWidth(0, 0, 24)
         ws.setColumnWidth(1, 1, 32)
         ws.setColumnWidth(2, 2, 24)
@@ -2496,7 +2509,8 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Protect Computers")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Protect Computers"),
-                                      subtitle: "Generated: \(ts)", ncols: 13)
+                                      subtitle: "Generated: \(ts)", ncols: 13,
+                                      scope: wholeFleetSheetNote(["Protect Computers"]))
         ws.setColumnWidth(0, 0, 26)
         ws.setColumnWidth(1, 1, 18)
         ws.setColumnWidth(2, 2, 24)

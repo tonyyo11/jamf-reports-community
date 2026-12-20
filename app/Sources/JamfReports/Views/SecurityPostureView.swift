@@ -18,6 +18,10 @@ struct SecurityPostureView: View {
     /// screen never says there is no data, or shows another profile's, while one loads.
     @State private var loadedSource: String?
     @State private var reloads = 0
+    /// A snapshot to draw instead of reading one, for a state the demo data does not reach.
+    private let pinned: SecurityPostureService.Snapshot?
+
+    init(pinned: SecurityPostureService.Snapshot? = nil) { self.pinned = pinned }
 
     var body: some View {
         PageScaffold {
@@ -112,6 +116,11 @@ struct SecurityPostureView: View {
     /// Decodes off the main thread; the task is cancelled when `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
+        if let pinned {
+            snapshot = pinned
+            loadedSource = source
+            return
+        }
         if loadedSource != source { loadedSource = nil; snapshot = .empty }
         guard !workspace.demoMode else {
             snapshot = DemoData.securityPostureSnapshot
@@ -855,6 +864,25 @@ struct ScoreBreakdownList: View {
         ]))
         .padding()
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// The empty state with every Mac left out: the line that says so and the Action Items card
+/// under it, P0 and P1 being counts over every Mac. The demo snapshot never reaches it. The
+/// note names the two figures the real load always adds, so the whole-fleet sentence shows.
+#Preview("Security Posture: every Mac left out") {
+    let demo = DemoData.securityPostureSnapshot
+    let snapshot = SecurityPostureService.Snapshot(
+        totalDevices: 0, fileVaultEncrypted: nil, sipEnabled: nil, firewallEnabled: nil,
+        gatekeeperEnabled: nil, osVersions: [], sourceFile: nil, snapshotDate: demo.snapshotDate,
+        wholeFleetCounts: demo.fleetCounts,
+        scopeNote: FleetScopeNote(
+            macsLeftOut: demo.totalDevices,
+            wholeFleetFigures: [L("Action Items"), L("Agent coverage")]))
+    return SecurityPostureView(pinned: snapshot)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }

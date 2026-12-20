@@ -140,7 +140,8 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             scopeNote: carriesDevices
                 ? FleetScopeNote.matchShare(
                     devices: devices, scope: scope, macsOnly: false,
-                    wholeFleetFigure: matchIsScoped ? nil : L("Security Cloud match"))
+                    wholeFleetFigure: matchIsScoped ? nil : L("Security Cloud match"),
+                    rebuilt: matchIsScoped)
                 : nil)
     }
 

@@ -138,9 +138,11 @@ extension FleetScopeNote {
     /// both sides, as the summary builds it: how many unmanaged Macs (and, unless `macsOnly`,
     /// mobile devices) the share and the counts beside it leave out. nil with the switch off.
     /// `wholeFleetFigure` names a share that is the store's own match, which counts every device
-    /// whatever the scope: it is added as the whole-fleet caption.
+    /// whatever the scope: it is added as the whole-fleet caption. `rebuilt` is a share the screen
+    /// rebuilt from the newest files (`readsNewestFiles`): every screen that rebuilds says so here.
     static func matchShare(
-        devices: [FleetDevice], scope: FleetScope, macsOnly: Bool, wholeFleetFigure: String? = nil
+        devices: [FleetDevice], scope: FleetScope, macsOnly: Bool, wholeFleetFigure: String? = nil,
+        rebuilt: Bool = false
     ) -> FleetScopeNote? {
         if scope.unreadable { return scope.unreadableNote }
         guard scope.excludesUnmanaged else { return nil }
@@ -163,7 +165,7 @@ extension FleetScopeNote {
             macsUnknown: macs.present ? macs.unknown : nil,
             mobileUnknown: mobile.present ? mobile.unknown : nil,
             wholeFleetFigures: wholeFleetFigure.map { [$0] } ?? [], macsAbsent: !macs.present,
-            mobileUncounted: mobile.present && mobile.count == nil)
+            mobileUncounted: mobile.present && mobile.count == nil, readsNewestFiles: rebuilt)
     }
 
     /// The Jamf Pro figures that count every device under the switch (spec table, class A):
@@ -179,11 +181,13 @@ extension FleetScopeNote {
         FleetScopeNote(wholeFleetFigures: figures, macsAbsent: true)
     }
 
-    /// The note a screen draws whose figures count every device whatever the switch says: the
-    /// whole-fleet caption with the switch on, that the Macs could not be counted when
-    /// config.yaml could not be read, nil otherwise. One decision for every such screen.
-    static func wholeFleetScreen(_ figures: [String], scope: FleetScope) -> FleetScopeNote? {
-        scope.excludesUnmanaged ? wholeFleet(figures) : scope.unreadableNote
+    /// The note a screen draws whose figures all count every device whatever the switch says: it
+    /// says so of the screen, without naming a figure, with the switch on; that the Macs could
+    /// not be counted when config.yaml could not be read; nil otherwise. One decision for every
+    /// such screen.
+    static func wholeFleetScreen(scope: FleetScope) -> FleetScopeNote? {
+        scope.excludesUnmanaged
+            ? FleetScopeNote(macsAbsent: true, coversWholeScreen: true) : scope.unreadableNote
     }
 
     /// One whole sentence per fact, Macs first. A count that could not be read says so; a
@@ -197,8 +201,18 @@ extension FleetScopeNote {
                 ? L("\(other) unmanaged device of no known platform is left out of these figures.")
                 : L("\(other) unmanaged devices of no known platform are left out of these figures."))
         }
-        if !wholeFleetFigures.isEmpty {
-            lines.append(L("These figures count every device, unmanaged ones included: \(Localization.joined(wholeFleetFigures))."))
+        if coversWholeScreen {
+            lines.append(L("This screen counts every device, unmanaged ones included."))
+        } else if !wholeFleetFigures.isEmpty {
+            // Beside a count of what was left out the names say which figures are the exception;
+            // alone they say which figures these are.
+            let names = Localization.joined(wholeFleetFigures)
+            lines.append(lines.isEmpty
+                ? L("These figures count every device, unmanaged ones included: \(names).")
+                : L("Figures that count every device, unmanaged ones included: \(names)."))
+        }
+        if readsNewestFiles {
+            lines.append(L("This match reads the newest collected files, whatever their age."))
         }
         switch switchedSinceRun {
         case true?:
@@ -298,20 +312,28 @@ extension DailySummary {
         if compliancePct != nil { figures.append(L("Compliance benchmark")) }
         if actionItemsP0 != nil || actionItemsP1 != nil { figures.append(L("Action Items")) }
         return FleetScopeNote(
-            recorded: fleetScope, hasMacs: totalDevices > 0,
+            recorded: fleetScope, hasMacs: EnvironmentComposition.hasMacs(self),
             hasMobile: mobile != nil || (mobileDeviceCount ?? 0) > 0, wholeFleet: figures)
     }
 }
 
 extension TrendSeries.Metric {
     /// False for a figure that counts nothing about devices (server credentials, notifications,
-    /// open alerts, installer titles, patch policies, ADE sync): no scope note applies to it. A
-    /// figure not listed here is taken to count devices, so it shows a note, not none.
+    /// open alerts, installer titles, patch policies, ADE sync): no scope note applies to it. No
+    /// default, as `scopeReach` has none: a new figure must say, or it does not compile.
     var countsDevices: Bool {
         switch self {
         case .serverCredentialSoonestDays, .jamfProNotifications, .protectOpenAlerts,
-             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing: false
-        default: true
+             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing:
+            false
+        case .stability, .activeDevices, .stale, .managedDevices, .osCurrent, .protectMatched,
+             .securityCloudMatched, .fileVault, .sip, .firewall, .gatekeeper, .securityScore,
+             .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
+             .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform,
+             .compliance, .edrAgent, .agent, .patch, .mscpBandTrend, .protectComputers,
+             .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
+             .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk, .lapsPending:
+            true
         }
     }
 }

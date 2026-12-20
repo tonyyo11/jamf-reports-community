@@ -19,10 +19,16 @@ struct ScopeFootnote: View {
             .filter { seen.insert($0).inserted }.joined(separator: " ")
     }
 
+    /// The eye is crossed out where something was left out, and open where the note says only
+    /// that every device is counted.
+    static func symbol(_ notes: [FleetScopeNote?]) -> String {
+        notes.compactMap { $0 }.allSatisfy(\.countsEveryDevice) ? "eye" : "eye.slash"
+    }
+
     var body: some View {
         let text = Self.text(notes)
         if !text.isEmpty {
-            Label(text, systemImage: "eye.slash")
+            Label(text, systemImage: Self.symbol(notes))
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)

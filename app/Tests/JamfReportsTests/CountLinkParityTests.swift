@@ -456,7 +456,9 @@ final class CountLinkParityTests: XCTestCase {
         let finding = AuditFinding(name: "Checked in, no inventory", affected: 3,
                                    category: "Contact gap", recommendation: "", severity: "WARNING")
         XCTAssertEqual(auditActionQuery(for: finding, isSchool: false),
-                       DeviceQuery(platforms: [.macOS], predicates: [.reason(.contactGap)]))
+                       DeviceQuery(platforms: [.macOS], predicates: [.reason(.contactGap)],
+                                   listsWholeFleet: true),
+                       "counted over every Mac, so the list keeps unmanaged ones in")
         let other = AuditFinding(name: "Patch compliance gap", affected: 3, category: "Patch",
                                  recommendation: "", severity: "WARNING")
         XCTAssertNil(auditActionQuery(for: other, isSchool: false))

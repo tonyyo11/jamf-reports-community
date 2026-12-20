@@ -124,6 +124,30 @@ final class ProtectViewTests: XCTestCase {
         return record
     }
 
+    /// Every Mac left out by the Unmanaged setting is not an inventory that was never collected:
+    /// the card says so instead of telling the admin to collect it again.
+    func testAnInventoryTheScopeLeftEveryMacOutOfSaysSoNotToCollectIt() throws {
+        let left = try ProtectProCorrelation.build(
+            protect: protectRows(2), pro: [], leftOut: [proMac("L1"), proMac("L2")])
+        XCTAssertEqual(left.inventorySize, 0)
+        XCTAssertEqual(left.leftOutSize, 2)
+        XCTAssertEqual(
+            ProtectView.emptyInventoryText(left),
+            "Every Jamf Pro Mac was left out because unmanaged devices are left out, so there is "
+                + "nothing to match Protect computers to.")
+        let never = try ProtectProCorrelation.build(protect: protectRows(2), pro: [], leftOut: [])
+        XCTAssertEqual(never.leftOutSize, 0)
+        XCTAssertEqual(
+            ProtectView.emptyInventoryText(never),
+            "Collect Jamf Pro inventory to match Protect computers to Jamf Pro.")
+        // A left-out record with no UDID or serial could never have matched, so it is no reason.
+        var blank = DeviceInventoryRecord.empty(id: "x", source: "test")
+        blank.name = "no identifiers"
+        XCTAssertEqual(
+            try ProtectProCorrelation.build(protect: protectRows(1), pro: [], leftOut: [blank])
+                .leftOutSize, 0)
+    }
+
     func testMatchTextOmitsZeroCounts() {
         let match = ProtectProCorrelation(protectCount: 12, matched: 12)
         XCTAssertEqual(ProtectView.matchSummary(match),

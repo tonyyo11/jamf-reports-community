@@ -22,16 +22,11 @@ extension TrendsView {
 
     // MARK: Header
 
-    var heroHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            heroPageHeader
-            ScopeFootnote(notes: scopeNotes)
-        }
-    }
-
     /// What the newest day left out of the metric shown: the note follows the population the
     /// metric counts, so a product's own count does not claim unmanaged devices were left out.
-    private var scopeNotes: [FleetScopeNote] {
+    /// Drawn above the chart, not in the header: the metric picker's chips lie between the two
+    /// and push the chart, and a note under the title is off screen beside it at the minimum width.
+    var scopeNotes: [FleetScopeNote] {
         let demo = workspaceStore.demoMode
         return FleetScopeNote.forMetric(
             metric, label: metricLabel(metric),
@@ -42,7 +37,7 @@ extension TrendsView {
             saved: demo ? workspaceStore.demoFleetScope : savedScope)
     }
 
-    private var heroPageHeader: some View {
+    var heroPageHeader: some View {
         PageHeader(
             kicker: L("Trends · \(range.rawValue)"),
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
