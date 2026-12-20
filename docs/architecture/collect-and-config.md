@@ -825,10 +825,12 @@ A `[resp body …]` line is given to a call only while no earlier body is
 still owed. The record (`SourceTiming`) is `source-timing.json` under `WorkspacePaths.diagnosticsDir`:
 newest run only, 0600 through `AtomicInstall.write` inside the hold, so a second run cannot write
 between this run's last command and its write; per Mac and outside the workspace; a run that measured
-nothing leaves the last file. Each started command stores `login`, the `--profile` it ran as (the name config.yaml holds for
-the row's product, only a name `ProfileService.isValid` accepts; absent for a command that did not start and in a file
-saved before the field, which read as unknown, never as the workspace's login); the bundle replaces it
-with a `login-` placeholder when it redacts. A saved file whose `wallSeconds` or `throttleWaitSeconds`
+nothing leaves the last file. Each command that was started stores `login`, the `--profile` it ran as (the name config.yaml
+holds for the row's product), a command whose launch failed included. It is absent for a command that
+was never started (skipped, held because the login changed mid-run, cancelled before its turn), for a name
+`ProfileService.isValid` refuses (that command ends `launchFailed` with nothing run under the name), and in
+a file saved before the field, which reads as unknown, never as the workspace's login. The bundle
+replaces it with a `login-` placeholder when it redacts. A saved file whose `wallSeconds` or `throttleWaitSeconds`
 is negative, not finite or over a day (the calls' millisecond times are not checked), or
 whose login `ProfileService.isValid` refuses, reads as
 unreadable (`SourceTiming.isWithinBounds`); a run whose record is out of bounds keeps the last
