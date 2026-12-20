@@ -89,6 +89,23 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(both.readWarnings.filter { $0 == line }.count, 1, "\(both.readWarnings)")
     }
 
+    /// The read the match makes builds the same records, so an unreadable names file is logged
+    /// there too, where the Devices list's own warnings do not reach.
+    func testTheMatchReadLogsAnUnreadableNamesFile() throws {
+        let write = try makeWorkspace("matchnameslog", computers:
+            #"[{"id":"1","general":{"name":"A1","remoteManagement":{"managed":true}},"#
+            + #""hardware":{"serialNumber":"A1"}}]"#)
+        try write("{", "buildings", "20261101T060000")
+        guard case .read(let kept, _, _) = DeviceInventoryService.readComputerRecordsSplit(
+            profile: "matchnameslog") else { return XCTFail("the computers read") }
+        XCTAssertEqual(kept.count, 1, "the Macs still read")
+        let line = "device inventory: Could not parse buildings_20261101T060000.json; "
+            + "its names are blank on the records for the match"
+        XCTAssertTrue(
+            LogBuffer.shared.snapshot(minLevel: .debug, limit: 2000)
+                .contains { $0.message == line })
+    }
+
     /// A Mac whose FileVault is off on hardware-encrypted storage that the policy counts lower
     /// reads "Off (hardware-encrypted)" in its cell, on its page and in the CSV, while the
     /// FileVault-off link still lists it: the text changes, the reading and the count do not.
