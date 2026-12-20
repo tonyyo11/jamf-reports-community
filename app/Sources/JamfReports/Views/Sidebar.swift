@@ -22,6 +22,8 @@ struct Sidebar: View {
     @FocusState private var chipFocused: Bool
     @State private var hoveredItem: Tab? = nil
     /// Live badge counts, read off the main actor: `body` re-runs on every hover.
+    /// The profile's task and a refresh request both read the badge counts: the later one paints.
+    @State private var badgeReads = ReadSequence()
     @State private var liveTrendCount = 0
     @State private var liveReportCount = 0
     /// Newest data-folder mtime per profile, read off the main actor; an absent key is unread.
@@ -294,17 +296,19 @@ struct Sidebar: View {
 
     private func loadBadgeCounts() async {
         let profile = workspace.profile
+        let ticket = badgeReads.begin()
         guard !workspace.demoMode else { return }
         await workspace.refreshDeviceCounts()
         let counts = await Self.readBadgeCounts(profile: profile)
-        guard !Task.isCancelled, profile == workspace.profile else { return }
+        guard !Task.isCancelled, profile == workspace.profile, badgeReads.isLatest(ticket)
+        else { return }
         liveTrendCount = counts.trends
         liveReportCount = counts.reports
         // After the badges, so the folder scan never delays them.
         let newest = await Task.detached(priority: .utility) {
             WorkspaceStore.newestSyncDate(profile: profile)
         }.value
-        if !Task.isCancelled { syncedDates[profile] = .some(newest) }
+        if !Task.isCancelled, badgeReads.isLatest(ticket) { syncedDates[profile] = .some(newest) }
     }
 
     private nonisolated static func readBadgeCounts(
