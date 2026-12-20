@@ -1,0 +1,68 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// Outreach tiers a Mac as the Devices list does: from its check-in date, at the date of the
+/// computers snapshot, not from a day count the loader took at its own clock. A Mac whose
+/// check-in is after that snapshot is in no tier on both screens.
+@MainActor
+final class OutreachJudgedAtTests: XCTestCase {
+    private let profile = "outreachjudged"
+    private nonisolated(unsafe) var dataDir: URL!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("JRC-OutreachJudged-\(UUID().uuidString)", isDirectory: true)
+        let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let workspace = workspaces.appendingPathComponent(profile, isDirectory: true)
+        dataDir = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        try "jamf_cli:\n  data_dir: \"jamf-cli-data\"\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    /// A computers snapshot collected 2025-01-01, long before the real clock, so a Mac judged at
+    /// the real clock instead of the snapshot lands in another tier.
+    private func installComputers(_ checkIns: [String: String]) throws {
+        let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let rows = checkIns.sorted { $0.key < $1.key }.enumerated().map { index, entry in
+            ["id": "\(400 + index)", "udid": "UDID-\(entry.key)",
+             "general": ["name": entry.key, "lastContactTime": entry.value,
+                         "remoteManagement": ["managed": true]],
+             "hardware": ["serialNumber": "SER\(400 + index)"]] as [String: Any]
+        }
+        try JSONSerialization.data(withJSONObject: rows)
+            .write(to: folder.appendingPathComponent("computers_20250101T120000.json"))
+    }
+
+    private func names(_ snapshot: StaleDeviceService.Snapshot, in tier: StaleDeviceService.Tier)
+        -> [String] {
+        (snapshot.devicesByTier[tier] ?? []).map(\.displayName).sorted()
+    }
+
+    func testAMacWhoseCheckInIsAfterTheSnapshotIsInNoTierAndOthersAgeAtTheSnapshot() throws {
+        try installComputers([
+            "Recent": "2024-12-30T09:00:00Z",
+            "Ahead": "2025-01-03T09:00:00Z",
+        ])
+        let snapshot = StaleDeviceService.snapshot(
+            profile: profile, demoMode: false, staleDays: 30)
+        XCTAssertEqual(names(snapshot, in: .recent), ["Recent"],
+                       "2 days old at the snapshot, whatever today's date is")
+        for tier in StaleDeviceService.Tier.allCases {
+            XCTAssertFalse(names(snapshot, in: tier).contains("Ahead"), "\(tier)")
+        }
+        XCTAssertEqual(snapshot.undatedDevices.map(\.displayName), ["Ahead"],
+                       "counted apart, as the Devices list gives it no tier")
+        let judged = try XCTUnwrap(snapshot.judgedAt)
+        XCTAssertEqual(Calendar.current.component(.year, from: judged), 2025,
+                       "the screen's clock is the snapshot's date, which the cells and the CSV share")
+    }
+}

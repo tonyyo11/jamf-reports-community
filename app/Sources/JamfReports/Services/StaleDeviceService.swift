@@ -119,6 +119,9 @@ struct StaleDeviceService: Sendable {
         var macsLeftOut = 0
         /// What the screen says about them; nil with the switch off.
         var scopeNote: FleetScopeNote?
+        /// The date the tiers judged each Mac's age at, which the cells and the CSV count from
+        /// too: the computers snapshot's own date, as on the Devices list.
+        var judgedAt: Date?
 
         var undatedCount: Int { undatedDevices.count }
 
@@ -152,11 +155,17 @@ struct StaleDeviceService: Sendable {
         profile: String, demoMode: Bool, staleDays: Int = 30, scope: FleetScope = .whole
     ) -> Snapshot {
         let deviceSnapshot = DeviceInventoryService.load(profile: profile, demoMode: demoMode)
+        // The Devices list judges a Mac from its check-in date at the computers snapshot's date,
+        // and drops the day count the loader took at its own clock (`FleetDeviceStore.judged`).
+        // So does this screen, or one Mac is Recent here and in no tier there.
+        let dates = DeviceInventoryService.sourceDates(profile: profile, demoMode: demoMode)
         return snapshot(
-            from: deviceSnapshot.devices,
+            from: deviceSnapshot.devices.map(FleetDeviceStore.judged),
             staleDays: staleDays,
             staleBasis: deviceSnapshot.staleBasis,
             dataCollectedDate: deviceSnapshot.generatedDate,
+            now: demoMode ? DemoData.referenceDate
+                : dates["computers"] ?? dates["device-compliance"] ?? Date(),
             scope: scope,
             keys: deviceSnapshot.keys
         )
@@ -199,7 +208,8 @@ struct StaleDeviceService: Sendable {
                 staleBasis: staleBasis,
                 binaryMissingCount: binaryMissing,
                 macsLeftOut: split.leftOut,
-                scopeNote: scopeNote(scope, split.leftOut, split.unknown)
+                scopeNote: scopeNote(scope, split.leftOut, split.unknown),
+                judgedAt: now
             )
         }
 
@@ -251,7 +261,8 @@ struct StaleDeviceService: Sendable {
             binaryMissingCount: binaryMissing,
             undatedDevices: undated,
             macsLeftOut: split.leftOut,
-            scopeNote: scopeNote(scope, split.leftOut, split.unknown)
+            scopeNote: scopeNote(scope, split.leftOut, split.unknown),
+            judgedAt: now
         )
     }
 

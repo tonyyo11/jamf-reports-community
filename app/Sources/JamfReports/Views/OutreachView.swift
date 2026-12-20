@@ -531,8 +531,11 @@ struct OutreachView: View {
         }
     }
 
-    /// Demo ages are measured from the demo's own "now", not today's date.
-    private var screenNow: Date { workspace.demoMode ? DemoData.referenceDate : Date() }
+    /// Demo ages are measured from the demo's own "now", not today's date; a live Mac's, from
+    /// the date the tiers judged it at, so a cell agrees with its tier.
+    private var screenNow: Date {
+        workspace.demoMode ? DemoData.referenceDate : snapshot.judgedAt ?? Date()
+    }
 
     private func relativeDate(from dateString: String) -> String {
         Self.relativeDate(from: dateString, now: screenNow)
