@@ -98,7 +98,9 @@ struct CompliancePostureService: Sendable {
         let policy = SecurityPolicyConfigLoader.load(profile: profile)
         let hardware = HardwareEncryption.index(dataDir: dir, for: policy)
         guard let snapshot = decode(at: newest, policy: policy, hardware: hardware) else {
-            return .failed(L("Couldn't read the latest compliance snapshot — \(newest.lastPathComponent) may be corrupt."))
+            let name = ConfigSchema.displayText(newest.lastPathComponent)
+            return .failed(
+                L("Couldn't read the latest compliance snapshot — \(name) may be corrupt."))
         }
         return snapshot
     }

@@ -111,7 +111,7 @@ struct CSVEAWalkthroughSheet: View {
                 .foregroundStyle(Theme.Text.primary)
                 .accessibilityAddTraits(.isHeader)
             if let importedCSVName {
-                Mono(text: importedCSVName)
+                Mono(text: ConfigSchema.displayText(importedCSVName))
             }
         }
     }
@@ -169,17 +169,19 @@ struct CSVEAWalkthroughSheet: View {
                                             ? Theme.Colors.gold : Theme.Text.tertiary(contrast))
                         .font(.system(size: 14))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ea.name)
+                        Text(ConfigSchema.displayText(ea.name))
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Theme.Text.primary)
-                        if importedCSVName != nil { Mono(text: ea.column, size: 10.5) }
+                        if importedCSVName != nil {
+                            Mono(text: ConfigSchema.displayText(ea.column), size: 10.5)
+                        }
                         if let note = rowNotes[ea.id] {
                             Text(note)
                                 .font(.caption2)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
                         if !ea.sampleValue.isEmpty {
-                            Text("e.g. \(ea.sampleValue)")
+                            Text("e.g. \(ConfigSchema.displayText(ea.sampleValue))")
                                 .font(.caption2)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                                 .lineLimit(1)
@@ -191,7 +193,7 @@ struct CSVEAWalkthroughSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(ea.name), \(ea.type)")
+            .accessibilityLabel("\(ConfigSchema.displayText(ea.name)), \(ea.type)")
             // The label replaces the row's text, so the note is spoken as the hint.
             .accessibilityHint(rowNotes[ea.id] ?? "")
             .accessibilityValue(selected.contains(ea.id) ? L("Selected") : L("Not selected"))
@@ -512,7 +514,8 @@ struct CSVEAWalkthroughSheet: View {
 
     /// Why a CSV could not be read, in words for the banner.
     static func importFailureText(_ error: Error, fileName: String) -> String {
-        L("Couldn't read \(fileName) as a CSV export: \(error.localizedDescription)")
+        let name = ConfigSchema.displayText(fileName)
+        return L("Couldn't read \(name) as a CSV export: \(error.localizedDescription)")
     }
 
     private func finishImport(

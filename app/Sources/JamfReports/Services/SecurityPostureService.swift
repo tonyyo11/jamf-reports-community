@@ -260,7 +260,8 @@ struct SecurityPostureService: Sendable {
             AppLogger.platform.warning(
                 "SecurityPostureService: failed to decode security file \(url.lastPathComponent, privacy: .private)"
             )
-            throw LoadError.decodeFailed(L("failed to decode \(url.lastPathComponent)"))
+            let name = ConfigSchema.displayText(url.lastPathComponent)
+            throw LoadError.decodeFailed(L("failed to decode \(name)"))
         }
         return items
     }
