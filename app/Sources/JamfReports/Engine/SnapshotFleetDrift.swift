@@ -231,16 +231,14 @@ struct SnapshotFleetDrift {
 
     /// The days (`yyyy-MM-dd`, in the order given) whose Macs the unmanaged scope placed by the
     /// `computers` rows alone: the setting is on and the day has no readable device-compliance
-    /// file. Every surface that shows a count taken under the scope names these days.
+    /// file. Every surface that shows a count taken under the scope names these days. A day is
+    /// printed by `SummaryJSONParser.dateFormatter`, the one `ComputerChanges.isDay` checks with.
     static func daysPlacedByRowsAlone(
         _ days: [(date: Date, snapshot: ComputerSnapshot)], scope: FleetScope
     ) -> [String] {
         guard scope.excludesUnmanaged else { return [] }
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "yyyy-MM-dd"
         return days.filter { $0.snapshot.keys?.unreadable.contains(.compliance) == true }
-            .map { format.string(from: $0.date) }
+            .map { SummaryJSONParser.dateFormatter.string(from: $0.date) }
     }
 
     /// The note for `days` (from `daysPlacedByRowsAlone`) in the app's language: the Devices
