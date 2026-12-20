@@ -282,6 +282,9 @@ final class FleetScopeWorkbookTests: XCTestCase {
                 .first { $0.contains("device-compliance file for that day") }
         }
         let missing = try XCTUnwrap(note(on))
+        XCTAssertEqual(
+            missing, "Left-out Macs on 2026-12-16 were placed by the computers list alone: "
+                + "no readable device-compliance file for that day")
         XCTAssertTrue(missing.contains("2026-12-16"), "the prior day has no compliance file")
         XCTAssertFalse(missing.contains("2026-12-17"), "the current day has one")
         XCTAssertNil(try note(nil), "no note with the switch off")

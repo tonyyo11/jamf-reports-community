@@ -707,7 +707,7 @@ enum DiagnosticBundleService {
         connectedProfiles: [String]? = nil
     ) -> [String] {
         let names = [profile] + (connectedProfiles
-            ?? EnvironmentProfiles.read(workspace: profile).connectedProfiles)
+            ?? EnvironmentProfiles.read(workspace: profile).seedLogins(workspace: profile))
         let siblings = names.flatMap { connections.scopeIDs(sharingConnectionWith: $0) }
         guard FileManager.default.fileExists(atPath: configURL.path) else { return siblings }
         guard let text = ProfileService.readConfigFileText(at: configURL) else {
@@ -890,8 +890,7 @@ enum DiagnosticBundleService {
         if !sources.cliProfile.isEmpty {
             redactor?.seedWorkspaceNames(
                 [sources.workspaceName, profileSlug]
-                    + LogRedactor.profileNameForms(of: sources.cliProfile)
-                    + LogRedactor.localWorkspaceNameForms())
+                    + LogRedactor.workspaceNameSeeds(profiles: [sources.cliProfile]))
         }
 
         let entries = try stageFiles(

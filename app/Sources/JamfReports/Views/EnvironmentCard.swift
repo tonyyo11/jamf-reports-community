@@ -388,7 +388,7 @@ private let previewState = EnvironmentCardState(
 
 #Preview("Environment card") {
     EnvironmentCard(state: previewState, onAddProtect: {}, onChanged: {})
-        .environment(WorkspaceStore(demoMode: false))
+        .environment(WorkspaceStore(demoMode: true))
         .padding(16)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .preferredColorScheme(.dark)
@@ -410,7 +410,7 @@ extension EnvironmentCard {
 
 #Preview("Environment card, kept copy note") {
     EnvironmentCard(afterKeptCopy: previewState)
-        .environment(WorkspaceStore(demoMode: false))
+        .environment(WorkspaceStore(demoMode: true))
         .padding(16)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .preferredColorScheme(.dark)

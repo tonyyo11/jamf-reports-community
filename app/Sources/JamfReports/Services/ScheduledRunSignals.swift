@@ -177,9 +177,11 @@ enum ScheduledRunSignals {
 
     /// The digest's English `Changes` text: counts only, never a device. Parts (Macs, patch,
     /// benchmark rules) are joined with "; " so one part's "not measured" never reads as
-    /// another's. "No changes" only when every Mac count was measured and is 0 and nothing else
-    /// changed ("No Mac changes" when another part follows); a zero patch or benchmark count is
-    /// left out. Nil with no part, or only all-zero patch and benchmark parts.
+    /// another's; the Mac part ends with the sentence naming the days the computers list alone
+    /// placed, set after its counts with the same "; ". "No changes" only when every Mac count
+    /// was measured and is 0 and nothing else changed ("No Mac changes" when another part
+    /// follows); a zero patch or benchmark count is left out. Nil with no part, or only
+    /// all-zero patch and benchmark parts.
     static func changesText(_ changes: FleetChangeSummary) -> String? {
         func count(_ value: Int, _ one: String, _ many: String) -> String {
             value == 1 ? "1 \(one)" : "\(value) \(many)"
@@ -217,7 +219,8 @@ enum ScheduledRunSignals {
         return parts.isEmpty ? nil : parts.joined(separator: "; ")
     }
 
-    /// The Mac counts, with the counts not measured named last.
+    /// The Mac counts, with the counts not measured named last, then the days the computers
+    /// list alone placed (`SnapshotFleetDrift.rowsAloneNoteEnglish`) after a semicolon.
     private static func macClause(_ computers: ComputerChanges, alone: Bool) -> String {
         var counts: [(Int?, String)] = [
             (computers.joined, "enrolled"), (computers.left, "removed"),
@@ -242,11 +245,10 @@ enum ScheduledRunSignals {
         var clause = shown
         if shown.isEmpty && missing.isEmpty { clause = [alone ? "No changes" : "No Mac changes"] }
         if !missing.isEmpty { clause.append("Mac counts not measured: " + missing.joined(separator: ", ")) }
-        if let days = computers.unkeyedDays, !days.isEmpty {
-            clause.append(
-                "scope placement on \(days.joined(separator: " and ")) used the computers list alone")
-        }
-        return clause.joined(separator: ", ")
+        let counted = clause.joined(separator: ", ")
+        guard let days = computers.unkeyedDays,
+              let note = SnapshotFleetDrift.rowsAloneNoteEnglish(days: days) else { return counted }
+        return counted + "; " + note
     }
 
     /// Post the opt-in scheduled-run webhook digest. No-op unless `config.notify`

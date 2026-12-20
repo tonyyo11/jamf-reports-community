@@ -1705,21 +1705,26 @@ enum ConfigLoader {
     /// a dangling one would read as no config.yaml, which routes as Jamf Pro. Absent only when
     /// `lstat` says ENOENT or ENOTDIR: a folder this user cannot search (EACCES) holds a file
     /// that cannot be read, not no file.
-    static func isPresent(_ url: URL) -> Bool {
-        var info = stat()
-        if lstat(url.path, &info) == 0 { return true }
-        return errno != ENOENT && errno != ENOTDIR
+    static func isPresent(_ url: URL) -> Bool { lookup(url) != .absent }
+
+    /// What `lstat` says about `url`, for a caller that changes something on the answer (the
+    /// permissions sweep, which makes a folder a workspace). A lookup that failed is not an
+    /// absence: `unsearchable` is a folder this user cannot search (EACCES, EPERM), which proves
+    /// nothing about what is in it and which no retry changes; `failed` is anything else (a share
+    /// that timed out), which a retry may pass.
+    enum Lookup: Equatable, Sendable {
+        case present, absent, unsearchable
+        case failed(Int32)
     }
 
-    /// `isPresent`, except a folder this user cannot search (EACCES, EPERM) counts as absent. For
-    /// a caller that changes something on the strength of the answer, such as the sweep that makes
-    /// a folder a workspace: it proves nothing about what is in the folder, and no retry changes
-    /// it. Any other failure (a share that timed out) stays present, so the caller fails on it and
-    /// tries again, as it does for any workspace it cannot finish.
-    static func isPresentUnlessUnsearchable(_ url: URL) -> Bool {
+    static func lookup(_ url: URL) -> Lookup {
         var info = stat()
-        if lstat(url.path, &info) == 0 { return true }
-        return errno != ENOENT && errno != ENOTDIR && errno != EACCES && errno != EPERM
+        if lstat(url.path, &info) == 0 { return .present }
+        switch errno {
+        case ENOENT, ENOTDIR: return .absent
+        case EACCES, EPERM: return .unsearchable
+        case let code: return .failed(code)
+        }
     }
 
     /// The config at `url`: nil when nothing is there, a throw for anything there that does not
@@ -1826,6 +1831,45 @@ enum ConfigLoader {
         case .scalar(.string(let typed)) where typed.lowercased() == "false": return .notKept
         default: return .notBoolean
         }
+    }
+
+    /// What `shared_workspace.enabled` says: the one answer for the readers that treat a workspace
+    /// as shared whenever they cannot tell it is not (`SharedConfigPin`, `BackupMaintenance`,
+    /// `AccountNameReduceGate`). `disabled` is the file's word, which each reader weighs against
+    /// the storage and this Mac's pin; `unreadable` is shared for all three.
+    enum SharedWorkspaceSwitch: Equatable, Sendable {
+        case enabled, disabled, unreadable
+    }
+
+    /// `text` is config.yaml's text, nil when the file could not be read. `true` and `false` (any
+    /// case, quoted or not) are `enabled` and `disabled`, as is an absent key, an empty `enabled:`
+    /// (the decoder's auto) or an empty `shared_workspace:`. Everything else is `unreadable`: no
+    /// text, text that is not a YAML mapping, a `shared_workspace` that is not a mapping and an
+    /// `enabled` that is neither a boolean nor empty.
+    static func sharedWorkspaceSwitch(text: String?) -> SharedWorkspaceSwitch {
+        guard let text, let document = try? YAMLCodec.decode(text),
+              case .mapping(let root) = document.root else { return .unreadable }
+        let block: YAMLCodec.YAMLMapping
+        switch root.value(for: "shared_workspace") {
+        case nil, .scalar(.null)?: return .disabled
+        case .mapping(let mapping)?: block = mapping
+        default: return .unreadable
+        }
+        switch block.value(for: "enabled") {
+        case nil, .scalar(.null)?: return .disabled
+        case .scalar(.bool(let flag))?: return flag ? .enabled : .disabled
+        case .scalar(.string(let typed))? where typed.lowercased() == "true": return .enabled
+        case .scalar(.string(let typed))? where typed.lowercased() == "false": return .disabled
+        default: return .unreadable
+        }
+    }
+
+    /// `sharedWorkspaceSwitch(text:)` for the config.yaml in `workspace`; nil when there is none.
+    /// A link, dangling or not, is something at the name and reads as `unreadable`.
+    static func sharedWorkspaceSwitch(workspace: URL) -> SharedWorkspaceSwitch? {
+        let url = workspace.appendingPathComponent("config.yaml")
+        guard isPresent(url) else { return nil }
+        return sharedWorkspaceSwitch(text: try? readText(at: url))
     }
 
     /// A raw value as the decoder reads it into a text field: a string, or an unquoted number

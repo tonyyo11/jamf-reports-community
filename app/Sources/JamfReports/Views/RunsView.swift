@@ -371,19 +371,22 @@ struct RunsView: View {
         isExplaining = true
         explanation = nil
         explainError = nil
-        // Redaction + tail-truncation happen INSIDE build — raw log text never
-        // enters the input struct (RunFailureInput's init is private).
-        let input = RunFailureInput.build(
-            label: run.label,
-            exitCode: run.exitCode,
-            runDate: run.date,
-            rawLog: logLines.map(\.text).joined(separator: "\n")
-        )
+        let label = run.label, exitCode = run.exitCode, runDate = run.date
+        let rawLog = logLines.map(\.text).joined(separator: "\n")
+        let profile = sharingProfile
         let explainer = makeRunFailureExplainer(config: aiConfig, availability: aiAvailability)
         let runID = run.id
         Task { @MainActor in
             defer { isExplaining = false }
             do {
+                // Redaction + tail-truncation happen INSIDE build — raw log text never
+                // enters the input struct (RunFailureInput's init is private). Off the main
+                // actor, as the copy and export paths are: the seeds read the workspace's files.
+                let input = await Task.detached(priority: .userInitiated) {
+                    RunFailureInput.build(
+                        label: label, exitCode: exitCode, runDate: runDate, rawLog: rawLog,
+                        profile: profile)
+                }.value
                 let result = try await explainer.explain(input)
                 if selectedRun?.id == runID { explanation = result }
             } catch let error as FleetInsightError {

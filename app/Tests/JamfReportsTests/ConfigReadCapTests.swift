@@ -100,11 +100,11 @@ final class ConfigReadCapTests: XCTestCase {
 
         let dir = WorkspacePaths.reportsDir(for: "capprofile", onLine: nil)
         XCTAssertEqual(dir?.lastPathComponent, WorkspacePaths.generatedReportsDirName)
-        XCTAssertThrowsError(try WorkspacePaths.outputDir(for: "capprofile")) { error in
-            guard case WorkspacePaths.PathError.configReadError = error else {
-                return XCTFail("expected configReadError, got \(error)")
-            }
-        }
+        // A config that cannot be read applies the pin (`SharedConfigPin.pathOverrides`), so
+        // the typed folder is not asked for and `outputDir` answers the same folder.
+        XCTAssertEqual(
+            try WorkspacePaths.outputDir(for: "capprofile").lastPathComponent,
+            WorkspacePaths.generatedReportsDirName)
     }
 
     func testThePinReadsNothingFromAnOversizeConfig() throws {

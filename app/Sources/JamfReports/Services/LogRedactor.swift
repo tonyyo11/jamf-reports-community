@@ -235,17 +235,32 @@ enum LogRedactor {
         // Each seed call replaces the last, so hand over every profile's values at once.
         redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
         redactor.seedServerHosts(profiles.flatMap(serverHosts))
-        // The profile is often the organisation's name; the bundle seeds the same forms.
-        // Config Doctor names another local workspace in a run log, so every one is seeded.
-        redactor.seedWorkspaceNames(profiles.flatMap { profileNameForms(of: $0) }
-            + (profiles.isEmpty ? [] : localWorkspaces()))
+        redactor.seedWorkspaceNames(
+            workspaceNameSeeds(profiles: profiles, localWorkspaces: localWorkspaces))
         return redactor.redactText(redact(text))
+    }
+
+    /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:
+    /// each profile's name and logins (`profileNameForms`, a config.yaml the full decode rejects
+    /// included) and every local workspace, since Config Doctor names another one in a run log.
+    /// The bundle and `redactedForSharing` seed this list; a caller that redacts a run log's text
+    /// any other way asks for it here, with no bundle state. No profile, no seeds.
+    static func workspaceNameSeeds(
+        profiles: [String], localWorkspaces: () -> [String] = { localWorkspaceNameForms() }
+    ) -> [String] {
+        profiles.flatMap { profileNameForms(of: $0) } + (profiles.isEmpty ? [] : localWorkspaces())
     }
 
     /// Words run logs and their markers are made of; a workspace or host named one is not masked.
     static let commonLogWords: Set<String> = [
         "test", "demo", "dummy", "prod", "partial", "warn", "error", "info", "skip", "plan",
         "fail", "ok",
+        // The words most `[info]`, `[warn]` and `[partial]` lines are made of.
+        "report", "reports", "failed", "failure", "collect", "collecting", "backup", "snapshot",
+        // `config` ends its line: CLIHelpContractTests reads a line with a jamf-cli command word
+        // and another quoted word after it as an argv.
+        "snapshots", "skipped", "skipping", "profile", "workspace", "config",
+        "output", "complete", "saved", "written",
     ]
 
     /// Every workspace folder under the workspaces root, as typed and in its path and label forms.
@@ -277,17 +292,31 @@ enum LogRedactor {
         let environment = environment ?? EnvironmentProfiles.read(workspace: profile)
         // The MDM slot is the workspace's own name wherever anything runs, so it adds no seed;
         // `isValid` caps a login's length.
-        let logins = environment.connectedProfiles.filter {
+        let logins = environment.seedLogins(workspace: profile).filter {
             $0.count >= 4 && !commonLogWords.contains($0.lowercased()) && ProfileService.isValid($0)
         }
         // `output.file_prefix` is usually the organisation's name and starts every report name.
-        let prefix = ExportNaming.filePrefix(profile: profile)
-        let prefixSeed = prefix.count >= 4 && !commonLogWords.contains(prefix.lowercased())
-            && prefix != ExportNaming.defaultFilePrefix ? [prefix] : []
+        // A shared workspace keeps the one this Mac pinned in the seed as well, while
+        // config.yaml holds another or none.
+        let pinned = SharedConfigPin.load(
+            profile: profile,
+            appSupport: AppSupport.resolved(home: FileManager.default.homeDirectoryForCurrentUser)
+        )?.filePrefix ?? ""
+        let prefixSeed = [ExportNaming.filePrefix(profile: profile), pinned]
+            .filter(isSeedablePrefix)
         return ([profile] + logins)
             .flatMap { name in
                 [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name)]
             } + prefixSeed
+    }
+
+    /// The seed matches whole words in any case, so a prefix is kept out when it would mask
+    /// ordinary text: under 4 characters, the default in any case (`JAMF` and "Jamf Pro"), one
+    /// with no letter (a year or a date) or a word the logs are made of.
+    private static func isSeedablePrefix(_ prefix: String) -> Bool {
+        prefix.count >= 4 && prefix.contains(where: \.isLetter)
+            && !commonLogWords.contains(prefix.lowercased())
+            && prefix.lowercased() != ExportNaming.defaultFilePrefix
     }
 
     /// Apply all credential patterns to a single line of text. Returns the

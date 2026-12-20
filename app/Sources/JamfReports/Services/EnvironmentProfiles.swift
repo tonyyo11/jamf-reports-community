@@ -55,6 +55,23 @@ struct EnvironmentProfiles: Equatable, Sendable {
         [platform, protect, securityCloud, foreignSchool].compactMap { $0 }
     }
 
+    /// The logins a redaction seed hides: `connectedProfiles`, and for a config.yaml that did not
+    /// load (so holds none) the Protect, Platform and Security Cloud logins `SharedConfigPin`
+    /// reads from its text, or from this Mac's own pin when the file has no text a reader can
+    /// use (not UTF-8, over the size limit, a link). A diagnostic bundle made to debug that file
+    /// is the one that must hide them. A workspace with no pin and no readable text adds none.
+    func seedLogins(workspace: String) -> [String] {
+        guard unreadable != nil, let folder = ProfileService.workspaceURL(for: workspace),
+              let pin = SharedConfigPin.current(workspace: folder)
+                ?? SharedConfigPin.load(
+                    profile: workspace,
+                    appSupport: AppSupport.resolved(
+                        home: FileManager.default.homeDirectoryForCurrentUser))
+        else { return connectedProfiles }
+        let typed = [pin.protectProfile, pin.platformProfile, pin.securityCloudProfile]
+        return connectedProfiles + typed.filter { !$0.isEmpty }
+    }
+
     /// `workspace` is the profile whose config.yaml this is. An old-shape file derives no
     /// `platform` slot (D19): see `platformRoute`.
     static func resolve(config: ReportConfig?, workspace: String) -> EnvironmentProfiles {

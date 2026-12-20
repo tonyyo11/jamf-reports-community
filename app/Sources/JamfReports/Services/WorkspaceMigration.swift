@@ -50,9 +50,11 @@ enum WorkspaceMigration {
         if result.allSucceeded {
             defaults.set(version, forKey: sentinelKey)
         } else {
-            let failed = result.failedProfiles.joined(separator: ", ")
+            let list = result.rootUnlistable
+                ? "workspaces folder not listed"
+                : (result.failedProfiles + result.skippedProfiles).joined(separator: ", ")
             AppLogger.collect.error(
-                "WorkspaceMigration: sentinel NOT stamped — failures: \(failed, privacy: .private)"
+                "WorkspaceMigration: sentinel NOT stamped — failures: \(list, privacy: .private)"
             )
         }
         return true
@@ -101,8 +103,16 @@ enum WorkspaceMigration {
         var chmodFailures = 0
         /// Entries whose mode the run changed.
         var tightened = 0
+        /// Folders this user cannot search, left alone: that proves nothing about what is in
+        /// them, so the sweep stays unfinished and runs again, instead of being stamped and
+        /// never reaching them once access returns.
+        var skippedProfiles: [String] = []
+        /// The workspaces folder is there but could not be listed, so nothing was swept.
+        var rootUnlistable = false
 
-        var allSucceeded: Bool { profiles.allSatisfy { $0.succeeded } }
+        var allSucceeded: Bool {
+            !rootUnlistable && skippedProfiles.isEmpty && profiles.allSatisfy { $0.succeeded }
+        }
         var failedProfiles: [String] { profiles.filter { !$0.succeeded }.map { $0.profile } }
     }
 
@@ -110,21 +120,33 @@ enum WorkspaceMigration {
     /// should use `runIfNeeded` so we don't walk the workspace on every launch.
     @discardableResult
     static func run(
-        defaults: UserDefaults = .standard, defaultRoot: URL = WorkspaceRootStore.defaultRoot
+        defaults: UserDefaults = .standard, defaultRoot: URL = WorkspaceRootStore.defaultRoot,
+        lookup: (URL) -> ConfigLoader.Lookup = ConfigLoader.lookup
     ) -> RunResult {
         let root = ProfileService.workspacesRoot()
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: root.path) else {
+        // `fileExists` answers false for a lookup that failed as well as for no folder.
+        guard ConfigLoader.lookup(root) != .absent else {
             AppLogger.collect.info("WorkspaceMigration: workspaces root absent — skipping")
             return RunResult(profiles: [])
         }
-        let profiles = discoverProfiles(under: root)
+        let found: Discovery
+        do {
+            found = try discoverProfiles(under: root, lookup: lookup)
+        } catch {
+            AppLogger.collect.error("""
+                WorkspaceMigration: workspaces folder could not be listed: \
+                \(error.englishDescription, privacy: .private)
+                """)
+            return RunResult(profiles: [], rootUnlistable: true)
+        }
+        let profiles = found.profiles
         AppLogger.collect.info(
             "WorkspaceMigration: starting Spotlight + permissions backfill for \(profiles.count, privacy: .public) profile(s)"
         )
 
         var counts = RunResult(profiles: [])
-        var results: [ProfileResult] = []
+        var results = found.failed.map { ProfileResult(profile: $0, succeeded: false) }
+        var skipped = found.skipped
         // Older builds made the default root 0755, so other accounts could list the
         // workspace names; new installs make it 0700. A custom root may be a team folder.
         if isLocalDefaultFolder(root, defaultRoot: defaultRoot) { counts.add(ownerOnly(root)) }
@@ -144,6 +166,24 @@ enum WorkspaceMigration {
         }
         for name in appFolderNames {
             let folder = root.appendingPathComponent(name, isDirectory: true)
+            switch lookup(folder) {
+            case .absent: continue
+            case .unsearchable:
+                AppLogger.collect.notice("""
+                    WorkspaceMigration: skipping \(name, privacy: .private), \
+                    this user cannot search it
+                    """)
+                skipped.append(name)
+                continue
+            case .failed(let code):
+                AppLogger.collect.error("""
+                    WorkspaceMigration: lookup failed for \(name, privacy: .private) \
+                    (error \(code, privacy: .public)), not swept
+                    """)
+                results.append(ProfileResult(profile: name, succeeded: false))
+                continue
+            case .present: break
+            }
             // Exact names only, and a link at one is never followed.
             var info = stat()
             guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { continue }
@@ -151,7 +191,8 @@ enum WorkspaceMigration {
             counts.add(WorkspacePermissionHardener.tighten(directory: folder, followingRootLink: false))
         }
         let result = RunResult(
-            profiles: results, chmodFailures: counts.chmodFailures, tightened: counts.tightened)
+            profiles: results, chmodFailures: counts.chmodFailures, tightened: counts.tightened,
+            skippedProfiles: skipped)
         if result.tightened > 0 || result.chmodFailures > 0 {
             let line = "permission sweep: tightened \(result.tightened) entries,"
                 + " chmod failed on \(result.chmodFailures)"
@@ -205,47 +246,83 @@ enum WorkspaceMigration {
 
     // MARK: - Private
 
+    /// What the workspaces folder holds: `profiles` to sweep, `skipped` (this user cannot search
+    /// the folder) and `failed` (the lookup failed for a reason a retry may pass). Neither of the
+    /// last two is swept: a failed lookup is no more proof that a folder is a workspace than that
+    /// it is not. `failed` fails the run, so the sentinel stays unset and the next launch tries
+    /// again.
+    private struct Discovery {
+        var profiles: [String] = []
+        var skipped: [String] = []
+        var failed: [String] = []
+    }
+
     /// Profiles of the immediate subdirectories of the workspaces root whose names
     /// encode a valid profile and that hold a `config.yaml`. Mirrors
     /// `ProfileService.discoverLocal`'s disk-walk filter but skips the jamf-cli
     /// enrichment because we only need directory names here. The config check
     /// keeps the chmod sweep off other folders in a root that is shared, such as
     /// an "Archive" beside the workspaces now that capitals are valid.
-    /// A config.yaml that is a dangling link still marks a workspace (`isPresentUnlessUnsearchable`
-    /// looks at the entry, not its target), so that workspace is tightened and marked like any
-    /// other. A folder this user cannot search does not: the sweep would change a folder that may
-    /// be no workspace at all. A folder that failed for another reason stays in the list, so the
-    /// sweep fails on it and the sentinel is not stamped.
-    private static func discoverProfiles(under root: URL) -> [String] {
-        let fm = FileManager.default
-        guard let entries = try? fm.contentsOfDirectory(
+    /// A config.yaml that is a dangling link still marks a workspace (`lookup` looks at the entry,
+    /// not its target), so that workspace is tightened and marked like any other. A folder this
+    /// user cannot search does not: the sweep would change a folder that may be no workspace at
+    /// all. Throws when the root itself cannot be listed.
+    private static func discoverProfiles(
+        under root: URL, lookup: (URL) -> ConfigLoader.Lookup
+    ) throws -> Discovery {
+        let entries = try FileManager.default.contentsOfDirectory(
             at: root,
             includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
             options: [.skipsHiddenFiles]
-        ) else {
-            return []
-        }
-        // C-13: skip symlinks so a planted directory symlink at the workspace
-        // root (e.g. `~/Jamf-Reports/foo -> /Users/victim/Documents`) cannot
-        // trick the hardener into chmodding the link target.
-        // `URL.resourceValues(.isSymbolicLinkKey)` reports the link itself,
-        // not the resolved target, which is exactly what we want.
-        return entries
-            .filter { url in
-                let vals = try? url.resourceValues(
-                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
-                )
-                if vals?.isSymbolicLink == true {
-                    AppLogger.collect.warning(
-                        "WorkspaceMigration: skipping symlink entry \(url.lastPathComponent, privacy: .private)"
-                    )
-                    return false
-                }
-                return vals?.isDirectory == true
+        )
+        var found = Discovery()
+        for url in entries {
+            let name = url.lastPathComponent
+            let vals: URLResourceValues
+            do {
+                vals = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            } catch {
+                AppLogger.collect.error("""
+                    WorkspaceMigration: could not look at \(name, privacy: .private), not swept: \
+                    \(error.englishDescription, privacy: .private)
+                    """)
+                found.failed.append(name)
+                continue
             }
-            .filter { ConfigLoader.isPresentUnlessUnsearchable($0.appendingPathComponent("config.yaml")) }
-            .compactMap { ProfileName.name(fromPathComponent: $0.lastPathComponent) }
-            .filter(ProfileService.isValid)
+            // C-13: skip symlinks so a planted directory symlink at the workspace
+            // root (one pointing at another folder of the user's) cannot
+            // trick the hardener into chmodding the link target.
+            // `URL.resourceValues(.isSymbolicLinkKey)` reports the link itself,
+            // not the resolved target, which is exactly what we want.
+            if vals.isSymbolicLink == true {
+                AppLogger.collect.warning(
+                    "WorkspaceMigration: skipping symlink entry \(name, privacy: .private)"
+                )
+                continue
+            }
+            guard vals.isDirectory == true,
+                  let profile = ProfileName.name(fromPathComponent: name),
+                  ProfileService.isValid(profile) else { continue }
+            switch lookup(url.appendingPathComponent("config.yaml")) {
+            case .present:
+                found.profiles.append(profile)
+            case .absent:
+                break
+            case .unsearchable:
+                AppLogger.collect.notice("""
+                    WorkspaceMigration: skipping \(name, privacy: .private), \
+                    this user cannot search it
+                    """)
+                found.skipped.append(profile)
+            case .failed(let code):
+                AppLogger.collect.error("""
+                    WorkspaceMigration: config.yaml lookup failed in \(name, privacy: .private) \
+                    (error \(code, privacy: .public)), not swept
+                    """)
+                found.failed.append(profile)
+            }
+        }
+        return found
     }
 
     /// Returns true when the marker is present after the call (already-existed

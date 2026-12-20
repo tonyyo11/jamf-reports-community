@@ -936,6 +936,8 @@ final class WorkspaceStore {
         let priorSummary = clearedConfigSummary()
         var movedAside = false
         do {
+            // Before the file is moved: a workspaces folder that is a link is judged first.
+            try ConfigService.rejectLinkedWorkspacesFolder(for: "restore default config")
             // Present, so a dangling link is moved aside too, and the reseed has a clear name.
             if ConfigLoader.isPresent(config) {
                 try FileManager.default.moveItem(
@@ -1161,6 +1163,8 @@ final class WorkspaceStore {
             after: (configState.outputDir, configState.archiveDir))
         let changedBranding = SharedConfigPin.changedBrandingKeys(
             before: _savedState?.logoPath, after: configState.logoPath)
+        let changedPrefix = SharedConfigPin.changedFilePrefixKeys(
+            before: _savedState?.filePrefix, after: configState.filePrefix)
         let writtenState = configState
         let saved = try ConfigService.save(
             profile: profile,
@@ -1174,9 +1178,9 @@ final class WorkspaceStore {
         _loadedStamp = saved.stamp
         // A folder this save changed was typed on this Mac; one it left alone is not confirmed.
         confirmSharedConfig(
-            changedFolders.union(changedBranding), written: [
+            changedFolders.union(changedBranding).union(changedPrefix), written: [
                 .outputDir: writtenState.outputDir, .archiveDir: writtenState.archiveDir,
-                .brandingLogoPath: writtenState.logoPath,
+                .brandingLogoPath: writtenState.logoPath, .filePrefix: writtenState.filePrefix,
             ])
         // A block left as typed was not written: the screen goes back to what the file holds
         // for it, rather than calling its own entries saved.

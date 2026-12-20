@@ -214,6 +214,6 @@ struct FirstLaunchChooserView: View {
 
 #Preview {
     FirstLaunchChooserView(onStartOnboarding: {})
-        .environment(WorkspaceStore(demoMode: false))
+        .environment(WorkspaceStore(demoMode: true))
         .frame(width: 960, height: 760)
 }

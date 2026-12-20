@@ -536,7 +536,7 @@ private let previewProfiles: [JamfCLIProfile] = [
 
 #Preview {
     ExistingCLISetupView(profiles: previewProfiles)
-        .environment(WorkspaceStore(demoMode: false))
+        .environment(WorkspaceStore(demoMode: true))
         .preferredColorScheme(.dark)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
 }

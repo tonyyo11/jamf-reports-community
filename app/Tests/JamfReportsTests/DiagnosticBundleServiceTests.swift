@@ -602,6 +602,112 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertEqual(DiagnosticRedactor().redactText(LogRedactor.redact(log)), log)
     }
 
+    /// A workspaces root (the test root until the caller unsets it) holding `Fabrikam`, whose
+    /// config.yaml is YAML the full decode rejects and names three logins unlike its own name.
+    private func makeUndecodableLoginsWorkspace() throws -> (root: URL, folder: URL) {
+        let fm = FileManager.default
+        let root = try makeTempDir()
+        let folder = root.appendingPathComponent("Fabrikam", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let config = folder.appendingPathComponent("config.yaml")
+        try """
+            profiles:
+              jamf_pro: Fabrikam
+              platform: Zenithapi
+              protect: Quasarshield
+              security_cloud: Nimbusrisk
+            notify: "not a mapping"
+            """.write(to: config, atomically: true, encoding: .utf8)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        // The cases fail for the right reason: the full decode throws, so the environment read
+        // holds no logins, while the reader the pin uses finds all three.
+        XCTAssertThrowsError(try ConfigLoader.load(from: config))
+        let environment = EnvironmentProfiles.read(workspace: "Fabrikam")
+        XCTAssertNotNil(environment.unreadable)
+        XCTAssertEqual(environment.connectedProfiles, [])
+        let pin = try XCTUnwrap(SharedConfigPin.current(workspace: folder))
+        XCTAssertEqual(
+            [pin.platformProfile, pin.protectProfile, pin.securityCloudProfile],
+            ["Zenithapi", "Quasarshield", "Nimbusrisk"])
+        return (root, folder)
+    }
+
+    /// A bundle made to debug a config the full decode rejects still masks the `profiles:` logins.
+    func testBuildBundleMasksTheLoginsOfAConfigTheFullDecodeRejects() throws {
+        let fm = FileManager.default
+        let (root, _) = try makeUndecodableLoginsWorkspace()
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT"); try? fm.removeItem(at: root) }
+        let line = "[info] collecting Zenithapi, Quasarshield and Nimbusrisk for Fabrikam\n"
+        let logName = "refresh.20261220-101500.log"
+        let workspace = try makeWorkspace()
+        defer { try? fm.removeItem(at: workspace.root) }
+        try line.write(
+            to: workspace.sources.logsDir.appendingPathComponent(logName),
+            atomically: true, encoding: .utf8)
+        var sources = workspace.sources
+        sources.cliProfile = "Fabrikam"
+        let outputDir = try makeTempDir()
+        defer { try? fm.removeItem(at: outputDir) }
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: sources, outputDir: outputDir,
+            profileSlug: "logins", options: .init(), now: Date())
+        let extracted = try makeTempDir()
+        defer { try? fm.removeItem(at: extracted) }
+        try unzip(zip, into: extracted)
+
+        let log = try String(
+            contentsOf: extracted.appendingPathComponent("logs/\(logName)"), encoding: .utf8)
+        let shared = LogRedactor.redactedForSharing(
+            line, profile: "Fabrikam", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
+            localWorkspaces: { [] })
+        for login in ["Zenithapi", "Quasarshield", "Nimbusrisk"] {
+            XCTAssertFalse(log.contains(login), "\(login) in the bundle's log: \(log)")
+            XCTAssertFalse(shared.contains(login), "\(login) in the shared copy: \(shared)")
+        }
+        XCTAssertTrue(log.contains("[info] collecting"), "the rest of the line stays: \(log)")
+    }
+
+    /// A caller outside the bundle asks for the seed list by workspace and seeds its own redactor.
+    func testWorkspaceNameSeedsCarryTheLoginsWithNoBundleState() throws {
+        let (root, _) = try makeUndecodableLoginsWorkspace()
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let seeds = LogRedactor.workspaceNameSeeds(
+            profiles: ["Fabrikam"], localWorkspaces: { ["Elsewhere"] })
+        for name in ["Fabrikam", "Zenithapi", "Quasarshield", "Nimbusrisk", "Elsewhere"] {
+            XCTAssertTrue(seeds.contains(name), "\(name) missing from \(seeds)")
+        }
+        XCTAssertEqual(
+            LogRedactor.workspaceNameSeeds(profiles: [], localWorkspaces: { ["Elsewhere"] }), [])
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(seeds)
+        let line = redactor.redactText("[error] Quasarshield: HTTP 401")
+        XCTAssertFalse(line.contains("Quasarshield"), line)
+    }
+
+    /// The scope IDs jamf-cli echoes for a login are hidden for that workspace too.
+    func testScopeIDsIncludeTheLoginsOfAConfigTheFullDecodeRejects() throws {
+        let (root, _) = try makeUndecodableLoginsWorkspace()
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let jamfCLI = root.appendingPathComponent("jamf-cli.yaml")
+        try """
+            profiles:
+                Zenithapi:
+                    url: https://zenith.example.invalid
+                    auth-method: platform
+                    environment-id: "\(Self.environmentID)"
+            """.write(to: jamfCLI, atomically: true, encoding: .utf8)
+        let ids = DiagnosticBundleService.scopeIDs(
+            profile: "Fabrikam", configURL: jamfCLI,
+            connections: ConnectionStore(url: root.appendingPathComponent("connections.json")))
+        XCTAssertEqual(ids, [Self.environmentID])
+    }
+
     // MARK: - Change log
 
     /// Change log section 8: the bundle reads no Application Support path, so a log for the

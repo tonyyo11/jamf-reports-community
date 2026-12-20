@@ -68,6 +68,7 @@ enum ScaffoldService {
     /// existing file is never replaced and a failed create leaves no half-written config.
     @discardableResult
     static func createProtectOnlyConfig(at url: URL, profile: String) throws -> String {
+        try ConfigService.rejectLinkedWorkspacesFolder(forWriteTo: url, operation: "scaffold")
         // The refusal for an existing entry, ahead of the staged write that could fail first.
         guard !ConfigLoader.isPresent(url) else { throw CocoaError(.fileWriteFileExists) }
         let yaml = minimalConfigYAML(profile: profile, eas: [])
@@ -77,6 +78,7 @@ enum ScaffoldService {
     }
 
     private static func write(_ yaml: String, to url: URL, exclusive: Bool) throws {
+        try ConfigService.rejectLinkedWorkspacesFolder(forWriteTo: url, operation: "scaffold")
         // 0600: config.yaml may embed column names that reflect org EA naming.
         try AtomicInstall.write(
             Data(yaml.utf8), to: url, mode: 0o600, exclusive: exclusive, sweeping: nil)

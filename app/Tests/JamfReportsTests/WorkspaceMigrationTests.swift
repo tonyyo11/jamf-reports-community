@@ -92,7 +92,11 @@ final class WorkspaceMigrationTests: XCTestCase {
 
     /// `lstat` failing with EACCES is no proof of a config.yaml: the folder is left at its mode
     /// and its contents alone, where the sweep would make it 0700 and tighten what is inside.
+    /// The control workspace beside it must be swept, so a run that did nothing cannot pass, the
+    /// run names the folder it skipped, and the sweep stays unfinished: stamping it would keep
+    /// the folder's own sweep from ever running once access returns.
     func test_run_doesNotSweepAFolderItCannotSearch() throws {
+        try makeProfile(name: "Control-Ws", files: ["x.json": 0o644], includeMarker: false)
         let unrelated = tempRoot.appendingPathComponent("Unrelated", isDirectory: true)
         try FileManager.default.createDirectory(at: unrelated, withIntermediateDirectories: true)
         let kept = unrelated.appendingPathComponent("notes.txt")
@@ -105,12 +109,85 @@ final class WorkspaceMigrationTests: XCTestCase {
 
         let result = WorkspaceMigration.run(defaults: defaults)
 
-        XCTAssertEqual(result.profiles, [])
+        XCTAssertEqual(result.profiles, [.init(profile: "Control-Ws", succeeded: true)])
+        XCTAssertEqual(result.skippedProfiles, ["Unrelated"])
+        XCTAssertFalse(result.allSucceeded, "a folder that was not searched leaves the sweep open")
+        XCTAssertEqual(try mode(of: profilePath("Control-Ws", "x.json")), 0o600)
         XCTAssertEqual(try mode(of: unrelated), 0o600)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1")
+        XCTAssertNil(defaults.string(forKey: WorkspaceMigration.sentinelKey), "not stamped")
         chmod(unrelated.path, 0o700)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1")
+        XCTAssertEqual(
+            defaults.string(forKey: WorkspaceMigration.sentinelKey), "test-v1",
+            "stamped once the folder can be searched")
+        XCTAssertEqual(try mode(of: unrelated), 0o700)
         XCTAssertEqual(try mode(of: kept), 0o644)
         XCTAssertFalse(FileManager.default.fileExists(
             atPath: unrelated.appendingPathComponent(".metadata_never_index").path))
+    }
+
+    /// A lookup that fails for a reason a retry may pass is no absence: the folder is not swept,
+    /// the run fails on it so the sentinel stays unset, and the control beside it is still swept.
+    /// A directory listing cannot produce such an error, so the lookup is passed in.
+    func test_run_aFolderWhoseLookupFailedIsNotSweptAndFailsTheRun() throws {
+        try makeProfile(name: "Control-Ws", files: ["x.json": 0o644], includeMarker: false)
+        try makeProfile(name: "Flaky", files: ["y.json": 0o644], includeMarker: false)
+
+        let result = WorkspaceMigration.run(defaults: defaults) { url in
+            url.deletingLastPathComponent().lastPathComponent == "Flaky"
+                ? .failed(EIO) : ConfigLoader.lookup(url)
+        }
+
+        XCTAssertFalse(result.allSucceeded)
+        XCTAssertEqual(result.failedProfiles, ["Flaky"])
+        XCTAssertTrue(result.profiles.contains(.init(profile: "Control-Ws", succeeded: true)))
+        XCTAssertEqual(try mode(of: profilePath("Control-Ws", "x.json")), 0o600)
+        XCTAssertEqual(try mode(of: profilePath("Flaky", "y.json")), 0o644)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: profilePath("Flaky", ".metadata_never_index").path))
+    }
+
+    /// A workspaces folder that cannot be listed is no empty one: the run fails, so the
+    /// sentinel stays unset, and the same folder swept after it is readable again stamps it.
+    func test_runIfNeeded_aRootThatCannotBeListedLeavesTheSentinelUnset() throws {
+        try makeProfile(name: "alpha", files: ["doc.json": 0o644], includeMarker: false)
+        chmod(tempRoot.path, 0o000)
+        defer { chmod(tempRoot.path, 0o700) }
+        guard (try? FileManager.default.contentsOfDirectory(atPath: tempRoot.path)) == nil else {
+            throw XCTSkip("runs as a user that can list it")
+        }
+
+        XCTAssertFalse(WorkspaceMigration.run(defaults: defaults).allSucceeded)
+        XCTAssertTrue(WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1"))
+        XCTAssertNil(defaults.string(forKey: WorkspaceMigration.sentinelKey))
+
+        chmod(tempRoot.path, 0o700)
+        XCTAssertTrue(WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1"))
+        XCTAssertEqual(defaults.string(forKey: WorkspaceMigration.sentinelKey), "test-v1")
+        XCTAssertEqual(
+            try mode(of: profilePath("alpha", "doc.json")), 0o600, "the control was swept")
+    }
+
+    /// A root that is a file cannot be listed either.
+    func test_runIfNeeded_aRootThatIsAFileLeavesTheSentinelUnset() throws {
+        let file = tempRoot.appendingPathComponent("not-a-folder")
+        try Data("x".utf8).write(to: file)
+        setenv("JRC_TEST_WORKSPACES_ROOT", file.path, 1)
+
+        XCTAssertFalse(WorkspaceMigration.run(defaults: defaults).allSucceeded)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1")
+        XCTAssertNil(defaults.string(forKey: WorkspaceMigration.sentinelKey))
+    }
+
+    /// A root that is not there has nothing to sweep: it stamps, as a fresh install does.
+    func test_runIfNeeded_anAbsentRootStillStampsTheSentinel() {
+        setenv("JRC_TEST_WORKSPACES_ROOT",
+               tempRoot.appendingPathComponent("not-made-yet").path, 1)
+
+        XCTAssertTrue(WorkspaceMigration.run(defaults: defaults).allSucceeded)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1")
+        XCTAssertEqual(defaults.string(forKey: WorkspaceMigration.sentinelKey), "test-v1")
     }
 
     /// A dangling link at config.yaml is still an entry: that workspace is swept like any other.
@@ -246,6 +323,25 @@ final class WorkspaceMigrationTests: XCTestCase {
         XCTAssertEqual(try mode(of: notes), 0o755)
         XCTAssertEqual(try mode(of: notes.appendingPathComponent("inner")), 0o755)
         XCTAssertEqual(try mode(of: notes.appendingPathComponent("inner/f.txt")), 0o644)
+    }
+
+    /// An app folder whose lookup failed for a reason a retry may pass is no absent one: the run
+    /// fails so the sentinel stays unset, and the folder beside it is still swept.
+    func test_run_anAppFolderWhoseLookupFailedFailsTheRun() throws {
+        for name in ["_archive", "_merged"] {
+            let folder = tempRoot.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            chmod(folder.path, 0o755)
+        }
+
+        let result = WorkspaceMigration.run(defaults: defaults) { url in
+            url.lastPathComponent == "_archive" ? .failed(EIO) : ConfigLoader.lookup(url)
+        }
+
+        XCTAssertFalse(result.allSucceeded)
+        XCTAssertEqual(result.failedProfiles, ["_archive"])
+        XCTAssertEqual(try mode(of: tempRoot.appendingPathComponent("_merged")), 0o700)
+        XCTAssertEqual(try mode(of: tempRoot.appendingPathComponent("_archive")), 0o755)
     }
 
     /// A link at an allow-listed name is not followed: its target keeps its modes.

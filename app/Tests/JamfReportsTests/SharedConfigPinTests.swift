@@ -290,6 +290,142 @@ final class SharedConfigPinTests: XCTestCase {
             profile: profile, appSupport: appSupport).count, 1)
     }
 
+    /// The pin, the backup's prune scope and the account-name gate each read
+    /// `shared_workspace.enabled`; a config.yaml none of them can read is shared for all three.
+    func testAnUnreadableConfigIsSharedForThePinTheBackupAndTheGate() throws {
+        let url = workspace.appendingPathComponent("config.yaml")
+        let padding = String(repeating: "# padding\n", count: ConfigLoader.maxConfigBytes / 10 + 1)
+        let files: [(name: String, data: Data)] = [
+            ("not a mapping", Data("- one\n- two\n".utf8)),
+            ("not UTF-8", Data([0xFF, 0xFE, 0xFD, 0x00])),
+            ("over the size limit", Data(padding.utf8)),
+        ]
+        let id = try XCTUnwrap(WorkspaceID(profile))
+        for (name, data) in files {
+            try data.write(to: url)
+            let text = try? ConfigLoader.readText(at: url)
+            XCTAssertNil(text.flatMap { try? YAMLCodec.decode($0) }, "\(name) must not read")
+            XCTAssertFalse(check().isLocal, "pin: \(name)")
+            XCTAssertNotNil(BackupMaintenance.sharedStorageDescription(
+                workspace.appendingPathComponent("backups"), profile: profile,
+                volumeIsLocal: { _ in true }, appSupport: appSupport), "backup: \(name)")
+            let gate = AccountNameReduceGate.storage(
+                workspace: id, workspaceURL: workspace, configText: text, folders: [],
+                probes: .init(hasPin: { _ in false }))
+            XCTAssertNotEqual(gate, .local, "gate: \(name)")
+        }
+    }
+
+    /// Reading the switch as shared only answers for the moment: a local workspace is not pinned
+    /// while its config.yaml cannot be read, and is local again when it reads, with an empty
+    /// `enabled:` (the decoder's auto) read as no switch.
+    func testALocalWorkspaceIsNotPinnedByAnUnreadableConfigOrAnEmptySwitch() throws {
+        let url = workspace.appendingPathComponent("config.yaml")
+        try Data([0xFF, 0xFE, 0xFD, 0x00]).write(to: url)
+        XCTAssertFalse(check().isLocal)
+        XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
+        for body in ["jamf_cli:\n  profile: ws\n", "shared_workspace:\n  enabled:\n"] {
+            try body.write(to: url, atomically: true, encoding: .utf8)
+            XCTAssertTrue(check().isLocal, body)
+            XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport), body)
+        }
+    }
+
+    /// A shared config.yaml whose only pinned value of interest is `output.file_prefix`.
+    private func writePrefix(_ prefix: String?) throws {
+        let key = prefix.map { "\n  file_prefix: \($0)" } ?? ""
+        let body = "shared_workspace:\n  enabled: true\noutput:\n  allow_absolute_paths: false"
+            + "\(key)\n"
+        try body.write(to: workspace.appendingPathComponent("config.yaml"),
+                       atomically: true, encoding: .utf8)
+    }
+
+    /// The file prefix this Mac was set up with stays in the redactor's seed while config.yaml
+    /// holds another or none, until a Confirm takes the new one.
+    func testTheRedactorKeepsAPinnedFilePrefixWhileTheFileChangesIt() throws {
+        func shared() -> String {
+            LogRedactor.redactedForSharing(
+                "wrote acmecorp_report_\(profile).xlsx and other-name_report_\(profile).xlsx",
+                profile: profile, scopeIDs: { _ in [] }, serverHosts: { _ in [] },
+                localWorkspaces: { [] })
+        }
+        try writePrefix("acmecorp")
+        XCTAssertFalse(check().isLocal)
+        XCTAssertFalse(shared().contains("acmecorp"), shared())
+        for edit in [nil, "other-name"] {
+            try writePrefix(edit)
+            XCTAssertFalse(shared().contains("acmecorp"), "file prefix \(edit ?? "removed")")
+        }
+        XCTAssertFalse(shared().contains("other-name"), "the file's own prefix is seeded too")
+        try writePrefix(nil)
+        try confirmAll()
+        XCTAssertTrue(shared().contains("acmecorp"), "a Confirm takes the file's value")
+    }
+
+    func testAChangedFilePrefixIsDriftUntilConfirmed() throws {
+        try writePrefix("acmecorp")
+        XCTAssertTrue(check().drifts.isEmpty, "the prefix a Mac is set up with is trusted")
+        XCTAssertEqual(
+            SharedConfigPin.load(profile: profile, appSupport: appSupport)?.filePrefix, "acmecorp")
+        try writePrefix("other-name")
+        let drift = try XCTUnwrap(check().drifts.first)
+        XCTAssertEqual(check().drifts.map(\.key), [.filePrefix])
+        XCTAssertEqual([drift.pinned, drift.current], ["acmecorp", "other-name"])
+        try confirmAll()
+        XCTAssertTrue(check().drifts.isEmpty)
+        try writePrefix(nil)
+        XCTAssertEqual(check().drifts.map(\.key), [.filePrefix], "a removal is a change")
+    }
+
+    func testAPrefixIsPinnedAsTheReportNamesReadIt() {
+        func pinned(_ yaml: String) -> String? {
+            SharedConfigPin.current(fromYAML: yaml)?.filePrefix
+        }
+        XCTAssertEqual(pinned("output:\n  file_prefix: \"acmecorp\"\n"), "acmecorp")
+        XCTAssertEqual(pinned("output:\n  file_prefix:   acme-corp  \n"), "acme-corp")
+        XCTAssertEqual(pinned("output:\n  file_prefix: 2026\n"), "2026")
+        XCTAssertEqual(pinned("output:\n  file_prefix: acme_corp\n"), "", "no underscore")
+        XCTAssertEqual(pinned("output:\n  file_prefix: \"\"\n"), "")
+        XCTAssertEqual(pinned("output:\n  keep_latest_runs: 3\n"), "")
+        XCTAssertEqual(SharedConfigPin.writtenToken(.filePrefix, "  acme-corp "), "acme-corp")
+        XCTAssertEqual(SharedConfigPin.writtenToken(.filePrefix, "acme_corp"), "")
+    }
+
+    /// A save on this Mac that changed the prefix confirms it, so its own edit is not drift.
+    func testASaveThatChangedTheFilePrefixConfirmsIt() throws {
+        XCTAssertEqual(SharedConfigPin.changedFilePrefixKeys(before: nil, after: "a"), [])
+        XCTAssertEqual(SharedConfigPin.changedFilePrefixKeys(before: "a", after: "a "), [])
+        XCTAssertEqual(SharedConfigPin.changedFilePrefixKeys(before: "", after: "b"), [.filePrefix])
+        try writePrefix("acmecorp")
+        _ = check()
+        try writePrefix("other-name")
+        XCTAssertEqual(check().drifts.map(\.key), [.filePrefix])
+        SharedConfigPin.confirmWritten(
+            [.filePrefix: " other-name "], profile: profile, appSupport: appSupport)
+        XCTAssertTrue(check().drifts.isEmpty)
+        XCTAssertEqual(
+            SharedConfigPin.load(profile: profile, appSupport: appSupport)?.filePrefix,
+            "other-name")
+    }
+
+    /// A pin written before the key existed adopts what the file holds at its first sight.
+    func testAPinFromBeforeTheFilePrefixKeyAdoptsTheFilePrefixWithoutDrift() throws {
+        try writePrefix("acmecorp")
+        _ = check()
+        let store = try XCTUnwrap(
+            SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport))
+        var older = try XCTUnwrap(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+        older.filePrefix = ""
+        older.pinnedKeys.removeAll { $0 == SharedConfigPin.Key.filePrefix.rawValue }
+        try SharedConfigPin.save(older, profile: profile, appSupport: appSupport)
+        XCTAssertTrue(fileManager.fileExists(atPath: store.path))
+
+        XCTAssertTrue(check().drifts.isEmpty)
+        let upgraded = try XCTUnwrap(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+        XCTAssertEqual(upgraded.filePrefix, "acmecorp")
+        XCTAssertTrue(upgraded.pinnedKeys.contains(SharedConfigPin.Key.filePrefix.rawValue))
+    }
+
     func testAPinWrittenBeforeAKeyWasAddedPinsThatKeyAtItsFirstSight() throws {
         try writeConfig(historicalDir: outside, protectProfile: "protect-a")
         _ = check()

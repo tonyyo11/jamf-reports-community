@@ -327,8 +327,26 @@ enum ConfigService {
         /// would not read; the slot to edit instead.
         case profilesBlock(slot: String)
 
-        var errorDescription: String? {
+        /// What a log line, a run record or a webhook card says in place of the screen's sentence
+        /// where that sentence names a local path (`Localization.isEnglishOnly`). The screen keeps
+        /// the whole path; a shared log names a folder or none.
+        private var logText: String? {
             switch self {
+            case .symlinkDestination(let url):
+                "Refusing to write symlink: \(url.lastPathComponent)"
+            case .linkedWorkspacesFolder:
+                "The workspaces folder is a symbolic link that sits in or leads to a shared or "
+                    + "synced folder, so nothing was saved."
+            case .missingConfig(let url):
+                "No config.yaml in the workspace folder "
+                    + url.deletingLastPathComponent().lastPathComponent
+            default: nil
+            }
+        }
+
+        var errorDescription: String? {
+            if Localization.isEnglishOnly, let text = logText { return text }
+            return switch self {
             case .invalidProfile(let profile): ProfileName.invalidMessage(profile)
             case .pathTraversal: L("Refusing config path with a '..' component.")
             case .symlinkDestination(let url): L("Refusing to write symlink: \(url.path)")
@@ -843,41 +861,123 @@ enum ConfigService {
         throw ConfigError.symlinkDestination(folder)
     }
 
-    /// A save refuses a workspaces folder that is itself a link that sits in or leads to shared
-    /// or synced storage. `configURL` resolves the root before `rejectLinkedWorkspaceFolder`
-    /// sees the path, so a root replaced by a link would read as the plain local folder it
-    /// leads to. `lstat` on the root's own name, as stored (not resolved). Every link on the way
-    /// is judged by its parent folder (`provider(for:)` resolves links, so a link's own path would
-    /// read as where it leads), and the end of the chain by where it leads: a local link to a
-    /// shared folder is refused, and so is one whose shared end a peer has pointed back at a
-    /// local folder. A chain of links on a local disk keeps working.
+    /// A save refuses a workspaces folder whose path goes through a symbolic link that sits in,
+    /// or leads to, shared or synced storage. `configURL` resolves the root before
+    /// `rejectLinkedWorkspaceFolder` sees the path, so a root reached through a link would read
+    /// as the plain local folder it leads to. The path is walked a component at a time as the
+    /// kernel resolves it (`LinkWalk`), in the root's own path and in the text of each link met.
+    /// Each link is judged by the folder that holds it (`provider(for:)` resolves links, so a
+    /// link's own path would read as where it leads) and by the folder it leads to. A real
+    /// folder, on shared storage or not, saves; so does a link or a chain of links on a local
+    /// disk, and a real folder reached through a local link (`/var` is one). A chain the kernel
+    /// cannot follow (a loop, or more than 32 links) has no end to judge: the save fails on it
+    /// with the system's own error, and every link met before that point is still judged.
     static func rejectLinkedWorkspacesFolder(
         for operation: String, under root: URL? = nil,
-        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+        isSharedStorage: (URL) -> Bool = { sharedForLinkRefusal($0) }
     ) throws {
-        let stored = (root ?? ProfileService.workspacesRoot()).standardizedFileURL
-        guard FileManager.isLink(stored) else { return }
-        var hop = stored
-        var depth = 0
-        var shared = false
-        while !shared, depth < 32, FileManager.isLink(hop),
-              let next = try? FileManager.default.destinationOfSymbolicLink(atPath: hop.path) {
-            shared = isSharedStorage(hop.deletingLastPathComponent())
-            hop = URL(fileURLWithPath: next, relativeTo: hop.deletingLastPathComponent())
-                .absoluteURL
-            depth += 1
-        }
-        let target = stored.resolvingSymlinksInPath()
-        guard shared || isSharedStorage(target) else { return }
+        let stored = root ?? ProfileService.workspacesRoot()
+        let walk = LinkWalk(stored.path)
+        guard walk.links.contains(where: {
+            isSharedStorage($0.parent) || ($0.lead.map(isSharedStorage) ?? false)
+        }) else { return }
         AppLogger.event(.collect, .error,
             "\(operation) refused: the workspaces folder is a link into shared storage")
-        throw ConfigError.linkedWorkspacesFolder(link: stored, target: target)
+        throw ConfigError.linkedWorkspacesFolder(link: stored.standardizedFileURL, target: walk.end)
     }
 
-    /// A path for a message: `~` for home, control characters out (a link's destination is text
-    /// a peer chose).
+    /// `rejectLinkedWorkspacesFolder` for a writer that has the file's URL and not the root: when
+    /// `config` is a workspace's own config.yaml the app's workspaces folder is judged; a file
+    /// anywhere else (`scaffold --out`) has no workspaces folder.
+    static func rejectLinkedWorkspacesFolder(
+        forWriteTo config: URL, operation: String,
+        isSharedStorage: (URL) -> Bool = { sharedForLinkRefusal($0) }
+    ) throws {
+        guard SharedConfigPin.profile(forConfigAt: config) != nil else { return }
+        try rejectLinkedWorkspacesFolder(for: operation, isSharedStorage: isSharedStorage)
+    }
+
+    /// A folder path resolved the way the kernel does, one component at a time: `..` goes to the
+    /// parent of the folder reached so far (after a link, the parent of the folder the link
+    /// leads to), and a link's text is resolved from the folder that holds the link.
+    struct LinkWalk {
+        /// Links followed before the kernel gives up (ELOOP).
+        static let maxLinks = 32
+
+        /// A link met on the way.
+        struct Link {
+            /// The folder that holds it, resolved.
+            let parent: URL
+            /// The folder its text leads to, once every link in that text is resolved; nil when
+            /// the walk stopped inside it.
+            var lead: URL?
+        }
+
+        /// Where the path leads, links resolved; a name that does not exist is kept as written.
+        let end: URL
+        /// The links met, in the order met.
+        let links: [Link]
+        /// False when the walk stopped at `maxLinks` links (a loop, or too long a chain).
+        let finished: Bool
+
+        private enum Step {
+            case name(String)
+            /// The text of link `n` is used up: the folder reached is where it leads.
+            case leave(Int)
+        }
+
+        init(_ path: String) {
+            var pending = path.split(separator: "/").reversed().map { Step.name(String($0)) }
+            var resolved: [String] = []
+            var links: [Link] = []
+            var finished = true
+            walk: while let step = pending.popLast() {
+                switch step {
+                case .leave(let index): links[index].lead = Self.folder(resolved)
+                case .name("."): continue
+                case .name(".."): _ = resolved.popLast()
+                case .name(let name):
+                    // Not a link, a missing name, or a folder the kernel cannot search either: a
+                    // plain name.
+                    guard let text = try? FileManager.default.destinationOfSymbolicLink(
+                        atPath: "/" + (resolved + [name]).joined(separator: "/"))
+                    else { resolved.append(name); continue }
+                    guard links.count < Self.maxLinks else { finished = false; break walk }
+                    links.append(Link(parent: Self.folder(resolved)))
+                    pending.append(.leave(links.count - 1))
+                    if text.hasPrefix("/") { resolved = [] }
+                    let parts = text.split(separator: "/").reversed().map { Step.name(String($0)) }
+                    pending.append(contentsOf: parts)
+                }
+            }
+            self.end = Self.folder(resolved)
+            self.links = links
+            self.finished = finished
+        }
+
+        private static func folder(_ names: [String]) -> URL {
+            URL(fileURLWithPath: "/" + names.joined(separator: "/"), isDirectory: true)
+        }
+    }
+
+    /// Whether the workspaces-folder refusal counts `url` as shared or synced storage: the same
+    /// answer as `CloudStorage.isSharedStorage`, except that a path under the mounted-volumes
+    /// folder is shared only when its volume is not local, so a link to a folder on an external
+    /// disk is a link on a local disk. A share, or a volume that does not answer, still counts.
+    static func sharedForLinkRefusal(
+        _ url: URL, volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume
+    ) -> Bool {
+        CloudStorage.isSharedStorage(url, volumeIsLocal: volumeIsLocal, probesMountedVolumes: true)
+    }
+
+    /// A path for a message: `~` for home, control characters out (a link's destination is
+    /// text a person did not type). Shown whole, since the message asks them to choose the
+    /// folder it names; `(truncated)` when `fullDisplayText` cut it at its limit.
     private static func shownPath(_ url: URL) -> String {
-        ConfigSchema.displayText((url.path as NSString).abbreviatingWithTildeInPath)
+        // Cut before `~` is applied: `abbreviatingWithTildeInPath` itself stops at 1024 characters.
+        let shown = ConfigSchema.fullDisplayText(url.path)
+        let text = (shown.text as NSString).abbreviatingWithTildeInPath
+        return shown.truncated ? L("\(text) (truncated)") : text
     }
 
     private static func rejectSymlinkDestination(_ url: URL) throws {

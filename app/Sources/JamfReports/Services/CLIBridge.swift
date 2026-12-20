@@ -2939,6 +2939,10 @@ try await ReportEngine.inventoryCSV(
                 + "\"\(block):\", or remove that line."
         case .symlinkDestination:
             fix = "the file is a symbolic link; replace it with the file it points to."
+        case .linkedWorkspacesFolder:
+            fix = "the workspaces folder is a symbolic link that sits in or leads to a shared or "
+                + "synced folder; choose the folder it leads to as the workspace location in "
+                + "Settings, or have the location set to it directly."
         case .credentialKey(let name):
             fix = "it holds a credential-shaped key (\(ConfigSchema.displayText(name))); "
                 + "remove it: secrets belong in jamf-cli's keychain, an environment variable "

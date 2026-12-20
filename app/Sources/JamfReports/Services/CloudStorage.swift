@@ -339,14 +339,21 @@ enum CloudStorage {
     /// (iCloud Desktop & Documents, `SyncProbe`), a volume that is not local (NFS, SMB or autofs
     /// outside `/Volumes`, probed on the symlink-resolved path), or a sync daemon's marker file
     /// in the folder or an ancestor below home. A tool that leaves no marker is not found;
-    /// `shared_workspace.enabled: true` covers it.
+    /// `shared_workspace.enabled: true` covers it. A path under the mounted-volumes folder counts
+    /// by its name; with `probesMountedVolumes` it counts only when its volume is not local (an
+    /// external disk is a local folder), and a local one goes on to the checks below.
     static func sharedStorage(
         for url: URL,
         volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume,
         syncProbe: SyncProbe = .live,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        probesMountedVolumes: Bool = false
     ) -> SharedStorage? {
-        if let provider = provider(for: url) { return .provider(provider) }
+        if let named = provider(for: url),
+           named != .detachedVolume || !probesMountedVolumes
+            || volumeIsLocal(url.resolvingSymlinksInPath()) != true {
+            return .provider(named)
+        }
         if let provider = fileProviderFolder(url, home: home, probe: syncProbe) {
             return .provider(provider)
         }
@@ -358,10 +365,12 @@ enum CloudStorage {
         _ url: URL,
         volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume,
         syncProbe: SyncProbe = .live,
-        home: URL = FileManager.default.homeDirectoryForCurrentUser
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        probesMountedVolumes: Bool = false
     ) -> Bool {
-        sharedStorage(for: url, volumeIsLocal: volumeIsLocal, syncProbe: syncProbe, home: home)
-            != nil
+        sharedStorage(
+            for: url, volumeIsLocal: volumeIsLocal, syncProbe: syncProbe, home: home,
+            probesMountedVolumes: probesMountedVolumes) != nil
     }
 
     /// The provider `sharedStorage` names for `url`, by path or by `SyncProbe`; nil for local

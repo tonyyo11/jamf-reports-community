@@ -95,6 +95,7 @@ struct Scaffold: AsyncParsableCommand {
         let profile = workspace ?? ""
         let kind = workspace.map { ProfilesConfigWriter.NewWorkspace.of($0) }
         let existed = FileManager.default.fileExists(atPath: outURL.path)
+        try ConfigService.rejectLinkedWorkspacesFolder(forWriteTo: outURL, operation: "scaffold")
         try ConfigService.rejectLinkedWorkspaceFolder(outURL)
         try prepareFolder(of: outURL, workspace: workspace, kind: kind)
         guard let csv else {
