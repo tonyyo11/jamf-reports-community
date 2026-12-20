@@ -337,7 +337,7 @@ extension HtmlReport {
                 }
             }
         case .devices:
-            let days = config.thresholds?.resolvedStaleDays ?? 30
+            let days = Self.staleFigureRule(inputs, configured: config.staleRule).days
             let stale = Self.staleFigure(inputs)
             var idle = "\(f.plural(stale.count, "Mac")) idle over \(days) days"
             if stale.includingBinaryMissing > 0 {

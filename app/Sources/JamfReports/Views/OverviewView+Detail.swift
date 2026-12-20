@@ -339,11 +339,23 @@ extension OverviewView {
         demoMode ? nil : summaries.last?.unagedMacs
     }
 
-    /// The Active tile's detail for the latest loaded day (`olderActive(in:)` picks the wording).
+    /// The rule to word beside the latest loaded day's Active and stale figures: the rule that
+    /// day was counted under (`DailySummary.countedRule`), and the configured one in demo mode,
+    /// whose figures are not read from a day.
+    static func countedStaleRule(
+        in summaries: [DailySummary], configured: StaleRule, demoMode: Bool
+    ) -> StaleRule {
+        demoMode ? configured : summaries.last?.countedRule(orElse: configured) ?? configured
+    }
+
+    /// The Active tile's detail for the latest loaded day (`olderActive(in:)` picks the wording,
+    /// `countedStaleRule` the dates).
     static func activeDevicesHint(
         rule: StaleRule, in summaries: [DailySummary], demoMode: Bool
     ) -> String {
-        activeDevicesHint(rule: rule, dated: !olderActive(in: summaries, demoMode: demoMode))
+        activeDevicesHint(
+            rule: countedStaleRule(in: summaries, configured: rule, demoMode: demoMode),
+            dated: !olderActive(in: summaries, demoMode: demoMode))
     }
 
     /// What the Active tile counts. "Not counted" names Macs only on a day that read the dated

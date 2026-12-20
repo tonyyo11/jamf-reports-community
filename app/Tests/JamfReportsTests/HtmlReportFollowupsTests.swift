@@ -33,7 +33,7 @@ final class HtmlReportFollowupsTests: XCTestCase {
     private func workspace(
         yaml: String = "",
         snapshots: [(kind: String, rows: [[String: Any]])] = [],
-        staleCount: Int? = nil
+        staleCount: Int? = nil, countedRule: RecordedStaleRule? = nil
     ) throws -> HtmlReport {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
@@ -49,7 +49,7 @@ final class HtmlReportFollowupsTests: XCTestCase {
                 totalDevices: 20, fileVaultPct: 95, compliancePct: 85, staleCount: staleCount,
                 osCurrentPct: 60, crowdstrikePct: nil, patchPct: 70, source: "jamf-cli",
                 provenance: nil, securityScore: 80, actionItemsP0: 1, complianceIsProxy: true,
-                patchPctBasis: DailySummary.deviceWeightedPatchBasis)
+                patchPctBasis: DailySummary.deviceWeightedPatchBasis, staleRule: countedRule)
             try GoldenFleetWorkspace.writeJSON(
                 try JSONSerialization.jsonObject(with: JSONEncoder().encode(summary)),
                 to: root.appendingPathComponent("snapshots/summaries/summary_\(summary.date).json"))
@@ -85,6 +85,25 @@ final class HtmlReportFollowupsTests: XCTestCase {
             "3 Macs have not checked in for more than 30 days "
                 + "(includes 2 without the Jamf binary, listed apart).")
         XCTAssertEqual(stale.anchor, "intervention-list")
+    }
+
+    /// The stale figure is the day's own count, measured under the rule the day recorded: the
+    /// check-in alone when the configured basis needs a `computers` snapshot the run lacked. The
+    /// sentence names that rule, not the configured one the figure did not use.
+    func testTheStaleSentenceNamesTheRuleTheDayWasCountedUnder() throws {
+        let both = "thresholds:\n  stale_basis: [check_in, inventory]\n"
+        let counted = try workspace(
+            yaml: both, staleCount: 2, countedRule: RecordedStaleRule(StaleRule(days: 30)))
+        XCTAssertEqual(
+            counted.attentionItems(counted.loadInputs(for: Set(SectionID.allCases)), shown: [])
+                .first?.text,
+            "2 Macs have not checked in for more than 30 days.")
+        let unrecorded = try workspace(yaml: both, staleCount: 2)
+        XCTAssertEqual(
+            unrecorded.attentionItems(
+                unrecorded.loadInputs(for: Set(SectionID.allCases)), shown: []).first?.text,
+            "2 Macs have gone more than 30 days without a check-in or inventory update.",
+            "a day that records no rule takes the configured one")
     }
 
     func testNothingIsAddedWithoutBinaryMissingMacsOrWithoutTheSnapshot() throws {

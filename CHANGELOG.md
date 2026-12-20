@@ -275,6 +275,7 @@ versions in this repository map to git tags.
 ### Fixed
 - A daily summary whose scope marker holds text the app never writes is now read as a day that counted the whole fleet, not as one that left unmanaged Macs out. This covers the HTML report's stale note, the Protect and Security Cloud match, the change counts and the choice whether a later run replaces the day.
 - A day's scope note reads a marker whose Mac or mobile key holds text the app never writes as a population that was not counted, as the other readers of the marker do.
+- The Overview's Active card and its detail line, the Present cards and the HTML report's stale sentence now name the dates the day's count was measured under. When the configured basis reads inventory or contact dates and the run had no computer list, the count uses the check-in alone, and the wording used to name the dates it did not read.
 - A daily summary whose management figure cannot be true (more met than judged, a negative count or one that is far too large) now loses only that Trends line for the day. It used to be refused whole, which dropped the day from every Trends line.
 - Demo mode's Overview drill-down footnote no longer describes the real workspace's compliance basis or stale measurement after a switch from a live workspace to demo.
 - A Jamf Protect match share is no longer blanked when the Mac inventory file cannot be read on the run that built the day's summary, or when the Jamf School device list cannot be read. The day keeps the share it had, and the run log says which file could not be read.

@@ -144,6 +144,13 @@ extension HtmlReport {
         return (inputs.computers.isEmpty ? 0 : inputs.staleMacCount, 0)
     }
 
+    /// The rule `staleFigure` was counted under: the newest day's own when the figure is that
+    /// day's count (`DailySummary.countedRule`), else the configured one the per-Mac count uses.
+    static func staleFigureRule(_ inputs: Inputs, configured: StaleRule) -> StaleRule {
+        guard let latest = inputs.summaries.last, latest.staleCount != nil else { return configured }
+        return latest.countedRule(orElse: configured)
+    }
+
     private func glanceTile(
         _ spec: FigureSpec, value: Double, current: DailySummary, prior: DailySummary?,
         note: String?
@@ -240,7 +247,9 @@ extension HtmlReport {
         let (stale, missing) = Self.staleFigure(inputs)
         if stale > 0 {
             add(.interventionList, .devices,
-                Self.staleSentence(stale, rule: rule, includingBinaryMissing: missing))
+                Self.staleSentence(
+                    stale, rule: Self.staleFigureRule(inputs, configured: rule),
+                    includingBinaryMissing: missing))
         }
         for gap in ContactGap.allCases {
             let count = inputs.contactGapCounts[gap] ?? 0

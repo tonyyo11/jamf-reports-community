@@ -128,6 +128,35 @@ final class ActiveDeviceCountTests: XCTestCase {
             .hasPrefix("Macs with a date within 30d."))
     }
 
+    /// What sits beside the Active figure names the rule the day counted it under: the check-in
+    /// alone when the configured basis needed a `computers` snapshot the run lacked, never the
+    /// configured dates the count did not read. Demo mode words the configured rule.
+    func testTheActiveWordingNamesTheRuleTheLatestDayWasCountedUnder() {
+        let configured = StaleRule(days: 14, basis: [.checkIn, .inventory])
+        let counted = StaleRule(days: 30)
+        let recorded = day(ages: ages)
+        XCTAssertEqual(recorded.staleRule?.rule, counted, "set up")
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(in: [recorded], configured: configured, demoMode: false),
+            counted)
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(in: [recorded], configured: configured, demoMode: true),
+            configured)
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(in: [], configured: configured, demoMode: false),
+            configured)
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(
+                in: [day(rule: nil, ages: ages)], configured: configured, demoMode: false),
+            configured, "a day that records no rule takes the configured one")
+        let hint = OverviewView.activeDevicesHint(
+            rule: configured, in: [recorded], demoMode: false)
+        XCTAssertTrue(hint.hasPrefix("Macs with a date within 30d. "), hint)
+        XCTAssertFalse(hint.contains("inventory"), hint)
+        XCTAssertTrue(OverviewView.activeDevicesHint(
+            rule: configured, in: [recorded], demoMode: true).contains("(check-in or inventory"))
+    }
+
     /// The drill-down hint names the compliance basis and the stale measurement from the latest
     /// stored day; demo mode draws its own figures, so a live day the store kept never reaches it.
     func testDemoModeNeverReadsTheDrillDownHintFromTheLiveSummaries() {
