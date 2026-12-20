@@ -1078,39 +1078,47 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// Whether `name`, the Protect login the caller is about to send `-p`, may be used: always on
     /// a workspace that is not pinned; on a pinned one only when the key is not drifted and
     /// `name` is the pinned value, so a name the run loaded before a peer's edit was reverted
-    /// is still held.
+    /// is still held. `persist: false` is for a workspace the caller only looks at (another
+    /// folder under the workspaces root): the answer is the same, but no first pin is written,
+    /// so whoever opens or runs that workspace first is the one whose first sight it is.
     static func protectAllowed(
-        profile: String, name: String, appSupport: URL = AppSupport.directory()
+        profile: String, name: String, appSupport: URL = AppSupport.directory(),
+        persist: Bool = true
     ) -> Bool {
-        pinAllows(.protectProfile, name: name, profile: profile, appSupport: appSupport) {
-            $0.protectProfile
-        }
+        pinAllows(
+            .protectProfile, name: name, profile: profile, appSupport: appSupport,
+            persist: persist
+        ) { $0.protectProfile }
     }
 
     /// The same for the Platform login (`profiles.platform`): the Platform-only kinds are not
     /// collected for a name that is not the confirmed one (`PlatformRoute.unavailable`).
     static func platformAllowed(
-        profile: String, name: String, appSupport: URL = AppSupport.directory()
+        profile: String, name: String, appSupport: URL = AppSupport.directory(),
+        persist: Bool = true
     ) -> Bool {
-        pinAllows(.platformProfile, name: name, profile: profile, appSupport: appSupport) {
-            $0.platformProfile
-        }
+        pinAllows(
+            .platformProfile, name: name, profile: profile, appSupport: appSupport,
+            persist: persist
+        ) { $0.platformProfile }
     }
 
     /// The same for the Security Cloud login (`profiles.security_cloud`).
     static func securityCloudAllowed(
-        profile: String, name: String, appSupport: URL = AppSupport.directory()
+        profile: String, name: String, appSupport: URL = AppSupport.directory(),
+        persist: Bool = true
     ) -> Bool {
-        pinAllows(.securityCloudProfile, name: name, profile: profile, appSupport: appSupport) {
-            $0.securityCloudProfile
-        }
+        pinAllows(
+            .securityCloudProfile, name: name, profile: profile, appSupport: appSupport,
+            persist: persist
+        ) { $0.securityCloudProfile }
     }
 
     private static func pinAllows(
-        _ key: Key, name: String, profile: String, appSupport: URL,
+        _ key: Key, name: String, profile: String, appSupport: URL, persist: Bool,
         pinnedValue: (SharedConfigPin) -> String
     ) -> Bool {
-        let result = check(profile: profile, appSupport: appSupport)
+        let result = check(profile: profile, appSupport: appSupport, persist: persist)
         guard let pin = result.pinned else { return result.isLocal && !result.isDrifted(key) }
         // Trimmed as `current` trims the file value, so the two compare like for like.
         return !result.isDrifted(key)

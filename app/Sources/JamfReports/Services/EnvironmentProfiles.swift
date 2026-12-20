@@ -140,10 +140,10 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// Protect-only, and this Mac has confirmed the `profiles.protect` change: the one test for
     /// treating a workspace as having no Jamf Pro where a peer's unconfirmed edit must not count.
     func isConfirmedProtectOnly(
-        workspace: String, appSupport: URL = AppSupport.directory()
+        workspace: String, appSupport: URL = AppSupport.directory(), persist: Bool = true
     ) -> Bool {
         isProtectOnly && SharedConfigPin.protectAllowed(
-            profile: workspace, name: protect ?? "", appSupport: appSupport)
+            profile: workspace, name: protect ?? "", appSupport: appSupport, persist: persist)
     }
 
     /// Why no command may route on this environment: its config.yaml does not load. The sentence

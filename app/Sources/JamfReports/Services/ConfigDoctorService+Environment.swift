@@ -200,11 +200,20 @@ extension ConfigDoctorService {
         }
         return profileSharedRows(
             profile: profile, environment: environment, others: others,
+            // Other workspaces are only looked at: no first pin is written for one nobody on this
+            // Mac opened (`SharedConfigPin.protectAllowed`, `persist`).
             confirmed: { workspace, key, name in
-                switch key {
-                case "platform": SharedConfigPin.platformAllowed(profile: workspace, name: name)
-                case "protect": SharedConfigPin.protectAllowed(profile: workspace, name: name)
-                default: SharedConfigPin.securityCloudAllowed(profile: workspace, name: name)
+                let appSupport = AppSupport.directory()
+                return switch key {
+                case "platform": SharedConfigPin.platformAllowed(
+                    profile: workspace, name: name, appSupport: appSupport,
+                    persist: workspace == profile)
+                case "protect": SharedConfigPin.protectAllowed(
+                    profile: workspace, name: name, appSupport: appSupport,
+                    persist: workspace == profile)
+                default: SharedConfigPin.securityCloudAllowed(
+                    profile: workspace, name: name, appSupport: appSupport,
+                    persist: workspace == profile)
                 }
             })
     }

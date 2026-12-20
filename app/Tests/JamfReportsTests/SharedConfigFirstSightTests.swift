@@ -556,6 +556,68 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertTrue(check().drifts.isEmpty)
     }
 
+    // MARK: - A first sight nobody on this Mac chose
+
+    private func writePeerWorkspace(_ name: String) throws {
+        let folder = root.appendingPathComponent(name, isDirectory: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try """
+        shared_workspace:
+          enabled: true
+        profiles:
+          jamf_pro: \(name)
+          protect: peer-protect
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/peer"
+        """.write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    /// Config Doctor judges the slots of every other workspace to find a tenant two of them
+    /// share. That read must not write the other workspace's first pin: written by a person's
+    /// Doctor run it would be a person's first sight, and no later scheduled run would hold the
+    /// webhook or the Protect login.
+    func testADoctorRunInOneWorkspaceWritesNoFirstPinForAnother() throws {
+        try write("profiles:\n  jamf_pro: \(profile)\n  protect: shared-protect\n")
+        try writePeerWorkspace("peerws")
+        let config = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+
+        _ = ConfigDoctorService.profileSharedRows(profile: profile, config: config)
+
+        XCTAssertNil(SharedConfigPin.load(profile: "peerws", appSupport: appSupport),
+                     "a workspace nobody on this Mac opened has no pin")
+        SharedConfigPin.withFirstSightOrigin(.unattended) {
+            _ = SharedConfigPin.check(profile: "peerws", appSupport: appSupport)
+        }
+        let pin = SharedConfigPin.load(profile: "peerws", appSupport: appSupport)
+        XCTAssertEqual(pin?.heldAtUnattendedFirstSight,
+                       [Key.protectProfile.rawValue, Key.notifyURL.rawValue],
+                       "the scheduled run that sees it first is the first sight")
+    }
+
+    /// The same read through `ProfileService.isProtectOnlyWorkspace`, which a profile listing
+    /// runs for a Protect login that names a workspace folder.
+    func testListingAProtectOnlyWorkspaceWritesNoFirstPin() throws {
+        let folder = root.appendingPathComponent("peer-protect", isDirectory: true)
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try """
+        shared_workspace:
+          enabled: true
+        profiles:
+          protect: peer-protect
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/peer"
+        """.write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+
+        _ = ProfileService.isProtectOnlyWorkspace(
+            "peer-protect", root: root, appSupport: appSupport)
+
+        XCTAssertNil(SharedConfigPin.load(profile: "peer-protect", appSupport: appSupport))
+    }
+
     // MARK: - The run's one line
 
     private func runCheckpoints(times: Int = 2) async -> [String] {
