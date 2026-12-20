@@ -571,6 +571,77 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertTrue(log.contains("routing workspace-"), log)
     }
 
+    /// Saves a Source timing result for `profile` naming `logins`, one command each, and
+    /// removes it at teardown.
+    private func saveTimingResult(logins: [String], profile: String) throws -> URL {
+        let command = SourceTiming.Command(
+            kind: "computers", product: "pro", command: "pro computers list",
+            outcome: .finished, exitCode: 0, wallSeconds: 2, callsSeen: 0, droppedLines: 0,
+            throttleWaitSeconds: nil, approxBytesTotal: 0, nonSuccessCalls: 0,
+            retriedCalls: 0, calls: [])
+        let record = SourceTiming(
+            startedAt: Date(timeIntervalSince1970: 1_800_000_000), jamfCLIVersion: "1.38.0",
+            commands: logins.map { login in
+                var named = command
+                named.login = login
+                return named
+            })
+        let url = try SourceTimingService.fileURL(profile: profile)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try SourceTiming.encoder().encode(record).write(to: url)
+        addTeardownBlock { try? SourceTimingService.remove(profile: profile) }
+        return url
+    }
+
+    /// A login the last Source timing result names is hidden in the run logs too. The config
+    /// seed leaves out a login of under 4 characters, one that is a log word and one that
+    /// config.yaml no longer names, and run logs print it (`[plan] profile <login>`).
+    func testBuildBundleHidesTheLoginsOfTheSourceTimingResultInRunLogs() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        let logins = ["IT", "prod", "Ridgeline-Protect"]
+        var sources = workspace.sources
+        sources.cliProfile = "Acme-School"
+        sources.sourceTiming = try saveTimingResult(logins: logins, profile: "Acme-School")
+        try logins.map { "[plan] profile \($0) — collecting protect\n" }.joined()
+            .write(to: workspace.sources.logsDir.appendingPathComponent("collect.log"),
+                   atomically: true, encoding: .utf8)
+        let outputDir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: outputDir) }
+
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: sources, outputDir: outputDir,
+            profileSlug: "acme-school", options: .init(), now: Date())
+        let extracted = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: extracted) }
+        try unzip(zip, into: extracted)
+
+        let log = try String(
+            contentsOf: extracted.appendingPathComponent("logs/collect.log"), encoding: .utf8)
+        for login in logins {
+            XCTAssertFalse(log.contains("profile \(login) "), "\(login) in: \(log)")
+        }
+        XCTAssertTrue(log.contains("collecting protect"), "the rest of the line is kept: \(log)")
+    }
+
+    /// The seam every copy and export of a log goes through seeds the same logins.
+    func testASharedLogHidesTheLoginsOfTheSourceTimingResult() throws {
+        _ = try saveTimingResult(logins: ["IT", "Ridgeline-Protect"], profile: "Acme-School")
+        let shared = LogRedactor.redactedForSharing(
+            "[plan] profile IT — collecting protect\n[plan] profile Ridgeline-Protect — x",
+            profile: "Acme-School", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
+            localWorkspaces: { [] })
+        XCTAssertFalse(shared.contains("profile IT "), shared)
+        XCTAssertFalse(shared.contains("Ridgeline"), shared)
+        XCTAssertTrue(shared.contains("collecting protect"), shared)
+        let other = LogRedactor.redactedForSharing(
+            "[plan] profile IT — collecting protect",
+            profile: "Another-One", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
+            localWorkspaces: { [] })
+        XCTAssertTrue(other.contains("profile IT "), "another workspace's result seeds nothing")
+    }
+
     /// The bundle's log pass matches `LogRedactor.redactedForSharing`: the log redactor
     /// first, then the bundle redactor.
     func testBuildBundleLogsGetBothRedactionPasses() throws {

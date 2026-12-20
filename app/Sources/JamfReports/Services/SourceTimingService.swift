@@ -369,10 +369,23 @@ enum SourceTimingService {
         case .failure(let failure):
             return failure == .unreadable(ENOENT) ? .none : .unreadable
         case .success(let data):
-            guard let record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
-                  record.schema == SourceTiming.schema, record.isWithinBounds
-            else { return .unreadable }
-            return .result(record)
+            return SourceTiming.validated(from: data).map(Loaded.result) ?? .unreadable
+        }
+    }
+
+    /// Every login `profile`'s saved result names, as typed and in its folder and label forms,
+    /// for the log redactor: a run log prints a login (`[plan] profile <login>`) that config.yaml
+    /// may no longer name and that the config seed leaves out under its 4-character and log-word
+    /// rules. The file is this Mac's own and holds only names the launcher accepted, so the
+    /// seed's own two-character rule is the only one left. A file that is not read adds nothing
+    /// (the card and the bundle report it); no read is logged here, since this runs per redaction.
+    static func loginForms(profile: String, dependencies: Dependencies = .live) -> [String] {
+        guard let url = try? fileURL(profile: profile, dependencies: dependencies),
+              let data = try? BoundedFile.read(
+                url, limit: BoundedFile.documentLimit, followSymlinks: false),
+              let record = SourceTiming.validated(from: data) else { return [] }
+        return Set(record.commands.compactMap(\.login)).flatMap {
+            [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
         }
     }
 

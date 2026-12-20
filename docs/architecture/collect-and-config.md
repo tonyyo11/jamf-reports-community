@@ -832,14 +832,17 @@ the login changed mid-run, cancelled before its turn), for any command that ende
 launch failure was not started as the login, whether the launcher refused the name or the executor threw),
 for a name `ProfileService.isValid` refuses, and in a file saved before the field, which reads as unknown,
 never as the workspace's login. The bundle
-replaces it with a `login-` placeholder when it redacts. A saved file whose `wallSeconds` or `throttleWaitSeconds`
+replaces it with a `login-` placeholder when it redacts, and `LogRedactor.workspaceNameSeeds` adds every
+login the file names (`SourceTimingService.loginForms`, two characters and up, a log word included), so a
+run log that is copied, exported or bundled hides it as it hides the workspace name. A saved file whose `wallSeconds` or `throttleWaitSeconds`
 is negative, not finite or over a day (the calls' millisecond times are not checked), or
 whose login `ProfileService.isValid` refuses, reads as
 unreadable (`SourceTiming.isWithinBounds`); a run whose record is out of bounds keeps the last
 file (`Saved.notKept`). The record is cut to fit the 1 MB `BoundedFile` read cap, the fastest calls
-dropped first (`callsSeen` still counts them all). `SourceTimingService.forget(profile:)` removes
-the file when a workspace is removed (`ProfileService`) and when a workspace merge removes
-its source workspace (`WorkspaceMergeExecutor`); removing a login alone leaves the file, which
+dropped first (`callsSeen` still counts them all). `SourceTimingService.remove(profile:)` removes
+the file before a workspace folder goes (`ProfileService`; a failure stops the removal, so a reused name
+never picks the file up) and when a workspace merge removes its source workspace
+(`WorkspaceMergeExecutor`); removing a login alone leaves the file, which
 keeps that login's name until the next run replaces it. stderr is read to at most 200,000 lines or
 32 MiB (`DefaultCLIExecutor.stderrLineCap`, `stderrByteCap`); a line past either is counted in
 `droppedLines`, never kept. The run writes no snapshot, state file or run log,

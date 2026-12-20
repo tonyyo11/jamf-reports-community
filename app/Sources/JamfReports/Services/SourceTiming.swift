@@ -146,4 +146,12 @@ struct SourceTiming: Codable, Equatable, Sendable {
         decoder.dateDecodingStrategy = .iso8601
         return decoder
     }
+
+    /// The record in `data` when it is this schema and within the stored bounds, else nil: the
+    /// one test the card, the bundle and the log redactor's seed share for "a file a run wrote".
+    static func validated(from data: Data) -> SourceTiming? {
+        guard let record = try? decoder().decode(SourceTiming.self, from: data),
+              record.schema == schema, record.isWithinBounds else { return nil }
+        return record
+    }
 }

@@ -242,13 +242,16 @@ enum LogRedactor {
 
     /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:
     /// each profile's name and logins (`profileNameForms`, a config.yaml the full decode rejects
-    /// included) and every local workspace, since Config Doctor names another one in a run log.
+    /// included), the logins its last Source timing result names (a login config.yaml no longer
+    /// holds, or a short one) and every local workspace, since Config Doctor names another one in
+    /// a run log.
     /// The bundle and `redactedForSharing` seed this list; a caller that redacts a run log's text
     /// any other way asks for it here, with no bundle state. No profile, no seeds.
     static func workspaceNameSeeds(
         profiles: [String], localWorkspaces: () -> [String] = { localWorkspaceNameForms() }
     ) -> [String] {
-        profiles.flatMap { profileNameForms(of: $0) } + (profiles.isEmpty ? [] : localWorkspaces())
+        profiles.flatMap { profileNameForms(of: $0) + SourceTimingService.loginForms(profile: $0) }
+            + (profiles.isEmpty ? [] : localWorkspaces())
     }
 
     /// Words run logs and their markers are made of; a workspace or host named one is not masked.

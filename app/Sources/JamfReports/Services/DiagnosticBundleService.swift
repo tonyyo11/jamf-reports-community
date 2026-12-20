@@ -979,12 +979,12 @@ enum DiagnosticBundleService {
         }
         // Decoded and encoded again, so what is staged is the record's own fields and nothing
         // else, redacted or not.
-        guard var record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
-              record.schema == SourceTiming.schema, record.isWithinBounds else {
+        guard var record = SourceTiming.validated(from: data) else {
             return [.skipped(path: arcname, reason: "could not parse source timing")]
         }
         // A login is a jamf-cli profile name, often the organisation's and not always a
-        // workspace name, so no seed covers it: it is replaced field by field.
+        // workspace name: the field gets its own placeholder, and the name is also a seed for
+        // the run logs (`SourceTimingService.loginForms`).
         if let redactor {
             for index in record.commands.indices {
                 record.commands[index].login = record.commands[index].login.map {
