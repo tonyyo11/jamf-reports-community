@@ -58,11 +58,14 @@ final class FleetTrendBoundaryTests: XCTestCase {
             let line = try XCTUnwrap(lines[label], label)
             XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")], label)
         }
-        // The chart's one-line footnote has a clause per broken day: the reason rides on one line.
-        XCTAssertEqual(
-            try XCTUnwrap(lines["FileVault %"]).definitionChangeReason,
-            reason(from: "", to: RecordedFleetScope.unmanagedOut))
-        XCTAssertEqual(lines.values.filter { $0.definitionChangeReason != nil }.count, 1)
+        // Every broken line carries its reason; the footnote says a reason the lines of a day
+        // share once.
+        for label in scopedLines {
+            XCTAssertEqual(
+                try XCTUnwrap(lines[label]).definitionChangeReason,
+                reason(from: "", to: RecordedFleetScope.unmanagedOut), label)
+        }
+        XCTAssertNil(try XCTUnwrap(lines["Patch %"]).definitionChangeReason)
         XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [],
                        "patch counts the whole fleet either way")
     }
@@ -348,7 +351,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
             XCTAssertFalse(made.joined().contains("\u{27E6}"), "\(made)")
             let reasons = FleetWorkbookEmitter.trendSeries(model)
                 .compactMap(\.definitionChangeReason)
-            XCTAssertEqual(reasons.count, 1)
+            XCTAssertEqual(reasons.count, 6)
             XCTAssertFalse(reasons.joined().contains("\u{27E6}"), "\(reasons)")
             let sentence = FleetWorkbookEmitter.trendBreakNote(model) ?? ""
             XCTAssertFalse(sentence.isEmpty)
@@ -358,10 +361,25 @@ final class FleetTrendBoundaryTests: XCTestCase {
 
     // MARK: A break on a day the group line has no point for
 
+    /// Every break is on a day its line is drawn and none on the line's first drawn day, which
+    /// has no day before it to differ from.
+    private func assertEveryBreakIsDrawn(
+        _ model: FleetWorkbookModel, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for series in FleetWorkbookEmitter.trendSeries(model) {
+            let drawn = series.points.map(\.date).sorted()
+            for change in series.definitionChanges {
+                XCTAssertTrue(drawn.contains(change), "\(series.label) \(change)",
+                              file: file, line: line)
+                XCTAssertNotEqual(change, drawn.first, series.label, file: file, line: line)
+            }
+        }
+    }
+
     /// Patch has no group point on a day whose workspaces mix definitions, so a workspace's own
-    /// switch to the device-weighted figure on that day would break a line that is not drawn
-    /// there. The break moves to the next drawn day, so the line is still cut across it.
-    func testAPatchBreakOnADayWithNoGroupPointMovesToTheNextDrawnDay() throws {
+    /// switch to the device-weighted figure on that day breaks a line that is not drawn there.
+    /// The line breaks on the next day it draws on the new definition.
+    func testAPatchBreakOnADayWithNoGroupPointFallsOnTheNextDayOfTheNewDefinition() throws {
         let device = DailySummary.deviceWeightedPatchBasis
         let members = [
             ("a", [day("2026-12-01"), day("2026-12-02", patchBasis: device),
@@ -377,6 +395,78 @@ final class FleetTrendBoundaryTests: XCTestCase {
         XCTAssertEqual(patch.definitionChanges, [try date("2026-12-03")])
         XCTAssertTrue(try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
             .hasPrefix("Patch % measured differently from Dec 3, 2026."))
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// A switches on the 2nd and has no file on the 3rd; B stays on the old figure through the
+    /// 3rd. The 2nd mixes the two, so it has no point, and the 3rd is B alone on the old
+    /// definition: the break is on the 4th, where A alone first draws the new one. Moved to the
+    /// next drawn day instead, it landed on the 3rd and the 4th joined across the definitions.
+    func testAPatchBreakNeverLandsOnADayThatStillDrawsTheOldDefinition() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02", patchBasis: device),
+                   day("2026-12-04", patchBasis: device)]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let patch = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
+        XCTAssertEqual(
+            patch.points.map(\.date),
+            [try date("2026-12-01"), try date("2026-12-03"), try date("2026-12-04")])
+        XCTAssertEqual(patch.definitionChanges, [try date("2026-12-04")])
+        let reason = try XCTUnwrap(patch.definitionChangeReason)
+        XCTAssertTrue(reason.hasPrefix("Patch compliance is now weighted by device"), reason)
+        XCTAssertTrue(try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+            .hasPrefix("Patch % measured differently from Dec 4, 2026."))
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// One of three workspaces switching never gives the group a point on the new figure while
+    /// the other two stay on the old one, and the line breaks only once all agree again.
+    func testOneOfThreeWorkspacesSwitchingBreaksWhenTheGroupDrawsTheNewFigure() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02", patchBasis: device),
+                   day("2026-12-03", patchBasis: device)]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03", patchBasis: device)]),
+            ("c", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03", patchBasis: device)]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let patch = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
+        XCTAssertEqual(patch.points.map(\.date), [try date("2026-12-01"), try date("2026-12-03")])
+        XCTAssertEqual(patch.definitionChanges, [try date("2026-12-03")])
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// Two workspaces give the same line two different reasons on the same day, a scope flip
+    /// and a workspace that counts no devices: the line carries both, the footnote says each
+    /// once, and nothing joins to ".;".
+    func testTwoReasonsOnOneDayAreBothInTheFootnote() throws {
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.kept)]),
+            ("b", [day("2026-12-01", scope: Self.kept),
+                   day("2026-12-02", scope: Self.kept, devices: 0)]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let series = FleetWorkbookEmitter.trendSeries(model)
+        let fileVault = try XCTUnwrap(series.first { $0.label == "FileVault %" })
+        XCTAssertEqual(fileVault.definitionChanges, [try date("2026-12-02")])
+        let stops = "A workspace counts no devices in this figure from this day, so it covers "
+            + "the other workspaces only."
+        XCTAssertEqual(fileVault.definitionChangeReason, "\(Self.flipReason) \(stops)")
+        let note = try XCTUnwrap(
+            ChartRenderer.definitionChangeNote(series, calendar: ChartRenderer.chartCalendar()))
+        XCTAssertEqual(
+            note, "FileVault %, SIP % and 4 more measured differently from Dec 2, 2026: "
+                + "\(Self.flipReason) \(stops)")
+        XCTAssertFalse(note.contains(".;"), note)
+        assertEveryBreakIsDrawn(model)
     }
 
     /// A workspace that records a different definition on the group's last drawn day has no

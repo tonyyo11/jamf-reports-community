@@ -193,12 +193,13 @@ struct FleetWorkbookModel: Sendable, Equatable {
 
     // MARK: - Trend
 
-    /// Each measured day of a workspace whose figure was defined differently than on its day
-    /// before, by the one calculator the Trends screen, the Charts sheet and the slides use.
-    /// A figure that counts the whole fleet either way has the one scope and breaks only on its
-    /// own basis (patch, security score). A workspace that stops counting devices in a figure
-    /// (every Mac left out), or counts them again, while another workspace still plots changes
-    /// the group point with no basis to compare, so that day breaks too.
+    /// Each day the group line of a figure was defined differently than on the day before it,
+    /// by the one calculator the Trends screen, the Charts sheet and the slides use. Every break
+    /// falls on a day the line has a point. A figure that counts the whole fleet either way has
+    /// the one scope and breaks only on its own basis: the security score by each workspace's
+    /// own days, patch by the group's own (`patchBreaks`). A workspace that stops counting
+    /// devices in a figure (every Mac left out), or counts them again, while another workspace
+    /// still plots changes the group point with no basis to compare, so that day breaks too.
     private static func definitionBreaks(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> [DefinitionBreak] {
@@ -209,12 +210,13 @@ struct FleetWorkbookModel: Sendable, Equatable {
             let plotted = members.map { Set($0.summaries.filter { plots($0, metric) }.map(\.date)) }
             var membersPlotting: [String: Int] = [:]
             for dates in plotted { for date in dates { membersPlotting[date, default: 0] += 1 } }
-            return members.indices.flatMap { index -> [DefinitionBreak] in
+            let ofMembers = members.indices.flatMap { index -> [DefinitionBreak] in
                 let others: (String) -> Bool = {
                     membersPlotting[$0, default: 0] - (plotted[index].contains($0) ? 1 : 0) > 0
                 }
                 return memberBreaks(members[index].summaries, metric, othersPlot: others)
             }
+            return metric == .patch ? ofMembers + patchBreaks(members) : ofMembers
         }
     }
 
@@ -231,21 +233,10 @@ struct FleetWorkbookModel: Sendable, Equatable {
         othersPlot: (String) -> Bool
     ) -> [DefinitionBreak] {
         // A day the group line has no point for (a weight of 0) is no "day before" and cannot
-        // carry a basis break.
-        let weighed = summaries.filter { $0.rollupWeight(metric.scopeReach) > 0 }
-        var found: [DefinitionBreak] = []
-        for changed in TrendStore.definitionChangeDates(of: metric, in: weighed) {
-            guard let day = weighed.first(where: { $0.parsedDate == changed })?.date else {
-                continue
-            }
-            // The reason names the latest change, so it reads the days up to this one.
-            let upToDay = weighed.filter { $0.date <= day }
-            found.append(DefinitionBreak(
-                metric: metric, date: day,
-                reason: Localization.english {
-                    TrendStore.definitionChangeReason(of: metric, in: upToDay)
-                }))
-        }
+        // carry a basis break. Patch's own-basis days are the group's, not a workspace's: a
+        // workspace's switch can land on a day the line mixes definitions and has no point.
+        var found = metric == .patch ? [] : ownBasisBreaks(
+            summaries.filter { $0.rollupWeight(metric.scopeReach) > 0 }, metric)
         for change in countChanges(summaries, metric, othersPlot: othersPlot)
         where !found.contains(where: { $0.date == change.date }) {
             found.append(DefinitionBreak(
@@ -253,6 +244,38 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 reason: change.counts ? Self.countsAgainReason : Self.stopsCountingReason))
         }
         return found
+    }
+
+    /// The days `days` (oldest first, one line's days) changed definition, with what changed.
+    private static func ownBasisBreaks(
+        _ days: [DailySummary], _ metric: TrendSeries.Metric
+    ) -> [DefinitionBreak] {
+        TrendStore.definitionChangeDates(of: metric, in: days).compactMap { changed in
+            guard let day = days.first(where: { $0.parsedDate == changed })?.date else {
+                return nil
+            }
+            // The reason names the latest change, so it reads the days up to this one.
+            let upToDay = days.filter { $0.date <= day }
+            return DefinitionBreak(
+                metric: metric, date: day,
+                reason: Localization.english {
+                    TrendStore.definitionChangeReason(of: metric, in: upToDay)
+                })
+        }
+    }
+
+    /// The group patch line changes definition where two days it draws, one after the other,
+    /// were recorded on different bases: a day whose workspaces mix them has no point, so the
+    /// break belongs to the next day that has one and not to a workspace's own switch, which can
+    /// land on a day that still draws the old definition (another workspace alone has a point
+    /// there). One contributing summary stands for each drawn day.
+    private static func patchBreaks(
+        _ members: [(profile: String, summaries: [DailySummary])]
+    ) -> [DefinitionBreak] {
+        let drawn = daysByDate(members).sorted { $0.key < $1.key }.compactMap { _, onDate in
+            groupPatch(onDate) == nil ? nil : onDate.first { $0.patchPct != nil }
+        }
+        return ownBasisBreaks(drawn, .patch)
     }
 
     private static let stopsCountingReason =
@@ -281,15 +304,30 @@ struct FleetWorkbookModel: Sendable, Equatable {
         }
     }
 
+    /// Every member's summaries by day.
+    private static func daysByDate(
+        _ members: [(profile: String, summaries: [DailySummary])]
+    ) -> [String: [DailySummary]] {
+        var byDate: [String: [DailySummary]] = [:]
+        for entry in members {
+            for summary in entry.summaries { byDate[summary.date, default: []].append(summary) }
+        }
+        return byDate
+    }
+
+    /// The group's patch figure for one day: none where the workspaces that have one recorded it
+    /// on different definitions, which a weighted mean would blend.
+    private static func groupPatch(_ onDate: [DailySummary]) -> Double? {
+        FleetRollup.samePatchBasis(onDate)
+            ? FleetRollup.deviceWeighted(
+                onDate, \.patchPct, reach: TrendSeries.Metric.patch.scopeReach)
+            : nil
+    }
+
     private static func trend(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> [TrendPoint] {
-        var byDate: [String: [DailySummary]] = [:]
-        for entry in members {
-            for summary in entry.summaries {
-                byDate[summary.date, default: []].append(summary)
-            }
-        }
+        let byDate = daysByDate(members)
         return byDate.keys.sorted().map { date in
             let onDate = byDate[date] ?? []
             return TrendPoint(
@@ -303,9 +341,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
                     onDate, \.firewallPct, reach: TrendSeries.Metric.firewall.scopeReach),
                 gatekeeperPct: FleetRollup.deviceWeighted(
                     onDate, \.gatekeeperPct, reach: TrendSeries.Metric.gatekeeper.scopeReach),
-                patchPct: FleetRollup.samePatchBasis(onDate)
-                    ? FleetRollup.deviceWeighted(
-                        onDate, \.patchPct, reach: TrendSeries.Metric.patch.scopeReach) : nil,
+                patchPct: groupPatch(onDate),
                 osCurrentPct: FleetRollup.deviceWeighted(
                     onDate, \.osCurrentPct, reach: TrendSeries.Metric.osCurrent.scopeReach),
                 // The rollup's score row weighs it the same way (see `rollupWeight`).
@@ -315,6 +351,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
         }
     }
 }
+
 
 extension MSCPBandCounts {
     static let zero = MSCPBandCounts(pass: 0, low: 0, medLow: 0, medium: 0, high: 0, noData: 0)

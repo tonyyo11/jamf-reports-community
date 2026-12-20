@@ -287,20 +287,12 @@ enum FleetWorkbookEmitter {
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 
-    /// The breaks of one line, each on a day the line is drawn. A break on a day the group has no
-    /// point for (patch, where the workspaces on that day mix definitions) moves to the next
-    /// drawn day, so the line still breaks across it; one after the last drawn day has no line
-    /// to break.
+    /// The breaks of one line. Each is on a day the line is drawn (`FleetWorkbookModel` puts it
+    /// there), so the chart cuts the line across it.
     private static func drawnBreaks(
         _ model: FleetWorkbookModel, _ kpi: TrendKPI
     ) -> [FleetWorkbookModel.DefinitionBreak] {
-        let drawnDays = model.trend.filter { kpi.value($0) != nil }.map(\.date)
-        return model.definitionBreaks.filter { $0.metric == kpi.metric }.compactMap { change in
-            drawnDays.first { $0 >= change.date }.map {
-                FleetWorkbookModel.DefinitionBreak(
-                    metric: change.metric, date: $0, reason: change.reason)
-            }
-        }
+        model.definitionBreaks.filter { $0.metric == kpi.metric }
     }
 
     private static func trendLine(_ model: FleetWorkbookModel) -> Data? {
@@ -323,7 +315,7 @@ enum FleetWorkbookEmitter {
     /// The Fleet Trend chart's lines, one per KPI with a figure on some day.
     static func trendSeries(_ model: FleetWorkbookModel) -> [ChartSeries] {
         let kpis = trendKPIs()
-        var lines = kpis.compactMap { kpi -> ChartSeries? in
+        return kpis.compactMap { kpi -> ChartSeries? in
             let points = model.trend.compactMap { tp -> (date: Date, value: Double)? in
                 guard let date = SummaryJSONParser.dateFormatter.date(from: tp.date),
                       let value = kpi.value(tp) else { return nil }
@@ -333,19 +325,25 @@ enum FleetWorkbookEmitter {
             var series = ChartSeries(
                 label: kpi.label, color: ChartPalette.cgColor(forMetric: kpi.metric),
                 points: points)
-            series.definitionChanges = Set(drawnBreaks(model, kpi).map(\.date))
+            let breaks = drawnBreaks(model, kpi)
+            series.definitionChanges = Set(breaks.map(\.date))
                 .compactMap(SummaryJSONParser.dateFormatter.date(from:)).sorted()
+            series.definitionChangeReason = latestReason(of: breaks)
             return series
         }
-        // The chart's one-line footnote has one clause per broken day, so the reason goes on the
-        // first broken line (the latest break's), not on every line; it is English whatever the
-        // app's language.
-        if let first = lines.firstIndex(where: { !$0.definitionChanges.isEmpty }),
-           let kpi = kpis.first(where: { $0.label == lines[first].label }),
-           let latest = drawnBreaks(model, kpi).max(by: { $0.date < $1.date }) {
-            lines[first].definitionChangeReason = latest.reason
-        }
-        return lines
+    }
+
+    /// What changed on the line's latest broken day, English whatever the app's language: each
+    /// distinct reason the day's breaks gave, in order. The chart's footnote says each line's
+    /// reason once for the day it names, so no line's reason hides another's.
+    private static func latestReason(
+        of breaks: [FleetWorkbookModel.DefinitionBreak]
+    ) -> String? {
+        guard let latest = breaks.map(\.date).max() else { return nil }
+        var reasons: [String] = []
+        for reason in breaks.filter({ $0.date == latest }).compactMap(\.reason)
+        where !reasons.contains(reason) { reasons.append(reason) }
+        return reasons.isEmpty ? nil : reasons.joined(separator: " ")
     }
 
     // MARK: - Cell formatting

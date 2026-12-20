@@ -685,10 +685,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }
     }
 
-    /// What changed in the score at `after`, for the chart footnote that names it. English
-    /// only, and never on a translated screen: the Trends caption shows
-    /// `securityScoreDefinitionNote` for the score, which needs the same two bases this does.
-    /// Nil where the day recorded no basis, as that note is.
+    /// What changed in the score at `after`, for the chart footnote that names it. English only,
+    /// and never on a translated screen: the Trends caption shows `securityScoreDefinitionNote`
+    /// for the score, which needs the same two bases this does. Short, since a chart footnote is
+    /// one line and a long reason pushes the other days' clauses out of it. Nil where the day
+    /// recorded no basis, as that note is.
     private nonisolated static func securityScoreChangeReason(
         before: String?, after: String?
     ) -> String? {
@@ -696,16 +697,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let mark = before.flatMap { checkedInStep(before: $0, after: after) }
         switch mark {
         case .leftOut?:
-            return "\"Checked in\" now leaves out Macs with no usable date, a date in the future "
-                + "or no Jamf binary. Before, they counted as checked in, so the change can "
-                + "account for the step there."
+            return "\"Checked in\" now leaves out Macs with no usable date or Jamf binary, which "
+                + "can move the score."
         case .countedAgain?:
-            return "\"Checked in\" now counts Macs with no usable date, a date in the future or "
-                + "no Jamf binary as checked in, as an earlier version of the app did. The change "
-                + "can account for the step there."
+            return "\"Checked in\" now counts Macs with no usable date or Jamf binary again, "
+                + "which can move the score."
         case nil:
-            return "Its factors or their weights changed in Config › Scoring, so the change can "
-                + "account for the step there."
+            return "Its factors or their weights changed in Config › Scoring."
         }
     }
 
