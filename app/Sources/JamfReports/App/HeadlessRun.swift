@@ -1136,7 +1136,7 @@ func printDoctorReport(_ report: DoctorReport, to stream: FileHandle = .standard
         }
         // Confirming a shared-config change is the operator's look at the values, so the command
         // line has no confirm of its own.
-        if row.id == "shared_config.drift" {
+        if row.id.hasPrefix("shared_config.") {
             checkLine("        confirm in the app: Config Doctor", to: stream)
         }
     }

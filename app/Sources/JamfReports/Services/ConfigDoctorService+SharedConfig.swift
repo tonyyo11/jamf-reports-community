@@ -36,29 +36,30 @@ extension ConfigDoctorService {
         )]
     }
 
-    /// One `.warn` row for the values this Mac took from config.yaml at first sight and still
-    /// uses, with one Confirm for all of them (`SharedConfigPin.acknowledgeFirstSightReview`).
-    /// A value with hidden characters is shown but left out of the Confirm, since the value
-    /// shown would differ from the one confirmed.
+    /// One `.suggest` row for the values this Mac took from config.yaml at first sight and still
+    /// uses (they work, so it is not a warning), with one Confirm for all of them
+    /// (`SharedConfigPin.acknowledgeFirstSightReview`). A value that cannot be shown whole and
+    /// as typed (hidden characters, past the display limit) is listed but left out of the
+    /// Confirm, since the value shown would differ from the one confirmed.
     private static func firstSightReviewRows(_ check: SharedConfigPin.Check) -> [DoctorRow] {
         guard !check.review.isEmpty else { return [] }
-        let answerable = check.review.filter { !ConfigSchema.hasHiddenCharacters($0.current) }
+        let answerable = check.review.filter(\.isShownWhole)
         let items = check.review.map { entry in
             DoctorRowItem(
                 id: entry.key.rawValue,
                 text: reviewText(entry, workspace: check.workspace)
-                    + (answerable.contains(entry)
-                        ? "" : L("\n  contains hidden characters and cannot be confirmed here")))
+                    + (answerable.contains(entry) ? "" : unanswerableNote(entry)))
         }
         return [DoctorRow(
             id: "shared_config.first_sight_review",
-            severity: .warn,
+            severity: .suggest,
             title: L("First-sight values to review on this Mac"),
             detail: items.map(\.text).joined(separator: "\n\n"),
             hint: L("""
                 These values were in this workspace's config.yaml when this Mac first saw it, \
-                and runs on this Mac use them now. Confirm them if you expect them. A value \
-                that changes later shows as a changed key.
+                and runs on this Mac use them now. Confirm keeps them in use and clears this \
+                row; change one you do not expect in the app first. A value that changes later \
+                shows as a changed key.
                 """),
             action: answerable.isEmpty ? nil : .acknowledgeFirstSightReview(answerable),
             items: items
@@ -81,10 +82,22 @@ extension ConfigDoctorService {
         return lines.joined(separator: "\n")
     }
 
+    private static func unanswerableNote(_ entry: SharedConfigPin.ReviewEntry) -> String {
+        ConfigSchema.hasHiddenCharacters(entry.current)
+            ? L("""
+
+                  contains hidden characters and cannot be confirmed here; retype it in the app
+                """)
+            : L("""
+
+                  is longer than the part shown and cannot be confirmed here; retype it in the app
+                """)
+    }
+
     private static func reviewText(
         _ entry: SharedConfigPin.ReviewEntry, workspace: URL?
     ) -> String {
-        ([entry.key.rawValue, L("  now:    \(sharedConfigValue(entry.current))")]
+        ([entry.key.rawValue, L("  in use: \(sharedConfigValue(entry.current))")]
             + landsLine(of: entry.key, current: entry.current, workspace: workspace))
             .joined(separator: "\n")
     }

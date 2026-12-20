@@ -740,13 +740,16 @@ final class SharedConfigFirstSightTests: XCTestCase {
 
     private func reviewRow() -> DoctorRow? { doctorRows().first { $0.id == Self.reviewRowID } }
 
-    func testTheDoctorShowsTheReviewAsOneWarnRowWithOneConfirm() throws {
+    func testTheDoctorShowsTheReviewAsOneSuggestRowWithOneConfirm() throws {
         try writeInherited()
         _ = check()
         XCTAssertEqual(doctorRows().map(\.id), [Self.reviewRowID], "no drift row: nothing is held")
         let row = try XCTUnwrap(reviewRow())
-        XCTAssertEqual(row.severity, .warn)
+        XCTAssertEqual(row.severity, .suggest, "the values work, so the row is not a warning")
         XCTAssertEqual(row.items.map(\.id), allReviewed.map(\.rawValue))
+        XCTAssertTrue(row.items.allSatisfy { $0.text.contains("  in use: ") }, "no comparison")
+        XCTAssertFalse(row.items.contains { $0.text.contains("now:") })
+        XCTAssertTrue(try XCTUnwrap(row.hint).contains("Confirm keeps them in use"))
         XCTAssertTrue(row.items.allSatisfy { $0.action == nil }, "one Confirm for the row")
         XCTAssertEqual(row.action, .acknowledgeFirstSightReview(check().review))
     }
@@ -857,6 +860,36 @@ final class SharedConfigFirstSightTests: XCTestCase {
         }
         XCTAssertFalse(entries.contains { $0.key == .brandingLogoPath })
         XCTAssertEqual(entries.count, allReviewed.count - 1)
+    }
+
+    func testAValueTooLongToBeShownWholeIsListedButNeverConfirmed() throws {
+        try writeInherited(logo: String(repeating: "a", count: 1100) + ".png")
+        _ = check()
+        let row = try XCTUnwrap(reviewRow())
+        let long = try XCTUnwrap(row.items.first { $0.id == Key.brandingLogoPath.rawValue })
+        XCTAssertTrue(long.text.contains("longer than the part shown"), long.text)
+        guard case .acknowledgeFirstSightReview(let entries)? = row.action else {
+            return XCTFail("the other values can still be confirmed")
+        }
+        XCTAssertFalse(entries.contains { $0.key == .brandingLogoPath })
+    }
+
+    /// The seam refuses what the row leaves out, so a caller that passes every entry (the
+    /// command line's confirm, later) cannot clear a value nobody saw whole.
+    func testTheSeamRefusesAnEntryNotShownWhole() throws {
+        for logo in ["logo\u{200B}.png", String(repeating: "a", count: 1100) + ".png"] {
+            try writeInherited(logo: logo)
+            _ = check()
+            let entries = check().review
+            XCTAssertThrowsError(try acknowledge(entries), "logo \(logo.count) characters") {
+                XCTAssertEqual($0 as? SharedConfigPin.ConfirmError,
+                               .reviewNotShownWhole(.brandingLogoPath))
+            }
+            XCTAssertEqual(try storedPin().firstSightReview.count, allReviewed.count,
+                           "nothing is cleared when one entry is refused")
+            try fileManager.removeItem(at: XCTUnwrap(
+                SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport)))
+        }
     }
 
     func testTheReviewRowNeverSendsAPersonToHandEditConfigYaml() throws {

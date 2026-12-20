@@ -2250,6 +2250,7 @@ private struct DoctorRowView: View {
                         AccountNameReduceProgress(run: reduce, onStop: onStop)
                     } else {
                         Button(actionTitle(action)) { onAction(action) }
+                            .accessibilityLabel(actionAccessibilityLabel(action))
                             .controlSize(.small)
                             .padding(.top, 2)
                             .disabled(reduce != nil)
@@ -2266,8 +2267,16 @@ private struct DoctorRowView: View {
     private func actionTitle(_ action: DoctorAction) -> String {
         switch action {
         case .confirmSharedConfig: row.items.isEmpty ? L("Confirm") : L("Confirm all")
-        case .acknowledgeFirstSightReview: L("Confirm")
+        case .acknowledgeFirstSightReview(let entries):
+            entries.count > 1 ? L("Confirm all") : L("Confirm")
         case .reduceAccountNames: L("Remove account names…")
+        }
+    }
+
+    private func actionAccessibilityLabel(_ action: DoctorAction) -> String {
+        switch action {
+        case .acknowledgeFirstSightReview: L("Confirm first-sight values")
+        default: actionTitle(action)
         }
     }
 
