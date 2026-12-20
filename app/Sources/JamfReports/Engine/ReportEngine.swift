@@ -4257,7 +4257,8 @@ struct ReportEngine: Sendable {
             // that caused it would be the one kind with no record of having
             // failed — and its cadence boundary would stay wherever the last
             // success left it.
-            stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+            stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                cause: .snapshotNotWritten(exitCode: outcome.exitCode))
             onLine(.init(timestamp: Date(), level: .fail,
                 text: "[fail] \(kind): snapshot could not be written — "
                     + error.englishDescription))
@@ -6077,7 +6078,8 @@ struct ReportEngine: Sendable {
         do {
             try saveSnapshot(data: data, kind: kind, dataDir: dataDir)
         } catch {
-            stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart)
+            stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart,
+                cause: .snapshotNotWritten(exitCode: exitCode))
             onLine(.init(timestamp: Date(), level: .fail,
                 text: "[fail] \(kind): snapshot could not be written — "
                     + error.englishDescription))

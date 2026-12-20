@@ -165,7 +165,8 @@ extension ReportEngine {
                 recordManifest: recordManifest, onLine: onLine
             )
         } catch {
-            stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart)
+            stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart,
+                cause: .snapshotNotWritten(exitCode: exitCode))
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[fail] \(kind): snapshot could not be written — "
                             + error.englishDescription))

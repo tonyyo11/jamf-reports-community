@@ -64,6 +64,16 @@ struct FailureCause: Codable, Equatable, Sendable {
     /// Exit 0 with output this app cannot read; see `Kind.unexpectedOutput`.
     static let unexpectedOutput = FailureCause(kind: .unexpectedOutput, names: [], hint: nil, exitCode: 0)
 
+    /// jamf-cli answered, but this Mac could not write the snapshot (disk full, a folder it refuses).
+    /// `.other` with a fixed hint, so the stored record has no new kind; the error's own text names
+    /// a file, so it stays in the run log line and out of the record.
+    static func snapshotNotWritten(exitCode: Int32) -> FailureCause {
+        FailureCause(kind: .other, names: [], hint: snapshotNotWrittenHint, exitCode: exitCode)
+    }
+
+    static let snapshotNotWrittenHint =
+        "The snapshot could not be written on this Mac; the run log has the reason."
+
     let kind: Kind
     /// Permission or privilege names parsed from the hint; empty when it names none.
     let names: [String]
@@ -216,8 +226,10 @@ struct FailureCause: Codable, Equatable, Sendable {
         case .unexpectedOutput:
             L("jamf-cli's output was not in the form this app reads; update jamf-cli or the app")
         case .other:
-            exitCode == CLIBridge.exitCodeTimedOut
-                ? L("timed out and was stopped") : L("exit \(exitCode)")
+            // The banners show the label, not the hint: "exit 0" would read as a success.
+            exitCode == CLIBridge.exitCodeTimedOut ? L("timed out and was stopped")
+                : hint == Self.snapshotNotWrittenHint
+                ? L("the snapshot could not be written on this Mac") : L("exit \(exitCode)")
         }
     }
 
