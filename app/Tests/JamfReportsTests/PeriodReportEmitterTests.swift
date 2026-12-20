@@ -61,6 +61,40 @@ final class PeriodReportEmitterTests: XCTestCase {
         }
     }
 
+    /// The About sheet's Definitions section says which kind of score change the period holds:
+    /// only the Checked-in count's mark moved, or the inputs themselves did. The emitter passes
+    /// the row's `scoreMarkOnly` to `definitionNote`; leaving it out gives the inputs note for both.
+    func testTheAboutSheetNamesAMarkOnlyScoreChangeAsSuch() throws {
+        func about(endBasis: String) throws -> [String] {
+            func scored(_ date: String, _ score: Double, _ basis: String) -> DailySummary {
+                DailySummary(
+                    date: date, totalDevices: 600, fileVaultPct: nil, compliancePct: nil,
+                    staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                    source: "test", securityScore: score, securityScoreBasis: basis)
+            }
+            let days = [scored("2026-04-01", 90, "filevault=15,checked_in=5"),
+                        scored("2026-06-30", 85, endBasis)]
+            let period = ReportPeriod.resolve(
+                kind: .explicit(start: d("2026-04-01"), end: d("2026-06-30")),
+                availableDates: days.map { d($0.date) }, now: d("2026-07-15"), calendar: cal)!
+            let model = PeriodReportModel.build(
+                period: period, metrics: PeriodMetricCatalog.fleetMetrics(in: days),
+                summaries: days, eaSnapshots: [], profile: "acme-prod",
+                generatedAt: d("2026-07-15"))
+            let sheet = try XCTUnwrap(PeriodReportEmitter.workbook(for: model).sheet(named: "About"))
+            return sheet.cells.compactMap { cell -> String? in
+                if case .string(let text) = cell.value { return text }
+                return nil
+            }
+        }
+        let mark = try about(endBasis: "filevault=15,checked_in@2=5")
+        XCTAssertTrue(mark.contains(PeriodReportModel.securityScoreMarkNote), "\(mark)")
+        XCTAssertFalse(mark.contains(PeriodReportModel.securityScoreDefinitionNote))
+        let inputs = try about(endBasis: "filevault=20,checked_in@2=5")
+        XCTAssertTrue(inputs.contains(PeriodReportModel.securityScoreDefinitionNote), "\(inputs)")
+        XCTAssertFalse(inputs.contains(PeriodReportModel.securityScoreMarkNote))
+    }
+
     func testWorkbookHasSummaryDailyAndAboutSheets() {
         let wb = PeriodReportEmitter.workbook(for: makeModel())
         XCTAssertNotNil(wb.sheet(named: "Summary"))

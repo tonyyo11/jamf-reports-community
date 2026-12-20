@@ -690,6 +690,43 @@ extension WorkspaceMergeExecutorTests {
         }
     }
 
+    /// The merge keeps the source's match shares only for a day that left out the same devices
+    /// (`RecordedFleetScope.sameDevicesLeftOut`), the rule `emitSummaryJSON` applies to a rebuilt
+    /// day: a differing count of Macs or devices with no flag, or of mobile devices (Security
+    /// Cloud's share counts them, Protect's does not), or an unreadable source, drops the share.
+    func testTheMergeKeepsAMatchShareOnlyFromADayThatLeftOutTheSameDevices() async throws {
+        func scope(_ extra: String = "") -> String {
+            #""fleetScope":{"key":"unmanaged-out","macsKey":"k","mobileKey":"m","macsLeftOut":4,"#
+                + #""mobileLeftOut":2\#(extra)}"#
+        }
+        let cases: [(date: String, target: String, protect: Bool, securityCloud: Bool)] = [
+            ("2026-01-06", scope(), true, true),
+            ("2026-01-07", scope(#","macsUnknown":1"#), false, false),
+            ("2026-01-08", scope(#","mobileUnknown":1"#), true, false),
+            ("2026-01-09", scope(#","unreadableSources":["compliance"]"#), false, false),
+        ]
+        func name(_ date: String) -> String { "snapshots/summaries/summary_\(date).json" }
+        for item in cases {
+            try write(#"{"date":"\#(item.date)","totalDevices":5,"source":"jamf-cli","#
+                + #""protectMatched":{"met":4,"of":5},"securityCloudMatched":{"met":2,"of":3},"#
+                + scope() + "}", src, name(item.date))
+        }
+        let j = try journal()
+        for item in cases {
+            try write(#"{"date":"\#(item.date)","totalDevices":7,"source":"jamf-cli","#
+                + item.target + "}", tgt, name(item.date))
+        }
+        try await WorkspaceMergeExecutor.run(j, deps: deps())
+        for item in cases {
+            let filled = try SummaryJSONParser.parse(url(tgt, name(item.date)))
+            XCTAssertEqual(filled.totalDevices, 7, item.date)
+            XCTAssertEqual(filled.protectMatched, item.protect ? .init(met: 4, of: 5) : nil,
+                           "Protect \(item.date)")
+            XCTAssertEqual(filled.securityCloudMatched, item.securityCloud ? .init(met: 2, of: 3) : nil,
+                           "Security Cloud \(item.date)")
+        }
+    }
+
     func testReplaceStateArchivesATargetFileThatAppeared() async throws {
         try write("3", src, "jamf-cli-data/state/overview.timeouts")
         let j = try journal()

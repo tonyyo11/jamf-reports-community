@@ -244,6 +244,27 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertEqual(try summary().securityCloudMatched, .init(met: 2, of: 3))
     }
 
+    /// A list that ages past `max_cache_age_hours` after the day was built is not "no match":
+    /// the day keeps the share it measured while the list was fresh.
+    func testAnInventoryThatAgesLeavesTheDaysEarlierShare() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try computers()
+        try mobile()
+        try save(String(decoding: reducedFixture(), as: UTF8.self), "security-risk")
+        try finalize(proFile, landed: both)
+        let first = try summary()
+        XCTAssertEqual(first.securityCloudMatched, .init(met: 2, of: 3), "set up")
+        let folder = try dataDir().appendingPathComponent(MobileFleetService.deviceKind)
+        try FileManager.default.removeItem(
+            at: try XCTUnwrap(FileManager.newestJSONFile(in: folder)))
+        try mobile(stamp: "20200101T080000")
+        try finalize(proFile, landed: both)
+        let later = try summary()
+        XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(later.securityCloudDeviceCount, 3, "the count is this run's own")
+    }
+
     private final class Lines: Sendable {
         private let items = Mutex<[String]>([])
         func add(_ text: String) { items.withLock { $0.append(text) } }
@@ -261,16 +282,18 @@ final class SecurityCloudSummaryTests: XCTestCase {
             landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
             recordedMobile: nil, onLine: { lines.add($0.text) })
         XCTAssertNil(figures?.matched)
+        XCTAssertEqual(figures?.matchWithheld, true, "withheld, so the day's share stands")
         XCTAssertEqual(lines.all, [
             "[info] Security Cloud match left out: mobile-devices-list is older than 168 hours",
         ])
         let fresh = Lines()
         try mobile()
-        _ = ReportEngine.securityCloudSummaryFigures(
+        let measured = ReportEngine.securityCloudSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
             landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
             recordedMobile: nil, onLine: { fresh.add($0.text) })
         XCTAssertEqual(fresh.all, [])
+        XCTAssertEqual(measured?.matchWithheld, false)
     }
 
     func testAWithheldProtectMatchLogsTheSameLine() throws {
@@ -287,6 +310,7 @@ final class SecurityCloudSummaryTests: XCTestCase {
             onLine: { lines.add($0.text) })
         XCTAssertNotNil(figures?.computers)
         XCTAssertNil(figures?.computers?.matched)
+        XCTAssertEqual(figures?.computers?.matchWithheld, true, "withheld, not measured as none")
         XCTAssertEqual(lines.all, [
             "[info] Jamf Protect match left out: computers is older than 168 hours",
         ])
