@@ -297,6 +297,7 @@ versions in this repository map to git tags.
 - When a scheduled run, or the app's own daily catch-up collect of a workspace you have not opened, is the first to see a shared workspace on a Mac, the webhook and a Protect login other than the workspace's own wait for a Confirm in Config Doctor, and the run logs one `[warn]` naming the workspace. A workspace first opened in the app or with the command line works as before. Settings and Config Doctor looking at another workspace's login no longer record a first look at it.
 - Config Doctor's Confirm on a changed value that is longer than the row can show is refused, as one with hidden characters already was: the row says to retype the value in the app, which saves and confirms it.
 - A workspace on storage the app counts as local whose `config.yaml` does not load now has its Jamf Pro backup held, with the run marked Partial and a Needs attention item, until `config.yaml` is repaired or Config Doctor is run. A workspace with no `config.yaml` still backs up.
+- On Backups, the pill after Back up now reads Partial, in amber, when the Jamf Pro part was held back, as the run record does, instead of EXIT 0. A run that failed still shows its exit code.
 
 ### Removed
 
