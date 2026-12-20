@@ -305,7 +305,7 @@ struct FleetRollup: Sendable, Equatable {
     /// The summaries that put a point on the group's Security Score: a score, and a Mac count it
     /// weighs by. A workspace that counts no devices in the score adds nothing to the mean and so
     /// no definition to it.
-    static func scoreContributors(_ summaries: [DailySummary]) -> [DailySummary] {
+    private static func scoreContributors(_ summaries: [DailySummary]) -> [DailySummary] {
         summaries.filter {
             $0.securityScore != nil
                 && $0.rollupWeight(TrendSeries.Metric.securityScore.scopeReach) > 0

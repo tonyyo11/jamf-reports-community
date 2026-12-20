@@ -864,6 +864,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// line splits it: each workspace's own scope changes (`scopeOnly`) and the one definition
     /// the group's figure is recorded under (`metricOnly`), since the workspaces that stand for a
     /// drawn day differ from day to day and their scopes would break the line for no change.
+    /// Only the Security Score and patch compliance are read this way: `scopeOnly` leaves a
+    /// metric's own `definition` in the comparison.
     enum BasisPart: Sendable { case all, scopeOnly, metricOnly }
 
     /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one

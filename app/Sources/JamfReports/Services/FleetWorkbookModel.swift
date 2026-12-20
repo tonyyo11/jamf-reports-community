@@ -247,7 +247,24 @@ struct FleetWorkbookModel: Sendable, Equatable {
             default:
                 drawn = Set(membersPlotting.filter { $0.value > 0 }.keys)
             }
-            return ofMembers.filter { drawn.contains($0.date) } + groupBreaks(members, metric)
+            return onDrawnDays(ofMembers, drawn: drawn, metric: metric)
+                + groupBreaks(members, metric)
+        }
+    }
+
+    /// The breaks that fall on a day the line has a point. The score line has none on a day its
+    /// workspaces mix definitions, so a workspace's own scope change on such a day breaks the
+    /// line where it draws again: dropped, the line would rejoin across it. Another figure's
+    /// workspace that plots on its flip day always has a point there.
+    private static func onDrawnDays(
+        _ found: [DefinitionBreak], drawn: Set<String>, metric: TrendSeries.Metric
+    ) -> [DefinitionBreak] {
+        let ahead = drawn.sorted()
+        return found.compactMap { entry in
+            if drawn.contains(entry.date) { return entry }
+            guard metric == .securityScore, let next = ahead.first(where: { $0 > entry.date })
+            else { return nil }
+            return DefinitionBreak(metric: metric, date: next, reason: entry.reason)
         }
     }
 

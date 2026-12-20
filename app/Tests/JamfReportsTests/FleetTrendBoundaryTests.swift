@@ -119,6 +119,24 @@ final class FleetTrendBoundaryTests: XCTestCase {
         }
     }
 
+    /// A workspace's scope flip on a day the score line has no point (its workspaces mix
+    /// definitions) is not lost: it is on the next day the line draws, beside the definition's.
+    func testAScopeFlipOnAGapDayBreaksTheScoreLineWhereItDrawsAgain() throws {
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03", scoreBasis: "x"),
+                   day("2026-12-04", scoreBasis: "x")]),
+            ("b", [day("2026-12-01"), day("2026-12-02"), day("2026-12-03", scope: Self.kept),
+                   day("2026-12-04", scope: Self.kept, scoreBasis: "x")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let found = model.definitionBreaks.filter { $0.metric == .securityScore }
+        XCTAssertEqual(found.map(\.date), ["2026-12-04", "2026-12-04"])
+        XCTAssertTrue(found.contains {
+            $0.reason == reason(from: "", to: RecordedFleetScope.unmanagedOut)
+        }, "the flip's own reason: \(found.map { $0.reason ?? "nil" })")
+    }
+
     func testLinesStayJoinedWhereNoBasisChanged() throws {
         let scoped = [day("2026-12-01", scope: Self.kept), day("2026-12-02", scope: Self.kept)]
         let whole = [day("2026-12-01"), day("2026-12-02")]
