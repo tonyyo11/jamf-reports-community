@@ -210,4 +210,32 @@ final class TrendAxisTests: XCTestCase {
         XCTAssertEqual(labelled(.w4, a, b), [a, b])
         XCTAssertEqual(labelled(.all, a, b), [a, b])
     }
+
+    /// A line's name at its last point is a zero-size point with a trailing annotation, and a
+    /// value of 0 or 100 sits on the plot's edge, which clips. The Trends labels share one
+    /// overflow rule (`TrendLineEndLabel.overflow`); this reads the Views sources so a new line-end
+    /// label without it fails, the way Patch velocity's did until it was routed through it.
+    func testEveryLineEndLabelFitsThePlot() throws {
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
+        let marker = ".annotation(position: .trailing, alignment: .leading"
+        var checked = 0
+        for name in try FileManager.default.contentsOfDirectory(atPath: views.path)
+        where name.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: views.appendingPathComponent(name), encoding: .utf8)
+            var from = text.startIndex
+            while let found = text.range(of: marker, range: from..<text.endIndex) {
+                from = found.upperBound
+                let before = text[..<found.lowerBound].suffix(160)
+                guard before.contains(".symbolSize(0)") else { continue }
+                checked += 1
+                XCTAssertTrue(
+                    text[found.lowerBound...].prefix(200).contains("overflowResolution:"),
+                    "\(name): a line-end label with no overflow rule is cut at the plot's edge")
+            }
+        }
+        XCTAssertEqual(checked, 2, "TrendLineEndLabel and Patch velocity's end labels")
+    }
 }

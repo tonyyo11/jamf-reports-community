@@ -247,13 +247,18 @@ struct TrendLineEndLabel: ChartContent {
     /// What the plot gives up on its right for the name and the gap before it.
     static func padding(for text: String) -> CGFloat { width(for: text) + gap }
 
+    /// A value of 0 or 100 is on the plot's edge, which clips: fit the name into the plot
+    /// vertically, so it sits a little off its point there instead of half cut. Patch velocity's
+    /// own end labels use it too.
+    static var overflow: AnnotationOverflowResolution {
+        .init(x: .automatic, y: .fit(to: .plot))
+    }
+
     var body: some ChartContent {
         PointMark(x: .value("Date", date), y: .value(text, value))
             .symbolSize(0)
-            // A value of 0 or 100 is on the plot's edge, which clips: fit the name into the plot
-            // vertically, so it sits a little off its point there instead of half cut.
             .annotation(position: .trailing, alignment: .leading, spacing: Self.gap,
-                        overflowResolution: .init(x: .automatic, y: .fit(to: .plot))) {
+                        overflowResolution: Self.overflow) {
                 Text(text)
                     .font(.caption2)
                     .foregroundStyle(colour)

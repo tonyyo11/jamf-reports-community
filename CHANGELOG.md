@@ -303,6 +303,7 @@ versions in this repository map to git tags.
 - Trends no longer rounds an average count to a whole number: Min · Max · Avg and the "Average" line show 1.5 where the average is 1.5.
 - The Trends "Security Posture · Compared" subtitle names only the figures the chart draws, and a line under the chart names any chosen figure with no snapshots in range.
 - The Trends subtitle, the Snapshot Archive and the hero chart label their snapshot count as "N in this range", since it counts the range shown and not the files in the summaries folder.
+- Patch velocity names each title at the end of its line, and a title whose line ends at 100% keeps its whole name instead of losing its top half at the plot's edge, as the Trends lines already did.
 - A beta build is offered the stable release of its own version in the update banner, so a tester learns when the final build is out. Before, it read "up to date".
 - Dates on screen read like "Dec 14" (with the year when it is not this year) on Fleet, the Trends range pill, hover text and Snapshot Archive, and the Patch Titles and OS Updates release columns, instead of "2026-12-14". Reports and exports keep the full date.
 - The Fleet macOS and iPadOS adoption charts, and the Trends charts, no longer cut off the last date on their horizontal axis.
