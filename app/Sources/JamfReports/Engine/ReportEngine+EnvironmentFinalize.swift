@@ -349,8 +349,8 @@ extension ReportEngine {
         let slots = landed.filter { !$0.value.isEmpty }.map(\.key.slotName)
         // The matched shares count the inventory the day's own marker counted: read from the
         // summary, so a day recorded whole fleet stays whole under a later setting.
-        let macScope = FleetScope(excludesUnmanaged: summary.fleetScope?.macsKey != nil)
-        let mobileScope = FleetScope(excludesUnmanaged: summary.fleetScope?.mobileKey != nil)
+        let macScope = FleetScope(excludesUnmanaged: summary.fleetScope?.scopesMacs == true)
+        let mobileScope = FleetScope(excludesUnmanaged: summary.fleetScope?.scopesMobile == true)
         let (keys, withheldReason) = matchInputs(
             scopeKeys, recorded: summary.fleetScope, scope: macScope, workspace: workspace,
             reads: environment.mdm != nil && !environment.isSchool
