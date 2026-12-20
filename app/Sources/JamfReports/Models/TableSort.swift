@@ -95,17 +95,6 @@ struct TableSort<Row>: SortComparator, Sendable {
     }
 }
 
-extension TableSort where Row: Sendable {
-    /// `sorted` off the main actor, for a table too large to sort in `body`.
-    static func sortedOffMain(
-        _ rows: [Row], by sort: TableSort?, value: @escaping @Sendable (Row, String) -> SortValue?
-    ) async -> [Row] {
-        await Task.detached(priority: .userInitiated) {
-            AppLogger.signpost("table-sort") { sorted(rows, by: sort, value: value) }
-        }.value
-    }
-}
-
 /// Rows sorted off the main actor and what they were sorted from. A table shows them only while
 /// they still match the rows and sort now wanted, and the rows as they come until then, so a
 /// frame is never stale and never empty.
@@ -124,18 +113,20 @@ struct SortedRows<Row: Equatable & Sendable>: Equatable, Sendable {
         self.source == source && self.sort == sort ? rows : source
     }
 
-    /// `source` sorted off the main actor by `sort`, tagged with that sort's own stored form;
-    /// nil when the task was cancelled meanwhile, so a superseded result is never kept. On the
-    /// main actor so the cancellation check runs after the hop back, in the same turn as the
-    /// caller's assignment: a sort superseded while its result waited to resume cannot then
-    /// overwrite the newer one.
+    /// `source` sorted off the main actor by `sort` (the screens' shared `ScreenLoad.paint`, for a
+    /// table too large to sort in `body`), tagged with that sort's own stored form; nil when the
+    /// task was cancelled before the sort started or meanwhile, so a superseded result is never
+    /// kept. On the main actor so the cancellation check runs after the hop back, in the same
+    /// turn as the caller's assignment: a sort superseded while its result waited to resume
+    /// cannot then overwrite the newer one.
     @MainActor
     static func built(
         source: [Row], by sort: TableSort<Row>?,
         value: @escaping @Sendable (Row, String) -> SortValue?
     ) async -> SortedRows? {
-        let rows = await TableSort.sortedOffMain(source, by: sort, value: value)
-        return Task.isCancelled
-            ? nil : SortedRows(source: source, sort: sort?.stored ?? "", rows: rows)
+        let rows = await ScreenLoad.paint(stillCurrent: { true }) {
+            AppLogger.signpost("table-sort") { TableSort.sorted(source, by: sort, value: value) }
+        }
+        return rows.map { SortedRows(source: source, sort: sort?.stored ?? "", rows: $0) }
     }
 }

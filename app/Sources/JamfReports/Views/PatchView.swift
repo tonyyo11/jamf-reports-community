@@ -215,17 +215,26 @@ struct PatchView: View {
                 action: titleFilterAction(.failing, count: snapshot.failingTitleCount),
                 actionHint: L("Filters the patch titles table to failing titles")
             )
+            let failing = snapshot.devicesWithFailures
+            let failingTile = Self.failuresTile(failing)
             StatTile(
                 label: L("Devices With Failures"),
-                value: "\(snapshot.devicesWithFailures)",
-                sub: L("Requiring attention"),
+                value: failingTile.value,
+                sub: failingTile.sub,
                 fillsHeight: true,
-                action: snapshot.devicesWithFailures > 0 ? {
-                    Self.failuresQuery(snapshot.devicesWithFailures).open()
+                action: (failing ?? 0) > 0 ? {
+                    Self.failuresQuery(failing ?? 0).open()
                 } : nil,
                 actionHint: L("Opens Devices, listing the Macs with a failed patch")
             )
         }
+    }
+
+    /// The Devices With Failures tile's figure and caption. No failure scan read: a dash and
+    /// the reason, as the Failures column shows, where 0 would claim a fleet with none failing.
+    nonisolated static func failuresTile(_ count: Int?) -> (value: String, sub: String) {
+        guard let count else { return ("—", L("Failure scan not run")) }
+        return ("\(count)", L("Requiring attention"))
     }
 
     /// The Macs with a failed patch, carrying the count the tile shows. The tile counts every
@@ -802,6 +811,13 @@ struct PatchTitlesTableExport: View {
     /// Titles past the export's row cap, named under the table.
     var omitted = 0
 
+    /// "+ 1 more title not shown", "+ 1,234 more titles not shown": the image is English.
+    nonisolated static func omittedLine(_ omitted: Int) -> String {
+        omitted == 1
+            ? "+ 1 more title not shown"
+            : "+ \(DashboardChartExport.count(omitted)) more titles not shown"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
@@ -882,7 +898,7 @@ struct PatchTitlesTableExport: View {
                     .stroke(.gray.opacity(0.3), lineWidth: 1)
             )
             if omitted > 0 {
-                Text(L("+ \(omitted) more titles not shown"))
+                Text(Self.omittedLine(omitted))
                     .font(.system(size: 11))
                     .foregroundStyle(.gray)
             }
@@ -899,5 +915,52 @@ struct PatchTitlesTableExport: View {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true
     return pagePreview(PatchView(), workspace: workspace)
+}
+
+/// The Devices With Failures tile with no failure scan read, a scan that found none, and one
+/// that found some. Demo data always has a scan, so the dash is not reachable from the screen.
+#Preview("Patch failures tile: scanned or not") {
+    EqualHeightTileGrid(minTileWidth: 220) {
+        ForEach([nil, 0, 12] as [Int?], id: \.self) { count in
+            let tile = PatchView.failuresTile(count)
+            StatTile(
+                label: L("Devices With Failures"), value: tile.value, sub: tile.sub,
+                fillsHeight: true)
+        }
+    }
+    .padding(20)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+/// The PNG export's table on its canvas, as saved: demo titles, then the worst case (titles and
+/// versions far wider than their columns, a count past a thousand under the rows).
+#Preview("Patch titles export") {
+    DashboardExportCanvas(
+        title: "Patch Titles", subtitle: "Fleet patch compliance summary", footnote: nil,
+        source: FigureSource.demo
+    ) {
+        PatchTitlesTableExport(
+            titles: Array(DemoData.patchStatus.titles.prefix(PatchView.pngExportRowCap)))
+    }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Patch titles export: longest names") {
+    DashboardExportCanvas(
+        title: "Patch Titles", subtitle: "Fleet patch compliance summary", footnote: nil,
+        source: FigureSource.demo
+    ) {
+        PatchTitlesTableExport(
+            titles: (0..<PatchView.pngExportRowCap).map { index in
+                PatchStatusRow(
+                    title: "An application title far longer than its column, number \(index)",
+                    id: "t\(index)", onLatest: 1_100, onOther: 134, total: 1_234,
+                    latest: "2024.12.3.1234567-beta.2.rc1", compliancePct: "89%")
+            },
+            omitted: 1_234)
+    }
+    .preferredColorScheme(.dark)
 }
 #endif

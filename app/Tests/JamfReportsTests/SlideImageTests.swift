@@ -274,14 +274,20 @@ final class SlideImageTests: XCTestCase {
         let chart = try longReasonChart()
         let notes = try XCTUnwrap(SlideImage.notes(for: chart).last)
         let reason = FleetScope.changeReason(from: "", to: "unmanagedOut")
-        let room = ChartRenderer.defaultSize.width - 3 * ChartRenderer.Style.pad
+        // The room the layout gives a footer row, not a wider one a row could pass.
+        let size = ChartRenderer.defaultSize
+        let lay = ChartRenderer.layout(
+            size: size, title: nil, legend: [], yLabel: nil, yTickLabels: ["0", "10"],
+            xLabelRowCount: 1, footnote: notes, facts: "Source: jamf-cli")
+        let room = size.width - lay.plot.minX - ChartRenderer.Style.pad
         XCTAssertGreaterThan(
             ChartRenderer.textWidth(notes, fontSize: ChartRenderer.Style.noteFont), room,
             "the notes do not fit one row")
-        let rows = ChartRenderer.noteRows(notes, maxWidth: room)
-        XCTAssertGreaterThan(rows.count, 1)
-        XCTAssertTrue(rows.contains { $0.contains(reason) }, "the reason is in one row, whole")
-        for row in rows {
+        XCTAssertGreaterThan(lay.noteLines.count, 1)
+        XCTAssertEqual(lay.noteLines, ChartRenderer.noteRows(notes, maxWidth: room))
+        XCTAssertTrue(
+            lay.noteLines.contains { $0.contains(reason) }, "the reason is in one row, whole")
+        for row in lay.noteLines {
             XCTAssertLessThanOrEqual(
                 ChartRenderer.textWidth(row, fontSize: ChartRenderer.Style.noteFont), room, row)
         }

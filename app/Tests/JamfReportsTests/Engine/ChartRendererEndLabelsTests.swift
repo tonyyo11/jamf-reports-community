@@ -294,6 +294,38 @@ final class ChartRendererEndLabelsTests: XCTestCase {
         XCTAssertEqual(ChartRenderer.noteRows(nil, maxWidth: 300), [])
     }
 
+    /// A word wider than a row is cut at character boundaries, so every row but the last fits
+    /// and only the last is ever cut where it is drawn: a 200-character label, a zero width and
+    /// a row narrower than one character each end, with no row lost before the cap.
+    func testAWordWiderThanARowIsCutAtCharacterBoundaries() {
+        func width(_ text: String) -> CGFloat {
+            ChartRenderer.textWidth(text, fontSize: ChartRenderer.Style.noteFont)
+        }
+        let label = String(repeating: "Wide", count: 50)
+        XCTAssertEqual(label.count, 200)
+        let room: CGFloat = 200
+        XCTAssertGreaterThan(width(label), 3 * room, "the fixture runs past three rows")
+        let rows = ChartRenderer.noteRows(label, maxWidth: room)
+        XCTAssertEqual(rows.count, ChartRenderer.maxNoteRows)
+        for row in rows.dropLast() {
+            XCTAssertLessThanOrEqual(width(row), room, "\(row) fits its row")
+            XCTAssertFalse(row.contains(" "), "a cut inside a word adds no space")
+        }
+        XCTAssertTrue(label.hasPrefix(rows[0] + rows[1]), "the cuts keep the word's order")
+        // A shorter word: three rows or fewer, nothing dropped and every row but the last inside
+        // the room.
+        let word = String(repeating: "Wide", count: 15)
+        let short = ChartRenderer.noteRows("a " + word + " b", maxWidth: room)
+        XCTAssertLessThanOrEqual(short.count, ChartRenderer.maxNoteRows)
+        XCTAssertEqual(short.joined().replacingOccurrences(of: " ", with: ""), "a" + word + "b")
+        for row in short.dropLast() { XCTAssertLessThanOrEqual(width(row), room, row) }
+        // No room at all: one character a row, and the loop still ends at the cap.
+        for zero in [CGFloat(0), -5, 1] {
+            XCTAssertEqual(
+                ChartRenderer.noteRows(label, maxWidth: zero).count, ChartRenderer.maxNoteRows)
+        }
+    }
+
     /// Every row of a wrapped footer is drawn, not only the first, at the slide's width and a
     /// narrow one: each row's strip of the image holds ink.
     func testEveryNoteRowIsDrawn() throws {

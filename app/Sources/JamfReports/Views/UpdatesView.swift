@@ -114,15 +114,19 @@ struct UpdatesView: View {
 
     // MARK: - Computed values
 
-    private var plansCompleted: Int {
-        snapshot.planStateBreakdown.first { $0.label == "PlanCompleted" }?.count ?? 0
+    /// A plan count, or a dash when plans exist but their states were not reported.
+    nonisolated static func plansText(_ count: Int?) -> String { count.map { "\($0)" } ?? "—" }
+
+    /// The caption under a plan-state tile: its own wording, or why the tile shows a dash.
+    nonisolated static func planTileSub(_ count: Int?, _ text: String) -> String {
+        count == nil ? L("Plan states not reported") : text
     }
 
-    /// From plan_state_summary — always present, and always the same number
-    /// the plan-state donut shows. (The failedPlans array only exists after a
+    /// From plan_state_summary — the same number the plan-state donut shows; nil when plans
+    /// exist but no summary came with them. (The failedPlans array only exists after a
     /// --scan-failures run; counting it rendered "0 failing plans" next to a
     /// donut showing thousands of PlanFailed states.)
-    private var failingPlansCount: Int {
+    private var failingPlansCount: Int? {
         snapshot.plansFailedFromStates
     }
 
@@ -180,8 +184,8 @@ struct UpdatesView: View {
             )
             StatTile(
                 label: L("Failing Plans"),
-                value: "\(failingPlansCount)",
-                sub: L("Failed or exception state"),
+                value: Self.plansText(failingPlansCount),
+                sub: Self.planTileSub(failingPlansCount, L("Failed or exception state")),
                 fillsHeight: true
             )
             StatTile(
@@ -191,10 +195,11 @@ struct UpdatesView: View {
                 fillsHeight: true
             )
             .countHelp(.updateErrors)
+            let completed = snapshot.plansCompletedFromStates
             StatTile(
                 label: L("Plans Completed"),
-                value: "\(plansCompleted)",
-                sub: L("Successfully finished"),
+                value: Self.plansText(completed),
+                sub: Self.planTileSub(completed, L("Successfully finished")),
                 fillsHeight: true
             )
         }
@@ -283,9 +288,7 @@ struct UpdatesView: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(snapshot.planStateBreakdown) { slice in
                 let name = UpdateStatusService.planStateDisplayName(slice.label)
-                let pct = snapshot.planTotal > 0
-                    ? (Double(slice.count) / Double(snapshot.planTotal)) * 100
-                    : 0
+                let share = PercentFormat.share(slice.count, of: snapshot.planTotal)
                 HStack(spacing: 10) {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color(hex: slice.colorHex))
@@ -298,14 +301,16 @@ struct UpdatesView: View {
                         .font(Theme.Fonts.mono(12, weight: .semibold))
                         .foregroundStyle(Theme.Colors.fg2)
                         .monospacedDigit()
-                    Text(percentFormat.text(pct))
+                    Text(percentFormat.text(share))
                         .font(Theme.Fonts.mono(11))
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                         .frame(minWidth: 56, alignment: .trailing)
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(name), \(slice.count) plans, \(percentFormat.numberText(pct)) percent")
+                .accessibilityLabel(share.map {
+                    "\(name), \(slice.count) plans, \(percentFormat.numberText($0)) percent"
+                } ?? "\(name), \(slice.count) plans")
             }
         }
     }
@@ -327,9 +332,7 @@ struct UpdatesView: View {
     @ViewBuilder
     private func statusBar(for slice: UpdateStatusService.Snapshot.Slice) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            let pct = snapshot.total > 0
-                ? (Double(slice.count) / Double(snapshot.total)) * 100
-                : 0
+            let share = PercentFormat.share(slice.count, of: snapshot.total)
             HStack {
                 HStack(spacing: 4) {
                     let icon = Self.statusIcon(for: slice.label)
@@ -344,7 +347,7 @@ struct UpdatesView: View {
                 Text(slice.count == 1 ? L("\(slice.count) status") : L("\(slice.count) statuses"))
                     .font(Theme.Fonts.mono(11))
                     .foregroundStyle(Theme.Text.tertiary(contrast))
-                Text(percentFormat.text(pct))
+                Text(percentFormat.text(share))
                     .font(Theme.Fonts.mono(11, weight: .semibold))
                     .foregroundStyle(Color(hex: slice.colorHex))
                     .frame(minWidth: 56, alignment: .trailing)
@@ -356,14 +359,15 @@ struct UpdatesView: View {
                         .fill(Color.white.opacity(0.06))
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color(hex: slice.colorHex))
-                        .frame(width: max(0, min(geo.size.width, geo.size.width * pct / 100)))
+                        .frame(width: max(0, min(
+                            geo.size.width, geo.size.width * (share ?? 0) / 100)))
                 }
             }
             .frame(height: 6)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(ManagementDetail.displayValue(slice.label)) update status, \(percentFormat.numberText(snapshot.total > 0 ? (Double(slice.count) / Double(snapshot.total)) * 100 : 0)) percent, \(slice.count) update statuses")
+        .accessibilityLabel(Self.statusSpoken(slice, of: snapshot.total, percentFormat))
     }
 
     static func statusIcon(for status: String) -> String {
@@ -381,9 +385,10 @@ struct UpdatesView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(
                     title: L("Failed Plans"),
-                    trailing: Self.failedPlansTrailing(
-                        listed: snapshot.failedPlans.count, failing: failingPlansCount))
-                if snapshot.failedPlans.count < failingPlansCount {
+                    trailing: failingPlansCount.map {
+                        Self.failedPlansTrailing(listed: snapshot.failedPlans.count, failing: $0)
+                    })
+                if let failing = failingPlansCount, snapshot.failedPlans.count < failing {
                     Text("jamf-cli looks up a random sample of failing plans, not all of them. The Failing Plans tile counts every one.")
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -410,7 +415,7 @@ struct UpdatesView: View {
 
                     TableColumn("State") { plan in
                         let state = UpdateStatusService.planStateDisplayName(plan.state)
-                        Pill(text: state, tone: pillTone(for: plan.state)).truncatingWithHelp()
+                        Pill(text: state, tone: Self.pillTone(for: plan.state)).truncatingWithHelp()
                             .accessibilityLabel("State \(state)")
                     }
                     .width(min: 118, ideal: 118)
@@ -500,16 +505,25 @@ struct UpdatesView: View {
         listed < failing ? L("\(listed) sampled of \(failing)") : L("\(listed) total")
     }
 
-    private func pillTone(for state: String) -> Pill.Tone {
-        let upper = state.uppercased()
-        switch upper {
-        case "PLANCOMPLETED":
-            return .teal
-        case let s where s.contains("PLANFAILED") || s.contains("PLANEXCEPTION") || s.contains("PLANCANCELED"):
-            return .danger
-        default:
-            return .muted
+    /// The pill for a plan state, read the way the donut and the tiles read it.
+    static func pillTone(for state: String) -> Pill.Tone {
+        switch UpdateStatusService.planStateKind(for: state) {
+        case .completed: .teal
+        case .failed, .exception, .canceled: .danger
+        case .inProgress: .muted
         }
+    }
+
+    /// The spoken line for a status bar; the share is left out when there is no total to divide.
+    static func statusSpoken(
+        _ slice: UpdateStatusService.Snapshot.Slice, of total: Int, _ percentFormat: PercentFormat
+    ) -> String {
+        let name = ManagementDetail.displayValue(slice.label)
+        guard let share = PercentFormat.share(slice.count, of: total) else {
+            return "\(name) update status, \(slice.count) update statuses"
+        }
+        return "\(name) update status, \(percentFormat.numberText(share)) percent, "
+            + "\(slice.count) update statuses"
     }
 
     private func truncatedError(_ error: String) -> String {
@@ -615,7 +629,7 @@ private struct UpdatesPlanStateDonutExport: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(slices) { slice in
-                    let pct = planTotal > 0 ? (Double(slice.count) / Double(planTotal)) * 100 : 0
+                    let share = PercentFormat.share(slice.count, of: planTotal)
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: 2)
                             .fill(Color(hex: slice.colorHex))
@@ -628,7 +642,7 @@ private struct UpdatesPlanStateDonutExport: View {
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x111827))
                             .monospacedDigit()
-                        Text(percentFormat.text(pct))
+                        Text(percentFormat.text(share))
                             .font(.system(size: 10.5, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x475569))
                             .frame(width: 50, alignment: .trailing)
@@ -636,7 +650,7 @@ private struct UpdatesPlanStateDonutExport: View {
                     }
                 }
                 if planTotal > 0 {
-                    Text("Total: \(planTotal) plans")
+                    Text("Total: " + DashboardChartExport.counted(planTotal, "plan", "plans"))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x475569))
                         .padding(.top, 4)
@@ -648,6 +662,23 @@ private struct UpdatesPlanStateDonutExport: View {
 }
 #if DEBUG
 #Preview("Updates") { pagePreview(UpdatesView()) }
+
+/// The Plans Completed tile when plan states were not reported, when none completed, and when
+/// some did. Demo data always carries the states, so the dash is not reachable from the screen.
+#Preview("Updates: plan tile states") {
+    EqualHeightTileGrid(minTileWidth: 220) {
+        ForEach([nil, 0, 656] as [Int?], id: \.self) { count in
+            StatTile(
+                label: L("Plans Completed"), value: UpdatesView.plansText(count),
+                sub: UpdatesView.planTileSub(count, L("Successfully finished")),
+                fillsHeight: true)
+        }
+    }
+    .padding(20)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 
 #Preview("Updates: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

@@ -151,8 +151,9 @@ extension ChartRenderer {
     /// A slide image's notes, packed into rows: the parts a notes line joins (`noteSeparator`)
     /// share a row while they fit it and start the next when they do not, so a definition-change
     /// reason and a takeaway that together run past the image are both read in full. A part wider
-    /// than a row wraps by words onto the rows after it. Past `maxNoteRows` the last row takes
-    /// the rest and is cut with an ellipsis where it is drawn.
+    /// than a row wraps by words onto the rows after it, and a word wider than a row is cut at
+    /// character boundaries, so only the last row is ever cut where it is drawn. Past
+    /// `maxNoteRows` the last row takes the rest and is cut with an ellipsis there.
     static func noteRows(_ text: String?, maxWidth: CGFloat) -> [String] {
         guard let text, !text.isEmpty else { return [] }
         func fits(_ line: String) -> Bool { textWidth(line, fontSize: Style.noteFont) <= maxWidth }
@@ -165,12 +166,14 @@ extension ChartRenderer {
             } else {
                 var line = ""
                 for word in part.split(separator: " ") {
-                    let next = line.isEmpty ? String(word) : line + " " + word
-                    if line.isEmpty || fits(next) {
-                        line = next
-                    } else {
-                        rows.append(line)
-                        line = String(word)
+                    for piece in pieces(of: String(word), maxWidth: maxWidth) {
+                        let next = line.isEmpty ? piece : line + " " + piece
+                        if line.isEmpty || fits(next) {
+                            line = next
+                        } else {
+                            rows.append(line)
+                            line = piece
+                        }
                     }
                 }
                 rows.append(line)
@@ -179,6 +182,26 @@ extension ChartRenderer {
         guard rows.count > maxNoteRows else { return rows }
         return Array(rows.prefix(maxNoteRows - 1))
             + [rows[(maxNoteRows - 1)...].joined(separator: " ")]
+    }
+
+    /// `word` as one piece when it fits `maxWidth`, else cut at character boundaries into pieces
+    /// that each fit; a single character wider than the row is a piece of its own, so the cut
+    /// always advances.
+    private static func pieces(of word: String, maxWidth: CGFloat) -> [String] {
+        func width(_ text: String) -> CGFloat { textWidth(text, fontSize: Style.noteFont) }
+        guard width(word) > maxWidth else { return [word] }
+        var pieces: [String] = []
+        var piece = ""
+        for character in word {
+            let next = piece + String(character)
+            if piece.isEmpty || width(next) <= maxWidth {
+                piece = next
+            } else {
+                pieces.append(piece)
+                piece = String(character)
+            }
+        }
+        return pieces + [piece]
     }
 
     // MARK: - Y axis

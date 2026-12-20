@@ -45,9 +45,14 @@ struct PercentFormat: Hashable, Sendable {
         value.map { text($0) } ?? missing
     }
 
+    /// `part` as a percentage of `whole`; nil when `whole` is 0, since no denominator means no share.
+    static func share(_ part: Int, of whole: Int) -> Double? {
+        whole > 0 ? Double(part) / Double(whole) * 100 : nil
+    }
+
     /// A share of `of`, or `missing` when `of` is 0.
     func text(_ part: Int, of whole: Int, missing: String = "—") -> String {
-        whole > 0 ? text(Double(part) / Double(whole) * 100) : missing
+        text(Self.share(part, of: whole), missing: missing)
     }
 
     /// The number without the sign, for a site that puts "%" itself (a chart label).

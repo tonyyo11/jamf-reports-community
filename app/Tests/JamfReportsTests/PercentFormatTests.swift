@@ -35,6 +35,15 @@ final class PercentFormatTests: XCTestCase {
         XCTAssertEqual(whole.text(1, of: 3), "33%")
     }
 
+    /// A share with no denominator is absent, never 0%: a bar width or a spoken label that
+    /// keeps the number needs it as a value, not only as text.
+    func testAShareWithoutADenominatorIsNil() {
+        XCTAssertNil(PercentFormat.share(5, of: 0))
+        XCTAssertNil(PercentFormat.share(0, of: -1))
+        XCTAssertEqual(PercentFormat.share(1, of: 4), 25)
+        XCTAssertEqual(PercentFormat.share(0, of: 4), 0, "none of a real total is 0%")
+    }
+
     func testPointsHaveTheFiguresPrecision() {
         XCTAssertEqual(one.points(0.4), "0.4 pp")
         XCTAssertEqual(whole.points(0.4), "0 pp")
@@ -230,8 +239,6 @@ final class PercentFormatTests: XCTestCase {
             "Models/PercentFormat.swift": 0,
             // The patch record's fallback label when jamf-cli sends none; no screen shows it.
             "Services/DeviceInventoryService.swift": 1,
-            // Chart y-axis ticks (0, 25, 50, 75, 100).
-            "Views/TrendsSupport.swift": 1,
             // The workbook's `0.0%` number format code.
             "Engine/OOXMLWriter.swift": 1,
             // jamf-cli's own `compliance_pct` text ("67%"), rebuilt for the patch-status row the

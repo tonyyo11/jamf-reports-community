@@ -715,7 +715,7 @@ private struct CompliancePostureBandsDonutExport: View {
                     }
                 }
                 if total > 0 {
-                    Text(total == 1 ? L("Total: 1 device") : L("Total: \(total) devices"))
+                    Text("Total: " + DashboardChartExport.counted(total, "device", "devices"))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x475569))
                         .padding(.top, 4)
@@ -773,7 +773,8 @@ private struct MSCPComplianceBandsDonutExport: View {
                 }
                 if result.totalDevices > 0 {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(result.totalDevices == 1 ? L("Total: 1 device") : L("Total: \(result.totalDevices) devices"))
+                        Text("Total: " + DashboardChartExport.counted(
+                            result.totalDevices, "device", "devices"))
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x475569))
                         if let pct = result.compliancePct {

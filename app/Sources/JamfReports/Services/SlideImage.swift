@@ -138,10 +138,7 @@ enum SlideImage {
         let calendar = ChartRenderer.chartCalendar()
         let days = Set(series.flatMap(\.points).map { calendar.startOfDay(for: $0.date) }).sorted()
         guard let first = days.first, let last = days.last else { return nil }
-        let day = SummaryJSONParser.dateFormatter
-        return first == last
-            ? "\(day.string(from: first)) · 1 snapshot"
-            : "\(day.string(from: first)) → \(day.string(from: last)) · \(days.count) snapshots"
+        return DashboardChartExport.snapshotRange(first: first, last: last, count: days.count)
     }
 
     /// Copy description (D8): the title, the takeaway when the story level shows one, and the
