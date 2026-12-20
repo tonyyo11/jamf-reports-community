@@ -563,3 +563,42 @@ struct TrendsHeroDescriptor: AXChartDescriptorRepresentable {
             })
     }
 }
+
+#if DEBUG
+/// The three Security Score step notes (the checked-in definition in each direction, and a
+/// changed factor list) drawn as the hero card draws its caption, at the minimum page width. The
+/// demo chart carries no note (`definitionCaption` leaves the score's out in demo mode), so this
+/// builds them from two scored days each.
+@MainActor
+func trendsStepNotesPreview() -> some View {
+    func day(_ date: String, _ basis: String) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil, staleCount: nil,
+            osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli",
+            securityScore: 85, securityScoreBasis: basis)
+    }
+    let before = "filevault=15,sip=10,checked_in=5"
+    let after = "filevault=15,sip=10,checked_in@2=5"
+    let more = "filevault=15,sip=10,gatekeeper=5,checked_in@2=5"
+    let notes = [
+        [day("2026-12-01", before), day("2026-12-02", after)],
+        [day("2026-12-01", after), day("2026-12-02", before)],
+        [day("2026-12-01", after), day("2026-12-02", more)],
+    ].compactMap { TrendStore.securityScoreDefinitionNote(in: $0, edrAgentName: nil) }
+    return VStack(alignment: .leading, spacing: 16) {
+        ForEach(notes, id: \.self) { note in
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(Theme.Text.tertiary(.standard))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .padding(.vertical, 16)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Trends: Security Score step notes") { trendsStepNotesPreview() }
+#endif
