@@ -375,6 +375,35 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
             try XCTUnwrap(metrics["link"]), 24, "an attention link, or none found: \(metrics)")
     }
 
+    /// A long organization name (the title) and a long profile name (a header fact) with no
+    /// space or hyphen to break at: the header breaks them inside the word, so the page fits
+    /// 320, 560 and 1100 px wide and no header text is cut off.
+    func testALongOrganizationAndProfileNameWrapAtEveryWidth() async throws {
+        let org = "ExampleRegionalEducationServiceAgencyDistrictNineOperationsGroupUnit"
+        let profile = "exampleregionaleducationserviceagencytenantproduction0000000001"
+        let report = try fixtureReport(config: "branding:\n  org_name: \(org)\n")
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("long-names-\(UUID().uuidString).html")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        try await report.generate(outputURL: file, profileName: profile)
+        let html = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertTrue(html.contains(org) && html.contains(profile), "the names reach the header")
+        for width in [320.0, 560.0, 1_100.0] {
+            let metrics = try await measure(
+                html: html, width: width,
+                script: """
+                JSON.stringify({scrollWidth: document.documentElement.scrollWidth,
+                  h1: document.querySelector('h1').getBoundingClientRect().right,
+                  h1sw: document.querySelector('h1').scrollWidth,
+                  fact: document.querySelector('.header-facts strong').getBoundingClientRect().right,
+                  vw: window.innerWidth})
+                """)
+            XCTAssertLessThanOrEqual(try XCTUnwrap(metrics["scrollWidth"]), width, "\(width)")
+            XCTAssertLessThanOrEqual(try XCTUnwrap(metrics["h1"]), width, "title at \(width)")
+            XCTAssertLessThanOrEqual(try XCTUnwrap(metrics["fact"]), width, "fact at \(width)")
+        }
+    }
+
     /// Loads `html` in a web view `width` points wide and returns the numbers `script` prints as
     /// a JSON object.
     private func measure(html: String, width: Double, script: String) async throws -> [String: Double] {
