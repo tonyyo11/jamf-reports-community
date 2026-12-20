@@ -132,6 +132,21 @@ final class AuditRowsTests: XCTestCase {
         XCTAssertTrue(drift.resolved.isEmpty)
     }
 
+    /// A config.yaml that is there and does not load says nothing about where the Platform checks
+    /// run: their earlier rows are unknown, as for a source turned off, not resolved.
+    func testAnUnreadConfigMakesThePlatformChecksUnknown() {
+        let scope = finding("platform", "Empty platform scope")
+        XCTAssertEqual(
+            AuditRows.platformSource(read: (nil, true), workspace: "example"), .unread)
+        XCTAssertEqual(
+            AuditRows.platformSource(read: (nil, false), workspace: "example"), .inAudit)
+        let now = AuditRows.platformFindings(.unread) { [scope] }
+        XCTAssertNil(now)
+        let drift = AuditRows.drift(
+            audit: [], before: [scope], platform: now, platformBefore: nil)
+        XCTAssertTrue(drift.resolved.isEmpty)
+    }
+
     func testTurningTheSourceOffLeavesThePlatformChecksOut() {
         let route = PlatformRoute.profile("example-platform")
         XCTAssertTrue(AuditRows.includesPlatform(route: route, workspace: "example", collectSkip: []))

@@ -284,6 +284,7 @@ versions in this repository map to git tags.
 - Compliance Posture says the mSCP results could not be read when their folder is a link or a plain file, cannot be listed, or sits in a data folder the app does not use, instead of showing the control-gap view with no note.
 - The text shown for a config.yaml that cannot be read no longer includes the file's folder path when the file is missing, too large, not UTF-8 text or not a regular file.
 - Saving Notifications, Customize or AI settings over a config.yaml the app cannot read is refused with a message, instead of replacing the settings in that file with defaults.
+- With config.yaml unreadable, Audit no longer reports earlier Platform API findings as resolved: they are unknown until the file reads again, and the existing note says the Platform checks are not in the findings.
 - With config.yaml unreadable, the Scoring card no longer says no security agent or mSCP baseline is set up beside its own line that the file could not be read: those rows read Could not be read.
 - Compliance Posture says so when config.yaml is there and cannot be read, instead of showing the control-gap view as if no mSCP baselines were set up.
 - When Security Posture or Compliance Posture cannot read its folder, the screen shows the error alone: no banner saying the data was never collected, and no banding note above it on Compliance Posture. The re-run hint is offered for a corrupt file, not for a folder the app refuses to use. With config.yaml unread, the Scoring card no longer says its list is the defaults.

@@ -12,6 +12,15 @@ enum AuditRows {
         case turnedOff
         /// The `audit-platform` snapshot holds them.
         case snapshot
+        /// config.yaml is there and did not load, so where they run is unknown.
+        case unread
+    }
+
+    /// For a screen's display read: a config.yaml that did not load is unknown, not absent.
+    static func platformSource(
+        read: (config: ReportConfig?, unreadable: Bool), workspace: String
+    ) -> PlatformSource {
+        read.unreadable ? .unread : platformSource(config: read.config, workspace: workspace)
     }
 
     static func platformSource(config: ReportConfig?, workspace: String) -> PlatformSource {
@@ -31,13 +40,14 @@ enum AuditRows {
     }
 
     /// The Platform checks' findings for `drift`: none to add when the audit holds them, nil
-    /// (unknown) when turned off or when `read` cannot read the snapshot.
+    /// (unknown) when turned off, when config.yaml could not be read or when `read` cannot read
+    /// the snapshot.
     static func platformFindings(
         _ source: PlatformSource, read: () -> [AuditFinding]?
     ) -> [AuditFinding]? {
         switch source {
         case .inAudit: []
-        case .turnedOff: nil
+        case .turnedOff, .unread: nil
         case .snapshot: read()
         }
     }
