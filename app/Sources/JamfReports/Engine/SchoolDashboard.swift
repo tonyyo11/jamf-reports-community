@@ -763,26 +763,32 @@ struct SchoolDashboard: Sendable {
         guard let data = BoundedFile.readLogged(newest, inside: dataDir) else {
             throw SchoolDashboardError.noCachedData(names: names)
         }
-        // `null` is how jamf-cli saves an empty list; `flattenSchoolList` reads it as none. A
-        // number or a string is not a list and stays an error, as it was before.
+        // `null` is how jamf-cli saves an empty list. An answer that is no list of records (an
+        // error object, a number, a string) is reported, as the Overview reader reports it
+        // (`SchoolFleetService.listRows`), not drawn as an empty tab.
         let object = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
-        guard object is NSNull || JSONSerialization.isValidJSONObject(object) else {
-            throw CocoaError(.propertyListReadCorrupt)
+        guard schoolListRows(object) != nil else {
+            throw SchoolListUnreadable(names: names)
         }
         return object
     }
 
-    /// Normalize school JSON to a flat array of dicts: what `ReportEngine.recordRows` reads
-    /// (a list, `null` or a `results` envelope), then the other envelope shapes this loader has
-    /// always taken (`{items: [...]}`, `{nodes: [...]}`, `{data: [...]}`).
-    private func flattenSchoolList(_ raw: Any) -> [[String: Any]] {
+    /// The rows of a School list: what `ReportEngine.recordRows` reads (a list, `null` or a
+    /// `results` envelope), then the other envelope shapes this loader has always taken
+    /// (`{items: [...]}`, `{nodes: [...]}`, `{data: [...]}`); nil for any other answer.
+    private func schoolListRows(_ raw: Any) -> [[String: Any]]? {
         if let rows = ReportEngine.recordRows(of: raw) { return rows }
         if let dict = raw as? [String: Any] {
             for key in ["items", "nodes", "data"] {
                 if let arr = dict[key] as? [[String: Any]] { return arr }
             }
         }
-        return []
+        return nil
+    }
+
+    /// The rows of an answer `loadSchoolJSON` has already checked is a list.
+    private func flattenSchoolList(_ raw: Any) -> [[String: Any]] {
+        schoolListRows(raw) ?? []
     }
 
     private func stringField(_ item: [String: Any], _ keys: [String]) -> String {
@@ -824,6 +830,16 @@ struct SchoolDashboard: Sendable {
 }
 
 // MARK: - Errors
+
+/// A saved School list that is neither a list of records nor `null`. A failure of that tab, not
+/// an absent source: the file is there and says nothing the tab can draw.
+struct SchoolListUnreadable: Error, LocalizedError {
+    let names: [String]
+
+    var errorDescription: String? {
+        "The saved School snapshot for \(names.joined(separator: ", ")) is not a list of records"
+    }
+}
 
 enum SchoolDashboardError: Error, LocalizedError, SheetSkippable {
     case noCachedData(names: [String])
