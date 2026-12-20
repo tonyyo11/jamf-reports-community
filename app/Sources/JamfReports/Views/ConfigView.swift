@@ -626,10 +626,18 @@ func actionsMenuLabel(name: String) -> String {
     return trimmed.isEmpty ? L("Actions for agent") : L("Actions for \(trimmed)")
 }
 
-/// Spoken name of an icon-only remove button: what it removes, by name when it has one.
-func removeButtonLabel(noun: String, name: String) -> String {
+enum RemovableConfigItem { case benchmark, extensionAttribute }
+
+/// Spoken name of an icon-only remove button: what it removes, by name when it has one. One
+/// whole sentence per item, since a translated noun cannot be slotted into another language's.
+func removeButtonLabel(_ item: RemovableConfigItem, name: String) -> String {
     let trimmed = name.trimmingCharacters(in: .whitespaces)
-    return trimmed.isEmpty ? L("Remove \(noun)") : L("Remove \(noun) \(trimmed)")
+    switch (item, trimmed.isEmpty) {
+    case (.benchmark, true): return L("Remove benchmark")
+    case (.benchmark, false): return L("Remove benchmark \(trimmed)")
+    case (.extensionAttribute, true): return L("Remove extension attribute")
+    case (.extensionAttribute, false): return L("Remove extension attribute \(trimmed)")
+    }
 }
 
 // MARK: - Custom EAs tab
@@ -709,7 +717,7 @@ private struct EACardEdit: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 24)
-                .accessibilityLabel("Remove \(ea.wrappedValue.name.isEmpty ? "extension attribute" : ea.wrappedValue.name)")
+                .accessibilityLabel(removeButtonLabel(.extensionAttribute, name: ea.wrappedValue.name))
                 .help("Remove this extension attribute mapping.")
             }
 
@@ -940,7 +948,7 @@ private struct PlatformTab: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(
-                                removeButtonLabel(noun: "benchmark", name: benchmark.wrappedValue))
+                                removeButtonLabel(.benchmark, name: benchmark.wrappedValue))
                         }
                     }
                     PNPButton(title: L("Add benchmark"), icon: "plus", style: .ghost, size: .sm, action: { ws.addComplianceBenchmark() })

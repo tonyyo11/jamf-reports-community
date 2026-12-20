@@ -327,8 +327,25 @@ final class AccessibilitySweepTests: XCTestCase {
 
     /// Icon-only remove buttons say what they remove.
     func testRemoveButtonLabelNamesTarget() {
-        XCTAssertEqual(removeButtonLabel(noun: "benchmark", name: "CIS Level 1"),
+        XCTAssertEqual(removeButtonLabel(.benchmark, name: "CIS Level 1"),
                        "Remove benchmark CIS Level 1")
-        XCTAssertEqual(removeButtonLabel(noun: "benchmark", name: "  "), "Remove benchmark")
+        XCTAssertEqual(removeButtonLabel(.benchmark, name: "  "), "Remove benchmark")
+        XCTAssertEqual(removeButtonLabel(.extensionAttribute, name: "FileVault Status"),
+                       "Remove extension attribute FileVault Status")
+        XCTAssertEqual(removeButtonLabel(.extensionAttribute, name: ""),
+                       "Remove extension attribute")
+    }
+
+    /// The noun is part of the translated sentence, not an English word inside it.
+    func testRemoveButtonLabelIsOneTranslatedSentence() {
+        let labels = Localization.$isPseudo.withValue(true) {
+            [RemovableConfigItem.benchmark, .extensionAttribute].flatMap {
+                [removeButtonLabel($0, name: "X"), removeButtonLabel($0, name: "")]
+            }
+        }
+        for label in labels {
+            XCTAssertTrue(label.hasPrefix("\u{27E6}") && label.hasSuffix("\u{27E7}"), label)
+            XCTAssertEqual(label.components(separatedBy: "\u{27E6}").count, 2, label)
+        }
     }
 }

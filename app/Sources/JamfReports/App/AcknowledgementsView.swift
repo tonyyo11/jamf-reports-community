@@ -44,7 +44,7 @@ struct AcknowledgementsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $selection) {
+            Picker(L("Acknowledgements"), selection: $selection) {
                 ForEach(Tab.allCases) { tab in
                     Text(tab.rawValue).tag(tab)
                 }

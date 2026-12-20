@@ -184,7 +184,7 @@ struct SchedulesView: View {
                         .font(.footnote).foregroundStyle(Theme.Colors.fgMuted)
                 }
                 Spacer()
-                Toggle("", isOn: managedModeBinding)
+                Toggle(L("Managed automation"), isOn: managedModeBinding)
                     .toggleStyle(.switch)
                     .labelsHidden()
                     .disabled(workspace.demoMode)
@@ -1088,7 +1088,7 @@ private struct NewScheduleSheet: View {
                     }
 
                     formRow(label: L("Enabled")) {
-                        Toggle("", isOn: $form.enabled).labelsHidden()
+                        Toggle(L("Enabled"), isOn: $form.enabled).labelsHidden()
                     }
 
                     FieldHelp(text: L("Cadence preview: \(form.scheduleString)"))
