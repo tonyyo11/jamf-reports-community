@@ -30,16 +30,48 @@ struct CollectedEACandidate: Identifiable, Sendable, Equatable {
 struct CollectedEARead: Sendable {
     var candidates: [CollectedEACandidate]
     var unreadable: [String]
+    /// The newest `ea-results` file was cut short: its rows are the part that could be salvaged.
+    var valuesSalvaged = false
+
+    /// A candidate with no value may have one in the part of the file that is missing.
+    var valuesIncomplete: Bool {
+        unreadable.contains(CollectedEACandidates.valuesKind) || valuesSalvaged
+    }
+
+    /// What the walkthrough says about the files it could not read whole; nil when all read.
+    var warning: String? {
+        var sentences: [String] = []
+        if unreadable.contains(CollectedEACandidates.valuesKind) {
+            sentences.append(L("The collected values file could not be read, so no values are shown."))
+        } else if valuesSalvaged {
+            sentences.append(L("The newest collected values file was cut short, so the list may be missing Extension Attributes and values."))
+        }
+        if unreadable.contains(CollectedEACandidates.definitionsKind) {
+            sentences.append(L("The Extension Attribute definitions could not be read, so types are guessed from the values and an Extension Attribute with no values is missing."))
+        }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+
+    /// The caption of a defined Extension Attribute that has no value in the list.
+    var noValuesNote: String {
+        valuesIncomplete
+            ? L("Defined in Jamf Pro; no values could be read")
+            : L("Defined in Jamf Pro; no values collected yet")
+    }
 }
 
 enum CollectedEACandidates {
     static let sampleCap = 50
+    static let valuesKind = "ea-results"
+    static let definitionsKind = "computer-extension-attributes"
 
     /// Candidates from the newest `ea-results` and `computer-extension-attributes` snapshots of
     /// `dataDir`, flagged against the columns `config.yaml` already tracks. A kind with no file
-    /// is absent; a kind whose file cannot be read or decoded is named in `unreadable`.
+    /// is absent; a kind whose file cannot be read or decoded is named in `unreadable`, and an
+    /// `ea-results` file read only in part (`EAResultRow.isSalvageReason`) is `valuesSalvaged`.
     static func load(dataDir: URL, tracked: Set<String>) -> CollectedEARead {
         var unreadable: [String] = []
+        var salvaged = false
         func read<T>(_ kind: String, decode: (Data) -> T?) -> T? {
             guard let file = FileManager.newestJSONFile(
                 in: dataDir.appendingPathComponent(kind, isDirectory: true)) else { return nil }
@@ -50,13 +82,17 @@ enum CollectedEACandidates {
             unreadable.append(kind)
             return nil
         }
-        let rows = read("ea-results") { EAResultRow.decodeSnapshot($0).rows } ?? []
-        let definitions = read("computer-extension-attributes") {
+        let rows = read(valuesKind) { data -> [EAResultRow]? in
+            let decoded = EAResultRow.decodeSnapshot(data)
+            salvaged = EAResultRow.isSalvageReason(decoded.reason)
+            return decoded.rows
+        } ?? []
+        let definitions = read(definitionsKind) {
             try? JSONDecoder().decode([ExtensionAttribute].self, from: $0)
         } ?? []
         return CollectedEARead(
             candidates: build(rows: rows, definitions: definitions, tracked: tracked),
-            unreadable: unreadable)
+            unreadable: unreadable, valuesSalvaged: salvaged)
     }
 
     static func build(

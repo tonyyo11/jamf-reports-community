@@ -10,6 +10,8 @@ import TipKit
 @MainActor
 struct CSVEAWalkthroughSheet: View {
     let profile: String
+    /// A read to show instead of reading the workspace: a preview and a test hand it in.
+    var preloaded: CollectedEARead?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorSchemeContrast) private var contrast
@@ -34,6 +36,10 @@ struct CSVEAWalkthroughSheet: View {
     /// The CSV the operator imported; nil while showing the collected EAs.
     @State private var importedCSVName: String?
     @State private var loaded = false
+    /// The collected read, so the empty state can tell a file that could not be read from none.
+    @State private var collected: CollectedEARead?
+    /// A collected file could not be read whole. Its own state: an adoption clears `adoptError`.
+    @State private var loadWarning: String?
     @State private var adoptError: String?
     @State private var confirmation: String?
     /// The save left notes (a block left as typed, a copy made), so the banner warns.
@@ -58,6 +64,9 @@ struct CSVEAWalkthroughSheet: View {
                     } else {
                         candidatesCard
                     }
+                    if let loadWarning {
+                        errorBanner(loadWarning)
+                    }
                     if let adoptError {
                         errorBanner(adoptError)
                     }
@@ -73,6 +82,7 @@ struct CSVEAWalkthroughSheet: View {
         .background(Theme.Colors.winBG)
         .task { await load() }
         // A banner appears mid-screen with no focus change, so VoiceOver would not say it.
+        .onChange(of: loadWarning) { _, text in announce(text) }
         .onChange(of: adoptError) { _, text in announce(text) }
         .onChange(of: confirmation) { _, text in announce(text) }
         // Esc dismisses. Hidden zero-size button with .cancelAction is the
@@ -343,17 +353,30 @@ struct CSVEAWalkthroughSheet: View {
                     message: L("This export looks like built-in inventory fields only. Re-export with your Extension Attribute columns added under \"Export-only fields\".")
                 )
             } else {
+                let text = Self.emptyState(read: collected, alreadyTracked: alreadyTrackedCount)
                 EmptyStateView(
-                    systemImage: "tablecells.badge.ellipsis",
-                    title: alreadyTrackedCount > 0
-                        ? L("Every collected EA is already tracked.")
-                        : L("No Extension Attributes collected yet."),
-                    message: alreadyTrackedCount > 0
-                        ? L("All \(alreadyTrackedCount) are in config.yaml.")
-                        : L("Refresh from the Overview to collect them, or import a CSV export once.")
-                )
+                    systemImage: "tablecells.badge.ellipsis", title: text.title,
+                    message: text.message)
             }
         }
+    }
+
+    /// The empty state of the collected list. A file that could not be read is not a fleet that
+    /// collected none, so it never says "collected yet"; everything left is already tracked wins
+    /// over it, since the banner names the unreadable file.
+    static func emptyState(
+        read: CollectedEARead?, alreadyTracked: Int
+    ) -> (title: String, message: String) {
+        if alreadyTracked > 0 {
+            return (L("Every collected EA is already tracked."),
+                    L("All \(alreadyTracked) are in config.yaml."))
+        }
+        if read?.unreadable.isEmpty == false {
+            return (L("Collected Extension Attributes could not be read."),
+                    L("Refresh from the Overview to collect them again, or import a CSV export once."))
+        }
+        return (L("No Extension Attributes collected yet."),
+                L("Refresh from the Overview to collect them, or import a CSV export once."))
     }
 
     private func errorBanner(_ message: String) -> some View {
@@ -414,22 +437,28 @@ struct CSVEAWalkthroughSheet: View {
 
     private func load() async {
         defer { loaded = true }
+        if let preloaded {
+            apply(preloaded)
+            return
+        }
         guard let dir = try? WorkspacePaths.dataDir(for: profile) else { return }
         let tracked = trackedColumns()
         let read = await Task.detached(priority: .utility) {
             CollectedEACandidates.load(dataDir: dir, tracked: tracked)
         }.value
+        apply(read)
+    }
+
+    private func apply(_ read: CollectedEARead) {
         let found = read.candidates
         let open = found.filter { !$0.alreadyTracked }
-        if !read.unreadable.isEmpty {
-            adoptError = L(
-                "An Extension Attribute file could not be read, so this list may be incomplete.")
-        }
+        collected = read
+        loadWarning = read.warning
         alreadyTrackedCount = found.count - open.count
         proposals = open.map(\.proposal)
         valueSamples = Dictionary(uniqueKeysWithValues: open.map { ($0.id, $0.sampleValues) })
         rowNotes = Dictionary(uniqueKeysWithValues: open.filter(\.hasNoValues).map {
-            ($0.id, L("Defined in Jamf Pro; no values collected yet"))
+            ($0.id, read.noValuesNote)
         })
         selected = Set(open.filter { !$0.hasNoValues && $0.type != "text" }.map(\.id))
     }
@@ -450,6 +479,8 @@ struct CSVEAWalkthroughSheet: View {
 
     private func importCSV(_ url: URL) {
         importedCSVName = url.lastPathComponent
+        collected = nil
+        loadWarning = nil
         adoptError = nil
         confirmation = nil
         proposals = []
@@ -563,3 +594,54 @@ struct CSVEAWalkthroughSheet: View {
         return Set(columns.filter { !$0.isEmpty })
     }
 }
+
+#if DEBUG
+private func previewCandidate(
+    _ name: String, values: Int = 0, type: String = "text", sample: String = ""
+) -> CollectedEACandidate {
+    CollectedEACandidate(
+        name: name, valueCount: values, distinctValueCount: min(values, 2), type: type,
+        sampleValue: sample, sampleValues: sample.isEmpty ? [] : [sample], alreadyTracked: false)
+}
+
+#Preview("EA sheet: values file unreadable") {
+    CSVEAWalkthroughSheet(
+        profile: "preview",
+        preloaded: CollectedEARead(
+            candidates: [
+                previewCandidate("Falcon State"), previewCandidate("Last Backup"),
+                previewCandidate("Disk Health"),
+            ],
+            unreadable: [CollectedEACandidates.valuesKind])
+    )
+    .frame(width: 460, height: 600)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("EA sheet: nothing readable") {
+    CSVEAWalkthroughSheet(
+        profile: "preview",
+        preloaded: CollectedEARead(
+            candidates: [],
+            unreadable: [
+                CollectedEACandidates.valuesKind, CollectedEACandidates.definitionsKind,
+            ])
+    )
+    .frame(width: 460, height: 600)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("EA sheet: values cut short") {
+    CSVEAWalkthroughSheet(
+        profile: "preview",
+        preloaded: CollectedEARead(
+            candidates: [
+                previewCandidate("Falcon State", values: 41, type: "boolean", sample: "connected"),
+                previewCandidate("Last Backup"),
+            ],
+            unreadable: [CollectedEACandidates.definitionsKind], valuesSalvaged: true)
+    )
+    .frame(width: 460, height: 600)
+    .preferredColorScheme(.dark)
+}
+#endif

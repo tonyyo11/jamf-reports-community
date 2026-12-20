@@ -39582,46 +39582,6 @@
         }
       }
     },
-    "An Extension Attribute file could not be read, so this list may be incomplete." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eine Datei mit Erweiterungsattributen konnte nicht gelesen werden, daher ist diese Liste möglicherweise unvollständig."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer un archivo de atributos de extensión, por lo que esta lista puede estar incompleta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un fichier d’attributs d’extension n’a pas pu être lu ; cette liste peut donc être incomplète."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non è stato possibile leggere un file di attributi di estensione, quindi questo elenco potrebbe essere incompleto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拡張属性のファイルを読み取れなかったため、この一覧は不完全な可能性があります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível ler um arquivo de atributos de extensão, então esta lista pode estar incompleta."
-          }
-        }
-      }
-    },
     "An earlier copy of %@ in config.yaml was removed with the last one. A copy of the file as it was is at %@." : {
       "localizations" : {
         "de" : {
@@ -52175,6 +52135,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Coletado"
+          }
+        }
+      }
+    },
+    "Collected Extension Attributes could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die erfassten Erweiterungsattribute konnten nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los atributos de extensión recopilados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les attributs d’extension collectés n’ont pas pu être lus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere gli attributi di estensione raccolti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集済みの拡張属性を読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os atributos de extensão coletados."
           }
         }
       }
@@ -65091,6 +65091,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Definido no Jamf Pro; ainda sem valores coletados"
+          }
+        }
+      }
+    },
+    "Defined in Jamf Pro; no values could be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Jamf Pro definiert; es konnten keine Werte gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definido en Jamf Pro; no se han podido leer valores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Défini dans Jamf Pro ; aucune valeur n’a pu être lue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definito in Jamf Pro; non è stato possibile leggere alcun valore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Proで定義済み。値を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definido no Jamf Pro; não foi possível ler nenhum valor"
           }
         }
       }
@@ -130661,6 +130701,46 @@
         }
       }
     },
+    "Refresh from the Overview to collect them again, or import a CSV export once." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren Sie in der Übersicht, um sie erneut zu erfassen, oder importieren Sie einmalig einen CSV-Export."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualice desde Resumen para recopilarlos de nuevo o importe una vez una exportación CSV."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualisez depuis la vue d’ensemble pour les collecter à nouveau, ou importez une fois un export CSV."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornare dalla Panoramica per raccoglierli di nuovo, oppure importare una volta un’esportazione CSV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概要から更新して再度収集するか、CSVエクスポートを1回取り込んでください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize pela Visão geral para coletá-los de novo ou importe uma exportação CSV uma vez."
+          }
+        }
+      }
+    },
     "Refresh from the Overview to collect them, or import a CSV export once." : {
       "localizations" : {
         "de" : {
@@ -154783,6 +154863,46 @@
         }
       }
     },
+    "The Extension Attribute definitions could not be read, so types are guessed from the values and an Extension Attribute with no values is missing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Definitionen der Erweiterungsattribute konnten nicht gelesen werden; daher werden die Typen aus den Werten abgeleitet, und ein Erweiterungsattribut ohne Werte fehlt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer las definiciones de los atributos de extensión, así que los tipos se deducen de los valores y falta todo atributo de extensión sin valores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les définitions des attributs d’extension n’ont pas pu être lues ; les types sont donc déduits des valeurs et un attribut d’extension sans valeur est absent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere le definizioni degli attributi di estensione, quindi i tipi vengono dedotti dai valori e un attributo di estensione senza valori non compare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張属性の定義を読み取れなかったため、種類は値から推測され、値のない拡張属性は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler as definições dos atributos de extensão, então os tipos são deduzidos dos valores e um atributo de extensão sem valores fica de fora."
+          }
+        }
+      }
+    },
     "The Health Audit and Devices flag a Mac MDM still reaches when its last check-in, or its last inventory, is more than this many days behind its last contact." : {
       "localizations" : {
         "de" : {
@@ -156545,6 +156665,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler os dados coletados, então as parcelas não são exibidas."
+          }
+        }
+      }
+    },
+    "The collected values file could not be read, so no values are shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei mit den erfassten Werten konnte nicht gelesen werden, daher werden keine Werte angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer el archivo de valores recopilados, así que no se muestra ningún valor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier des valeurs collectées n’a pas pu être lu ; aucune valeur n’est donc affichée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere il file dei valori raccolti, quindi non viene mostrato alcun valore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集済みの値のファイルを読み取れなかったため、値は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o arquivo de valores coletados, então nenhum valor é exibido."
           }
         }
       }
@@ -158621,6 +158781,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O nome criado a partir deste rótulo não é um nome de perfil utilizável."
+          }
+        }
+      }
+    },
+    "The newest collected values file was cut short, so the list may be missing Extension Attributes and values." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueste Datei mit den erfassten Werten wurde abgeschnitten, daher fehlen in der Liste möglicherweise Erweiterungsattribute und Werte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de valores recopilados más reciente está cortado, así que es posible que falten atributos de extensión y valores en la lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier des valeurs collectées le plus récent est tronqué ; il peut donc manquer des attributs d’extension et des valeurs dans la liste."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file dei valori raccolti più recente è stato troncato, quindi nell’elenco potrebbero mancare attributi di estensione e valori."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の収集済みの値のファイルが途中で切れていたため、一覧に拡張属性や値が不足している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de valores coletados mais recente foi cortado, então a lista pode estar sem atributos de extensão e valores."
           }
         }
       }
