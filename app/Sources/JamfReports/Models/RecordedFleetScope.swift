@@ -296,6 +296,20 @@ extension FleetScope {
 }
 
 extension RecordedFleetScope {
+    /// Whether two days left out the same devices: the same count left out, the same count with
+    /// no flag and the same sources unreadable, for the mobile devices too when `mobile`. Two days
+    /// with no marker count the same (both whole fleet); one without does not.
+    static func sameDevicesLeftOut(
+        _ one: RecordedFleetScope?, _ other: RecordedFleetScope?, mobile: Bool
+    ) -> Bool {
+        guard let one, let other else { return one == nil && other == nil }
+        return one.macsLeftOut == other.macsLeftOut
+            && (one.macsUnknown ?? 0) == (other.macsUnknown ?? 0)
+            && Set(one.unreadableSources ?? []) == Set(other.unreadableSources ?? [])
+            && (!mobile || one.mobileLeftOut == other.mobileLeftOut
+                && (one.mobileUnknown ?? 0) == (other.mobileUnknown ?? 0))
+    }
+
     /// Whether `keys` leave out the Macs this marker says the day left out: the same count left
     /// out, the same count with no flag, the same sources unreadable. Keys a later run derives
     /// from the newest files stand for the day only when they reproduce this; a newer file, a

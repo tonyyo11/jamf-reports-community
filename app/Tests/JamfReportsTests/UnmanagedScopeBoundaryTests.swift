@@ -17,13 +17,45 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
 
     private func day(
         _ date: String, scope: RecordedFleetScope? = nil, devices: Int = 100,
-        mobileCount: Int? = 3
+        mobileCount: Int? = 3, shares: Bool = true
     ) -> DailySummary {
         DailySummary(
             date: date, totalDevices: devices, fileVaultPct: 90, compliancePct: nil,
             staleCount: 5, osCurrentPct: 70, crowdstrikePct: nil, patchPct: 80,
-            source: "jamf-cli", mobileDeviceCount: mobileCount, protectMatched: share,
-            securityCloudMatched: share, fleetScope: scope)
+            source: "jamf-cli", mobileDeviceCount: mobileCount,
+            protectMatched: shares ? share : nil, securityCloudMatched: shares ? share : nil,
+            fleetScope: scope)
+    }
+
+    // MARK: a share kept from an earlier run
+
+    /// A rebuild carries the earlier match shares only from a day that left out the same Macs:
+    /// finalize can withhold the new match, and the share kept must describe the marker's Macs.
+    func testARebuildKeepsAnEarlierMatchShareOnlyFromADayThatLeftOutTheSameDevices() {
+        func scope(macs: Int, mobile: Int = 2) -> RecordedFleetScope {
+            RecordedFleetScope(
+                macsKey: Self.out, mobileKey: Self.out, macsLeftOut: macs, mobileLeftOut: mobile)
+        }
+        func rebuilt(_ morning: RecordedFleetScope, _ evening: RecordedFleetScope) -> DailySummary {
+            day("2026-12-01", scope: evening, shares: false)
+                .filling(from: day("2026-12-01", scope: morning))
+        }
+        let same = rebuilt(scope(macs: 4), scope(macs: 4))
+        XCTAssertEqual([same.protectMatched, same.securityCloudMatched], [share, share])
+        let otherMacs = rebuilt(scope(macs: 4), scope(macs: 5))
+        XCTAssertNil(otherMacs.protectMatched)
+        XCTAssertNil(otherMacs.securityCloudMatched)
+        let otherMobile = rebuilt(scope(macs: 4, mobile: 2), scope(macs: 4, mobile: 3))
+        XCTAssertEqual(otherMobile.protectMatched, share, "Protect matches Macs only")
+        XCTAssertNil(otherMobile.securityCloudMatched, "the share counts the mobile devices too")
+        let unreadable = RecordedFleetScope(
+            macsKey: Self.out, mobileKey: Self.out, macsLeftOut: 4, mobileLeftOut: 2,
+            unreadableSources: ["compliance"])
+        XCTAssertNil(rebuilt(scope(macs: 4), unreadable).protectMatched)
+        XCTAssertEqual(
+            day("2026-12-01", shares: false).filling(from: day("2026-12-01")).protectMatched,
+            share,
+            "two whole-fleet days leave out the same devices: none")
     }
 
     // MARK: 26: a share that counts Macs and mobile devices

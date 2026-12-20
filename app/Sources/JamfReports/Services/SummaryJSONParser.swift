@@ -447,7 +447,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// `older`, only whole-fleet aggregates fill, and `fleetScope` is always this run's (nil
     /// included), so the figures and the marker that describes them stay one day's. The same
     /// for a population this run measured as empty (`withholds`): its nil figures say none is
-    /// kept, so the morning's would sit beside a count of zero.
+    /// kept, so the morning's would sit beside a count of zero. A match share (Protect, Security
+    /// Cloud) is also kept only from a day that left out the same devices
+    /// (`RecordedFleetScope.sameDevicesLeftOut`): finalize may withhold a new match, and the
+    /// share it keeps must not describe other Macs than the marker beside it.
     func filling(from older: DailySummary) -> DailySummary {
         let differs = withholds(from: older)
         let olderIsReal = older.complianceIsProxy == false && complianceIsProxy != false
@@ -506,7 +509,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
             products: products.map { Array(Set($0).union(older.products ?? [])).sorted() }
                 ?? older.products,
             protectComputerCount: protectComputerCount ?? older.protectComputerCount,
-            protectMatched: protectMatched ?? olderMacs?.protectMatched,
+            protectMatched: protectMatched ?? (
+                RecordedFleetScope.sameDevicesLeftOut(fleetScope, older.fleetScope, mobile: false)
+                    ? olderMacs?.protectMatched : nil),
             protectOpenAlerts: protectAlertsFromOlder ? older.protectOpenAlerts : protectOpenAlerts,
             protectAlertCounts: protectAlertsFromOlder
                 ? older.protectAlertCounts : protectAlertCounts,
@@ -518,7 +523,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
             // The share counts Macs and mobile devices both, so either population's scope or an
             // empty measurement of it stops the older share.
             securityCloudMatched: securityCloudMatched
-                ?? (differs.macs || differs.mobile ? nil : older.securityCloudMatched),
+                ?? (differs.macs || differs.mobile
+                    || !RecordedFleetScope.sameDevicesLeftOut(
+                        fleetScope, older.fleetScope, mobile: true)
+                    ? nil : older.securityCloudMatched),
             securityCloudRiskCounts: securityCloudFromOlder
                 ? older.securityCloudRiskCounts : securityCloudRiskCounts,
             osMajorCounts: Self.mergedByPlatform(
