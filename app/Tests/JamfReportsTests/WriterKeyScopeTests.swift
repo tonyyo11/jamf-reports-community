@@ -84,6 +84,27 @@ final class WriterKeyScopeTests: XCTestCase {
         inputs.summaries = [day(RecordedFleetScope(macsKey: Self.out))]
         XCTAssertEqual(inputs.staleIncludedBinaryMissing, 0, "a scoped day, and this run is not")
     }
+
+    /// A day's note says no Mac was counted, or the mobile devices were not, unless the marker
+    /// holds the writer's key for that population: another text counted neither.
+    func testTheNoteReadsTheWritersKeysForAbsentAndUncounted() throws {
+        func note(_ scope: RecordedFleetScope, hasMacs: Bool, hasMobile: Bool) throws
+            -> FleetScopeNote
+        {
+            try XCTUnwrap(FleetScopeNote(
+                recorded: scope, hasMacs: hasMacs, hasMobile: hasMobile))
+        }
+        let writer = RecordedFleetScope(macsKey: Self.out, mobileKey: Self.out)
+        let junk = RecordedFleetScope(macsKey: Self.junk, mobileKey: Self.junk)
+        XCTAssertFalse(try note(writer, hasMacs: false, hasMobile: true).macsAbsent)
+        XCTAssertFalse(try note(writer, hasMacs: false, hasMobile: true).mobileUncounted)
+        XCTAssertTrue(
+            try note(junk, hasMacs: false, hasMobile: true).macsAbsent,
+            "a Mac key that is not the writer's counted no Mac")
+        XCTAssertTrue(
+            try note(junk, hasMacs: false, hasMobile: true).mobileUncounted,
+            "a mobile key that is not the writer's counted no mobile device")
+    }
 }
 
 /// The matched shares count the inventory the day's own marker counted.

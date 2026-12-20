@@ -18,8 +18,8 @@ extension FleetScopeNote {
                 UnmanagedKeys.Source.init(rawValue:))),
             wholeFleetFigures: (recorded.securityWholeFleet ? [L("Security Posture")] : [])
                 + wholeFleet,
-            macsAbsent: !hasMacs && recorded.macsKey == nil,
-            mobileUncounted: hasMobile && recorded.mobileKey == nil,
+            macsAbsent: !hasMacs && !recorded.scopesMacs,
+            mobileUncounted: hasMobile && !recorded.scopesMobile,
             macsLeftOutNoBinary: recorded.macsLeftOutNoBinary)
     }
 
