@@ -81,8 +81,9 @@ final class HtmlReportAccessibilityTests: XCTestCase {
         let html = page(try report())
         XCTAssertTrue(html.contains("<html lang=\"en\""))
         XCTAssertTrue(html.contains("<a class=\"skip-link\" href=\"#main-content\">"))
-        XCTAssertTrue(html.contains("<main id=\"main-content\">"),
-                      "the skip link needs its target")
+        XCTAssertTrue(html.contains("<main id=\"main-content\" tabindex=\"-1\">"),
+                      "the skip link's target must take focus, or focus stays on the body")
+        XCTAssertTrue(html.contains("main:focus { outline: none; }"))
         XCTAssertTrue(html.contains(".skip-link:focus { top: 0; }"),
                       "the link is off screen until it takes focus")
     }

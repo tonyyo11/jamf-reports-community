@@ -162,6 +162,9 @@ footer code { overflow-wrap: anywhere; }
   text-decoration: none;
 }
 .skip-link:focus { top: 0; }
+/* The skip link's target takes focus so the next Tab starts inside it; it is not a
+   control, so it has no ring. */
+main:focus { outline: none; }
 /* HtmlSectionFormatters additions */
 .sev-pill { display: inline-block; padding: 0.15em 0.55em; border-radius: 4px;
             font-size: 0.75rem; font-weight: 600; letter-spacing: 0.03em; }
@@ -327,7 +330,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
     </div>
   </div>
 </header>
-<main id="main-content">
+<main id="main-content" tabindex="-1">
 <section class="summary-block" id="at-a-glance">
   <h2>At a glance</h2>
   <p class="glance-note">As of 2026-12-17. No earlier summary to compare with.</p>

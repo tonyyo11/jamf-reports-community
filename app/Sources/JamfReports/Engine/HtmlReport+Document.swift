@@ -39,7 +39,7 @@ extension HtmlReport {
         \(buildHeader(
             title: titleEscaped, facts: headerFacts(inputs, profile: profile),
             controls: controls) + scopeStrip(inputs))
-        <main id="main-content">
+        <main id="main-content" tabindex="-1">
         \(mainBody)
         </main>
         <footer>
@@ -346,6 +346,9 @@ extension HtmlReport {
           :target { transition: none; }
         }
         /* Print: light colours, no controls, and every group open (the script opens them
+        /* The skip link's target takes focus so the next Tab starts inside it; it is not a
+           control, so it has no ring. */
+        main:focus { outline: none; }
            before printing; the PDF export renders them open). */
         @media print {
           :root, [data-theme="dark"] {

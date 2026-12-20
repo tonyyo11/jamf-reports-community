@@ -208,7 +208,7 @@ final class HtmlReportLayoutTests: XCTestCase {
     }
 
     private func main(of html: String) throws -> String {
-        let start = try XCTUnwrap(html.range(of: "<main id=\"main-content\">"))
+        let start = try XCTUnwrap(html.range(of: "<main id=\"main-content\" tabindex=\"-1\">"))
         let end = try XCTUnwrap(html.range(of: "</main>"))
         return String(html[start.upperBound..<end.lowerBound])
     }
