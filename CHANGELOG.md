@@ -290,6 +290,7 @@ versions in this repository map to git tags.
 - A `branding.logo_path` outside the workspace now waits for a Confirm at first sight on a shared workspace, like an absolute report folder: reports show no logo until you confirm it in Config Doctor. A relative `branding.logo_path` that climbs out of the workspace with `..` is no longer read, as a report folder that does so already was not: the report has no logo and the run log says to use a full path.
 - When a scheduled run, or the app's own daily catch-up collect of a workspace you have not opened, is the first to see a shared workspace on a Mac, the webhook and a Protect login other than the workspace's own wait for a Confirm in Config Doctor, and the run logs one `[warn]` naming the workspace. A workspace first opened in the app or with the command line works as before. Settings and Config Doctor looking at another workspace's login no longer record a first look at it.
 - Config Doctor's Confirm on a changed value that is longer than the row can show is refused, as one with hidden characters already was: the row says to retype the value in the app, which saves and confirms it.
+- A workspace on storage the app counts as local whose `config.yaml` does not load now has its Jamf Pro backup held, with the run marked Partial and a Needs attention item, until `config.yaml` is repaired or Config Doctor is run. A workspace with no `config.yaml` still backs up.
 
 ### Removed
 

@@ -247,7 +247,7 @@ final class ProtectBackupTests: XCTestCase {
         let undecodable = try await attention(config: "thresholds: not-a-mapping\n", protect: .ok)
         XCTAssertEqual(undecodable, [
             .protectBackupSkipped: .raised("Protect not backed up: config.yaml does not decode"),
-            .proBackupChoiceNeeded: .cleared,
+            .proBackupChoiceNeeded: .raised(ProBackup.unreadableChoiceMessage),
         ])
         let none = try await attention(config: nil, protect: .ok)
         XCTAssertEqual(none, protectCleared,
@@ -510,6 +510,7 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertEqual(warns.count, 1, "\(lines.texts)")
         XCTAssertTrue(warns[0].hasPrefix("[warn] Jamf Protect not backed up"), warns[0])
         XCTAssertTrue(warns[0].contains("thresholds"), "the log line keeps the detail: \(warns[0])")
+        XCTAssertTrue(lines.texts.contains { $0.hasPrefix("[partial]") }, "\(lines.texts)")
     }
 
     func test_backup_skipsProtectOnSharedStorage() async throws {

@@ -74,7 +74,8 @@ final class ProBackupTests: XCTestCase {
             setting: .notChosen, place: "on OneDrive", decodeFailure: "thresholds: wrong type",
             hasScheduledHistory: { read += 1; return true }, graceRunsUsed: { read += 1; return 0 })
         else { return XCTFail("unknown must not back up") }
-        XCTAssertEqual(kind, .declined)
+        XCTAssertEqual(kind, .unreadable, "an unreadable choice is not a decision")
+        XCTAssertTrue(kind.makesRunPartial)
         XCTAssertTrue(reason.contains("config.yaml could not be read"), reason)
         XCTAssertFalse(reason.contains("thresholds: wrong type"),
                        "the error text goes in the log line, not the reason")
@@ -330,9 +331,9 @@ final class ProBackupTests: XCTestCase {
         XCTAssertTrue(warn.contains("thresholds"), "the log line keeps the detail: \(warn)")
         XCTAssertEqual(try backupFolders(ctx), ["20260101T010101"], "no manifest to carry a reason")
         XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 0)
-        XCTAssertNil(run.changes[.proBackupChoiceNeeded].flatMap {
-            if case .raised = $0 { return $0 } else { return nil }
-        })
+        guard case .raised(let message)? = run.changes[.proBackupChoiceNeeded]
+        else { return XCTFail("\(run.changes)") }
+        XCTAssertEqual(message, ProBackup.unreadableChoiceMessage)
     }
 
     /// With no pin, `shared_workspace.enabled: true` in a file that does not decode marks the
@@ -518,6 +519,24 @@ final class ProBackupTests: XCTestCase {
             XCTAssertTrue(
                 run.lines.contains { $0.hasPrefix("[warn] Jamf Pro not backed up") },
                 "\(what): \(run.lines)")
+            XCTAssertTrue(
+                run.lines.contains { $0.hasPrefix("[partial] Jamf Pro configuration is not") },
+                "an unreadable choice is not a decision, so the run is Partial: \(run.lines)")
+            guard case .raised(let message)? = run.changes[.proBackupChoiceNeeded]
+            else { return XCTFail("\(what): no Needs-attention item: \(run.changes)") }
+            XCTAssertTrue(message.contains("config.yaml") && message.contains("Config Doctor"),
+                          message)
+            XCTAssertFalse(message.contains(ctx.workspace.path), "no path in the item: \(message)")
+            XCTAssertEqual(ProBackupGrace.used(profile: ctx.profile), 0, "\(what): no grace")
+
+            // The run's outcome and process exit, as the scheduled backup and the CLI read them.
+            let watcher = CollectHonestyWatcher()
+            run.lines.forEach(watcher.observe)
+            XCTAssertTrue(watcher.incomplete, what)
+            let outcome = RunOutcome.backup(
+                code: run.exit, keptNothing: true, incomplete: watcher.incomplete)
+            XCTAssertEqual(outcome, .partial, what)
+            XCTAssertEqual(outcome.exitCode(passthrough: run.exit), 7, what)
 
             let read = ProBackup.readConfig(profile: ctx.profile)
             XCTAssertNotNil(
@@ -525,6 +544,23 @@ final class ProBackupTests: XCTestCase {
                     profile: ctx.profile, config: read.config, decodeFailure: read.failure),
                 "\(what): the Backups card says the choice is held back")
         }
+    }
+
+    /// The held-back run raises the item, and a run that can read the file again clears it.
+    func test_backup_theHeldBackItemClearsOnceConfigYamlReadsAgain() async throws {
+        let ctx = try makeContext(config: "thresholds: not-a-mapping\n")
+        let held = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
+        guard case .raised? = held.changes[.proBackupChoiceNeeded]
+        else { return XCTFail("\(held.changes)") }
+        XCTAssertEqual(try ctx.calls().count, 0)
+
+        try "thresholds:\n  stale_device_days: 30\n".write(
+            to: ctx.workspace.appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        let repaired = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
+        XCTAssertEqual(repaired.changes[.proBackupChoiceNeeded], .cleared)
+        XCTAssertEqual(try ctx.calls().count, 1, "\(repaired.lines)")
+        XCTAssertFalse(repaired.lines.contains { $0.contains("Jamf Pro not backed up") })
     }
 
     /// The two cases that stay local: no config.yaml at all, and one the app reads that says
