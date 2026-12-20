@@ -528,6 +528,7 @@ versions in this repository map to git tags.
 - A `config.yaml` that does not decode is now read as far as it goes in three more places: Present's saved fleet scope, the shared-workspace setting and the file-name prefix.
 - Config settings read for a run budget, notification organization name, period reports and the mobile and agent backfills now fall back to their defaults with a log line naming what the default changes, instead of silently.
 - Security Posture, Compliance Posture, Outreach, the Health Audit's mobile findings and the Scoring card now read the Unmanaged devices setting again when it is saved or a collect ends, where they kept the old note until you changed tabs.
+- The note under a page header draws the open eye, not the crossed one, when it says no unmanaged devices were left out.
 
 ## [2.12.0] - 2026-11-23
 

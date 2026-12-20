@@ -402,6 +402,15 @@ struct FleetScopeNote: Sendable, Equatable {
     /// summary's own share when a file is older than the cache limit.
     var readsNewestFiles = false
 
+    /// The switch is on and every count of devices it left out was read and is 0: nothing was
+    /// hidden, so the note is no loss to draw. A count that could not be read, a source that
+    /// could not be read and a flip since the run are not a measured zero.
+    var leftNothingOut: Bool {
+        (macsAbsent || macsLeftOut == 0) && !mobileUncounted && (mobileLeftOut ?? 0) == 0
+            && (unplatformedLeftOut ?? 0) == 0 && unreadableSources.isEmpty
+            && switchedSinceRun == nil && (macsLeftOut != nil || mobileLeftOut != nil)
+    }
+
     /// A note that only says devices are counted whole: nothing was left out, so nothing in it
     /// is a count of devices the switch hid.
     var countsEveryDevice: Bool {
