@@ -90,6 +90,38 @@ final class ExecutiveSummarySheetTests: XCTestCase {
         XCTAssertTrue(labels.contains("P1 Action Items (Gatekeeper gaps)"))
     }
 
+    /// The tiers bucket by the workspace's stale threshold, so their row labels and the AI
+    /// prompt name that threshold's day ranges, not the default 30-day ones.
+    func testTheTierRowsAndThePromptNameTheDayRangesOfTheStaleThreshold() {
+        let wb = Workbook()
+        let ws = wb.addSheet("Executive Summary")
+        var m = CoreDashboard.ExecutiveSummaryMetrics()
+        m.staleDays = 14
+        m.recentCount = 4
+        m.offlineCount = 3
+        m.inactiveCount = 2
+        m.dormantCount = 1
+        m.unagedCount = 5
+        CoreDashboard(config: ReportConfig(), dataDir: FileManager.default.temporaryDirectory,
+                      workbook: wb).renderExecutiveSummaryRows(into: ws, metrics: m)
+        let labels = ws.cells.compactMap { cell -> String? in
+            if case .string(let s) = cell.value { return s }
+            return nil
+        }
+        let tiers = ["Recent (0–14d)", "Stale — Offline (15–42d)", "Stale — Inactive (43–84d)",
+                     "Stale — Dormant (84d+)"]
+        for tier in tiers { XCTAssertTrue(labels.contains(tier), tier) }
+        XCTAssertFalse(labels.contains { $0.contains("30d") || $0.contains("180d") })
+        let at = labels.firstIndex(of: "Stale — Dormant (84d+)") ?? -1
+        XCTAssertEqual(labels[at + 2], CoreDashboard.notCountedLabel, "the row after the tiers")
+
+        let prompt = ReportNarrativeInput(metrics: m).promptContext()
+        for range in ["(0-14d)", "(15-42d)", "(43-84d)", "(84d+)"] {
+            XCTAssertTrue(prompt.contains(range), range)
+        }
+        XCTAssertFalse(prompt.contains("30d") || prompt.contains("180d"))
+    }
+
     func testRenderFormatsSecurityScore() {
         let wb = Workbook()
         let ws = wb.addSheet("Executive Summary")

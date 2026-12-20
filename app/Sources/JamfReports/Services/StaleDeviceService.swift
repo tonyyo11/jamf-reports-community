@@ -37,6 +37,15 @@ struct StaleDeviceService: Sendable {
             StaleRule(days: staleDays).band(forDays: days) == band
         }
 
+        /// The tier's day range under `staleDays`, from the stale rule's own bounds, for a row
+        /// label or the AI prompt: "0-30d", "31-90d", "91-180d", "180d+" at the default.
+        /// `separator` is the dash the caller's text uses.
+        func dayRange(staleDays: Int, separator: String) -> String {
+            let bounds = StaleRule(days: staleDays).bounds(of: band)
+            guard let upTo = bounds.upTo else { return "\(bounds.over)d+" }
+            return "\(max(0, bounds.over + 1))\(separator)\(upTo)d"
+        }
+
         /// The stale rule's age band this tier is.
         var band: StaleBand {
             switch self {

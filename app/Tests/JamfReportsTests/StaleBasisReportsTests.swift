@@ -201,6 +201,7 @@ final class StaleBasisReportsTests: XCTestCase {
         let metrics = CoreDashboard.executiveMetrics(
             config: widened.config, dataDir: widened.dataDir)
         XCTAssertEqual(metrics.recentCount, 1)
+        XCTAssertEqual(metrics.staleDays, widened.config.staleRule.days, "names the tiers' ranges")
         XCTAssertEqual(metrics.offlineCount, 1, "inventory 50 days old: 31 to 90")
         XCTAssertEqual(metrics.dormantCount, 1, "inventory 200 days old: past 180")
     }
