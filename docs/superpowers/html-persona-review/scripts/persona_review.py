@@ -467,6 +467,11 @@ def digest_notes(pid, digests):
                         "solid colour only (SVG text, or text over a gradient or image), "
                         "so those passes are not proof"
                     )
+                if info.get("notKeyboardFocus"):
+                    notes.append(
+                        f"{name}: {info['notKeyboardFocus']} controls did not take keyboard "
+                        "focus under script focus, so their focus indicator was not checked"
+                    )
                 if p.get("truncated"):
                     notes.append(f"{name}: {p['truncated']} findings past the cap are not listed")
                 if p.get("checked") == 0:
@@ -1053,7 +1058,12 @@ def selftest_merge(d):
     (run / "findings-fleet-owner.json").write_text(json.dumps([good, judged]), encoding="utf-8")
     assert cli("merge", str(run))[0] == 2  # no digest: what was not measured is unknown
     assert not (run / "findings.json").exists()  # and nothing was written before it was known
-    probes = [("contrast", {"skipped": 3}), ("headings", {}), ("names", {})]
+    probes = [
+        ("contrast", {"skipped": 3}),
+        ("focus", {"notKeyboardFocus": 4}),
+        ("headings", {}),
+        ("names", {}),
+    ]
     view = {
         "state": {"view": "1280px light"},
         "probes": [dict(probe=n, checked=5, info=i) for n, i in probes],
@@ -1062,6 +1072,11 @@ def selftest_merge(d):
     code, out, err = cli("merge", str(run))
     text = (run / "findings.md").read_text(encoding="utf-8")
     assert code == 0 and "contrast in 1280px light: 3 text nodes skipped" in text, (out, err)
+    assert "focus in 1280px light: 4 controls did not take keyboard focus" in text, text
+    view["probes"][1]["info"]["notKeyboardFocus"] = 0  # a zero count is not a note
+    write_digest(run, view)
+    assert cli("merge", str(run))[0] == 0
+    assert "keyboard focus under script" not in (run / "findings.md").read_text()
     names = view["probes"].pop()  # a probe the seat never ran has no result to show
     write_digest(run, view)
     assert cli("merge", str(run))[0] == 0
