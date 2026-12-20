@@ -117,19 +117,32 @@ final class FleetScopeScreensTests: XCTestCase {
     }
 
     /// The exposure count and the version chart come from the `os_version` rows, an aggregate
-    /// over every Mac, so the headline and the export footnote count against every Mac too:
-    /// "28 of 26 Macs" is what the kept total says.
+    /// over every Mac, so the headline and the export footnote count against the rows' own sum:
+    /// "28 of 26 Macs" is what the kept total says, and a managed-only report holds fewer Macs
+    /// than the run's whole fleet.
     func testTheVersionRowsAreCountedAgainstTheMacsTheyCover() throws {
+        var managedOnly = SecurityPostureService.Snapshot(
+            totalDevices: 20, fileVaultEncrypted: nil, sipEnabled: nil, firewallEnabled: nil,
+            gatekeeperEnabled: nil,
+            osVersions: [
+                .init(osVersion: "26.1", count: 18, pct: 69.2),
+                .init(osVersion: "15.7", count: 8, pct: 30.8),
+            ], sourceFile: nil, snapshotDate: nil)
+        managedOnly.wholeFleetMacs = 66
+        XCTAssertEqual(
+            SecurityPostureView.versionRowsTotal(managedOnly), 26,
+            "the rows' own sum, not the run's whole fleet of 66 or the kept 20")
+
         let scoped = SecurityPostureService.load(profile: profile, scope: Self.on)
         XCTAssertEqual(scoped.totalDevices, 26, "set up: the shares count the kept Macs")
-        XCTAssertEqual(SecurityPostureView.versionRowsTotal(scoped), 30)
+        XCTAssertEqual(SecurityPostureView.versionRowsTotal(scoped), 29, "the rows' own sum")
         XCTAssertEqual(
             SecurityPostureView.osFootnote(
                 hasTotal: scoped.hasTotal, total: SecurityPostureView.versionRowsTotal(scoped),
                 demo: false),
-            "Source: pro report security · 30 devices")
+            "Source: pro report security · 29 devices")
         let off = SecurityPostureService.load(profile: profile, scope: .whole)
-        XCTAssertEqual(SecurityPostureView.versionRowsTotal(off), 30)
+        XCTAssertEqual(SecurityPostureView.versionRowsTotal(off), 29)
         XCTAssertEqual(SecurityPostureView.versionRowsTotal(.empty), 0)
     }
 

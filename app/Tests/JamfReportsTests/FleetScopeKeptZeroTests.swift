@@ -184,6 +184,9 @@ final class FleetScopeKeptZeroTests: XCTestCase {
         XCTAssertEqual(posture.totalDevices, 0, "set up: no Mac is kept")
         XCTAssertNotNil(posture.wholeFleetCounts, "set up: the rows recounted the shares")
         XCTAssertTrue(SecurityPostureView.showsActionItemsWithNoKeptMac(posture))
+        XCTAssertEqual(
+            posture.scopeNote?.wholeFleetFigures, ["Action Items"],
+            "the note names the one whole-fleet card the empty state draws")
         let items = SecurityPostureView.actionItems(posture)
         let off = SecurityPostureService.load(profile: profile, scope: .whole)
         let whole = SecurityPostureView.actionItems(off)

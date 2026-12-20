@@ -529,6 +529,7 @@ versions in this repository map to git tags.
 - Config settings read for a run budget, notification organization name, period reports and the mobile and agent backfills now fall back to their defaults with a log line naming what the default changes, instead of silently.
 - Security Posture, Compliance Posture, Outreach, the Health Audit's mobile findings and the Scoring card now read the Unmanaged devices setting again when it is saved or a collect ends, where they kept the old note until you changed tabs.
 - The note under a page header draws the open eye, not the crossed one, when it says no unmanaged devices were left out.
+- Security Posture's note about figures that count every device now names the Actively Exploited Vulnerabilities card, and with every Mac left out it names only the Action Items it still shows. The exposure headline and the version chart's footnote count the Macs the version rows hold, not the fleet's total.
 
 ## [2.12.0] - 2026-11-23
 

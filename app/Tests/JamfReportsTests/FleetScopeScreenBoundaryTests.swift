@@ -126,6 +126,25 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertEqual(unkeyed, [], "key the read on workspace.savedScopeLoadKey(reloads:)")
     }
 
+    /// The Security Posture fixes live at their call sites in the view: the empty state asks the
+    /// service's rule before it draws Action Items, and the exposure headline and the chart's
+    /// export footnote both count against `versionRowsTotal`.
+    func testSecurityPostureCallsTheHelpersThatCarryItsScopeFixes() throws {
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/SecurityPostureView.swift")
+        let source = try String(contentsOf: view, encoding: .utf8)
+        for call in [
+            #"if Self\.showsActionItemsWithNoKeptMac\(snapshot\) \{ actionItemsCard \}"#,
+            #"Self\.exposureHeadline\(exposure, total: Self\.versionRowsTotal\(snapshot\)\)"#,
+            #"let total = Self\.versionRowsTotal\(snapshot\)"#,
+            #"total: total, demo: workspace\.demoMode"#,
+        ] {
+            XCTAssertNotNil(
+                source.range(of: call, options: .regularExpression), "no call site: \(call)")
+        }
+    }
+
     func testTheSavedScopeKeyMovesWithASaveACollectAndARefresh() throws {
         let store = liveStore()
         let first = store.savedScopeLoadKey()
