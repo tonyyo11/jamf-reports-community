@@ -153,6 +153,21 @@ final class HtmlReportFollowupsTests: XCTestCase {
             "3 Macs idle over 30 days", "a day that records no rule takes the configured one")
     }
 
+    /// The At a glance tile reads the newest day's stale count, so its label names the days the
+    /// day counted under, not the configured ones.
+    func testTheGlanceTileNamesTheDaysTheDayWasCountedUnder() throws {
+        func tile(_ report: HtmlReport) -> String {
+            report.buildAtAGlance(report.loadInputs(for: Set(SectionID.allCases))).html
+        }
+        let recorded = tile(try workspace(
+            staleCount: 3, countedRule: RecordedStaleRule(StaleRule(days: 14))))
+        XCTAssertTrue(recorded.contains("Stale Macs (&gt;14 days)"), recorded)
+        XCTAssertFalse(recorded.contains("30 days"), recorded)
+        XCTAssertTrue(
+            tile(try workspace(staleCount: 3)).contains("Stale Macs (&gt;30 days)"),
+            "a day that records no rule takes the configured one")
+    }
+
     /// The appendix words the day's figures by the rule the day recorded and the lists by the
     /// rule the snapshots allow today, and says so only when the two differ.
     func testTheAppendixWordsTheStaleRuleTheDayWasCountedUnder() throws {

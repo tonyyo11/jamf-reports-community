@@ -232,12 +232,14 @@ than the first not-stale one. The Devices list already gave a binary-missing Mac
 (`FleetDeviceStore`), so its "Active" link and the verdict list the same Macs. A `stale_basis` that
 reads dates only `computers` has, with no `computers` snapshot, counts the check-in alone;
 `StaleRule.applied(computers:)` is that fallback for all four feeders, and the workbook's shared
-`isStale` helper uses it too. A screen or report that words the rule asks `SecurityScoreInputs.checkedInRule`,
-which applies it to the newest `computers` snapshot (the Security Posture and Config scoring
+`isStale` helper uses it too. A screen or report that words the rule reads the newest `computers` dates once
+(`SecurityScoreInputs.computerDates(for:dataDir:)`, nil unless the rule needs them) and applies
+the rule to them with `StaleRule.applied(computers:)` (the Security Posture and Config scoring
 labels, the HTML appendix); an empty list is a snapshot there, as it is in the score. A label
-beside a figure read from a stored day (the Overview's Active card and detail, Present's cards,
-the HTML report's stale sentence and its Devices line) words `DailySummary.countedRule(orElse:)`,
-the rule that day recorded; the configured rule only for a day that records none, and in demo mode. The
+beside a figure read from a stored day (the Overview's Active and Stale cards and the Active
+detail, Present's cards, the HTML report's stale sentence, At a glance tile and Devices line)
+words `DailySummary.countedRule(orElse:)`, the rule that day recorded; the configured rule only
+for a day that records none, and in demo mode. The
 Offline Outreach tiers use `StaleDeviceService.Tier.tier(forAge:flagged:)`, the same call the
 Executive Summary's tiers make; it returns no tier for an unaged Mac, and the screen counts those
 Macs apart (`Snapshot.undatedDevices`, outside `totalDevices` and the tiles, named in the subtitle,

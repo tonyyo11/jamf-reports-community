@@ -32,6 +32,21 @@ final class ScoreCardFiguresTests: XCTestCase {
             unaged: nil)
     }
 
+    /// The Stale card's value is the newest day's count, so its title names the days that day
+    /// counted under (`staleRule`), not the configured ones the labels carry.
+    func testTheStaleCardNamesTheDaysTheDayWasCountedUnder() {
+        func title(counted: StaleRule) -> String {
+            ScoreCardFigures.make(
+                metric: .stale, points: store.currentPoints(metric: .stale), demoValues: nil,
+                comparable: true, labels: MetricLabelInputs(
+                    benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false,
+                    staleDays: 30),
+                format: .standard, staleRule: counted, unaged: nil).title
+        }
+        XCTAssertEqual(title(counted: StaleRule(days: 14)), "Stale Computers (>14d)")
+        XCTAssertEqual(title(counted: StaleRule(days: 30)), "Stale Computers (>30d)")
+    }
+
     func testAShareThatRoseIsBetterAndNamesTheDayItComparesWith() throws {
         let fileVault = figure(.fileVault)
         XCTAssertEqual(fileVault.title, TrendSeries.Metric.fileVault.displayLabel(labels))

@@ -21,7 +21,7 @@ final class PresentSnapshotTests: XCTestCase {
     private func summary(
         _ day: String, macs: Int = 100, mobile: Int? = nil, protect: Bool = false,
         changes: FleetChangeSummary? = nil, ages: StaleAgeCounts? = nil,
-        fleetScope: RecordedFleetScope? = nil
+        countedUnder: StaleRule = StaleRule(days: 30), fleetScope: RecordedFleetScope? = nil
     ) -> DailySummary {
         DailySummary(
             date: day, totalDevices: macs, fileVaultPct: 90, compliancePct: 80,
@@ -37,7 +37,7 @@ final class PresentSnapshotTests: XCTestCase {
             serverCredentialExpiries: ["ade:token-private-id": CredentialExpiryEntry(
                 expires: "2027-01-01", asOf: day)],
             changes: changes,
-            staleRule: ages.map { _ in RecordedStaleRule(StaleRule(days: 30)) }, staleAges: ages,
+            staleRule: ages.map { _ in RecordedStaleRule(countedUnder) }, staleAges: ages,
             fleetScope: fleetScope)
     }
 
@@ -142,6 +142,19 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertTrue(
             card.figure.subText?.contains("3 Macs not counted: no usable date or no Jamf binary")
                 == true, card.figure.subText ?? "no caption")
+    }
+
+    /// The Active and Stale cards word the rule the newest day was counted under, not the one
+    /// the settings carry.
+    func testTheStaleAndActiveCardsNameTheDaysTheDayWasCountedUnder() throws {
+        let snap = make(
+            days.map { summary($0, ages: .tenMacs, countedUnder: StaleRule(days: 14)) },
+            products: pro(.macsOnly), selected: [.activeDevices, .stale])
+        let active = try XCTUnwrap(snap.scoreCards.first { $0.figure.metric == .activeDevices })
+        XCTAssertTrue(active.figure.subText?.contains("within 14d") == true,
+                      active.figure.subText ?? "no caption")
+        let stale = try XCTUnwrap(snap.scoreCards.first { $0.figure.metric == .stale })
+        XCTAssertEqual(stale.figure.title, "Stale Computers (>14d)")
     }
 
     func testMobileOnlyDropsChangesAndGetsTheMobileRow() {

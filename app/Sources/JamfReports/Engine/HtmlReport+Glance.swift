@@ -39,7 +39,8 @@ extension HtmlReport {
     private func figureSpecs(current: DailySummary) -> [FigureSpec] {
         func percent(_ value: Double) -> String { config.percentFormat.text(value) }
         func always(_: DailySummary, _: DailySummary) -> Bool { true }
-        let staleDays = config.thresholds?.resolvedStaleDays ?? 30
+        // The tile reads the newest day's count, so it names the days that day was counted under.
+        let staleDays = current.countedRule(orElse: config.staleRule).days
         return [
             FigureSpec(label: "Security score", unit: "%", polarity: .higherIsBetter,
                        read: { $0.securityScore }, format: { config.percentFormat.numberText($0) },
