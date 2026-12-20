@@ -42,13 +42,12 @@ the scored runs, not scored.)
 ## For each persona
 
 1. Take `Date.now()` and keep it as `started`.
-2. `const swept = await JR.sweep(PAGE, '<persona>')`, then `JSON.parse(swept)`. It loads every view of the persona (width and
+2. `JSON.parse(await JR.sweep(PAGE, '<persona>'))`. It loads every view of the persona (width and
    theme), runs that view's probes and returns them grouped: one finding stands for `count`
    identical ones, `element` being the first. A view with `state.error` was not measured: say so in
    your report and do not continue with it.
 3. If the persona is `keyboard-dark`: `JR.focusStart()`, then press Tab once with `computer` `key`
-   `Tab` (a real key press; script focus does not count), then `const focus = JR.run(['focus'], {}, 0)`
-   and `JSON.parse(focus)`. If its `info.unmeasurable` is set, report that as an open item and write
+   `Tab` (a real key press; script focus does not count), then `JSON.parse(JR.run(['focus'], {}, 0))`. If its `info.unmeasurable` is set, report that as an open item and write
    no finding about the focus indicator (none was measured); the probe's positive-tabindex findings
    are still copied.
    (Added after the scored runs, not scored: if `JR.focused()` still says BODY before the probe, the
@@ -74,9 +73,12 @@ the scored runs, not scored.)
    "may-be-mistaken"`. Severities are MUST-FIX, SHOULD-FIX or CONSIDER, spelled that way. Do not
    add a finding the probes and your own reading did not produce, and do not drop one to make the
    list shorter.
-6. Write `RUN_DIR/digest-<persona>.json` with exactly the string `JR.digest(swept)` returns (for
-   keyboard-dark `JR.digest(swept, focus)`), without editing it: it holds what each probe said it could
-   not measure, and `merge` refuses a persona without it.
+6. Call `JR.digest()` once, after the persona's last `JR.sweep` and `JR.run` call, and write exactly what
+   it prints to `RUN_DIR/digest-<persona>.json`, without editing it. The page keeps what those calls
+   returned; a variable does not survive from one browser call to the next. The digest holds what each
+   probe said it could not measure, and `merge` refuses a persona without it. A second call, or one
+   before the sweep, prints an empty list, which `merge` reports as every view missing.
+   (Added after the scored runs, not scored.)
 7. Take `Date.now()` again as `ended`. After the last persona write `RUN_DIR/timing.json`: for each
    persona, `started`, `ended`, `findings` (the number you wrote) and `not_measured` (a list of what
    you could not measure: a view with `state.error`, focus unmeasurable, a failed screenshot, a

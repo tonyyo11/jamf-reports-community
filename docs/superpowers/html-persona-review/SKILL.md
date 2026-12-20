@@ -65,8 +65,13 @@ Run the seat twice on each copy, then:
 
 ```
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py score --manifest <manifest> \
-  --baseline docs/superpowers/html-persona-review/baseline.json --page copy-1.html <run dir 1> <run dir 2>
+  --baseline docs/superpowers/html-persona-review/baseline.json --page copy-1.html \
+  --transcript <seat 1's transcript> --transcript <seat 2's transcript> <run dir 1> <run dir 2>
 ```
+
+A seat's transcript is the `agent-<id>.jsonl` file in the `subagents` folder of the controller's
+session, in Claude's project data folder; the id is in the agent's start notice. List them in the same
+order as the run folders.
 
 It prints found, missed, false alarms, wrong-view and severity mismatches per run, a per-seed
 table, and the overlap of the two runs' finding keys. `baseline.json` holds the findings the probes
@@ -83,16 +88,17 @@ id, probe, view and severity) is in this repository, and the seat is a general-p
 element, never `measured`, so a seat that read the key scores 8 of 8 as a faithful one does. The
 reviewer file forbids reading the key; the prompt cannot enforce it. So a score counts only when each
 run was scored with `--transcript <the seat's transcript file>` (one per run folder, in order): it
-exits 2 when any call used a tool other than the browser tools, `ToolSearch` and `Write`, wrote a file
-other than `findings-*.json`, `digest-*.json` or `timing.json` in the run folder, or named
-`persona_review`, `baseline.json`, `manifest.json`, `scorecard` or `SEEDS`. A score printed with
+exits 2 when any call used a tool other than the browser tools, `ToolSearch`, `SubagentHandback` and
+`Write`, `Read` or `Edit` of `findings-*.json`, `digest-*.json` or `timing.json` in the run folder, or
+named `persona_review`, `baseline.json`, `manifest.json`, `scorecard` or `SEEDS`. A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript records; it does not
 show the seat was honest about anything else. The key stays in the repository because
-`seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs predate the
-Tab sentence and two more sentences (see the reviewer file). Re-score with the shipped prompt before
-relying on a score; that has not been done. The four scored runs were checked against this rule on
-2026-12-19: none of those seats made a tool call naming `persona_review.py`, the manifest,
-`baseline.json`, the scorecard or `SEEDS`; the one `Read` any of them made was of its own findings file.
+`seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs predate every sentence the
+reviewer file marks "added after the scored runs" (the second Tab, the page-data sentence, the load
+and view checks, the `not_measured` list and the digest step). Re-score with the shipped prompt before
+relying on a score; that has not been done. The four scored runs pass `--transcript` as of 2026-12-19
+(proven: the audit found none of those seats naming `persona_review.py`, the manifest, `baseline.json`,
+the scorecard or `SEEDS`; their `Read` and `Edit` calls were of their own findings file).
 
 ## 4. Run it
 
@@ -111,8 +117,10 @@ SHOULD-FIX and CONSIDER is listed under OTHER SEVERITY and counted, with a note 
 ends with a "Not measured" section: personas with no findings file, what the probes reported in each
 persona's `digest-<persona>.json` (a view that errored, a probe unmeasurable, skipped text, findings
 past the cap, a view or probe with no result), what the seat put in `not_measured` in `timing.json`,
-and the fixed limits below. The digest is the string `JR.digest(...)` returns; the seat writes it
-unchanged, so a seat that writes an empty `not_measured` after an errored view still shows the error.
+and the fixed limits below. The digest is what `JR.digest()` prints: the page keeps what `JR.sweep`
+and `JR.run` returned, because the seat cannot hold a variable between its browser calls, and the seat
+writes the printed list unchanged (a quoted string holding that list is accepted too), so a seat that
+writes an empty `not_measured` after an errored view still shows the error.
 A folder with no `findings-*.json`, a persona with findings and no digest (a run made before this
 file existed), a file that is not a list of finding objects, a finding field that is not text (null
 counts as absent) and a link where a file should be all stop `merge` with exit 2 before it writes
@@ -128,10 +136,17 @@ brackets, control characters and `://` in `findings.md`; `findings.json` keeps t
   element, not inside the report, and the seat presses a second one (the reviewer file now says so; that
   sentence was added after the scored runs); the
   six-screenshot cap per persona was exceeded or ran out in most runs, so some MUST-FIX findings have
-  no screenshot or share one; three seats used `Edit` or `Read` on their own findings file. None changed
+  no screenshot or share one; three seats used `Edit` or `Read` on their own findings file (the audit allows exactly that). None changed
   a probe finding. The reflow probe passes an overflow contained in one of the report's own
   sideways-scrolling blocks (a table cut to "Reas" at 640 px); every seat found it by judgment. A merged
   entry shows the `Expected` of the first persona that saw it, so a 7:1 line can sit on a 4.5:1 finding.
+- SVG check, after any change to `probes.js`: `svg-check.html` is a page with three SVG labels under
+  a scaled `viewBox`. Stage it with `stage --allow-outside-fixtures` (it holds no tenant data), run
+  `JR.run(['contrast'], {}, 0)` on it at 1280 px light, and expect `checked` 3, `info.skipped` 1 (the
+  gradient fill) and exactly one finding: `text#small`, 3.54:1 at 12px, may-be-mistaken. `text#big`
+  (28 px once scaled, so large text) must pass; a finding for it means the scale is lost. It is a hand
+  check, not a seeded defect: a ninth seed would change the 7-of-8 bar above, which was set before
+  the scored runs, so the SVG branch has no seed and no automated test.
 - "Focus unmeasurable" means the page showed no ring on the known-good control, not that focus is fine.
 - A "Persona ...: no findings file" note under "Not measured" means that persona never ran; a
   persona that ran and found nothing has a file holding `[]`. A mistyped `PAGE` loads the server's 404

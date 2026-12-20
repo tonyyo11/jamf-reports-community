@@ -291,6 +291,20 @@
     return [...by.values()];
   }
 
+  // What sweep and run returned since the last digest: the seat cannot keep a variable between its
+  // browser calls, so the page keeps the results the digest is made from.
+  const seen = [];
+  function runProbes(names, th, max) {
+    th = Object.assign({ contrast: 4.5, contrastLarge: 3, target: 24 }, th || {});
+    const cap = max === undefined ? 40 : max;
+    return JSON.stringify(names.map((n) => {
+      if (!P[n]) throw new Error('unknown probe ' + n);
+      const r = P[n](th), all = group(r.findings);
+      const over = cap ? Math.max(0, all.length - cap) : 0;
+      return Object.assign(r, { raw: r.findings.length, truncated: over, findings: cap ? all.slice(0, cap) : all });
+    }));
+  }
+
   const JR = {
     // Reload the report at a width in a theme, open every group with the report's own control, and
     // say what state the page is really in (the theme key is shared by the whole origin).
@@ -304,7 +318,7 @@
       const x = d.querySelector('[data-action="expand"]');
       if (x) x.click(); else d.querySelectorAll('details').forEach((e) => { e.open = true; });
       await wait(250);
-      const st = { page: page(), view: view(), innerWidth: W().innerWidth, themeAsked: want, themeGot: theme(),
+      const st = { page: page(), view: view(), asked: width + 'px ' + want, innerWidth: W().innerWidth, themeAsked: want, themeGot: theme(),
         groupsOpen: d.querySelectorAll('details[open]').length + '/' + d.querySelectorAll('details').length, title: d.title };
       if (st.themeGot !== want) st.error = 'theme is ' + st.themeGot + ', not ' + want;
       if (st.innerWidth !== width) st.error = 'frame is ' + st.innerWidth + ' px, not ' + width;
@@ -319,30 +333,28 @@
       for (const v of p.views) {
         const names = (v.probes || p.probes).filter((n) => n !== 'focus');
         const state = await JR.load(report, v.width, v.theme);
-        views.push(state.error ? { state } : { state, probes: JSON.parse(JR.run(names, p.thresholds, 0)) });
+        views.push(state.error ? { state } : { state, probes: JSON.parse(runProbes(names, p.thresholds, 0)) });
       }
-      return JSON.stringify({ persona: id, views });
+      const out = JSON.stringify({ persona: id, views });
+      seen.push(out);
+      return out;
     },
     run(names, th, max) {
-      th = Object.assign({ contrast: 4.5, contrastLarge: 3, target: 24 }, th || {});
-      const cap = max === undefined ? 40 : max;
-      return JSON.stringify(names.map((n) => {
-        if (!P[n]) throw new Error('unknown probe ' + n);
-        const r = P[n](th), all = group(r.findings);
-        const over = cap ? Math.max(0, all.length - cap) : 0;
-        return Object.assign(r, { raw: r.findings.length, truncated: over, findings: cap ? all.slice(0, cap) : all });
-      }));
+      const out = runProbes(names, th, max);
+      seen.push(out);
+      return out;
     },
-    // What the probes said they could not measure, without the findings (the seat writes this string
-    // to digest-<persona>.json unchanged). Takes the strings JR.sweep and JR.run returned.
-    digest(...results) {
+    // What the probes said they could not measure, without the findings, for everything sweep and run
+    // returned since the last digest; the seat writes it to digest-<persona>.json exactly as printed.
+    // It is an array, not a string, so the browser tool prints it as plain JSON.
+    digest() {
       const slim = (p) => ({ probe: p.probe, checked: p.checked, raw: p.raw, truncated: p.truncated,
         info: Object.fromEntries(['skipped', 'unmeasurable', 'notKeyboardFocus'].filter((k) => p.info && k in p.info).map((k) => [k, p.info[k]])) });
-      return JSON.stringify(results.map((r) => {
+      return seen.splice(0).map((r) => {
         const o = JSON.parse(r);
         if (o.views) return { views: o.views.map((v) => ({ state: v.state, probes: (v.probes || []).map(slim) })) };
         return { views: [{ state: { view: view(), page: page() }, probes: o.map(slim) }] };
-      }));
+      });
     },
     helpers: { rgba, scaled }, // pure parts, so selftest can run them under node without a browser
     media() { return mediaRules(); },

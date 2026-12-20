@@ -8,6 +8,7 @@ this file prepares what the seat opens and turns what it wrote into a findings f
 import argparse
 import contextlib
 import datetime
+import errno
 import fnmatch
 import io
 import json
@@ -36,6 +37,11 @@ FIELDS = tuple(
 UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f​-‏  ‪-‮⁦-⁩﻿]")
 # What a seat transcript must not name (the answer key and its neighbours).
 KEY_NAMES = re.compile(r"persona_review|baseline\.json|manifest\.json|scorecard|SEEDS")
+# The seat's whole reach: the browser tools, tool discovery, handing its answer back, and the file
+# tools on its own files in the run folder (the four scored runs used Read and Edit on their own
+# findings file, so refusing those would fail honest runs).
+OPEN_TOOLS = ("ToolSearch", "SubagentHandback")
+FILE_TOOLS = ("Write", "Read", "Edit")
 SEAT_FILES = re.compile(r"(findings-[\w-]+|digest-[\w-]+|timing)\.json")
 # What no run of this seat measures. findings.md prints these under "Not measured", and SKILL.md
 # carries the same lines as bullets (selftest checks both), so a clean list is never read as a clean page.
@@ -196,7 +202,10 @@ def clean(value):
 
 
 def die(msg):
-    print(f"persona_review: {clean(msg)}", file=sys.stderr)
+    print(
+        "persona_review: " + "\n".join(clean(line) for line in str(msg).split("\n")),
+        file=sys.stderr,
+    )
     sys.exit(2)
 
 
@@ -208,7 +217,10 @@ def write_bytes(path, data):
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
     except OSError as e:
-        die(f"cannot write {path} ({e.strerror}); a link at that name is refused")
+        die(
+            f"cannot write {path}: {e.strerror}"
+            + (" (a link there is refused)" if e.errno == errno.ELOOP else "")
+        )
 
 
 def write_file(path, text):
@@ -225,7 +237,7 @@ def fixture_source(path, allow_outside, op):
     """A report to stage or seed from: a plain file, and (unless the caller vouches for it) one that
     build-report or the committed fixtures produced, so a secret file is never copied to the server."""
     p = Path(path)
-    if p.is_symlink() or not p.is_file():
+    if not p.is_file():
         die(f"{op}: report not found, or a link: {path}")
     if not allow_outside and not under(p, SOURCE_ROOTS):
         die(
@@ -257,14 +269,14 @@ def cmd_stage(a):
         die(f"stage: {a.serve} is a link")
     serve.mkdir(parents=True, exist_ok=True)
     for name in ("harness.html", "probes.js", "personas.json"):
-        write_bytes(serve / name, (HERE / name).read_bytes())
+        write_bytes(serve / name, slurp(HERE / name, "harness file", binary=True))
     for spec in a.report:
         src, _, name = spec.partition("=")
         src = fixture_source(src, a.allow_outside_fixtures, "stage")
         name = name or src.name
         if not name.endswith(".html"):  # http.server types by extension; a bare name downloads
             name += ".html"
-        write_bytes(serve / plain_name(name, spec), src.read_bytes())
+        write_bytes(serve / plain_name(name, spec), slurp(src, "report", binary=True))
         print(f"staged {clean(name)}")
 
 
@@ -313,7 +325,7 @@ def cmd_seed(a):
     man = Path(a.manifest).resolve()
     if out in man.parents or man.parent == out:
         die("seed: the manifest must not sit inside the folder the seat is given")
-    original = fixture_source(a.report, a.allow_outside_fixtures, "seed").read_text("utf-8")
+    original = slurp(fixture_source(a.report, a.allow_outside_fixtures, "seed"), "seed report")
     out.mkdir(parents=True, exist_ok=True)
     man.parent.mkdir(parents=True, exist_ok=True)
     manifest = {"version": 1, "copies": {}}
@@ -349,14 +361,22 @@ def load_findings(run_dir):
     return found
 
 
-def load_json(path, what):
-    """JSON from a file the seat or the caller wrote; a link, a missing file or bad JSON ends the run."""
+def slurp(path, what, binary=False):
+    """A file's contents; a link, a missing file or bytes that are not UTF-8 end the run with a message."""
     if Path(path).is_symlink():
         die(f"{what} {path} is a link")
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        return Path(path).read_bytes() if binary else Path(path).read_text(encoding="utf-8")
     except (OSError, ValueError) as e:
-        die(f"{what} {path} is unreadable or not valid JSON ({e})")
+        die(f"{what} {path} is unreadable ({e})")
+
+
+def load_json(path, what):
+    """JSON from a file the seat or the caller wrote; a link, a missing file or bad JSON ends the run."""
+    try:
+        return json.loads(slurp(path, what))
+    except ValueError as e:
+        die(f"{what} {path} is not valid JSON ({e})")
 
 
 def ident(f):
@@ -418,7 +438,7 @@ def digest_notes(pid, digests):
     for d in digests:
         for v in d["views"]:
             state = v.get("state") or {}
-            label = state.get("view", "an unnamed view")
+            label = state.get("asked") or state.get("view", "an unnamed view")
             if state.get("error"):
                 errored.add(label)
                 notes.append(f"view {label} was not measured: {state['error']}")
@@ -451,10 +471,35 @@ def load_digests(run, pid):
     if not path.is_file():
         die(f"merge: no {path.name} in {run}: what the seat could not measure is unknown")
     data = load_json(path, "digest")
-    ok = isinstance(data, list) and all(isinstance(d, dict) for d in data)
-    if not ok or not all(isinstance(d.get("views"), list) for d in data):
-        die(f'merge: {path.name} must be a list of digests, each with a "views" list')
+    if isinstance(data, str):  # the browser tool shows a string result as one quoted JSON string
+        try:
+            data = json.loads(data)
+        except json.JSONDecodeError:
+            data = None
+    if not valid_digest(data):
+        die(
+            f"merge: {path.name} must be what JR.digest() printed: a list of objects, each with a "
+            '"views" list of {"state": {...}, "probes": [{"probe": ..., "info": {...}}]}'
+        )
     return data
+
+
+def valid_digest(data):
+    """The digest is read by key everywhere below, so a wrong shape is refused here, once."""
+
+    def is_list(v, kind):
+        return isinstance(v, list) and all(isinstance(x, kind) for x in v)
+
+    return is_list(data, dict) and all(
+        is_list(d.get("views"), dict)
+        and all(
+            isinstance(v.get("state", {}), dict)
+            and is_list(v.get("probes", []), dict)
+            and all(isinstance(p.get("info", {}), dict) for p in v.get("probes", []))
+            for v in d["views"]
+        )
+        for d in data
+    )
 
 
 def run_notes(run_dir):
@@ -472,7 +517,7 @@ def run_notes(run_dir):
             notes += digest_notes(i, load_digests(run, i))
     try:
         timing = json.loads((run / "timing.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):  # ValueError covers bad JSON and bytes that are not UTF-8
         timing = None
     if not isinstance(timing, dict):
         return notes + [
@@ -521,7 +566,12 @@ def render_md(merged, title, notes=()):
 def cmd_merge(a):
     merged = merge(load_findings(a.run_dir))
     out = Path(a.out or a.run_dir)
-    text = render_md(merged, a.title, run_notes(a.run_dir))  # both files or neither: render first
+    if out.is_symlink() or not out.is_dir():
+        die(f"merge: {out} is a link or not a folder")
+    for name in ("findings.json", "findings.md"):  # both files or neither: look before writing
+        if (out / name).is_symlink():
+            die(f"merge: {out / name} is a link")
+    text = render_md(merged, a.title, run_notes(a.run_dir))
     write_file(out / "findings.json", json.dumps(merged, indent=1))
     write_file(out / "findings.md", text)
     other = sum(1 for g in merged if g.get("severity") not in RANK)
@@ -626,7 +676,7 @@ def audit_transcript(path, run_dir):
     browser tools, ToolSearch and Write, a Write outside the run folder or of another file name, or
     any call that names the answer key. Empty means none found, not that the seat was honest."""
     bad, run = [], Path(run_dir).resolve()
-    for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+    for n, line in enumerate(slurp(path, "transcript").splitlines(), 1):
         try:
             m = json.loads(line)
         except ValueError:
@@ -637,15 +687,16 @@ def audit_transcript(path, run_dir):
         for b in content:
             if not isinstance(b, dict) or b.get("type") != "tool_use":
                 continue
-            name, inp = str(b.get("name")), b.get("input")
-            if not (name.startswith("mcp__Claude_Browser__") or name in ("ToolSearch", "Write")):
-                bad.append(f"line {n}: tool {name} is outside the seat's reach")
-            if name == "Write":
-                target = Path(str((inp or {}).get("file_path", ""))).resolve()
+            name = str(b.get("name"))
+            inp = b["input"] if isinstance(b.get("input"), dict) else {}
+            if not (name.startswith("mcp__Claude_Browser__") or name in OPEN_TOOLS + FILE_TOOLS):
+                bad.append(f"line {n}: tool {clean(name)} is outside the seat's reach")
+            if name in FILE_TOOLS:
+                target = Path(str(inp.get("file_path", ""))).resolve()
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
-                    bad.append(f"line {n}: Write to {target} is not a seat file in the run folder")
+                    bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
             if hit := KEY_NAMES.search(json.dumps(inp)):
-                bad.append(f"line {n}: {name} names {hit.group(0)}")
+                bad.append(f"line {n}: {clean(name)} names {hit.group(0)}")
     return bad
 
 
@@ -671,12 +722,34 @@ def baseline_verdict(baseline, f):
     return None
 
 
+def valid_seeds(seeds):
+    """The keys score_copy, on_seed and view_ok read, each of the type they are used as."""
+
+    def texts(v):
+        return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+    return isinstance(seeds, list) and all(
+        isinstance(s, dict)
+        and all(isinstance(s.get(k), str) for k in ("id", "probe", "dom"))
+        and texts(s.get("views"))
+        and texts(s.get("severities"))
+        and isinstance(s.get("ignore", []), list)
+        and all(
+            isinstance(i, dict) and texts([i.get("probe"), i.get("element")])
+            for i in s.get("ignore", [])
+        )
+        for s in seeds
+    )
+
+
 def cmd_score(a):
     manifest = load_json(a.manifest, "manifest")
     copies = manifest.get("copies") if isinstance(manifest, dict) else None
     if not isinstance(copies, dict) or a.page not in copies:
         die(f"score: --page {a.page} is not in the manifest (pages: {', '.join(copies or {})})")
     seeds = copies[a.page]
+    if not valid_seeds(seeds):
+        die(f"score: the manifest's entry for {a.page} is not a list of seeds written by seed")
     baseline = load_baseline(a.baseline)
     if a.transcript and len(a.transcript) != len(a.run_dir):
         die("score: give one --transcript for each run folder, in the same order")
@@ -927,88 +1000,172 @@ def selftest_cli():
         assert (d / "keep.txt").read_text() == "keep"
         man = str(d / "m" / "manifest.json")
         assert cli(*seed, "--manifest", man)[0] == 0 and cli(*seed, "--manifest", man)[0] == 0
-        # merge: a null element is absent, a list severity names its file, nothing is written on a refusal
-        run = d / "run"
-        run.mkdir()
-        good = dict(probe="contrast", severity="MUST-FIX", page="p", element="e", what="w")
-        good |= dict(view="1280px light", measured="2:1", expected="4.5:1")
-        judged = dict(
-            probe="judgment", severity="CONSIDER", page="p", element=None, what="a figure"
-        )
-        (run / "findings-fleet-owner.json").write_text(json.dumps([good, judged]), encoding="utf-8")
-        assert cli("merge", str(run))[0] == 2  # no digest: what was not measured is unknown
-        assert not (run / "findings.json").exists()  # and nothing was written before it was known
-        probes = [("contrast", {"skipped": 3}), ("headings", {}), ("names", {})]
-        view = {
-            "state": {"view": "1280px light"},
-            "probes": [dict(probe=n, checked=5, info=i) for n, i in probes],
+        run = selftest_merge(d)
+        selftest_score(d, run, man)
+        selftest_shapes(d, run, man)
+
+
+def selftest_merge(d):
+    """A null element is absent, a list severity names its file, nothing is written on a refusal."""
+    run = d / "run"
+    run.mkdir()
+    good = dict(probe="contrast", severity="MUST-FIX", page="p", element="e", what="w")
+    good |= dict(view="1280px light", measured="2:1", expected="4.5:1")
+    judged = dict(probe="judgment", severity="CONSIDER", page="p", element=None, what="a figure")
+    (run / "findings-fleet-owner.json").write_text(json.dumps([good, judged]), encoding="utf-8")
+    assert cli("merge", str(run))[0] == 2  # no digest: what was not measured is unknown
+    assert not (run / "findings.json").exists()  # and nothing was written before it was known
+    probes = [("contrast", {"skipped": 3}), ("headings", {}), ("names", {})]
+    view = {
+        "state": {"view": "1280px light"},
+        "probes": [dict(probe=n, checked=5, info=i) for n, i in probes],
+    }
+    write_digest(run, view)
+    code, out, err = cli("merge", str(run))
+    text = (run / "findings.md").read_text(encoding="utf-8")
+    assert code == 0 and "contrast in 1280px light: 3 text nodes skipped" in text, (out, err)
+    names = view["probes"].pop()  # a probe the seat never ran has no result to show
+    write_digest(run, view)
+    assert cli("merge", str(run))[0] == 0
+    assert "names in 1280px light has no result" in (run / "findings.md").read_text()
+    view["probes"].append(names)
+    view["state"]["error"] = "theme is dark, not light"
+    write_digest(run, view)
+    assert cli("merge", str(run))[0] == 0
+    assert "view 1280px light was not measured: theme is dark" in (run / "findings.md").read_text()
+    (run / "findings.json").unlink()
+    (run / "findings-fleet-owner.json").write_text(json.dumps([dict(good, severity=["M"])]))
+    code, _, err = cli("merge", str(run))
+    assert code == 2 and "severity" in err and not (run / "findings.json").exists(), err
+    (run / "findings-fleet-owner.json").write_text(json.dumps([good]), encoding="utf-8")
+    (run / "findings.md").unlink()
+    (run / "findings.md").symlink_to(d / "victim")
+    assert cli("merge", str(run))[0] == 2 and not (d / "victim").exists()
+    assert not (run / "findings.json").exists()  # the link at findings.md stopped the pair
+    (run / "findings.md").unlink()
+    return run
+
+
+def selftest_score(d, run, man):
+    """An unknown page, a baseline entry without a verdict, and a transcript that read the key."""
+    score = ("score", "--manifest", man, "--baseline", str(HERE / "baseline.json"))
+    assert cli(*score, "--page", "nope.html", str(run))[0] == 2
+    assert "\x1b" not in cli(*score, "--page", "\x1b[31m", str(run))[2]  # error text is cleaned
+    (d / "bad.json").write_text(json.dumps({"entries": [{"key": "a|b|c"}]}), encoding="utf-8")
+    assert (
+        cli(
+            "score",
+            "--manifest",
+            man,
+            "--baseline",
+            str(d / "bad.json"),
+            "--page",
+            "copy-1.html",
+            str(run),
+        )[0]
+        == 2
+    )
+    seat = lambda name, **inp: json.dumps(  # noqa: E731
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]},
         }
-        write_digest(run, view)
-        code, out, err = cli("merge", str(run))
-        text = (run / "findings.md").read_text(encoding="utf-8")
-        assert code == 0 and "contrast in 1280px light: 3 text nodes skipped" in text, (out, err)
-        names = view["probes"].pop()  # a probe the seat never ran has no result to show
-        write_digest(run, view)
-        assert cli("merge", str(run))[0] == 0
-        assert "names in 1280px light has no result" in (run / "findings.md").read_text()
-        view["probes"].append(names)
-        view["state"]["error"] = "theme is dark, not light"
-        write_digest(run, view)
-        assert cli("merge", str(run))[0] == 0
-        assert (
-            "view 1280px light was not measured: theme is dark" in (run / "findings.md").read_text()
-        )
-        (run / "findings.json").unlink()
-        (run / "findings-fleet-owner.json").write_text(json.dumps([dict(good, severity=["M"])]))
+    )
+    own = str(run / "findings-fleet-owner.json")
+    reach = [  # what the four scored seats really did: browse, write and re-read their own file
+        seat("mcp__Claude_Browser__navigate", url="x"),
+        seat("Write", file_path=own),
+        seat("Read", file_path=own),
+        seat("Edit", file_path=own),
+        seat("SubagentHandback", text="done"),
+    ]
+    (d / "ok.jsonl").write_text("\n".join(reach), encoding="utf-8")
+    bad = {
+        "read": seat("Read", file_path="/x"),
+        "edit": seat("Edit", file_path=str(d / "o.json")),
+        "shell": seat("Bash", command="ls"),
+        "write": seat("Write", file_path=str(d / "o.json")),
+        "key": seat("mcp__Claude_Browser__javascript_tool", text="persona_review.py"),
+    }
+    pair = ("--page", "copy-1.html")
+    code, out, _ = cli(*score, *pair, "--transcript", str(d / "ok.jsonl"), str(run))
+    assert code == 0 and "transcripts audited: 1 of 1" in out, out
+    for name, line in bad.items():
+        (d / "bad.jsonl").write_text(line, encoding="utf-8")
+        assert cli(*score, *pair, "--transcript", str(d / "bad.jsonl"), str(run))[0] == 2, name
+    assert "an unaudited score does not count" in cli(*score, *pair, str(run))[1]
+    two = ("--transcript", str(d / "ok.jsonl")) * 2  # two transcripts for one run folder
+    assert cli(*score, *pair, *two, str(run))[0] == 2
+
+
+def selftest_shapes(d, run, man):
+    """Inputs of the wrong shape end in exit 2 with a message, never a traceback or a half write."""
+    full = {"probe": "contrast", "checked": 5, "info": {}}
+    view = {
+        "state": {"view": "1280px light"},
+        "probes": [dict(full, probe=n) for n in ("contrast", "headings", "names")],
+    }
+    digest = run / "digest-fleet-owner.json"
+    for bad in (
+        [{"views": ["x"]}],
+        [{"views": [{"state": 3}]}],
+        [{"views": [{"probes": [3]}]}],
+        [{"views": [{"probes": [{"info": 3}]}]}],
+        {"views": []},
+        "not a digest",
+    ):
+        digest.write_text(json.dumps(bad), encoding="utf-8")
         code, _, err = cli("merge", str(run))
-        assert code == 2 and "severity" in err and not (run / "findings.json").exists(), err
-        (run / "findings-fleet-owner.json").write_text(json.dumps([good]), encoding="utf-8")
-        (run / "findings.md").unlink()
-        (run / "findings.md").symlink_to(d / "victim")
-        assert cli("merge", str(run))[0] == 2 and not (d / "victim").exists()
-        # score: an unknown page, a baseline entry without a verdict, and a transcript that read the key
-        score = ("score", "--manifest", man, "--baseline", str(HERE / "baseline.json"))
-        assert cli(*score, "--page", "nope.html", str(run))[0] == 2
-        assert "\x1b" not in cli(*score, "--page", "\x1b[31m", str(run))[2]  # error text is cleaned
-        (d / "bad.json").write_text(json.dumps({"entries": [{"key": "a|b|c"}]}), encoding="utf-8")
-        assert (
-            cli(
-                "score",
-                "--manifest",
-                man,
-                "--baseline",
-                str(d / "bad.json"),
-                "--page",
-                "copy-1.html",
-                str(run),
-            )[0]
-            == 2
+        assert code == 2 and "JR.digest" in err and not (run / "findings.json").exists(), bad
+    good = json.dumps([{"views": [view]}])
+    digest.write_text(json.dumps(good), encoding="utf-8")  # the browser tool quotes a string result
+    assert cli("merge", str(run))[0] == 0
+    # an errored view is named as the persona asked for it, not as the page happened to be
+    errored = dict(view, state={"view": "1280px dark", "asked": "1280px light", "error": "x"})
+    errored["probes"] = []
+    digest.write_text(json.dumps([{"views": [errored]}]), encoding="utf-8")
+    assert cli("merge", str(run))[0] == 0
+    text = (run / "findings.md").read_text(encoding="utf-8")
+    assert "view 1280px light was not measured" in text and "has no result" not in text
+    digest.write_text(good, encoding="utf-8")
+    assert cli("merge", str(run), "--out", str(d / "no-such-folder"))[0] == 2
+    (d / "out-link").symlink_to(run)
+    assert cli("merge", str(run), "--out", str(d / "out-link"))[0] == 2
+    (run / "timing.json").write_bytes(b"\xff\xfe not utf-8")
+    assert (
+        cli("merge", str(run))[0] == 0
+        and "timing.json is missing" in (run / "findings.md").read_text()
+    )
+    score = ("score", "--manifest", man, "--baseline", str(HERE / "baseline.json"))
+    pair = ("--page", "copy-1.html", "--transcript")
+    assert cli(*score, *pair, str(d / "missing.jsonl"), str(run))[0] == 2
+    (d / "latin.jsonl").write_bytes(b"\xff\xfe")
+    assert cli(*score, *pair, str(d / "latin.jsonl"), str(run))[0] == 2
+    odd = {
+        "type": "assistant",
+        "message": {"content": [{"type": "tool_use", "name": "Write", "input": ["x"]}]},
+    }
+    (d / "odd.jsonl").write_text(json.dumps(odd), encoding="utf-8")
+    assert cli(*score, *pair, str(d / "odd.jsonl"), str(run))[0] == 2  # a Write with no file_path
+    for entry in (
+        [3],
+        [{"id": "a"}],
+        "seeds",
+        [{"id": "a", "probe": "p", "dom": "d", "views": "*", "severities": []}],
+    ):
+        manifest = d / "odd-manifest.json"
+        manifest.write_text(json.dumps({"copies": {"copy-1.html": entry}}), encoding="utf-8")
+        code, _, err = cli(
+            "score",
+            "--manifest",
+            str(manifest),
+            "--baseline",
+            str(HERE / "baseline.json"),
+            "--page",
+            "copy-1.html",
+            str(run),
         )
-        seat = lambda name, **inp: json.dumps(  # noqa: E731
-            {
-                "type": "assistant",
-                "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]},
-            }
-        )
-        own = str(run / "findings-fleet-owner.json")
-        (d / "ok.jsonl").write_text(
-            seat("mcp__Claude_Browser__navigate", url="x") + "\n" + seat("Write", file_path=own),
-            encoding="utf-8",
-        )
-        bad = {
-            "read": seat("Read", file_path="/x"),
-            "write": seat("Write", file_path=str(d / "o.json")),
-            "key": seat("mcp__Claude_Browser__javascript_tool", text="persona_review.py"),
-        }
-        pair = ("--page", "copy-1.html")
-        code, out, _ = cli(*score, *pair, "--transcript", str(d / "ok.jsonl"), str(run))
-        assert code == 0 and "transcripts audited: 1 of 1" in out, out
-        for name, line in bad.items():
-            (d / "bad.jsonl").write_text(line, encoding="utf-8")
-            assert cli(*score, *pair, "--transcript", str(d / "bad.jsonl"), str(run))[0] == 2, name
-        assert "an unaudited score does not count" in cli(*score, *pair, str(run))[1]
-        two = ("--transcript", str(d / "ok.jsonl")) * 2  # two transcripts for one run folder
-        assert cli(*score, *pair, *two, str(run))[0] == 2
+        assert code == 2 and "list of seeds" in err, entry
 
 
 def selftest_js():
