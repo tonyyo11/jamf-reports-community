@@ -153,6 +153,34 @@ final class HtmlReportFollowupsTests: XCTestCase {
             "3 Macs idle over 30 days", "a day that records no rule takes the configured one")
     }
 
+    /// The appendix words the day's figures by the rule the day recorded and the lists by the
+    /// rule the snapshots allow today, and says so only when the two differ.
+    func testTheAppendixWordsTheStaleRuleTheDayWasCountedUnder() throws {
+        let both = "thresholds:\n  stale_basis: [check_in, inventory]\n"
+        let snapshots: [(kind: String, rows: [[String: Any]])] = [("computers", depFleet)]
+        func appendix(_ report: HtmlReport) -> String {
+            report.buildAuditAppendix(
+                report.loadInputs(for: Set(SectionID.allCases)), omissions: [], glance: nil)
+        }
+        let other = try workspace(
+            yaml: both, snapshots: snapshots, staleCount: 3,
+            countedRule: RecordedStaleRule(StaleRule(days: 14)))
+        let text = appendix(other)
+        XCTAssertTrue(
+            text.contains("A Mac with no check-in for more than 14 days"), text)
+        XCTAssertTrue(
+            text.contains("the lists count a Mac with no check-in or inventory update for more "
+                + "than 30 days"), text)
+        let same = try workspace(
+            yaml: both, snapshots: snapshots, staleCount: 3,
+            countedRule: RecordedStaleRule(StaleRule(
+                days: 30, basis: [.checkIn, .inventory])))
+        let sameText = appendix(same)
+        XCTAssertTrue(sameText.contains(
+            "A Mac with no check-in or inventory update for more than 30 days"), sameText)
+        XCTAssertFalse(sameText.contains("its day recorded"), sameText)
+    }
+
     func testThePatchShareIsComputedFromTheCountsNotTheRoundedText() throws {
         let report = try workspace()
         // 99 of 200 is 49.5%; the row's rounded text says 50%.
