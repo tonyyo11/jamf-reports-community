@@ -110,7 +110,7 @@ extension ReportEngine {
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date,
-        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
+        scope: FleetScope = .whole, keys: UnmanagedKeys?,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> ProtectSummaryFigures? {
         func readable(_ kind: String) -> Bool {
@@ -227,7 +227,7 @@ extension ReportEngine {
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date,
-        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys?,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> SecurityCloudSummaryFigures? {
         guard landed.contains(securityRiskKind),
