@@ -206,8 +206,9 @@ struct FleetWorkbookModel: Sendable, Equatable {
 
     /// Each day the group line of a figure was defined differently than on the day before it,
     /// by the one calculator the Trends screen, the Charts sheet and the slides use. Every break
-    /// falls on a day the line has a point. A figure that counts the whole fleet either way has
-    /// the one scope and breaks only on its own basis: patch and the security score on the
+    /// falls on a day the line has a point. Patch has no scope and breaks only where its
+    /// definition changes; the security score breaks on a workspace's own scope change, as the
+    /// Mac figures do, and where its definition changes. A definition change is read on the
     /// group's own drawn days (`groupBreaks`), not on a workspace's switch, which can land on a
     /// day the line mixes definitions and has no point. A workspace that stops counting
     /// devices in a figure (every Mac left out), or counts them again, while another workspace
@@ -259,11 +260,16 @@ struct FleetWorkbookModel: Sendable, Equatable {
         _ summaries: [DailySummary], _ metric: TrendSeries.Metric, otherDays: [String]
     ) -> [DefinitionBreak] {
         // A day the group line has no point for (a weight of 0) is no "day before" and cannot
-        // carry a basis break. Patch's and the score's own-basis days are the group's, not a
+        // carry a basis break. Patch's and the score's definition days are the group's, not a
         // workspace's: a workspace's switch can land on a day the line mixes definitions and has
-        // no point.
-        var found = [.patch, .securityScore].contains(metric) ? [] : ownBasisBreaks(
-            summaries.filter { $0.rollupWeight(metric.scopeReach) > 0 }, metric)
+        // no point. The score's scope is still each workspace's own, as the Mac figures' is.
+        let days = summaries.filter { $0.rollupWeight(metric.scopeReach) > 0 }
+        var found: [DefinitionBreak]
+        switch metric {
+        case .patch: found = []
+        case .securityScore: found = ownBasisBreaks(days, metric, comparing: .scopeOnly)
+        default: found = ownBasisBreaks(days, metric)
+        }
         for change in countChanges(summaries, metric, otherDays: otherDays)
         where !found.contains(where: { $0.date == change.date }) {
             found.append(DefinitionBreak(
@@ -275,9 +281,11 @@ struct FleetWorkbookModel: Sendable, Equatable {
 
     /// The days `days` (oldest first, one line's days) changed definition, with what changed.
     private static func ownBasisBreaks(
-        _ days: [DailySummary], _ metric: TrendSeries.Metric
+        _ days: [DailySummary], _ metric: TrendSeries.Metric,
+        comparing part: TrendStore.BasisPart = .all
     ) -> [DefinitionBreak] {
-        TrendStore.definitionChangeDates(of: metric, in: days).compactMap { changed in
+        TrendStore.definitionChangeDates(of: metric, in: days, comparing: part).compactMap {
+            changed in
             guard let day = days.first(where: { $0.parsedDate == changed })?.date else {
                 return nil
             }
@@ -286,7 +294,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
             return DefinitionBreak(
                 metric: metric, date: day,
                 reason: Localization.english {
-                    TrendStore.definitionChangeReason(of: metric, in: upToDay)
+                    TrendStore.definitionChangeReason(of: metric, in: upToDay, comparing: part)
                 })
         }
     }
@@ -295,8 +303,10 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// other, were recorded on different bases: a day whose workspaces mix them has no point, so
     /// the break belongs to the next day that has one and not to a workspace's own switch, which
     /// can land on a day that still draws the old definition (another workspace alone has a
-    /// point there). One contributing summary stands for each drawn day. Other figures have no
-    /// group basis of their own.
+    /// point there). One contributing summary stands for each drawn day, so only the definition
+    /// it was recorded under is compared: its scope is its workspace's, whichever one stands
+    /// for the day (`memberBreaks` breaks on a workspace's own scope change). Other figures have
+    /// no group basis of their own.
     private static func groupBreaks(
         _ members: [(profile: String, summaries: [DailySummary])], _ metric: TrendSeries.Metric
     ) -> [DefinitionBreak] {
@@ -314,7 +324,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
         default:
             return []
         }
-        return ownBasisBreaks(drawn, metric)
+        return ownBasisBreaks(drawn, metric, comparing: .metricOnly)
     }
 
     private static let stopsCountingReason =

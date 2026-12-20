@@ -774,7 +774,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     nonisolated static func comparablePoints(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> [TrendPoint]? {
-        guard let measured = basisPoints(of: metric, in: summaries) else { return nil }
+        guard let measured = basisPoints(of: metric, in: summaries, comparing: .all)
+        else { return nil }
         guard let newest = measured.last else { return [] }
         return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
     }
@@ -786,9 +787,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     nonisolated static func definitionChangeDates(
-        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+        of metric: TrendSeries.Metric, in summaries: [DailySummary],
+        comparing part: BasisPart = .all
     ) -> [Date] {
-        guard let measured = basisPoints(of: metric, in: summaries) else { return [] }
+        guard let measured = basisPoints(of: metric, in: summaries, comparing: part)
+        else { return [] }
         return zip(measured.dropFirst(), measured).compactMap { day, before in
             day.basis == before.basis ? nil : day.point.date
         }
@@ -803,9 +806,10 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// name their own inputs. The Security Score's reason is English only (see
     /// `securityScoreChangeReason`): the Trends caption shows its own note instead.
     nonisolated static func definitionChangeReason(
-        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+        of metric: TrendSeries.Metric, in summaries: [DailySummary],
+        comparing part: BasisPart = .all
     ) -> String? {
-        guard let measured = basisPoints(of: metric, in: summaries),
+        guard let measured = basisPoints(of: metric, in: summaries, comparing: part),
               let change = Array(zip(measured.dropFirst(), measured)).last(where: { $0.0.basis != $0.1.basis })
         else { return nil }
         // The scope is compared first: a day that changed both says what the setting did.
@@ -856,11 +860,18 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         var definition: String?
     }
 
+    /// What two days are compared on. `.all` is every Trends screen, chart and report. A group
+    /// line splits it: each workspace's own scope changes (`scopeOnly`) and the one definition
+    /// the group's figure is recorded under (`metricOnly`), since the workspaces that stand for a
+    /// drawn day differ from day to day and their scopes would break the line for no change.
+    enum BasisPart: Sendable { case all, scopeOnly, metricOnly }
+
     /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
     /// definition. A figure whose population the scope changes has one only once a day in range
     /// carries a scope marker, so with the setting off every result is the one it always was.
     private nonisolated static func basisPoints(
-        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+        of metric: TrendSeries.Metric, in summaries: [DailySummary],
+        comparing part: BasisPart
     ) -> [(point: TrendPoint, basis: MetricBasis)]? {
         let read: (DailySummary) -> (value: Double?, basis: String?)
         switch metric {
@@ -905,7 +916,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
                 (point: TrendPoint(
                     date: day.parsedDate, value: $0, share: share(metric, in: day)),
                  basis: MetricBasis(
-                    scope: day.scopeBasis(reach), metric: reading.basis,
+                    scope: part == .metricOnly ? "" : day.scopeBasis(reach),
+                    metric: part == .scopeOnly ? nil : reading.basis,
                     definition: metric == .activeDevices ? day.activeDefinition.rawValue : nil))
             }
         }

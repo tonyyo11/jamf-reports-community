@@ -91,6 +91,34 @@ final class FleetTrendBoundaryTests: XCTestCase {
                        [try date("2026-12-02")])
     }
 
+    /// The score line is the Mac figures' line for scope: a workspace's own flip breaks it on
+    /// that workspace's day, whichever workspace comes first in the group.
+    func testOneWorkspacesFlipBreaksTheScoreLineOnItsOwnDayWhicheverComesFirst() throws {
+        let steady = [day("2026-12-01"), day("2026-12-02"), day("2026-12-03")]
+        let flips = [day("2026-12-01"), day("2026-12-02", scope: Self.kept),
+                     day("2026-12-03", scope: Self.kept)]
+        for members in [[("a", steady), ("b", flips)], [("a", flips), ("b", steady)]] {
+            let lines = try series(members)
+            for label in ["FileVault %", "Security Score"] {
+                XCTAssertEqual(try XCTUnwrap(lines[label]).definitionChanges,
+                               [try date("2026-12-02")], label)
+            }
+        }
+    }
+
+    /// A workspace missing a day changes which workspace stands for the group on that day, not
+    /// what the line counts: no workspace changed scope, so the score line stays joined.
+    func testAMissingDayBreaksNeitherTheScoreLineNorTheMacLines() throws {
+        let lines = try series([
+            ("a", [day("2026-12-01"), day("2026-12-03")]),
+            ("b", [day("2026-12-01", scope: Self.kept), day("2026-12-02", scope: Self.kept),
+                   day("2026-12-03", scope: Self.kept)]),
+        ])
+        for label in ["FileVault %", "Security Score"] {
+            XCTAssertEqual(try XCTUnwrap(lines[label]).definitionChanges, [], label)
+        }
+    }
+
     func testLinesStayJoinedWhereNoBasisChanged() throws {
         let scoped = [day("2026-12-01", scope: Self.kept), day("2026-12-02", scope: Self.kept)]
         let whole = [day("2026-12-01"), day("2026-12-02")]
