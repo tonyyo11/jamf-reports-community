@@ -75,17 +75,22 @@ final class SourceTimingReviewTests: XCTestCase {
             result.skipReasons[protectKind]?.contains("changed in the shared config.yaml"), true)
     }
 
-    /// A file saved before the field existed has no login: unknown, and saved back without one.
+    /// A file saved before the field existed has no login: it loads as unknown and is saved
+    /// back without one. The bytes are written out here, as that run saved them.
     func testAFileWithoutALoginReadsAsUnknownAndIsNotGivenOne() throws {
-        var object = try XCTUnwrap(JSONSerialization.jsonObject(
-            with: SourceTiming.encoder().encode(record(wallSeconds: 1))) as? [String: Any])
-        var commands = try XCTUnwrap(object["commands"] as? [[String: Any]])
-        XCTAssertNil(commands[0]["login"], "nil is left out, not written as null")
-        commands[0]["login"] = nil
-        object["commands"] = commands
-        let back = try SourceTiming.decoder().decode(
-            SourceTiming.self, from: JSONSerialization.data(withJSONObject: object))
+        let folder = try timingTempFolder()
+        let literal = """
+            {"schema":1,"startedAt":"2027-01-15T08:00:00Z","jamfCLIVersion":"1.38.0","commands":[
+            {"kind":"computers","product":"jamfPro","command":"pro computers","outcome":"finished",
+            "exitCode":0,"wallSeconds":1,"callsSeen":0,"droppedLines":0,"calls":[]}]}
+            """
+        try Data(literal.utf8).write(to: folder.appendingPathComponent(SourceTimingService.fileName))
+        let loaded = SourceTimingService.load(
+            profile: "lab", dependencies: timingDependencies(directory: folder))
+        guard case .result(let back) = loaded else { return XCTFail("\(loaded)") }
         XCTAssertNil(back.commands[0].login)
+        let again = String(decoding: try SourceTiming.encoder().encode(back), as: UTF8.self)
+        XCTAssertFalse(again.contains("login"), "nil is left out, not written as null")
     }
 
     /// A hand-made file naming a login no run could have started is unreadable, at the edges of
