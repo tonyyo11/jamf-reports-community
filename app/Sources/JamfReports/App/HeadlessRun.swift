@@ -1098,9 +1098,11 @@ func runCheck(profile: String) -> Int32 {
 
 /// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
 /// and the data folder, which a peer on a shared workspace can write, so the line goes through
-/// the writer that makes text safe for a terminal, as the other commands' lines do.
+/// the writer that makes text safe for a terminal. Escaped for a pipe or a file too: `check`
+/// is read by a person, and a `check | tee log` or a captured log reaches a terminal later; a
+/// script reads its exit code, not its text.
 private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
-    CLIRun.write(text + "\n", to: stream)
+    CLIRun.write(CLIRun.terminalSafe(text) + "\n", to: stream)
 }
 
 /// Render a `DoctorReport` as `check` output and turn it into an exit code.
@@ -1127,9 +1129,10 @@ func printDoctorReport(_ report: DoctorReport, to stream: FileHandle = .standard
         // the header and each "fix:" line detached from the finding it
         // belonged to. The exit code is the machine-readable signal; a
         // readable report is worth more than per-row stream convention.
-        checkLine("[\(tag)] \(row.title): \(row.detail)", to: stream)
+        let title = CLIRun.rowText(row.title), detail = CLIRun.rowText(row.detail)
+        checkLine("[\(tag)] \(title): \(detail)", to: stream)
         if let hint = row.hint {
-            checkLine("        fix: \(hint)", to: stream)
+            checkLine("        fix: \(CLIRun.rowText(hint))", to: stream)
         }
         // Confirming a shared-config change is the operator's look at the values, so the command
         // line has no confirm of its own.
@@ -1164,33 +1167,37 @@ private func severityRank(_ severity: DoctorSeverity) -> Int {
 @Sendable
 func runSchoolCheck(profile: String) -> Int32 {
     guard ProfileService.isValid(profile) else {
-        fputs("[error] Invalid profile '\(ConfigSchema.displayText(profile))'\n", stderr)
+        checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     guard let workspace = ProfileService.workspaceURL(for: profile) else {
-        fputs("[error] No workspace for profile '\(profile)'\n", stderr)
+        checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
         return 1
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        fputs("[error] config.yaml not found at \(configURL.path)\n", stderr)
+        checkLine("[error] config.yaml not found at \(configURL.path)", to: .standardError)
         return 1
     }
     do {
         let config = try ConfigLoader.load(from: configURL)
         // Without this a Jamf Pro workspace prints a [miss] line per School kind and exits 0.
         guard ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool else {
-            fputs("[error] '\(profile)' is not a Jamf School workspace (school_cli.enabled is "
-                + "not set in its config.yaml); use `jamf-reports check` instead\n", stderr)
+            checkLine("[error] '\(ConfigSchema.displayText(profile))' is not a Jamf School "
+                + "workspace (school_cli.enabled is not set in its config.yaml); use "
+                + "`jamf-reports check` instead", to: .standardError)
             return 1
         }
-        print("[ok] config.yaml decoded successfully")
+        checkLine("[ok] config.yaml decoded successfully")
         if let dataDir = try? WorkspacePaths.dataDir(for: profile) {
-            schoolCheckLines(profile: profile, dataDir: dataDir).forEach { print($0) }
+            schoolCheckLines(profile: profile, dataDir: dataDir).forEach { checkLine($0) }
         }
         return 0
     } catch {
-        fputs(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))") + "\n", stderr)
+        checkLine(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))"),
+                  to: .standardError)
         return 1
     }
 }

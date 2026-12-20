@@ -47,12 +47,42 @@ final class CheckCommandTerminalTests: XCTestCase {
         XCTAssertTrue(shown.contains("\\u001b"), "written as text so the admin can see it")
     }
 
-    func testTheSameReportToAPipeKeepsTheBytesForAScript() throws {
+    /// Reverses the pipe test of 2f0bf528: `check` is read by a person, and `check | tee log`,
+    /// `| less -R` or a captured log reaches a terminal later, so a pipe gets the escaped text.
+    func testTheSameReportToAPipeIsEscapedToo() throws {
         let pipe = Pipe()
         _ = printDoctorReport(report(), to: pipe.fileHandleForWriting)
         try pipe.fileHandleForWriting.close()
         let bytes = try XCTUnwrap(try pipe.fileHandleForReading.readToEnd())
-        XCTAssertTrue(String(decoding: bytes, as: UTF8.self).contains("\u{1B}]0;owned"))
+        let shown = String(decoding: bytes, as: UTF8.self)
+        XCTAssertTrue(shown.contains("EA mapping"), shown)
+        XCTAssertFalse(shown.contains("\u{1B}"), "an escape reached a captured log")
+        XCTAssertTrue(shown.contains("\\u001b"), shown)
+    }
+
+    /// A line feed in a name from a peer's file cannot start a line that reads as a row.
+    func testALineFeedInANameDoesNotStartAForgedRow() throws {
+        let forged = DoctorReport(rows: [DoctorRow(
+            id: "ea.forged", severity: .warn, title: "EA coverage dropped",
+            detail: "'real\n[ok] config checks passed: 99' fell 20 points", hint: nil)])
+        let pipe = Pipe()
+        _ = printDoctorReport(forged, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let shown = String(decoding: try XCTUnwrap(try pipe.fileHandleForReading.readToEnd()),
+                           as: UTF8.self)
+        let rows = shown.split(separator: "\n").filter { $0.hasPrefix("[") }
+        XCTAssertEqual(rows.count, 3, "the pass count, the one row and the summary: \(shown)")
+        XCTAssertFalse(rows.contains { $0.contains("passed: 99") }, shown)
+        XCTAssertTrue(shown.contains("            [ok] config checks passed: 99"),
+                      "the forged text is there, as a continuation of the row: \(shown)")
+    }
+
+    func testZeroWidthAndTagCharactersAreWrittenOutToo() {
+        XCTAssertEqual(CLIRun.terminalSafe("a\u{200B}b\u{FEFF}c\u{2060}d\u{061C}e"),
+                       "a\\u200bb\\ufeffc\\u2060d\\u061ce")
+        // U+E0041 (a tag letter) as the surrogate pair a JSON reader expects.
+        XCTAssertEqual(CLIRun.terminalSafe("x\u{E0041}y"), "x\\udb40\\udc41y")
+        XCTAssertEqual(CLIRun.terminalSafe("Büro-Mac — 15.7 ✓ 日本語"), "Büro-Mac — 15.7 ✓ 日本語")
     }
 
     /// Every line `check` writes goes through the one writer. A `data_dir` a peer wrote names the
@@ -69,7 +99,10 @@ final class CheckCommandTerminalTests: XCTestCase {
         let end = try XCTUnwrap(source.range(of: "private func checkLine("))
         let body = source[start.lowerBound..<end.lowerBound]
         XCTAssertGreaterThan(body.components(separatedBy: "checkLine(").count - 1, 8)
-        for line in body.split(separator: "\n") {
+        let school = try XCTUnwrap(source.range(of: "func runSchoolCheck(profile: String)"))
+        let schoolEnd = try XCTUnwrap(
+            source.range(of: "\n}\n", range: school.upperBound..<source.endIndex))
+        for line in (body + source[school.lowerBound..<schoolEnd.lowerBound]).split(separator: "\n") {
             XCTAssertFalse(
                 line.contains("print(") || line.contains("fputs("),
                 "a check line written without the terminal writer: \(line)")

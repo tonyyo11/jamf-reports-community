@@ -427,11 +427,11 @@ enum ScheduledRunSignals {
         print(headline)
         recorder?.record(headline)
         for row in failures {
-            let line = "[warn] \(row.title): \(row.detail)"
+            let line = "[warn] \(CLIRun.rowText(row.title)): \(CLIRun.rowText(row.detail))"
             print(line)
             recorder?.record(line)
             if let hint = row.hint {
-                let fix = "        fix: \(hint)"
+                let fix = "        fix: \(CLIRun.rowText(hint))"
                 print(fix)
                 recorder?.record(fix)
             }
