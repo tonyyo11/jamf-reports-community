@@ -217,6 +217,38 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(macs.map { pair.0.inventorySerial($0.item) }, ["SERA"])
     }
 
+    /// A row with no Jamf ID that the merge joined to a row with one (same serial) is that Mac's
+    /// row: its finding is found by the row's own key, not by a Jamf ID it does not carry, so
+    /// the Mac is listed whichever of its rows is kept and whichever comes first.
+    func testARowWithNoJamfIDJoinedByItsSerialKeepsTheMacsFinding() throws {
+        func row(checkedIn days: Double, withID: Bool) -> [String: Any] {
+            var row = mac(40, profile: -5, approved: true, serial: "SERQ")
+            if !withID { row.removeValue(forKey: "id") }
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["lastCheckIn"] = iso(days: days)
+            general["reportDate"] = iso(days: days)
+            general["name"] = days == -1 ? "Mac-40 (newest)" : "Mac-40"
+            row["general"] = general
+            return row
+        }
+        for identifiedIsNewest in [false, true] {
+            let pairOfRows = [row(checkedIn: identifiedIsNewest ? -1 : -3, withID: true),
+                              row(checkedIn: identifiedIsNewest ? -3 : -1, withID: false)]
+            for order in [pairOfRows, pairOfRows.reversed()] {
+                let pair = try inputs(try dataDir(
+                    order + [mac(41, profile: 400, approved: true)], folder: "jamf-cli-data"))
+                XCTAssertEqual(pair.1.management?.managedCount, 2, "one Mac on two rows")
+                let macs = pair.0.interventionMacs(
+                    pair.1.computers, now: Date(), interventions: pair.1.interventions)
+                // The row listed is the one that checked in last, with its Mac's finding.
+                XCTAssertEqual(
+                    macs.map { pair.0.inventoryName($0.item) }, ["Mac-40 (newest)"],
+                    "identified row newest: \(identifiedIsNewest)")
+                XCTAssertEqual(macs.map(\.reason), ["MDM profile expired"])
+            }
+        }
+    }
+
     /// A stale Mac listed twice is one row on the list, with no management finding to tie it.
     func testAStaleMacOnTwoRowsIsOneRowOnTheList() throws {
         func stale(_ id: Int) -> [String: Any] {
