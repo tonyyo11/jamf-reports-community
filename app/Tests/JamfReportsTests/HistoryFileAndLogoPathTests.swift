@@ -88,6 +88,17 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
                       "history_file is read from the profile's workspace and resolved against it")
     }
 
+    /// One snapshot is "1 snapshot", and the sentence has no "(s)" to fill in.
+    func testTheHistoryNoteCountsASingleSnapshotInTheSingular() throws {
+        try writeConfig("html:\n  track_history: true\n  history_file: h.json\n")
+        var report = HtmlReport(config: try config(),
+                                dataDir: workspace.appendingPathComponent("jamf-cli-data"))
+        report.workspace = WorkspaceID(profile)
+        let section = report.buildHistorySection(
+            security: [], outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
+        XCTAssertTrue(section.contains("Not enough history yet (1 snapshot). Run again"), section)
+    }
+
     /// The entry is stamped with the run's one `now`, not the moment it is appended.
     func testAHistoryEntryCarriesTheRunsNow() throws {
         try writeConfig("html:\n  track_history: true\n  history_file: h.json\n")

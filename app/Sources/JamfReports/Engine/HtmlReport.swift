@@ -615,8 +615,8 @@ struct HtmlReport: Sendable {
         guard history.count >= 2 else {
             return HtmlSectionFormatters.block(
                 id: "os-adoption-trend", title: "Mac count history",
-                body: "<p class=\"empty-note\">Not enough history yet (\(history.count) "
-                    + "snapshot(s)). Run again after collecting more data.</p>")
+                body: "<p class=\"empty-note\">Not enough history yet (\(count)). "
+                    + "Run again after collecting more data.</p>")
         }
         return HtmlSectionFormatters.block(
             id: "os-adoption-trend", title: "Mac count history",
@@ -629,6 +629,7 @@ struct HtmlReport: Sendable {
     /// config.yaml names (`WorkspacePaths.resolve`): relative to the workspace and inside it,
     /// an absolute path outside it only with `output.allow_absolute_paths`, never a system or
     /// credentials folder, and, as for every file the report writes, never `/Users/Shared`,
+            let count = history.count == 1 ? "1 snapshot" : "\(history.count) snapshots"
     /// `~/Public` or `/tmp`. It must also end in `.json`, so it cannot name config.yaml or a
     /// shell profile. Blank or refused, it is `html_history.json` beside the report; a
     /// refused path is one `[warn]` line.

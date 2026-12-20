@@ -152,8 +152,10 @@ enum HtmlSectionFormatters {
         let kept = Array(rows.prefix(maxRows))
         let classes = rowClasses.map { Array($0.prefix(kept.count)) }
         let omitted = rows.count - kept.count
-        let more = omitted > 0
-            ? "<p class=\"empty\">\(omitted) more rows are in the workbook.</p>" : ""
+        // Two whole strings, not a suffix: the report stays English, and a count of one reads "is".
+        let moreText = omitted == 1
+            ? "1 more row is in the workbook." : "\(omitted) more rows are in the workbook."
+        let more = omitted > 0 ? "<p class=\"empty\">\(moreText)</p>" : ""
         // Expanded (the PDF) prints one table: two would size their columns apart.
         guard kept.count > limit, !expanded else {
             return renderTable(headers: headers, rows: kept, rowClasses: classes) + more
