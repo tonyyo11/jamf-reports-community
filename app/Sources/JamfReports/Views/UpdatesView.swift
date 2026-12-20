@@ -636,7 +636,7 @@ private struct UpdatesPlanStateDonutExport: View {
                     }
                 }
                 if planTotal > 0 {
-                    Text("Total: \(planTotal) plans")
+                    Text("Total: " + DashboardChartExport.counted(planTotal, "plan", "plans"))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x475569))
                         .padding(.top, 4)

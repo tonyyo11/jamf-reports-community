@@ -1461,7 +1461,7 @@ private struct ProtectAlertsSeverityExport: View {
             if total > 0 {
                 HStack {
                     Spacer()
-                    Text(total == 1 ? L("Total: \(total) alert") : L("Total: \(total) alerts"))
+                    Text("Total: " + DashboardChartExport.counted(total, "alert", "alerts"))
                         .font(.caption.monospaced().weight(.semibold))
                         .foregroundStyle(Theme.Chart.textSecondary)
                 }

@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import XCTest
 @testable import JamfReports
@@ -213,6 +214,7 @@ final class DashboardChartExportTests: XCTestCase {
             return (bytes, width)
         }
         let full = try canvas(rows, omitted: 7)
+        let noLine = try canvas(rows, omitted: 0)
         let empty = try canvas([], omitted: 0)
         XCTAssertEqual(full.width, empty.width)
         let rowBytes = full.width * 4
@@ -226,12 +228,59 @@ final class DashboardChartExportTests: XCTestCase {
                 }
             }
         }
+        // The table is drawn between them: the band holds more ink with the rows than with the
+        // header alone, and the "not shown" line adds ink under the rows that the same rows
+        // without it lack.
+        let band = (76 * 2)..<((448 - 40) * 2)
+        let headerInk = inkRows(empty, in: band)
+        let tableInk = inkRows(noLine, in: band)
+        XCTAssertGreaterThan(
+            tableInk.count, headerInk.count + 100, "the rows draw more than the header")
+        let lineInk = inkRows(full, in: band)
+        XCTAssertGreaterThan(
+            lineInk.count, tableInk.count, "the omitted titles line draws under the rows")
+        XCTAssertGreaterThan(
+            try XCTUnwrap(lineInk.last), try XCTUnwrap(tableInk.last), "and sits below the last row")
         // Points to pixels at 2x: the title is the top 76 points, the footer the bottom 40.
         for (name, rows) in [("title", 0..<(76 * 2)), ("footer", ((448 - 40) * 2)..<(448 * 2))] {
             let expected = inkRows(empty, in: rows)
             XCTAssertFalse(expected.isEmpty, "the canvas draws its \(name)")
             XCTAssertEqual(inkRows(full, in: rows), expected, "the table covers the \(name)")
         }
+    }
+
+    /// The count texts an exported image prints: the digits grouped in English, and a singular
+    /// for one, the same on every export (the slide's range line, the Trends subtitle, the
+    /// adoption footnote, the table's "not shown" line and the totals under the donuts).
+    func testExportCountTextsGroupDigitsAndSaySingularForOne() throws {
+        XCTAssertEqual(DashboardChartExport.counted(1, "device", "devices"), "1 device")
+        XCTAssertEqual(DashboardChartExport.counted(0, "device", "devices"), "0 devices")
+        XCTAssertEqual(DashboardChartExport.counted(1_234, "plan", "plans"), "1,234 plans")
+        let first = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-06T12:00:00Z"))
+        let last = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-05T12:00:00Z"))
+        XCTAssertEqual(
+            DashboardChartExport.snapshotRange(first: first, last: last, count: 30),
+            "\(SummaryJSONParser.dateFormatter.string(from: first)) → "
+                + "\(SummaryJSONParser.dateFormatter.string(from: last)) · 30 snapshots")
+        XCTAssertTrue(
+            DashboardChartExport.snapshotRange(first: first, last: last, count: 1_234)
+                .hasSuffix("· 1,234 snapshots"))
+        XCTAssertTrue(
+            DashboardChartExport.snapshotRange(first: first, last: first, count: 1)
+                .hasSuffix("· 1 snapshot"))
+        XCTAssertEqual(PatchTitlesTableExport.omittedLine(1), "+ 1 more title not shown")
+        XCTAssertEqual(PatchTitlesTableExport.omittedLine(7), "+ 7 more titles not shown")
+        XCTAssertEqual(
+            PatchTitlesTableExport.omittedLine(1_234), "+ 1,234 more titles not shown")
+        func bar(_ macs: Int) -> OSAdoptionChart.Bar {
+            OSAdoptionChart.Bar(
+                major: 26, label: "macOS 26", macs: macs, onLatest: nil, latest: nil)
+        }
+        XCTAssertEqual(
+            OSAdoptionChart.footnote([bar(12_345)], hasFeed: false),
+            "Share of all 12,345 Macs; no SOFA feed cached, so latest releases are not shown.")
+        XCTAssertTrue(
+            OSAdoptionChart.footnote([bar(1)], hasFeed: true).hasPrefix("Share of all 1 Mac;"))
     }
 
     /// The Extension Attributes value export's footer names its source and its rows, and its

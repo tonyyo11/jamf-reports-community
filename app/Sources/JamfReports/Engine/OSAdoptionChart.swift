@@ -92,6 +92,6 @@ enum OSAdoptionChart {
         let total = bars.reduce(0) { $0 + $1.macs }
         let source = hasFeed ? "latest releases from the cached SOFA feed"
                              : "no SOFA feed cached, so latest releases are not shown"
-        return "Share of all \(total) \(total == 1 ? "Mac" : "Macs"); \(source)."
+        return "Share of all \(DashboardChartExport.counted(total, "Mac", "Macs")); \(source)."
     }
 }

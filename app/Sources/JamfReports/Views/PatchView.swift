@@ -802,6 +802,13 @@ struct PatchTitlesTableExport: View {
     /// Titles past the export's row cap, named under the table.
     var omitted = 0
 
+    /// "+ 1 more title not shown", "+ 1,234 more titles not shown": the image is English.
+    nonisolated static func omittedLine(_ omitted: Int) -> String {
+        omitted == 1
+            ? "+ 1 more title not shown"
+            : "+ \(DashboardChartExport.count(omitted)) more titles not shown"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
@@ -882,7 +889,7 @@ struct PatchTitlesTableExport: View {
                     .stroke(.gray.opacity(0.3), lineWidth: 1)
             )
             if omitted > 0 {
-                Text(L("+ \(omitted) more titles not shown"))
+                Text(Self.omittedLine(omitted))
                     .font(.system(size: 11))
                     .foregroundStyle(.gray)
             }
@@ -899,5 +906,35 @@ struct PatchTitlesTableExport: View {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true
     return pagePreview(PatchView(), workspace: workspace)
+}
+
+/// The PNG export's table on its canvas, as saved: demo titles, then the worst case (titles and
+/// versions far wider than their columns, a count past a thousand under the rows).
+#Preview("Patch titles export") {
+    DashboardExportCanvas(
+        title: "Patch Titles", subtitle: "Fleet patch compliance summary", footnote: nil,
+        source: FigureSource.demo
+    ) {
+        PatchTitlesTableExport(
+            titles: Array(DemoData.patchStatus.titles.prefix(PatchView.pngExportRowCap)))
+    }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Patch titles export: longest names") {
+    DashboardExportCanvas(
+        title: "Patch Titles", subtitle: "Fleet patch compliance summary", footnote: nil,
+        source: FigureSource.demo
+    ) {
+        PatchTitlesTableExport(
+            titles: (0..<PatchView.pngExportRowCap).map { index in
+                PatchStatusRow(
+                    title: "An application title far longer than its column, number \(index)",
+                    id: "t\(index)", onLatest: 1_100, onOther: 134, total: 1_234,
+                    latest: "2024.12.3.1234567-beta.2.rc1", compliancePct: "89.1%")
+            },
+            omitted: 1_234)
+    }
+    .preferredColorScheme(.dark)
 }
 #endif

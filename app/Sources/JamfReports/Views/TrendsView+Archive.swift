@@ -179,10 +179,8 @@ extension TrendsView {
         Localization.english {
             var subtitle: String?
             if let first = pts.first, let last = pts.last {
-                let f = SummaryJSONParser.dateFormatter
-                subtitle = first.date == last.date
-                    ? L("\(f.string(from: first.date)) · 1 snapshot")
-                    : L("\(f.string(from: first.date)) → \(f.string(from: last.date)) · \(pts.count) snapshots")
+                subtitle = DashboardChartExport.snapshotRange(
+                    first: first.date, last: last.date, count: pts.count)
             }
 
             // The image leads with the same takeaway the hero shows.
