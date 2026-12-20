@@ -12,14 +12,19 @@ enum LocationNames {
         static let empty = Maps()
     }
 
-    /// ID to name from the newest snapshot of each kind; a missing or unreadable snapshot gives
-    /// an empty map.
-    static func load(dataDir: URL?, root: URL) -> Maps {
+    /// ID to name from the newest snapshot of each kind. A missing snapshot gives an empty map;
+    /// an unreadable one does too, and adds its refusal to `warnings` so the names left blank
+    /// are not taken for names that do not exist.
+    static func load(dataDir: URL?, root: URL, warnings: inout [String]) -> Maps {
+        var read: [String] = []
         func map(_ names: [String]) -> [String: String] {
-            idToName(DeviceInventoryService.cachedRows(dataDir: dataDir, names: names, root: root))
+            idToName(DeviceInventoryService.cachedRows(
+                dataDir: dataDir, names: names, root: root, warnings: &read))
         }
-        return Maps(
+        let maps = Maps(
             departments: map(["departments"]), buildings: map(["buildings"]), sites: map(["sites"]))
+        warnings.append(contentsOf: read)
+        return maps
     }
 
     /// `{id, name}` rows as ID to name; a row with no ID or an empty name is skipped.

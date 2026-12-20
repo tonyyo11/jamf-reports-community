@@ -50,8 +50,9 @@ enum DeviceInventoryService {
             names: ["computers-list", "computers_list", "computers"],
             root: root
         ) {
+            locations = LocationNames.load(
+                dataDir: config.jamfCLIDataDir, root: root, warnings: &warnings)
             let before = warnings.count
-            locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
             if let rows = jsonRows(from: computers, root: root, warnings: &warnings) {
                 computerRows = rows
             } else {
@@ -700,7 +701,9 @@ private extension DeviceInventoryService {
         sourceFiles.append(displayPath(url, root: root))
         newestSourceDate = maxDate(newestSourceDate, modificationDate(url))
 
-        return jsonArray(from: url, root: root, warnings: &warnings).map { item in
+        // An unreadable file has already added its warning; `patchTitles` has no reader that
+        // could tell it from an empty one.
+        return (jsonRows(from: url, root: root, warnings: &warnings) ?? []).map { item in
             let total = intValue(item["total"]) ?? 0
             let latestCount = intValue(item["on_latest"]) ?? intValue(item["installed"]) ?? 0
             return PatchTitleSummary(
@@ -717,14 +720,6 @@ private extension DeviceInventoryService {
 // MARK: - JSON parsing
 
 private extension DeviceInventoryService {
-
-    static func jsonArray(
-        from url: URL,
-        root: URL,
-        warnings: inout [String]
-    ) -> [[String: Any]] {
-        jsonRows(from: url, root: root, warnings: &warnings) ?? []
-    }
 
     /// The warning a failed read just added (the size refusal, a parse failure), or a plain
     /// sentence when it added none.
@@ -1060,7 +1055,8 @@ extension DeviceInventoryService {
             names: ["computers-list", "computers_list", "computers"],
             root: root
         ) else { return .absent }
-        let locations = LocationNames.load(dataDir: config.jamfCLIDataDir, root: root)
+        let locations = LocationNames.load(
+            dataDir: config.jamfCLIDataDir, root: root, warnings: &warnings)
         let before = warnings.count
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else {
             AppLogger.event(.collect, .error,
@@ -1098,14 +1094,15 @@ extension DeviceInventoryService {
         return .read(kept: records.filter(isKept), leftOut: records.filter { !isKept($0) })
     }
 
-    /// The rows of the newest snapshot under any of `names`; empty when there is none or it
-    /// cannot be read. For `LocationNames.load`.
-    static func cachedRows(dataDir: URL?, names: [String], root: URL) -> [[String: Any]] {
+    /// The rows of the newest snapshot under any of `names`; empty when there is none, and empty
+    /// with the refusal added to `warnings` when it cannot be read. For `LocationNames.load`.
+    static func cachedRows(
+        dataDir: URL?, names: [String], root: URL, warnings: inout [String]
+    ) -> [[String: Any]] {
         guard let url = latestCachedJSON(dataDir: dataDir, names: names, root: root) else {
             return []
         }
-        var warnings: [String] = []
-        return jsonArray(from: url, root: root, warnings: &warnings)
+        return jsonRows(from: url, root: root, warnings: &warnings) ?? []
     }
 
     /// One line per source whose rows could not be tied to a single Mac. Counts only: the

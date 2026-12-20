@@ -39370,6 +39370,46 @@
         }
       }
     },
+    "An Extension Attribute file could not be read, so this list may be incomplete." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Datei mit Erweiterungsattributen konnte nicht gelesen werden, daher ist diese Liste möglicherweise unvollständig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer un archivo de atributos de extensión, por lo que esta lista puede estar incompleta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fichier d’attributs d’extension n’a pas pu être lu ; cette liste peut donc être incomplète."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere un file di attributi di estensione, quindi questo elenco potrebbe essere incompleto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張属性のファイルを読み取れなかったため、この一覧は不完全な可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler um arquivo de atributos de extensão, então esta lista pode estar incompleta."
+          }
+        }
+      }
+    },
     "An earlier copy of %@ in config.yaml was removed with the last one. A copy of the file as it was is at %@." : {
       "localizations" : {
         "de" : {

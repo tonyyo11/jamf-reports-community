@@ -450,8 +450,9 @@ final class BoundedReadsTests: XCTestCase {
             (try? ReportEngine.loadLatestSnapshotData(kind: "ea-results", dataDir: dataDir)) == nil
         }
         XCTAssertEqual(threw, true)
-        let candidates = within { CollectedEACandidates.load(dataDir: dataDir, tracked: []) }
-        XCTAssertEqual(candidates?.isEmpty, true)
+        let read = within { CollectedEACandidates.load(dataDir: dataDir, tracked: []) }
+        XCTAssertEqual(read?.candidates.isEmpty, true)
+        XCTAssertEqual(read?.unreadable, ["ea-results"], "a refused file is not a fleet with none")
     }
 
     private func logged(_ text: String) -> Bool {

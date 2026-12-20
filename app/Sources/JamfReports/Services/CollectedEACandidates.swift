@@ -25,20 +25,38 @@ struct CollectedEACandidate: Identifiable, Sendable, Equatable {
     }
 }
 
+/// What `CollectedEACandidates.load` found, and the kinds whose newest file is there but could
+/// not be read, so a list missing names is not taken for a fleet that collected none.
+struct CollectedEARead: Sendable {
+    var candidates: [CollectedEACandidate]
+    var unreadable: [String]
+}
+
 enum CollectedEACandidates {
     static let sampleCap = 50
 
     /// Candidates from the newest `ea-results` and `computer-extension-attributes` snapshots of
-    /// `dataDir`, flagged against the columns `config.yaml` already tracks.
-    static func load(dataDir: URL, tracked: Set<String>) -> [CollectedEACandidate] {
-        func newest(_ kind: String) -> Data? {
-            FileManager.newestJSONFile(in: dataDir.appendingPathComponent(kind, isDirectory: true))
-                .flatMap { BoundedFile.readLogged($0, inside: dataDir) }
+    /// `dataDir`, flagged against the columns `config.yaml` already tracks. A kind with no file
+    /// is absent; a kind whose file cannot be read or decoded is named in `unreadable`.
+    static func load(dataDir: URL, tracked: Set<String>) -> CollectedEARead {
+        var unreadable: [String] = []
+        func read<T>(_ kind: String, decode: (Data) -> T?) -> T? {
+            guard let file = FileManager.newestJSONFile(
+                in: dataDir.appendingPathComponent(kind, isDirectory: true)) else { return nil }
+            if let data = BoundedFile.readLogged(file, inside: dataDir) {
+                if let value = decode(data) { return value }
+                AppLogger.event(.collect, .error, "\(kind): newest snapshot could not be decoded")
+            }
+            unreadable.append(kind)
+            return nil
         }
-        let rows = newest("ea-results").flatMap { EAResultRow.decodeSnapshot($0).rows } ?? []
-        let definitions = newest("computer-extension-attributes")
-            .flatMap { try? JSONDecoder().decode([ExtensionAttribute].self, from: $0) } ?? []
-        return build(rows: rows, definitions: definitions, tracked: tracked)
+        let rows = read("ea-results") { EAResultRow.decodeSnapshot($0).rows } ?? []
+        let definitions = read("computer-extension-attributes") {
+            try? JSONDecoder().decode([ExtensionAttribute].self, from: $0)
+        } ?? []
+        return CollectedEARead(
+            candidates: build(rows: rows, definitions: definitions, tracked: tracked),
+            unreadable: unreadable)
     }
 
     static func build(

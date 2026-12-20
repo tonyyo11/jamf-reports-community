@@ -416,10 +416,15 @@ struct CSVEAWalkthroughSheet: View {
         defer { loaded = true }
         guard let dir = try? WorkspacePaths.dataDir(for: profile) else { return }
         let tracked = trackedColumns()
-        let found = await Task.detached(priority: .utility) {
+        let read = await Task.detached(priority: .utility) {
             CollectedEACandidates.load(dataDir: dir, tracked: tracked)
         }.value
+        let found = read.candidates
         let open = found.filter { !$0.alreadyTracked }
+        if !read.unreadable.isEmpty {
+            adoptError = L(
+                "An Extension Attribute file could not be read, so this list may be incomplete.")
+        }
         alreadyTrackedCount = found.count - open.count
         proposals = open.map(\.proposal)
         valueSamples = Dictionary(uniqueKeysWithValues: open.map { ($0.id, $0.sampleValues) })

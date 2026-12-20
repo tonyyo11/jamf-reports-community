@@ -487,6 +487,9 @@ versions in this repository map to git tags.
 - A list from jamf-cli that holds an entry that is not a record (a bare string or number) is not saved, and the source now records why: output this app cannot read. Notifications, volume purchasing, log retention and ADE devices used to keep an empty record for such an entry, and several refusals recorded no cause.
 - With Leave unmanaged devices out on, the Fleet Drift tab says when a day had no readable device compliance list: the note on New Enrollments names that day and says its left-out Macs were placed by the computers rows alone, so a Mac under Left Scope or Back in Scope for that reason alone is not a surprise.
 - The scope line in the AI report summary names its whole-fleet figures in English in a localized app, as the rest of what the model is given is.
+- A department, building or site names file that cannot be read is now reported with the other read warnings on Devices, instead of leaving those names blank with no explanation.
+- The Extension Attribute walkthrough now says when a collected file could not be read, instead of offering a shorter list as if nothing else had been collected.
+- With Unmanaged devices left out, a day's run now records how many Macs the fleet held, and the Overview's agent coverage divides by that number. Before, it added today's unmanaged count to the day's total, so on a day whose total counted only managed Macs the share moved by a few Macs whenever the unmanaged count changed after the run. Days recorded before this update keep the old way.
 
 ## [2.12.0] - 2026-11-23
 
