@@ -18,7 +18,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Engine/DeviceScanPasses.swift": (1, "the scan's earlier rows, written by the app from an encoder, which prints `[]`"),
         "Engine/JamfCLIDecoder.swift": (4, "a field of an object (1); the two salvage slices the app trimmed and closed itself (2); LenientElement.rows(in:)'s own decode, where `rows(at:)` applies the helper for jamf-cli lists and the `rows(in:)` callers read app-written or already normalized data (1)"),
         "Engine/PatchFailureDrift.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file; read as no rows it would show every failure clearing at once"),
-        "Engine/ReportEngine.swift": (1, "the patch release walk: an empty title list writes an empty patch-release-dates file and drops the carried patch-version-dates rows, so a `null` patch-status keeps skipping the walk, as before"),
+        "Engine/ReportEngine.swift": (3, "the patch release walk: an empty title list writes an empty patch-release-dates file and drops the carried patch-version-dates rows, so a `null` patch-status keeps skipping the walk (1); the daily summary's device-compliance and inventory-summary, where a `null` list leaves the stale count and OS share unknown, as before, and `[]` stays a measured zero (2)"),
         "Models/ChangeLog.swift": (1, "one object per line of the app's own change log"),
         "Models/DemoData+Security.swift": (1, "demo rows the app builds itself"),
         "Models/SecurityCloudSummaryFigures.swift": (1, "security-risk is saved by the app after reducingSecurityRisk, which writes `[]` for a `null` answer, so `null` there is damage"),
@@ -34,7 +34,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Services/PatchStatusService.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan: `[]` is a scan with no failures, `null` a damaged file"),
         "Services/ProfileService.swift": (1, "live `config list` stdout; a failed read fails toward collecting"),
         "Services/ScheduleStore.swift": (1, "an app-written file"),
-        "Services/TrendStore+StaleRecount.swift": (1, "an app-written dictionary, not a list"),
+        "Services/TrendStore+StaleRecount.swift": (2, "an app-written dictionary, not a list (1); the compliance rows of a recount, where a `null` snapshot is passed over for an earlier one and `[]` stays a measured zero (1)"),
         "Views/AuditView.swift": (5, "reads CLIBridge.cachedJSONSnapshots, which returns a `null` file as `[]`"),
     ]
 

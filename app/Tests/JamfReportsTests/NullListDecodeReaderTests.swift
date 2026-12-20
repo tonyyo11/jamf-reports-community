@@ -174,35 +174,89 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
         return dir
     }
 
+    /// What emitting the day's summary for a workspace wrote, and the summary if one exists.
+    private func emitted(_ dir: URL) throws -> (ReportEngine.SummaryEmitOutcome, DailySummary?) {
+        let summaries = dir.deletingLastPathComponent().appendingPathComponent("summaries")
+        let outcome = ReportEngine(config: ReportConfig().withDefaults(), dataDir: dir)
+            .emitSummaryJSON(summariesDir: summaries, day: now)
+        return (outcome, try SummaryJSONParser.parseDirectory(summaries).first)
+    }
+
     /// The day's summary as sorted JSON, for a workspace.
     private func summary(_ dir: URL) throws -> String {
-        let summaries = dir.deletingLastPathComponent().appendingPathComponent("summaries")
-        ReportEngine(config: ReportConfig().withDefaults(), dataDir: dir)
-            .emitSummaryJSON(summariesDir: summaries, day: now)
-        let parsed = try XCTUnwrap(
-            SummaryJSONParser.parseDirectory(summaries).first, "no summary written")
+        let parsed = try XCTUnwrap(try emitted(dir).1, "no summary written")
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return String(decoding: try encoder.encode(parsed), as: UTF8.self)
     }
 
     func testTheDailySummaryReadsANullListAsItReadsAnEmptyOne() throws {
-        for kind in ["security", "inventory-summary", "device-compliance", "patch-status"] {
+        for kind in ["security", "patch-status"] {
             let null = try summary(try workspace(kind: kind, text: "null"))
             let empty = try summary(try workspace(kind: kind, text: "[]"))
             XCTAssertEqual(null, empty, kind)
         }
     }
 
-    /// An empty compliance or inventory list is no measurement: the day's stale count and OS
-    /// share stay unknown, as for a kind never collected, not a measured 0 and 0%.
-    func testAnEmptyComplianceOrInventoryListIsNotAMeasuredZero() throws {
+    /// The stale count and the OS share are not read from a `null` compliance or inventory list:
+    /// they stay unknown, as for a kind never collected, and do not become a measured 0.
+    func testANullComplianceOrInventoryListIsUnknownNotAMeasuredZero() throws {
         for kind in ["device-compliance", "inventory-summary"] {
             let never = try summary(try workspace(kind: kind, text: nil))
-            for text in ["null", "[]"] {
-                XCTAssertEqual(try summary(try workspace(kind: kind, text: text)), never,
-                               "\(kind) holding \(text)")
+            XCTAssertEqual(try summary(try workspace(kind: kind, text: "null")), never, kind)
+        }
+    }
+
+    /// An empty compliance list on a fleet that has Macs stays the measured zero it was: only a
+    /// `null` list is unread. (The Mac total comes from the security snapshot here.)
+    func testAnEmptyComplianceListOnAFleetWithMacsStaysAMeasuredZeroStaleCount() throws {
+        let day = try XCTUnwrap(
+            try emitted(try workspace(kind: "device-compliance", text: "[]")).1)
+        XCTAssertEqual(day.staleCount, 0)
+        XCTAssertNotNil(day.staleRule)
+    }
+
+    /// A workspace with no Macs (a mobile-only or new tenant) never reaches the two readers:
+    /// with no mobile devices either it has no summary to write, and with mobile devices every
+    /// Mac figure is nil. So neither list changes a figure, an alert or a label there, whatever
+    /// it holds (nothing, `[]` or `null`).
+    func testAWorkspaceWithNoMacsDoesNotReadTheComplianceOrInventoryList() throws {
+        func noMacs(mobile: Bool, lists text: String?) throws
+            -> (ReportEngine.SummaryEmitOutcome, DailySummary?) {
+            let dir = dataDir.deletingLastPathComponent()
+                .appendingPathComponent("ws-\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("data", isDirectory: true)
+            _ = try GoldenFleetWorkspace.writeSnapshot(
+                kind: "security", dataDir: dir, at: now,
+                rows: GoldenFleetWorkspace.securitySummaryPayload(
+                    total: 0, filevault: 0, sip: 0, firewall: 0, gatekeeper: 0))
+            if mobile {
+                _ = try GoldenFleetWorkspace.writeSnapshot(
+                    kind: MobileFleetService.deviceKind, dataDir: dir, at: now,
+                    rows: [["id": "1", "name": "Device 1", "serialNumber": "MSER1",
+                            "deviceType": "iOS", "hardware": ["model": "iPad Air"]]])
             }
+            if let text {
+                for kind in ["device-compliance", "inventory-summary"] {
+                    let folder = dir.appendingPathComponent(kind, isDirectory: true)
+                    try FileManager.default.createDirectory(
+                        at: folder, withIntermediateDirectories: true)
+                    try Data(text.utf8).write(
+                        to: folder.appendingPathComponent(
+                            "\(kind)_\(GoldenFleetClock.stamp(now)).json"))
+                }
+            }
+            return try emitted(dir)
+        }
+        for text in [nil, "[]", "null"] as [String?] {
+            let none = try noMacs(mobile: false, lists: text)
+            XCTAssertEqual(none.0, .nothingToSummarize, "no devices, lists \(text ?? "absent")")
+            XCTAssertNil(none.1)
+            let mobileOnly = try noMacs(mobile: true, lists: text)
+            XCTAssertEqual(mobileOnly.0, .wrote, "mobile only, lists \(text ?? "absent")")
+            let day = try XCTUnwrap(mobileOnly.1)
+            XCTAssertNil(day.staleCount, "mobile only, lists \(text ?? "absent")")
+            XCTAssertNil(day.osCurrentPct, "mobile only, lists \(text ?? "absent")")
         }
     }
 

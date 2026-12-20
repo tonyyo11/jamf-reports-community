@@ -1070,12 +1070,10 @@ struct ReportEngine: Sendable {
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         var allComplianceRows: [DeviceComplianceRow]? = nil
-        // An empty list is no measurement (CoreDashboard's readers skip it the same way), so the
-        // stale count stays nil, not a measured 0.
+        // A `null` list stays unread, so the stale count stays nil: `[]` is a measured zero, and
+        // `null` must not become that zero.
         if let compData = cachedData(kind: "device-compliance"),
-           let everyRow = try? JSONDecoder().decode(
-               [DeviceComplianceRow].self, from: compData.nullAsEmptyList),
-           !everyRow.isEmpty {
+           let everyRow = try? JSONDecoder().decode([DeviceComplianceRow].self, from: compData) {
             allComplianceRows = everyRow
             let rows = everyRow.filter {
                 macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
@@ -1130,9 +1128,8 @@ struct ReportEngine: Sendable {
                 if !kept.isEmpty { osCurrentPct = osCurrent(counts: osCounts, of: kept.count) }
             }
         } else if let invData = cachedData(kind: "inventory-summary"),
-           let rows = try? JSONDecoder().decode(
-               [InventorySummaryRow].self, from: invData.nullAsEmptyList),
-           !rows.isEmpty, totalDevices > 0 {
+           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: invData),
+           totalDevices > 0 {
             let osCounts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
             osCurrentPct = osCurrent(counts: osCounts, of: totalDevices)
         }

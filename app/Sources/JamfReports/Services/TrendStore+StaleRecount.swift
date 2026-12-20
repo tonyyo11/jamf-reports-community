@@ -286,10 +286,9 @@ extension TrendStore {
     ) -> StaleAgeCounts?? {
         let read = BoundedFile.readLoggedResult(snapshot.url, inside: dataDir, category: .report)
         guard case .success(let data) = read else { return refusedForGood(read) }
-        // An empty list measures no Mac, so the walk goes on to an earlier snapshot, as it does
-        // past a file that does not decode, rather than pinning the day to zero stale.
-        guard let rows = try? JSONDecoder().decode(
-            [DeviceComplianceRow].self, from: data.nullAsEmptyList), !rows.isEmpty
+        // A `null` file is passed over for an earlier snapshot, as one that does not decode is,
+        // instead of pinning the day to zero stale; `[]` stays a measured zero.
+        guard let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: data)
         else { return .some(nil) }
         var index: ComputerDateIndex?
         if let computers {
