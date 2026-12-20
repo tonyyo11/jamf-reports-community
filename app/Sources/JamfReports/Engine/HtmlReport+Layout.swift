@@ -321,11 +321,19 @@ extension HtmlReport {
                 parts.append(f.plural(config.exceptions?.count ?? 0, "exception"))
             }
         case .patching:
+            // A title with no measured share is not "behind" or "under 50%": count the measured
+            // ones, and say so when none is.
+            let measured = inputs.patchStatus.compactMap(patchTitlePct)
+            // The patch queue reads `on_other` the same way, over every row: a row without it is
+            // counted as not behind in both.
             let behind = inputs.patchStatus.filter { (asInt($0["on_other"]) ?? 0) > 0 }.count
-            let weak = inputs.patchStatus.filter { (patchTitlePct($0) ?? 100) < 50 }.count
-            if !inputs.patchStatus.isEmpty {
+            if !inputs.patchStatus.isEmpty && measured.isEmpty && behind == 0 {
+                parts.append("no title measured")
+            } else if !inputs.patchStatus.isEmpty {
                 parts.append(f.plural(behind, "title") + " behind")
-                parts.append("\(weak) under 50%")
+                if !measured.isEmpty {
+                    parts.append("\(measured.filter { $0 < 50 }.count) under 50%")
+                }
             }
         case .devices:
             let days = config.thresholds?.resolvedStaleDays ?? 30

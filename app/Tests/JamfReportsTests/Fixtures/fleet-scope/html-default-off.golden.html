@@ -10,6 +10,8 @@
 /* Light mode is the default; dark mode is opt-in via data-theme="dark". */
 :root {
   --accent: #2D5EA2;
+  /* The accent as text: --accent itself fails AA on the dark theme's backgrounds. */
+  --accent-text: #2D5EA2;
   --bg: #f5f7fa;
   --bg2: #ffffff;
   --card: #ffffff;
@@ -21,6 +23,7 @@
   --red: #c62828;
 }
 [data-theme="dark"] {
+  --accent-text: #819EC7;
   --bg: #1a1a2e;
   --bg2: #16213e;
   --card: #0f3460;
@@ -29,7 +32,7 @@
   --border: #2a3a5e;
   --green: #4caf50;
   --yellow: #ff9800;
-  --red: #f44336;
+  --red: #ff7070;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -40,7 +43,7 @@ header { background: var(--bg2); border-bottom: 1px solid var(--border);
                   gap: 1rem; }
 .header-actions { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
 .controls { display: flex; gap: 0.4rem; }
-h1 { font-size: 1.6rem; color: var(--accent); }
+h1 { font-size: 1.6rem; color: var(--accent-text); }
 .subtitle { color: var(--subtext); font-size: 0.85rem; margin-top: 0.2rem; }
 .header-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin-top: 0.6rem;
                 font-size: 0.82rem; color: var(--subtext); }
@@ -89,7 +92,7 @@ details.group[open] > summary::before { content: "▾"; }
 .block-note { color: var(--subtext); font-size: 0.85rem; margin-bottom: 0.6rem; }
 .block table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 details.show-all { margin-top: 0.6rem; }
-details.show-all > summary { cursor: pointer; color: var(--accent); font-size: 0.85rem;
+details.show-all > summary { cursor: pointer; color: var(--accent-text); font-size: 0.85rem;
                              padding: 0.2rem 0; }
 .definitions dt { font-weight: 600; margin-top: 0.6rem; }
 .definitions dd { color: var(--subtext); font-size: 0.9rem; }
@@ -102,17 +105,19 @@ details.show-all > summary { cursor: pointer; color: var(--accent); font-size: 0
 .tile-value { font-size: 2rem; font-weight: 700; }
 .tile-label { font-size: 0.8rem; color: var(--subtext); margin-top: 0.3rem;
               overflow-wrap: anywhere; }
+.tile-status { font-size: 0.8rem; font-weight: 600; margin-top: 0.3rem; }
 table th, table td { padding: 0.6rem 1rem; text-align: left;
                      border-bottom: 1px solid var(--border); }
 table th { background: var(--bg2); font-weight: 600; }
+@media (max-width: 700px) { table th, table td { padding: 0.5rem 0.6rem; } }
 tr.row-error td { color: #c62828; }
-tr.row-warn td { color: #e65100; }
+tr.row-warn td { color: #b84700; }
 [data-theme="dark"] tr.row-error td { color: #ff6b6b; }
 [data-theme="dark"] tr.row-warn td { color: #ffd166; }
 .count-cards { display: flex; flex-wrap: wrap; gap: 1rem; }
 .count-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
               padding: 1rem 1.5rem; min-width: 160px; text-align: center; }
-.count-value { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+.count-value { font-size: 1.8rem; font-weight: 700; color: var(--accent-text); }
 .count-label { font-size: 0.8rem; color: var(--subtext); margin-top: 0.25rem;
                overflow-wrap: anywhere; }
 .theme-toggle, .ctl { background: none; border: 1px solid var(--border);
@@ -120,7 +125,7 @@ tr.row-warn td { color: #e65100; }
                       cursor: pointer; }
 .ctl { font-size: 0.75rem; padding: 0.25rem 0.6rem; }
 footer { text-align: center; padding: 2rem; font-size: 0.8rem; color: var(--subtext); }
-footer a { color: var(--accent); }
+footer a { color: var(--accent-text); }
 .history-svg { display: block; width: 100%; max-width: 620px; height: auto;
                overflow: visible; }
 .compliance-hero {
@@ -160,16 +165,16 @@ footer a { color: var(--accent); }
 .sev-critical { background: #8b0000; color: #fff; }
 .sev-high     { background: #c62828; color: #fff; }
 .sev-error    { background: #c62828; color: #fff; }
-.sev-medium   { background: #e65100; color: #fff; }
+.sev-medium   { background: #b84700; color: #fff; }
 .sev-warn     { background: #f9a825; color: #000; }
 .sev-info     { background: #1565c0; color: #fff; }
 .sev-unknown  { background: var(--border); color: var(--text); }
-[data-theme="dark"] .sev-critical { background: #ff1744; }
-[data-theme="dark"] .sev-high     { background: #ff5252; }
-[data-theme="dark"] .sev-error    { background: #ff5252; }
-[data-theme="dark"] .sev-medium   { background: #ff9800; }
+[data-theme="dark"] .sev-critical { background: #ff1744; color: #000; }
+[data-theme="dark"] .sev-high     { background: #ff5252; color: #000; }
+[data-theme="dark"] .sev-error    { background: #ff5252; color: #000; }
+[data-theme="dark"] .sev-medium   { background: #ff9800; color: #000; }
 [data-theme="dark"] .sev-warn     { background: #ffd740; color: #000; }
-[data-theme="dark"] .sev-info     { background: #448aff; }
+[data-theme="dark"] .sev-info     { background: #448aff; color: #000; }
 .section-list { padding-left: 1.5rem; font-size: 0.9rem; }
 .section-list li { margin-bottom: 0.25rem; }
 .count-sublabel { font-size: 0.75rem; color: var(--subtext); margin-top: 0.15rem; }
@@ -218,6 +223,10 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 .cleanup-ok { color: var(--green); font-size: 0.9rem; padding: 0.4rem 0; }
 /* Timeline section */
 .timeline-note { font-size: 0.8rem; color: var(--subtext); margin-bottom: 0.75rem; }
+@media (prefers-contrast: more) {
+  :root[data-theme="light"] { --accent-text: #28538F; }
+  :root[data-theme="dark"] { --accent-text: #B3C5DE; }
+}
 @media (prefers-reduced-motion: reduce) {
   :target { transition: none; }
 }
@@ -225,6 +234,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
    before printing; the PDF export renders them open). */
 @media print {
   :root, [data-theme="dark"] {
+    --accent-text: #2D5EA2 !important;
     --bg: #ffffff !important;
     --bg2: #ffffff !important;
     --card: #ffffff !important;
@@ -347,7 +357,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
   <ul class="attention-list">
 <li><a href="#intervention-list">4 Macs have not checked in for more than 30 days (includes 2 without the Jamf binary, listed apart).</a></li>
 <li><a href="#intervention-list">2 Macs enrolled but never received the Jamf binary: never checked in, and not managed or never inventoried. Mark each computer as managed in Jamf Pro, deploy the binary another way, or run sudo profiles renew -type enrollment on the Mac.</a></li>
-<li><a href="#security-controls">26 P0 security gaps need action: FileVault, SIP or Firewall is off.</a></li>
+<li><a href="#security-controls">26 P0 security gaps on 18 Macs need action: FileVault, SIP or Firewall is off.</a></li>
 <li><a href="#mobile-fleet">2 mobile devices have a jailbreak detected.</a></li>
 <li><a href="#mobile-fleet">2 mobile devices are not managed.</a></li>
 <li><a href="#mobile-fleet">3 mobile devices do not meet the passcode requirement.</a></li>
@@ -369,21 +379,29 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 <div class="tile warn">
   <div class="tile-value">80.0%</div>
   <div class="tile-label">FileVault</div>
+  <div class="tile-status">Check</div>
+  <div class="tile-label">on for 24 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
 <div class="tile warn">
   <div class="tile-value">83.3%</div>
   <div class="tile-label">SIP</div>
+  <div class="tile-status">Check</div>
+  <div class="tile-label">on for 25 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
 <div class="tile bad">
   <div class="tile-value">40.0%</div>
   <div class="tile-label">Firewall</div>
+  <div class="tile-status">Needs action</div>
+  <div class="tile-label">on for 12 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
 <div class="tile warn">
   <div class="tile-value">83.3%</div>
   <div class="tile-label">Gatekeeper</div>
+  <div class="tile-status">Check</div>
+  <div class="tile-label">on for 25 of 30 Macs</div>
   <div class="tile-label">not reported: 1</div>
 </div>
 </section>
@@ -397,7 +415,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 <tr><td>Fleet-Mac-04</td><td>FXTR0204FS</td><td>FileVault, SIP, Firewall</td></tr>
 <tr><td>Fleet-Mac-05</td><td>FXTR0205FS</td><td>Firewall</td></tr>
 <tr><td>Fleet-Mac-07</td><td>FXTR0207FS</td><td>Firewall</td></tr>
-<tr><td>Fleet-Mac-09</td><td></td><td>Firewall</td></tr>
+<tr><td>Fleet-Mac-09</td><td>—</td><td>Firewall</td></tr>
 <tr><td>Fleet-Mac-11</td><td>FXTR0211FS</td><td>Firewall</td></tr>
 <tr><td>Fleet-Mac-12</td><td>FXTR0212FS</td><td>FileVault</td></tr>
 <tr><td>Fleet-Mac-13</td><td>FXTR0213FS</td><td>Firewall</td></tr></tbody>
@@ -650,7 +668,7 @@ trends.</p>
   <p>Generated by <run> &middot;
     <a href="https://github.com/tonyyo11/jamf-reports-community"
     >tonyyo11/jamf-reports-community</a></p>
-  <p class="verify-footer" style="margin-top:8px;font-size:11px;opacity:0.7">
+  <p class="verify-footer" style="margin-top:8px;font-size:11px">
     Integrity check, not a signature. SHA-256 <code><run></code> is stored in this file, so it detects damage or a partial copy, not a deliberate edit (anyone who edits the file can recompute it). To check: replace the hash here and in the <code>report-sha256</code> meta tag with 64 zeros, then run <code>shasum -a 256 report.html</code>. To show the file is unchanged since it was generated, compare with the <code>[ok] sha256:</code> line in the run log, kept outside this file.
   </p>
 </footer>

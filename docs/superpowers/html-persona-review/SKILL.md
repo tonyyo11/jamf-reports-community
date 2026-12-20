@@ -155,6 +155,12 @@ characters and `://` in `findings.md`; `findings.json` keeps the raw values.
   the scale is lost. It is a hand check, not a seeded defect: a ninth seed would change the 7-of-8
   bar above, which was set before the scored runs, so the SVG branch has no seed and no automated
   test.
+- The staged fixtures disagree on the Mac count by design: the `computers` file has 3 rows, the
+  `overview` file says 101 and the `security` file has 101 device rows. The report names each source
+  ("Macs: 3 (computers list)", "from the security report"), so a "Macs" finding that does not say it
+  lacks a source is the fixture, not a defect. The `security` file reports SIP for 1 Mac and
+  `NOT_COLLECTED` for 100, and the `patch-status` file holds two titles with no devices; a share with
+  no base or a "0 titles behind" on them is a defect.
 - "Focus unmeasurable" means the page showed no ring on the known-good control, not that focus is fine.
 - A "Persona ...: no findings file" note under "Not measured" means that persona's run state is
   unknown: it may not have run, or its file may not have been written. A persona that ran and found

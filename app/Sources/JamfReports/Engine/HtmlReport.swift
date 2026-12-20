@@ -148,7 +148,8 @@ struct HtmlReport: Sendable {
         firewallPct: Double?,
         gatekeeperPct: Double?,
         fleet: SecurityFleetCounts?,
-        noneKept: Bool = false
+        noneKept: Bool = false,
+        totalSource: String? = nil
     ) -> String {
         let tiles: [(String, String, Double?, SecurityControl?)] = [
             ("Computers", total > 0 || noneKept ? "\(total)" : "\u{2014}", nil, nil),
@@ -164,26 +165,45 @@ struct HtmlReport: Sendable {
                 : control.map { securityTileClass($0, pct: pct ?? 0, fleet: fleet) } ?? ""
             let label = ignored ? label + " (not counted)" : label
             let hardwareMacs = control == .fileVault ? fleet?.fileVaultOffHardwareEncrypted ?? 0 : 0
+            let counts = control.flatMap { fleet?.controls[$0] }
+            let unreported = ignored ? 0 : counts?.notReported ?? 0
+            // The tile's share is the summary's, so the note names its base; the colour reads
+            // the Macs that reported (`not reported: N`).
+            let baseLine = counts.map { "on for \($0.on) of \(total) Macs" }
             let notes = [
+                control == nil ? totalSource.map { "from the \($0)" } : nil,
                 hardwareMacs > 0
                     ? "\(hardwareMacs) more hardware-encrypted, FileVault off" : nil,
-                control.flatMap { fleet?.controls[$0]?.notReported }.flatMap {
-                    $0 > 0 && !ignored ? "not reported: \($0)" : nil
-                },
+                unreported > 0 ? baseLine : nil,
+                unreported > 0 ? "not reported: \(unreported)" : nil,
             ].compactMap { $0 }
             let note = notes.map {
                 "\n  <div class=\"tile-label\">" + HtmlSectionFormatters.escapeHTML($0) + "</div>"
             }.joined()
+            // Its own element, so a reader of a tile's notes never mistakes it for one.
+            let status = Self.tileStatusWord(statusClass).map {
+                "\n  <div class=\"tile-status\">\($0)</div>"
+            } ?? ""
             return """
             <div class="tile \(statusClass)">
               <div class="tile-value">\(HtmlSectionFormatters.escapeHTML(value))</div>
-              <div class="tile-label">\(HtmlSectionFormatters.escapeHTML(label))</div>\(note)
+              <div class="tile-label">\(HtmlSectionFormatters.escapeHTML(label))</div>\(status)\(note)
             </div>
             """
         }.joined(separator: "\n")
         return """
         <section class="tiles-row">\n\(tileHTML)\n</section>
         """
+    }
+
+    /// The words for a tile's border colour, so the status is not carried by colour alone.
+    private static func tileStatusWord(_ statusClass: String) -> String? {
+        switch statusClass {
+        case "ok": return "On track"
+        case "warn": return "Check"
+        case "bad": return "Needs action"
+        default: return nil
+        }
     }
 
     /// A security tile's colour under the workspace's policy: the share of Macs not failing
@@ -224,7 +244,8 @@ struct HtmlReport: Sendable {
             firewallPct: share(.firewall, "firewall_enabled"),
             gatekeeperPct: share(.gatekeeper, "gatekeeper_enabled"),
             fleet: inputs.fleet,
-            noneKept: inputs.scopeRun?.keptMacs == 0)
+            noneKept: inputs.scopeRun?.keptMacs == 0,
+            totalSource: inputs.macCountsDiffer ? inputs.totalDevicesSource : nil)
         // Without fleet counts the sentence could only say it has none to word.
         let note = inputs.fleet.map { $0.totalDevices > 0 } == true
             ? "\n<p class=\"block-note\">"

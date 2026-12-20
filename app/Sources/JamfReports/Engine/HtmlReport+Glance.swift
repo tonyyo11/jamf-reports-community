@@ -277,15 +277,18 @@ extension HtmlReport {
         }
         let p0 = inputs.p0 ?? 0
         if p0 > 0 {
+            // The Macs behind the gaps, when the device rows account for every gap.
+            let macs = inputs.p0Gaps.listedGaps == p0 ? inputs.p0Gaps.macs.count : 0
+            let onMacs = macs > 0 ? " on " + HtmlSectionFormatters.plural(macs, "Mac") : ""
             add(.securityTiles, .security, p0 == 1
-                ? "1 P0 security gap needs action: FileVault, SIP or Firewall is off."
-                : "\(p0) P0 security gaps need action: FileVault, SIP or Firewall is off.")
+                ? "1 P0 security gap\(onMacs) needs action: FileVault, SIP or Firewall is off."
+                : "\(p0) P0 security gaps\(onMacs) need action: FileVault, SIP or Firewall is off.")
         }
         for sentence in Self.deploymentSentences(inputs) {
             add(.deploymentHealth, .patching, sentence)
         }
         if let sentence = Self.cannotPatchSentence(inputs) { items.append((sentence, nil)) }
-        let weak = inputs.patchStatus.filter { (patchTitlePct($0) ?? 100) < 50 }.count
+        let weak = inputs.patchStatus.compactMap(patchTitlePct).filter { $0 < 50 }.count
         if weak > 0 {
             add(.patchQueue, .patching, weak == 1
                 ? "1 patch title is under 50% on its latest version."

@@ -97,12 +97,20 @@ enum HtmlSectionFormatters {
     ///
     /// All header and cell values are escaped through `escapeHTML`. `rowClasses`, when given,
     /// holds one CSS class (or nil) per row.
+    /// A value with nothing in it, which a table draws as a dash.
+    nonisolated static func isBlank(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     nonisolated static func renderTable(
         headers: [String], rows: [[String]], rowClasses: [String?]? = nil
     ) -> String {
         let thCells = headers.map { "<th scope=\"col\">\(escapeHTML($0))</th>" }.joined()
         let bodyRows = rows.enumerated().map { index, cells -> String in
-            let tds = cells.map { "<td>\(escapeHTMLLongWords($0))</td>" }.joined()
+            // An empty cell is an unknown value, drawn as a dash as the report's lists do.
+            let tds = cells.map { cell -> String in
+                isBlank(cell) ? "<td>\u{2014}</td>" : "<td>\(escapeHTMLLongWords(cell))</td>"
+            }.joined()
             let cls = rowClasses.flatMap { index < $0.count ? $0[index] : nil }
                 .map { " class=\"\(escapeHTML($0))\"" } ?? ""
             return "<tr\(cls)>\(tds)</tr>"
@@ -419,16 +427,16 @@ enum HtmlSectionFormatters {
     .sev-critical { background: #8b0000; color: #fff; }
     .sev-high     { background: #c62828; color: #fff; }
     .sev-error    { background: #c62828; color: #fff; }
-    .sev-medium   { background: #e65100; color: #fff; }
+    .sev-medium   { background: #b84700; color: #fff; }
     .sev-warn     { background: #f9a825; color: #000; }
     .sev-info     { background: #1565c0; color: #fff; }
     .sev-unknown  { background: var(--border); color: var(--text); }
-    [data-theme="dark"] .sev-critical { background: #ff1744; }
-    [data-theme="dark"] .sev-high     { background: #ff5252; }
-    [data-theme="dark"] .sev-error    { background: #ff5252; }
-    [data-theme="dark"] .sev-medium   { background: #ff9800; }
+    [data-theme="dark"] .sev-critical { background: #ff1744; color: #000; }
+    [data-theme="dark"] .sev-high     { background: #ff5252; color: #000; }
+    [data-theme="dark"] .sev-error    { background: #ff5252; color: #000; }
+    [data-theme="dark"] .sev-medium   { background: #ff9800; color: #000; }
     [data-theme="dark"] .sev-warn     { background: #ffd740; color: #000; }
-    [data-theme="dark"] .sev-info     { background: #448aff; }
+    [data-theme="dark"] .sev-info     { background: #448aff; color: #000; }
     .section-list { padding-left: 1.5rem; font-size: 0.9rem; }
     .section-list li { margin-bottom: 0.25rem; }
     .count-sublabel { font-size: 0.75rem; color: var(--subtext); margin-top: 0.15rem; }

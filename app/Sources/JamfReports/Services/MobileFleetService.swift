@@ -332,6 +332,12 @@ struct MobileFleetService: Sendable {
 
         var visionProCount: Int { formFactorCount(.visionPro) }
 
+        /// Devices no family above names (an iPod touch, a model it does not know), so the
+        /// cards add up to `totalDevices` whichever snapshot the families were read from.
+        var otherCount: Int {
+            max(totalDevices - iPadCount - iPhoneCount - appleTVCount - visionProCount, 0)
+        }
+
         var managedCount: Int {
             richDevices.filter { MobileSummary.managedFlag(of: $0) == true }.count
         }

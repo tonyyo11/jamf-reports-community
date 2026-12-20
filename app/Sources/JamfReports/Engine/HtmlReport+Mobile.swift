@@ -21,6 +21,7 @@ extension HtmlReport {
         if mobile.iPhoneCount > 0 { parts.append("\(mobile.iPhoneCount) iPhone") }
         if mobile.appleTVCount > 0 { parts.append("\(mobile.appleTVCount) Apple TV") }
         if mobile.visionProCount > 0 { parts.append("\(mobile.visionProCount) Vision Pro") }
+        if mobile.otherCount > 0 { parts.append("\(mobile.otherCount) other") }
         return parts
     }
 
@@ -38,7 +39,8 @@ extension HtmlReport {
         var cards: [HtmlSectionFormatters.SectionCard] = []
         for (name, count) in [("iPad", mobile.iPadCount), ("iPhone", mobile.iPhoneCount),
                               ("Apple TV", mobile.appleTVCount),
-                              ("Vision Pro", mobile.visionProCount)] where count > 0 {
+                              ("Vision Pro", mobile.visionProCount),
+                              ("Other", mobile.otherCount)] where count > 0 {
             cards.append(.init(name: name, value: "\(count)"))
         }
         let detailed = !mobile.richDevices.isEmpty
