@@ -643,7 +643,18 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro report patch-status --scan-failures --output json`
 
     func writePatchFailures() throws {
-        let raw = try loadLatestJSON(names: ["patch-device-failures", "patch_device_failures"])
+        let names = ["patch-device-failures", "patch_device_failures"]
+        let raw: Any
+        do { raw = try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
+            where newestSnapshotUnreadable(names: names) {
+            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
+            return
+        }
+        // jamf-cli's `null` for an empty list reads as `[]`; any other shape is not a scan.
+        guard raw is [[String: Any]] else {
+            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
+            return
+        }
         let ws = workbook.addSheet("Patch Failures")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Patch Failures"),
@@ -704,13 +715,21 @@ struct CoreDashboard: Sendable {
         ws.setColumnWidth(0, 0, 28)
         ws.setColumnWidth(1, 1, 14)
 
-        if report.total == 0, (report.planTotal ?? 0) == 0, report.statusSummary.isEmpty,
+        if report.total == 0, report.planTotal == 0, report.statusSummary.isEmpty,
            (report.planStateSummary ?? []).isEmpty {
             ws.write(Self.noUpdateDataText, row: row, col: 0, format: .cell)
             return
         }
         ws.write("Total Devices", row: row, col: 0, format: .cell)
         ws.write(report.total, row: row, col: 1, format: .cell)
+        row += 1
+        // A file without `plan_total` shows the dash the Updates screen shows, not 0 plans.
+        ws.write("Total Plans", row: row, col: 0, format: .cell)
+        if let planTotal = report.planTotal {
+            ws.write(planTotal, row: row, col: 1, format: .cell)
+        } else {
+            ws.write("\u{2014}", row: row, col: 1, format: .cell)
+        }
         row += 2
 
         // Status summary
@@ -743,7 +762,17 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro report update-status --scan-failures --output json`
 
     func writeUpdateFailures() throws {
-        let raw = try loadLatestJSON(names: ["update-device-failures", "update_device_failures"])
+        let names = ["update-device-failures", "update_device_failures"]
+        let raw: Any
+        do { raw = try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
+            where newestSnapshotUnreadable(names: names) {
+            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
+            return
+        }
+        guard raw is [[String: Any]] || raw is [String: Any] else {
+            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
+            return
+        }
         let ws = workbook.addSheet("Update Failures")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Update Failures"),
@@ -803,6 +832,21 @@ struct CoreDashboard: Sendable {
                      row: row, col: 0, format: .cell)
         }
     }
+
+    /// A failure-scan tab when the scan file is there but cannot be read: the title and the
+    /// sentence below, in place of rows that would read as no failures.
+    private func writeUnreadableScanSheet(_ name: String, names: [String], ncols: Int) {
+        let ws = workbook.addSheet(name)
+        let row = ws.writeSheetHeader(
+            title: t(name),
+            subtitle: snapshotSubtitle(names: names, generated: ISO8601Time.string(now)),
+            ncols: ncols, scope: wholeFleetSheetNote([name]))
+        ws.setColumnWidth(0, 0, 30)
+        ws.write(Self.scanUnreadableText, row: row, col: 0, format: .cell)
+    }
+
+    static let scanUnreadableText = "The failure scan could not be read, so failures are not "
+        + "listed. Collect again to refresh it."
 
     /// jamf-cli's "No managed software update data found." lands as a report with no
     /// statuses and no plans (`ReportEngine.emptyUpdateReport`): no figure, not 0 devices.
@@ -4043,6 +4087,14 @@ struct CoreDashboard: Sendable {
         SnapshotManifest.verify(snapshot: url, data: data)
         snapshotData.data.withLock { $0[url] = data }
         return (url, data)
+    }
+
+    /// The newest file of `names` is there but a read refused it. A sheet fed by a scan says so
+    /// rather than leaving the tab out, which reads as a scan nobody collected.
+    func newestSnapshotUnreadable(names: [String]) -> Bool {
+        guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
+        else { return false }
+        return snapshotData.failed.withLock { $0.contains(newest) }
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the

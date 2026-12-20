@@ -115,5 +115,63 @@ final class WorkbookCapturedShapeTests: XCTestCase {
             try $0.writeUpdateStatus()
         }
         XCTAssertTrue(found.contains(["Total Devices", "3"]), "\(found)")
+        XCTAssertTrue(found.contains(["Total Plans", "0"]), "\(found)")
+    }
+
+    private func texts(_ tab: String, _ workbook: Workbook) throws -> [String] {
+        try XCTUnwrap(workbook.sheet(named: tab)).dedupedCells.compactMap {
+            if case .string(let text) = $0.value { return text } else { return nil }
+        }
+    }
+
+    /// A file with no `plan_total` is not "no plans": the tab keeps the figures it has and
+    /// shows the dash the Updates screen shows for the plan total.
+    func testAnAbsentPlanTotalShowsADashNotNoUpdateData() throws {
+        try snapshot("update-status", [["total": 0, "status_summary": [Any]()]])
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            .writeUpdateStatus()
+        let found = try texts("Update Status", workbook)
+        XCTAssertFalse(found.contains(CoreDashboard.noUpdateDataText), "\(found)")
+        XCTAssertTrue(found.contains("Total Plans"), "\(found)")
+        XCTAssertTrue(found.contains("\u{2014}"), "\(found)")
+    }
+
+    /// A scan file there that a read refuses (a link is) says so on the tab, where leaving the
+    /// tab out reads as a scan nobody collected; no file at all still leaves the tab out.
+    func testAnUnreadableFailureScanIsSaidOnItsTabAndAnAbsentOneSkipsIt() throws {
+        for (tab, kind) in [("Patch Failures", "patch-device-failures"),
+                            ("Update Failures", "update-device-failures")] {
+            let workbook = Workbook()
+            let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            let write = tab == "Patch Failures" ? dash.writePatchFailures : dash.writeUpdateFailures
+            XCTAssertThrowsError(try write(), "\(tab) with no file is skipped")
+
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let target = dataDir.appendingPathComponent("elsewhere.json")
+            try Data("[]".utf8).write(to: target)
+            try FileManager.default.createSymbolicLink(
+                at: dir.appendingPathComponent("\(kind)_20261111T120000.json"),
+                withDestinationURL: target)
+            try write()
+            XCTAssertTrue(try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText), tab)
+        }
+    }
+
+    func testAScanOfTheWrongShapeIsSaidAndAnEmptyOneIsNot() throws {
+        try snapshot("patch-device-failures", ["policy": "x"])
+        let wrong = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: wrong)
+            .writePatchFailures()
+        XCTAssertTrue(
+            try texts("Patch Failures", wrong).contains(CoreDashboard.scanUnreadableText))
+
+        try snapshot("patch-device-failures", [Any]())
+        let empty = Workbook()
+        let fresh = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: empty)
+        try fresh.writePatchFailures()
+        XCTAssertFalse(
+            try texts("Patch Failures", empty).contains(CoreDashboard.scanUnreadableText))
     }
 }
