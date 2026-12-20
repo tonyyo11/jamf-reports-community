@@ -268,6 +268,10 @@ private final class Builder {
     }
 
     func addAll(sourceWorkspace: URL, targetWorkspace: URL) throws {
+        // The snapshots area reads each config.yaml for its data folder, and the loader refuses a
+        // hard-linked one with its own English text: check first, so the sheet names the file.
+        try requireSingleLink(sourceWorkspace.appendingPathComponent("config.yaml"))
+        try requireSingleLink(targetWorkspace.appendingPathComponent("config.yaml"))
         try wrap("snapshots") { try addSnapshots() }
         try wrap("state") { try addState() }
         try wrap("summaries") { try addSummaries() }
