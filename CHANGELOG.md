@@ -489,6 +489,7 @@ versions in this repository map to git tags.
 - The scope line in the AI report summary names its whole-fleet figures in English in a localized app, as the rest of what the model is given is.
 - A department, building or site names file that cannot be read is now reported with the other read warnings on Devices, instead of leaving those names blank with no explanation.
 - The Extension Attribute walkthrough now says when a collected file could not be read, instead of offering a shorter list as if nothing else had been collected.
+- With Unmanaged devices left out, a day's run now records how many Macs the fleet held, and the Overview's agent coverage divides by that number. Before, it added today's unmanaged count to the day's total, so on a day whose total counted only managed Macs the share moved by a few Macs whenever the unmanaged count changed after the run. Days recorded before this update keep the old way.
 
 ## [2.12.0] - 2026-11-23
 

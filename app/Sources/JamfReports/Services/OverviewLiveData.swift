@@ -300,15 +300,18 @@ enum OverviewLiveDataLoader {
 
     /// The Macs an agent share divides by. An agent's installed count counts every Mac that
     /// reports (its `ea-results` rows cannot be joined to the managed flag), so with the scope on
-    /// it divides by the whole fleet the summary's EDR figure divides by (`wholeMacs`): the kept
-    /// Macs plus the ones the day's marker says it left out, or on a day whose total was already
-    /// managed-only the day's total plus the overview's own unmanaged count, since the marker
-    /// holds only the rows this login reads. `overviewUnmanaged` is `OverviewLiveData`'s.
+    /// it divides by the whole fleet the summary's EDR figure divides by (`wholeMacs`): the count
+    /// the day's marker stored, else (a day written before it) the kept Macs plus the ones the
+    /// marker says it left out, or on a day whose total was already managed-only the day's total
+    /// plus the overview's own unmanaged count, since the marker holds only the rows this login
+    /// reads. `overviewUnmanaged` is `OverviewLiveData`'s, today's, so only that fallback is
+    /// approximate. A stored count below the kept Macs is damaged and falls back.
     static func wholeFleetMacs(of summary: DailySummary?, overviewUnmanaged: Int? = nil) -> Int {
         guard let summary else { return 0 }
         guard let marker = summary.fleetScope, marker.macsKey != nil else {
             return summary.totalDevices
         }
+        if let whole = marker.macsWholeFleet, whole >= summary.totalDevices { return whole }
         let managedOnly = marker.macsBase?.hasSuffix(DailySummary.managedOnlyBaseSuffix) == true
         return summary.totalDevices + ((managedOnly ? overviewUnmanaged : nil)
             ?? marker.macsLeftOut ?? 0)
