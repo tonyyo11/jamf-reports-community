@@ -4028,11 +4028,18 @@ struct CoreDashboard: Sendable {
             #if DEBUG
             snapshotData.parses.withLock { $0 += 1 }
             #endif
-            cache[url] = try? JSONSerialization.jsonObject(with: data)
+            cache[url] = try? Self.parseSnapshot(data)
             return cache[url]
         }
         // Not cached: parse again so the caller gets the parser's own error.
-        return try parsed ?? JSONSerialization.jsonObject(with: data)
+        return try parsed ?? Self.parseSnapshot(data)
+    }
+
+    /// A saved snapshot's tree. jamf-cli prints `null` for an empty list, which Foundation
+    /// refuses unless fragments are allowed; it reads as no rows, as `[]` does.
+    private static func parseSnapshot(_ data: Data) throws -> Any {
+        let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        return object is NSNull ? [Any]() : object
     }
 
     #if DEBUG

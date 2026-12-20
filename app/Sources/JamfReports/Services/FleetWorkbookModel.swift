@@ -33,6 +33,16 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// The days the group Security Score has no figure because the workspaces that scored them
     /// used different definitions; nil when every day with a score has one.
     var scoreGap: ScoreGap? = nil
+    /// The days the group Patch % has no figure because the workspaces that recorded it used
+    /// different definitions; nil when every day with a patch figure has one.
+    var patchGap: PatchGap? = nil
+
+    /// The days the group Patch % is left out, oldest first, and whether that is every day with a
+    /// patch figure, so the line is gone.
+    struct PatchGap: Sendable, Equatable {
+        let days: [String]
+        let drawsNothing: Bool
+    }
 
     /// The days a group figure is left out, oldest first, and whether that is every day with a
     /// score (a fleet whose workspaces are scored differently for good), so the line is gone.
@@ -134,7 +144,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
             mixedScope: rollup.mixedScope,
             withheld: rollup.withheld,
             definitionBreaks: definitionBreaks(members),
-            scoreGap: scoreGap(members)
+            scoreGap: scoreGap(members),
+            patchGap: patchGap(members)
         )
     }
 
@@ -404,6 +415,17 @@ struct FleetWorkbookModel: Sendable, Equatable {
             markOnly: left.allSatisfy {
                 FleetRollup.scoreGroupDiffersByMarkOnly(scoredDays[$0] ?? [])
             })
+    }
+
+    /// The days `FleetRollup.groupPatch` leaves out, from the days that have a patch figure at
+    /// all: a day no workspace recorded it on is an absence, not a mix of definitions.
+    private static func patchGap(
+        _ members: [(profile: String, summaries: [DailySummary])]
+    ) -> PatchGap? {
+        let patchDays = daysByDate(members).filter { $0.value.contains { plots($0, .patch) } }
+        let left = patchDays.filter { FleetRollup.groupPatch($0.value) == nil }.keys.sorted()
+        guard !left.isEmpty else { return nil }
+        return PatchGap(days: left, drawsNothing: left.count == patchDays.count)
     }
 
     private static func trend(

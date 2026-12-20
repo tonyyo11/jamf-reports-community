@@ -830,7 +830,8 @@ extension HtmlReport {
         // Shared rule (filename stamp, manifest + conflict copies excluded).
         guard let newest = FileManager.newestSnapshot(among: candidates) else { return [] }
         guard let data = BoundedFile.readLogged(newest, inside: dataDir) else { return nil }
-        guard let result = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+        guard let result = (try? JSONSerialization.jsonObject(
+            with: data, options: .fragmentsAllowed)).flatMap(ReportEngine.recordRows(of:)) else {
             AppLogger.platform.debug(
                 "loadProtectJSON: JSON parse failed for '\(newest.path, privacy: .private)'"
             )

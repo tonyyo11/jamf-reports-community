@@ -282,6 +282,17 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
     }
 
+    /// jamf-cli prints `null` for a list with no rows: the same answer as `[]`.
+    func testASavedNullIsTheChecksAllPassing() throws {
+        let dir = dataDir.appendingPathComponent(ReportEngine.platformAuditKind, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("null".utf8).write(to: dir.appendingPathComponent(
+            "\(ReportEngine.platformAuditKind)_20261201T060000.json"))
+        let inputs = try htmlInputs()
+        XCTAssertFalse(inputs.platformAuditNotRead)
+        XCTAssertEqual(inputs.auditFindings.count, 1)
+    }
+
     func testPlatformRowsJoinTheFindings() throws {
         try snapshot(ReportEngine.platformAuditKind, [
             ["category": "platform", "name": "Empty platform scope", "severity": "WARNING",

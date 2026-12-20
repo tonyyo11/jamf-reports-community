@@ -4646,11 +4646,11 @@ struct ReportEngine: Sendable {
         )
         let raw: Any
         do {
-            raw = try JSONSerialization.jsonObject(with: data)
+            raw = try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
         } catch {
             throw ReportEngineError.snapshotParseError("computers: \(error.englishDescription)")
         }
-        guard var rows = raw as? [[String: Any]] else {
+        guard var rows = recordRows(of: raw) else {
             throw ReportEngineError.snapshotParseError("computers: unexpected JSON shape")
         }
 
