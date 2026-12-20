@@ -1065,9 +1065,10 @@ func runCheck(profile: String) -> Int32 {
                 "[warn] \(WorkspacePaths.dataDirRefusal(error, profile: profile))") + "\n", stderr)
         }
         if let dataDir, !FileManager.default.fileExists(atPath: dataDir.path, isDirectory: &isDir) {
-            print("[warn] data_dir does not exist yet (no collect run): \(dataDir.path)")
+            checkLine("[warn] data_dir does not exist yet (no collect run): \(dataDir.path)")
         } else if let dataDir, !isDir.boolValue {
-            fputs("[warn] data_dir path exists but is not a directory: \(dataDir.path)\n", stderr)
+            checkLine("[warn] data_dir path exists but is not a directory: \(dataDir.path)",
+                  to: .standardError)
         } else if let dataDir {
             do {
                 let snapshotCount = try FileManager.default.contentsOfDirectory(atPath: dataDir.path).count
@@ -1090,16 +1091,23 @@ func runCheck(profile: String) -> Int32 {
     }
 }
 
+/// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
+/// and the data folder, which a peer on a shared workspace can write, so the line goes through
+/// the writer that makes text safe for a terminal, as the other commands' lines do.
+private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
+    CLIRun.write(text + "\n", to: stream)
+}
+
 /// Render a `DoctorReport` as `check` output and turn it into an exit code.
 ///
 /// Passes are summarised as a count rather than listed: a healthy config emits
 /// dozens of them and burying three warnings in that list is how a check gets
 /// ignored. Only `.fail` sets a non-zero exit — a warning is something to look
 /// at, not a reason to fail a scripted run.
-func printDoctorReport(_ report: DoctorReport) -> Int32 {
+func printDoctorReport(_ report: DoctorReport, to stream: FileHandle = .standardOutput) -> Int32 {
     let actionable = report.rows.filter { $0.severity != .pass }
 
-    print("[ok] config checks passed: \(report.passCount)")
+    checkLine("[ok] config checks passed: \(report.passCount)", to: stream)
     for row in actionable.sorted(by: { severityRank($0.severity) < severityRank($1.severity) }) {
         let tag: String
         switch row.severity {
@@ -1114,14 +1122,14 @@ func printDoctorReport(_ report: DoctorReport) -> Int32 {
         // the header and each "fix:" line detached from the finding it
         // belonged to. The exit code is the machine-readable signal; a
         // readable report is worth more than per-row stream convention.
-        print("[\(tag)] \(row.title): \(row.detail)")
+        checkLine("[\(tag)] \(row.title): \(row.detail)", to: stream)
         if let hint = row.hint {
-            print("        fix: \(hint)")
+            checkLine("        fix: \(hint)", to: stream)
         }
         // Confirming a shared-config change is the operator's look at the values, so the command
         // line has no confirm of its own.
         if row.id == "shared_config.drift" {
-            print("        confirm in the app: Config Doctor")
+            checkLine("        confirm in the app: Config Doctor", to: stream)
         }
     }
 
@@ -1132,7 +1140,7 @@ func printDoctorReport(_ report: DoctorReport) -> Int32 {
         return 1
     }
     if report.warnCount > 0 {
-        print("[warn] \(report.warnCount) check(s) need attention")
+        checkLine("[warn] \(report.warnCount) check(s) need attention", to: stream)
     }
     return 0
 }
