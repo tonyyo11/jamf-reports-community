@@ -455,13 +455,9 @@ struct CSVEAWalkthroughSheet: View {
             apply(preloaded)
             return
         }
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .collect) else {
-            apply(.noDataFolder)
-            return
-        }
-        let tracked = trackedColumns()
+        let profile = profile
         let read = await Task.detached(priority: .utility) {
-            CollectedEACandidates.load(dataDir: dir, tracked: tracked)
+            CollectedEACandidates.load(profile: profile)
         }.value
         apply(read)
     }
@@ -503,11 +499,13 @@ struct CSVEAWalkthroughSheet: View {
         selected = []
         agentTargets = []
         typeOverrides = [:]
-        let mapped = mappedHeaders()
+        let profile = profile
         Task {
-            // The read caps at 256 MB, so it stays off the main actor.
-            let result = await Task.detached { Result { try ScaffoldService.readSample(from: url) } }
-                .value
+            // The CSV read caps at 256 MB and config.yaml may sit on a share: both stay off main.
+            let (result, mapped) = await Task.detached {
+                (Result { try ScaffoldService.readSample(from: url) },
+                 Self.mappedHeaders(profile: profile))
+            }.value
             finishImport(result, url: url, mapped: mapped)
         }
     }
@@ -541,12 +539,6 @@ struct CSVEAWalkthroughSheet: View {
         }
         // Default-select clear EA-looking candidates (non-text guesses).
         selected = Set(detected.filter { $0.type != "text" }.map { $0.id })
-    }
-
-    /// Columns `config.yaml` already tracks as custom EAs or security agents.
-    private func trackedColumns() -> Set<String> {
-        guard let state = try? ConfigService.load(profile: profile).state else { return [] }
-        return Set(state.customEAs.map(\.column) + state.securityAgents.map(\.column))
     }
 
     /// The operator's type pick is what gets adopted — rebuild the proposal
@@ -600,7 +592,7 @@ struct CSVEAWalkthroughSheet: View {
 
     /// Headers config.yaml already tracks (compliance, agents, custom EAs), so a second visit
     /// does not re-propose them.
-    private func mappedHeaders() -> Set<String> {
+    private nonisolated static func mappedHeaders(profile: String) -> Set<String> {
         guard let loaded = try? ConfigService.load(profile: profile) else { return [] }
         let state = loaded.state
         let columns = [state.failuresCountColumn, state.failuresListColumn]
