@@ -179,6 +179,37 @@ final class SchoolDeviceHealthTests: XCTestCase {
         }
     }
 
+    /// The record reader is `ReportEngine.recordRows`, so a School list reads as every other
+    /// saved list does: a `results` envelope is its rows, and the loader-only envelopes are not.
+    func test_theSchoolRecordReaderIsTheOneEveryOtherListUses() throws {
+        let row = #"{"id":1}"#
+        let payloads = ["[]", "null", "[\(row)]", #"{"results":[]}"#, #"{"results":[\#(row)]}"#,
+                        #"{"results":[1]}"#, #"{"results":null}"#, #"{"items":[\#(row)]}"#,
+                        "{}", "7", "[1]", "[null]", #""x""#]
+        for text in payloads {
+            let object = try JSONSerialization.jsonObject(
+                with: Data(text.utf8), options: .fragmentsAllowed)
+            XCTAssertEqual(
+                SchoolFleetService.listRows(from: Data(text.utf8))?.count,
+                ReportEngine.recordRows(of: object)?.count, text)
+        }
+        XCTAssertEqual(SchoolFleetService.listRows(from: Data(#"{"results":[]}"#.utf8))?.count, 0)
+        XCTAssertEqual(
+            SchoolFleetService.listRows(from: Data(#"{"results":[\#(row)]}"#.utf8))?.count, 1)
+        XCTAssertNil(SchoolFleetService.listRows(from: Data(#"{"items":[\#(row)]}"#.utf8)))
+        XCTAssertNil(SchoolFleetService.listRows(from: Data("nul".utf8)))
+    }
+
+    /// A user-groups list inside a `results` envelope is read like a bare one.
+    func test_userGroups_aResultsEnvelopeReadsAsItsRows() throws {
+        try write([SchoolRows.row("school-classes", 1)], "school-classes")
+        let groups = SchoolRows.json([SchoolRows.row("school-user-groups", 1, ["userCount": 0])])
+        try writeRaw(#"{"results":\#(groups)}"#, SchoolFleetService.userGroupsKind)
+        let h = try XCTUnwrap(health())
+        XCTAssertEqual(h.unreadable, [])
+        XCTAssertEqual(h.figures[.userGroupsNoMembers], .init(count: 1, of: 1))
+    }
+
     // MARK: - Unreadable
 
     private func writeRaw(_ text: String, _ kind: String) throws {
@@ -242,6 +273,38 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             XCTAssertTrue($0 is SheetSkippable)
         }
         XCTAssertNil(book.sheet(named: "Device Health"))
+    }
+
+    /// The workbook's loader reads a `results` envelope as it reads a bare list and keeps the
+    /// `items`, `nodes` and `data` envelopes it has always taken; a list with an entry that is no
+    /// record has no rows.
+    func test_deviceTabsReadEveryEnvelopeTheLoaderTakes() throws {
+        let rows = SchoolRows.json([SchoolRows.device(1)])
+        for text in [rows, #"{"results":\#(rows)}"#, #"{"items":\#(rows)}"#,
+                     #"{"nodes":\#(rows)}"#, #"{"data":\#(rows)}"#] {
+            let dir = try tempDir()
+            let folder = dir.appendingPathComponent("school-devices", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(text.utf8)
+                .write(to: folder.appendingPathComponent("school-devices_20261019T080000.json"))
+            let book = Workbook()
+            for (_, write) in dash(dir, book).sheetPlan { try? write() }
+            let cells = (book.sheet(named: "Device Inventory")?.dedupedCells ?? []).compactMap {
+                if case let .string(s) = $0.value { return s } else { return nil }
+            }
+            XCTAssertTrue(cells.contains("SCHOOL-SERIAL-001"), text)
+        }
+        let dir = try tempDir()
+        let folder = dir.appendingPathComponent("school-devices", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"{"results":[1]}"#.utf8)
+            .write(to: folder.appendingPathComponent("school-devices_20261019T080000.json"))
+        let book = Workbook()
+        for (_, write) in dash(dir, book).sheetPlan { try? write() }
+        let cells = (book.sheet(named: "Device Inventory")?.dedupedCells ?? []).compactMap {
+            if case let .string(s) = $0.value { return s } else { return nil }
+        }
+        XCTAssertFalse(cells.contains("SCHOOL-SERIAL-001"))
     }
 
     func test_tabHasSummaryAndNotEnrolledTable() throws {

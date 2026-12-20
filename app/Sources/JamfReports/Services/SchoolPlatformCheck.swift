@@ -38,7 +38,7 @@ enum SchoolPlatformCheck {
                 try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
             }
             // `null` is an empty list: no blueprints, not an unknown count.
-            return .accepted(blueprints: list is NSNull ? 0 : (list as? [Any])?.count)
+            return .accepted(blueprints: list.flatMap(ReportEngine.listRows(of:))?.count)
         }
         let cause = FailureCause.classify(exitCode: attempt.exitCode, stdout: attempt.stdout)
         switch cause.kind {

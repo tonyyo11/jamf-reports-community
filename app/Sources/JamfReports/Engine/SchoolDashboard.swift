@@ -772,12 +772,13 @@ struct SchoolDashboard: Sendable {
         return object
     }
 
-    /// Normalize school JSON to a flat array of dicts, handling both array and
-    /// envelope shapes (`{items: [...]}`, `{nodes: [...]}`, `{data: [...]}`).
+    /// Normalize school JSON to a flat array of dicts: what `ReportEngine.recordRows` reads
+    /// (a list, `null` or a `results` envelope), then the other envelope shapes this loader has
+    /// always taken (`{items: [...]}`, `{nodes: [...]}`, `{data: [...]}`).
     private func flattenSchoolList(_ raw: Any) -> [[String: Any]] {
-        if let arr = raw as? [[String: Any]] { return arr }
+        if let rows = ReportEngine.recordRows(of: raw) { return rows }
         if let dict = raw as? [String: Any] {
-            for key in ["items", "nodes", "data", "results"] {
+            for key in ["items", "nodes", "data"] {
                 if let arr = dict[key] as? [[String: Any]] { return arr }
             }
         }
