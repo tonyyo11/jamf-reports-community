@@ -142,6 +142,7 @@ enum WorkspaceMigration {
 
         var counts = RunResult(profiles: [])
         var results = found.failed.map { ProfileResult(profile: $0, succeeded: false) }
+        var skipped = found.skipped
         // Older builds made the default root 0755, so other accounts could list the
         // workspace names; new installs make it 0700. A custom root may be a team folder.
         if isLocalDefaultFolder(root, defaultRoot: defaultRoot) { counts.add(ownerOnly(root)) }
@@ -161,6 +162,24 @@ enum WorkspaceMigration {
         }
         for name in appFolderNames {
             let folder = root.appendingPathComponent(name, isDirectory: true)
+            switch lookup(folder) {
+            case .absent: continue
+            case .unsearchable:
+                AppLogger.collect.notice("""
+                    WorkspaceMigration: skipping \(name, privacy: .private), \
+                    this user cannot search it
+                    """)
+                skipped.append(name)
+                continue
+            case .failed(let code):
+                AppLogger.collect.error("""
+                    WorkspaceMigration: lookup failed for \(name, privacy: .private) \
+                    (error \(code, privacy: .public)), not swept
+                    """)
+                results.append(ProfileResult(profile: name, succeeded: false))
+                continue
+            case .present: break
+            }
             // Exact names only, and a link at one is never followed.
             var info = stat()
             guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { continue }
@@ -169,7 +188,7 @@ enum WorkspaceMigration {
         }
         let result = RunResult(
             profiles: results, chmodFailures: counts.chmodFailures, tightened: counts.tightened,
-            skippedProfiles: found.skipped)
+            skippedProfiles: skipped)
         if result.tightened > 0 || result.chmodFailures > 0 {
             let line = "permission sweep: tightened \(result.tightened) entries,"
                 + " chmod failed on \(result.chmodFailures)"

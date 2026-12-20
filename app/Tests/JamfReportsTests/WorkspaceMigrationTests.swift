@@ -317,6 +317,25 @@ final class WorkspaceMigrationTests: XCTestCase {
         XCTAssertEqual(try mode(of: notes.appendingPathComponent("inner/f.txt")), 0o644)
     }
 
+    /// An app folder whose lookup failed for a reason a retry may pass is no absent one: the run
+    /// fails so the sentinel stays unset, and the folder beside it is still swept.
+    func test_run_anAppFolderWhoseLookupFailedFailsTheRun() throws {
+        for name in ["_archive", "_merged"] {
+            let folder = tempRoot.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            chmod(folder.path, 0o755)
+        }
+
+        let result = WorkspaceMigration.run(defaults: defaults) { url in
+            url.lastPathComponent == "_archive" ? .failed(EIO) : ConfigLoader.lookup(url)
+        }
+
+        XCTAssertFalse(result.allSucceeded)
+        XCTAssertEqual(result.failedProfiles, ["_archive"])
+        XCTAssertEqual(try mode(of: tempRoot.appendingPathComponent("_merged")), 0o700)
+        XCTAssertEqual(try mode(of: tempRoot.appendingPathComponent("_archive")), 0o755)
+    }
+
     /// A link at an allow-listed name is not followed: its target keeps its modes.
     func test_run_leavesALinkedUnderscoreFolderAlone() throws {
         let outside = FileManager.default.temporaryDirectory
