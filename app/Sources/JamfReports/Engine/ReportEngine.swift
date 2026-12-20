@@ -930,7 +930,8 @@ struct ReportEngine: Sendable {
         // Security report: total_devices + per-control counts + per-device
         // sections (decoded once, used for both the summary and the proxy).
         if let secData = cachedData(kind: "security"),
-           let items = try? JSONDecoder().decode([SecurityReportItem].self, from: secData) {
+           let items = try? JSONDecoder().decode(
+               [SecurityReportItem].self, from: secData.nullAsEmptyList) {
             var deviceGapCounts: [Int] = []
             hardware = HardwareEncryption.index(dataDir: dataDir, for: securityPolicy)
             for item in items {
@@ -972,7 +973,7 @@ struct ReportEngine: Sendable {
         // snapshot it came from are chosen together, as every other reader of the aggregate does.
         let inventory: [InventorySummaryRow]? = totalDevices == 0
             ? cachedData(kind: "inventory-summary").flatMap {
-                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0)
+                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.nullAsEmptyList)
             }
             : nil
         let macAggregate = SummaryScopeRun.macAggregate(
@@ -998,7 +999,7 @@ struct ReportEngine: Sendable {
             // when some row carries a general section: an old flat list has no managed flag.
             if scope.excludesUnmanaged,
                let inventory = try? JSONDecoder().decode(
-                   [MobileDeviceInventoryItem].self, from: mobileData),
+                   [MobileDeviceInventoryItem].self, from: mobileData.nullAsEmptyList),
                inventory.contains(where: { $0.general != nil }) {
                 let kept = scope.partition(inventory, managed: MobileSummary.managedFlag(of:))
                 mobileKey = RecordedFleetScope.unmanagedOut
@@ -1069,6 +1070,8 @@ struct ReportEngine: Sendable {
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         var allComplianceRows: [DeviceComplianceRow]? = nil
+        // A `null` list stays unread, so the stale count stays nil: `[]` is a measured zero, and
+        // `null` must not become that zero.
         if let compData = cachedData(kind: "device-compliance"),
            let everyRow = try? JSONDecoder().decode([DeviceComplianceRow].self, from: compData) {
             allComplianceRows = everyRow
@@ -1293,7 +1296,8 @@ struct ReportEngine: Sendable {
         var patchPct: Double? = nil
         var patchRows: [PatchStatusRow]? = nil
         if let patchData = cachedData("patch-status"),
-           let rows = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData) {
+           let rows = try? JSONDecoder().decode(
+               [PatchStatusRow].self, from: patchData.nullAsEmptyList) {
             patchPct = PatchStatusService.fleetCompliancePct(rows)
             patchRows = rows
         }
@@ -1803,7 +1807,8 @@ struct ReportEngine: Sendable {
         summaries: [DailySummary]
     ) -> (data: BarChartData, footnote: String?, asOf: Date?)? {
         if let inventory = try? Self.loadLatestSnapshot(kind: "inventory-summary", dataDir: dataDir),
-           let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: inventory.data) {
+           let rows = try? JSONDecoder().decode(
+               [InventorySummaryRow].self, from: inventory.data.nullAsEmptyList) {
             let sofaRows = SOFAFeedService.load(dataDir: dataDir).rows
             guard let (bars, hasFeed) = OSAdoptionChart.figures(rows: rows, sofaRows: sofaRows)
             else { return nil }
@@ -4427,6 +4432,8 @@ struct ReportEngine: Sendable {
         guard let patchData = try? loadLatestSnapshotData(kind: "patch-status", dataDir: dataDir),
               let patchItems = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData)
         else {
+            // A `null` patch-status stays unread here: an empty title list would write an empty
+            // patch-release-dates file and drop every carried patch-version-dates row.
             onLine(.init(timestamp: Date(), level: .warn,
                          text: "[warn] patch-release-dates: no patch-status snapshot; skipping"))
             return nil

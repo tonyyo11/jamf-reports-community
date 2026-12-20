@@ -889,7 +889,7 @@ struct CoreDashboard: Sendable {
     /// sheet ([fail]) instead of skipping it.
     private func loadAllDeviceComplianceRows() throws -> [DeviceComplianceRow] {
         let data = try loadLatestJSONData(names: Self.complianceKinds)
-        return try JSONDecoder().decode([DeviceComplianceRow].self, from: data)
+        return try JSONDecoder().decode([DeviceComplianceRow].self, from: data.nullAsEmptyList)
     }
 
     /// The rows a Mac figure counts: `loadAllDeviceComplianceRows` less the Macs the fleet scope
@@ -2457,7 +2457,8 @@ struct CoreDashboard: Sendable {
             guard let file = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
             else { return nil }
             guard let data = try? loadLatestJSONData(names: names),
-                  let rows = try? JSONDecoder().decode([ProtectComputerRow].self, from: data)
+                  let rows = try? JSONDecoder().decode(
+                      [ProtectComputerRow].self, from: data.nullAsEmptyList)
             else {
                 onLine?(.init(timestamp: Date(), level: .warn, text:
                     "[warn] Protect agents left out of the workbook: the newest "
@@ -3929,7 +3930,7 @@ struct CoreDashboard: Sendable {
             return nil
         }
         do {
-            return try JSONDecoder().decode(type, from: rawData)
+            return try JSONDecoder().decode(type, from: rawData.nullAsEmptyList)
         } catch {
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"

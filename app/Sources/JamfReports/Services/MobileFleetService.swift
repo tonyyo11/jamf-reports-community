@@ -538,7 +538,8 @@ struct MobileFleetService: Sendable {
     /// Throws `.undecodable` where `inventoryRows(at:)` returns nil for a read and a decode
     /// failure alike.
     static func inventoryRows(decoding data: Data) throws -> [MobileDeviceInventoryItem] {
-        guard let devices = try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: data)
+        guard let devices = try? JSONDecoder().decode(
+            [MobileDeviceInventoryItem].self, from: data.nullAsEmptyList)
         else { throw SnapshotReadFailure(.undecodable) }
         return devices.filter(carriesInventory)
     }
@@ -555,7 +556,8 @@ struct MobileFleetService: Sendable {
 
     /// The light list's rows in a file's bytes; throws `.undecodable`.
     static func listRows(decoding data: Data) throws -> [MobileDeviceListRow] {
-        guard let devices = try? JSONDecoder().decode([MobileDeviceListRow].self, from: data)
+        guard let devices = try? JSONDecoder().decode(
+            [MobileDeviceListRow].self, from: data.nullAsEmptyList)
         else { throw SnapshotReadFailure(.undecodable) }
         return devices
     }
@@ -657,10 +659,8 @@ struct MobileFleetService: Sendable {
     /// present, falling back to `results.count`). Returns nil when the data
     /// decodes as neither — absence is never reported as 0.
     static func deviceCount(fromMobileDevicesListData data: Data) -> Int? {
-        if (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) is NSNull {
-            return 0
-        }
-        if let devices = try? JSONDecoder().decode([MobileDeviceListRow].self, from: data) {
+        if let devices = try? JSONDecoder().decode(
+            [MobileDeviceListRow].self, from: data.nullAsEmptyList) {
             return devices.count
         }
         if let envelope = try? JSONDecoder().decode(MobileDevicesListEnvelope.self, from: data) {
@@ -696,7 +696,8 @@ struct MobileFleetService: Sendable {
     ) -> [MobileConfigProfileRow] {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
-        if let profiles = try? JSONDecoder().decode([MobileConfigProfileRow].self, from: data) {
+        if let profiles = try? JSONDecoder().decode(
+            [MobileConfigProfileRow].self, from: data.nullAsEmptyList) {
             success = true
             return profiles
         }

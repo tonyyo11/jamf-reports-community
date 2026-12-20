@@ -470,7 +470,8 @@ extension HtmlReport {
         guard let dir = protectDir else { return .notConfigured }
         guard let file = newestSnapshotURL(kind: "protect-computers") else { return .notCollected }
         guard let data = BoundedFile.readLogged(file, inside: dir),
-              let rows = try? JSONDecoder().decode([ProtectComputerRow].self, from: data)
+              let rows = try? JSONDecoder().decode(
+                  [ProtectComputerRow].self, from: data.nullAsEmptyList)
         else { return .unreadable }
         guard let result = ProtectAgentHealthLoader.load(
             dataDir: dir, computers: rows, computersFile: file) else { return .noComputers }

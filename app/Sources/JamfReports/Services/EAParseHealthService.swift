@@ -288,6 +288,10 @@ struct EAParseHealthService {
             let day = cal.dateComponents([.year, .month, .day], from: date)
             if days.contains(where: { $0.day == day }) { continue }  // older file, same day
             guard let data = BoundedFile.readLogged(url, inside: root) else { continue }
+            // A `null` day is passed over, as it was before `null` read as no rows: as a side it
+            // would show every EA falling to 0%, the drift a partial day fabricates. `[]` is a
+            // day with no results, which stays a side.
+            if data.nullAsEmptyList != data { continue }
             let decoded = EAResultRow.decodeSnapshot(data)
             if EAResultRow.isSalvageReason(decoded.reason) {
                 sawSalvage = true

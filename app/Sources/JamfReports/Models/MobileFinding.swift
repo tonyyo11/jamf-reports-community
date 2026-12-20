@@ -192,7 +192,8 @@ enum MobileFinding: String, CaseIterable, Sendable, Identifiable {
     /// The scan's mobile error devices; nil when the data is not a `--scan-failures`
     /// snapshot (a summary-only snapshot's empty list says nothing).
     static func updateErrors(in scanData: Data) -> UpdateErrors? {
-        guard let scan = try? JSONDecoder().decode([UpdateFailuresReport].self, from: scanData)
+        guard let scan = try? JSONDecoder().decode(
+            [UpdateFailuresReport].self, from: scanData.nullAsEmptyList)
             .first else { return nil }
         return UpdateErrors(rows: scan.errorDevices
             .filter { $0.deviceType.uppercased() != "COMPUTER" }

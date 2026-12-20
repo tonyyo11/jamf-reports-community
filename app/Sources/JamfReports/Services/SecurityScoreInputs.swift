@@ -101,12 +101,12 @@ enum SecurityScoreInputs {
         }
         if kinds.contains(.patchCompliance) {
             sources.patchRows = newest("patch-status").flatMap {
-                try? JSONDecoder().decode([PatchStatusRow].self, from: $0)
+                try? JSONDecoder().decode([PatchStatusRow].self, from: $0.nullAsEmptyList)
             }
         }
         if kinds.contains(.checkedIn) {
             sources.complianceRows = newest("device-compliance").flatMap {
-                try? JSONDecoder().decode([DeviceComplianceRow].self, from: $0)
+                try? JSONDecoder().decode([DeviceComplianceRow].self, from: $0.nullAsEmptyList)
             }?.filter { scope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: keys).isKept }
             sources.computerDates = computerDates
         }
@@ -322,7 +322,8 @@ struct ComputerScoreFacts: Decodable, Sendable, Equatable {
 
     /// A `computers` snapshot: a bare array, or a `results` envelope.
     static func decodeSnapshot(_ data: Data) -> [ComputerScoreFacts]? {
-        if let rows = try? JSONDecoder().decode([ComputerScoreFacts].self, from: data) {
+        if let rows = try? JSONDecoder().decode(
+            [ComputerScoreFacts].self, from: data.nullAsEmptyList) {
             return rows
         }
         return (try? JSONDecoder().decode(Envelope.self, from: data))?.results
