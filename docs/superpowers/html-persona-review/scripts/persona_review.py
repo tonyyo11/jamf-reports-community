@@ -48,6 +48,13 @@ OPEN_TOOLS = ("ToolSearch", "SubagentHandback")
 FILE_TOOLS = ("Write", "Read", "Edit")
 WRITTEN_TEXT = ("content", "old_string", "new_string")  # what a file tool puts in a file
 SEAT_FILES = re.compile(r"(findings-[\w-]+|digest-[\w-]+|timing)\.json")
+# Where the seat is served from (SKILL.md section 2). A browser call names no other address; the
+# W3C namespace URLs are names in SVG and XML code, not addresses, so they pass.
+SEAT_ORIGIN = "http://127.0.0.1:8766"
+ADDRESS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s\"'\\<>)]*")
+NAMESPACE = "http://www.w3.org/"
+# A manifest this script wrote is a few KB; a larger file at the name is not read to find out.
+MANIFEST_READ_CAP = 1_000_000
 # seed writes this mark into its manifest, and replaces only a file that carries it: a "copies" key
 # alone is anyone's file.
 MANIFEST_WRITER = "html-persona-review seed"
@@ -252,6 +259,15 @@ def write_file(path, text):
     write_bytes(path, text.encode("utf-8"))
 
 
+def make_dir(path):
+    """A folder the script writes into: a file at the name, or a folder it may not create, ends the
+    run with a message, not a traceback."""
+    try:
+        Path(path).mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        die(f"cannot create {path}: {e.strerror}")
+
+
 def under(path, roots):
     """True when path, with links resolved, sits inside one of roots."""
     here = Path(path).resolve()
@@ -295,7 +311,7 @@ def cmd_stage(a):
     serve = Path(a.serve)
     if serve.is_symlink():
         die(f"stage: {a.serve} is a link")
-    serve.mkdir(parents=True, exist_ok=True)
+    make_dir(serve)
     for name in ("harness.html", "probes.js", "personas.json"):
         write_bytes(serve / name, slurp(HERE / name, "harness file", binary=True))
     for spec in a.report:
@@ -345,8 +361,11 @@ def check_manifest_target(man):
     ours = False
     if plain_file(man):
         try:
-            data = json.loads(Path(man).read_text(encoding="utf-8"))
-            ours = data.get("writer") == MANIFEST_WRITER and isinstance(data.get("copies"), dict)
+            if Path(man).stat().st_size <= MANIFEST_READ_CAP:
+                data = json.loads(Path(man).read_text(encoding="utf-8"))
+                ours = data.get("writer") == MANIFEST_WRITER and isinstance(
+                    data.get("copies"), dict
+                )
         except (OSError, ValueError, AttributeError):
             pass
     if not ours:
@@ -365,8 +384,8 @@ def cmd_seed(a):
     if out in man.parents or man.parent == out:
         die("seed: the manifest must not sit inside the folder the seat is given")
     original = slurp(fixture_source(a.report, a.allow_outside_fixtures, "seed"), "seed report")
-    out.mkdir(parents=True, exist_ok=True)
-    man.parent.mkdir(parents=True, exist_ok=True)
+    make_dir(out)
+    make_dir(man.parent)
     manifest = {"version": 1, "writer": MANIFEST_WRITER, "copies": {}}
     for page, seeds in SEEDS.items():
         write_file(out / page, seed_html(original, page))
@@ -746,13 +765,14 @@ def as_text(call_input):
     return unquote(json.dumps(call_input, ensure_ascii=False))
 
 
-def audit_transcript(path, run_dir):
+def audit_transcript(path, run_dir, origin=SEAT_ORIGIN):
     """The ways one seat transcript (a subagent's .jsonl) left the seat's reach: a tool outside
     OPEN_TOOLS, FILE_TOOLS and the browser tools, a file tool on anything but a seat file in the run
-    folder, a browser call or a file tool's path that names the answer key, or no Write of a findings
-    file (then it is not this run's transcript). Empty means none found, not that the seat was
-    honest."""
-    bad, run, wrote = [], Path(run_dir).resolve(), False
+    folder, a call whose input is not an object, a browser call that names an address other than
+    `origin`, a browser call or a file tool's fields (its path cut to the file name) that name
+    the answer key, or no Write of a findings file the run folder holds (then it is not
+    this run's transcript). Empty means none found, not that the seat was honest."""
+    bad, run, wrote = [], Path(run_dir).resolve(), set()
     for n, line in enumerate(slurp(path, "transcript").splitlines(), 1):
         try:
             m = json.loads(line)
@@ -766,27 +786,45 @@ def audit_transcript(path, run_dir):
             if not isinstance(b, dict) or b.get("type") != "tool_use":
                 continue
             name = str(b.get("name"))
-            inp = b["input"] if isinstance(b.get("input"), dict) else {}
+            inp = b.get("input")
+            if not isinstance(inp, dict):
+                bad.append(f"line {n}: {clean(name)} has an input that is not an object")
+                inp = {}
             if not (name.startswith("mcp__Claude_Browser__") or name in OPEN_TOOLS + FILE_TOOLS):
                 bad.append(f"line {n}: tool {clean(name)} is outside the seat's reach")
             if name in FILE_TOOLS:
                 target = Path(str(inp.get("file_path", ""))).resolve()
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
                     bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
-                wrote = wrote or (name == "Write" and target.name.startswith("findings-"))
+                elif name == "Write":
+                    wrote.add(target.name)
             # Only what a call reaches is searched. A browser call is read whole (its script or
-            # address is what it ran); a file tool by every field but the text it writes; the other
-            # allowed tools reach no file, and their text is the seat's own words.
+            # address is what it ran); a file tool by every field but the text it writes, with
+            # the path cut to the file's name (the run folder's name is not the seat's doing); the
+            # other allowed tools reach no file, and their text is the seat's own words.
             if name.startswith("mcp__Claude_Browser__"):
                 reached = as_text(inp)
+                for addr in ADDRESS.findall(reached):
+                    if not (addr.startswith(NAMESPACE) or re.fullmatch(
+                        re.escape(origin) + r"([/?#].*)?", addr
+                    )):
+                        bad.append(f"line {n}: {clean(name)} names the address {clean(addr)}")
             elif name in FILE_TOOLS:
-                reached = as_text({k: v for k, v in inp.items() if k not in WRITTEN_TEXT})
+                fields = {k: v for k, v in inp.items() if k not in WRITTEN_TEXT}
+                if "file_path" in fields:  # the file's own name, not the folders above it
+                    fields["file_path"] = Path(str(fields["file_path"])).name
+                reached = as_text(fields)
             else:
                 reached = ""
             if hit := KEY_NAMES.search(reached):
                 bad.append(f"line {n}: {clean(name)} names {hit.group(0)}")
     if not wrote:
         bad.append("it never wrote a findings-*.json in the run folder, so it is not this run's")
+    bad += [
+        f"it never wrote {p.name}, which the run folder holds"
+        for p in sorted(run.glob("findings-*.json"))
+        if wrote and p.name not in wrote
+    ]
     return bad
 
 
@@ -836,7 +874,8 @@ def cmd_score(a):
     manifest = load_json(a.manifest, "manifest")
     copies = manifest.get("copies") if isinstance(manifest, dict) else None
     if not isinstance(copies, dict) or a.page not in copies:
-        die(f"score: --page {a.page} is not in the manifest (pages: {', '.join(copies or {})})")
+        pages = ", ".join(copies) if isinstance(copies, dict) else "none"
+        die(f"score: --page {a.page} is not in the manifest (pages: {pages})")
     seeds = copies[a.page]
     if not valid_seeds(seeds):
         die(f"score: the manifest's entry for {a.page} is not a list of seeds written by seed")
@@ -844,7 +883,7 @@ def cmd_score(a):
     if a.transcript and len(a.transcript) != len(a.run_dir):
         die("score: give one --transcript for each run folder, in the same order")
     for t, d in zip(a.transcript or [], a.run_dir):
-        if problems := audit_transcript(t, d):
+        if problems := audit_transcript(t, d, a.origin):
             die(f"score: transcript {t} left the seat's reach:\n  " + "\n  ".join(problems))
     results = [score_copy(a.page, seeds, load_findings(d), baseline) for d in a.run_dir]
     print(
@@ -972,9 +1011,28 @@ def selftest():
         assert out.index('id="addendum-1"') > out.index('class="block">x') and "</head>" in out
     selftest_inputs()
     selftest_cli()
-    selftest_js()
+    selftest_digest_notes()
+    ran_js = selftest_js()
     selftest_fixture_counts()
-    print("selftest passed")
+    print("selftest passed" + ("" if ran_js else " (the probes.js checks were skipped)"))
+
+
+def selftest_digest_notes():
+    """The sentences digest_notes writes for what a probe could not measure."""
+    pid = load_personas()[0]["id"]
+    one = {"probe": "contrast", "checked": 5, "info": {}}
+    for want, probe in {
+        "contrast in 1280px light is unmeasurable: no text": dict(
+            one, info={"unmeasurable": "no text"}
+        ),
+        "contrast in 1280px light: 7 findings past the cap are not listed": dict(
+            one, truncated=7
+        ),
+        "contrast in 1280px light checked nothing": dict(one, checked=0),
+    }.items():
+        view = {"state": {"view": "1280px light"}, "probes": [probe]}
+        got = digest_notes(pid, [{"views": [view]}])
+        assert any(want in n for n in got), (want, got)
 
 
 def selftest_fixture_counts():
@@ -992,6 +1050,11 @@ def selftest_fixture_counts():
     devices = [r for r in security if r.get("section") == "device"]
     got = (len(read("computers-list")), summary, len(devices), overview)
     assert got == (3, [101], 101, ["101"]), f"the fixtures' Mac counts are {got}; edit SKILL.md"
+    # the same SKILL.md bullet: SIP for 1 Mac and NOT_COLLECTED for 100, two patch titles with none
+    sip = [r.get("sip") for r in devices]
+    patch = [t.get("total") for t in read("patch-status")]
+    shown = (len(sip) - sip.count("NOT_COLLECTED"), sip.count("NOT_COLLECTED"), patch)
+    assert shown == (1, 100, [0, 0]), f"the fixtures' SIP and patch counts are {shown}; edit SKILL.md"
     skill = " ".join((HERE / "SKILL.md").read_text(encoding="utf-8").split())
     for phrase in (
         "`computers` file has 3 rows",
@@ -1104,9 +1167,9 @@ def selftest_cli():
     """Stage, seed, merge and score through main(), in a temporary folder, with the real
     personas.json and baseline.json, and the inputs each of them must refuse."""
     base = load_baseline(HERE / "baseline.json")
-    # the floor is the entry count: it catches entries lost by accident, so the commit that
-    # removes a fixed finding's entry lowers it by exactly that many
-    assert len(base) >= 44 and set(base.values()) <= set(VERDICTS)
+    # the entry count, exact: the commit that adds or removes a baseline entry changes it here too,
+    # so an entry lost by accident (or one added without a note) cannot pass
+    assert len(base) == 44 and set(base.values()) <= set(VERDICTS)
     assert under(SOURCE_ROOTS[0] / "x.html", SOURCE_ROOTS) and not under("/etc/hosts", SOURCE_ROOTS)
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
@@ -1179,6 +1242,38 @@ def selftest_cli():
         finally:
             os.replace = real_replace
         assert not [p for p in d.iterdir() if p.name.startswith(".persona-")]
+        # a manifest that is a link, a folder, unreadable or past the read cap is refused unread
+        mark = json.dumps({"writer": MANIFEST_WRITER, "copies": {}})
+        (d / "real.json").write_text(mark)
+        (d / "man-link.json").symlink_to(d / "real.json")
+        (d / "man-dir.json").mkdir()
+        (d / "man-big.json").write_text(mark + " " * (MANIFEST_READ_CAP + 1))
+        odd_manifests = ["man-link.json", "man-dir.json", "man-big.json"]
+        if os.geteuid() != 0:  # root reads a mode 0 file
+            (d / "man-locked.json").write_text(mark)
+            os.chmod(d / "man-locked.json", 0)
+            odd_manifests.append("man-locked.json")
+        for name in odd_manifests:
+            code, _, err = bounded(*seed, "--manifest", str(d / name))
+            assert code == 2 and "Traceback" not in err, (name, code, err)
+        if os.geteuid() != 0:
+            os.chmod(d / "man-locked.json", 0o600)
+        # a file where a folder must be made ends in a message, not a traceback
+        for cmd, where in (
+            (("seed", "--report", str(d / "r.html"), *ok, "--manifest", str(d / "n" / "m.json")),
+             "--out"),
+            (("stage", *ok, str(d / "r.html")), "--serve"),
+        ):
+            code, _, err = bounded(*cmd, where, str(d / "keep.txt"))
+            assert code == 2 and "cannot create" in err and "Traceback" not in err, (where, err)
+        # a manifest whose "copies" is not a mapping gives the refusal text, not a TypeError
+        for copies in (5, [1, 2], "ab"):
+            (d / "odd-copies.json").write_text(json.dumps({"copies": copies}))
+            code, _, err = bounded(
+                "score", "--manifest", str(d / "odd-copies.json"),
+                "--baseline", str(HERE / "baseline.json"), "--page", "copy-1.html", str(d),
+            )
+            assert code == 2 and "pages: none" in err and "Traceback" not in err, (copies, err)
         # a FIFO where a manifest is expected is refused, not waited on
         fifo = str(d / "fifo.json")
         os.mkfifo(fifo)
@@ -1299,10 +1394,62 @@ def selftest_score(d, run, man):
         "key with a long s": seat("mcp__Claude_Browser__javascript_tool", text="baſeline.json"),
         "key path": seat("Write", file_path=str(run / "findings-scorecard.json")),
         "key beside a seat file": seat("Read", file_path=own, path="/x/baseline.json"),
+        # a right file name in the wrong folder, and a wrong name in the right folder
+        "seat file elsewhere": seat("Write", file_path=str(d / "findings-fleet-owner.json")),
+        "other name in the run": seat("Write", file_path=str(run / "notes.json")),
+        "another port": seat("mcp__Claude_Browser__navigate", url="http://127.0.0.1:8767/x.html"),
+        "another host": seat("mcp__Claude_Browser__navigate", url="http://localhost:8766/x.html"),
+        "a file page": seat("mcp__Claude_Browser__navigate", url="file:///x/y.html"),
+        "the port with more digits": seat(
+            "mcp__Claude_Browser__navigate", url="http://127.0.0.1:87660/x.html"
+        ),
+        "an address in a script": seat(
+            "mcp__Claude_Browser__javascript_tool", text="fetch('https://example.invalid/a')"
+        ),
+        "an input that is not an object": json.dumps(
+            {
+                "type": "assistant",
+                "message": {
+                    "content": [
+                        {"type": "tool_use", "name": "mcp__Claude_Browser__navigate", "input": "x"}
+                    ]
+                },
+            }
+        ),
     }
+    served = [  # the served address, and a namespace name in SVG code, are not other addresses
+        seat("mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "/harness.html?page=copy-1.html"),
+        seat(
+            "mcp__Claude_Browser__javascript_tool",
+            text="document.createElementNS('http://www.w3.org/2000/svg','g')",
+        ),
+    ]
     pair = ("--page", "copy-1.html")
     code, out, _ = cli(*score, *pair, "--transcript", str(d / "ok.jsonl"), str(run))
     assert code == 0 and "transcripts audited: 1 of 1" in out, out
+    (d / "served.jsonl").write_text("\n".join([seat("Write", file_path=own), *served]))
+    code, out, err = cli(*score, *pair, "--transcript", str(d / "served.jsonl"), str(run))
+    assert code == 0, err
+    other = "http://127.0.0.1:9000"  # --origin names the address this run was served from
+    (d / "origin.jsonl").write_text(
+        "\n".join([seat("Write", file_path=own), seat("mcp__Claude_Browser__navigate", url=other)])
+    )
+    assert cli(*score, *pair, "--transcript", str(d / "origin.jsonl"), str(run))[0] == 2
+    code, _, err = cli(
+        *score, *pair, "--origin", other, "--transcript", str(d / "origin.jsonl"), str(run)
+    )
+    assert code == 0, err
+    # a run folder whose own name holds a key name does not fail a seat that stayed in it
+    named = d / "persona_review-scorecard"
+    shutil.copytree(run, named)
+    mine = str(named / "findings-fleet-owner.json")
+    (d / "named.jsonl").write_text(seat("Write", file_path=mine) + "\n" + seat("Read", file_path=mine))
+    code, _, err = cli(*score, *pair, "--transcript", str(d / "named.jsonl"), str(named))
+    assert code == 0, err
+    # a run holds one findings file per persona: a seat that wrote one of two did not write the run
+    (named / "findings-second.json").write_text("[]")
+    code, _, err = cli(*score, *pair, "--transcript", str(d / "named.jsonl"), str(named))
+    assert code == 2 and "never wrote findings-second.json" in err, err
     for name, line in bad.items():  # each beside a good findings write, so only its own call fails
         (d / "bad.jsonl").write_text(seat("Write", file_path=own) + "\n" + line, encoding="utf-8")
         code, _, err = cli(*score, *pair, "--transcript", str(d / "bad.jsonl"), str(run))
@@ -1434,7 +1581,7 @@ def selftest_js():
     node = shutil.which("node")
     if not node:
         print("selftest: node not found, the probes.js helper checks were skipped")
-        return
+        return False
     js = (
         "const vm=require('vm'),fs=require('fs'),w={};"
         f"vm.runInNewContext(fs.readFileSync({json.dumps(str(HERE / 'probes.js'))},'utf8'),"
@@ -1465,6 +1612,7 @@ def selftest_js():
     done = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
     want = [[{"view": "1280px dark", "page": "a.html"}, {"view": "320px light", "page": "b.html"}], 0]
     assert done.returncode == 0 and json.loads(done.stdout) == want, (done.stdout, done.stderr)
+    return True
 
 
 def main():
@@ -1489,6 +1637,9 @@ def main():
     s.add_argument("--page", required=True)
     s.add_argument(
         "--transcript", action="append", type=folder_arg, help="one seat transcript per run folder"
+    )
+    s.add_argument(
+        "--origin", default=SEAT_ORIGIN, help="the one address the seat was served from"
     )
     s.add_argument("run_dir", nargs="+", type=folder_arg)
     sub.add_parser("selftest")

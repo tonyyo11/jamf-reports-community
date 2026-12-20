@@ -62,7 +62,7 @@ preview server instead: an untracked `.claude/launch.json` entry that runs
 ```
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py seed --report "<report path>" \
   --out app/.build/persona-review/seeded \
-  --manifest <a folder outside the repo and outside the serve folder>/manifest.json
+  --manifest <a path outside the folder --out names, and kept outside the repo and the serve folder>/manifest.json
 python3 docs/superpowers/html-persona-review/scripts/persona_review.py stage --serve app/.build/persona-review/serve "<report path>=report" \
   app/.build/persona-review/seeded/copy-1.html=copy-1 app/.build/persona-review/seeded/copy-2.html=copy-2
 ```
@@ -99,12 +99,16 @@ it exits 2 when any call used a tool other than the browser tools, `ToolSearch`,
 and `Write`, `Read` or `Edit` of `findings-*.json`, `digest-*.json` or `timing.json` in the run
 folder, named `persona_review`, `baseline.json`, `manifest.json` or `scorecard` in any letter case,
 or `SEEDS` exactly, in a browser call, or in a file tool's fields other than the text it writes
-(the text of a findings write, a `ToolSearch` query and the `SubagentHandback` answer reach no
-file and are the seat's own words, so they are not searched), or never wrote a `findings-*.json`
-there (an empty or unrelated transcript). The names are searched after `%XX` and `\u` escapes are
-decoded. Not caught: a name built by string concatenation, and a navigation to the folder that
-holds the key (the served folder does not hold it; whether the browser tool loads `file:`
-addresses is open). A score printed with
+(its path counts by the file's name only, so a run folder called `persona_review-1` is not a hit;
+the text of a findings write, a `ToolSearch` query and the `SubagentHandback` answer reach no
+file and are the seat's own words, so they are not searched), or named an address other than
+`http://127.0.0.1:8766` in a browser call (`--origin` names another served address; a
+`http://www.w3.org/` URL is a name in SVG and XML code and passes), or made a call whose input is
+not an object, or did not write every `findings-*.json` the run folder holds (an empty or unrelated
+transcript, or a run folder that holds a persona's file the transcript never wrote). The names are
+searched after `%XX` and `\u` escapes are decoded. Not caught: a name built by string
+concatenation, and a navigation to the folder that holds the key (the served folder does not hold
+it; whether the browser tool loads `file:` addresses is open). A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript
 records; it does not show the seat was honest about anything else. The key stays in the repository
 because `seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs
@@ -114,7 +118,9 @@ with the shipped prompt before relying on a score; that has not been done. Prove
 audit function, run directly on the four scored seats' transcripts against the folders they wrote
 to, found no call naming `persona_review.py`, the manifest, `baseline.json`, the scorecard or
 `SEEDS`, and their `Read` and `Edit` calls were of their own findings file. That was the audit of
-that date, which matched exact case and did not decode escapes; it has not been re-run since. The
+that date, which matched exact case and did not decode escapes; it has not been re-run since, and
+the address and every-findings-file checks came after it, so they are unrun on those transcripts: an
+honest seat that wrote one file of several, or opened another address, would now fail. The
 command itself was not run on those runs, because their folders have since moved and it would
 refuse their Write paths.
 

@@ -187,3 +187,8 @@ jobs:
           (cd .claude/skills/class-sweep/scripts && zsh test-class-sweep)
           (cd .claude/skills/changelog-union/scripts && python3 test_changelog_union.py)
           (cd .claude/skills/loop-eval/scripts && python3 test_loop_eval.py)
+
+      # The HTML persona review script's own checks (its answer-key audit, manifest handling and
+      # input shapes) need only python3, and node for the probes.js helpers, both on ubuntu-latest.
+      - name: Test the persona review script
+        run: python3 -I docs/superpowers/html-persona-review/scripts/persona_review.py selftest
