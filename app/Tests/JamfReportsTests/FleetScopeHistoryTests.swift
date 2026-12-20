@@ -386,8 +386,9 @@ final class FleetScopeHistoryTests: XCTestCase {
     }
 
     /// The whole-fleet count a marker stores goes through the same decoder and range check as
-    /// every other count: kept up to the limit, a damaged value read as none, and a value past
-    /// the limit fails the day, as a left-out count past it does.
+    /// every other count: kept up to the limit and a damaged value read as none. A value past the
+    /// limit is read as none too, where a left-out count past it fails the day: a whole-fleet count
+    /// is a sum the writer makes, so past the limit it costs its own field and not the day.
     func testTheStoredWholeFleetCountPassesTheSummaryParser() throws {
         XCTAssertEqual(
             try SummaryJSONParser.decode(encodedDay(whole: 66)).fleetScope?.macsWholeFleet, 66)
@@ -397,7 +398,10 @@ final class FleetScopeHistoryTests: XCTestCase {
         let limit = SummaryJSONParser.maxSummaryNumber
         XCTAssertEqual(
             try SummaryJSONParser.decode(encodedDay(whole: limit)).fleetScope?.macsWholeFleet, limit)
-        XCTAssertThrowsError(try SummaryJSONParser.decode(encodedDay(whole: limit + 1)))
+        let past = try SummaryJSONParser.decode(encodedDay(whole: limit + 1))
+        XCTAssertNil(past.fleetScope?.macsWholeFleet)
+        XCTAssertEqual(past.fleetScope?.macsLeftOut, 4, "the day and the rest of the marker read")
+        XCTAssertEqual(past.totalDevices, 100)
         for damaged: Any in [-3, 66.5, "many", NSNull()] {
             let read = try SummaryJSONParser.decode(encodedDay(whole: damaged))
             XCTAssertNil(read.fleetScope?.macsWholeFleet, "\(damaged)")

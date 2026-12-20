@@ -91,7 +91,11 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         mobileLeftOut = count(.mobileLeftOut)
         macsUnknown = count(.macsUnknown)
         macsLeftOutNoBinary = count(.macsLeftOutNoBinary)
-        macsWholeFleet = count(.macsWholeFleet)
+        // The one count that can pass the range check as a sum (kept plus left out): past
+        // `maxSummaryNumber` it costs this optional field, never the day it sits in.
+        macsWholeFleet = count(.macsWholeFleet).flatMap {
+            $0 <= SummaryJSONParser.maxSummaryNumber ? $0 : nil
+        }
         mobileUnknown = count(.mobileUnknown)
         // Only the two names the writer makes, once each: the list is shown, so it is bounded.
         let named = ((try? container?.decodeIfPresent([String].self, forKey: .unreadableSources))
