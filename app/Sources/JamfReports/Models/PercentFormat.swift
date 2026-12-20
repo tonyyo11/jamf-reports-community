@@ -98,6 +98,8 @@ struct PercentFormat: Hashable, Sendable {
 /// devices"). A figure with no noun (a Mac share, a count) prints its percentage alone.
 enum ShareNoun: Sendable {
     case withListedVersion, reporting, managed, identifiedProtect, securityCloudInventory
+    /// The four Management Health shares, each over the managed Macs that reported the field.
+    case reportingManagedMacs
 
     /// The noun for a figure whose point carries a `Share` (`TrendStore.share(_:in:)`).
     static func forMetric(_ metric: TrendSeries.Metric) -> ShareNoun? {
@@ -108,6 +110,7 @@ enum ShareNoun: Sendable {
         case .mobileSupervised, .mobilePlatform(_, .supervised): .managed
         case .protectMatched: .identifiedProtect
         case .securityCloudMatched: .securityCloudInventory
+        case _ where metric.isManagement: .reportingManagedMacs
         default: nil
         }
     }
@@ -134,6 +137,9 @@ extension PercentFormat {
         case .securityCloudInventory:
             one ? L("\(met) of \(of) Security Cloud device with an inventory ID")
                 : L("\(met) of \(of) Security Cloud devices with an inventory ID")
+        case .reportingManagedMacs:
+            one ? L("\(met) of \(of) reporting managed Mac")
+                : L("\(met) of \(of) reporting managed Macs")
         }
     }
 }

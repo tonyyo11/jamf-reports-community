@@ -178,6 +178,8 @@ final class PercentFormatTests: XCTestCase {
              "120 of 210 identified Jamf Protect computers"),
             (.securityCloudInventory, "1 of 1 Security Cloud device with an inventory ID",
              "120 of 210 Security Cloud devices with an inventory ID"),
+            (.reportingManagedMacs, "1 of 1 reporting managed Mac",
+             "120 of 210 reporting managed Macs"),
         ]
         for (noun, singular, plural) in expected {
             XCTAssertEqual(PercentFormat.countText(one, noun: noun), singular)
@@ -187,7 +189,7 @@ final class PercentFormatTests: XCTestCase {
 
     func testCountTextWithNoDevicesHasNoLine() {
         for noun in [ShareNoun.withListedVersion, .reporting, .managed, .identifiedProtect,
-                     .securityCloudInventory] {
+                     .securityCloudInventory, .reportingManagedMacs] {
             XCTAssertNil(PercentFormat.countText(.init(met: 0, of: 0), noun: noun))
         }
     }
@@ -204,6 +206,8 @@ final class PercentFormatTests: XCTestCase {
             (.mobileSupervised, .managed), (.mobilePlatform("tvOS", .supervised), .managed),
             (.protectMatched, .identifiedProtect),
             (.securityCloudMatched, .securityCloudInventory),
+            (.mdmProfileNotExpired, .reportingManagedMacs), (.userApprovedMdm, .reportingManagedMacs),
+            (.automatedEnrollment, .reportingManagedMacs), (.attested, .reportingManagedMacs),
             (.mobileManaged, nil), (.mobileStale, nil), (.mobilePlatform("iOS", .stale), nil),
             (.fileVault, nil), (.patch, nil), (.protectSignaturesBehind, nil),
         ]
