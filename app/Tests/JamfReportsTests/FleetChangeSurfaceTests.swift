@@ -110,6 +110,28 @@ final class FleetChangeSurfaceTests: XCTestCase {
             summaries: [try day("2026-11-02", changes: counts)], today: "2026-11-02"), counts)
     }
 
+    /// A day dated after today is no more today's news than an older one: the day dated today
+    /// is the one read, whatever follows it.
+    func testDigestChangesReadTheDayDatedTodayNotALaterOne() throws {
+        let summaries = [try day("2026-11-01"), try day("2026-11-02", changes: counts),
+                         try day("2026-11-03")]
+        XCTAssertEqual(
+            ScheduledRunSignals.digestChanges(summaries: summaries, today: "2026-11-02"), counts)
+    }
+
+    func testTheDayDatedTodayIsFoundWithItsHistoryAndALaterDayIsNoted() throws {
+        let summaries = [try day("2026-11-01"), try day("2026-11-02"), try day("2026-11-03")]
+        let found = try XCTUnwrap(ScheduledRunSignals.dayDated("2026-11-02", in: summaries))
+        XCTAssertEqual(found.current.date, "2026-11-02")
+        XCTAssertEqual(found.history.map(\.date), ["2026-11-01", "2026-11-02"],
+                       "the history ends at today, so a drop rule's prior is an earlier day")
+        XCTAssertNil(ScheduledRunSignals.dayDated("2026-11-04", in: summaries))
+        let note = try XCTUnwrap(
+            ScheduledRunSignals.laterDayNote(in: summaries, today: "2026-11-02"))
+        XCTAssertTrue(note.contains("2026-11-03") && note.hasPrefix("[warn]"), note)
+        XCTAssertNil(ScheduledRunSignals.laterDayNote(in: summaries, today: "2026-11-03"))
+    }
+
     // MARK: - Overview
 
     func testOverviewChangesUsesNewestPartAndAgentShares() throws {

@@ -139,12 +139,29 @@ func scheduledRunEcho(_ line: CLIBridge.LogLine, verbose: Bool) -> String? {
 /// meaning for a single CLI invocation.
 enum ScheduledRunSignals {
 
-    /// Today's change part for the digest: the newest summary, only when it is today's (a
-    /// generate-only run repeats the morning's part, which is still today's news).
+    /// Today's change part for the digest: the stored day dated today (a generate-only run
+    /// repeats the morning's part, which is still today's news).
     static func digestChanges(summaries: [DailySummary], today: String) -> FleetChangeSummary? {
-        guard let newest = summaries.max(by: { $0.date < $1.date }), newest.date == today
-        else { return nil }
-        return newest.changes
+        dayDated(today, in: summaries)?.current.changes
+    }
+
+    /// The stored day dated `today` and the days up to it, nil when none is. `summaries` ascend
+    /// by date. A day dated after `today` has not happened: it is neither this run's figures
+    /// nor a prior for them, and it does not hide the day that is today.
+    static func dayDated(
+        _ today: String, in summaries: [DailySummary]
+    ) -> (current: DailySummary, history: [DailySummary])? {
+        guard let index = summaries.lastIndex(where: { $0.date == today }) else { return nil }
+        return (summaries[index], Array(summaries[...index]))
+    }
+
+    /// The run-log line for a stored day dated after `today`, nil when there is none: a clock
+    /// that ran ahead on the machine that wrote it, or a file put there, left out of the alerts
+    /// and the digest, so it is not found by their silence.
+    static func laterDayNote(in summaries: [DailySummary], today: String) -> String? {
+        guard let later = summaries.last, later.date > today else { return nil }
+        return "[warn] a stored summary is dated \(later.date), after today (\(today)); "
+            + "alerts and the digest leave it out"
     }
 
     /// The digest's English `Changes` text: counts only, never a device. Parts (Macs, patch,
@@ -475,18 +492,23 @@ enum ScheduledRunSignals {
               let notify = SharedConfigPin.effectiveNotify(configured, profile: profile)
         else { return }
         let summaries = TrendStore.readSummaries(profile: profile, now: now)
-        guard let current = summaries.last else { return }
+        guard let newest = summaries.last else { return }
+        let today = SummaryJSONParser.dateFormatter.string(from: now)
+        if let note = laterDayNote(in: summaries, today: today) {
+            AppLogger.webhook.warning("\(note, privacy: .private)")
+            recorder?.record(note)
+        }
         // Only evaluate a summary this run actually wrote today. A day that
         // produced no fresh summary (e.g. no source landed) leaves an older
         // newest-summary that would be carded as if it were today's — skip it.
-        let today = SummaryJSONParser.dateFormatter.string(from: now)
-        guard current.date == today else {
+        guard let day = dayDated(today, in: summaries) else {
             AppLogger.event(.webhook, .notice,
-                "metric alerts skipped — newest summary \(current.date) is not today (\(today))")
+                "metric alerts skipped — newest summary \(newest.date) is not today (\(today))")
             return
         }
+        let current = day.current
         let hits = evaluateHits(
-            rules: rules, current: current, history: summaries, format: config.percentFormat)
+            rules: rules, current: current, history: day.history, format: config.percentFormat)
         let credentialHits = MetricAlertEvaluator.evaluateCredentials(
             rules: rules, current: current, now: now)
         guard !hits.isEmpty || !credentialHits.isEmpty else { return }

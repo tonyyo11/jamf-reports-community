@@ -61,6 +61,25 @@ final class MetricAlertRunDayTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
+    /// A summary dated after the run day (a clock set wrong on the machine that wrote it, a file
+    /// put there) is a day that has not happened. It is neither today's figures nor a reason to
+    /// skip them: the alert reads the day dated today.
+    func testASummaryDatedAfterTheRunDayDoesNotStopTheAlert() async throws {
+        let tomorrow = SummaryJSONParser.dateFormatter.string(
+            from: Calendar.current.date(byAdding: .day, value: 1, to: .testNoon) ?? .testNoon)
+        try #"{"date":"\#(tomorrow)","totalDevices":9,"source":"jamf-cli"}"#.write(
+            to: WorkspacePaths.summariesDir(for: profile)
+                .appendingPathComponent("summary_\(tomorrow).json"),
+            atomically: true, encoding: .utf8)
+        XCTAssertEqual(
+            TrendStore.readSummaries(profile: profile, now: .testNoon).last?.date, tomorrow,
+            "set up: the reader keeps the later day, so it is the newest")
+        await ScheduledRunSignals.notifyMetricAlerts(
+            config: config, profile: profile, workspace: workspace, recorder: nil,
+            now: .testNoon)
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+    }
+
     func testACLIRunAlertsOnItsStartDay() async {
         var signals = CLIRunSignals(
             profile: profile, workspace: workspace, config: config,
