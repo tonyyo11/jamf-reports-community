@@ -125,8 +125,9 @@ struct TrendsHeroModel {
         selected?.value ?? currentValue
     }
 
-    func displayDate(_ selected: TrendPoint?) -> String {
-        let d = selected?.date ?? points.last?.date ?? Date()
+    /// Nil when the metric has no points in range: there is no date to name, never today's.
+    func displayDate(_ selected: TrendPoint?) -> String? {
+        guard let d = selected?.date ?? points.last?.date else { return nil }
         return IssuesBlockText.day(d, yearUnlessCurrent: true)
     }
 

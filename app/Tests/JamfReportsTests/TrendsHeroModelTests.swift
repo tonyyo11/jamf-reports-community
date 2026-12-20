@@ -242,6 +242,13 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertEqual(hero.currentValueText, "82%")
     }
 
+    /// A figure with no point in range has no date to name; the caption used to read today's.
+    func testAFigureWithNoPointsHasNoDisplayDate() {
+        let hero = model(.fileVault)
+        XCTAssertTrue(hero.points.isEmpty)
+        XCTAssertNil(hero.displayDate(nil))
+    }
+
     /// Demo mode reads the demo workspace's series, never the store, and has no alert levels
     /// or definition changes.
     func testTheDemoProfileReadsTheDemoSeries() {

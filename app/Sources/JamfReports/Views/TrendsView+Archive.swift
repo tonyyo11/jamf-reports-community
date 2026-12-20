@@ -40,37 +40,59 @@ extension TrendsView {
                     }
                 }
 
-                let currentMetricValues = points.map(\.value)
-                let lastIdx = currentMetricValues.indices.last
-                let rangeMax = max(currentMetricValues.max() ?? 1.0, 1.0)
-                HStack(spacing: 4) {
-                    ForEach(Array(trendDates.enumerated()), id: \.offset) { idx, date in
-                        let isLatest = idx == lastIdx
-                        let v = currentMetricValues[safe: idx] ?? 0
-                        let h = 4 + (v / rangeMax) * 36
-                        TrendsArchiveBar(
-                            date: date, point: points[idx], height: h, isLatest: isLatest,
-                            unit: metric.unit)
+                if let labels = Self.archiveDateLabels(trendDates) {
+                    let currentMetricValues = points.map(\.value)
+                    let lastIdx = currentMetricValues.indices.last
+                    let rangeMax = max(currentMetricValues.max() ?? 1.0, 1.0)
+                    HStack(spacing: 4) {
+                        ForEach(Array(trendDates.enumerated()), id: \.offset) { idx, date in
+                            let isLatest = idx == lastIdx
+                            let v = currentMetricValues[safe: idx] ?? 0
+                            let h = 4 + (v / rangeMax) * 36
+                            TrendsArchiveBar(
+                                date: date, point: points[idx], height: h, isLatest: isLatest,
+                                unit: metric.unit)
+                        }
                     }
-                }
-                .frame(height: 56)
-                .padding(.vertical, 8)
-                .motionSafeAnimation(.spring(response: 0.4, dampingFraction: 0.8), value: metric)
+                    .frame(height: 56)
+                    .padding(.vertical, 8)
+                    .motionSafeAnimation(
+                        .spring(response: 0.4, dampingFraction: 0.8), value: metric)
 
-                Divider().background(Theme.Colors.hairline)
-                HStack {
-                    Text(IssuesBlockText.day(trendDates.first ?? Date(), yearUnlessCurrent: true))
-                    Spacer()
-                    Text(IssuesBlockText.day(trendDates[safe: trendDates.count / 2] ?? Date(), yearUnlessCurrent: true))
-                    Spacer()
-                    Text("\(IssuesBlockText.day(trendDates.last ?? Date(), yearUnlessCurrent: true)) · latest")
-                        .foregroundStyle(Theme.Colors.goldBright)
+                    Divider().background(Theme.Colors.hairline)
+                    let lastDay = IssuesBlockText.day(labels.last, yearUnlessCurrent: true)
+                    HStack {
+                        Text(IssuesBlockText.day(labels.first, yearUnlessCurrent: true))
+                        Spacer()
+                        Text(IssuesBlockText.day(labels.middle, yearUnlessCurrent: true))
+                        Spacer()
+                        Text("\(lastDay) · latest")
+                            .foregroundStyle(Theme.Colors.goldBright)
+                    }
+                    .font(Theme.Fonts.mono(10.5))
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                } else {
+                    Text("No snapshot in this range records \(metricLabel(metric)).")
+                        .font(.caption)
+                        .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
-                .font(Theme.Fonts.mono(10.5))
-                .foregroundStyle(Theme.Text.tertiary(contrast))
             }
         }
     }
+
+    /// The three dates printed under the archive bars: the range's own first, middle and last
+    /// snapshot. nil with no snapshot, so the card says so and prints no date, never today's.
+    struct ArchiveDateLabels: Equatable, Sendable {
+        let first: Date
+        let middle: Date
+        let last: Date
+    }
+
+    nonisolated static func archiveDateLabels(_ dates: [Date]) -> ArchiveDateLabels? {
+        guard let first = dates.first, let last = dates.last else { return nil }
+        return ArchiveDateLabels(first: first, middle: dates[dates.count / 2], last: last)
+    }
+
     // MARK: Archive
 
     static var demoSummariesFolderHelp: String {
