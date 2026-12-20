@@ -59,6 +59,7 @@ struct ContactGapSection: View {
             Text(finding.affectedDisplay).font(.footnote.monospacedDigit())
             Button { selected = finding } label: { Image(systemName: "info.circle") }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Details for \(finding.name)")
                 .help("Recommendation and the Macs behind this finding.")
                 .popover(isPresented: Binding(
                     get: { selected?.id == finding.id },

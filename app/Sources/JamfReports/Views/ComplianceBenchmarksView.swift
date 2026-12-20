@@ -399,6 +399,15 @@ struct ComplianceBenchmarksView: View {
         }
     }
 
+    /// What VoiceOver says for a rule: no devices, or no failure count, is said, not read as
+    /// "0 failing of 1".
+    nonisolated static func ruleSpokenLabel(_ rule: ComplianceBenchmarksService.Snapshot.Rule) -> String {
+        let reported = rule.passed + (rule.failed ?? 0) + rule.unknown
+        guard reported > 0 else { return L("\(rule.rule), not reported") }
+        guard let failed = rule.failed else { return L("\(rule.rule), failures not reported") }
+        return L("\(rule.rule), \(failed) failing of \(reported)")
+    }
+
     private static func ruleBar(_ rule: ComplianceBenchmarksService.Snapshot.Rule,
                                 contrast: ColorSchemeContrast) -> some View {
         let failed = rule.failed ?? 0
@@ -435,7 +444,7 @@ struct ComplianceBenchmarksView: View {
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rule.rule), \(failed) failing of \(total)")
+        .accessibilityLabel(Self.ruleSpokenLabel(rule))
         .countHelp(.benchmarkRuleFailures)
     }
 

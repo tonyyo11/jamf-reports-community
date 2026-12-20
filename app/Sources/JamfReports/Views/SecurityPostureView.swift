@@ -569,6 +569,14 @@ struct SecurityPostureView: View {
                     shown: ShownFigure(count: row.macs, figure: .other), listsWholeFleet: true)
     }
 
+    /// A tile with no count says so: an unreported figure is not a number to read out.
+    nonisolated static func actionTileLabel(level: String, count: Int?, caption: String) -> String {
+        guard let count else { return L("\(level) priority, count not reported, \(caption)") }
+        return count == 1
+            ? L("\(level) priority, 1 device, \(caption)")
+            : L("\(level) priority, \(count) devices, \(caption)")
+    }
+
     private func actionTile(level: String, count: Int?, caption: String,
                             tone: Pill.Tone) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -593,7 +601,7 @@ struct SecurityPostureView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(level) priority, \(count) devices, \(caption)")
+        .accessibilityLabel(Self.actionTileLabel(level: level, count: count, caption: caption))
     }
 
     private var osDistributionCard: some View {

@@ -613,12 +613,17 @@ private struct AgentsTab: View {
             // with the header.
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(
-                "Actions for " + (agent.wrappedValue.name.isEmpty ? "agent" : agent.wrappedValue.name))
+            .accessibilityLabel(actionsMenuLabel(name: agent.wrappedValue.name))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
     }
+}
+
+/// Spoken name of a row's actions menu: for the agent by name when it has one.
+func actionsMenuLabel(name: String) -> String {
+    let trimmed = name.trimmingCharacters(in: .whitespaces)
+    return trimmed.isEmpty ? L("Actions for agent") : L("Actions for \(trimmed)")
 }
 
 /// Spoken name of an icon-only remove button: what it removes, by name when it has one.

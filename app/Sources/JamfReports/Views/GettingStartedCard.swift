@@ -25,6 +25,12 @@ struct GettingStartedCard: View {
         }
     }
 
+    /// What VoiceOver says for a step: its name and state, and what is left to do. Whole
+    /// strings per state: joined with `+` the label would not go through the catalog.
+    nonisolated static func spokenLabel(title: String, detail: String, done: Bool) -> String {
+        done ? L("\(title): complete.") : L("\(title): incomplete. \(detail)")
+    }
+
     @ViewBuilder
     private func row(_ step: GettingStartedStep, isActive: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -53,9 +59,7 @@ struct GettingStartedCard: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(
-                "\(step.title): \(step.done ? "complete" : "incomplete"). "
-                    + (step.done ? "" : step.detail)
-            )
+                Self.spokenLabel(title: step.title, detail: step.detail, done: step.done))
             if isActive {
                 PNPButton(title: step.actionLabel, style: .gold, size: .sm) {
                     onAction(step)

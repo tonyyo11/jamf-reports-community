@@ -933,52 +933,6 @@
       },
       "shouldTranslate" : false
     },
-    "%@ %@ from %@%@ to %@%@, %@ through %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ von %@%@ bis %@%@, %@ bis %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ from %3$@%4$@ to %5$@%6$@, %7$@ through %8$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ de %@%@ a %@%@, %@ hasta %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ de %@%@ à %@%@, %@ jusqu’à %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ da %@%@ a %@%@, %@ fino a %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ %3$@%4$@から%5$@%6$@へ、%7$@から%8$@まで"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ de %@%@ para %@%@, %@ até %@"
-          }
-        }
-      }
-    },
     "%@ %@ → %@" : {
       "localizations" : {
         "de" : {
@@ -4634,6 +4588,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não atende ao requisito de código de acesso."
+          }
+        }
+      }
+    },
+    "%@ down from %@%@ to %@%@, %@ through %@" : {
+      "comment" : "VoiceOver summary of a trend that fell. Series, first value, unit, last value, unit, first date, last date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gesunken von %@%@ auf %@%@, %@ bis %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bajó de %@%@ a %@%@, %@ hasta %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en baisse de %@%@ à %@%@, %@ jusqu’à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in calo da %@%@ a %@%@, %@ fino a %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@%@から%@%@へ下降、%@から%@まで"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ caiu de %@%@ para %@%@, %@ até %@"
           }
         }
       }
@@ -8855,48 +8850,125 @@
         }
       }
     },
-    "%@ priority, %@ devices, %@" : {
+    "%@ priority, %lld devices, %@" : {
+      "comment" : "VoiceOver, a Security Posture action tile with a count. First %@ the level (P0), last %@ its caption.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorität %@, %@ Geräte, %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ priority, %2$@ devices, %3$@"
+            "value" : "Priorität %@, %lld Geräte, %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridad %@, %@ dispositivos, %@"
+            "value" : "Prioridad %@, %lld dispositivos, %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorité %@, %@ appareils, %@"
+            "value" : "Priorité %@, %lld appareils, %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorità %@, %@ dispositivi, %@"
+            "value" : "Priorità %@, %lld dispositivi, %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "優先度 %@、%@ 台のデバイス、%@"
+            "value" : "優先度 %@、%lld 台のデバイス、%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridade %@, %@ dispositivos, %@"
+            "value" : "Prioridade %@, %lld dispositivos, %@"
+          }
+        }
+      }
+    },
+    "%@ priority, 1 device, %@" : {
+      "comment" : "VoiceOver, a Security Posture action tile whose count is one.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität %@, 1 Gerät, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridad %@, 1 dispositivo, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité %@, 1 appareil, %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorità %@, 1 dispositivo, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "優先度 %@、1 台のデバイス、%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridade %@, 1 dispositivo, %@"
+          }
+        }
+      }
+    },
+    "%@ priority, count not reported, %@" : {
+      "comment" : "VoiceOver, a Security Posture action tile with no count.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität %@, Anzahl nicht gemeldet, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridad %@, recuento no informado, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité %@, nombre non communiqué, %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorità %@, conteggio non riportato, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "優先度 %@、件数は未報告、%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridade %@, contagem não informada, %@"
           }
         }
       }
@@ -9631,6 +9703,88 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ativado"
+          }
+        }
+      }
+    },
+    "%@ unchanged from %@%@ to %@%@, %@ through %@" : {
+      "comment" : "VoiceOver summary of a trend that did not move. Series, first value, unit, last value, unit, first date, last date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unverändert von %@%@ auf %@%@, %@ bis %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sin cambios de %@%@ a %@%@, %@ hasta %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stable de %@%@ à %@%@, %@ jusqu’à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ senza variazioni da %@%@ a %@%@, %@ fino a %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@%@から%@%@まで変化なし、%@から%@まで"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sem alteração de %@%@ para %@%@, %@ até %@"
+          }
+        }
+      }
+    },
+    "%@ up from %@%@ to %@%@, %@ through %@" : {
+      "comment" : "VoiceOver summary of a trend that rose. Series, first value, unit, last value, unit, first date, last date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gestiegen von %@%@ auf %@%@, %@ bis %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ subió de %@%@ a %@%@, %@ hasta %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en hausse de %@%@ à %@%@, %@ jusqu’à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in aumento da %@%@ a %@%@, %@ fino a %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@%@から%@%@へ上昇、%@から%@まで"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ subiu de %@%@ para %@%@, %@ até %@"
           }
         }
       }
@@ -11675,6 +11829,47 @@
         }
       }
     },
+    "%@, failures not reported" : {
+      "comment" : "VoiceOver, a benchmark rule whose failed count was not reported. %@ is the rule.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Fehlschläge nicht gemeldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, errores no informados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, échecs non communiqués"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, errori non riportati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、不合格の件数は未報告"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, falhas não informadas"
+          }
+        }
+      }
+    },
     "%@, never collected" : {
       "localizations" : {
         "de" : {
@@ -11791,6 +11986,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, não comparável"
+          }
+        }
+      }
+    },
+    "%@, not reported" : {
+      "comment" : "VoiceOver, a benchmark rule no device reported on. %@ is the rule.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, nicht gemeldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, sin informar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, non communiqué"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, non riportato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、未報告"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, não informado"
           }
         }
       }
@@ -12934,6 +13170,88 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: alterado nos últimos 7 dias"
+          }
+        }
+      }
+    },
+    "%@: complete." : {
+      "comment" : "VoiceOver, a getting-started step that is done. %@ is the step's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: erledigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: completado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : terminé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: completato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 完了。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: concluído."
+          }
+        }
+      }
+    },
+    "%@: incomplete. %@" : {
+      "comment" : "VoiceOver, a getting-started step still to do. The first %@ is the step's name, the second what to do.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: offen. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: pendiente. %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : à faire. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: da completare. %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 未完了。%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: pendente. %@"
           }
         }
       }
@@ -35598,6 +35916,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ações para %@"
+          }
+        }
+      }
+    },
+    "Actions for agent" : {
+      "comment" : "VoiceOver, the actions menu of a security agent row that has no name yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen für Agent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones para el agente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions pour l’agent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azioni per l’agente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントの操作"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações para o agente"
           }
         }
       }
@@ -141594,6 +141953,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cartões de pontuação"
+          }
+        }
+      }
+    },
+    "Score cards and Overview sections — what shows, in what order — are chosen on the Overview. %lld score card selected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score-Karten und Übersichtsbereiche — was angezeigt wird und in welcher Reihenfolge — werden in der Übersicht gewählt. %lld Score-Karte ausgewählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tarjetas de puntuación y las secciones de Resumen —qué se muestra y en qué orden— se eligen en Resumen. %lld tarjeta de puntuación seleccionada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les cartes de score et les sections de la vue d’ensemble (ce qui s’affiche et dans quel ordre) se choisissent dans la vue d’ensemble. %lld carte de score sélectionnée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le schede punteggio e le sezioni della Panoramica, cosa mostrare e in che ordine, si scelgono nella Panoramica. %lld scheda punteggio selezionata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアカードと概要のセクション（表示内容と順序）は、概要画面で選択します。選択中のスコアカード: %lld件。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os cartões de pontuação e as seções da Visão geral — o que aparece e em que ordem — são escolhidos na Visão geral. %lld cartão de pontuação selecionado."
           }
         }
       }
