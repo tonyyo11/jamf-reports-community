@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -18,6 +19,39 @@ final class OutreachViewTests: XCTestCase {
     func testTheFallbackSerialCellShowsADashForAMissingSerial() {
         XCTAssertEqual(OutreachView.fallbackSerial(""), "—")
         XCTAssertEqual(OutreachView.fallbackSerial("C02XK1ZZJGH5"), "C02XK1ZZJGH5")
+    }
+
+    // MARK: - Days Since colour
+
+    private func daysSinceColor(_ age: StaleAge?, days: Int) -> Color {
+        OutreachView.daysSinceColor(age, rule: StaleRule(days: days), contrast: .standard)
+    }
+
+    /// The colour is the band the tiers and the Devices list use, so it scales with
+    /// `stale_device_days`: at 14 days a 20-day Mac is in Offline and is not painted as recent.
+    func testDaysSinceFollowsTheBandTheTiersUseAtAnyRule() {
+        for staleDays in [14, 30, 45] {
+            for days in [0, staleDays, staleDays + 1, 3 * staleDays, 3 * staleDays + 1,
+                         6 * staleDays, 6 * staleDays + 1, 400] {
+                let expected: Color = switch StaleDeviceService.Tier.tier(
+                    for: days, staleDays: staleDays) {
+                case .recent: Theme.Colors.ok
+                case .offline: Theme.Colors.goldBright
+                case .inactive: Theme.Colors.warn
+                case .dormant: Theme.Colors.danger
+                }
+                XCTAssertEqual(daysSinceColor(.days(days), days: staleDays), expected,
+                               "\(days) days at a \(staleDays)-day rule")
+            }
+        }
+        XCTAssertEqual(daysSinceColor(.days(20), days: 14), Theme.Colors.goldBright)
+        XCTAssertEqual(daysSinceColor(.never, days: 14), Theme.Colors.danger,
+                       "a Mac that never had a date is the oldest band")
+    }
+
+    func testAMacWithNoUsableDateHasNoStatusColour() {
+        XCTAssertEqual(daysSinceColor(nil, days: 30), Theme.Text.tertiary(.standard))
+        XCTAssertNotEqual(daysSinceColor(nil, days: 30), Theme.Colors.danger)
     }
 
     // MARK: - Macs in no tier

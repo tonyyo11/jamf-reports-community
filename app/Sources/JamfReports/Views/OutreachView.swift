@@ -370,7 +370,9 @@ struct OutreachView: View {
                             let age = ageText(device)
                             Text(age)
                                 .font(Theme.Fonts.mono(11, weight: .semibold))
-                                .foregroundStyle(daysSinceColor(for: Int(age) ?? .max))
+                                .foregroundStyle(Self.daysSinceColor(
+                                    device.staleAge(staleRule, now: screenNow),
+                                    rule: staleRule, contrast: contrast))
                                 .monospacedDigit()
                                 // The relative date had a column of its own, which made the
                                 // table about 110 pt wider than the page at the default window.
@@ -498,12 +500,18 @@ struct OutreachView: View {
 
     // MARK: - Helpers
 
-    private func daysSinceColor(for days: Int) -> Color {
-        switch days {
-        case ..<30:  return Theme.Colors.ok
-        case 30..<91: return Theme.Colors.goldBright
-        case 91..<181: return Theme.Colors.warn
-        default:     return Theme.Colors.danger
+    /// The colour of a Mac's age is its band under the stale rule, the band the tiers and the
+    /// Devices list use, so it scales with `stale_device_days`. A Mac with no usable date has
+    /// no band, so no status colour.
+    static func daysSinceColor(
+        _ age: StaleAge?, rule: StaleRule, contrast: ColorSchemeContrast
+    ) -> Color {
+        switch rule.band(for: age) {
+        case .recent?: Theme.Colors.ok
+        case .stale?: Theme.Colors.goldBright
+        case .older?: Theme.Colors.warn
+        case .oldest?: Theme.Colors.danger
+        case nil: Theme.Text.tertiary(contrast)
         }
     }
 
@@ -572,6 +580,21 @@ struct OutreachEmptyState: View {
     return pagePreview(OutreachView(previewSnapshot: StaleDeviceService.snapshot(
         from: DemoData.outreachRecords + [undated], staleDays: 30,
         dataCollectedDate: DemoData.referenceDate)))
+}
+
+#Preview("Outreach: a 14-day stale rule") {
+    // At 14 days the Offline tier is 15 to 42 days: its Days Since values are the stale colour,
+    // none of them the recent green. Wider than the minimum page width, where the table scrolls
+    // and the Days Since column is past its visible part.
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.staleDeviceDays = "14"
+    return OutreachView(previewSnapshot: StaleDeviceService.snapshot(
+        from: DemoData.outreachRecords, staleDays: 14,
+        dataCollectedDate: DemoData.referenceDate))
+        .environment(workspace)
+        .frame(width: 1000, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Outreach: every Mac left out") {
