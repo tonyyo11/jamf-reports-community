@@ -149,15 +149,21 @@ final class PlatformSlotConnectModelTests: XCTestCase {
 
     func testSecondConnectWhileRunningRegistersOnce() async {
         let spy = Spy()
-        let (stream, release) = AsyncStream<Void>.makeStream()
-        spy.gate = { for await _ in stream { break } }
+        // A second connect that got past the running check would park here too; the wait is
+        // bounded, so it ends the test with two registrations instead of hanging it.
+        let release = TestFlag()
+        let gateTimedOut = TestFlag()
+        spy.gate = {
+            do { try await release.wait(limit: .seconds(15)) } catch { gateTimedOut.set() }
+        }
         let model = model(spy)
         let first = Task { await model.connect() }
         let end = ContinuousClock.now + .seconds(30)
         while !model.isRunning, ContinuousClock.now < end { await Task.yield() }
         await model.connect()
-        release.yield()
+        release.set()
         await first.value
+        XCTAssertFalse(gateTimedOut.isSet, "a connect waited at the gate for 15 s")
         XCTAssertEqual(spy.registered.count, 1)
     }
 }

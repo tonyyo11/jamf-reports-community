@@ -644,13 +644,13 @@ final class FleetDeviceStoreTests: XCTestCase {
 
     /// The first load is held after its read until a second load, or a clear, has landed:
     /// the order a screen's quick rules changes can finish in.
-    func testALoadThatLandsLateIsDropped() async {
+    func testALoadThatLandsLateIsDropped() async throws {
         let store = FleetDeviceStore()
         let gate = LoadGate()
         store.beforeLanding = { await gate.pass() }
         let late = Task { await store.load(
             workspace: "demo", rules: rules(days: 1), demoMode: true, products: pro) }
-        await gate.waitUntilHeld()
+        try await gate.waitUntilHeld()
         await store.load(workspace: "demo", rules: rules(), demoMode: true, products: pro)
         let latest = store.devices
         XCTAssertFalse(latest.isEmpty)
@@ -663,7 +663,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         store.beforeLanding = { await cleared.pass() }
         let dropped = Task { await store.load(
             workspace: "demo", rules: rules(), demoMode: true, products: pro) }
-        await cleared.waitUntilHeld()
+        try await cleared.waitUntilHeld()
         store.clear()
         cleared.release()
         await dropped.value
@@ -1159,7 +1159,7 @@ final class FleetDeviceStoreTests: XCTestCase {
 @MainActor
 private final class LoadGate {
     private var held: CheckedContinuation<Void, Never>?
-    private var waiter: CheckedContinuation<Void, Never>?
+    private let reached = TestFlag()
     private var calls = 0
 
     func pass() async {
@@ -1167,14 +1167,14 @@ private final class LoadGate {
         guard calls == 1 else { return }
         await withCheckedContinuation { continuation in
             held = continuation
-            waiter?.resume()
-            waiter = nil
+            reached.set()
         }
     }
 
-    func waitUntilHeld() async {
-        guard held == nil else { return }
-        await withCheckedContinuation { waiter = $0 }
+    /// Throws when no load reaches the gate within `limit`, so a load that never gets here fails
+    /// the test instead of hanging it.
+    func waitUntilHeld(limit: Duration = .seconds(30)) async throws {
+        try await reached.wait(limit: limit)
     }
 
     func release() {
