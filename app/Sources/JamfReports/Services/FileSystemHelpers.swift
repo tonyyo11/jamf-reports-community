@@ -80,7 +80,7 @@ extension FileManager {
             return errno == ENOENT ? nil : "it cannot be inspected"
         }
         guard (info.st_mode & S_IFMT) == S_IFDIR else { return "it is not a folder" }
-        guard (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) != nil else {
+        guard snapshotFolderEntries(in: dir, includingPropertiesForKeys: nil) != nil else {
             return "it cannot be listed"
         }
         return plantedNewestSnapshot(in: dir, fileExtension: fileExtension)
