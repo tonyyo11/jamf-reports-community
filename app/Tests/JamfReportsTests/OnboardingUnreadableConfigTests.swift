@@ -30,7 +30,8 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    private var workspace: URL! { ProfileService.workspaceURL(for: profile) }
+    // nonisolated: the tear-down below reads it, and Swift 6.1 rejects a main-actor read there.
+    nonisolated private var workspace: URL! { ProfileService.workspaceURL(for: profile) }
     private var configURL: URL { workspace.appendingPathComponent("config.yaml") }
 
     private func makeWorkspace(config: String? = nil) throws {
