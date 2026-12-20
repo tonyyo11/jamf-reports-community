@@ -896,22 +896,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// Returns 5 series (Pass, Low, Med-Low, Medium, High) with device counts.
     /// Used by TrendsView when metric == .mscpBandTrend.
     func mscpStackedSeries() -> [ChartSeries] {
-        let points = selectedBandPoints
-        guard !points.isEmpty else { return [] }
-
-        // Determine the date range from filteredSummaries so the stackplot
-        // respects the user-selected trend range.
-        let rangeStart = filteredSummaries.first?.parsedDate
-        let rangeEnd   = filteredSummaries.last?.parsedDate
-
-        let inRange: [MSCPChartDataBuilder.BandPoint]
-        if let start = rangeStart, let end = rangeEnd {
-            inRange = points.filter { $0.date >= start && $0.date <= end }
-        } else {
-            inRange = points
-        }
-
-        return MSCPChartDataBuilder.toStackedSeries(points: inRange)
+        // The range follows filteredSummaries so the stackplot respects the user-selected
+        // trend range.
+        MSCPChartDataBuilder.toStackedSeries(points: rangedBandPoints)
     }
 
     /// Dates (for the SELECTED baseline, range-filtered same as
@@ -919,20 +906,21 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// ea-results file. `TrendsView` annotates these on the band chart so a
     /// salvaged (partial-fleet) day is never mistaken for real fleet change.
     var salvagedBandDates: Set<Date> {
+        MSCPChartDataBuilder.salvagedDates(in: rangedBandPoints)
+    }
+
+    /// The stored source of every day the band chart draws, in the range the chart shows: a
+    /// summary's own `source`, or "jamf-cli" for an ea-results snapshot, which jamf-cli wrote.
+    var bandSources: Set<String> {
+        Set(rangedBandPoints.map { $0.source ?? "jamf-cli" })
+    }
+
+    /// The selected baseline's band points inside the range `filteredSummaries` covers.
+    private var rangedBandPoints: [MSCPChartDataBuilder.BandPoint] {
         let points = selectedBandPoints
-        guard !points.isEmpty else { return [] }
-
-        let rangeStart = filteredSummaries.first?.parsedDate
-        let rangeEnd   = filteredSummaries.last?.parsedDate
-
-        let inRange: [MSCPChartDataBuilder.BandPoint]
-        if let start = rangeStart, let end = rangeEnd {
-            inRange = points.filter { $0.date >= start && $0.date <= end }
-        } else {
-            inRange = points
-        }
-
-        return MSCPChartDataBuilder.salvagedDates(in: inRange)
+        guard let start = filteredSummaries.first?.parsedDate,
+              let end = filteredSummaries.last?.parsedDate else { return points }
+        return points.filter { $0.date >= start && $0.date <= end }
     }
 
     // MARK: - Band-point cache

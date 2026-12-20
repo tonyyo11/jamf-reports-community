@@ -638,13 +638,20 @@ extension ExtensionAttributeService.Snapshot.ValueDistribution {
 /// environment dependencies — so it renders correctly off-screen. Visual
 /// contract matches `TrendsView`'s ChartExportView: 848×448, light slate
 /// background, serif title, monospaced stats footer.
-private struct BarChartExportView: View {
+struct BarChartExportView: View {
     let distribution: ExtensionAttributeService.Snapshot.ValueDistribution
     let totalDevices: Int
     let totalRowCount: Int
     let snapshotDate: Date?
     /// What the footer names as the figures' source: ea-results, or demo data in demo mode.
     let source: String
+
+    /// The footer's right end: where the figures came from and how many rows they read. The
+    /// count groups its digits as an en_US `Text` literal did before this was a plain string (a
+    /// `verbatim:` interpolation prints "1234").
+    nonisolated static func footerText(source: String, rows: Int) -> String {
+        "Source: \(source) · Rows: \(DashboardChartExport.count(rows))"
+    }
 
     private struct ExportBar: Identifiable {
         let index: Int
@@ -741,13 +748,13 @@ private struct BarChartExportView: View {
             .accessibilityHidden(true)
 
             HStack(spacing: 14) {
-                exportStat(L("Distinct values"), "\(distribution.distinctValueCount)")
-                exportStat(L("Top shown"), "\(distribution.top.count)")
-                exportStat(L("Other bucket"), "\(distribution.otherCount)")
-                exportStat(L("Populated"), "\(totalPopulated)")
-                exportStat(L("Devices"), "\(totalDevices)")
+                exportStat(L("Distinct values"), distribution.distinctValueCount)
+                exportStat(L("Top shown"), distribution.top.count)
+                exportStat(L("Other bucket"), distribution.otherCount)
+                exportStat(L("Populated"), totalPopulated)
+                exportStat(L("Devices"), totalDevices)
                 Spacer()
-                Text(verbatim: "Source: \(source) · Rows: \(totalRowCount)")
+                Text(verbatim: Self.footerText(source: source, rows: totalRowCount))
                     .font(.system(size: 10.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(Theme.Chart.textTertiary)
             }
@@ -757,12 +764,12 @@ private struct BarChartExportView: View {
         .background(Theme.Chart.backgroundLight)
     }
 
-    private func exportStat(_ label: String, _ value: String) -> some View {
+    private func exportStat(_ label: String, _ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label.uppercased())
                 .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.Chart.textTertiary)
-            Text(value)
+            Text(verbatim: DashboardChartExport.count(count))
                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Theme.Chart.textPrimary)
         }
@@ -770,6 +777,21 @@ private struct BarChartExportView: View {
 }
 
 #if DEBUG
+/// The value export's own canvas (848 × 448, drawn on paper white), live and in demo mode, with
+/// enough rows that the footer's row count has a thousands digit.
+private func exportCanvasPreview(isDemo: Bool) -> some View {
+    BarChartExportView(
+        distribution: .init(
+            eaName: "FileVault Status",
+            top: [.init(value: "Enabled", count: 1_102), .init(value: "Disabled", count: 98)],
+            otherCount: 34, distinctValueCount: 3),
+        totalDevices: 1_234, totalRowCount: 1_234,
+        snapshotDate: Date(timeIntervalSince1970: 1_796_000_000),
+        source: FigureSource.named("ea-results", demo: isDemo))
+        .preferredColorScheme(.dark)
+}
+#Preview("EA value export: live") { exportCanvasPreview(isDemo: false) }
+#Preview("EA value export: demo") { exportCanvasPreview(isDemo: true) }
 #Preview("Extension Attributes") { pagePreview(ExtensionAttributesView()) }
 #Preview("Extension Attributes: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

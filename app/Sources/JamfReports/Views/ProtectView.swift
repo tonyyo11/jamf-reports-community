@@ -537,6 +537,11 @@ struct ProtectView: View {
         }
     }
 
+    nonisolated static func alertsFootnote(total: Int, demo: Bool) -> String {
+        "Source: \(FigureSource.named("jamf-cli protect alerts", demo: demo)) · "
+            + (total == 1 ? "1 open alert" : "\(DashboardChartExport.count(total)) open alerts")
+    }
+
     private func exportAlertSeverityChart() {
         let high = snapshot.highAlerts
         let medium = snapshot.mediumAlerts
@@ -546,8 +551,7 @@ struct ProtectView: View {
         let result = DashboardChartExport.run(
             title: "Open Alerts by Severity",
             subtitle: "Jamf Protect",
-            footnote: "Source: \(FigureSource.named("jamf-cli protect alerts", demo: workspace.demoMode)) · "
-                + "\(total) open alert\(total == 1 ? "" : "s")",
+            footnote: Self.alertsFootnote(total: total, demo: workspace.demoMode),
             suggestedFilename: DashboardChartExport.filename(for: "protect-alerts-by-severity", profile: workspace.profile),
             percentFormat: percentFormat
         ) {

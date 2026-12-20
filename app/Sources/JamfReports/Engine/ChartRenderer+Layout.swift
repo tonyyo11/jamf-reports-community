@@ -43,13 +43,19 @@ extension ChartRenderer {
         var axisTitle: CGRect?
         var plot: CGRect
         var xLabelRows: [CGRect]
-        var footnote: CGRect?
-        /// The line above the footnote: the as-of date, range and source of a slide image.
+        /// The notes line's rows, top to bottom, and the text each draws. One row, unless the
+        /// image has a facts line and the notes do not fit one (`noteRows`).
+        var notes: [CGRect]
+        var noteLines: [String]
+        /// The line above the notes: the as-of date, range and source of a slide image.
         var facts: CGRect?
+
+        /// The notes line's first row.
+        var footnote: CGRect? { notes.first }
 
         /// Every text and plot rect, for the overlap checks in tests.
         var allRects: [CGRect] {
-            [title, axisTitle, footnote, facts].compactMap { $0 } + legend + [plot] + xLabelRows
+            [title, axisTitle, facts].compactMap { $0 } + notes + legend + [plot] + xLabelRows
         }
     }
 
@@ -115,7 +121,17 @@ extension ChartRenderer {
             defer { bottom -= noteHeight + gap }
             return CGRect(x: left, y: bottom - noteHeight, width: w, height: noteHeight)
         }
-        let footnoteRect = footerLine(footnote, gap: facts?.isEmpty == false ? 4 : 10)
+        let factsShown = facts?.isEmpty == false
+        let noteLines = factsShown
+            ? noteRows(footnote, maxWidth: size.width - left - Style.pad)
+            : [footnote].compactMap { $0 }.filter { !$0.isEmpty }
+        var noteRects: [CGRect] = []
+        for (index, text) in noteLines.reversed().enumerated() {
+            let isTop = index == noteLines.count - 1
+            if let rect = footerLine(text, gap: isTop ? (factsShown ? 4 : 10) : 4) {
+                noteRects.insert(rect, at: 0)
+            }
+        }
         let factsRect = footerLine(facts, gap: 10)
         let rowHeight = lineHeight(Style.axisFont) + 4
         let plotBottom = bottom - CGFloat(xLabelRowCount) * rowHeight - 6
@@ -125,7 +141,44 @@ extension ChartRenderer {
         }
         let plot = CGRect(x: left, y: y, width: right - left, height: max(40, plotBottom - y))
         return Layout(title: titleRect, legend: legendRects, axisTitle: axisTitleRect,
-                      plot: plot, xLabelRows: xRows, footnote: footnoteRect, facts: factsRect)
+                      plot: plot, xLabelRows: xRows, notes: noteRects, noteLines: noteLines,
+                      facts: factsRect)
+    }
+
+    /// The most rows a slide image's notes take.
+    static let maxNoteRows = 3
+
+    /// A slide image's notes, packed into rows: the parts a notes line joins (`noteSeparator`)
+    /// share a row while they fit it and start the next when they do not, so a definition-change
+    /// reason and a takeaway that together run past the image are both read in full. A part wider
+    /// than a row wraps by words onto the rows after it. Past `maxNoteRows` the last row takes
+    /// the rest and is cut with an ellipsis where it is drawn.
+    static func noteRows(_ text: String?, maxWidth: CGFloat) -> [String] {
+        guard let text, !text.isEmpty else { return [] }
+        func fits(_ line: String) -> Bool { textWidth(line, fontSize: Style.noteFont) <= maxWidth }
+        var rows: [String] = []
+        for part in text.components(separatedBy: noteSeparator) where !part.isEmpty {
+            if let last = rows.last, fits(last + noteSeparator + part) {
+                rows[rows.count - 1] = last + noteSeparator + part
+            } else if fits(part) {
+                rows.append(part)
+            } else {
+                var line = ""
+                for word in part.split(separator: " ") {
+                    let next = line.isEmpty ? String(word) : line + " " + word
+                    if line.isEmpty || fits(next) {
+                        line = next
+                    } else {
+                        rows.append(line)
+                        line = String(word)
+                    }
+                }
+                rows.append(line)
+            }
+        }
+        guard rows.count > maxNoteRows else { return rows }
+        return Array(rows.prefix(maxNoteRows - 1))
+            + [rows[(maxNoteRows - 1)...].joined(separator: " ")]
     }
 
     // MARK: - Y axis

@@ -44,9 +44,13 @@ final class FleetChangeCollectTests: XCTestCase {
             "\(kind)_\(GoldenFleetClock.stamp(yesterday)).json"))
     }
 
+    /// The day the collect names and the day the summary is read from are one instant, so a run
+    /// that crosses midnight reads the file it wrote.
+    private let now = Date()
+
     private func todaysSummary() throws -> DailySummary {
         let dir = try WorkspacePaths.summariesDir(for: profile)
-        let name = "summary_\(SummaryJSONParser.dateFormatter.string(from: Date())).json"
+        let name = "summary_\(SummaryJSONParser.dateFormatter.string(from: now)).json"
         return try SummaryJSONParser.decode(Data(contentsOf: dir.appendingPathComponent(name)))
     }
 
@@ -83,7 +87,7 @@ final class FleetChangeCollectTests: XCTestCase {
             try await ReportEngine.collect(
                 workspace: WorkspaceID(validating: self.profile), profile: self.profile,
                 workspacePaths: WorkspacePaths.self, tiers: Set(CollectionTier.allCases),
-                force: true, locateJamfCLI: { stub }, onLine: lines ?? { _ in })
+                force: true, locateJamfCLI: { stub }, now: self.now, onLine: lines ?? { _ in })
         }
         if let landed {
             try await ReportEngine.$landedSources.withValue(landed) { try await run() }

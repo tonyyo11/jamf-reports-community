@@ -124,7 +124,9 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(scoped.totalDevices, 26, "set up: the shares count the kept Macs")
         XCTAssertEqual(SecurityPostureView.versionRowsTotal(scoped), 30)
         XCTAssertEqual(
-            SecurityPostureView.osChartFootnote(source: "pro report security", snapshot: scoped),
+            SecurityPostureView.osFootnote(
+                hasTotal: scoped.hasTotal, total: SecurityPostureView.versionRowsTotal(scoped),
+                demo: false),
             "Source: pro report security · 30 devices")
         let off = SecurityPostureService.load(profile: profile, scope: .whole)
         XCTAssertEqual(SecurityPostureView.versionRowsTotal(off), 30)

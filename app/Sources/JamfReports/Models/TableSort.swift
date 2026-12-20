@@ -125,7 +125,11 @@ struct SortedRows<Row: Equatable & Sendable>: Equatable, Sendable {
     }
 
     /// `source` sorted off the main actor by `sort`, tagged with that sort's own stored form;
-    /// nil when the task was cancelled meanwhile, so a superseded result is never kept.
+    /// nil when the task was cancelled meanwhile, so a superseded result is never kept. On the
+    /// main actor so the cancellation check runs after the hop back, in the same turn as the
+    /// caller's assignment: a sort superseded while its result waited to resume cannot then
+    /// overwrite the newer one.
+    @MainActor
     static func built(
         source: [Row], by sort: TableSort<Row>?,
         value: @escaping @Sendable (Row, String) -> SortValue?

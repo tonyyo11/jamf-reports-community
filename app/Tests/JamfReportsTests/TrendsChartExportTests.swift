@@ -45,6 +45,23 @@ final class TrendsChartExportTests: XCTestCase {
                 labelsLineEnd: true)
             try guided.representation(using: .png, properties: [:])?.write(
                 to: URL(fileURLWithPath: dir).appendingPathComponent("trends-export-guided.png"))
+            // The whole export, as the Save image button writes it: the chart under its title,
+            // range and source footer.
+            let drawn = points
+            let range = SummaryJSONParser.dateFormatter.string(from: drawn.first!.date)
+                + " → " + SummaryJSONParser.dateFormatter.string(from: drawn.last!.date)
+            let whole = DashboardChartExport.png(
+                DashboardExportCanvas(
+                    title: "Stale devices", subtitle: "\(range) · \(drawn.count) snapshots",
+                    footnote: nil, source: FigureSource.jamfCLI) {
+                        ChartExportView(
+                            trendPoints: drawn, metric: .stale,
+                            domain: drawn.first!.date...drawn.last!.date, axisLabel: "Stale",
+                            definitionChanges: [drawn[6].date], alertLevels: [],
+                            shadesAlerts: false, labelsLineEnd: true)
+                    })
+            try XCTUnwrap(whole).write(
+                to: URL(fileURLWithPath: dir).appendingPathComponent("trends-export-whole.png"))
         }
     }
 

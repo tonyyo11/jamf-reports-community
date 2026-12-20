@@ -14,6 +14,13 @@ import AppKit
 @MainActor
 enum DashboardChartExport {
 
+    /// A count as an exported image prints it: English, digits grouped ("1,234"), like the bar
+    /// labels beside it. The image renders in English whatever the app's language is, so this
+    /// does not follow the screen's locale.
+    nonisolated static func count(_ n: Int) -> String {
+        n.formatted(.number.locale(Locale(identifier: "en_US")))
+    }
+
     /// Distinguishes the two failure modes so callers can give the user an
     /// accurate explanation. Render failures point at the SwiftUI/ImageRenderer
     /// path (rare; usually a SwiftUI/AppKit bug). Write failures are common

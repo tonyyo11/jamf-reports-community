@@ -500,11 +500,6 @@ struct SecurityPostureView: View {
         snapshot.wholeFleetMacs ?? snapshot.totalDevices
     }
 
-    static func osChartFootnote(source: String, snapshot: SecurityPostureService.Snapshot) -> String {
-        snapshot.hasTotal
-            ? "Source: \(source) · \(versionRowsTotal(snapshot)) devices" : "Source: \(source)"
-    }
-
     nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {
         guard e.exposedMacs > 0 else {
             return L("No Mac is behind a fix for an actively exploited vulnerability.")
@@ -619,14 +614,21 @@ struct SecurityPostureView: View {
         }
     }
 
+    nonisolated static func osFootnote(hasTotal: Bool, total: Int, demo: Bool) -> String {
+        let source = FigureSource.named("pro report security", demo: demo)
+        guard hasTotal else { return "Source: \(source)" }
+        let devices = total == 1 ? "1 device" : "\(DashboardChartExport.count(total)) devices"
+        return "Source: \(source) · \(devices)"
+    }
+
     private func exportOSChart() {
         let rows = osChartRows
         let total = Self.versionRowsTotal(snapshot)
-        let source = FigureSource.named("pro report security", demo: workspace.demoMode)
         let result = DashboardChartExport.run(
             title: "macOS Version Distribution",
             subtitle: "Security Posture",
-            footnote: Self.osChartFootnote(source: source, snapshot: snapshot),
+            footnote: Self.osFootnote(
+                hasTotal: snapshot.hasTotal, total: total, demo: workspace.demoMode),
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {

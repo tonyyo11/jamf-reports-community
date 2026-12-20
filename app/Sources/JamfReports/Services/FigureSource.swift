@@ -26,8 +26,12 @@ enum FigureSource {
     /// CSV export, demo data and any unknown value. Demo mode says demo data whatever the days
     /// carry, since a demo chart is drawn from demo series. No summaries name nothing known.
     static func name(of summaries: [DailySummary], demo isDemo: Bool = false) -> String {
+        name(ofSources: Set(summaries.map(\.source)), demo: isDemo)
+    }
+
+    /// `name(of:demo:)` for stored source values already read off the days a chart draws.
+    static func name(ofSources stored: Set<String>, demo isDemo: Bool = false) -> String {
         if isDemo { return demo }
-        let stored = Set(summaries.map(\.source))
         let known = [("jamf-cli", jamfCLI), ("csv", csv), ("demo", demo)]
         let names = known.filter { stored.contains($0.0) }.map(\.1)
             + (stored.isSubset(of: known.map(\.0)) ? [] : [saved])

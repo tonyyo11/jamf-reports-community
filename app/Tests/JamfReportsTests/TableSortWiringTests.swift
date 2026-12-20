@@ -263,6 +263,22 @@ final class TableSortWiringTests: XCTestCase {
         }
     }
 
+    /// Two demo files written in one minute keep the order they were written in, oldest first
+    /// too: the workbook (07:02:14) before the HTML report (07:02:31).
+    func testDemoReportsOfOneMinuteSortBySeconds() throws {
+        let profile = DemoData.org.profile
+        let workbook = "jamf_report_\(profile)_2026-04-20_070214.xlsx"
+        let html = "jamf_report_\(profile)_2026-04-20_070231.html"
+        let oldestFirst = TableSort.sorted(
+            DemoData.generatedReports,
+            by: TableSort<Report>(column: ReportsView.Column.generated.rawValue),
+            value: ReportsView.sortValue
+        ).map(\.name)
+        XCTAssertLessThan(
+            try XCTUnwrap(oldestFirst.firstIndex(of: workbook)),
+            try XCTUnwrap(oldestFirst.firstIndex(of: html)))
+    }
+
     // MARK: - Schedules
 
     private func schedule(
@@ -564,5 +580,21 @@ final class TableSortWiringTests: XCTestCase {
         cancelled.cancel()
         let result = await cancelled.value
         XCTAssertNil(result, "a cancelled build is dropped")
+    }
+
+    /// A sort that finishes while the main actor is busy and is cancelled before it is free is
+    /// dropped: the check runs on the main actor, in the turn that would assign the result. Off
+    /// the main actor the check ran as the sort ended, before the cancel, and the stale result
+    /// was kept (the older of two sorts could then overwrite the newer one).
+    func testASortCancelledWhileItsResultWaitsForTheMainActorIsDropped() async {
+        let value: @Sendable (Int, String) -> SortValue? = { n, _ in .number(Double(n)) }
+        let task = Task {
+            await SortedRows<Int>.built(source: [3, 1, 2], by: TableSort(column: "n"), value: value)
+        }
+        await Task.yield()  // the task starts its sort and gives the main actor back
+        usleep(200_000)  // the sort ends meanwhile; its result waits for the main actor
+        task.cancel()
+        let result = await task.value
+        XCTAssertNil(result)
     }
 }
