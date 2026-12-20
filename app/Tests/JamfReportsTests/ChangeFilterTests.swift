@@ -440,7 +440,9 @@ final class ChangeFilterTests: XCTestCase {
         XCTAssertTrue(changes.isValid)
         let digest = try XCTUnwrap(ScheduledRunSignals.changesText(FleetChangeSummary(computers: changes)))
         XCTAssertTrue(
-            digest.contains("scope placement on \(day(0)) and \(day(-10)) used the computers list alone"),
+            digest.contains(
+                "Left-out Macs on \(day(0)) and \(day(-10)) were placed by the computers list "
+                    + "alone: no readable device-compliance file for that day"),
             digest)
         XCTAssertNil(try scopedChanges(.whole, in: dir).unkeyedDays, "no scope, no placement")
 
@@ -457,9 +459,24 @@ final class ChangeFilterTests: XCTestCase {
         let banner = DevicesChangeFilterBanner.lines(
             result: all[.joined], notInList: nil, kind: .joined)
         XCTAssertTrue(banner.contains {
-            $0 == "Left-out Macs on \(day(0)), \(day(-10)) were placed by the computers list alone: "
-                + "no readable device-compliance file for that day"
+            $0 == "Left-out Macs on \(day(0)) and \(day(-10)) were placed by the computers list "
+                + "alone: no readable device-compliance file for that day"
         }, "\(banner)")
+    }
+
+    /// The tab and the digest print the sentence the banner, the Overview card and Present show
+    /// (the catalog's English), joined the same way.
+    func testTheEnglishNoteIsTheSentenceTheScreensShow() {
+        let literal = "Left-out Macs on 2026-11-02 and 2026-11-01 were placed by the computers "
+            + "list alone: no readable device-compliance file for that day"
+        for days in [["2026-11-02"], ["2026-11-02", "2026-11-01"]] {
+            XCTAssertEqual(SnapshotFleetDrift.rowsAloneNoteEnglish(days: days),
+                           Localization.english { SnapshotFleetDrift.rowsAloneNote(days: days) })
+        }
+        XCTAssertEqual(SnapshotFleetDrift.rowsAloneNoteEnglish(days: ["2026-11-02", "2026-11-01"]),
+                       literal)
+        XCTAssertNil(SnapshotFleetDrift.rowsAloneNoteEnglish(days: []))
+        XCTAssertNil(SnapshotFleetDrift.rowsAloneNote(days: []))
     }
 
     /// The days come from a summary a peer can write: only `yyyy-MM-dd`, at most two, reach the

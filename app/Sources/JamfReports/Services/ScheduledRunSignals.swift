@@ -214,11 +214,10 @@ enum ScheduledRunSignals {
         var clause = shown
         if shown.isEmpty && missing.isEmpty { clause = [alone ? "No changes" : "No Mac changes"] }
         if !missing.isEmpty { clause.append("Mac counts not measured: " + missing.joined(separator: ", ")) }
-        if let days = computers.unkeyedDays, !days.isEmpty {
-            clause.append(
-                "scope placement on \(days.joined(separator: " and ")) used the computers list alone")
-        }
-        return clause.joined(separator: ", ")
+        let counted = clause.joined(separator: ", ")
+        guard let days = computers.unkeyedDays,
+              let note = SnapshotFleetDrift.rowsAloneNoteEnglish(days: days) else { return counted }
+        return counted + "; " + note
     }
 
     /// Post the opt-in scheduled-run webhook digest. No-op unless `config.notify`

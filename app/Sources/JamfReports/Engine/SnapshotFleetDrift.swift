@@ -243,6 +243,25 @@ struct SnapshotFleetDrift {
             .map { format.string(from: $0.date) }
     }
 
+    /// The note for `days` (from `daysPlacedByRowsAlone`) in the app's language: the Devices
+    /// banner, the Overview card and Present's "What changed" step. Nil with no day.
+    static func rowsAloneNote(days: [String]) -> String? {
+        guard !days.isEmpty else { return nil }
+        return L("""
+            Left-out Macs on \(Localization.joined(days)) were placed by the computers list alone: \
+            no readable device-compliance file for that day
+            """)
+    }
+
+    /// The same sentence and join in English, for the Fleet Drift tab and the digest, which stay
+    /// English in a localized app. `rowsAloneNote` is the catalog's copy of this text.
+    static func rowsAloneNoteEnglish(days: [String]) -> String? {
+        guard !days.isEmpty else { return nil }
+        let joined = Localization.english { Localization.joined(days) }
+        return "Left-out Macs on \(joined) were placed by the computers list alone: "
+            + "no readable device-compliance file for that day"
+    }
+
     /// The newest `computers` snapshot stamped on a local day before `stamp`'s. Same-day
     /// collects are one day of history, and a future-stamped file is never a baseline.
     static func baseline(dataDir: URL, before stamp: Date) -> (url: URL, date: Date)? {
@@ -352,9 +371,7 @@ extension CoreDashboard {
         let unkeyed = SnapshotFleetDrift.daysPlacedByRowsAlone(
             [(pair.current.date, current), (pair.prior.date, prior)], scope: fleetScope)
         let notes = [
-            unkeyed.isEmpty ? nil
-                : "Left-out Macs on \(unkeyed.joined(separator: " and ")) were placed by the "
-                    + "computers rows alone: no readable device-compliance file for that day",
+            SnapshotFleetDrift.rowsAloneNoteEnglish(days: unkeyed),
             drift.unidentified > 0
                 ? "\(drift.unidentified) Macs with no Jamf ID or serial left out" : nil,
             drift.ambiguous > 0

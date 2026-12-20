@@ -71,12 +71,8 @@ struct DevicesChangeFilterBanner: View {
             lines.append(L("Comparing snapshots…"))
         }
         if result.ruleChanged { lines.append(L("The rule changed since these counts")) }
-        if !result.unkeyedDays.isEmpty {
-            let days = result.unkeyedDays.joined(separator: ", ")
-            lines.append(L("""
-                Left-out Macs on \(days) were placed by the computers list alone: \
-                no readable device-compliance file for that day
-                """))
+        if let note = SnapshotFleetDrift.rowsAloneNote(days: result.unkeyedDays) {
+            lines.append(note)
         }
         return lines
     }

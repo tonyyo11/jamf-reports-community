@@ -160,17 +160,26 @@ struct OverviewChanges: Equatable, Sendable {
     /// The day the patch rows compare with.
     var patchSince: String? { Self.stampDay(patch?.baselineStamp) }
 
-    /// Why the counts are missing, or the large-change note; nil when neither applies.
+    /// Why the counts are missing, or the notes under them (a large change, the days the
+    /// computers list alone placed), one per line; nil when none applies.
     var computerNote: String? {
         guard let computers else { return nil }
         if computers.baselineUnreadable == true {
             return Self.unreadable(computers.baselineUnreadableReason)
         }
+        var notes: [String] = []
         if let percent = computers.largeChangePercent {
             let share = PercentFormat.whole.text(Double(percent))
-            return L("Large change: \(share) of the fleet joined or left. Check that the last collect finished.")
+            notes.append(L("""
+                Large change: \(share) of the fleet joined or left. \
+                Check that the last collect finished.
+                """))
         }
-        return nil
+        if let days = computers.unkeyedDays,
+           let note = SnapshotFleetDrift.rowsAloneNote(days: days) {
+            notes.append(note)
+        }
+        return notes.isEmpty ? nil : notes.joined(separator: "\n")
     }
 
     /// The patch rows, in policy failures (Mac and policy pairs); none without a part.

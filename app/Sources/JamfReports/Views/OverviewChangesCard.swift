@@ -164,11 +164,19 @@ struct OverviewChangesCard: View {
 
 #if DEBUG
 /// The card over the demo fleet's changes, dark, at the minimum page width. Read on a later day
-/// than the summary's, it adds the "From the summary of" line.
+/// than the summary's, it adds the "From the summary of" line; `listAlone` names both days the
+/// computers list alone placed.
 @MainActor
-func changesCardPreview(readOnSummaryDay: Bool) -> some View {
+func changesCardPreview(readOnSummaryDay: Bool, listAlone: Bool = false) -> some View {
     let workspace = WorkspaceStore(demoMode: true)
-    let changes = DemoData.overviewChanges(for: workspace.profile, format: .standard)
+    var changes = DemoData.overviewChanges(for: workspace.profile, format: .standard)
+    if listAlone, let demo = changes {
+        var computers = demo.computers
+        computers?.unkeyedDays = [demo.day, demo.computersSince].compactMap { $0 }
+        changes = OverviewChanges(
+            day: demo.day, computers: computers, benchmarks: demo.benchmarks, patch: demo.patch,
+            agents: demo.agents, agentsSince: demo.agentsSince, mobile: demo.mobile)
+    }
     return Group {
         if let changes {
             OverviewChangesCard(
@@ -186,4 +194,7 @@ func changesCardPreview(readOnSummaryDay: Bool) -> some View {
 
 #Preview("Overview: Since last collect") { changesCardPreview(readOnSummaryDay: true) }
 #Preview("Since last collect, read a day later") { changesCardPreview(readOnSummaryDay: false) }
+#Preview("Since last collect, days placed by the list alone") {
+    changesCardPreview(readOnSummaryDay: true, listAlone: true)
+}
 #endif
