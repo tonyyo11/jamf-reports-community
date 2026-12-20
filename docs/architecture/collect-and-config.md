@@ -827,10 +827,11 @@ still owed. The record (`SourceTiming`) is `source-timing.json` under `Workspace
 newest run only, 0600 through `AtomicInstall.write` inside the hold, so a second run cannot write
 between this run's last command and its write; per Mac and outside the workspace; a run that measured
 nothing leaves the last file. Each command that was started stores `login`, the `--profile` it ran as (the name config.yaml
-holds for the row's product), a command whose launch failed included. It is absent for a command that
-was never started (skipped, held because the login changed mid-run, cancelled before its turn), for a name
-`ProfileService.isValid` refuses (that command ends `launchFailed` with nothing run under the name), and in
-a file saved before the field, which reads as unknown, never as the workspace's login. The bundle
+holds for the row's product). It is absent for a command that was never started (skipped, held because
+the login changed mid-run, cancelled before its turn), for any command that ended `launchFailed` (a
+launch failure was not started as the login, whether the launcher refused the name or the executor threw),
+for a name `ProfileService.isValid` refuses, and in a file saved before the field, which reads as unknown,
+never as the workspace's login. The bundle
 replaces it with a `login-` placeholder when it redacts. A saved file whose `wallSeconds` or `throttleWaitSeconds`
 is negative, not finite or over a day (the calls' millisecond times are not checked), or
 whose login `ProfileService.isValid` refuses, reads as
