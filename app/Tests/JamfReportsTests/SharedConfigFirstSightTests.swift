@@ -351,4 +351,260 @@ final class SharedConfigFirstSightTests: XCTestCase {
         """)
         XCTAssertEqual(check().review.map(\.key), [.protectProfile])
     }
+
+    // MARK: - Who caused the first sight
+
+    private struct Boom: Error {}
+
+    private final class LineBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [String] = []
+        func add(_ line: String) { lock.lock(); stored.append(line); lock.unlock() }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return stored }
+    }
+
+    private let inheritedNotify = NotifyConfig(
+        enabled: true, url: "https://hooks.example.com/a", detail: "minimal", heartbeat: true)
+
+    private var webhookInForce: NotifyConfig? {
+        SharedConfigPin.effectiveNotify(inheritedNotify, profile: profile, appSupport: appSupport)
+    }
+
+    private var protectLoginAllowed: Bool {
+        SharedConfigPin.protectAllowed(
+            profile: profile, name: "protect-a", appSupport: appSupport)
+    }
+
+    /// A first sight inside `origin`, as the run that causes it would write the pin.
+    private func firstSight(_ origin: SharedConfigPin.FirstSightOrigin) throws {
+        try SharedConfigPin.withFirstSightOrigin(origin) {
+            try writeInherited()
+            _ = check()
+        }
+    }
+
+    func testAnUnattendedFirstSightSendsNoCardAndUsesNoBorrowedProtectLogin() throws {
+        try firstSight(.unattended)
+        XCTAssertNil(webhookInForce, "no card goes out")
+        XCTAssertFalse(protectLoginAllowed, "the Protect login is not used")
+        let pin = try storedPin()
+        XCTAssertEqual(pin.heldAtUnattendedFirstSight,
+                       [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
+        XCTAssertEqual(Set(pin.unconfirmed), Set(pin.heldAtUnattendedFirstSight))
+        XCTAssertEqual(check().review.map(\.key),
+                       [.notifyDetail, .notifyHeartbeat, .brandingLogoPath],
+                       "held keys show as their held rows, not in the review")
+    }
+
+    func testAPersonsFirstSightOfTheSameWorkspaceSendsAndUsesTheLogin() throws {
+        try firstSight(.person)
+        XCTAssertEqual(webhookInForce?.heartbeat, true)
+        XCTAssertTrue(protectLoginAllowed)
+        XCTAssertTrue(try storedPin().heldAtUnattendedFirstSight.isEmpty)
+    }
+
+    func testTheHeldRowsOfAnUnattendedFirstSightAreConfirmedOnePerKey() throws {
+        try firstSight(.unattended)
+        let protect = try XCTUnwrap(check().drifts.first { $0.key == .protectProfile })
+        try SharedConfigPin.confirm(profile: profile, drifts: [protect], appSupport: appSupport)
+        XCTAssertTrue(protectLoginAllowed)
+        XCTAssertNil(webhookInForce, "the webhook still waits for its own Confirm")
+        XCTAssertEqual(try storedPin().heldAtUnattendedFirstSight, [Key.notifyURL.rawValue])
+        try confirmAll()
+        XCTAssertNotNil(webhookInForce)
+        XCTAssertTrue(try storedPin().heldAtUnattendedFirstSight.isEmpty)
+    }
+
+    func testAnUnattendedFirstSightStillRunsTheMdmCollect() async throws {
+        try firstSight(.unattended)
+        let calls = LineBox(), lines = LineBox()
+        try await collect(calls: calls, lines: lines)
+        XCTAssertEqual(calls.all, ["pro"], "the Jamf login is this Mac's own: the run collects")
+        XCTAssertTrue(lines.all.contains { $0.hasPrefix("[skip] protect:") }, "\(lines.all)")
+    }
+
+    func testAPersonsFirstSightRunsTheProtectAddOnToo() async throws {
+        try firstSight(.person)
+        let calls = LineBox()
+        try await collect(calls: calls, lines: LineBox())
+        XCTAssertEqual(calls.all, ["pro", "protect protect-a"])
+    }
+
+    private func collect(calls: LineBox, lines: LineBox) async throws {
+        let config = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        try await CollectRouter.run(
+            workspace: WorkspaceID(validating: profile), config: config, now: .testNoon,
+            proCollect: { _, _, _, _, _, _, _ in calls.add("pro"); return .collected },
+            schoolCollect: { _, _, _, _, _, _, _ in calls.add("school") },
+            protectCollect: { name, _, _, _ in calls.add("protect \(name)"); return [] },
+            resolved: { _ in nil },
+            gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
+            onLine: { lines.add($0.text) })
+    }
+
+    func testAnUnattendedFirstSightOfASchoolWorkspaceHoldsItsWebhook() throws {
+        try SharedConfigPin.withFirstSightOrigin(.unattended) {
+            try write("""
+            shared_workspace:
+              enabled: true
+            profiles:
+              jamf_school: \(profile)
+            notify:
+              url: "https://hooks.example.com/a"
+            """)
+            _ = check()
+        }
+        XCTAssertNil(webhookInForce)
+        XCTAssertEqual(try storedPin().heldAtUnattendedFirstSight, [Key.notifyURL.rawValue])
+    }
+
+    func testAnUnattendedProtectOnlyFirstSightHoldsTheWebhookAndKeepsOneReason() throws {
+        try SharedConfigPin.withFirstSightOrigin(.unattended) {
+            try write("""
+            shared_workspace:
+              enabled: true
+            profiles:
+              protect: \(profile)
+            notify:
+              url: "https://hooks.example.com/a"
+            """)
+            _ = check()
+        }
+        XCTAssertNil(webhookInForce)
+        let pin = try storedPin()
+        XCTAssertEqual(pin.heldAtUnattendedFirstSight, [Key.notifyURL.rawValue],
+                       "a login naming the workspace is already held, for another reason")
+        XCTAssertEqual(Set(pin.unconfirmed), [Key.notifyURL.rawValue, Key.protectProfile.rawValue])
+    }
+
+    func testAnUnattendedFirstSightWithNothingToHoldRecordsNoReason() throws {
+        try SharedConfigPin.withFirstSightOrigin(.unattended) {
+            try write("shared_workspace:\n  enabled: true\n")
+            _ = check()
+        }
+        XCTAssertTrue(try storedPin().heldAtUnattendedFirstSight.isEmpty)
+        XCTAssertTrue(try storedPin().unconfirmed.isEmpty)
+    }
+
+    func testAnUpgradeAdoptingTheWebhookHoldsNothingWhateverTheOrigin() throws {
+        try firstSight(.person)
+        var stored = try storedPin()
+        stored.pinnedKeys.removeAll {
+            $0 == Key.notifyURL.rawValue || $0 == Key.protectProfile.rawValue
+        }
+        try SharedConfigPin.save(stored, profile: profile, appSupport: appSupport)
+        try SharedConfigPin.withFirstSightOrigin(.unattended) { _ = check() }
+        XCTAssertNotNil(webhookInForce)
+        XCTAssertTrue(protectLoginAllowed)
+        XCTAssertTrue(try storedPin().heldAtUnattendedFirstSight.isEmpty)
+    }
+
+    func testThePathOverridesJudgementAgreesWithThePinATickWrites() throws {
+        let png = away.appendingPathComponent("logo.png")
+        try SharedConfigPin.withFirstSightOrigin(.unattended) {
+            try writeInherited(logo: png.path)
+            let judged = check(persist: false)
+            XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
+            let written = check()
+            XCTAssertEqual(judged.drifts.map(\.key), written.drifts.map(\.key))
+            XCTAssertEqual(
+                judged.drifts.map(\.key), [.protectProfile, .notifyURL, .brandingLogoPath])
+            XCTAssertEqual(judged.pinned, written.pinned)
+        }
+    }
+
+    func testTheOriginHelperPutsTheOriginBackAfterAThrowAndAfterNesting() async throws {
+        XCTAssertEqual(SharedConfigPin.firstSightOrigin, .person)
+        XCTAssertThrowsError(try SharedConfigPin.withFirstSightOrigin(.unattended) {
+            XCTAssertEqual(SharedConfigPin.firstSightOrigin, .unattended)
+            throw Boom()
+        })
+        XCTAssertEqual(SharedConfigPin.firstSightOrigin, .person)
+        SharedConfigPin.withFirstSightOrigin(.unattended) {
+            SharedConfigPin.withFirstSightOrigin(.person) {}
+            XCTAssertEqual(SharedConfigPin.firstSightOrigin, .unattended)
+        }
+        do {
+            try await SharedConfigPin.withFirstSightOrigin(.unattended) {
+                await Task.yield()
+                throw Boom()
+            }
+        } catch {}
+        XCTAssertEqual(SharedConfigPin.firstSightOrigin, .person)
+    }
+
+    func testTheUnattendedReasonSurvivesASaveAndReloadFromDisk() throws {
+        try firstSight(.unattended)
+        let stored = try storedPin()
+        XCTAssertEqual(stored.heldAtUnattendedFirstSight,
+                       [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
+        var edited = stored
+        edited.heldAtUnattendedFirstSight = [Key.notifyURL.rawValue]
+        try SharedConfigPin.save(edited, profile: profile, appSupport: appSupport)
+        XCTAssertEqual(try storedPin().heldAtUnattendedFirstSight, [Key.notifyURL.rawValue])
+    }
+
+    func testAPinFromAnEarlierBuildRecordsNoUnattendedReason() throws {
+        try firstSight(.person)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(try storedPin())) as? [String: Any])
+        object.removeValue(forKey: "heldAtUnattendedFirstSight")
+        let url = try XCTUnwrap(
+            SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport))
+        try JSONSerialization.data(withJSONObject: object).write(to: url)
+        XCTAssertTrue(try storedPin().heldAtUnattendedFirstSight.isEmpty)
+        XCTAssertTrue(check().drifts.isEmpty)
+    }
+
+    // MARK: - The run's one line
+
+    private func runCheckpoints(times: Int = 2) async -> [String] {
+        let box = LineBox()
+        await SharedConfigPin.announcingOnce {
+            for _ in 0..<times {
+                SharedConfigPin.checkpoint(
+                    profile: profile, appSupport: appSupport, onLine: { box.add($0.text) })
+            }
+        }
+        return box.all
+    }
+
+    func testAnUnattendedHoldPrintsOneWarnPerRunNamingTheWorkspace() async throws {
+        try SharedConfigPin.withFirstSightOrigin(.unattended) {
+            try writeInherited()
+        }
+        let lines = try await SharedConfigPin.withFirstSightOrigin(.unattended) {
+            await runCheckpoints()
+        }
+        let held = lines.filter { $0.contains("unattended") }
+        XCTAssertEqual(held.count, 1, "\(lines)")
+        let line = try XCTUnwrap(held.first, "\(lines)")
+        XCTAssertTrue(line.hasPrefix("[warn]"), line)
+        XCTAssertTrue(line.contains(profile), line)
+        XCTAssertTrue(line.contains("the webhook"), line)
+        XCTAssertTrue(line.contains("the Protect login"), line)
+        XCTAssertTrue(line.contains("Config Doctor"), line)
+        XCTAssertFalse(lines.contains { $0.contains("shared config changed notify.url") },
+                       "no second line for the same key: \(lines)")
+        XCTAssertFalse(lines.contains { $0.contains("shared config changed protect.profile") },
+                       "\(lines)")
+    }
+
+    func testAPersonsFirstSightPrintsNoUnattendedLine() async throws {
+        try writeInherited()
+        let lines = await runCheckpoints()
+        XCTAssertTrue(lines.isEmpty, "\(lines)")
+    }
+
+    func testAKeyConfirmedOnThisMacLeavesTheUnattendedLine() async throws {
+        try firstSight(.unattended)
+        let protect = try XCTUnwrap(check().drifts.first { $0.key == .protectProfile })
+        try SharedConfigPin.confirm(profile: profile, drifts: [protect], appSupport: appSupport)
+        let lines = await runCheckpoints()
+        let held = lines.filter { $0.contains("unattended") }
+        XCTAssertEqual(held.count, 1, "\(lines)")
+        let line = try XCTUnwrap(held.first, "\(lines)")
+        XCTAssertTrue(line.contains("the webhook"), line)
+        XCTAssertFalse(line.contains("Protect"), line)
+    }
 }

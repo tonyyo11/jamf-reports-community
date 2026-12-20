@@ -38,6 +38,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// Config Doctor lists them until one acknowledgement. Not `unconfirmed`: nothing here is
     /// held, and a key that is held shows only as its held row.
     var firstSightReview: [String] = []
+    /// The part of `unconfirmed` held only because the workspace's first sight on this Mac
+    /// happened in an unattended run (`FirstSightOrigin`): the webhook and a Protect login
+    /// other than the workspace's own. A key counts only while it is also in `unconfirmed`.
+    var heldAtUnattendedFirstSight: [String] = []
     /// Keys (`Key.rawValue`) this pin holds a value for. A key missing from it, because the app
     /// learned it after the pin was written, is pinned at its first sight rather than read as
     /// changed, so an upgrade does not stop every Mac's webhook.
@@ -225,6 +229,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     fileprivate mutating func release(_ key: Key) {
         unconfirmed.removeAll { $0 == key.rawValue }
         firstSightReview.removeAll { $0 == key.rawValue }
+        heldAtUnattendedFirstSight.removeAll { $0 == key.rawValue }
     }
 
     /// Each key whose value differs, in `Key.allCases` order.
@@ -256,8 +261,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// Cloud login and a Protect login naming the workspace are pinned as unconfirmed: every
     /// run uses the safe value for them until one Confirm. The webhook, its detail level and
     /// heartbeat, a Protect login other than the workspace's own and the logo, when set, keep
-    /// working and are listed in `firstSightReview` until one acknowledgement. The remaining
-    /// keys are pinned as found.
+    /// working and are listed in `firstSightReview` until one acknowledgement. When the first
+    /// sight happens in an unattended run (`firstSightOrigin`), the webhook and a Protect login
+    /// other than the workspace's own are held as well, and the pin records that in
+    /// `heldAtUnattendedFirstSight`. The remaining keys are pinned as found.
     static func firstPin(
         current: SharedConfigPin, workspace: URL, profile: String
     ) -> SharedConfigPin {
@@ -265,12 +272,29 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         // Nothing is opted in until a Confirm, whatever the shared file already lists.
         pin.collectOptIn = ""
         pin.pinnedKeys = Key.allCases.map(\.rawValue)
-        pin.unconfirmed = unconfirmedKeys(
-            current: current, workspace: workspace, profile: profile,
-            among: Set(Key.allCases)).map(\.rawValue)
+        let held = unconfirmedKeys(
+            current: current, workspace: workspace, profile: profile, among: Set(Key.allCases))
+        // The one read of the origin: an unattended first sight also holds what nobody on this
+        // Mac chose to take.
+        let unattended = firstSightOrigin == .unattended
+            ? unattendedHeldKeys(current: current, profile: profile).filter { !held.contains($0) }
+            : []
+        pin.unconfirmed = (held + unattended).map(\.rawValue)
+        pin.heldAtUnattendedFirstSight = unattended.map(\.rawValue)
         pin.firstSightReview = reviewKeys(current: current, profile: profile)
             .map(\.rawValue).filter { !pin.unconfirmed.contains($0) }
         return pin
+    }
+
+    /// What an unattended first sight holds beyond `unconfirmedKeys`: the webhook, and a Protect
+    /// login other than the workspace's own (a login naming the workspace is always held).
+    private static func unattendedHeldKeys(current: SharedConfigPin, profile: String) -> [Key] {
+        var keys: [Key] = []
+        if !current.protectProfile.isEmpty, current.protectProfile != profile {
+            keys.append(.protectProfile)
+        }
+        if !current.notifyURLHash.isEmpty { keys.append(.notifyURL) }
+        return keys
     }
 
     /// The keys a first sight keeps working and lists for one acknowledgement: each only while
@@ -512,6 +536,50 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         try encoder.encode(pin).write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
+
+    // MARK: - Who caused a first sight
+
+    /// Who caused a workspace's first sight on this Mac. The app, the included CLI and every CLI
+    /// command are a `person`; the scheduled tick (`--tick`, `--scheduled-run`) is `unattended`.
+    enum FirstSightOrigin: Sendable, Equatable {
+        case person, unattended
+    }
+
+    private static let originState = OSAllocatedUnfairLock(
+        initialState: FirstSightOrigin.person)
+
+    /// Read in one place, `firstPin`, so every path that can write a first pin (`check`, both
+    /// `confirm` overloads) gets the same answer, and `adoptingMissingKeys` never reads it.
+    static var firstSightOrigin: FirstSightOrigin { originState.withLock { $0 } }
+
+    #if DEBUG
+    /// Runs `body` with the origin set and puts the previous one back afterwards, also when
+    /// `body` throws. The only way a test sets the origin.
+    static func withFirstSightOrigin<T>(
+        _ origin: FirstSightOrigin, _ body: () throws -> T
+    ) rethrows -> T {
+        let previous = originState.withLock { state -> FirstSightOrigin in
+            defer { state = origin }
+            return state
+        }
+        defer { originState.withLock { $0 = previous } }
+        return try body()
+    }
+
+    /// `withFirstSightOrigin` for an async body.
+    static func withFirstSightOrigin<T>(
+        _ origin: FirstSightOrigin,
+        isolation: isolated (any Actor)? = #isolation,
+        _ body: () async throws -> T
+    ) async rethrows -> T {
+        let previous = originState.withLock { state -> FirstSightOrigin in
+            defer { state = origin }
+            return state
+        }
+        defer { originState.withLock { $0 = previous } }
+        return try await body()
+    }
+    #endif
 
     // MARK: - Check
 
@@ -1234,13 +1302,30 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 $0.insert("\(id)|\(drift.key.rawValue)|\(drift.currentToken)").inserted
             } ?? true
         }
-        for drift in fresh {
-            let text = "[warn] shared config changed \(drift.key.rawValue): "
-                + "confirm on this Mac (Config Doctor)"
+        // A hold that exists because the first sight was unattended is said once, in one line
+        // for the workspace, instead of once per key.
+        let unattended = result.pinned.map {
+            Set($0.heldAtUnattendedFirstSight).intersection($0.unconfirmed)
+        } ?? []
+        var lines = fresh.filter { !unattended.contains($0.key.rawValue) }.map {
+            "[warn] shared config changed \($0.key.rawValue): confirm on this Mac (Config Doctor)"
+        }
+        let held = fresh.filter { unattended.contains($0.key.rawValue) }.map(\.key)
+        if !held.isEmpty { lines.append(unattendedHoldLine(profile: profile, held: held)) }
+        for text in lines {
             AppLogger.collect.warning("\(text, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
         return result
+    }
+
+    /// The run's one line for the keys an unattended first sight holds.
+    private static func unattendedHoldLine(profile: String, held: [Key]) -> String {
+        let names = held.map { $0 == .notifyURL ? "the webhook" : "the Protect login" }
+        let subject = names.joined(separator: " and ")
+        let verb = names.count == 1 ? "is" : "are"
+        return "[warn] \(ConfigSchema.displayText(profile)) was first seen by an unattended run, "
+            + "so \(subject) \(verb) held until reviewed in Config Doctor on this Mac"
     }
 
     /// The overrides in force for `workspace`, for every caller (a scheduled run, the CLI, a
@@ -1373,6 +1458,8 @@ extension SharedConfigPin {
         notifyDetail = try c.decodeIfPresent(String.self, forKey: .notifyDetail) ?? "full"
         unconfirmed = try c.decodeIfPresent([String].self, forKey: .unconfirmed) ?? []
         firstSightReview = try c.decodeIfPresent([String].self, forKey: .firstSightReview) ?? []
+        heldAtUnattendedFirstSight = try c.decodeIfPresent(
+            [String].self, forKey: .heldAtUnattendedFirstSight) ?? []
         // A pin from before `pinnedKeys` held the keys whose fields it has.
         let held: [(Key, CodingKeys)] = [
             (.allowAbsolutePaths, .allowAbsolutePaths), (.outputDir, .outputDir),
