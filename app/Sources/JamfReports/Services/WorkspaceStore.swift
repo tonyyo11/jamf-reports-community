@@ -129,6 +129,14 @@ final class WorkspaceStore {
     ) -> [ChangeKind: ChangeFilterResult] = {
         ChangeFilterResolver.resolveAll($0, dataDir: $1, rule: $2, policy: $3)
     }
+    /// The read behind `loadConfig`, run off the main actor. Injectable so a test can see where
+    /// it runs and change the workspace while it is in flight.
+    @ObservationIgnored var readConfigSources: @Sendable (String) -> WorkspaceConfigRead = {
+        WorkspaceConfigRead.read(profile: $0)
+    }
+    /// Raised by every config load and save. A load applies only if nothing started after it,
+    /// since a save or a newer load during its read leaves the older read stale.
+    @ObservationIgnored private var configGeneration = 0
     /// How long a manual refresh waits for a scheduled run in another process to stop at its
     /// next source, and how often it looks. 0 refuses at once, as before 2.12 (tests).
     var manualRefreshWait: TimeInterval = WorkspaceStore.defaultManualRefreshWait
@@ -1055,27 +1063,35 @@ final class WorkspaceStore {
     // MARK: Config I/O
 
     /// Load config.yaml for the current profile. Falls back to defaults if the
-    /// file doesn't exist yet (new workspace). Other errors are rethrown.
+    /// file doesn't exist yet (new workspace). Other errors are rethrown. The file is read off
+    /// the main actor; a profile switch, a demo flip, a save or a newer load while it is read
+    /// drops the result, since the new state starts its own load or already holds the file.
     func loadConfig() async throws {
         configRepairedKeys = []
-        refreshEnvironmentProducts()
         // A config.yaml under the demo profile's name is not the demo's, and
         // reading it would put real values on demo screens.
         if demoMode {
+            refreshEnvironmentProducts()
             applyDemoConfig()
             return
         }
-        // Read before the config decode below, which can throw: the loaders never do, and a
+        let started = profile
+        configGeneration += 1
+        let generation = configGeneration
+        let reader = readConfigSources
+        let read = await Task.detached { reader(started) }.value
+        guard profile == started, !demoMode, generation == configGeneration else { return }
+        applyEnvironment(read.environment)
+        // Applied before the config decode below, which can throw: the loaders never do, and a
         // workspace with no policy (or a profile switch) has to drop the previous one.
-        securityPolicy = SecurityPolicyConfigLoader.load(profile: profile)
-        securityPolicyIssues = SecurityPolicyConfigLoader.issues(profile: profile)
-        percentFormat = DisplayConfigLoader.percentFormat(profile: profile)
-        let alerts = AlertLevel.load(profile: profile)
-        alertLevels = alerts.levels
-        alertLevelsUnreadable = alerts.unreadable
-        applyChartOptions(ChartsConfigLoader.load(profile: profile))
+        securityPolicy = read.securityPolicy
+        securityPolicyIssues = read.securityPolicyIssues
+        percentFormat = read.percentFormat
+        alertLevels = read.alertLevels
+        alertLevelsUnreadable = read.alertLevelsUnreadable
+        applyChartOptions(read.charts)
         do {
-            let loaded = try ConfigService.load(profile: profile)
+            let loaded = try read.loaded.get()
             _loadedDoc = loaded.document
             _loadedStamp = loaded.stamp
             _savedState = loaded.state
@@ -1101,6 +1117,7 @@ final class WorkspaceStore {
         // config.yaml in the real workspaces root, where profile discovery and the
         // background item's all-profiles runs treat it as a real workspace.
         guard !demoMode else { return ConfigSaveReport() }
+        configGeneration += 1
         let changedFolders = SharedConfigPin.changedFolderKeys(
             before: _savedState.map { ($0.outputDir, $0.archiveDir) },
             after: (configState.outputDir, configState.archiveDir))
@@ -1542,19 +1559,12 @@ final class WorkspaceStore {
             environmentConfigUnreadable = false
             return
         }
-        let configURL = ProfileService.workspaceURL(for: profile)?
-            .appendingPathComponent("config.yaml")
-        var environment = configURL.map {
-            EnvironmentProfiles.read(configURL: $0, workspace: profile)
-        } ?? EnvironmentProfiles.resolve(config: nil, workspace: profile)
-        // A peer's Protect-only edit this Mac has not confirmed leaves the workspace as it was.
-        if environment.isProtectOnly, !environment.isConfirmedProtectOnly(workspace: profile) {
-            environment.jamfPro = profile
-        }
-        environmentProfiles = environment
-        // Missing or unreadable, as before: a Protect login's folder may have no config.yaml.
-        environmentConfigUnreadable = environment.unreadable != nil
-            || !(configURL.map(ConfigLoader.isPresent) ?? false)
+        applyEnvironment(WorkspaceConfigRead.readEnvironment(profile: profile))
+    }
+
+    private func applyEnvironment(_ read: WorkspaceConfigRead.EnvironmentRead) {
+        environmentProfiles = read.profiles
+        environmentConfigUnreadable = read.configUnreadable
     }
 
     /// After credentials are saved: a profile's auth method or scope level may have changed, so
