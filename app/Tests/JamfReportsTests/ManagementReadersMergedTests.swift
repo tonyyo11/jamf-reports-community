@@ -30,13 +30,15 @@ final class ManagementReadersMergedTests: XCTestCase {
         return ISO8601DateFormatter().string(from: noon.addingTimeInterval(days * 86_400))
     }
 
-    private func mac(_ id: Int, profile: Int, approved: Bool) -> [String: Any] {
+    private func mac(
+        _ id: Int, profile: Int, approved: Bool, serial: String? = nil
+    ) -> [String: Any] {
         ["id": String(id),
          "general": ["name": "Mac-\(id)", "managed": true, "lastCheckIn": iso(days: -1),
                      "reportDate": iso(days: -1), "remoteManagement": ["managed": true],
                      "mdmProfileExpiration": iso(days: Double(profile)),
                      "userApprovedMdm": approved] as [String: Any],
-         "hardware": ["serialNumber": "SER\(id)"],
+         "hardware": ["serialNumber": serial ?? "SER\(id)"],
          "operatingSystem": ["version": "26.0"], "security": ["recoveryLockEnabled": true]]
     }
 
@@ -152,6 +154,58 @@ final class ManagementReadersMergedTests: XCTestCase {
         let reason = "MDM profile expired; MDM not user-approved"
         XCTAssertEqual(reasons["Mac-1"], [reason, reason])
         XCTAssertNil(reasons["Mac-2"])
+    }
+
+    /// A re-enrolled Mac: one serial on two Jamf records stays two Macs, as on the card. The
+    /// finding is on the second, whose record id gains a `#` suffix, so the list must find it by
+    /// Jamf ID and not by that id.
+    func testTheHtmlListKeepsAMacWhoseSerialAnotherJamfRecordAlsoHolds() throws {
+        let rows = [mac(10, profile: 400, approved: true, serial: "SERX"),
+                    mac(11, profile: -5, approved: true, serial: "SERX")]
+        let pair = try inputs(try dataDir(rows, folder: "jamf-cli-data"))
+        let health = pair.1.management
+        XCTAssertEqual(health?.managedCount, 2, "two Jamf records are two Macs")
+        XCTAssertEqual(try figure(health, .profileExpired).count, 1)
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(),
+            management: ManagementReport.interventionFindings(health))
+        let reasons = Dictionary(grouping: macs, by: { pair.0.inventoryName($0.item) })
+            .mapValues { $0.map(\.reason) }
+        XCTAssertEqual(reasons["Mac-11"], ["MDM profile expired"], "\(reasons)")
+        XCTAssertNil(reasons["Mac-10"])
+    }
+
+    // MARK: - The snapshot instant and the rows left out
+
+    /// The rows age against the caller's `now`: a Mac that last checked in a day before the
+    /// real clock has been silent 41 days at a `now` 40 days on, so its expiring profile
+    /// counts under "stale", not "still checks in".
+    func testTheRowsAgeAgainstTheCallersNow() throws {
+        let later = Date().addingTimeInterval(40 * 86_400)
+        let health = ManagementReport.health(
+            computers: [mac(1, profile: 60, approved: true)], rule: StaleRule(days: 30),
+            warningDays: 90, now: later, sections: .empty, diskLevels: .defaults)
+        XCTAssertEqual(try figure(health, .profileExpiringStale).count, 1)
+        XCTAssertEqual(try figure(health, .profileExpiringCheckingIn).count, 0)
+    }
+
+    /// A row that fits two Macs (a serial held by two Jamf records, a name neither carries) is
+    /// left out, and the log says how many without naming a Mac.
+    func testARowThatFitsTwoMacsIsLeftOutAndCounted() {
+        let both = [mac(10, profile: 400, approved: true, serial: "SERX"),
+                    mac(11, profile: 400, approved: true, serial: "SERX")]
+        var stray = mac(12, profile: 400, approved: true, serial: "SERX")
+        stray["id"] = nil
+        var general = stray["general"] as? [String: Any] ?? [:]
+        general["name"] = "Another name"
+        stray["general"] = general
+        let records = ManagementReport.records(computers: both + [stray], now: Date())
+        XCTAssertEqual(records.count, 2)
+        let line = LogBuffer.shared.snapshot(minLevel: .notice, limit: 50).first {
+            $0.message.hasPrefix("management health: ")
+        }?.message
+        XCTAssertTrue(line?.contains("left out 1 row") == true, "\(line ?? "no log line")")
+        XCTAssertFalse(line?.contains("Another name") == true)
     }
 
     // MARK: - The daily summary

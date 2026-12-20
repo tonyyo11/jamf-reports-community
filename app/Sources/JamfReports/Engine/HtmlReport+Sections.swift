@@ -209,8 +209,8 @@ extension HtmlReport {
     /// The Macs with a reason first, so the row cap never hides the Macs the binary and
     /// contact-gap lines lead to: without the Jamf binary, then a contact gap (Jamf binary
     /// silent before inventory not updating, the longest silence first, stale or not), then
-    /// the Macs a management finding lists (`management`, by record ID), then the Macs that
-    /// are only stale, oldest first. Each Mac once.
+    /// the Macs a management finding lists (`management`, by `ManagementReport.key`), then
+    /// the Macs that are only stale, oldest first. One row per `computers` row.
     func interventionMacs(
         _ computers: [[String: Any]], now: Date,
         management: [String: [ManagementHealth.Finding]] = [:]
@@ -224,8 +224,8 @@ extension HtmlReport {
             }
             let isStale = age.map(isStale) ?? false
             let gap = contactGap(of: item, now: now)
-            let findings = management.isEmpty ? [] : management[
-                DeviceInventoryService.recordFromComputer(item, source: "computers").id] ?? []
+            let findings = management.isEmpty ? [] : management[ManagementReport.key(
+                of: DeviceInventoryService.recordFromComputer(item, source: "computers"))] ?? []
             guard isStale || gap != nil || !findings.isEmpty else { return nil }
             return InterventionMac(
                 item: item, age: age, isStale: isStale, gap: gap,

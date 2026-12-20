@@ -55,8 +55,8 @@ struct ManagementSummary: Codable, Equatable, Sendable {
 // The memberwise init stays: initializers declared in an extension do not remove it.
 extension ManagementSummary {
     /// The four shares of one `ManagementHealth`, the calculator the Health Audit card and the
-    /// workbook read; nil when it judged none of them. The workbook's records are the raw
-    /// `computers` rows, the card's the merged Macs, so a Mac listed twice counts twice here.
+    /// workbook read; nil when it judged none of them. The workbook, the HTML report and this
+    /// summary read one record per Mac (`ManagementReport.records`), as the card does.
     init?(health: ManagementHealth) {
         func share(_ finding: ManagementHealth.Finding, inverted: Bool) -> MobileSummary.Share? {
             health.figures[finding].map { figure in
