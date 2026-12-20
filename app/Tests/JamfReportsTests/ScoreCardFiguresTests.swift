@@ -204,11 +204,13 @@ final class ScoreCardFiguresTests: XCTestCase {
     @MainActor
     func testTheActiveDetailHintNamesTheDatesOnlyForANonDefaultBasis() {
         let plain = OverviewView.activeDevicesHint(rule: StaleRule(days: 30), dated: true)
-        XCTAssertTrue(plain.hasPrefix("Macs with a date within 30d. Macs with no usable date"), plain)
+        XCTAssertTrue(
+            plain.hasPrefix("Macs with a date within 30d. Macs with no usable date"), plain)
         let both = OverviewView.activeDevicesHint(
             rule: StaleRule(days: 45, basis: [.checkIn, .inventory]), dated: true)
         XCTAssertTrue(both.hasPrefix(
-            "Macs with a date within 45d (check-in or inventory update). Macs with no usable"), both)
+            "Macs with a date within 45d (check-in or inventory update). "
+                + "Macs with no usable"), both)
     }
 
     func testDemoPathIsUnchanged() {
