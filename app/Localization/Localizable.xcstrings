@@ -161228,6 +161228,46 @@
         }
       }
     },
+    "The mobile device list could not be read, so no findings are shown. Collect again to replace it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Mobilgeräte konnte nicht gelesen werden; daher werden keine Befunde angezeigt. Erfassen Sie erneut, um sie zu ersetzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la lista de dispositivos móviles, así que no se muestra ningún hallazgo. Recopile de nuevo para reemplazarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des appareils mobiles n’a pas pu être lue ; aucun constat n’est donc affiché. Collectez à nouveau pour la remplacer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco dei dispositivi mobili, quindi non viene mostrato alcun rilevamento. Raccogli di nuovo per sostituirlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルデバイスの一覧を読み取れなかったため、検出事項は表示されません。もう一度収集すると置き換えられます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de dispositivos móveis, então nenhum achado é exibido. Colete novamente para substituí-la."
+          }
+        }
+      }
+    },
     "The mobile device snapshot could not be read" : {
       "localizations" : {
         "de" : {

@@ -26,6 +26,7 @@ extension MobileFleetService.Snapshot {
         counted.latestByFeed = latestByFeed
         counted.updateErrors = updateErrors
         counted.inventoryKind = inventoryKind
+        counted.inventoryUnreadable = inventoryUnreadable
         return (counted, split.unknown == richDevices.count ? nil : split.leftOut)
     }
 

@@ -1239,7 +1239,7 @@ struct CoreDashboard: Sendable {
         let (mobileRows, mobileLeftOut) = keptMobile(everyMobileRow)
         let profileRows = normalizeMobileProfiles()
         guard !everyMobileRow.isEmpty || !profileRows.isEmpty else {
-            throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
+            throw noMobileRows(sheet: "Mobile Fleet Summary")
         }
 
         let ws = workbook.addSheet("Mobile Fleet Summary")
@@ -1271,6 +1271,10 @@ struct CoreDashboard: Sendable {
             if summary.managed != nil, summary.managementUnknown > 0 {
                 summaryPairs.insert(("Management State Unknown", summary.managementUnknown), at: 3)
             }
+        }
+        if everyMobileRow.isEmpty, mobileListUnreadable(
+            sheet: "Mobile Fleet Summary", outcome: "its device figures are left out") {
+            summaryPairs.append(("Mobile Device List", "List could not be read"))
         }
         if !profileRows.isEmpty {
             summaryPairs.append(("Mobile Config Profiles (List)", profileRows.count))
@@ -1343,9 +1347,7 @@ struct CoreDashboard: Sendable {
 
     func writeMobileInventory() throws {
         let everyRow = normalizeMobileInventory()
-        guard !everyRow.isEmpty else {
-            throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
-        }
+        guard !everyRow.isEmpty else { throw noMobileRows(sheet: "Mobile Inventory") }
         let (rows, leftOut) = keptMobile(everyRow)
 
         let staleThreshold = config.thresholds?.resolvedStaleDays ?? 30
@@ -1968,6 +1970,26 @@ struct CoreDashboard: Sendable {
             among: newestPerKind, inside: dataDir) else { return [] }
         SnapshotManifest.verify(snapshot: source.url, data: source.data)
         return source.devices
+    }
+
+    /// Whether a mobile device file is on disk and could not be read, which the sheets say
+    /// beside what they leave out, with a `[warn]` line, instead of "no cached snapshot".
+    private func mobileListUnreadable(sheet: String, outcome: String) -> Bool {
+        guard MobileFleetService.load(dataDir: dataDir).inventoryUnreadable else { return false }
+        let line = "[warn] \(sheet): the mobile device list could not be read; \(outcome)."
+        if let onLine {
+            onLine(.init(timestamp: Date(), level: .warn, text: line))
+        } else {
+            print("  " + line)
+        }
+        return true
+    }
+
+    /// The error that skips a mobile sheet with no rows to write.
+    private func noMobileRows(sheet: String) -> CoreDashboardError {
+        mobileListUnreadable(sheet: sheet, outcome: "the sheet was skipped")
+            ? .nothingToShow("The mobile device list could not be read")
+            : .noCachedData(names: ["mobile-devices-list"])
     }
 
     /// Normalize mobile device records from the inventory rows, joined to the devices-list
@@ -3000,9 +3022,7 @@ struct CoreDashboard: Sendable {
 
     func writeMobileSupervisionStatus() throws {
         let everyRow = normalizeMobileInventory()
-        guard !everyRow.isEmpty else {
-            throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
-        }
+        guard !everyRow.isEmpty else { throw noMobileRows(sheet: "Mobile Supervision Status") }
         let mobileRows = keptMobile(everyRow).kept
 
         var perFamily: [String: (total: Int, supervised: Int, unsupervised: Int)] = [:]

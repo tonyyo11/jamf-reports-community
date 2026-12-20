@@ -122,6 +122,7 @@ extension HtmlReport {
     }
 
     private func mobileAbsenceReason(_ mobile: MobileFleetService.Snapshot?) -> String {
+        if mobile?.inventoryUnreadable == true { return "the mobile device list could not be read" }
         let collected = mobile?.sourceDates[MobileFleetService.deviceKind] != nil
             || !(mobile?.richDevices.isEmpty ?? true)
         if collected { return "the mobile device snapshot lists no devices" }

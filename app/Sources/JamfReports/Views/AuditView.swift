@@ -208,6 +208,7 @@ struct AuditView: View {
     /// A saved-scope change that arrived while the load ran: read once the load lands.
     @State private var scopeReloads = PendingReload()
     @State private var mobileScopeNote: FleetScopeNote?
+    @State private var mobileListUnreadable = false
 
     @State private var isRunningAudit = false
     @State private var isRunningHygiene = false
@@ -849,7 +850,9 @@ struct AuditView: View {
                     mobileOnly: workspace.environmentProducts.composition == .mobileOnly,
                     now: workspace.demoMode ? DemoData.referenceDate : Date())
             }
-            MobileDevicesSection(findings: mobileFindingList, scopeNote: mobileScopeNote)
+            MobileDevicesSection(
+                findings: mobileFindingList, scopeNote: mobileScopeNote,
+                listUnreadable: mobileListUnreadable)
                 .id(MobileDevicesSection.anchorID)
         }
     }
@@ -1384,6 +1387,7 @@ struct AuditView: View {
         ) else { return }
         mobileFindingList = mobile.findings
         mobileScopeNote = mobile.scopeNote
+        mobileListUnreadable = mobile.listUnreadable
     }
 
     private func loadCached() async {
@@ -1411,6 +1415,7 @@ struct AuditView: View {
             managementSettings = DemoData.managementSettings
             configUnreadable = false
             mobileFindingList = DemoData.mobileAuditFindings(scope: workspace.demoFleetScope)
+            mobileListUnreadable = false
             let demoFleet = DemoData.scoped(workspace.demoFleetScope)
             mobileScopeNote = FleetScopeNote.mobileList(
                 leftOut: demoFleet.mobileLeftOut, unknown: demoFleet.mobileUnknown,
@@ -1442,6 +1447,7 @@ struct AuditView: View {
         configUnreadable = false
         mobileFindingList = []
         mobileScopeNote = nil
+        mobileListUnreadable = false
         hasPreviousAudit = false
         let loadProfile = workspace.profile
         // A switch cancels this task but not its awaits: drop what arrives for the old profile.
