@@ -1071,6 +1071,7 @@ private struct OutputTab: View {
                         PNPButton(title: L("Choose output folder"), icon: "folder", size: .md, iconOnly: true) {
                             pickFolder { ws.configState.outputDir = $0 }
                         }
+                        .help(L("Choose output folder"))
                     }
                     FieldHelp(text: L("Relative paths resolve from config.yaml's folder"))
                     VStack(alignment: .leading, spacing: 4) {
@@ -1080,6 +1081,7 @@ private struct OutputTab: View {
                             PNPButton(title: L("Choose archive folder"), icon: "folder", size: .md, iconOnly: true) {
                                 pickFolder { ws.configState.archiveDir = $0 }
                             }
+                            .help(L("Choose archive folder"))
                         }
                         FieldHelp(text: L("Optional. Leave blank to use 'archive' next to output_dir."))
                     }

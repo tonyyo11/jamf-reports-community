@@ -40,7 +40,7 @@ extension TrendsView {
                     }
                 }
 
-                if let labels = Self.archiveDateLabels(trendDates) {
+                if let labels = Self.archiveDateLabels(Self.archiveBuckets(points).map(\.point.date)) {
                     TrendsArchiveBars(points: points, unit: metric.unit)
                     .frame(height: 56)
                     .padding(.vertical, 8)
@@ -61,7 +61,7 @@ extension TrendsView {
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     let span = Self.archiveSpan(points.count)
                     if span > 1 {
-                        Text("Each bar is the newest of \(span) snapshots")
+                        Text("Each bar shows the newest of up to \(span) snapshots")
                             .font(.caption)
                             .foregroundStyle(Theme.Text.tertiary(contrast))
                     }
@@ -74,8 +74,9 @@ extension TrendsView {
         }
     }
 
-    /// The three dates printed under the archive bars: the range's own first, middle and last
-    /// snapshot. nil with no snapshot, so the card says so and prints no date, never today's.
+    /// The three dates printed under the archive bars: the first, middle and last bar's own
+    /// (the card passes its bars' dates, so a date printed is a date a bar's tooltip shows).
+    /// nil with no snapshot, so the card says so and prints no date, never today's.
     struct ArchiveDateLabels: Equatable, Sendable {
         let first: Date
         let middle: Date
@@ -321,11 +322,12 @@ extension TrendsView {
     archiveBarsPreview(points, unit: "%")
 }
 
+@MainActor
 private func archiveBarsPreview(_ points: [TrendPoint], unit: String) -> some View {
     VStack(alignment: .leading, spacing: 8) {
         TrendsArchiveBars(points: points, unit: unit).frame(height: 56)
         if TrendsView.archiveSpan(points.count) > 1 {
-            Text("Each bar is the newest of \(TrendsView.archiveSpan(points.count)) snapshots")
+            Text("Each bar shows the newest of up to \(TrendsView.archiveSpan(points.count)) snapshots")
                 .font(.caption)
         }
     }

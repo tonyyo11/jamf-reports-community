@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import JamfReports
 
@@ -23,14 +24,18 @@ final class OverviewLastSeenTests: XCTestCase {
         XCTAssertTrue(spoken.hasPrefix("⟦") && spoken.hasSuffix("⟧"), spoken)
     }
 
-    func testTheColumnHoldsTheMarkBesideTheLongestStaleDate() {
+    /// The column holds the mark, its gap and a long stale age in the table's own mono font, so
+    /// a three-digit age is not cut to "36…".
+    func testTheColumnHoldsTheMarkBesideALongStaleAge() {
+        let font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
         for differentiate in [false, true] {
             let widths = OverviewView.recentWidths(differentiate: differentiate)
-            XCTAssertEqual(
-                widths.lastSeen,
-                68 + StatusMark.width(differentiateWithoutColor: differentiate) + 4)
-            XCTAssertGreaterThan(
-                widths.lastSeen, 68 + StatusMark.width(differentiateWithoutColor: false) - 1)
+            let mark = StatusMark.width(differentiateWithoutColor: differentiate)
+            for age in ["365 days", "120 Tage", "120 jours"] {
+                XCTAssertLessThanOrEqual(
+                    mark + 4 + PageTableMetrics.textWidth(age, font: font), widths.lastSeen,
+                    "\(age) \(differentiate)")
+            }
         }
         XCTAssertGreaterThan(
             StatusMark.width(differentiateWithoutColor: true),

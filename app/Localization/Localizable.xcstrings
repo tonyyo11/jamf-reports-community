@@ -62086,43 +62086,43 @@
         }
       }
     },
-    "Coverage below %lld%%" : {
-      "comment" : "Under a security agent card whose coverage is below the at-risk line, when the number of Macs without it is not known. %lld is the line, a percent.",
+    "Coverage below %@" : {
+      "comment" : "Under a security agent card whose coverage is below the at-risk line, when the number of Macs without it is not known. %@ is the line, a percent.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abdeckung unter %lld %%"
+            "value" : "Abdeckung unter %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cobertura inferior al %lld %%"
+            "value" : "Cobertura inferior a %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couverture inférieure à %lld %%"
+            "value" : "Couverture inférieure à %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copertura inferiore al %lld%%"
+            "value" : "Copertura inferiore a %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カバレッジが %lld%% 未満"
+            "value" : "カバレッジが %@ 未満"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cobertura abaixo de %lld%%"
+            "value" : "Cobertura abaixo de %@"
           }
         }
       }
@@ -70065,43 +70065,43 @@
         }
       }
     },
-    "Each bar is the newest of %lld snapshots" : {
-      "comment" : "Under the Trends snapshot archive bars when a long range is drawn as fewer bars than it has snapshots. %lld is how many snapshots one bar stands for (2 or more).",
+    "Each bar shows the newest of up to %lld snapshots" : {
+      "comment" : "Under the Trends snapshot archive bars when a long range is drawn as fewer bars than it has snapshots. %lld is how many snapshots one bar stands for (2 or more); the oldest bar can stand for fewer.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jeder Balken zeigt den neuesten von %lld Snapshots"
+            "value" : "Jeder Balken zeigt den neuesten von bis zu %lld Snapshots"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada barra muestra la más reciente de %lld instantáneas"
+            "value" : "Cada barra muestra la más reciente de hasta %lld instantáneas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque barre montre le plus récent de %lld instantanés"
+            "value" : "Chaque barre montre le plus récent de %lld instantanés au plus"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ogni barra mostra il più recente di %lld snapshot"
+            "value" : "Ogni barra mostra il più recente di un massimo di %lld snapshot"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "各バーは %lld 件のスナップショットのうち最新のものです"
+            "value" : "各バーは最大 %lld 件のスナップショットのうち最新のものです"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada barra mostra o mais recente de %lld snapshots"
+            "value" : "Cada barra mostra o mais recente de até %lld snapshots"
           }
         }
       }

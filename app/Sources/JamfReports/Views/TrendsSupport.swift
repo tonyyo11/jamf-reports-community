@@ -687,6 +687,8 @@ struct TrendsArchiveBar: View {
             }
             .onHover { isHovered = $0 }
             .accessibilityLabel(label)
+            // A taller neighbour to the right would otherwise paint over this bar's tooltip.
+            .zIndex(isHovered ? 1 : 0)
     }
 
     private var valueText: String {

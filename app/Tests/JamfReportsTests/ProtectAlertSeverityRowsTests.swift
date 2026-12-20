@@ -32,6 +32,19 @@ final class ProtectAlertSeverityRowsTests: XCTestCase {
         XCTAssertTrue(labels.allSatisfy { $0.hasPrefix("\u{27E6}") }, "labels are shown text")
     }
 
+    /// The glyph is read from the row, which holds no word, so another language cannot send
+    /// every bar to a default glyph.
+    func testEachSeverityKeepsItsOwnGlyphWhateverItsLabel() {
+        let glyphs = Localization.$isPseudo.withValue(true) {
+            ProtectView.alertSeverityRows(high: 1, medium: 1, low: 1, informational: 1)
+                .map(\.systemImage)
+        }
+        XCTAssertEqual(Set(glyphs).count, 4, "\(glyphs)")
+        XCTAssertEqual(
+            glyphs,
+            [Theme.Severity.high, .medium, .low, .informational].map(\.systemImage))
+    }
+
     func testEachRowIsIdentifiedByItsSeverity() {
         let rows = ProtectView.alertSeverityRows(high: 1, medium: 1, low: 1, informational: 1)
         XCTAssertEqual(Set(rows.map(\.id)).count, 4)

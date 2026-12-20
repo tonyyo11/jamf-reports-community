@@ -548,6 +548,8 @@ struct ProtectView: View {
         let count: Int
         var id: Theme.Severity { severity }
 
+        var systemImage: String { severity.systemImage }
+
         var label: String {
             switch severity {
             case .critical: L("Critical")
@@ -608,7 +610,7 @@ struct ProtectView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 HStack(spacing: 4) {
-                    Image(systemName: row.severity.systemImage)
+                    Image(systemName: row.systemImage)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(color)
                     Text(label)

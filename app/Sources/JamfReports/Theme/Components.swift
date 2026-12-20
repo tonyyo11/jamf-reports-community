@@ -336,7 +336,8 @@ struct PNPButton: View {
     var icon: String? = nil
     var style: Style = .neutral
     var size: Size = .md
-    /// Draws only the icon (a narrow row); the title stays the VoiceOver label and tooltip.
+    /// Draws only the icon (a narrow row); the title stays the VoiceOver label, and the caller
+    /// adds the tooltip with `.help`.
     var iconOnly = false
     var action: () -> Void
 

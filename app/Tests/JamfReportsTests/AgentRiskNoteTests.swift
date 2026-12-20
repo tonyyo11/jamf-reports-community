@@ -13,26 +13,39 @@ final class AgentRiskNoteTests: XCTestCase {
 
     func testAnAtRiskAgentAlwaysSaysSo() {
         XCTAssertEqual(
-            agentRiskNote(agent: agent(pct: 47), fleetCount: 100), "53 not installed",
+            agentRiskNote(agent: agent(pct: 47), fleetCount: 100, format: .standard),
+            "53 not installed",
             "the count says it when the fleet is known")
         XCTAssertEqual(
-            agentRiskNote(agent: agent(pct: 47), fleetCount: 0), "Coverage below 80%",
-            "a word stands in for the colour when it is not")
+            agentRiskNote(agent: agent(pct: 47), fleetCount: 0, format: .standard),
+            "Coverage below 80.0%", "a word stands in for the colour when it is not")
+        XCTAssertEqual(
+            agentRiskNote(agent: agent(pct: 47), fleetCount: 0, format: .whole),
+            "Coverage below 80%", "the line prints as display.percent_decimals says")
     }
 
     func testAnAgentAtOrAboveTheLineSaysNothing() {
-        XCTAssertNil(agentRiskNote(agent: agent(pct: 80), fleetCount: 100))
-        XCTAssertNil(agentRiskNote(agent: agent(pct: 99), fleetCount: 0))
+        XCTAssertNil(agentRiskNote(agent: agent(pct: 80), fleetCount: 100, format: .standard))
+        XCTAssertNil(agentRiskNote(agent: agent(pct: 99), fleetCount: 0, format: .standard))
     }
 
     func testTheNoteIsSpokenAndTranslated() {
         let spoken = agentCardAccessibilityLabel(
             agent: agent(pct: 47), fleetCount: 0, format: .standard)
-        XCTAssertTrue(spoken.hasSuffix("Coverage below 80%"), spoken)
+        XCTAssertTrue(spoken.hasSuffix("Coverage below 80.0%"), spoken)
         let marked = Localization.$isPseudo.withValue(true) {
-            agentRiskNote(agent: agent(pct: 47), fleetCount: 0) ?? ""
+            agentRiskNote(agent: agent(pct: 47), fleetCount: 0, format: .standard) ?? ""
         }
         XCTAssertTrue(marked.hasPrefix("⟦") && marked.hasSuffix("⟧"), marked)
+    }
+
+    /// The spoken gap is for every agent with one, as it was before the risk note: an agent at
+    /// 95% still says how many Macs lack it.
+    func testAnAgentAboveTheLineStillSpeaksItsGap() {
+        let spoken = agentCardAccessibilityLabel(
+            agent: agent(pct: 95, installed: 95), fleetCount: 100, format: .standard)
+        XCTAssertTrue(spoken.hasSuffix("5 not installed"), spoken)
+        XCTAssertNil(agentRiskNote(agent: agent(pct: 95, installed: 95), fleetCount: 100, format: .standard))
     }
 
     func testTheLineTheNoteSpeaksOfIsTheLineTheBarUses() {

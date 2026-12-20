@@ -226,7 +226,6 @@ struct CustomizeView: View {
         .frame(width: 260)
     }
 
-    /// The selected cards the Overview shows: one whose control the policy ignores is not.
     /// Two whole sentences, so one card reads "1 score card selected".
     nonisolated static func scoreCardsNote(selected count: Int) -> String {
         count == 1
@@ -234,6 +233,7 @@ struct CustomizeView: View {
             : L("Score cards and Overview sections — what shows, in what order — are chosen on the Overview. \(count) score cards selected.")
     }
 
+    /// The selected cards the Overview shows: one whose control the policy ignores is not.
     private var offeredScoreCardCount: Int {
         workspace.shownScoreCards.count
     }

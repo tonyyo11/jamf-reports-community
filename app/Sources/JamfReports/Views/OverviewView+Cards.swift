@@ -357,24 +357,28 @@ extension OverviewView {
     }
 
     /// A dash for a value the inventory does not carry, so no cell reads blank.
-    private static func shownOrDash(_ value: String) -> String {
+    nonisolated private static func shownOrDash(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespaces).isEmpty ? "—" : value
     }
 
     /// A stale date wears a warn mark (a triangle under Differentiate Without Color) beside its
-    /// colour, so the state is not carried by the colour alone.
-    @ViewBuilder
+    /// colour, so the state is not carried by the colour alone. Every row reserves the mark's
+    /// room, so the dates keep one left edge.
     private func lastSeenCell(_ d: RecentDeviceRow) -> some View {
-        if d.isStale {
-            HStack(spacing: 4) {
+        HStack(spacing: 4) {
+            if d.isStale {
                 StatusMark(tone: .warn, word: nil)
-                Mono(text: Self.shownOrDash(d.lastSeen), color: Theme.Colors.warn)
+            } else {
+                Color.clear.frame(
+                    width: StatusMark.width(differentiateWithoutColor: differentiate), height: 1)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Self.lastSeenSpoken(d))
-        } else {
-            Mono(text: Self.shownOrDash(d.lastSeen), color: Theme.Text.tertiary(contrast))
+            Mono(
+                text: Self.shownOrDash(d.lastSeen),
+                color: d.isStale ? Theme.Colors.warn : Theme.Text.tertiary(contrast))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.lastSeenSpoken(d))
+        .help(d.isStale ? L("Stale") : "")
     }
 
     @ViewBuilder
