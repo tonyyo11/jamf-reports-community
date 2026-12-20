@@ -66,8 +66,13 @@ final class MembershipByKeysTests: XCTestCase {
         return row
     }
 
-    private func comp(_ name: String, serial: String, managed: Bool) -> [String: Any] {
-        ["name": name, "serial": serial, "managed": managed]
+    private func comp(
+        _ name: String, serial: String?, managed: Bool, serialKey: String = "serial",
+        extra: [String: Any] = [:]
+    ) -> [String: Any] {
+        var row: [String: Any] = ["name": name, "managed": managed]
+        if let serial { row[serialKey] = serial }
+        return row.merging(extra) { $1 }
     }
 
     private func loadedStore(exclude: Bool) async -> FleetDeviceStore {
@@ -103,12 +108,25 @@ final class MembershipByKeysTests: XCTestCase {
             -> [String: Any] {
             mac(name, id: id, serial: serial, managed: flag, inventoried: inventoried)
         }
+        var flat = m("j1", "61", nil)
+        flat["serialNumber"] = "SJ1"
         return [
             Scenario(
                 title: "S1 one Jamf record and one compliance row each: nothing moves",
                 computers: [m("a1", "1", "SA1"), m("a2", "2", "SA2")],
                 compliance: [comp("a1", serial: "SA1", managed: false),
                              comp("a2", serial: "SA2", managed: true)],
+                byFlag: .exactly(1), byKeys: .exactly(1)),
+            Scenario(
+                title: "S1b the serial differs only in case and spaces between the files",
+                computers: [m("l1", "81", "ab12")],
+                compliance: [comp("l1", serial: " AB12 ", managed: false)],
+                byFlag: .none, byKeys: .none),
+            Scenario(
+                title: "S1c a record's own flag wins over the compliance row's opposite",
+                computers: [m("n1", "101", "SN1", true), m("n2", "102", "SN2", false)],
+                compliance: [comp("n1", serial: "SN1", managed: false),
+                             comp("n2", serial: "SN2", managed: true)],
                 byFlag: .exactly(1), byKeys: .exactly(1)),
             Scenario(
                 title: "S2 one record, two compliance rows on its serial, the first unmanaged",
@@ -145,6 +163,11 @@ final class MembershipByKeysTests: XCTestCase {
                              comp("e2", serial: "SE", managed: false)],
                 byFlag: .exactly(1), byKeys: .all),
             Scenario(
+                title: "S6 a compliance-only Mac with a unique serial, unmanaged",
+                computers: [m("z0", "99", "SZ0")],
+                compliance: [comp("f1", serial: "SF", managed: false)],
+                byFlag: .exactly(1), byKeys: .exactly(1)),
+            Scenario(
                 title: "S7 rows with no Jamf ID and no serial, or a serial two share",
                 computers: [m("g1", nil, nil, false), m("g2", nil, "SG", false),
                             m("g3", nil, "SG", false)],
@@ -153,6 +176,26 @@ final class MembershipByKeysTests: XCTestCase {
                 title: "S8 the same Mac twice in the list, same ID",
                 computers: [m("k1", "71", "SK1", false), m("k1", "71", "SK1", false)],
                 compliance: nil, byFlag: .none, byKeys: .all),
+            Scenario(
+                title: "S9a a compliance row keyed serial_number",
+                computers: [m("h1", "41", "SH1")],
+                compliance: [comp("h1", serial: "SH1", managed: false, serialKey: "serial_number")],
+                byFlag: .none, byKeys: .all),
+            Scenario(
+                title: "S9b a compliance row with a Jamf ID and no serial",
+                computers: [m("i1", "51", "SI1")],
+                compliance: [comp("i1", serial: nil, managed: false, extra: ["jamf_id": "51"])],
+                byFlag: .none, byKeys: .all),
+            Scenario(
+                title: "S9c a compliance row with a name only",
+                computers: [m("o1", "52", "SO1")],
+                compliance: [comp("o1", serial: nil, managed: false)],
+                byFlag: .none, byKeys: .all),
+            Scenario(
+                title: "S10 a computers row with a bare serialNumber",
+                computers: [flat],
+                compliance: [comp("j1", serial: "SJ1", managed: false)],
+                byFlag: .none, byKeys: .all),
         ]
     }
 
@@ -187,6 +230,15 @@ final class MembershipByKeysTests: XCTestCase {
             XCTAssertEqual(
                 on.partition(snapshot.devices, keys: keys).kept.count, byKeys,
                 "the helper is the keys: \(scenario.title)")
+            // The summary builds its keys from the rows of the same two files.
+            let summaryKeys = try XCTUnwrap(
+                on.unmanagedKeys(computers: scenario.computers, compliance: scenario.compliance),
+                scenario.title)
+            for record in snapshot.devices {
+                XCTAssertEqual(
+                    keys.keeps(record), summaryKeys.keeps(record),
+                    "the loader's keys are the summary's: \(scenario.title) \(record.name)")
+            }
         }
     }
 
@@ -315,6 +367,47 @@ final class MembershipByKeysTests: XCTestCase {
         XCTAssertEqual(bothEmpty.keys?.unreadable.isEmpty, true)
     }
 
+    func testTheLoaderReadsEachSourceAsReadableAbsentOrUnreadable() throws {
+        func put(_ kind: String, _ bytes: String) throws {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try? FileManager.default.removeItem(at: folder)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("\(kind)_20261217T060000.json")
+            try Data(bytes.utf8).write(to: file)
+        }
+        func unreadable() -> Set<UnmanagedKeys.Source>? {
+            DeviceInventoryService.load(profile: profile, demoMode: false).keys?.unreadable
+        }
+        try install("computers", [mac("a", id: "1", serial: "S1")])
+        try install("device-compliance", nil)
+        XCTAssertEqual(unreadable(), [.compliance], "an absent compliance file")
+        try put("device-compliance", "{not json")
+        XCTAssertEqual(unreadable(), [.compliance], "an unreadable compliance file")
+        try put("device-compliance", "[]")
+        XCTAssertEqual(unreadable(), [], "a readable file with no rows")
+        try put("computers", "{not json")
+        try install("device-compliance", [comp("a", serial: "S1", managed: true)])
+        XCTAssertEqual(unreadable(), [.computers], "an unreadable computers file")
+        try install("computers", nil)
+        try install("device-compliance", nil)
+        XCTAssertNil(unreadable(), "neither file")
+    }
+
+    func testAStoreOnTheDemoCarriesNoKeys() async {
+        var products = EnvironmentProducts.demo
+        products.products = [.jamfPro]
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile,
+            rules: DeviceRules(
+                staleRule: StaleRule(days: 30), contactGapDays: 7, securityPolicy: .default,
+                certWarningDays: 30, diskLevels: .defaults, excludeUnmanaged: true),
+            demoMode: true, products: products)
+        XCTAssertFalse(store.devices.isEmpty)
+        XCTAssertTrue(store.devices.allSatisfy { $0.scopeKept == nil },
+                      "the demo has no files to build keys from: the readings decide")
+    }
+
     func testTheKeysAreBuiltWhateverTheSwitchSaysAndTheSummaryEntryStaysSwitchGuarded() throws {
         let snapshot = try place(scenarios(inventoried: true)[0])
         XCTAssertNotNil(snapshot.keys, "the loader builds them with no scope in sight")
@@ -373,13 +466,14 @@ final class MembershipByKeysTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let stored = try encoder.encode(FleetScope.keptPredicate)
-        let expected = try encoder.encode(DevicePredicate.anyOf([
-            .reading(.managed, .on), .reading(.managed, .notReported),
-            .reading(.managed, .notCollected),
-        ]))
-        XCTAssertEqual(stored, expected)
+        // The bytes a saved query holds today: this change adds no case and no field.
+        let literal = #"{"anyOf":{"_0":[{"reading":{"_0":"managed","_1":"on"}},"#
+            + #"{"reading":{"_0":"managed","_1":"notReported"}},"#
+            + #"{"reading":{"_0":"managed","_1":"notCollected"}}]}}"#
+        XCTAssertEqual(String(decoding: stored, as: UTF8.self), literal)
         XCTAssertEqual(
-            try JSONDecoder().decode(DevicePredicate.self, from: stored), FleetScope.keptPredicate)
+            try JSONDecoder().decode(DevicePredicate.self, from: Data(literal.utf8)),
+            FleetScope.keptPredicate)
     }
 
     // MARK: - The note and the coverage row
@@ -416,7 +510,9 @@ final class MembershipByKeysTests: XCTestCase {
         XCTAssertEqual(left.listed.count, 1, "the Unmanaged list holds m2, whose own flag is off")
         XCTAssertTrue(left.differs)
         XCTAssertEqual(left.figure.count, 2)
-        XCTAssertEqual(left.figure.query.shown, ShownFigure(count: 2, figure: .other))
+        XCTAssertEqual(left.figure.query, left.listed.query,
+                       "the link opens the Unmanaged list unchanged, so the list states no gap")
+        XCTAssertTrue(left.opensDevices)
         XCTAssertEqual(
             SecurityCoverageText.leftOutCaption(left),
             "The link opens the devices whose own flag says unmanaged: 1.")
@@ -433,6 +529,28 @@ final class MembershipByKeysTests: XCTestCase {
         let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
         XCTAssertEqual([left.count, left.listed.count], [1, 1])
         XCTAssertNil(SecurityCoverageText.leftOutCaption(left))
+    }
+
+    /// Two Macs on a serial one compliance row names neither of: the store gives both the keys'
+    /// answer (left out), and the note and the coverage row read it from there.
+    func testAStoreOfSharedSerialMacsFeedsTheNoteAndTheCoverageRow() async throws {
+        let shared = try XCTUnwrap(scenarios(inventoried: true).first { $0.title.hasPrefix("S3b") })
+        _ = try place(shared)
+        let store = await loadedStore(exclude: true)
+        XCTAssertTrue(store.devices.allSatisfy { $0.scopeKept == false })
+        let note = try XCTUnwrap(FleetScopeNote.matchShare(
+            devices: store.devices, scope: on, macsOnly: true))
+        XCTAssertEqual(note.macsLeftOut, 2)
+        XCTAssertEqual(note.macsUnknown, 0, "left out, so not also unknown")
+        let coverage = SecurityCoverage.compute(
+            devices: store.devices, counted: [.securityCloud], inventory: .jamfPro,
+            protect: nil, securityCloud: nil, withheld: [:], dates: .init(),
+            layerHistory: [], scope: on)
+        let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
+        XCTAssertEqual([left.count, left.listed.count], [2, 0])
+        XCTAssertFalse(left.opensDevices, "the Unmanaged list holds none of them")
+        XCTAssertEqual(SecurityCoverageText.leftOutCaption(left),
+                       "The link opens the devices whose own flag says unmanaged: 0.")
     }
 
     // MARK: - Cost
@@ -452,8 +570,11 @@ final class MembershipByKeysTests: XCTestCase {
             let data = rows(n)
             let times = (0..<5).map { _ -> Double in
                 let start = DispatchTime.now().uptimeNanoseconds
-                _ = UnmanagedKeys.make(computers: data.computers, compliance: data.compliance)
-                return Double(DispatchTime.now().uptimeNanoseconds - start)
+                let keys = UnmanagedKeys.make(
+                    computers: data.computers, compliance: data.compliance)
+                let elapsed = Double(DispatchTime.now().uptimeNanoseconds - start)
+                XCTAssertEqual(keys?.macCount, n, "the build did its work")
+                return elapsed
             }
             return times.sorted()[2]
         }

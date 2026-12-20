@@ -4,14 +4,16 @@ import Foundation
 /// the device store's per-device layer state. Pure over the workspace's products and the store's
 /// devices, so every figure is asserted without a view. Each figure is the total of the
 /// `DeviceQuery` that is also its link, counted by `DeviceQuery.count`, so a number and the
-/// list it opens cannot disagree.
+/// list it opens cannot disagree. The left-out figure alone can differ from its list
+/// (`LeftOut`), and its row says so.
 enum SecurityCoverage {
     /// A count, the denominator it is read against, and the query that lists those devices.
     struct Figure: Sendable, Equatable {
         let count: Int
         /// Nil for a figure read against nothing (a line's own device count).
         let of: Int?
-        /// Lists exactly the counted devices; its total is `count`.
+        /// Lists exactly the counted devices; its total is `count`. `LeftOut.figure` is the one
+        /// exception.
         let query: DeviceQuery
         /// Lists the devices behind `of`.
         let ofQuery: DeviceQuery?
@@ -42,18 +44,18 @@ enum SecurityCoverage {
     /// answer, the one every figure of the line is made from; the list is the Unmanaged devices,
     /// which is by the device's own flag and so can hold other devices (a Mac the keys keep under
     /// a flag that says unmanaged, or one they leave out under a blank flag). The row says so
-    /// when the two differ, and never gives a count the list it opens does not hold as its own.
+    /// when the two differ.
     struct LeftOut: Sendable, Equatable {
         let count: Int
         /// The Unmanaged list and its own count.
         let listed: Figure
 
-        /// What the row shows and links: the count, opening the Unmanaged list, which states it.
-        var figure: Figure {
-            var query = listed.query
-            query.shown = ShownFigure(count: count, figure: .other)
-            return Figure(count: count, of: nil, query: query, ofQuery: nil)
-        }
+        /// What the row shows: the keys' count, linking the Unmanaged list unchanged (it carries
+        /// its own count, so the list states no difference; the row's caption does).
+        var figure: Figure { Figure(count: count, of: nil, query: listed.query, ofQuery: nil) }
+
+        /// The link opens a list with devices in it.
+        var opensDevices: Bool { listed.count > 0 }
 
         var differs: Bool { count != listed.count }
     }

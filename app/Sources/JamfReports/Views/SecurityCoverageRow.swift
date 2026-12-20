@@ -42,7 +42,8 @@ struct SecurityCoverageRow: View {
                     ? SecurityCoverageText.managedLabel : SecurityCoverageText.leftOutLabel,
                 line.leftOut?.figure ?? line.managed,
                 note: line.managedNotReported > 0
-                    ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil)
+                    ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil,
+                linked: line.leftOut?.opensDevices ?? true)
             if let leftOut = line.leftOut, let text = SecurityCoverageText.leftOutCaption(leftOut) {
                 caption(text)
             }
@@ -74,10 +75,10 @@ struct SecurityCoverageRow: View {
     @ViewBuilder
     private func figureRow(
         _ title: String, _ figure: SecurityCoverage.Figure?, note: String? = nil,
-        help: String? = nil
+        help: String? = nil, linked: Bool = true
     ) -> some View {
         if let figure {
-            if workspace.opensDeviceList, figure.count > 0 {
+            if workspace.opensDeviceList, figure.count > 0, linked {
                 Button { figure.query.open() } label: {
                     rowContent(title, SecurityCoverageText.valueText(figure, format: format),
                                note: note, linked: true)
