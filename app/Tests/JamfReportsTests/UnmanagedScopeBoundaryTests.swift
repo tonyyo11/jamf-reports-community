@@ -456,7 +456,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         let workspace = try WorkspaceID(validating: fixture.profile)
         let on = FleetScope(excludesUnmanaged: true)
         let protectLines = LineLog(), securityCloudLines = LineLog()
-        let why = "the files now leave out other Macs than the day"
+        let why = "the files now count a different number of Macs than the day"
         func protect(withheld reason: String?) throws -> ProtectSummaryFigures.Computers {
             try XCTUnwrap(ReportEngine.protectSummaryFigures(
                 dataDir: fixture.dataDir, workspace: workspace, landed: ["protect-computers"],

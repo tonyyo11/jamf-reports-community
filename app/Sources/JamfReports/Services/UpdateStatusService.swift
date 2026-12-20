@@ -125,7 +125,8 @@ struct UpdateStatusService: Sendable {
     /// exists; the failure arrays only ever come from the scan.
     static func load(statusURL: URL?, failuresURL: URL?) -> Snapshot {
         let scan = failuresURL.flatMap { load(from: $0) }
-        guard var merged = statusURL.flatMap({ load(from: $0) }) ?? scan else { return .empty }
+        // A scan that alone could not be read still dates its file below, as a readable one does.
+        var merged = statusURL.flatMap { load(from: $0) } ?? scan ?? .empty
         if let scan, scan.scanFailuresAvailable {
             merged.errorDevices = scan.errorDevices
             merged.failedPlans = scan.failedPlans

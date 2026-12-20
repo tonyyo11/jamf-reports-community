@@ -396,7 +396,7 @@ struct ProtectView: View {
                         .frame(height: 6)
                     RoundedRectangle(cornerRadius: 2)
                         .fill(Theme.Colors.goldBright)
-                        .frame(width: max(2, geometry.size.width * (pct ?? 0) / 100), height: 6)
+                        .frame(width: barFill(geometry.size.width, pct), height: 6)
                 }
             }
             .frame(height: 6)
@@ -472,6 +472,12 @@ struct ProtectView: View {
     }
 
     /// Tiles with and without a caption share a row, so the grid evens each row's height.
+    /// "3 of 12 (25%)": the share goes through `PercentFormat`, so a total of 0 prints a dash.
+    private func countOfComputers(_ count: Int) -> String {
+        let share = PercentFormat.share(count, of: snapshot.totalComputers)
+        return L("\(count) of \(snapshot.totalComputers) (\(percentFormat.text(share)))")
+    }
+
     private var kpiGrid: some View {
         EqualHeightTileGrid(minTileWidth: 220) {
             if snapshot.totalComputers > 0 {
@@ -486,7 +492,7 @@ struct ProtectView: View {
                 StatTile(
                     label: L("Web Protection"),
                     value: "\(snapshot.webProtectionActiveCount)",
-                    sub: L("\(snapshot.webProtectionActiveCount) of \(snapshot.totalComputers) (\(percentFormat.text(snapshot.totalComputers > 0 ? Double(snapshot.webProtectionActiveCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
+                    sub: countOfComputers(snapshot.webProtectionActiveCount),
                     fillsHeight: true
                 )
             }
@@ -495,7 +501,7 @@ struct ProtectView: View {
                 StatTile(
                     label: L("Full Disk Access"),
                     value: "\(snapshot.fullDiskAccessCount)",
-                    sub: L("\(snapshot.fullDiskAccessCount) of \(snapshot.totalComputers) (\(percentFormat.text(snapshot.totalComputers > 0 ? Double(snapshot.fullDiskAccessCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
+                    sub: countOfComputers(snapshot.fullDiskAccessCount),
                     fillsHeight: true
                 )
             }
@@ -656,7 +662,7 @@ struct ProtectView: View {
 
                     RoundedRectangle(cornerRadius: 2)
                         .fill(color)
-                        .frame(width: max(2, geometry.size.width * (pct ?? 0) / 100), height: 6)
+                        .frame(width: barFill(geometry.size.width, pct), height: 6)
                 }
             }
             .frame(height: 6)
@@ -1476,7 +1482,7 @@ private struct ProtectAlertsSeverityExport: View {
                                 .fill(Theme.Chart.borders)
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(row.severity.export)
-                                .frame(width: max(2, geo.size.width * (pct ?? 0) / 100))
+                                .frame(width: barFill(geo.size.width, pct))
                         }
                     }
                     .frame(height: 10)
@@ -1494,6 +1500,13 @@ private struct ProtectAlertsSeverityExport: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// The filled part of a share bar: nothing for a share that could not be worked out, else at
+/// least 2 points so a small share still shows.
+private func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
+    share.map { max(2, track * $0 / 100) } ?? 0
+}
+
 #if DEBUG
 #Preview("Protect") { pagePreview(ProtectView()) }
 

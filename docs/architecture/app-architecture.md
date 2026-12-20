@@ -414,7 +414,7 @@ Jamf Protect (a part of Security) and Groups & Searches (Operations): `ProtectVi
 "Jamf Pro match" card reads "Jamf School match" with an "Experimental" note on a School
 workspace), `GroupsView` (Groups & Searches, `GroupInventoryService`).
 
-Utilities: `DashboardChartExport`, `GenerateSheet`, `SecureSecretField`.
+Utilities: `DashboardChartExport`, `GenerateSheet`, `SecureSecretField`. The count and range texts of an exported image (English, digits grouped, "1 device") are `ExportText`, plain functions the report engine, the slide renderer and the SwiftUI exports share; a screen prints plain digits.
 
 Sortable tables sit on one seam, `Models/TableSort.swift`. `SortValue` (`text`, `number` or `date`)
 holds the one rule: a missing value sorts last in both directions, and `DeviceSort` calls it too.
@@ -427,8 +427,8 @@ draws falls back to the table's default order. A table gives each column a value
 (`AuditView+Sort.swift` is the pattern: `nonisolated static`, so a test reaches it without a
 view) and reads absent as nil, never 0. Exports read the data, not the sorted array. A table whose
 rows can run to thousands (Generated reports lists archived files too, the School ADE list runs to
-thousands of devices, the two Groups tables hold every group and search) sorts in `.task(id:)` through `SortedRows.built` (main-actor, so a cancelled sort is dropped before the caller assigns), which calls
-`TableSort.sortedOffMain`, and holds the result in `SortedRows`, which the table shows only while the
+thousands of devices, the Groups table holds every group) sorts in `.task(id:)` through `SortedRows.built` (main-actor, so a cancelled sort is dropped before the caller assigns), which sorts through
+`ScreenLoad.paint` off the main actor, and holds the result in `SortedRows`, which the table shows only while the
 rows and sort still match, so a frame is never stale. A sorted header is measured bold with room for
 the chevron (`PageTableMetrics.headerFit(sortable: true)`). A column holding a rendered text of a time or
 size (`Report.size`, `Schedule.next`) sorts by the typed value beside it (`bytes`, `modified`,

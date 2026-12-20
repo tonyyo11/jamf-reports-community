@@ -483,6 +483,18 @@ final class UpdateStatusServiceTests: XCTestCase {
                        "\(name) update status, 50 percent, 5 update statuses")
     }
 
+    /// The plan legend's spoken row is built with `L`, like the status bar's, so VoiceOver speaks
+    /// the app's language; with no plan total it names the count and no percent.
+    func testAPlanLegendRowSpeaksNoPercentWithoutATotal() {
+        let format = PercentFormat.whole
+        XCTAssertEqual(
+            UpdatesView.planLegendSpoken("Completed", count: 4, share: nil, format),
+            "Completed, 4 plans")
+        XCTAssertEqual(
+            UpdatesView.planLegendSpoken("Completed", count: 4, share: 40, format),
+            "Completed, 4 plans, 40 percent")
+    }
+
     func testFailuresSnapshotReportsScanAvailable() throws {
         let json = """
         [
@@ -567,6 +579,40 @@ final class UpdateStatusServiceTests: XCTestCase {
             + #" "failed_plans": []}]"#)
         XCTAssertTrue(scan.scanFailuresAvailable)
         XCTAssertFalse(scan.planTotalReported, "a scan file with no plan_total is silent too")
+
+        XCTAssertEqual(UpdatesView.totalPlansText(silent), "—", "unreported: a dash, not 0")
+        XCTAssertEqual(UpdatesView.totalPlansText(none), "0", "reported as 0: a true 0")
+
+        // The body each file gets: silent about plans is data with dashes, a reported 0 with
+        // no statuses is "collected nothing", and no file at all is "never collected".
+        XCTAssertEqual(UpdatesView.screenState(silent), .data)
+        XCTAssertEqual(UpdatesView.screenState(none), .collectedNothing)
+        XCTAssertEqual(UpdatesView.screenState(.empty), .neverCollected)
+        XCTAssertEqual(UpdatesView.screenState(scan), .data)
+
+        // The exported donut's footnote names the source and no count for a silent file.
+        XCTAssertEqual(
+            UpdatesView.planStateFootnote(hasTotal: false, planTotal: 0, demo: false),
+            "Source: pro report update-status")
+        XCTAssertEqual(
+            UpdatesView.planStateFootnote(hasTotal: true, planTotal: 0, demo: false),
+            "Source: pro report update-status · 0 plans tracked")
+    }
+
+    /// With no summary file the scan is the only file there is. Unreadable, it still dates the
+    /// chip and still says so, as it does beside a readable summary.
+    func testAnUnreadableScanAloneIsDatedAndFlagged() throws {
+        let scanURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("udf-alone-\(UUID().uuidString).json")
+        try Data("not json".utf8).write(to: scanURL)
+        addTeardownBlock { try? FileManager.default.removeItem(at: scanURL) }
+
+        let snapshot = UpdateStatusService.load(statusURL: nil, failuresURL: scanURL)
+        XCTAssertTrue(snapshot.scanFailuresUnreadable)
+        XCTAssertFalse(snapshot.scanFailuresAvailable)
+        XCTAssertNotNil(snapshot.sourceDates["update-device-failures"])
+        XCTAssertEqual(UpdatesView.screenState(snapshot), .neverCollected,
+                       "no summary file: the screen says no status data, as before")
     }
 
     func testAFailureScanThatCannotBeReadIsNotSaidToBeUnrun() throws {
