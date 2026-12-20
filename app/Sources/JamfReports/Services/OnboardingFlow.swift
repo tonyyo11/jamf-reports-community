@@ -1414,10 +1414,11 @@ final class OnboardingFlow {
     }
 
     nonisolated static func writeProductBlock(
-        _ key: String, profile name: String, for profileSlug: String
+        _ key: String, profile name: String, for profileSlug: String,
+        appSupport: URL = AppSupport.directory()
     ) throws -> ConfigSaveReport {
         let slot = key == "school_cli" ? "jamf_school" : key
-        return try ConfigService.saveBlock(
+        let report = try ConfigService.saveBlock(
             key: key, profile: profileSlug, profilesSlot: slot, slotValue: name
         ) { root in
             var block = root.value(for: key)?.mapping ?? YAMLCodec.YAMLMapping(entries: [])
@@ -1425,6 +1426,16 @@ final class OnboardingFlow {
             block.set("profile", value: .scalar(.string(name)))
             root.set(key, value: .mapping(block))
         }.report
+        // A School login that is the workspace's own makes it a School workspace; this Mac's pin
+        // takes that product, as it takes a Protect login connected here. Another login is
+        // recorded and unused, so the product stays.
+        if key == "school_cli",
+           SchoolCLIConfig(enabled: true, profile: name).isPrimary(forWorkspace: profileSlug) {
+            SharedConfigPin.confirmWritten(
+                EnvironmentProfiles.Product.jamfSchool.rawValue, key: .product,
+                profile: profileSlug, appSupport: appSupport)
+        }
+        return report
     }
 
     // MARK: - Per-product redaction helpers

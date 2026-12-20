@@ -121,6 +121,10 @@ enum ProfilesConfigWriter {
             moved = true
         }.report
         guard moved else { return nil }
+        // The operator's own act: this Mac's pin takes the product the write made.
+        SharedConfigPin.confirmWritten(
+            EnvironmentProfiles.Product.jamfSchool.rawValue, key: .product, profile: workspace,
+            appSupport: appSupport)
         if droppedPlatform {
             SharedConfigPin.confirmWritten(
                 "", key: .platformProfile, profile: workspace, appSupport: appSupport)

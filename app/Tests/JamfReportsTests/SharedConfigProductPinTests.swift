@@ -349,6 +349,79 @@ final class SharedConfigProductPinTests: XCTestCase {
         XCTAssertEqual(SharedConfigPin.current(fromYAML: yaml, profile: "ws")?.product, "jamf_school")
     }
 
+    // MARK: - A change this Mac itself saved is not drift here
+
+    func testSettingUpSchoolMovesTheMDMSlotAndConfirmsTheProductOnThisMac() throws {
+        try write(shapes[0].pro)
+        _ = check()
+        XCTAssertNotNil(try ProfilesConfigWriter.schoolTakesTheMDMSlot(
+            workspace: profile, appSupport: appSupport))
+        XCTAssertTrue(try resolve().isSchool)
+        XCTAssertTrue(check().drifts.isEmpty, "this Mac's own save is no drift on this Mac")
+        XCTAssertEqual(try storedPin().product, "jamf_school")
+    }
+
+    func testSavingTheSingleLoginSchoolConfigConfirmsTheProductOnThisMac() throws {
+        try write(shapes[1].pro)
+        _ = check()
+        _ = try OnboardingFlow.writeProductBlock(
+            "school_cli", profile: profile, for: profile, appSupport: appSupport)
+        XCTAssertTrue(try resolve().isSchool)
+        XCTAssertTrue(check().drifts.isEmpty)
+        XCTAssertEqual(try storedPin().product, "jamf_school")
+    }
+
+    func testASchoolLoginThatIsNotTheWorkspacesOwnLeavesTheProductPinned() throws {
+        try write(shapes[1].pro)
+        _ = check()
+        _ = try OnboardingFlow.writeProductBlock(
+            "school_cli", profile: "another", for: profile, appSupport: appSupport)
+        XCTAssertFalse(try resolve().isSchool, "a foreign School login is not this workspace's product")
+        XCTAssertTrue(check().drifts.isEmpty)
+        XCTAssertEqual(try storedPin().product, "jamf_pro")
+    }
+
+    /// A peer's flip to School stays drift when this Mac saves something else: the write
+    /// starts from what the file says, so it keeps the School the peer wrote and does not
+    /// write back the Jamf Pro this Mac has pinned.
+    func testASlotSaveSeedsTheBlockFromTheFileNotFromThePin() throws {
+        try write(shapes[1].pro)
+        _ = check()
+        try write(shapes[1].school)
+        _ = try ProfilesConfigWriter.save(
+            .protect, to: "protect-login", workspace: profile, appSupport: appSupport)
+        let text = try String(contentsOf: configURL, encoding: .utf8)
+        XCTAssertTrue(text.contains("jamf_school"), text)
+        XCTAssertFalse(text.contains("jamf_pro"), text)
+        XCTAssertEqual(check().drifts.map(\.key), [.product], "still the peer's change to confirm")
+        XCTAssertFalse(try resolve().isSchool)
+    }
+
+    func testAWorkspaceWrittenHereForTheSameNameConfirmsItsProductToo() throws {
+        try write(shapes[0].pro)
+        _ = check()
+        let written = shapes[0].school
+        try write(written)
+        SharedConfigPin.confirmWrittenConfig(
+            written, at: configURL, profile: profile, appSupport: appSupport)
+        XCTAssertTrue(check().drifts.isEmpty)
+        XCTAssertTrue(try resolve().isSchool)
+    }
+
+    /// Only while the file still holds what this Mac wrote: a peer's copy landing in between
+    /// is still theirs to confirm.
+    func testAPeersEditBetweenTheWriteAndTheConfirmStaysDrift() throws {
+        try write(shapes[0].pro)
+        _ = check()
+        try write(shared + "profiles:\n  protect: \(profile)\n")
+        SharedConfigPin.confirmWritten(
+            EnvironmentProfiles.Product.jamfSchool.rawValue, key: .product, profile: profile,
+            appSupport: appSupport)
+        XCTAssertTrue(check().isDrifted(.product))
+        XCTAssertEqual(try storedPin().product, "jamf_pro")
+        XCTAssertFalse(try resolve().isProtectOnly)
+    }
+
     // MARK: - Config Doctor
 
     func testAProductDriftIsOneRowWithTheExistingConfirm() throws {
