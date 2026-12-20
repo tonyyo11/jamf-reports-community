@@ -5,19 +5,26 @@ import Foundation
 enum ManagementReport {
     typealias Finding = ManagementHealth.Finding
 
-    /// The health of the Macs in a raw `computers` snapshot; nil with no rows or no field judged.
+    /// One record per Mac from a raw `computers` snapshot, merged as the Devices load merges them
+    /// (`DeviceRecordMerger`), so a Mac with two rows counts once, as the Health Audit card counts
+    /// it. A Mac whose rows disagree about its management facts keeps none (it stays in the
+    /// managed population and is in no share), and a row that names no Mac is left out, as there.
+    static func records(computers: [[String: Any]], now: Date) -> [DeviceInventoryRecord] {
+        DeviceInventoryService.records(
+            computerRows: computers, complianceRows: [], snapshotDate: now).records
+    }
+
+    /// The health of the Macs in a raw `computers` snapshot, one per Mac (`records`); nil with no
+    /// rows or no field judged.
     static func health(
         computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
         serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
         diskLevels: ManagementHealth.DiskLevels
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
-        let records = computers.map {
-            DeviceInventoryService.recordFromComputer($0, source: "computers")
-        }
         let health = ManagementHealth(
-            records: records, rule: rule, warningDays: warningDays, now: now,
-            serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
+            records: records(computers: computers, now: now), rule: rule, warningDays: warningDays,
+            now: now, serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
         return health.judgedAnything ? health : nil
     }
 

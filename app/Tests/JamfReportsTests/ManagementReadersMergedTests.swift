@@ -1,0 +1,187 @@
+import XCTest
+@testable import JamfReports
+
+/// The workbook's Management Health tab, the HTML report and the daily summary count each Mac
+/// once, through the same merge the Health Audit card reads (`ManagementReport.health`). Every
+/// Mac is invented. The fixture has three Macs on five rows:
+///
+/// - Mac-1 twice, the rows equal: one Mac, expired profile, not user-approved.
+/// - Mac-2 twice, the rows differing on user approval: the merge keeps no management facts for
+///   a Mac whose sources disagree, so it is in no share. It stays in the managed population, so
+///   the toggles show it as "Not reported" and the base is not silently one Mac smaller.
+/// - Mac-3 once: a profile good for a year, user-approved.
+///
+/// Counted per row (the old reader) the same fleet read 4 of 5 expired and 3 of 5 not approved.
+final class ManagementReadersMergedTests: XCTestCase {
+
+    private typealias Share = MobileSummary.Share
+    private var roots: [URL] = []
+
+    override func tearDown() {
+        for root in roots { try? FileManager.default.removeItem(at: root) }
+        roots.removeAll()
+        super.tearDown()
+    }
+
+    // MARK: - Fixtures
+
+    private func iso(days: Double) -> String {
+        let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(43_200)
+        return ISO8601DateFormatter().string(from: noon.addingTimeInterval(days * 86_400))
+    }
+
+    private func mac(_ id: Int, profile: Int, approved: Bool) -> [String: Any] {
+        ["id": String(id),
+         "general": ["name": "Mac-\(id)", "managed": true, "lastCheckIn": iso(days: -1),
+                     "reportDate": iso(days: -1), "remoteManagement": ["managed": true],
+                     "mdmProfileExpiration": iso(days: Double(profile)),
+                     "userApprovedMdm": approved] as [String: Any],
+         "hardware": ["serialNumber": "SER\(id)"],
+         "operatingSystem": ["version": "26.0"], "security": ["recoveryLockEnabled": true]]
+    }
+
+    private var twiceWithEqualFacts: [[String: Any]] {
+        [mac(1, profile: -5, approved: false), mac(1, profile: -5, approved: false)]
+    }
+
+    private var twiceWithDifferingFacts: [[String: Any]] {
+        [mac(2, profile: -5, approved: true), mac(2, profile: -5, approved: false)]
+    }
+
+    private var fleet: [[String: Any]] {
+        twiceWithEqualFacts + twiceWithDifferingFacts + [mac(3, profile: 400, approved: true)]
+    }
+
+    private func dataDir(_ computers: [[String: Any]], folder: String = "data") throws -> URL {
+        let root = GoldenFleetWorkspace.freshRoot()
+        roots.append(root)
+        let dir = root.appendingPathComponent(folder, isDirectory: true)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "computers", dataDir: dir, at: GoldenFleetClock.anchorNoon(), rows: computers)
+        return dir
+    }
+
+    private func figure(
+        _ health: ManagementHealth?, _ finding: ManagementHealth.Finding
+    ) throws -> (count: Int, evaluated: Int) {
+        let figure = try XCTUnwrap(health?.figures[finding], "no figure for \(finding)")
+        return (figure.count, figure.evaluated)
+    }
+
+    // MARK: - The one merge
+
+    func testTwoRowsWithEqualFactsAreOneMac() throws {
+        let health = ManagementReport.health(
+            computers: twiceWithEqualFacts + [mac(3, profile: 400, approved: true)],
+            rule: StaleRule(days: 30), warningDays: 90, now: Date(), sections: .empty,
+            diskLevels: .defaults)
+        XCTAssertEqual(health?.managedCount, 2)
+        let expired = try figure(health, .profileExpired)
+        XCTAssertEqual(expired.count, 1)
+        XCTAssertEqual(expired.evaluated, 2)
+    }
+
+    // MARK: - The workbook
+
+    private func sheet(_ dataDir: URL) throws -> [[Int: String]] {
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook(),
+            now: Date())
+        try dash.writeManagementHealth()
+        let cells = try XCTUnwrap(dash.workbook.sheet(named: "Management Health")?.dedupedCells)
+        func text(_ value: CellValue) -> String {
+            switch value {
+            case .string(let s): s
+            case .int(let i): String(i)
+            case .double(let d): String(d)
+            case .bool(let b): String(b)
+            case .blank: ""
+            }
+        }
+        return Dictionary(grouping: cells, by: \.row).sorted { $0.key < $1.key }
+            .map { Dictionary(uniqueKeysWithValues: $0.value.map { ($0.col, text($0.value)) }) }
+    }
+
+    func testTheWorkbookCountsEachMacOnceAndShowsTheOneItCannotJudgeAsNotReported() throws {
+        let all = try sheet(try dataDir(fleet))
+        func row(_ label: String) throws -> [Int: String] {
+            try XCTUnwrap(all.first { $0[0] == label }, "no row \(label)")
+        }
+        // Mac-1 is expired and Mac-3 is not: 1 of the 2 Macs whose facts the merge kept.
+        XCTAssertEqual(try row("MDM profile expired"),
+                       [0: "MDM profile expired", 1: "1", 2: "2", 3: "Gap"])
+        XCTAssertEqual(try row("MDM not user-approved"),
+                       [0: "MDM not user-approved", 1: "1", 2: "2", 3: "Gap"])
+        // Recovery Lock is on for Mac-1 and Mac-3; Mac-2's rows disagree, so it is "Not reported".
+        XCTAssertEqual(try row("Recovery Lock"), [0: "Recovery Lock", 1: "2", 2: "0", 3: "1"])
+    }
+
+    func testTheWorkbookFiguresDoNotMoveWithoutADuplicate() throws {
+        let one = [mac(1, profile: -5, approved: false), mac(3, profile: 400, approved: true)]
+        let all = try sheet(try dataDir(one))
+        XCTAssertEqual(all.first { $0[0] == "MDM profile expired" },
+                       [0: "MDM profile expired", 1: "1", 2: "2", 3: "Gap"])
+        XCTAssertEqual(all.first { $0[0] == "Recovery Lock" },
+                       [0: "Recovery Lock", 1: "2", 2: "0", 3: "0"])
+    }
+
+    // MARK: - The HTML report
+
+    private func inputs(_ dataDir: URL) throws -> (HtmlReport, HtmlReport.Inputs) {
+        let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        return (report, report.loadInputs(for: Set(SectionID.allCases)))
+    }
+
+    func testTheHtmlReportCountsEachMacOnce() throws {
+        let pair = try inputs(try dataDir(fleet, folder: "jamf-cli-data"))
+        let health = pair.1.management
+        let expired = try figure(health, .profileExpired)
+        XCTAssertEqual(expired.count, 1)
+        XCTAssertEqual(expired.evaluated, 2)
+        XCTAssertEqual(health?.managedCount, 3, "Mac-2 is still a managed Mac in the base")
+        let lines = pair.0.attentionItems(pair.1, shown: []).map(\.text)
+        XCTAssertTrue(lines.contains(
+            "1 Mac has an expired MDM profile and is leaving management."), "\(lines)")
+        // The intervention rows still find the merged record by its ID: Mac-1's rows carry the
+        // finding, Mac-2's disagreeing rows carry none. The list is one row per `computers` row.
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(),
+            management: ManagementReport.interventionFindings(health))
+        let reasons = Dictionary(grouping: macs, by: { pair.0.inventoryName($0.item) })
+            .mapValues { $0.map(\.reason) }
+        let reason = "MDM profile expired; MDM not user-approved"
+        XCTAssertEqual(reasons["Mac-1"], [reason, reason])
+        XCTAssertNil(reasons["Mac-2"])
+    }
+
+    // MARK: - The daily summary
+
+    func testTheSummaryCountsEachMacOnceOverTheMacsWhoseFactsTheMergeKept() throws {
+        let dir = try dataDir(fleet)
+        let figures = ReportEngine.managementSummaryFigures(
+            dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+            maxCacheAgeHours: 0, now: Date())
+        let management = try XCTUnwrap(figures?.management)
+        XCTAssertEqual(management.mdmProfileNotExpired, Share(met: 1, of: 2))
+        XCTAssertEqual(management.userApprovedMdm, Share(met: 1, of: 2))
+    }
+
+    // MARK: - Parity with the card
+
+    /// The same rows read as the card reads them (`DeviceInventoryService.records`, one per Mac)
+    /// give the three readers' health: one Mac on two rows with one Jamf ID counts once in both.
+    func testTheReadersAndTheCardAgreeWhereOneMacHasTwoRows() throws {
+        let rows = twiceWithEqualFacts + [mac(3, profile: 400, approved: true)]
+        let now = Date()
+        let card = ManagementHealth(
+            records: DeviceInventoryService.records(
+                computerRows: rows, complianceRows: [], snapshotDate: now).records,
+            rule: StaleRule(days: 30), warningDays: 90, now: now, sections: .empty,
+            diskLevels: .defaults)
+        let reader = try XCTUnwrap(ManagementReport.health(
+            computers: rows, rule: StaleRule(days: 30), warningDays: 90, now: now,
+            sections: .empty, diskLevels: .defaults))
+        XCTAssertEqual(ManagementSummary(health: reader), ManagementSummary(health: card))
+        XCTAssertEqual(reader.managedCount, card.managedCount)
+    }
+}

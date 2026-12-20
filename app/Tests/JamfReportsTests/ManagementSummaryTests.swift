@@ -138,10 +138,9 @@ final class ManagementSummaryTests: XCTestCase {
             computers: rows, rule: StaleRule(days: 30), warningDays: 90, now: now, sections: .empty,
             diskLevels: .defaults))
         // The in-app card reads the merged records of the Devices load; the workbook, the HTML
-        // report and the summary writer read the raw rows through `ManagementReport.health`. They
-        // agree on one row per Mac, as here. Two rows with one Jamf ID count twice in the raw
-        // reader and once in the merged one; the summary follows the raw reader, as the
-        // workbook and the HTML report do.
+        // report and the summary writer read the raw rows through `ManagementReport.health`,
+        // which merges them the same way. Two rows with one Jamf ID are one Mac in both
+        // (`ManagementReadersMergedTests`).
         let merged = DeviceInventoryService.records(
             computerRows: rows, complianceRows: [], snapshotDate: now).records
         let fromCard = ManagementSummary(health: health(merged))

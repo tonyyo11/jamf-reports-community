@@ -18,7 +18,6 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Services/CompliancePostureService.swift": "the compliance proxy: summary.json records it whole fleet (`complianceIsProxy` reads whole in `scopeBasis`), so the screen counts the same security rows (Decision 4)",
         "Services/ExtensionAttributeService.swift": "class A: ea-results rows carry the device name only, so no row joins to the managed flag (Decision 4)",
         "Engine/MSCPChartDataBuilder.swift": "class A: reads dated ea-results snapshots only (Decision 4)",
-        "Engine/ManagementReport.swift": "Management Health",
         "Engine/ReportEngine+AccountNameReduce.swift": "collect-time snapshot rewrite",
         "Engine/ReportEngine+AccountNameReducers.swift": "collect-time snapshot rewrite",
         "Engine/ReportEngine+ChangeLog.swift": "records history; reads the unfiltered rows",
