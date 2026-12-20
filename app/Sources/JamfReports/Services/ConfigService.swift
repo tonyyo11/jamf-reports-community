@@ -847,6 +847,17 @@ enum ConfigService {
         throw ConfigError.linkedWorkspacesFolder(link: stored.standardizedFileURL, target: walk.end)
     }
 
+    /// `rejectLinkedWorkspacesFolder` for a writer that has the file's URL and not the root: when
+    /// `config` is a workspace's own config.yaml the app's workspaces folder is judged; a file
+    /// anywhere else (`scaffold --out`) has no workspaces folder.
+    static func rejectLinkedWorkspacesFolder(
+        forWriteTo config: URL, operation: String,
+        isSharedStorage: (URL) -> Bool = { sharedForLinkRefusal($0) }
+    ) throws {
+        guard SharedConfigPin.profile(forConfigAt: config) != nil else { return }
+        try rejectLinkedWorkspacesFolder(for: operation, isSharedStorage: isSharedStorage)
+    }
+
     /// A folder path resolved the way the kernel does, one component at a time: `..` goes to the
     /// parent of the folder reached so far (after a link, the parent of the folder the link
     /// leads to), and a link's text is resolved from the folder that holds the link.
