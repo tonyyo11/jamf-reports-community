@@ -260,6 +260,21 @@ final class CollectedEACandidatesTests: XCTestCase {
             "The collected values file could not be read, so no values are shown.")
     }
 
+    /// Free text has no type to adopt, so a text candidate with values is offered and not
+    /// preselected, beside one that guesses a type and is.
+    func test_aTextCandidateWithValuesIsOfferedButNotPreselected() throws {
+        let values = #"""
+            [{"definition_id":"1","device":"Mac-1","ea_name":"Falcon","value":"Yes"},
+             {"definition_id":"2","device":"Mac-1","ea_name":"Owner","value":"alice"},
+             {"definition_id":"2","device":"Mac-2","ea_name":"Owner","value":"bob"}]
+            """#
+        let dir = try dataFolder(values: values, definitions: Self.definedOnce)
+        let state = CollectedEACandidates.load(dataDir: dir, tracked: []).sheetState
+        XCTAssertEqual(state.proposals.map(\.name), ["Declared", "Falcon", "Owner"])
+        XCTAssertEqual(state.proposals.first { $0.name == "Owner" }?.type, "text")
+        XCTAssertEqual(state.selected, ["Falcon"], "Owner is free text; Declared has no value")
+    }
+
     /// A refused data folder reads nothing: the empty state and the notice say so, not "collected
     /// yet".
     @MainActor

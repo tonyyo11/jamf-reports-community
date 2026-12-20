@@ -103,40 +103,87 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertEqual(offenders, [], "read the scope through ScreenLoad.scope(of:stillCurrent:)")
     }
 
-    /// Every screen that paints the saved scope restarts its read when a save or a collect may
-    /// have moved it: its task key names the store's reload key. A screen keyed on its profile
-    /// alone shows the old setting until a tab switch.
+    /// Each screen that reads the saved scope, and the statements that restart its read when a
+    /// save or a collect may have moved it: the key sits inside the `.task(id:)` or `.onChange`
+    /// that runs the read (or, for the three that build the id elsewhere, in the helper the id
+    /// names). A screen keyed on its profile alone shows the old setting until a tab switch.
+    private static let restartingStatements: [String: [String]] = [
+        "AuditView.swift": [#"\.onChange\(of: workspace\.savedScopeLoadKey\(\)\)"#],
+        "CompliancePostureView.swift": [
+            #"\.task\(id: workspace\.savedScopeLoadKey\(reloads: reloads\)\)"#],
+        "OutreachView.swift": [
+            #"\.task\(id: workspace\.savedScopeLoadKey\(reloads: reloads\)\)"#],
+        "SecurityPostureView.swift": [
+            #"\.task\(id: workspace\.savedScopeLoadKey\(reloads: reloads\)\)"#],
+        "TrendsView.swift": [
+            #"\.task\(id: workspaceStore\.savedScopeLoadKey\(reloads: reloadCount\)\)"#],
+        "ConfigScoreFactorsCard.swift": [
+            #"\.task\(id: reloadKey\(factors\)\)"#,
+            #"\[workspace\.savedScopeLoadKey\(\)\] \+ factors"#],
+        "OverviewView+Layout.swift": [#"health: workspace\.overviewHealthLoadKey"#],
+        "SchoolOverviewView.swift": [
+            #"\.task\(id: "\\\(dataSource\)\|\\\(reloads\)\|\\\(scopeKey\)"\)"#,
+            #""\\\(workspace\.overviewReloadCount\)""#],
+        "WholeFleetCaption.swift": [#"loadKey: workspace\.overviewHealthLoadKey"#],
+    ]
+
+    /// Code only: whole-line comments and trailing comments dropped, so a comment that names
+    /// the key cannot satisfy the scan.
+    private func codeOnly(_ url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> String in
+                let text = String(line)
+                guard let comment = text.range(of: " //") else { return text }
+                return String(text[..<comment.lowerBound])
+            }
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
+    }
+
     func testEveryScreenThatReadsTheSavedScopeReloadsItOnASaveOrACollect() throws {
         let views = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Views")
-        let reloading = ["savedScopeLoadKey(", "overviewHealthLoadKey", "overviewReloadCount"]
-        var readers: [String] = []
-        var unkeyed: [String] = []
+        var readers: Set<String> = []
         for case let url as URL in try XCTUnwrap(FileManager.default.enumerator(
             at: views, includingPropertiesForKeys: nil)) where url.pathExtension == "swift" {
-            // Code only, so a comment naming the key cannot satisfy it, and not the line that
-            // loads the Mac list (`loadFleetDevices`), which keys on the same store key for a read
-            // that is not the scope's. A screen may build its key in a helper, so the name only
-            // has to appear in the code that is left.
-            let lines = try String(contentsOf: url, encoding: .utf8)
-                .split(separator: "\n", omittingEmptySubsequences: false)
-                .filter {
-                    !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
-                        && !$0.contains("loadFleetDevices")
-                }
-            let text = lines.joined(separator: "\n")
-            // `FleetScope(config:)` is the card that decodes config.yaml once and builds its scope
-            // from that decode instead of loading it again.
+            // Not the line that loads the Mac list (`loadFleetDevices`), which keys on the same
+            // store key for a read that is not the scope's. `FleetScope(config:)` is the card
+            // that decodes config.yaml once and builds its scope from that decode.
+            let text = try codeOnly(url).split(separator: "\n")
+                .filter { !$0.contains("loadFleetDevices") }.joined(separator: "\n")
             guard text.contains("FleetScope.load(") || text.contains("ScreenLoad.scope(")
-                || text.contains("FleetScope(config:") else {
-                continue
+                || text.contains("FleetScope(config:") else { continue }
+            readers.insert(url.lastPathComponent)
+            let wanted = Self.restartingStatements[url.lastPathComponent]
+            XCTAssertNotNil(wanted, "\(url.lastPathComponent) reads the saved scope: name how its "
+                + "read restarts in restartingStatements")
+            for pattern in wanted ?? [] {
+                XCTAssertNotNil(
+                    text.range(of: pattern, options: .regularExpression),
+                    "\(url.lastPathComponent): no code line matches \(pattern)")
             }
-            readers.append(url.lastPathComponent)
-            if !reloading.contains(where: text.contains) { unkeyed.append(url.lastPathComponent) }
         }
-        XCTAssertGreaterThanOrEqual(readers.count, 9, "the scan found its readers: \(readers)")
-        XCTAssertEqual(unkeyed, [], "key the read on workspace.savedScopeLoadKey(reloads:)")
+        XCTAssertEqual(readers, Set(Self.restartingStatements.keys),
+                       "a listed screen no longer reads the saved scope, or a reader is unlisted")
+    }
+
+    /// The save leg of the key: a config save raises the count the key reads, and the read the
+    /// screens then make sees the saved setting.
+    func testASavedConfigMovesTheKeyAndTheScopeReadSeesTheNewSetting() async throws {
+        let store = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
+            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+        store.profile = profile
+        try await store.loadConfig()
+        XCTAssertTrue(store.configState.excludeUnmanaged, "set up: the fixture has the switch on")
+        let before = store.savedScopeLoadKey()
+        store.configState.excludeUnmanaged = false
+        try await store.saveConfig()
+        XCTAssertNotEqual(before, store.savedScopeLoadKey(), "a save restarts the screens' reads")
+        let scope = await ScreenLoad.scope(of: store, stillCurrent: { true })
+        XCTAssertEqual(scope?.excludesUnmanaged, false)
     }
 
     /// The Security Posture fixes live at their call sites in the view: the empty state asks the
@@ -146,7 +193,11 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         let view = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Views/SecurityPostureView.swift")
+        // Code only: a call that is commented out must not satisfy the scan.
         let source = try String(contentsOf: view, encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
         for call in [
             #"if Self\.showsActionItemsWithNoKeptMac\(snapshot\) \{ actionItemsCard \}"#,
             #"Self\.exposureHeadline\(exposure, total: Self\.versionRowsTotal\(snapshot\)\)"#,
@@ -168,9 +219,9 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
 
     /// Overview reads the saved scope inside its live-sections read, so the end of a config save
     /// or a collect (each raises `overviewReloadCount`) has to restart that read, as it does for
-    /// Trends, Fleet and the School overview. `saveConfig` raising the count is the store's own
-    /// (`WorkspaceStore.swift`, "Re-saving drops the orphaned sequence items"); this covers the
-    /// key the read restarts on, with `noteBackgroundRunEnded` standing in for the bump.
+    /// Trends, Fleet and the School overview. This covers the key the read restarts on, with
+    /// `noteBackgroundRunEnded` standing in for the bump; the save raising it is
+    /// `testASavedConfigMovesTheKeyAndTheScopeReadSeesTheNewSetting`.
     func testOverviewReadsItsSavedScopeAgainWhenTheReloadCountMoves() throws {
         let store = liveStore()
         let before = OverviewView.liveTaskKey(

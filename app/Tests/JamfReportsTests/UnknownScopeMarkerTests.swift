@@ -60,7 +60,9 @@ final class UnknownScopeMarkerTests: XCTestCase {
 
     func testADayWithAnotherKeyIsNotReadAsLeftOutAgainstTheSavedSetting() {
         let odd = day(RecordedFleetScope(key: nil, macsKey: "banana", macsLeftOut: 3))
-        for note in FleetScopeNote.forSummary(odd, saved: .whole, reach: .macs) {
+        let notes = FleetScopeNote.forSummary(odd, saved: .whole, reach: .macs)
+        XCTAssertFalse(notes.isEmpty, "the day still says 3 were left out")
+        for note in notes {
             XCTAssertNil(note.switchedSinceRun, "could not say, so not 'turned off since'")
         }
     }

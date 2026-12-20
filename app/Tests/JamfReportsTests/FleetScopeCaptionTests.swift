@@ -125,6 +125,29 @@ final class FleetScopeCaptionTests: XCTestCase {
         XCTAssertTrue(figures.contains("macOS Version Distribution"), "\(figures)")
     }
 
+    /// The exposure card is drawn from the feed `load` reads, so the note names it through `load`
+    /// (not only through the helper): after the version card, and not at all without a feed.
+    func testThePostureNoteNamesTheExposureCardThroughLoadWhenTheFeedHasAFigure() throws {
+        try fixture.install()
+        let before = try XCTUnwrap(
+            SecurityPostureService.load(profile: profile, scope: FleetScopeWorkspace.on).scopeNote)
+        XCTAssertFalse(before.wholeFleetFigures.contains("Actively Exploited Vulnerabilities"),
+                       "no cached feed, no figure: \(before.wholeFleetFigures)")
+        let feedFolder = fixture.dataDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: feedFolder, withIntermediateDirectories: true)
+        try Data(#"""
+            {"OSVersions": [{"OSVersion": "Sequoia 15", "SecurityReleases": [
+              {"ProductVersion": "15.8.3", "ReleaseDate": "2026-11-20T00:00:00Z",
+               "ActivelyExploitedCVEs": ["CVE-2026-0003"]}]}]}
+            """#.utf8).write(to: feedFolder.appendingPathComponent("macos_data_feed.json"))
+        let posture = SecurityPostureService.load(profile: profile, scope: FleetScopeWorkspace.on)
+        XCTAssertNotNil(posture.exposure, "set up: the feed gives the card a figure")
+        let figures = try XCTUnwrap(posture.scopeNote).wholeFleetFigures
+        let version = try XCTUnwrap(figures.firstIndex(of: "macOS Version Distribution"))
+        let exposure = try XCTUnwrap(figures.firstIndex(of: "Actively Exploited Vulnerabilities"))
+        XCTAssertLessThan(version, exposure, "the version card first: \(figures)")
+    }
+
     func testThePostureNoteStaysOffWithTheSwitchOff() throws {
         try fixture.install()
         XCTAssertNil(SecurityPostureService.load(profile: profile, scope: .whole).scopeNote)
