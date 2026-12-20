@@ -406,8 +406,10 @@ struct FleetScopeNote: Sendable, Equatable {
     /// hidden, so the note is no loss to draw. A count that could not be read, a source that
     /// could not be read and a flip since the run are not a measured zero.
     var leftNothingOut: Bool {
-        // A nil mobile or unplatformed count is none here: a mobile count that could not be made
-        // is `mobileUncounted`, and a Mac source that could not be read is `unreadableSources`.
+        // A nil mobile or unplatformed count is none here: the writer sets a mobile count with its
+        // key and flags a count it could not make as `mobileUncounted` (no key), and a Mac source
+        // that could not be read is `unreadableSources`. A marker hand-edited to a key with no
+        // readable count reads as none: the decoder keeps only counts of 0 and up.
         (macsAbsent || macsLeftOut == 0) && !mobileUncounted && (mobileLeftOut ?? 0) == 0
             && (unplatformedLeftOut ?? 0) == 0 && unreadableSources.isEmpty
             && switchedSinceRun == nil && (macsLeftOut != nil || mobileLeftOut != nil)

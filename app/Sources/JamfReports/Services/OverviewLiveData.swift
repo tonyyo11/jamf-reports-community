@@ -308,7 +308,8 @@ enum OverviewLiveDataLoader {
     /// kept Macs), else the day's total plus the overview's own unmanaged count.
     /// `overviewUnmanaged` is `OverviewLiveData`'s, today's, so only that fallback is approximate.
     /// A scoped day whose left-out count cannot be read has no whole fleet: 0, as with no summary,
-    /// which every agent card reads as an unknown fleet (`fleetCount <= 0`), never as no Macs.
+    /// which every agent card reads as an unknown fleet (`fleetCount <= 0`), never as no Macs:
+    /// it drops "of N" and keeps the loader's share, over the Macs `ea-results` lists.
     static func wholeFleetMacs(of summary: DailySummary?, overviewUnmanaged: Int? = nil) -> Int {
         guard let summary else { return 0 }
         guard let marker = summary.fleetScope, marker.macsKey != nil else {
