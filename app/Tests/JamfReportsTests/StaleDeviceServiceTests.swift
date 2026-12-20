@@ -476,4 +476,33 @@ final class StaleDeviceServiceTests: XCTestCase {
             OutreachView.tierToShow(.inactive, counts: [.offline: 2, .inactive: 1]), .inactive)
         XCTAssertEqual(OutreachView.tierToShow(.offline, counts: [.recent: 9]), .offline)
     }
+    /// The tier ranges the Outreach tiles and the workbook labels print are the days the tiers
+    /// bucket by: each tier's first and last day are in it, the day before its first is not, and
+    /// the tiers run on without a gap or an overlap, at the default threshold and others.
+    func testEveryTierRangeIsTheDaysTheTierBucketsBy() {
+        for staleDays in [7, 14, 30, 90] {
+            var next = 0
+            for tier in StaleDeviceService.Tier.allCases {
+                let days = tier.days(staleDays: staleDays)
+                XCTAssertEqual(days.first, next, "\(tier) at \(staleDays)")
+                XCTAssertEqual(
+                    StaleDeviceService.Tier.tier(for: days.first, staleDays: staleDays), tier)
+                if let last = days.last {
+                    XCTAssertEqual(
+                        StaleDeviceService.Tier.tier(for: last, staleDays: staleDays), tier)
+                    next = last + 1
+                } else {
+                    XCTAssertEqual(tier, .dormant, "only the oldest tier has no last day")
+                    let far = days.first + 10_000
+                    XCTAssertEqual(
+                        StaleDeviceService.Tier.tier(for: far, staleDays: staleDays), tier)
+                }
+            }
+        }
+        XCTAssertEqual(
+            StaleDeviceService.Tier.allCases.map { $0.dayRange(staleDays: 30, separator: "-") },
+            ["0-30d", "31-90d", "91-180d", "180d+"], "the labels readers find rows by")
+        XCTAssertEqual(
+            StaleDeviceService.Tier.dormant.dayRange(staleDays: 14, separator: "-"), "84d+")
+    }
 }

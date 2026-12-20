@@ -157,11 +157,22 @@ enum ScheduledRunSignals {
 
     /// The run-log line for a stored day dated after `today`, nil when there is none: a clock
     /// that ran ahead on the machine that wrote it, or a file put there, left out of the alerts
-    /// and the digest, so it is not found by their silence.
-    static func laterDayNote(in summaries: [DailySummary], today: String) -> String? {
+    /// and the digest, so it is not found by their silence. `consumer` is the one leaving it out.
+    static func laterDayNote(
+        in summaries: [DailySummary], today: String, by consumer: String
+    ) -> String? {
         guard let later = summaries.last, later.date > today else { return nil }
         return "[warn] a stored summary is dated \(later.date), after today (\(today)); "
-            + "alerts and the digest leave it out"
+            + "\(consumer) leaves it out"
+    }
+
+    private static func reportLaterDay(
+        in summaries: [DailySummary], today: String, by consumer: String,
+        recorder: ScheduledRunRecorder?
+    ) {
+        guard let note = laterDayNote(in: summaries, today: today, by: consumer) else { return }
+        AppLogger.webhook.warning("\(note, privacy: .private)")
+        recorder?.record(note)
     }
 
     /// The digest's English `Changes` text: counts only, never a device. Parts (Macs, patch,
@@ -256,11 +267,14 @@ enum ScheduledRunSignals {
     ) async {
         guard let notify = SharedConfigPin.effectiveNotify(config?.notify, profile: profile),
               notify.isUsable else { return }
-        let changes = notify.resolvedDetail == .full
-            ? digestChanges(
-                summaries: TrendStore.readSummaries(profile: profile, now: now),
-                today: SummaryJSONParser.dateFormatter.string(from: now))
-            : nil
+        var changes: FleetChangeSummary?
+        if notify.resolvedDetail == .full {
+            let summaries = TrendStore.readSummaries(profile: profile, now: now)
+            let today = SummaryJSONParser.dateFormatter.string(from: now)
+            reportLaterDay(
+                in: summaries, today: today, by: "the success digest", recorder: recorder)
+            changes = digestChanges(summaries: summaries, today: today)
+        }
         let facts = successFacts(
             detail: notify.resolvedDetail, profile: profile, mode: mode,
             artifact: artifact, sheetFailures: sheetFailures,
@@ -494,10 +508,7 @@ enum ScheduledRunSignals {
         let summaries = TrendStore.readSummaries(profile: profile, now: now)
         guard let newest = summaries.last else { return }
         let today = SummaryJSONParser.dateFormatter.string(from: now)
-        if let note = laterDayNote(in: summaries, today: today) {
-            AppLogger.webhook.warning("\(note, privacy: .private)")
-            recorder?.record(note)
-        }
+        reportLaterDay(in: summaries, today: today, by: "alert evaluation", recorder: recorder)
         // Only evaluate a summary this run actually wrote today. A day that
         // produced no fresh summary (e.g. no source landed) leaves an older
         // newest-summary that would be carded as if it were today's — skip it.
@@ -620,8 +631,12 @@ enum ScheduledRunSignals {
         for rule in configured where !resolved.contains(rule) {
             let metricStr = rule.metric ?? "(none)"
             let whenStr = rule.when ?? "(none)"
+            let cause = rule.lookbackIsAccepted
+                ? "unknown metric/operator or invalid threshold"
+                : "lookback_days \(rule.resolvedLookbackDays) "
+                    + "outside 1 to \(AlertRule.maxLookbackDays)"
             let message = "[warn] alert rule ignored — metric='\(metricStr)' when='\(whenStr)': "
-                + "unknown metric/operator, invalid threshold or lookback_days outside 1 to 365"
+                + cause
             AppLogger.webhook.warning("\(message, privacy: .private)")
             recorder?.record(message)
         }

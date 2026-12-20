@@ -41,6 +41,14 @@ final class OutreachViewTests: XCTestCase {
         XCTAssertEqual(none.spoken, "Unknown", "no date: not '- days since check-in'")
     }
 
+    /// The copied CSV keeps its English words: a day count, "never" or a dash.
+    func testTheCopiedCSVAgeStaysEnglish() {
+        XCTAssertEqual(OutreachView.csvAge(.days(5), fallbackDays: 9), "5")
+        XCTAssertEqual(OutreachView.csvAge(.never, fallbackDays: nil), "never")
+        XCTAssertEqual(OutreachView.csvAge(nil, fallbackDays: 7), "7")
+        XCTAssertEqual(OutreachView.csvAge(nil, fallbackDays: nil), "\u{2014}")
+    }
+
     // MARK: - Days Since colour
 
     private func daysSinceColor(_ age: StaleAge?, days: Int) -> Color {

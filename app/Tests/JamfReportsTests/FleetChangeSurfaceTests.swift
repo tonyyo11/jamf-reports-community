@@ -127,9 +127,11 @@ final class FleetChangeSurfaceTests: XCTestCase {
                        "the history ends at today, so a drop rule's prior is an earlier day")
         XCTAssertNil(ScheduledRunSignals.dayDated("2026-11-04", in: summaries))
         let note = try XCTUnwrap(
-            ScheduledRunSignals.laterDayNote(in: summaries, today: "2026-11-02"))
+            ScheduledRunSignals.laterDayNote(
+                in: summaries, today: "2026-11-02", by: "the digest"))
         XCTAssertTrue(note.contains("2026-11-03") && note.hasPrefix("[warn]"), note)
-        XCTAssertNil(ScheduledRunSignals.laterDayNote(in: summaries, today: "2026-11-03"))
+        XCTAssertNil(ScheduledRunSignals.laterDayNote(
+            in: summaries, today: "2026-11-03", by: "the digest"))
     }
 
     // MARK: - Overview

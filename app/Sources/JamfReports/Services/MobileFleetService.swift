@@ -267,8 +267,9 @@ struct MobileFleetService: Sendable {
         /// nil when none was read.
         var inventoryKind: String?
         /// A mobile device file of either kind is on disk and neither it nor the list could be
-        /// read: the rows are missing because the read failed, which a count of 0 devices does
-        /// not say.
+        /// read, or a link sits at the newest stamp of the kind the rows came from (of either
+        /// kind when none were read): the rows are missing or stand in from an older file
+        /// because the read failed, which a count of 0 devices does not say.
         var inventoryUnreadable = false
 
         // MARK: - Computed properties
@@ -490,10 +491,13 @@ struct MobileFleetService: Sendable {
             listURL: listURL, inventoryURL: source?.url, inventoryRows: source?.devices,
             profilesURL: newest("classic-ios-profiles"))
         snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
-        // The picker drops a link planted at the newest stamp, which would read as no devices
-        // or let an older file stand in; the other readers ask `newestIsPlanted` first too.
+        // The picker drops a link planted at the newest stamp, which would read as no devices or
+        // let an older file of its kind stand in; the other readers ask `newestIsPlanted` first
+        // too. Rows read from the other kind stay a read inventory, so only the kind the rows
+        // came from counts, or either kind when none were read.
         let planted = [deviceKind, legacyInventoryKind].contains {
-            ServerHealth.newestIsPlanted(dataDir: dir, kind: $0)
+            (snapshot.inventoryKind == nil || snapshot.inventoryKind == $0)
+                && ServerHealth.newestIsPlanted(dataDir: dir, kind: $0)
         }
         snapshot.inventoryUnreadable = planted
             || (!candidates.isEmpty && !snapshot.inventoryCollected)

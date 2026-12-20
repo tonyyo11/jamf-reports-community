@@ -123,10 +123,8 @@ struct OutreachView: View {
     }
 
     /// The same age in the copied CSV, which stays English like every export.
-    private func csvAge(_ device: DeviceInventoryRecord) -> String {
-        guard let age = device.staleAge(staleRule, now: screenNow) else {
-            return device.daysSinceContact.map(String.init) ?? "\u{2014}"
-        }
+    static func csvAge(_ age: StaleAge?, fallbackDays: Int?) -> String {
+        guard let age else { return fallbackDays.map(String.init) ?? "\u{2014}" }
         return age.days.map(String.init) ?? "never"
     }
 
@@ -253,14 +251,10 @@ struct OutreachView: View {
     }
 
     private func tierSubtitle(for tier: StaleDeviceService.Tier) -> String {
-        let s = configuredStaleDays
-        switch tier {
-        case .recent:   return L("0-\(s) days")
-        case .offline:  return L("\(s + 1)-\(3 * s) days")
-        case .inactive: return L("\(3 * s + 1)-\(6 * s) days")
-        // Dormant starts the day after Inactive ends (181+ at 30), not on its last day.
-        case .dormant:  return L("\(6 * s + 1)+ days")
-        }
+        let days = tier.days(staleDays: configuredStaleDays)
+        // The oldest tier starts the day after the one before ends (181+ at 30).
+        guard let last = days.last else { return L("\(days.first)+ days") }
+        return tier == .recent ? L("0-\(last) days") : L("\(days.first)-\(last) days")
     }
 
     private var tierSelector: some View {
@@ -462,7 +456,9 @@ struct OutreachView: View {
             let serial = StaleDeviceService.csvField(device.displaySerial)
             let email = StaleDeviceService.csvField(device.email)
             let dept = StaleDeviceService.csvField(device.department)
-            csv += "\(name),\(serial),\(email),\(dept),\(csvAge(device))\n"
+            let age = Self.csvAge(
+                device.staleAge(staleRule, now: screenNow), fallbackDays: device.daysSinceContact)
+            csv += "\(name),\(serial),\(email),\(dept),\(age)\n"
         }
         copy(text: csv, then: L("Copied table data"))
     }

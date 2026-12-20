@@ -42,9 +42,8 @@ struct ReportNarrativeInput: Sendable {
         appendPct(&lines, "FileVault coverage", metrics.fileVaultPct)
         appendPct(&lines, "SIP coverage", metrics.sipPct)
         appendPct(&lines, "Firewall coverage", metrics.firewallPct)
-        let days = metrics.staleDays ?? 30
         func range(_ tier: StaleDeviceService.Tier) -> String {
-            tier.dayRange(staleDays: days, separator: "-")
+            tier.dayRange(staleDays: metrics.staleDays, separator: "-")
         }
         appendInt(&lines, "Recently seen devices (\(range(.recent)))", metrics.recentCount)
         appendInt(&lines, "Stale devices offline (\(range(.offline)))", metrics.offlineCount)

@@ -3208,8 +3208,8 @@ struct CoreDashboard: Sendable {
         var sipPct: Double?
         var firewallPct: Double?
         /// The stale threshold the four tier counts were bucketed under, which names their
-        /// day ranges; nil reads as the 30-day default.
-        var staleDays: Int?
+        /// day ranges.
+        var staleDays = 30
         var recentCount: Int?
         var offlineCount: Int?
         var inactiveCount: Int?
@@ -3393,8 +3393,8 @@ struct CoreDashboard: Sendable {
     /// The Executive Summary's tier row label, naming the day range of the stale threshold the
     /// counts used ("Recent (0–30d)", "Stale — Offline (31–90d)" at the default). English, as
     /// every workbook label is.
-    private static func tierLabel(_ tier: StaleDeviceService.Tier, staleDays: Int?) -> String {
-        let range = tier.dayRange(staleDays: staleDays ?? 30, separator: "–")
+    private static func tierLabel(_ tier: StaleDeviceService.Tier, staleDays: Int) -> String {
+        let range = tier.dayRange(staleDays: staleDays, separator: "–")
         switch tier {
         case .recent: return "Recent (\(range))"
         case .offline: return "Stale — Offline (\(range))"

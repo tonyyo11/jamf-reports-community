@@ -330,7 +330,7 @@ Opt-in threshold alerting, off by default. Each rule in `alerts.rules` names a m
 (`filevault_pct`, `patch_pct`, `stale_count`, the mobile figures such as
 `mobile_stale_count`, and similar daily-summary fields), a
 comparison (`below`, `above`, or `drops_more_than`), a `threshold`, and — for
-`drops_more_than` only — a `lookback_days` (default 7, 1 to 365; outside that the rule is
+`drops_more_than` only — a `lookback_days` (default 7, 1 to 3650; outside that the rule is
 ignored). Rules are evaluated only on
 scheduled runs that actually collect fresh data (a `jamf-cli-only` schedule generates
 from cache and never evaluates alerts). When a rule trips, one attention card posts to

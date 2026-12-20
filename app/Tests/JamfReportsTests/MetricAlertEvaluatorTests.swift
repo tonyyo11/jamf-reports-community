@@ -415,16 +415,16 @@ final class MetricAlertEvaluatorTests: XCTestCase {
     /// the cutoff on today or later and the rule would compare against yesterday. It resolves to
     /// no rule instead, as does one past the year of history the app keeps; `below` and `above`
     /// have no lookback and keep resolving whatever the key says.
-    func testADropRuleWithALookbackOutsideOneToAYearResolvesToNoRule() {
+    func testADropRuleWithALookbackOutsideOneToTenYearsResolvesToNoRule() {
         func resolved(_ when: String, _ lookback: Int?) -> Int {
             AlertsConfig(enabled: true, rules: [AlertRule(
                 metric: "patch_pct", when: when, threshold: 5, lookbackDays: lookback)])
                 .resolvedRules.count
         }
-        for kept in [nil, 1, 7, 365] {
+        for kept in [nil, 1, 7, 3650] {
             XCTAssertEqual(resolved("drops_more_than", kept), 1, "\(String(describing: kept))")
         }
-        for dropped in [0, -30, 366, 100_000] {
+        for dropped in [0, -30, 3651, 100_000] {
             XCTAssertEqual(resolved("drops_more_than", dropped), 0, "\(dropped)")
         }
         for stray in [-1, 0, 100_000] {

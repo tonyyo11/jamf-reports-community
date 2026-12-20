@@ -565,8 +565,8 @@ final class ConfigDoctorServiceTests: XCTestCase {
 
     /// A drop rule whose `lookback_days` the app refuses is named as ignored, like any other
     /// rule it drops; the same key on a `below` rule, or a valid one, gets no row.
-    func testADropRuleWithALookbackOutsideOneToAYearIsNamedAsIgnored() throws {
-        let rules = [0, -30, 100_000].map {
+    func testADropRuleWithALookbackOutsideOneToTenYearsIsNamedAsIgnored() throws {
+        let rules = [0, -30, 3651].map {
             "    - {metric: patch_pct, when: drops_more_than, threshold: 5, lookback_days: \($0)}\n"
         } + ["    - {metric: patch_pct, when: drops_more_than, threshold: 5, lookback_days: 1}\n",
              "    - {metric: patch_pct, when: below, threshold: 90, lookback_days: -1}\n"]

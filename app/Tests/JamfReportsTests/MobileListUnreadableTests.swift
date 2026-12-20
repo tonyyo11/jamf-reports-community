@@ -53,6 +53,16 @@ final class MobileListUnreadableTests: XCTestCase {
         }
     }
 
+    /// Rows read from one kind stay a read inventory whatever sits at the other kind's newest
+    /// stamp, as `testRowsReadFromTheOtherKindMeanTheInventoryWasRead` pins for a corrupt file.
+    func testALinkInTheKindTheRowsDidNotComeFromDoesNotFlagTheInventory() throws {
+        for (read, other) in [(kinds[0], kinds[1]), (kinds[1], kinds[0])] {
+            let root = try dataDir([read: "[]"])
+            try plantLink(kind: other, stamp: "20261102T060000", in: root)
+            XCTAssertFalse(MobileFleetService.load(dataDir: root).inventoryUnreadable, read)
+        }
+    }
+
     private func plantLink(kind: String, stamp: String, in root: URL) throws {
         let dir = root.appendingPathComponent(kind, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

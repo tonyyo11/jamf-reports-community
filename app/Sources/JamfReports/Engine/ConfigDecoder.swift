@@ -1147,9 +1147,10 @@ struct AlertRule: Decodable, Sendable, Equatable {
     /// rule: a larger value is a typo (`1e19`), and the rule is dropped.
     static let maxThreshold: Double = 1_000_000_000
 
-    /// The longest `lookback_days` a drop rule may carry: the year of history the app keeps by
-    /// default (`retention.snapshot_keep_days`). A longer value finds no prior and never fires.
-    static let maxLookbackDays = 365
+    /// The longest `lookback_days` a drop rule may carry: ten years, a typo guard. The daily
+    /// summaries are kept for ever unless `retention.include_summaries` is on, so a long
+    /// lookback can still find its prior; a value past ten years never will.
+    static let maxLookbackDays = 3650
 
     var metric: String?
     var when: String?
