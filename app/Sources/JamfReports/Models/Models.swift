@@ -295,6 +295,10 @@ struct SecurityAgent: Identifiable, Sendable {
     enum Trend: String, Sendable { case up, flat, down }
     var id: String { name }
     let name: String
+    /// `name` and `column` come from config.yaml, so a screen shows them capped and cleaned like
+    /// any file text; `name` stays as written for identity.
+    var displayName: String { ConfigSchema.displayText(name) }
+    var displayColumn: String { ConfigSchema.displayText(column) }
     let installed: Int
     let pct: Double
     let column: String

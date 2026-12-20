@@ -7,12 +7,13 @@ import XCTest
 final class ConfigLabelDisplayTests: XCTestCase {
     private let hostile = "\u{202E}" + String(repeating: "A", count: 100) + "\u{200B}\u{2060}"
 
-    private func assertShown(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        // The 60-character name plus the longest word a label adds ("… connected").
-        XCTAssertLessThanOrEqual(text.count, 60 + " connected".count, file: file, line: line)
-        for scalar in ["\u{202E}", "\u{200B}", "\u{2060}"] {
-            XCTAssertFalse(text.contains(scalar), "format character left in \(text)",
-                           file: file, line: line)
+    /// `extra` is what the label's own template adds around the name (" connected" by default).
+    private func assertShown(_ text: String, extra: Int = 10, file: StaticString = #filePath,
+                             line: UInt = #line) {
+        XCTAssertLessThanOrEqual(text.count, 60 + extra, file: file, line: line)
+        for scalar in [0x202E, 0x200B, 0x2060] as [UInt32] {
+            XCTAssertFalse(text.unicodeScalars.contains { $0.value == scalar },
+                           "format character left in \(text)", file: file, line: line)
         }
     }
 
@@ -35,8 +36,19 @@ final class ConfigLabelDisplayTests: XCTestCase {
             SecurityScoreFactor(.agent, weight: 1, target: "Jamf Protect").label(),
             "Jamf Protect connected")
         // The factor's identity keeps the name as written; only its printed label is cleaned.
-        XCTAssertEqual(SecurityScoreFactor(.agent, weight: 1, target: "Jamf Protect").id,
-                       "agent:Jamf Protect")
+        XCTAssertEqual(SecurityScoreFactor(.agent, weight: 1, target: hostile).id,
+                       "agent:" + hostile)
+    }
+
+    func testAnAgentNameAndColumnAreShownCleanAndKeepTheirIdentity() {
+        let agent = SecurityAgent(name: hostile, installed: 3, pct: 50, column: hostile, trend: nil)
+        assertShown(agent.displayName)
+        assertShown(agent.displayColumn)
+        XCTAssertEqual(agent.id, hostile, "the name stays as written for identity")
+        assertShown(DeviceRisk.Factor.securityAgentDisconnected
+            .displayLabel(agentName: hostile), extra: 20)
+        assertShown(DeviceRisk.Factor.securityAgentDisconnected
+            .remediation(agentName: hostile), extra: 40)
     }
 
     /// A word wider than the row followed by 30,000 zero-width characters stays linear: the

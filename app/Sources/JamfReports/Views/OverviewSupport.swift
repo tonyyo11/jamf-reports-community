@@ -89,7 +89,7 @@ struct AgentCardView: View {
         let riskNote = agentRiskNote(agent: agent, fleetCount: fleetCount, format: percentFormat)
 
         return VStack(alignment: .leading, spacing: 4) {
-            Text(agent.name).font(.footnote.weight(.semibold))
+            Text(agent.displayName).font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.Colors.fg)
             Text(percentFormat.text(pct))
                 .font(Theme.Fonts.serif(summaryKPISize, weight: .bold))
@@ -170,7 +170,7 @@ func agentCardAccessibilityLabel(
     agent: SecurityAgent, fleetCount: Int, format: PercentFormat
 ) -> String {
     var parts: [String] = [
-        L("\(agent.name): \(format.numberText(agent.pct))% coverage"),
+        L("\(agent.displayName): \(format.numberText(agent.pct))% coverage"),
     ]
     if fleetCount > 0 {
         parts.append(L("\(agent.installed) of \(fleetCount) installed"))

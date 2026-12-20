@@ -1858,7 +1858,8 @@ struct ReportEngine: Sendable {
             if let rc = baseline?.ruleCount { footer += " · Baseline: \(rc) auditable rules" }
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
-            let donutTitle = "\(result.name) — compliance bands, all Macs"
+            let shownName = ConfigSchema.displayText(result.name)
+            let donutTitle = "\(shownName) — compliance bands, all Macs"
             if let png = ChartRenderer.donutChart(slices: slices, title: donutTitle, footer: footer,
                                                   asOf: eaResultsDate) {
                 let fname = "mscp-donut-\(idx).png"
@@ -1882,7 +1883,8 @@ struct ReportEngine: Sendable {
         guard !points.isEmpty else { return embedRow }
 
         let stackSeries = MSCPChartDataBuilder.toStackedSeries(points: points)
-        let trendTitle = "mSCP/STIG Compliance Trend — \(primaryBaseline.name)"
+        let shownBaseline = ConfigSchema.displayText(primaryBaseline.name)
+        let trendTitle = "mSCP/STIG Compliance Trend — \(shownBaseline)"
         // The trend leaves No Data out (no area to stack it in); say how many, so its total
         // is not read against the donut's.
         let noData = points.last?.counts.noData ?? 0
