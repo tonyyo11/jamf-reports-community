@@ -318,7 +318,7 @@ workspace's own profile, any `profiles.security_cloud`, a `protect.profile` nami
 itself, an `output.timestamp_authority` address, and a `true` for either backup-on-synced-storage
 key. Background runs use the safe values for them until you confirm once. The webhook, the
 `branding.logo_path` and the remaining keys are trusted at first sight. If the Mac's own pin cannot be read, every
-key reads as changed until you confirm.
+key reads as changed until you confirm. The same holds when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace counts as shared, and nothing is confirmed until the file reads again.
 
 While anything waits for a confirmation, an amber strip above every screen says "Shared config
 needs confirming on this Mac" and its Review button opens Config Doctor, so reports landing in

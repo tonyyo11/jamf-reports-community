@@ -628,15 +628,11 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     private static func sharedCurrent(
         profile: String, workspace: URL, appSupport: URL, syncProbe: CloudStorage.SyncProbe = .live
     ) -> SharedRead {
-        // A file the full decode rejects still says `enabled: true` as the pin reads it
-        // (`BackupMaintenance` does the same); nil there would read a shared workspace as local.
-        let sharedEnabled: Bool?
-        if let config = try? ConfigLoader.load(
-            from: workspace.appendingPathComponent("config.yaml")) {
-            sharedEnabled = config.sharedWorkspace?.enabled
-        } else {
-            sharedEnabled = current(workspace: workspace).flatMap { Bool($0.sharedEnabled) }
-        }
+        // Read as `BackupMaintenance` and `AccountNameReduceGate` read it: a file the full decode
+        // rejects still says `enabled: true` as its text does, and one that cannot be read
+        // applies the pin, so `current` below is nil and every key reads as drifted.
+        let sharedEnabled = ConfigLoader.sharedWorkspaceSwitch(workspace: workspace)
+            .map { $0 != .disabled }
         guard appliesTo(
             sharedEnabled: sharedEnabled,
             onSharedStorage: CloudStorage.isSharedStorage(workspace, syncProbe: syncProbe),

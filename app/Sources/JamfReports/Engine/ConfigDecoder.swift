@@ -1807,6 +1807,45 @@ enum ConfigLoader {
         }
     }
 
+    /// What `shared_workspace.enabled` says: the one answer for the readers that treat a workspace
+    /// as shared whenever they cannot tell it is not (`SharedConfigPin`, `BackupMaintenance`,
+    /// `AccountNameReduceGate`). `disabled` is the file's word, which each reader weighs against
+    /// the storage and this Mac's pin; `unreadable` is shared for all three.
+    enum SharedWorkspaceSwitch: Equatable, Sendable {
+        case enabled, disabled, unreadable
+    }
+
+    /// `text` is config.yaml's text, nil when the file could not be read. `true` and `false` (any
+    /// case, quoted or not) are `enabled` and `disabled`, as is an absent key, an empty `enabled:`
+    /// (the decoder's auto) or an empty `shared_workspace:`. Everything else is `unreadable`: no
+    /// text, text that is not a YAML mapping, a `shared_workspace` that is not a mapping and an
+    /// `enabled` that is neither a boolean nor empty.
+    static func sharedWorkspaceSwitch(text: String?) -> SharedWorkspaceSwitch {
+        guard let text, let document = try? YAMLCodec.decode(text),
+              case .mapping(let root) = document.root else { return .unreadable }
+        let block: YAMLCodec.YAMLMapping
+        switch root.value(for: "shared_workspace") {
+        case nil, .scalar(.null)?: return .disabled
+        case .mapping(let mapping)?: block = mapping
+        default: return .unreadable
+        }
+        switch block.value(for: "enabled") {
+        case nil, .scalar(.null)?: return .disabled
+        case .scalar(.bool(let flag))?: return flag ? .enabled : .disabled
+        case .scalar(.string(let typed))? where typed.lowercased() == "true": return .enabled
+        case .scalar(.string(let typed))? where typed.lowercased() == "false": return .disabled
+        default: return .unreadable
+        }
+    }
+
+    /// `sharedWorkspaceSwitch(text:)` for the config.yaml in `workspace`; nil when there is none.
+    /// A link, dangling or not, is something at the name and reads as `unreadable`.
+    static func sharedWorkspaceSwitch(workspace: URL) -> SharedWorkspaceSwitch? {
+        let url = workspace.appendingPathComponent("config.yaml")
+        guard isPresent(url) else { return nil }
+        return sharedWorkspaceSwitch(text: try? readText(at: url))
+    }
+
     /// A raw value as the decoder reads it into a text field: a string, or an unquoted number
     /// as its digits (the `decodeConfig` retry). Nil for anything else.
     static func textValue(_ value: Any?) -> String? {

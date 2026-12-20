@@ -290,6 +290,47 @@ final class SharedConfigPinTests: XCTestCase {
             profile: profile, appSupport: appSupport).count, 1)
     }
 
+    /// The pin, the backup's prune scope and the account-name gate each read
+    /// `shared_workspace.enabled`; a config.yaml none of them can read is shared for all three.
+    func testAnUnreadableConfigIsSharedForThePinTheBackupAndTheGate() throws {
+        let url = workspace.appendingPathComponent("config.yaml")
+        let padding = String(repeating: "# padding\n", count: ConfigLoader.maxConfigBytes / 10 + 1)
+        let files: [(name: String, data: Data)] = [
+            ("not a mapping", Data("- one\n- two\n".utf8)),
+            ("not UTF-8", Data([0xFF, 0xFE, 0xFD, 0x00])),
+            ("over the size limit", Data(padding.utf8)),
+        ]
+        let id = try XCTUnwrap(WorkspaceID(profile))
+        for (name, data) in files {
+            try data.write(to: url)
+            let text = try? ConfigLoader.readText(at: url)
+            XCTAssertNil(text.flatMap { try? YAMLCodec.decode($0) }, "\(name) must not read")
+            XCTAssertFalse(check().isLocal, "pin: \(name)")
+            XCTAssertNotNil(BackupMaintenance.sharedStorageDescription(
+                workspace.appendingPathComponent("backups"), profile: profile,
+                volumeIsLocal: { _ in true }, appSupport: appSupport), "backup: \(name)")
+            let gate = AccountNameReduceGate.storage(
+                workspace: id, workspaceURL: workspace, configText: text, folders: [],
+                probes: .init(hasPin: { _ in false }))
+            XCTAssertNotEqual(gate, .local, "gate: \(name)")
+        }
+    }
+
+    /// Reading the switch as shared only answers for the moment: a local workspace is not pinned
+    /// while its config.yaml cannot be read, and is local again when it reads, with an empty
+    /// `enabled:` (the decoder's auto) read as no switch.
+    func testALocalWorkspaceIsNotPinnedByAnUnreadableConfigOrAnEmptySwitch() throws {
+        let url = workspace.appendingPathComponent("config.yaml")
+        try Data([0xFF, 0xFE, 0xFD, 0x00]).write(to: url)
+        XCTAssertFalse(check().isLocal)
+        XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
+        for body in ["jamf_cli:\n  profile: ws\n", "shared_workspace:\n  enabled:\n"] {
+            try body.write(to: url, atomically: true, encoding: .utf8)
+            XCTAssertTrue(check().isLocal, body)
+            XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport), body)
+        }
+    }
+
     /// A shared config.yaml whose only pinned value of interest is `output.file_prefix`.
     private func writePrefix(_ prefix: String?) throws {
         let key = prefix.map { "\n  file_prefix: \($0)" } ?? ""

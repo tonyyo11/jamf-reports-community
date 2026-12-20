@@ -23,8 +23,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Services/ExportNaming.swift": 1,
         // The site's comment: a display read, the refresh that acts on it stands down first.
         "Services/RefreshCoordinator.swift": 1,
-        // A file the full decode rejects falls to the pin's own reader for the opt-in switch.
-        "Services/SharedConfigPin.swift": 1,
         // Reports `unreadable: true` to its caller.
         "Services/WorkspaceStore+FleetOverview.swift": 1,
         // `audit` refuses on its own read; the health strip's collects route on `routingConfig`.
