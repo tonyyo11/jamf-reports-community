@@ -1261,6 +1261,24 @@ def selftest_js():
     done = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
     want = [None, [1, 2, 3, 1], [1, 2, 3, 0.5], None, None, 24, 12]
     assert done.returncode == 0 and json.loads(done.stdout) == want, (done.stdout, done.stderr)
+    # A standalone JR.run is labelled with the view it ran in, not the view the frame is in when
+    # the digest is made: run in two views, move the frame on, then digest.
+    js = (
+        "const vm=require('vm'),fs=require('fs'),w={};"
+        "const st={width:'1280px'};let theme='dark',page='a.html';"
+        "const frame={style:st,contentDocument:{documentElement:{getAttribute:()=>theme},"
+        "querySelectorAll:()=>[]},contentWindow:{location:{get pathname(){return '/x/'+page}}}};"
+        f"vm.runInNewContext(fs.readFileSync({json.dumps(str(HERE / 'probes.js'))},'utf8'),"
+        "{window:w,document:{getElementById:()=>frame}});"
+        "w.JR.run(['names']);"
+        "st.width='320px';theme='light';page='b.html';w.JR.run(['names']);"
+        "st.width='768px';"
+        "const d=w.JR.digest();"
+        "console.log(JSON.stringify([d.map(e=>e.views[0].state),w.JR.digest().length]))"
+    )
+    done = subprocess.run([node, "-e", js], capture_output=True, text=True, timeout=30)
+    want = [[{"view": "1280px dark", "page": "a.html"}, {"view": "320px light", "page": "b.html"}], 0]
+    assert done.returncode == 0 and json.loads(done.stdout) == want, (done.stdout, done.stderr)
 
 
 def main():

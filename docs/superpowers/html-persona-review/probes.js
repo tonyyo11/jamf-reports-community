@@ -337,12 +337,12 @@
         views.push(state.error ? { state } : { state, probes: JSON.parse(runProbes(names, p.thresholds, 0)) });
       }
       const out = JSON.stringify({ persona: id, views });
-      seen.push(out);
+      seen.push({ out });
       return out;
     },
     run(names, th, max) {
       const out = runProbes(names, th, max);
-      seen.push(out);
+      seen.push({ out, state: { view: view(), page: page() } }); // the view now, not the view at digest time
       return out;
     },
     // What the probes said they could not measure, without the findings, for everything sweep and run
@@ -351,10 +351,10 @@
     digest() {
       const slim = (p) => ({ probe: p.probe, checked: p.checked, raw: p.raw, truncated: p.truncated,
         info: Object.fromEntries(['skipped', 'passedUnverified', 'unmeasurable', 'notKeyboardFocus'].filter((k) => p.info && k in p.info).map((k) => [k, p.info[k]])) });
-      return seen.splice(0).map((r) => {
-        const o = JSON.parse(r);
+      return seen.splice(0).map(({ out, state }) => {
+        const o = JSON.parse(out);
         if (o.views) return { views: o.views.map((v) => ({ state: v.state, probes: (v.probes || []).map(slim) })) };
-        return { views: [{ state: { view: view(), page: page() }, probes: o.map(slim) }] };
+        return { views: [{ state, probes: o.map(slim) }] };
       });
     },
     helpers: { rgba, scaled }, // pure parts, so selftest can run them under node without a browser
