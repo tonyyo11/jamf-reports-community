@@ -153,7 +153,10 @@ enum ProfileAuthMethod {
         profile: String, configFile: URL? = ProfileService.defaultConfigFileURL
     ) -> Bool {
         // A Protect-only environment has no Jamf Pro; its login may derive as Jamf Pro.
-        if EnvironmentProfiles.read(workspace: profile).isConfirmedProtectOnly(workspace: profile) {
+        // The Settings screen asks this of every login, so it only looks: a first pin is written
+        // by the run that collects the workspace.
+        if EnvironmentProfiles.read(workspace: profile)
+            .isConfirmedProtectOnly(workspace: profile, persist: false) {
             return true
         }
         guard let resolved = resolve(profile: profile, configFile: configFile) else {

@@ -318,7 +318,8 @@ enum ProfileService {
         let environment = EnvironmentProfiles.read(workspace: name, under: root)
         guard environment.protect == name, environment.isProtectOnly else { return false }
         return !confirmedOnly
-            || environment.isConfirmedProtectOnly(workspace: name, appSupport: appSupport)
+            || environment.isConfirmedProtectOnly(
+                workspace: name, appSupport: appSupport, persist: false)
     }
 
     /// A Protect or Security Cloud login is never a workspace, except a Protect login that is

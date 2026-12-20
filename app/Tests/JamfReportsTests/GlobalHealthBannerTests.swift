@@ -13,13 +13,14 @@ final class GlobalHealthBannerTests: XCTestCase {
     private func freshness(
         _ kind: String,
         _ issueKind: DataFreshnessIssue.Kind,
-        failures: Int = 0
+        failures: Int = 0,
+        neverCollected: Bool = false
     ) -> DataFreshnessIssue {
         DataFreshnessIssue(
             snapshotKind: kind,
             tier: .refresh,
             kind: issueKind,
-            lastSuccess: Date(timeIntervalSince1970: 1_700_000_000),
+            lastSuccess: neverCollected ? nil : Date(timeIntervalSince1970: 1_700_000_000),
             consecutiveFailures: failures,
             lastFailure: nil
         )
@@ -247,5 +248,89 @@ final class GlobalHealthBannerTests: XCTestCase {
         XCTAssertEqual(GlobalHealthBanner.primaryAction(
             freshness: [freshness("security", .failing, failures: 3)], canCollect: true,
             automationFolderRefused: true), .collectNow)
+    }
+
+    // MARK: - First-sight review
+
+    private func attentionItem() -> AttentionItem {
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        return AttentionItem(
+            code: .webhookRejected, message: "webhook rejected (HTTP 404)", firstSeen: date,
+            lastSeen: date, count: 1, profile: "p", runLog: nil)
+    }
+
+    func testAReviewWaitingForAnswerIsAnInfoEntryThatOpensConfigDoctor() throws {
+        let keys = ["notify.url", "branding.logo_path"]
+        let shown = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [schedule("a")], firstSightReview: keys))
+        XCTAssertEqual(shown.tone, .info)
+        XCTAssertEqual(shown.text, "Shared config values to review on this Mac")
+        XCTAssertEqual(
+            shown.detail,
+            "notify.url, branding.logo_path — in use now; review them in Config Doctor")
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: [], canCollect: true, firstSightReview: keys), .openConfigDoctor)
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: [freshness("security", .stale, neverCollected: true)], canCollect: true,
+            firstSightReview: keys), .openConfigDoctor,
+            "a source never collected ranks below the review, so the button follows it")
+    }
+
+    func testHeldKeysKeepTheirTextAndCountTheReviewsBesideThem() throws {
+        let base = "output.output_dir — background runs use safe values until you confirm"
+        for (reviews, suffix) in [
+            (["notify.url"], " · 1 value to review"),
+            (["notify.url", "notify.detail"], " · 2 values to review"),
+            ([], ""),
+        ] {
+            let shown = try XCTUnwrap(GlobalHealthBanner.headline(
+                freshness: [], automation: [], sharedConfig: ["output.output_dir"],
+                firstSightReview: reviews))
+            XCTAssertEqual(shown.tone, .warn)
+            XCTAssertEqual(shown.text, "Shared config needs confirming on this Mac")
+            XCTAssertEqual(shown.detail, base + suffix)
+        }
+    }
+
+    func testAFailingCollectOutranksAReviewAndKeepsItsButton() throws {
+        let failing = [freshness("computers", .failing, failures: 3)]
+        let shown = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: failing, automation: [], firstSightReview: ["notify.url"]))
+        XCTAssertTrue(shown.text.contains("failing to collect"), shown.text)
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: failing, canCollect: true, firstSightReview: ["notify.url"]), .collectNow)
+    }
+
+    func testAReviewRanksBelowAttentionAndStaleDataAndKeepsTheirButtons() throws {
+        let review = ["a", "b", "c", "d", "e"]
+        let stale = [freshness("security", .stale)]
+        let staleShown = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: stale, automation: [], firstSightReview: review))
+        XCTAssertTrue(staleShown.text.contains("behind schedule"), staleShown.text)
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: stale, canCollect: true, firstSightReview: review), .collectNow)
+
+        let attention = [attentionItem()]
+        let attentionShown = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [], firstSightReview: review, attention: attention))
+        XCTAssertTrue(attentionShown.text.contains("needs attention"), attentionShown.text)
+        XCTAssertTrue(GlobalHealthBanner.attentionLeads(
+            freshness: [], sharedConfig: [], automationFolderRefused: false,
+            attention: attention))
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: [], canCollect: true, firstSightReview: review, attention: attention),
+            .openAutomation)
+        XCTAssertFalse(GlobalHealthBanner.reviewLeads(
+            freshness: [], sharedConfig: [], firstSightReview: review,
+            automationFolderRefused: false, attention: attention))
+
+        let alone = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [], firstSightReview: review))
+        XCTAssertTrue(try XCTUnwrap(alone.detail).hasPrefix("a, b, c +2 more"))
+    }
+
+    func testNothingToReviewLeavesTheBannerAlone() {
+        XCTAssertNil(GlobalHealthBanner.headline(
+            freshness: [], automation: [], firstSightReview: []))
     }
 }

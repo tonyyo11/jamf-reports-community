@@ -328,6 +328,25 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: workspace.appendingPathComponent("peer.json").path))
     }
 
+    /// A relative value is named by the workspace like a folder key is, and a folder key that
+    /// climbs out is refused (`WorkspacePaths.resolutionEscaped`); the logo is read the same way.
+    func testARelativeLogoThatClimbsOutOfTheWorkspaceIsRefused() throws {
+        let outside = away.appendingPathComponent("desktop.png")
+        try pngBytes.write(to: outside)
+        let depth = workspace.standardizedFileURL.pathComponents.count - 1
+        let climbing = String(repeating: "../", count: depth)
+            + String(outside.standardizedFileURL.path.dropFirst())
+        let (data, warnings) = try load(climbing)
+        XCTAssertNil(data, "the file is readable, so only the guard stops it")
+        XCTAssertTrue(warnings.first?.contains("climbs out of the workspace") == true,
+                      "\(warnings)")
+        // A `..` that stays inside is the same logo as without it.
+        try pngBytes.write(to: workspace.appendingPathComponent("logo.png"))
+        try fm.createDirectory(
+            at: workspace.appendingPathComponent("brand"), withIntermediateDirectories: true)
+        XCTAssertEqual(try load("brand/../logo.png").0, pngBytes)
+    }
+
     func testARelativeLogoSwappedForASymlinkOutOfTheWorkspaceIsRefused() throws {
         let outside = away.appendingPathComponent("desktop.png")
         try pngBytes.write(to: outside)

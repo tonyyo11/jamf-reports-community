@@ -35,6 +35,7 @@ enum ReportLogo {
     enum LogoProblem: String, Error {
         case reserved = "is in a folder reserved by macOS or holding credentials"
         case leavesWorkspace = "is in the workspace but resolves to a file outside it"
+        case climbsOut = "climbs out of the workspace; use a full path"
         case notFound = "was not found"
         case notRegular = "is not a regular file"
         case unreadable = "could not be read"
@@ -54,6 +55,10 @@ enum ReportLogo {
         // A logo the workspace names (relative, or an absolute path inside it) must also land
         // there: a symlink swapped in for it by a peer is refused, not followed to ~/Desktop.
         let inside = logoIsInside(workspace: workspace)
+        // A relative value that climbs out with `..` is refused as a folder key is.
+        if !expanded.hasPrefix("/"), workspace != nil, !inside(named.standardizedFileURL.path) {
+            return .failure(.climbsOut)
+        }
         if inside(named.standardizedFileURL.path), !inside(resolved.path) {
             return .failure(.leavesWorkspace)
         }

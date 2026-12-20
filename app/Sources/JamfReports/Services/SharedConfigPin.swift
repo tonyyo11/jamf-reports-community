@@ -32,6 +32,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// Keys (`Key.rawValue`) pinned at first sight that this Mac's operator has not yet
     /// confirmed: an absolute folder outside the workspace, and `retention.mode: delete`.
     var unconfirmed: [String] = []
+    /// Keys (`Key.rawValue`) a person's first sight of this workspace took from config.yaml and
+    /// kept working: the webhook, its detail level and heartbeat, a Protect login other than the
+    /// workspace's own and the logo, each only while set to something other than its default.
+    /// Config Doctor lists them until one acknowledgement. Not `unconfirmed`: nothing here is
+    /// held, and a key that is held shows only as its held row.
+    var firstSightReview: [String] = []
+    /// The part of `unconfirmed` held only because the workspace's first sight on this Mac
+    /// happened in an unattended run (`FirstSightOrigin`): the webhook and a Protect login
+    /// other than the workspace's own. A key counts only while it is also in `unconfirmed`.
+    var heldAtUnattendedFirstSight: [String] = []
     /// Keys (`Key.rawValue`) this pin holds a value for. A key missing from it, because the app
     /// learned it after the pin was written, is pinned at its first sight rather than read as
     /// changed, so an upgrade does not stop every Mac's webhook.
@@ -215,6 +225,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
+    /// A key that is answered leaves every list that waits on an answer for it.
+    fileprivate mutating func release(_ key: Key) {
+        unconfirmed.removeAll { $0 == key.rawValue }
+        firstSightReview.removeAll { $0 == key.rawValue }
+        heldAtUnattendedFirstSight.removeAll { $0 == key.rawValue }
+    }
+
     /// Each key whose value differs, in `Key.allCases` order.
     static func diff(pinned: SharedConfigPin, current: SharedConfigPin) -> [Drift] {
         Key.allCases.compactMap { key in
@@ -226,26 +243,90 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
+    /// One first-sight value awaiting its acknowledgement: what Config Doctor shows for it, and
+    /// the whole value the acknowledgement compares.
+    struct ReviewEntry: Sendable, Equatable {
+        let key: Key
+        let current: String
+        let currentToken: String
+
+        /// Whether `current` can be shown whole and as typed. One with hidden characters or past
+        /// the display limit would be confirmed without being seen, so it is never answered.
+        var isShownWhole: Bool { SharedConfigPin.canBeShownWhole(current) }
+    }
+
+    /// The one rule for what a row may ask a person to confirm: text with no hidden characters
+    /// that fits the display limit, so what was read is all of what is stored.
+    static func canBeShownWhole(_ text: String) -> Bool {
+        !ConfigSchema.hasHiddenCharacters(text) && !ConfigSchema.fullDisplayText(text).truncated
+    }
+
     static let firstSightNote = "(first seen, not confirmed)"
     static let unreadableNote = "(pin unreadable)"
     static let configUnreadableNote = "(config.yaml unreadable)"
 
-    /// The pin for a workspace seen for the first time. What is already in the shared file may
-    /// have been written by a peer, so a folder outside the workspace, a `delete` retention,
-    /// Protect backups on synced storage turned on, a timestamp authority and a Platform profile
-    /// other than the workspace's own are pinned as unconfirmed: every run uses the safe value
-    /// for them until one Confirm. The webhook host and the other keys are trust-on-first-use.
+    /// The pin for a workspace seen for the first time. A folder or file outside the workspace
+    /// (the logo included), a `delete` retention, Protect backups on synced storage turned on,
+    /// a timestamp authority, a Platform profile other than the workspace's own, a Security
+    /// Cloud login and a Protect login naming the workspace are pinned as unconfirmed: every
+    /// run uses the safe value for them until one Confirm. The webhook, its detail level and
+    /// heartbeat, a Protect login other than the workspace's own and the logo, when set, keep
+    /// working and are listed in `firstSightReview` until one acknowledgement. When the first
+    /// sight happens in an unattended run (`firstSightOrigin`), the webhook and a Protect login
+    /// other than the workspace's own are held as well, and the pin records that in
+    /// `heldAtUnattendedFirstSight`. The remaining keys are pinned as found.
     static func firstPin(
-        current: SharedConfigPin, workspace: URL, profile: String
+        current: SharedConfigPin, workspace: URL, profile: String,
+        origin: FirstSightOrigin? = nil
     ) -> SharedConfigPin {
         var pin = current
         // Nothing is opted in until a Confirm, whatever the shared file already lists.
         pin.collectOptIn = ""
         pin.pinnedKeys = Key.allCases.map(\.rawValue)
-        pin.unconfirmed = unconfirmedKeys(
-            current: current, workspace: workspace, profile: profile,
-            among: Set(Key.allCases)).map(\.rawValue)
+        let held = unconfirmedKeys(
+            current: current, workspace: workspace, profile: profile, among: Set(Key.allCases))
+        // The one read of the origin: an unattended first sight also holds what nobody on this
+        // Mac chose to take.
+        let unattended = (origin ?? firstSightOrigin) == .unattended
+            ? unattendedHeldKeys(current: current, profile: profile).filter { !held.contains($0) }
+            : []
+        pin.unconfirmed = (held + unattended).map(\.rawValue)
+        pin.heldAtUnattendedFirstSight = unattended.map(\.rawValue)
+        pin.firstSightReview = reviewKeys(current: current, profile: profile)
+            .map(\.rawValue).filter { !pin.unconfirmed.contains($0) }
         return pin
+    }
+
+    /// What an unattended first sight holds beyond `unconfirmedKeys`: the webhook, and a Protect
+    /// login other than the workspace's own (a login naming the workspace is always held).
+    private static func unattendedHeldKeys(current: SharedConfigPin, profile: String) -> [Key] {
+        var keys: [Key] = []
+        if !current.protectProfile.isEmpty, current.protectProfile != profile {
+            keys.append(.protectProfile)
+        }
+        if !current.notifyURLHash.isEmpty { keys.append(.notifyURL) }
+        return keys
+    }
+
+    /// The keys a first sight keeps working and lists for one acknowledgement: a webhook and,
+    /// with it, the two keys that say what it receives (the `full` detail level, the heartbeat
+    /// on); a Protect login other than the workspace's own; a logo. Without a webhook neither
+    /// notify key sends anything, so neither is listed, and `minimal` is the safe level.
+    /// A Protect login naming the workspace is held instead (`unconfirmedKeys`).
+    private static func reviewKeys(current: SharedConfigPin, profile: String) -> [Key] {
+        var keys: [Key] = []
+        if !current.notifyURLHash.isEmpty {
+            keys.append(.notifyURL)
+            if current.notifyDetail == NotifyConfig.Detail.full.rawValue {
+                keys.append(.notifyDetail)
+            }
+            if current.notifyHeartbeat { keys.append(.notifyHeartbeat) }
+        }
+        if !current.protectProfile.isEmpty, current.protectProfile != profile {
+            keys.append(.protectProfile)
+        }
+        if !current.brandingLogoPath.isEmpty { keys.append(.brandingLogoPath) }
+        return keys.sorted { $0.position < $1.position }
     }
 
     /// Of `keys`, those whose value in `current` must wait for a Confirm.
@@ -264,6 +345,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             (.dataDir, current.dataDir), (.historicalDir, current.historicalDir),
             (.retentionArchiveDir, current.retentionArchiveDir),
             (.htmlHistoryFile, current.htmlHistoryFile),
+            (.brandingLogoPath, current.brandingLogoPath),
         ]
         var waiting = folders.filter { outside($0.1) }.map(\.0)
         if current.retentionMode == RetentionConfig.Mode.delete.rawValue {
@@ -471,6 +553,73 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
+    // MARK: - Who caused a first sight
+
+    /// Who caused a workspace's first sight on this Mac. The app, the included CLI and every CLI
+    /// command are a `person`; the scheduled tick (`--tick`, `--scheduled-run`) is `unattended`.
+    enum FirstSightOrigin: Sendable, Equatable {
+        case person, unattended
+    }
+
+    private static let originState = OSAllocatedUnfairLock(
+        initialState: FirstSightOrigin.person)
+
+    /// Read in one place, `firstPin`, so every path that can write a first pin (`check`, both
+    /// `confirm` overloads) gets the same answer, and `adoptingMissingKeys` never reads it.
+    static var firstSightOrigin: FirstSightOrigin { originState.withLock { $0 } }
+
+    /// For a collect the app starts on its own (the daily catch-up over every runnable
+    /// workspace): writes the first pin of a shared workspace this Mac has none for as an
+    /// unattended first sight, before anything in the collect reads it, since nobody on this
+    /// Mac chose that workspace. Nothing for a local workspace or one that already has a pin.
+    /// Not the process origin: a person's action in the same process stays a person's.
+    static func pinForAutomaticRun(profile: String, appSupport: URL = AppSupport.directory()) {
+        _ = check(profile: profile, appSupport: appSupport, origin: .unattended)
+    }
+
+    /// The origin a process entry has: only the scheduled tick is unattended.
+    static func firstSightOrigin(forArguments arguments: [String]) -> FirstSightOrigin {
+        arguments.count > 1 && (arguments[1] == "--tick" || arguments[1] == "--scheduled-run")
+            ? .unattended : .person
+    }
+
+    /// Called once by the process entry, above the first pin read. It only ever turns the
+    /// origin to unattended, so nothing in the process clears it.
+    static func adoptProcessFirstSightOrigin(arguments: [String]) {
+        guard firstSightOrigin(forArguments: arguments) == .unattended else { return }
+        originState.withLock { $0 = .unattended }
+    }
+
+    #if DEBUG
+    /// Runs `body` with the origin set and puts the previous one back afterwards, also when
+    /// `body` throws. The only way a test sets the origin.
+    static func withFirstSightOrigin<T>(
+        _ origin: FirstSightOrigin, _ body: () throws -> T
+    ) rethrows -> T {
+        let previous = originState.withLock { state -> FirstSightOrigin in
+            defer { state = origin }
+            return state
+        }
+        defer { originState.withLock { $0 = previous } }
+        return try body()
+    }
+
+    /// `withFirstSightOrigin` for an async body. `T` is `Sendable` as in `AttentionLog.recording`:
+    /// Swift 6.1 refuses a result sent back out of the isolation the body ran in.
+    static func withFirstSightOrigin<T: Sendable>(
+        _ origin: FirstSightOrigin,
+        isolation: isolated (any Actor)? = #isolation,
+        _ body: () async throws -> T
+    ) async rethrows -> T {
+        let previous = originState.withLock { state -> FirstSightOrigin in
+            defer { state = origin }
+            return state
+        }
+        defer { originState.withLock { $0 = previous } }
+        return try await body()
+    }
+    #endif
+
     // MARK: - Check
 
     /// What `check` found. `drifts` is empty for a local workspace, a first sight and a clean one.
@@ -483,6 +632,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         /// No pin applies: the workspace is not shared and this Mac holds no pin for it (or the
         /// profile has no workspace). Only then is a nil `pinned` with no drifts a clean answer.
         var isLocal = false
+        /// The first-sight values still waiting for an acknowledgement (`ReviewEntry`).
+        var review: [ReviewEntry] = []
 
         func isDrifted(_ key: Key) -> Bool { drifts.contains { $0.key == key } }
     }
@@ -496,7 +647,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// writes nothing: the pin a first sight or an upgrade would write is only compared against.
     static func check(
         profile: String, appSupport: URL = AppSupport.directory(), persist: Bool = true,
-        syncProbe: CloudStorage.SyncProbe = .live
+        origin: FirstSightOrigin? = nil, syncProbe: CloudStorage.SyncProbe = .live
     ) -> Check {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return Check(workspace: nil, pinned: nil, drifts: [], isLocal: true)
@@ -519,7 +670,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         switch read(profile: profile, appSupport: appSupport) {
         case .absent:
             var notes: [String] = []
-            let first = firstPin(current: current, workspace: workspace, profile: profile)
+            let first = firstPin(
+                current: current, workspace: workspace, profile: profile, origin: origin)
             do {
                 if persist { try save(first, profile: profile, appSupport: appSupport) }
             } catch {
@@ -528,7 +680,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             }
             return Check(workspace: workspace, pinned: first,
                          drifts: unconfirmedDrifts(pin: first, current: current, among: []),
-                         notes: notes)
+                         notes: notes, review: reviewEntries(pin: first, current: current))
         case .unreadable:
             // Fail closed: with no pin to compare against, every key reads as changed.
             let drifts = Key.allCases.map {
@@ -554,7 +706,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             let changed = diff(pinned: pinned, current: current)
             return Check(workspace: workspace, pinned: pinned,
                          drifts: unconfirmedDrifts(pin: pinned, current: current, among: changed),
-                         notes: notes)
+                         notes: notes, review: reviewEntries(pin: pinned, current: current))
         }
     }
 
@@ -587,7 +739,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             guard !current[keyPath: field],
                   pin[keyPath: field] || pin.unconfirmed.contains(key.rawValue) else { continue }
             pin[keyPath: field] = false
-            pin.unconfirmed.removeAll { $0 == key.rawValue }
+            pin.release(key)
             changed = true
         }
         return changed
@@ -604,6 +756,22 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                       currentToken: $0.token(of: current), pinnedIsNote: true)
             }
         return (changed + waiting).sorted { $0.key.position < $1.key.position }
+    }
+
+    /// The first-sight keys still waiting for an acknowledgement: listed, not held, and still
+    /// at the value the pin took. A key that changed since shows only as drift.
+    private static func reviewEntries(
+        pin: SharedConfigPin, current: SharedConfigPin
+    ) -> [ReviewEntry] {
+        pin.firstSightReview.compactMap(Key.init(rawValue:))
+            .filter {
+                !pin.unconfirmed.contains($0.rawValue) && $0.token(of: pin) == $0.token(of: current)
+            }
+            .sorted { $0.position < $1.position }
+            .map {
+                ReviewEntry(
+                    key: $0, current: $0.text(of: current), currentToken: $0.token(of: current))
+            }
     }
 
     /// Whether a workspace is pinned. Unlike `SharedWorkspace.isEffectivelyShared`, which
@@ -641,12 +809,43 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         return current(workspace: workspace).map(SharedRead.readable) ?? .unreadable
     }
 
-    enum ConfirmError: Error, LocalizedError {
+    enum ConfirmError: Error, LocalizedError, Equatable {
         case changedSinceShown
+        /// The first-sight review cannot clear this key: its value is not the one shown, it is
+        /// held or has drifted, or it is not listed.
+        case reviewChanged(Key)
+        /// A row's Confirm cannot answer this key: its value has hidden characters or is too
+        /// long to be shown whole.
+        case notShownWhole(Key)
 
         var errorDescription: String? {
-            "config.yaml changed since the row was shown; reload Config Doctor and check again."
+            switch self {
+            case .changedSinceShown:
+                "config.yaml changed since the row was shown; reload Config Doctor and check again."
+            case .reviewChanged(let key):
+                "\(key.rawValue) changed since the review was shown; reload Config Doctor and "
+                    + "check again."
+            case .notShownWhole(let key):
+                "\(key.rawValue) has a value that cannot be shown whole; retype it in the app."
+            }
         }
+    }
+
+
+    /// The Config Doctor row's Confirm: `confirm`, after refusing a key whose value in config.yaml
+    /// now cannot be shown whole (hidden characters, past the display limit), whatever text the
+    /// row carried. A save typed in the app goes to `confirm` through `confirmWritten`, not here.
+    static func confirmShown(
+        profile: String, drifts: [Drift], appSupport: URL = AppSupport.directory()
+    ) throws {
+        if let workspace = ProfileService.workspaceURL(for: profile),
+           let current = sharedCurrent(
+            profile: profile, workspace: workspace, appSupport: appSupport).readable {
+            for drift in drifts where !canBeShownWhole(drift.key.text(of: current)) {
+                throw ConfirmError.notShownWhole(drift.key)
+            }
+        }
+        try confirm(profile: profile, drifts: drifts, appSupport: appSupport)
     }
 
     /// Re-pins the drifts a person was shown, each only while config.yaml still holds the value
@@ -674,12 +873,42 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         var confirmed = 0
         for drift in drifts where drift.key.token(of: current) == drift.currentToken {
             drift.key.copy(from: current, into: &pin)
-            pin.unconfirmed.removeAll { $0 == drift.key.rawValue }
+            pin.release(drift.key)
             confirmed += 1
         }
         if unreadable, confirmed < Key.allCases.count { throw ConfirmError.changedSinceShown }
         // Nothing still matched what the row showed: say so rather than report a confirmation.
         if confirmed == 0, !drifts.isEmpty { throw ConfirmError.changedSinceShown }
+        try save(pin, profile: profile, appSupport: appSupport)
+        invalidateOverrides(for: workspace)
+    }
+
+    /// Clears the first-sight review entries a person was shown, one acknowledgement for all of
+    /// them. Each entry must still be listed, not held, not changed since the pin took it, and
+    /// at the token that was shown; otherwise nothing is cleared and the error names the key.
+    /// No value is copied into the pin (it already holds them), and a held key is never cleared
+    /// here: its own row's Confirm is the only way. A pin that is absent or unreadable is not
+    /// replaced.
+    static func acknowledgeFirstSightReview(
+        profile: String, shown: [ReviewEntry], appSupport: URL = AppSupport.directory()
+    ) throws {
+        guard !shown.isEmpty else { return }
+        guard let workspace = ProfileService.workspaceURL(for: profile),
+              let current = sharedCurrent(
+                profile: profile, workspace: workspace, appSupport: appSupport).readable,
+              var pin = read(profile: profile, appSupport: appSupport).pin
+        else { throw ConfirmError.changedSinceShown }
+        for entry in shown {
+            let key = entry.key
+            guard entry.isShownWhole else { throw ConfirmError.notShownWhole(key) }
+            guard pin.firstSightReview.contains(key.rawValue),
+                  !pin.unconfirmed.contains(key.rawValue),
+                  key.token(of: pin) == key.token(of: current),
+                  key.token(of: current) == entry.currentToken
+            else { throw ConfirmError.reviewChanged(key) }
+        }
+        let answered = Set(shown.map(\.key.rawValue))
+        pin.firstSightReview.removeAll { answered.contains($0) }
         try save(pin, profile: profile, appSupport: appSupport)
         invalidateOverrides(for: workspace)
     }
@@ -737,7 +966,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
         for key in keys {
             key.copy(from: current, into: &pin)
-            pin.unconfirmed.removeAll { $0 == key.rawValue }
+            pin.release(key)
         }
         try save(pin, profile: profile, appSupport: appSupport)
         invalidateOverrides(for: workspace)
@@ -898,39 +1127,47 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// Whether `name`, the Protect login the caller is about to send `-p`, may be used: always on
     /// a workspace that is not pinned; on a pinned one only when the key is not drifted and
     /// `name` is the pinned value, so a name the run loaded before a peer's edit was reverted
-    /// is still held.
+    /// is still held. `persist: false` is for a workspace the caller only looks at (another
+    /// folder under the workspaces root): the answer is the same, but no first pin is written,
+    /// so whoever opens or runs that workspace first is the one whose first sight it is.
     static func protectAllowed(
-        profile: String, name: String, appSupport: URL = AppSupport.directory()
+        profile: String, name: String, appSupport: URL = AppSupport.directory(),
+        persist: Bool = true
     ) -> Bool {
-        pinAllows(.protectProfile, name: name, profile: profile, appSupport: appSupport) {
-            $0.protectProfile
-        }
+        pinAllows(
+            .protectProfile, name: name, profile: profile, appSupport: appSupport,
+            persist: persist
+        ) { $0.protectProfile }
     }
 
     /// The same for the Platform login (`profiles.platform`): the Platform-only kinds are not
     /// collected for a name that is not the confirmed one (`PlatformRoute.unavailable`).
     static func platformAllowed(
-        profile: String, name: String, appSupport: URL = AppSupport.directory()
+        profile: String, name: String, appSupport: URL = AppSupport.directory(),
+        persist: Bool = true
     ) -> Bool {
-        pinAllows(.platformProfile, name: name, profile: profile, appSupport: appSupport) {
-            $0.platformProfile
-        }
+        pinAllows(
+            .platformProfile, name: name, profile: profile, appSupport: appSupport,
+            persist: persist
+        ) { $0.platformProfile }
     }
 
     /// The same for the Security Cloud login (`profiles.security_cloud`).
     static func securityCloudAllowed(
-        profile: String, name: String, appSupport: URL = AppSupport.directory()
+        profile: String, name: String, appSupport: URL = AppSupport.directory(),
+        persist: Bool = true
     ) -> Bool {
-        pinAllows(.securityCloudProfile, name: name, profile: profile, appSupport: appSupport) {
-            $0.securityCloudProfile
-        }
+        pinAllows(
+            .securityCloudProfile, name: name, profile: profile, appSupport: appSupport,
+            persist: persist
+        ) { $0.securityCloudProfile }
     }
 
     private static func pinAllows(
-        _ key: Key, name: String, profile: String, appSupport: URL,
+        _ key: Key, name: String, profile: String, appSupport: URL, persist: Bool,
         pinnedValue: (SharedConfigPin) -> String
     ) -> Bool {
-        let result = check(profile: profile, appSupport: appSupport)
+        let result = check(profile: profile, appSupport: appSupport, persist: persist)
         guard let pin = result.pinned else { return result.isLocal && !result.isDrifted(key) }
         // Trimmed as `current` trims the file value, so the two compare like for like.
         return !result.isDrifted(key)
@@ -1135,13 +1372,30 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 $0.insert("\(id)|\(drift.key.rawValue)|\(drift.currentToken)").inserted
             } ?? true
         }
-        for drift in fresh {
-            let text = "[warn] shared config changed \(drift.key.rawValue): "
-                + "confirm on this Mac (Config Doctor)"
+        // A hold that exists because the first sight was unattended is said once, in one line
+        // for the workspace, instead of once per key.
+        let unattended = result.pinned.map {
+            Set($0.heldAtUnattendedFirstSight).intersection($0.unconfirmed)
+        } ?? []
+        var lines = fresh.filter { !unattended.contains($0.key.rawValue) }.map {
+            "[warn] shared config changed \($0.key.rawValue): confirm on this Mac (Config Doctor)"
+        }
+        let held = fresh.filter { unattended.contains($0.key.rawValue) }.map(\.key)
+        if !held.isEmpty { lines.append(unattendedHoldLine(profile: profile, held: held)) }
+        for text in lines {
             AppLogger.collect.warning("\(text, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
         return result
+    }
+
+    /// The run's one line for the keys an unattended first sight holds.
+    private static func unattendedHoldLine(profile: String, held: [Key]) -> String {
+        let names = held.map { $0 == .notifyURL ? "the webhook" : "the Protect login" }
+        let subject = names.joined(separator: " and ")
+        let verb = names.count == 1 ? "is" : "are"
+        return "[warn] \(ConfigSchema.displayText(profile)) was first seen by an unattended run, "
+            + "so \(subject) \(verb) held until reviewed in Config Doctor on this Mac"
     }
 
     /// The overrides in force for `workspace`, for every caller (a scheduled run, the CLI, a
@@ -1273,6 +1527,9 @@ extension SharedConfigPin {
             String.self, forKey: .securityCloudProfile) ?? ""
         notifyDetail = try c.decodeIfPresent(String.self, forKey: .notifyDetail) ?? "full"
         unconfirmed = try c.decodeIfPresent([String].self, forKey: .unconfirmed) ?? []
+        firstSightReview = try c.decodeIfPresent([String].self, forKey: .firstSightReview) ?? []
+        heldAtUnattendedFirstSight = try c.decodeIfPresent(
+            [String].self, forKey: .heldAtUnattendedFirstSight) ?? []
         // A pin from before `pinnedKeys` held the keys whose fields it has.
         let held: [(Key, CodingKeys)] = [
             (.allowAbsolutePaths, .allowAbsolutePaths), (.outputDir, .outputDir),

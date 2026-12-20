@@ -44,6 +44,86 @@
         }
       }
     },
+    "\n  has hidden characters; retype it in the app to confirm it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  enthält versteckte Zeichen; zum Bestätigen in der App neu eingeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  tiene caracteres ocultos; vuelva a escribirlo en la app para confirmarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  contient des caractères masqués ; saisissez-le de nouveau dans l’app pour le confirmer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  contiene caratteri nascosti; digitarlo di nuovo nell’app per confermarlo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  非表示文字が含まれています。確認するにはアプリで入力し直してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  tem caracteres ocultos; digite-o novamente no app para confirmá-lo"
+          }
+        }
+      }
+    },
+    "\n  is longer than the part shown; retype it in the app to confirm it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  ist länger als der angezeigte Teil; zum Bestätigen in der App neu eingeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  es más largo que la parte mostrada; vuelva a escribirlo en la app para confirmarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  est plus long que la partie affichée ; saisissez-le de nouveau dans l’app pour le confirmer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  è più lungo della parte mostrata; digitarlo di nuovo nell’app per confermarlo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  表示されている部分より長いため、確認するにはアプリで入力し直してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  é maior que a parte mostrada; digite-o novamente no app para confirmá-lo"
+          }
+        }
+      }
+    },
     "\nDigest inputs — %@." : {
       "localizations" : {
         "de" : {
@@ -80,6 +160,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\nEntradas do resumo — %@."
+          }
+        }
+      }
+    },
+    "  in use: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  in Gebrauch: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  en uso: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  en usage : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  in uso: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  使用中: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  em uso: %@"
           }
         }
       }
@@ -11250,6 +11370,132 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ — as execuções em segundo plano usam valores seguros até você confirmar"
+          }
+        }
+      }
+    },
+    "%@ — background runs use safe values until you confirm · %lld values to review" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – Hintergrundläufe verwenden sichere Werte, bis Sie bestätigen · %lld Werte zu prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — background runs use safe values until you confirm · %2$lld values to review"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — las ejecuciones en segundo plano usan valores seguros hasta que lo confirme · %lld valores por revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — les exécutions en arrière-plan utilisent des valeurs sûres jusqu’à votre confirmation · %lld valeurs à examiner"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — le esecuzioni in background usano valori sicuri finché non si conferma · %lld valori da rivedere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — 確認するまで、バックグラウンド実行では安全な値が使用されます · 確認が必要な値: %lld件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — as execuções em segundo plano usam valores seguros até você confirmar · %lld valores para revisar"
+          }
+        }
+      }
+    },
+    "%@ — background runs use safe values until you confirm · 1 value to review" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – Hintergrundläufe verwenden sichere Werte, bis Sie bestätigen · 1 Wert zu prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — las ejecuciones en segundo plano usan valores seguros hasta que lo confirme · 1 valor por revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — les exécutions en arrière-plan utilisent des valeurs sûres jusqu’à votre confirmation · 1 valeur à examiner"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — le esecuzioni in background usano valori sicuri finché non si conferma · 1 valore da rivedere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — 確認するまで、バックグラウンド実行では安全な値が使用されます · 確認が必要な値: 1件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — as execuções em segundo plano usam valores seguros até você confirmar · 1 valor para revisar"
+          }
+        }
+      }
+    },
+    "%@ — in use now; review them in Config Doctor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – derzeit in Gebrauch; in Config Doctor prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — en uso ahora; revíselos en Config Doctor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — utilisées actuellement ; examinez-les dans Config Doctor"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — in uso ora; rivederli in Config Doctor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — 現在使用中です。Config Doctor で確認してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — em uso agora; revise-os no Config Doctor"
           }
         }
       }
@@ -56515,6 +56761,46 @@
         }
       }
     },
+    "Confirm first-sight values" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim ersten Mal gesehene Werte bestätigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar los valores vistos por primera vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer les valeurs vues pour la première fois"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conferma i valori visti per la prima volta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初回に検出された値を確認する"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar os valores vistos pela primeira vez"
+          }
+        }
+      }
+    },
     "Confirm in Config Doctor" : {
       "localizations" : {
         "de" : {
@@ -79491,6 +79777,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Primeiro passo"
+          }
+        }
+      }
+    },
+    "First-sight values confirmed on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstmals gesehene Werte auf diesem Mac bestätigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos por primera vez confirmados en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeurs vues pour la première fois confirmées sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valori visti per la prima volta confermati su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初回に検出された値をこのMacで確認済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos pela primeira vez confirmados neste Mac"
+          }
+        }
+      }
+    },
+    "First-sight values to review on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim ersten Mal gesehene Werte, die auf diesem Mac zu prüfen sind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos por primera vez que debe revisar en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeurs vues pour la première fois à examiner sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valori visti per la prima volta da rivedere su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで初回に検出され、確認が必要な値"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos pela primeira vez para revisar neste Mac"
           }
         }
       }
@@ -113471,6 +113837,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não comparado: não havia arquivo de conformidade para o dia"
+          }
+        }
+      }
+    },
+    "Not confirmed: %@ changed since this row was shown" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bestätigt: %@ hat sich geändert, seit diese Zeile angezeigt wurde"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No confirmado: %@ ha cambiado desde que se mostró esta fila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confirmé : %@ a changé depuis l’affichage de cette ligne"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confermato: %@ è cambiato dopo la visualizzazione di questa riga"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認されていません: この行が表示されてから %@ が変更されました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não confirmado: %@ mudou desde que esta linha foi exibida"
           }
         }
       }
@@ -148574,6 +148980,46 @@
         }
       }
     },
+    "Shared config values to review on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilte Konfigurationswerte, die auf diesem Mac zu prüfen sind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores de la configuración compartida que debe revisar en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeurs de la config partagée à examiner sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valori della configurazione condivisa da rivedere su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで確認が必要な共有設定の値"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores da configuração compartilhada para revisar neste Mac"
+          }
+        }
+      }
+    },
     "Shared folder with coordination off" : {
       "localizations" : {
         "de" : {
@@ -162568,6 +163014,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estas configurações diferem, e os valores deste espaço de trabalho são mantidos: %@"
+          }
+        }
+      }
+    },
+    "These values were in this workspace's config.yaml when this Mac first saw it, and runs on this Mac use them now. Confirm keeps them in use and clears this row; change one you do not expect in the app first. A value that changes later shows as a changed key." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Werte standen in der config.yaml dieses Arbeitsbereichs, als dieser Mac sie zum ersten Mal sah, und Läufe auf diesem Mac verwenden sie jetzt. Mit „Bestätigen“ bleiben sie in Gebrauch und diese Zeile verschwindet; ändern Sie einen unerwarteten Wert vorher in der App. Ein Wert, der sich später ändert, erscheint als geänderter Schlüssel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos valores estaban en el config.yaml de este espacio de trabajo cuando este Mac lo vio por primera vez, y las ejecuciones en este Mac los usan ahora. Confirmar los mantiene en uso y borra esta fila; cambie antes en la app el que no espere. Un valor que cambie después aparece como una clave modificada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces valeurs figuraient dans le config.yaml de cet espace de travail lorsque ce Mac l’a vu pour la première fois, et les exécutions sur ce Mac les utilisent maintenant. Confirmer les conserve et efface cette ligne ; modifiez d’abord dans l’app celle que vous n’attendez pas. Une valeur qui change ensuite apparaît comme une clé modifiée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi valori erano nel config.yaml di questo spazio di lavoro quando questo Mac lo ha visto per la prima volta e le esecuzioni su questo Mac li usano ora. Confermare li mantiene in uso e rimuove questa riga; modificare prima nell’app quello che non ci si aspetta. Un valore che cambia in seguito appare come chiave modificata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの値は、このMacがこのワークスペースを初めて見たときに config.yaml に含まれていたもので、このMacでの実行は現在それらを使用しています。確認すると値は使用されたまま、この行は消えます。想定外の値は、先にアプリで変更してください。後で値が変わると、変更されたキーとして表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estes valores estavam no config.yaml deste espaço de trabalho quando este Mac o viu pela primeira vez, e as execuções neste Mac os usam agora. Confirmar os mantém em uso e limpa esta linha; altere antes no app o que não esperar. Um valor que mudar depois aparece como uma chave alterada."
           }
         }
       }

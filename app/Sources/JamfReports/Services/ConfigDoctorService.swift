@@ -31,6 +31,9 @@ struct DoctorRowItem: Identifiable, Sendable, Equatable {
 enum DoctorAction: Sendable, Equatable {
     /// Re-pin the listed values, each only while config.yaml still holds the value shown.
     case confirmSharedConfig([SharedConfigPin.Drift])
+    /// Answer the first-sight review with the entries as shown: each is cleared only while
+    /// config.yaml still holds the value shown (`SharedConfigPin.acknowledgeFirstSightReview`).
+    case acknowledgeFirstSightReview([SharedConfigPin.ReviewEntry])
     /// Remove account names from the workspace's saved snapshots, after a confirmation
     /// (`WorkspaceStore.requestAccountNameReduce`).
     case reduceAccountNames(profile: String)

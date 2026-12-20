@@ -553,27 +553,43 @@ struct AuditView: View {
         switch action {
         case .confirmSharedConfig(let drifts):
             let profile = workspace.profile
-            Task {
-                do {
-                    try await Task.detached {
-                        try SharedConfigPin.confirm(profile: profile, drifts: drifts)
-                    }.value
-                    workspace.toast = Toast(
-                        message: L("Shared config confirmed on this Mac"), style: .success)
-                } catch SharedConfigPin.ConfirmError.changedSinceShown {
-                    workspace.toast = Toast(
-                        message: L("Not confirmed: the value changed since this row was shown"),
-                        style: .warning)
-                } catch {
-                    workspace.toast = Toast(
-                        message: L("Could not confirm · \(error.localizedDescription)"),
-                        style: .danger)
-                }
-                loadDoctorReport()
-                await workspace.refreshDataFreshness()
+            answerSharedConfig(success: L("Shared config confirmed on this Mac")) {
+                try SharedConfigPin.confirmShown(profile: profile, drifts: drifts)
+            }
+        case .acknowledgeFirstSightReview(let entries):
+            let profile = workspace.profile
+            answerSharedConfig(success: L("First-sight values confirmed on this Mac")) {
+                try SharedConfigPin.acknowledgeFirstSightReview(profile: profile, shown: entries)
             }
         case .reduceAccountNames(let profile):
             Task { await workspace.requestAccountNameReduce(profile: profile) }
+        }
+    }
+
+    /// Runs one answer to a shared-config row off the main actor, says how it went, and reloads
+    /// the Doctor and the banner.
+    private func answerSharedConfig(
+        success: String, _ answer: @escaping @Sendable () throws -> Void
+    ) {
+        Task {
+            do {
+                try await Task.detached { try answer() }.value
+                workspace.toast = Toast(message: success, style: .success)
+            } catch SharedConfigPin.ConfirmError.changedSinceShown {
+                workspace.toast = Toast(
+                    message: L("Not confirmed: the value changed since this row was shown"),
+                    style: .warning)
+            } catch SharedConfigPin.ConfirmError.reviewChanged(let key) {
+                workspace.toast = Toast(
+                    message: L("Not confirmed: \(key.rawValue) changed since this row was shown"),
+                    style: .warning)
+            } catch {
+                workspace.toast = Toast(
+                    message: L("Could not confirm · \(error.localizedDescription)"),
+                    style: .danger)
+            }
+            loadDoctorReport()
+            await workspace.refreshDataFreshness()
         }
     }
 
@@ -2234,6 +2250,7 @@ private struct DoctorRowView: View {
                         AccountNameReduceProgress(run: reduce, onStop: onStop)
                     } else {
                         Button(actionTitle(action)) { onAction(action) }
+                            .accessibilityLabel(actionAccessibilityLabel(action))
                             .controlSize(.small)
                             .padding(.top, 2)
                             .disabled(reduce != nil)
@@ -2250,7 +2267,16 @@ private struct DoctorRowView: View {
     private func actionTitle(_ action: DoctorAction) -> String {
         switch action {
         case .confirmSharedConfig: row.items.isEmpty ? L("Confirm") : L("Confirm all")
+        case .acknowledgeFirstSightReview(let entries):
+            entries.count > 1 ? L("Confirm all") : L("Confirm")
         case .reduceAccountNames: L("Remove account names…")
+        }
+    }
+
+    private func actionAccessibilityLabel(_ action: DoctorAction) -> String {
+        switch action {
+        case .acknowledgeFirstSightReview: L("Confirm first-sight values")
+        default: actionTitle(action)
         }
     }
 
@@ -2361,6 +2387,63 @@ struct AccountNameReduceProgress: View {
         VStack(spacing: 0) {
             ForEach(rows, id: \.id) { DoctorRowView(row: $0, onAction: { _ in }) }
         }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+/// The row as `ConfigDoctorService` builds it, with its three-sentence hint.
+private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, String)]) -> DoctorRow {
+    let items = entries.map {
+        DoctorRowItem(id: $0.0.key.rawValue, text: $0.0.key.rawValue
+            + "\n  in use: \($0.0.current)" + $0.1)
+    }
+    return DoctorRow(
+        id: "shared_config.first_sight_review", severity: .suggest,
+        title: "First-sight values to review on this Mac",
+        detail: items.map(\.text).joined(separator: "\n\n"),
+        hint: "These values were in this workspace's config.yaml when this Mac first saw it, "
+            + "and runs on this Mac use them now. Confirm keeps them in use and clears this "
+            + "row; change one you do not expect in the app first. A value that changes later "
+            + "shows as a changed key.",
+        action: .acknowledgeFirstSightReview(
+            entries.filter { $0.1.isEmpty }.map(\.0)),
+        items: items)
+}
+
+#Preview("Config Doctor, first-sight review") {
+    let url = SharedConfigPin.ReviewEntry(
+        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
+    let detail = SharedConfigPin.ReviewEntry(
+        key: .notifyDetail, current: "\"full\"", currentToken: "full")
+    let logo = SharedConfigPin.ReviewEntry(
+        key: .brandingLogoPath, current: "\"branding/team-logo.png\"",
+        currentToken: "branding/team-logo.png")
+    return Card(padding: 0) {
+        DoctorRowView(
+            row: firstSightPreviewRow([(url, ""), (detail, ""), (logo, "")]), onAction: { _ in })
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, first-sight review, one value to retype") {
+    let url = SharedConfigPin.ReviewEntry(
+        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
+    let logo = SharedConfigPin.ReviewEntry(
+        key: .brandingLogoPath,
+        current: "\"branding/a-folder-with-a-long-name/team-logo\u{200B}.png\"",
+        currentToken: "long")
+    let note = "\n  has hidden characters; retype it in the app to confirm it"
+    return Card(padding: 0) {
+        DoctorRowView(
+            row: firstSightPreviewRow([(url, ""), (logo, note)]), onAction: { _ in })
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

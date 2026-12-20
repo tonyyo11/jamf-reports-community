@@ -234,6 +234,10 @@ final class AutomationHealthModel {
     /// been confirmed against, this Mac's pin for the ACTIVE profile.
     var sharedConfigKeys: [String] = []
 
+    /// Shared-config keys this Mac took from config.yaml at first sight and still uses, waiting
+    /// for one acknowledgement in Config Doctor, for the ACTIVE profile.
+    var firstSightReviewKeys: [String] = []
+
     /// The active profile's `automation` folder is a link, so its state lives on this Mac.
     var automationFolderRefused = false
 
@@ -257,6 +261,7 @@ final class AutomationHealthModel {
         scheduleCovered = false
         freshnessIssues = []
         sharedConfigKeys = []
+        firstSightReviewKeys = []
         automationFolderRefused = false
         attentionItems = []
     }
@@ -631,13 +636,16 @@ extension WorkspaceStore {
         guard !demoMode else {
             AutomationHealthModel.shared.freshnessIssues = []
             AutomationHealthModel.shared.sharedConfigKeys = []
+            AutomationHealthModel.shared.firstSightReviewKeys = []
             AutomationHealthModel.shared.automationFolderRefused = false
             AutomationHealthModel.shared.attentionItems = []
             return
         }
         let profile = self.profile
         let sharedConfig = await Task.detached(priority: .utility) {
-            SharedConfigPin.check(profile: profile).drifts.map(\.key.rawValue)
+            let check = SharedConfigPin.check(profile: profile)
+            return (held: check.drifts.map(\.key.rawValue),
+                    review: check.review.map(\.key.rawValue))
         }.value
         let folderRefused = await Task.detached(priority: .utility) {
             ProfileService.workspaceURL(for: profile).map(AutomationStateFile.isRefused) ?? false
@@ -666,7 +674,8 @@ extension WorkspaceStore {
         // for another profile, or one a newer request has replaced, must not land.
         guard request == freshnessRequests, profile == self.profile else { return }
         AutomationHealthModel.shared.freshnessIssues = issues
-        AutomationHealthModel.shared.sharedConfigKeys = sharedConfig
+        AutomationHealthModel.shared.sharedConfigKeys = sharedConfig.held
+        AutomationHealthModel.shared.firstSightReviewKeys = sharedConfig.review
         AutomationHealthModel.shared.automationFolderRefused = folderRefused
         AutomationHealthModel.shared.attentionItems = AttentionItem.ordered(
             attention.filter { !AttentionDismissals.isDismissed($0) })
@@ -1309,7 +1318,7 @@ extension WorkspaceStore {
         let status = "catching up daily data · \(targets.joined(separator: ", "))"
         targets.forEach { beginCollect(for: $0, status: status) }
         defer { targets.forEach { endCollect(for: $0) } }
-        if await Self.runCatchUp(profiles: targets, collect: collect) {
+        if await Self.runCatchUp(profiles: targets, openProfile: profile, collect: collect) {
             // A collect or tick got in after the check above: leave the day unclaimed so the
             // next pass retries; profiles already collected no-op on their cadence filter.
             Self.lastCatchUpDay = nil
@@ -1350,10 +1359,10 @@ extension WorkspaceStore {
     /// Sequential per-profile catch-up collect, off the main actor. True when a profile's
     /// collect was refused (another collect or the tick holds the lock); the rest are skipped.
     nonisolated private static func runCatchUp(
-        profiles: [String], collect: CatchUpCollector
+        profiles: [String], openProfile: String, collect: CatchUpCollector
     ) async -> Bool {
         for profile in profiles {
-            if await catchUpOne(profile, collect: collect) { return true }
+            if await catchUpOne(profile, openProfile: openProfile, collect: collect) { return true }
         }
         return false
     }
@@ -1361,8 +1370,12 @@ extension WorkspaceStore {
     /// True when the collect was refused, which is standing down rather than a failure.
     /// Internal for tests.
     nonisolated static func catchUpOne(
-        _ profile: String, collect: CatchUpCollector
+        _ profile: String, openProfile: String? = nil, collect: CatchUpCollector
     ) async -> Bool {
+        // The app picked this workspace, not a person: a first pin it writes is unattended. The
+        // one the person has open keeps their own first sight, which the screen's check or this
+        // collect writes, whichever comes first.
+        if profile != openProfile { SharedConfigPin.pinForAutomaticRun(profile: profile) }
         // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
         let config: ReportConfig?
         do { config = try routingConfig(profile: profile) } catch {

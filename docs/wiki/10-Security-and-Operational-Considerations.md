@@ -312,12 +312,19 @@ sync tool that leaves no marker, looks local, so nothing is pinned there. Set th
 workspace's `config.yaml` before a second Mac or person writes to it.
 
 The first time a Mac sees a shared workspace it pins what the file holds, but some values
-already in the file count as unconfirmed: an absolute folder outside the workspace, an absolute
-`html.history_file` outside it, `retention.mode: delete`, a `profiles.platform` other than the
-workspace's own profile, any `profiles.security_cloud`, a `protect.profile` naming the workspace
-itself, an `output.timestamp_authority` address, and a `true` for either backup-on-synced-storage
-key. Background runs use the safe values for them until you confirm once. The webhook, the
-`branding.logo_path` and the remaining keys are trusted at first sight. If the Mac's own pin cannot be read, every
+already in the file count as unconfirmed: an absolute folder or file outside the workspace (an
+absolute `html.history_file` or `branding.logo_path` included), `retention.mode: delete`, a
+`profiles.platform` other than the workspace's own profile, any `profiles.security_cloud`, a
+`protect.profile` naming the workspace itself, an `output.timestamp_authority` address, and a
+`true` for either backup-on-synced-storage key. Background runs use the safe values for them
+until you confirm once. The webhook (with `notify.detail` when it is `full` and `notify.heartbeat` when it is on), a `protect.profile`
+other than the workspace's own and a `branding.logo_path` inside the workspace are used from the
+first run and listed in Config Doctor as "First-sight values to review on this Mac" until you
+confirm them once; the Confirm checks each value against the one shown. If the first time a Mac
+sees the workspace is a scheduled run rather than someone using the app or the CLI, the webhook
+and a `protect.profile` other than the workspace's own wait for your confirmation like the
+others, and the run logs one `[warn]` naming the workspace. The remaining keys are pinned as
+found. If the Mac's own pin cannot be read, every
 key reads as changed until you confirm. The same holds when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace counts as shared, and nothing is confirmed until the file reads again.
 
 While anything waits for a confirmation, an amber strip above every screen says "Shared config
