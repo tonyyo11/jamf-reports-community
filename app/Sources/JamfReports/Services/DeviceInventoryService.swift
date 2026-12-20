@@ -39,8 +39,10 @@ enum DeviceInventoryService {
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
         var unreadable: [String: String] = [:]
-        var computerRows: [[String: Any]] = []
-        var complianceRows: [[String: Any]] = []
+        // Nil for a file that is absent or unreadable, `[]` for one that read and held no rows:
+        // the keys tell a missing source from an empty one (`UnmanagedKeys.make`).
+        var computerRows: [[String: Any]]?
+        var complianceRows: [[String: Any]]?
         var computersSource = "computers"
         var complianceSource = "device-compliance"
         var locations = LocationNames.Maps.empty
@@ -80,7 +82,8 @@ enum DeviceInventoryService {
         }
 
         var merger = records(
-            computerRows: computerRows, complianceRows: complianceRows, snapshotDate: now,
+            computerRows: computerRows ?? [], complianceRows: complianceRows ?? [],
+            snapshotDate: now,
             locations: locations, staleThresholdDays: config.staleDeviceDays,
             computersSource: computersSource, complianceSource: complianceSource)
 
@@ -139,7 +142,8 @@ enum DeviceInventoryService {
             staleDays: config.staleDeviceDays,
             staleBasis: staleRule.basis,
             contactGapDays: config.contactGapDays,
-            unreadable: unreadable
+            unreadable: unreadable,
+            keys: UnmanagedKeys.make(computers: computerRows, compliance: complianceRows)
         )
     }
 

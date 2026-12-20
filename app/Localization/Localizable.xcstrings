@@ -157773,6 +157773,46 @@
         }
       }
     },
+    "The link opens the devices whose own flag says unmanaged: %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link öffnet die Geräte, deren eigene Kennzeichnung „nicht verwaltet“ lautet: %lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El enlace abre los dispositivos cuyo indicador propio dice no gestionado: %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lien ouvre les appareils dont l’indicateur propre indique non géré : %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il link apre i dispositivi il cui indicatore indica non gestito: %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンク先には、自身のフラグが管理対象外のデバイスが表示されます: %lld 台。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O link abre os dispositivos cujo indicador próprio diz não gerenciado: %lld."
+          }
+        }
+      }
+    },
     "The list is empty, so the security score counts nothing." : {
       "localizations" : {
         "de" : {

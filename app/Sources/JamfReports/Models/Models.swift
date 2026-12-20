@@ -733,6 +733,11 @@ struct DeviceInventorySnapshot: Sendable {
     /// Kinds whose newest file exists but could not be read or parsed (an oversize file, bad
     /// JSON, a link), each with the warning that says why; never shown as no devices.
     var unreadable: [String: String] = [:]
+    /// The keys the summary leaves Macs out by (`UnmanagedKeys`), built from the same two files
+    /// this load read, whatever the switch says; nil when neither file was read and for the demo.
+    /// In memory for this load only. Every per-row Mac screen asks them which Macs are left out
+    /// (`FleetScope.partition(_:keys:)`), so a count and the summary leave out the same Macs.
+    var keys: UnmanagedKeys?
 
     static let empty = DeviceInventorySnapshot(
         devices: [], patchTitles: [], sourceFiles: [], warnings: [],

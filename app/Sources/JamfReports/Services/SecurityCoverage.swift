@@ -38,6 +38,26 @@ enum SecurityCoverage {
         case lowMatch(SecurityLayer)
     }
 
+    /// The devices the scope leaves out, and the list the figure opens. The count is the keys'
+    /// answer, the one every figure of the line is made from; the list is the Unmanaged devices,
+    /// which is by the device's own flag and so can hold other devices (a Mac the keys keep under
+    /// a flag that says unmanaged, or one they leave out under a blank flag). The row says so
+    /// when the two differ, and never gives a count the list it opens does not hold as its own.
+    struct LeftOut: Sendable, Equatable {
+        let count: Int
+        /// The Unmanaged list and its own count.
+        let listed: Figure
+
+        /// What the row shows and links: the count, opening the Unmanaged list, which states it.
+        var figure: Figure {
+            var query = listed.query
+            query.shown = ShownFigure(count: count, figure: .other)
+            return Figure(count: count, of: nil, query: query, ofQuery: nil)
+        }
+
+        var differs: Bool { count != listed.count }
+    }
+
     struct Line: Sendable, Equatable {
         enum Kind: Sendable, Equatable { case macs, mobile }
 
@@ -45,9 +65,9 @@ enum SecurityCoverage {
         /// Every device of the line.
         let devices: Figure
         let managed: Figure
-        /// With the scope on, the devices it leaves out (a link to the unmanaged ones): Managed
-        /// would read every kept device as managed, so the row draws this in its place. Nil off.
-        var leftOut: Figure? = nil
+        /// With the scope on, the devices it leaves out: Managed would read every kept device as
+        /// managed, so the row draws this in its place. Nil off.
+        var leftOut: LeftOut? = nil
         /// Devices whose managed reading is absent, drawn beside Managed when above 0.
         let managedNotReported: Int
         /// Each counted layer of the line, Protect first. A mobile line has no Protect.
@@ -237,16 +257,17 @@ enum SecurityCoverage {
             devices: devices, platforms: kind == .macs ? [.macOS] : DevicePlatform.mobile,
             scope: scope)
         let total = counter.figure([])
-        let leftOut = scope.excludesUnmanaged ? counter.figure([.reading(.managed, .off)]) : nil
+        let leftOut = scope.excludesUnmanaged ? counter.leftOut() : nil
         // A line the scope left no kept device still draws its left-out figure: a kept count of
         // zero is measured, not absent (Decision 6). No device of the platform at all is nil.
         guard total.count > 0 || (leftOut?.count ?? 0) > 0 else { return nil }
         let noneKept = total.count == 0
         let managedOn = DevicePredicate.reading(.managed, .on)
         // A query holding "managed is off" is never narrowed by the scope (it lists the
-        // unmanaged devices), so with the scope on no denominator or branch may hold it: the
-        // kept devices are never off, and the every-layer and missing counts stay a split of
-        // the denominator.
+        // unmanaged devices), so with the scope on no denominator or branch may hold it. A kept
+        // device can still read off (a Mac the keys keep under a flag that says unmanaged): it is
+        // in `devices` and in no sub-figure, as a device with no reported flag is, and the
+        // every-layer and missing counts stay a split of the denominator.
         let scoped = scope.excludesUnmanaged
         let managedKnown = scoped
             ? managedOn : DevicePredicate.anyOf([managedOn, .reading(.managed, .off)])
@@ -320,6 +341,13 @@ enum SecurityCoverage {
             return Figure(
                 count: count, of: ofQuery?.count(in: devices, resolved: .none), query: query,
                 ofQuery: ofQuery)
+        }
+
+        /// The devices of the line's platforms the scope leaves out, with the Unmanaged list.
+        func leftOut() -> LeftOut {
+            LeftOut(
+                count: devices.filter { platforms.contains($0.platform) && !scope.keeps($0) }.count,
+                listed: figure([.reading(.managed, .off)]))
         }
 
         /// The reason the layer's list is unusable for this line's devices: every device that has
@@ -407,6 +435,13 @@ enum SecurityCoverageText {
     static var managedLabel: String { L("Managed") }
     /// Where Managed would read every kept device as managed (`Line.leftOut`).
     static var leftOutLabel: String { L("Unmanaged left out") }
+
+    /// The line under the left-out figure when the list it opens holds another number of devices:
+    /// the figure is the keys' answer, the list is by each device's own flag. Nil when they agree.
+    static func leftOutCaption(_ leftOut: SecurityCoverage.LeftOut) -> String? {
+        guard leftOut.differs else { return nil }
+        return L("The link opens the devices whose own flag says unmanaged: \(leftOut.listed.count).")
+    }
     static var noIdentifierLabel: String { L("No identifier or ambiguous") }
 
     static var noIdentifierHelp: String {

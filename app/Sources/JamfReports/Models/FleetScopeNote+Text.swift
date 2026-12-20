@@ -150,11 +150,14 @@ extension FleetScopeNote {
         // is uncounted, never 0 (as `mobileList`), and the devices are named as kept.
         func leftOut(_ belongs: (FleetDevice) -> Bool) -> (present: Bool, count: Int?, unknown: Int) {
             let members = devices.filter(belongs)
-            let unknown = members.filter { device in
-                guard case .value? = device.readings[.managed] else { return true }
+            func reads(_ device: FleetDevice) -> Bool {
+                if case .value? = device.readings[.managed] { return true }
                 return false
-            }.count
-            let out = unknown < members.count ? members.filter { !scope.keeps($0) }.count : nil
+            }
+            // A Mac the keys left out can have a blank reading: it is in `out` alone.
+            let unknown = members.filter { scope.keeps($0) && !reads($0) }.count
+            let told = members.contains { reads($0) || $0.scopeKept != nil }
+            let out = told ? members.filter { !scope.keeps($0) }.count : nil
             return (!members.isEmpty, out, unknown)
         }
         let macs = leftOut { $0.platform == .macOS }

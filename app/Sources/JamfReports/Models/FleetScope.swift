@@ -78,7 +78,10 @@ struct FleetScope: Sendable, Equatable {
 
     // MARK: - Rows with no managed flag
 
-    /// Built only when the switch is on (building it reads `computers`, which records a source).
+    /// Nil with the switch off, so a summary reads no `computers` file it does not need (reading
+    /// it records a source). The Devices loader builds the same keys with the switch off
+    /// (`UnmanagedKeys.make`), since it has read both files already and a store's facts outlive
+    /// a switch change.
     /// The Macs' managed state by the merge order of the Devices screen: the `computers` text
     /// when it is not blank (parseable or not), else the `device-compliance` flag. A source the
     /// caller could not read is nil, and nil when neither could be read: the figure then says so
@@ -86,12 +89,8 @@ struct FleetScope: Sendable, Equatable {
     func unmanagedKeys(
         computers: [[String: Any]]?, compliance: [[String: Any]]?
     ) -> UnmanagedKeys? {
-        guard excludesUnmanaged, computers != nil || compliance != nil else { return nil }
-        var unreadable: Set<UnmanagedKeys.Source> = []
-        if computers == nil { unreadable.insert(.computers) }
-        if compliance == nil { unreadable.insert(.compliance) }
-        return UnmanagedKeys(
-            computers: computers ?? [], compliance: compliance ?? [], unreadable: unreadable)
+        guard excludesUnmanaged else { return nil }
+        return UnmanagedKeys.make(computers: computers, compliance: compliance)
     }
 
     /// Whether a row of a source with no managed flag (a `security` device row, an EA row) is
@@ -110,6 +109,27 @@ struct FleetScope: Sendable, Equatable {
             let mac = ComputerDates(item: $0)
             return keeps(jamfID: mac.jamfID, serial: mac.serial, keys: keys).isKept
         }
+    }
+
+    /// The Mac records a per-row screen counts, by the one rule the summary uses: the keys'
+    /// answer for each record, and the record's own managed text only when no keys could be
+    /// built. With the switch off every record is kept. `unknown` is the kept records whose own
+    /// flag does not parse, as `partition(_:managed:)` counts it.
+    func partition(
+        _ records: [DeviceInventoryRecord], keys: UnmanagedKeys?
+    ) -> (kept: [DeviceInventoryRecord], leftOut: Int, unknown: Int) {
+        guard excludesUnmanaged, let keys else {
+            return partition(records) { BinaryMissing.managed($0.managedState) }
+        }
+        let kept = records.filter { keys.keeps($0).isKept }
+        let unknown = kept.filter { BinaryMissing.managed($0.managedState) == nil }.count
+        return (kept, records.count - kept.count, unknown)
+    }
+
+    /// `partition(_:keys:)` for one record.
+    func keeps(_ record: DeviceInventoryRecord, keys: UnmanagedKeys?) -> Bool {
+        guard excludesUnmanaged, let keys else { return keeps(managedText: record.managedState) }
+        return keys.keeps(record).isKept
     }
 
     enum KeepResult: Sendable, Equatable {
@@ -196,10 +216,15 @@ struct FleetScope: Sendable, Equatable {
         !excludesUnmanaged || Self.keptPredicate.matches(device, resolved: .none)
     }
 
-    static let keptPredicate = DevicePredicate.anyOf([
+    static let keptOptions: [DevicePredicate] = [
         .reading(.managed, .on), .reading(.managed, .notReported),
         .reading(.managed, .notCollected),
-    ])
+    ]
+
+    static let keptPredicate = DevicePredicate.anyOf(keptOptions)
+
+    /// `keptOptions` as a set: a held query may list them in another order.
+    static let keptOptionSet = Set(keptOptions)
 }
 
 /// The Macs whose managed flag says false, found from a row that carries a Jamf ID, a serial or
@@ -302,6 +327,26 @@ struct UnmanagedKeys: Sendable {
         guard Self.key(jamfID) != nil || Self.key(serial) != nil,
               let mac = index.match(jamfID: jamfID, serial: serial) else { return .unmatched }
         return BinaryMissing.managed(mac.managedFlag.text) == false ? .leftOut : .kept
+    }
+
+    /// The keys' answer for one Devices record, whatever the switch says: the per-row screens
+    /// ask it for the left-out Macs they count, and the Devices list for a held kept chip.
+    func keeps(_ record: DeviceInventoryRecord) -> FleetScope.KeepResult {
+        result(jamfID: record.jamfID, serial: record.serial)
+    }
+
+    /// The keys over the rows of the two sources, built whatever the switch says
+    /// (`FleetScope.unmanagedKeys` is the switch-guarded entry). A source the caller could not
+    /// read is nil; nil when neither could be read.
+    static func make(
+        computers: [[String: Any]]?, compliance: [[String: Any]]?
+    ) -> UnmanagedKeys? {
+        guard computers != nil || compliance != nil else { return nil }
+        var unreadable: Set<Source> = []
+        if computers == nil { unreadable.insert(.computers) }
+        if compliance == nil { unreadable.insert(.compliance) }
+        return UnmanagedKeys(
+            computers: computers ?? [], compliance: compliance ?? [], unreadable: unreadable)
     }
 
     static func key(_ value: String?) -> String? {

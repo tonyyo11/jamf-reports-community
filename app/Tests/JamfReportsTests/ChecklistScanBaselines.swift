@@ -141,4 +141,25 @@ enum ChecklistScanBaselines {
         "Views/TrendsView+Header.swift": 5,
         "Views/UpdatesView.swift": 15,
     ]
+
+    /// A Mac left out of a per-row screen by the record's own managed text. The screens ask the
+    /// keys (`FleetScope.partition(_:keys:)`, `keeps(_:keys:)`); what stays is the definition and
+    /// its no-keys fallback (`FleetScope`), the drift reader's own-flag rows, the enrolled
+    /// population of Management health and the enrollment finding, and the Managed reading.
+    static let ownFlagMembership: [String: Int] = [
+        "Engine/SnapshotFleetDrift.swift": 1,
+        "Models/EnrollmentSafetyNet.swift": 1,
+        "Models/FleetScope.swift": 4,
+        "Models/ManagementHealth.swift": 1,
+        "Services/FleetDeviceConverters.swift": 1,
+    ]
+
+    /// The Managed-off reading in a query or count: the Unmanaged list and the on/off rows, which
+    /// are facts about the flag, never membership (`FleetScope.keptPredicate` is).
+    static let managedOffReadings: [String: Int] = [
+        "Models/FleetCounts.swift": 2,
+        "Models/FleetScope.swift": 1,
+        "Services/SecurityCoverage.swift": 3,
+        "Views/OverviewView+Detail.swift": 1,
+    ]
 }
