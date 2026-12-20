@@ -12,6 +12,11 @@ struct CSVEAWalkthroughSheet: View {
     let profile: String
     /// A read to show instead of reading the workspace: a preview hands it in.
     var preloaded: CollectedEARead?
+    #if DEBUG
+    /// An adoption confirmation to show with `preloaded`, so a preview draws it beside the
+    /// load warning.
+    var previewConfirmation: String?
+    #endif
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorSchemeContrast) private var contrast
@@ -111,7 +116,7 @@ struct CSVEAWalkthroughSheet: View {
                 .foregroundStyle(Theme.Text.primary)
                 .accessibilityAddTraits(.isHeader)
             if let importedCSVName {
-                Mono(text: importedCSVName)
+                Mono(text: ConfigSchema.displayText(importedCSVName))
             }
         }
     }
@@ -127,7 +132,8 @@ struct CSVEAWalkthroughSheet: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
-                if importedCSVName == nil {
+                // Not while the collected data loads: a pick would be replaced when it lands.
+                if importedCSVName == nil && loaded {
                     PNPButton(
                         title: L("Import from a CSV export (one time)"),
                         icon: "tablecells.badge.ellipsis", style: .ghost, size: .sm
@@ -169,17 +175,19 @@ struct CSVEAWalkthroughSheet: View {
                                             ? Theme.Colors.gold : Theme.Text.tertiary(contrast))
                         .font(.system(size: 14))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(ea.name)
+                        Text(ConfigSchema.displayText(ea.name))
                             .font(.footnote.weight(.medium))
                             .foregroundStyle(Theme.Text.primary)
-                        if importedCSVName != nil { Mono(text: ea.column, size: 10.5) }
+                        if importedCSVName != nil {
+                            Mono(text: ConfigSchema.displayText(ea.column), size: 10.5)
+                        }
                         if let note = rowNotes[ea.id] {
                             Text(note)
                                 .font(.caption2)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
                         if !ea.sampleValue.isEmpty {
-                            Text("e.g. \(ea.sampleValue)")
+                            Text("e.g. \(ConfigSchema.displayText(ea.sampleValue))")
                                 .font(.caption2)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                                 .lineLimit(1)
@@ -191,7 +199,7 @@ struct CSVEAWalkthroughSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(ea.name), \(ea.type)")
+            .accessibilityLabel("\(ConfigSchema.displayText(ea.name)), \(ea.type)")
             // The label replaces the row's text, so the note is spoken as the hint.
             .accessibilityHint(rowNotes[ea.id] ?? "")
             .accessibilityValue(selected.contains(ea.id) ? L("Selected") : L("Not selected"))
@@ -453,15 +461,14 @@ struct CSVEAWalkthroughSheet: View {
         defer { loaded = true }
         if let preloaded {
             apply(preloaded)
+            #if DEBUG
+            confirmation = previewConfirmation
+            #endif
             return
         }
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .collect) else {
-            apply(.noDataFolder)
-            return
-        }
-        let tracked = trackedColumns()
+        let profile = profile
         let read = await Task.detached(priority: .utility) {
-            CollectedEACandidates.load(dataDir: dir, tracked: tracked)
+            CollectedEACandidates.load(profile: profile)
         }.value
         apply(read)
     }
@@ -503,18 +510,21 @@ struct CSVEAWalkthroughSheet: View {
         selected = []
         agentTargets = []
         typeOverrides = [:]
-        let mapped = mappedHeaders()
+        let profile = profile
         Task {
-            // The read caps at 256 MB, so it stays off the main actor.
-            let result = await Task.detached { Result { try ScaffoldService.readSample(from: url) } }
-                .value
+            // The CSV read caps at 256 MB and config.yaml may sit on a share: both stay off main.
+            let (result, mapped) = await Task.detached {
+                (Result { try ScaffoldService.readSample(from: url) },
+                 Self.mappedHeaders(profile: profile))
+            }.value
             finishImport(result, url: url, mapped: mapped)
         }
     }
 
     /// Why a CSV could not be read, in words for the banner.
     static func importFailureText(_ error: Error, fileName: String) -> String {
-        L("Couldn't read \(fileName) as a CSV export: \(error.localizedDescription)")
+        let name = ConfigSchema.displayText(fileName)
+        return L("Couldn't read \(name) as a CSV export: \(error.localizedDescription)")
     }
 
     private func finishImport(
@@ -541,12 +551,6 @@ struct CSVEAWalkthroughSheet: View {
         }
         // Default-select clear EA-looking candidates (non-text guesses).
         selected = Set(detected.filter { $0.type != "text" }.map { $0.id })
-    }
-
-    /// Columns `config.yaml` already tracks as custom EAs or security agents.
-    private func trackedColumns() -> Set<String> {
-        guard let state = try? ConfigService.load(profile: profile).state else { return [] }
-        return Set(state.customEAs.map(\.column) + state.securityAgents.map(\.column))
     }
 
     /// The operator's type pick is what gets adopted — rebuild the proposal
@@ -600,7 +604,7 @@ struct CSVEAWalkthroughSheet: View {
 
     /// Headers config.yaml already tracks (compliance, agents, custom EAs), so a second visit
     /// does not re-propose them.
-    private func mappedHeaders() -> Set<String> {
+    private nonisolated static func mappedHeaders(profile: String) -> Set<String> {
         guard let loaded = try? ConfigService.load(profile: profile) else { return [] }
         let state = loaded.state
         let columns = [state.failuresCountColumn, state.failuresListColumn]
@@ -651,11 +655,28 @@ private func previewCandidate(
         preloaded: CollectedEARead(
             candidates: [
                 previewCandidate("Falcon State", values: 41, type: "boolean", sample: "connected"),
-                previewCandidate("Last Backup"),
+                previewCandidate("Last Backup", values: 12, sample: "2026-11-30"),
             ],
             unreadable: [CollectedEACandidates.definitionsKind], valuesSalvaged: true)
     )
     .frame(width: 460, height: 600)
+    .preferredColorScheme(.dark)
+}
+
+/// The values-cut-short warning above the list and an adoption confirmation below it.
+#Preview("EA sheet: warning beside the adoption confirmation") {
+    CSVEAWalkthroughSheet(
+        profile: "preview",
+        preloaded: CollectedEARead(
+            candidates: [
+                previewCandidate("Falcon State", values: 41, type: "boolean", sample: "connected"),
+                previewCandidate("Last Backup", values: 12, sample: "2026-11-30"),
+            ],
+            unreadable: [CollectedEACandidates.definitionsKind], valuesSalvaged: true),
+        previewConfirmation: CSVEAWalkthroughSheet.adoptionMessage(
+            eas: 1, agents: 0, notes: [], profile: "preview")
+    )
+    .frame(width: 460, height: 860)
     .preferredColorScheme(.dark)
 }
 #endif

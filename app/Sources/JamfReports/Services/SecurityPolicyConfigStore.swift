@@ -340,11 +340,28 @@ enum SecurityPolicyConfigWriter {
 
     enum WriteError: Error, LocalizedError {
         case invalidProfile(String)
+        /// config.yaml no longer loads (`screenText` of the load error).
+        case configUnreadable(String)
 
         var errorDescription: String? {
             switch self {
             case .invalidProfile(let profile): ProfileName.invalidMessage(profile)
+            case .configUnreadable(let detail):
+                L("config.yaml does not load, so nothing was saved: \(detail)")
             }
+        }
+    }
+
+    /// The Scoring card builds the list it saves from what it read of the file and turns its
+    /// edits off when that read failed; a file that stopped loading after the card's read is
+    /// not what the list was built from, so the write asks `ConfigService.requireLoads` of the
+    /// bytes it read itself. A link at the name is refused by the write; an absent file loads
+    /// as no settings.
+    private static func requireLoads(_ text: String) throws {
+        do {
+            try ConfigService.requireLoads(text)
+        } catch ConfigService.ConfigError.doesNotLoad(let detail) {
+            throw WriteError.configUnreadable(detail)
         }
     }
 
@@ -356,13 +373,22 @@ enum SecurityPolicyConfigWriter {
 
     @discardableResult
     static func save(
-        _ setting: Setting, profile: String
+        _ setting: Setting, profile: String, requireLoadable: Bool = false
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
-        return try ConfigService.saveBlock(key: blockKey, profile: profile) { root in
-            var block = lastValue(of: blockKey, in: root)?.mapping ?? .init(entries: [])
-            apply(setting, to: &block)
-            assign(.mapping(block), to: blockKey, in: &root)
+        let verify: ((String) throws -> Void)? = requireLoadable ? { try requireLoads($0) } : nil
+        do {
+            return try ConfigService.saveBlock(
+                key: blockKey, profile: profile, verifyText: verify
+            ) { root in
+                var block = lastValue(of: blockKey, in: root)?.mapping ?? .init(entries: [])
+                apply(setting, to: &block)
+                assign(.mapping(block), to: blockKey, in: &root)
+            }
+        } catch let error as ConfigLoader.LoadError where requireLoadable {
+            // The read itself refused the file (a hard link, too large, not UTF-8): the same
+            // "does not load" answer, in the card's wording, not the loader's English with a path.
+            throw WriteError.configUnreadable(ConfigLoader.screenText(for: error))
         }
     }
 

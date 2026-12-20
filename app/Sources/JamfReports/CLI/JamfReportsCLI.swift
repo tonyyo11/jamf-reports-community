@@ -135,21 +135,38 @@ enum CLIRun {
     }
 
     /// `text` with C0 controls other than tab and newline, DEL, C1 controls, the line and
-    /// paragraph separators and the bidi controls written as `\uNNNN`: a device name or server
-    /// error can otherwise clear the screen, retitle the window, set the clipboard or reorder
-    /// what the line shows. JSON stays valid JSON for the same value.
+    /// paragraph separators, the bidi controls, the zero-width and invisible format characters
+    /// and the tag characters written as `\uNNNN` (a surrogate pair above the BMP): a device name
+    /// or server error can otherwise clear the screen, retitle the window, set the clipboard,
+    /// reorder what the line shows or hide text in it. JSON stays valid JSON for the same value.
     static func terminalSafe(_ text: String) -> String {
         var out = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
             let value = scalar.value
             if (value < 0x20 && value != 0x09 && value != 0x0A) || (0x7F...0x9F).contains(value)
-                || (0x2028...0x202E).contains(value) || (0x2066...0x2069).contains(value) {
-                out.append(contentsOf: String(format: "\\u%04x", value).unicodeScalars)
+                || value == 0x061C || (0x200B...0x200F).contains(value)
+                || (0x2028...0x202E).contains(value) || (0x2060...0x2064).contains(value)
+                || (0x2066...0x2069).contains(value) || value == 0xFEFF
+                || (0xE0000...0xE007F).contains(value) {
+                out.append(contentsOf: escaped(value).unicodeScalars)
             } else {
                 out.append(scalar)
             }
         }
         return String(out)
+    }
+
+    private static func escaped(_ value: UInt32) -> String {
+        guard value > 0xFFFF else { return String(format: "\\u%04x", value) }
+        let offset = value - 0x10000
+        return String(format: "\\u%04x\\u%04x", 0xD800 + (offset >> 10), 0xDC00 + (offset & 0x3FF))
+    }
+
+    /// A doctor row's text for a line of `check` or a run record: escaped as `terminalSafe`
+    /// does, with every line after the first indented, so a name from a peer's file that holds
+    /// a line feed cannot start a line that reads as a row of its own.
+    static func rowText(_ text: String) -> String {
+        terminalSafe(text).replacingOccurrences(of: "\n", with: "\n            ")
     }
 
     /// The bytes written for `line`: credentials masked, since jamf-cli echoes its own errors

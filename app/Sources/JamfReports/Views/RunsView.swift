@@ -6,6 +6,8 @@ struct RunsView: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     @State private var runs: [RunHistoryService.RunSummary] = []
+    /// The profile's task and the health banner's request both reload the list; the later paints.
+    @State private var reloads = ReadSequence()
     @State private var selectedRun: RunHistoryService.RunSummary? = nil
     @State private var logLines: [CLIBridge.LogLine] = []
     @State private var logLoad: Task<Void, Never>? = nil
@@ -401,6 +403,7 @@ struct RunsView: View {
     // MARK: - Actions
 
     private func reload() async {
+        let ticket = reloads.begin()
         if workspace.demoMode {
             // The demo's runs carry their logs; nothing is read from disk.
             let history = DemoData.runHistory(for: workspace.profile)
@@ -411,7 +414,7 @@ struct RunsView: View {
             demoLogs = [:]
             let profile = workspace.profile
             guard let listed = await ScreenLoad.paint(
-                stillCurrent: { profile == workspace.profile },
+                stillCurrent: { profile == workspace.profile && reloads.isLatest(ticket) },
                 read: { RunHistoryService.list(profile: profile) }
             ) else { return }
             runs = listed

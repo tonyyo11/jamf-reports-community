@@ -36,6 +36,13 @@ struct CompliancePostureService: Sendable {
             var notReportedDevices: Int = 0
             var id: String { control }
             var reportedDevices: Int { totalDevices - notReportedDevices }
+            /// More than half the Macs did not report the control, so 0 failing of the rest says
+            /// nothing about the fleet: no "ok" colour or check. The report's tiles and rows draw
+            /// the same line.
+            var mostlyUnreported: Bool {
+                SecurityFleetCounts.mostlyUnreported(
+                    notReported: notReportedDevices, of: totalDevices)
+            }
             /// Failing over the Macs that reported the control; nil when none did, never 0%.
             var pct: Double? {
                 reportedDevices > 0
@@ -79,18 +86,28 @@ struct CompliancePostureService: Sendable {
         }
     }
 
+    static var unreadableReason: String {
+        L("Couldn't read the latest compliance snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+    }
+
     /// Load the newest security report and derive a compliance snapshot.
     /// Returns `.empty` when no data is available.
     static func load(profile: String) -> Snapshot {
+        // As `SecurityPostureService.load`: a read that did not happen is not "no snapshot yet".
+        guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+        let unreadable = Snapshot.failed(unreadableReason)
         guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return .empty
+            return unreadable
         }
         let securityDir = dir.appendingPathComponent("security", isDirectory: true)
+        if FileManager.isUnreadableSnapshotFolder(securityDir) { return unreadable }
         guard let newest = FileManager.newestJSONFile(in: securityDir) else { return .empty }
         let policy = SecurityPolicyConfigLoader.load(profile: profile)
         let hardware = HardwareEncryption.index(dataDir: dir, for: policy)
         guard let snapshot = decode(at: newest, policy: policy, hardware: hardware) else {
-            return .failed(L("Couldn't read the latest compliance snapshot — \(newest.lastPathComponent) may be corrupt."))
+            let name = ConfigSchema.displayText(newest.lastPathComponent)
+            return .failed(
+                L("Couldn't read the latest compliance snapshot — \(name) may be corrupt."))
         }
         return snapshot
     }

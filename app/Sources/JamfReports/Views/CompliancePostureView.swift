@@ -21,6 +21,29 @@ struct CompliancePostureView: View {
     /// The bands count every device, so under the scope the screen says so; and when
     /// config.yaml could not be read, that the Macs could not be counted.
     @State private var scopeNote: FleetScopeNote?
+    /// A snapshot to draw instead of reading one, for a state the demo data does not reach.
+    private let pinned: CompliancePostureService.Snapshot?
+
+    init(pinned: CompliancePostureService.Snapshot? = nil) { self.pinned = pinned }
+
+    /// A failed read has no dates, so "never collected" would sit beside the card that says the
+    /// read failed.
+    static func showsCollectNowBanner(_ snapshot: CompliancePostureService.Snapshot) -> Bool {
+        snapshot.loadError == nil
+    }
+
+    /// The proxy note explains the bands below it, which a failed read does not draw.
+    static func showsProxyNote(
+        snapshot: CompliancePostureService.Snapshot, baselinesEmpty: Bool
+    ) -> Bool {
+        baselinesEmpty && snapshot.loadError == nil
+    }
+
+    /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
+    static func errorCommands(_ reason: String) -> [String] {
+        reason == CompliancePostureService.unreadableReason
+            ? [] : [L("Re-run collection from Data Sources, then Refresh.")]
+    }
 
     var body: some View {
         PageScaffold {
@@ -52,7 +75,7 @@ struct CompliancePostureView: View {
         // Shared StaleDataBanner surfaces snapshot freshness above the main content.
         // Suppressed in demo mode (the demo dataset is intentionally static and
         // not user-perceivably "stale"). Renders nothing when source is .fresh.
-        if !workspace.demoMode {
+        if !workspace.demoMode && Self.showsCollectNowBanner(snapshot) {
             CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
         }
 
@@ -73,7 +96,7 @@ struct CompliancePostureView: View {
         }
 
         // Show proxy note only when using proxy compliance (no mSCP baselines)
-        if mscpResults.isEmpty {
+        if Self.showsProxyNote(snapshot: snapshot, baselinesEmpty: mscpResults.isEmpty) {
             proxyNoteCard
         }
 
@@ -82,7 +105,7 @@ struct CompliancePostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read compliance data"),
                     message: reason,
-                    commands: [L("Re-run collection from Data Sources, then Refresh.")],
+                    commands: Self.errorCommands(reason),
                     retry: { reloads += 1 }
                 )
             }
@@ -119,6 +142,13 @@ struct CompliancePostureView: View {
     /// Decodes off the main thread; the task is cancelled when `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
+        if let pinned {
+            snapshot = pinned
+            mscpResults = []
+            mscpUnreadable = false
+            loadedSource = source
+            return
+        }
         if loadedSource != source {
             loadedSource = nil
             snapshot = .empty
@@ -503,56 +533,17 @@ struct CompliancePostureView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Control Coverage Gaps"))
                 ForEach(snapshot.controlGaps) { gap in
-                    controlBar(for: gap)
+                    ControlGapRow(gap: gap, percentFormat: percentFormat)
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private func controlBar(for gap: CompliancePostureService.Snapshot.ControlGap) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                HStack(spacing: 4) {
-                    let icon = controlIcon(for: gap.pct)
-                    Image(systemName: icon)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(barColor(for: gap.pct))
-                    Text(gap.control)
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.Colors.fg)
-                }
-                Spacer()
-                Text(Self.controlBarCountText(gap))
-                    .font(Theme.Fonts.mono(11))
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                Text(gap.pct.map { percentFormat.text($0) } ?? "—")
-                    .font(Theme.Fonts.mono(11, weight: .semibold))
-                    .foregroundStyle(barColor(for: gap.pct))
-                    .frame(minWidth: 56, alignment: .trailing)
-                    .monospacedDigit()
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.white.opacity(0.06))
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(barColor(for: gap.pct))
-                        .frame(width: max(0, min(geo.size.width, geo.size.width * (gap.pct ?? 0) / 100)))
-                }
-            }
-            .frame(height: 6)
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.controlBarAccessibilityLabel(gap, format: percentFormat))
     }
 
     static func controlBarCountText(_ gap: CompliancePostureService.Snapshot.ControlGap) -> String {
         guard gap.reportedDevices > 0 else { return L("Not reported") }
         var parts = [L("\(gap.failingDevices) failing")]
         if gap.warningDevices > 0 { parts.append(warningCount(gap.warningDevices)) }
-        if gap.notReportedDevices > 0 { parts.append(L("not reported: \(gap.notReportedDevices)")) }
+        if gap.notReportedDevices > 0 { parts.append(notReportedText(gap)) }
         return parts.joined(separator: " · ")
     }
 
@@ -563,28 +554,42 @@ struct CompliancePostureView: View {
         guard let pct = gap.pct else { return L("\(gap.control) control coverage, not reported") }
         var label = L("\(gap.control) control coverage, \(format.numberText(pct)) percent failing, \(gap.failingDevices) of \(gap.reportedDevices) devices")
         if gap.warningDevices > 0 { label += ", " + warningCount(gap.warningDevices) }
-        if gap.notReportedDevices > 0 { label += ", " + L("not reported: \(gap.notReportedDevices)") }
+        if gap.notReportedDevices > 0 { label += ", " + notReportedText(gap) }
         return label
+    }
+
+    /// With most Macs not reporting the control, the share alone reads as a pass, so the count
+    /// carries its total.
+    private static func notReportedText(
+        _ gap: CompliancePostureService.Snapshot.ControlGap
+    ) -> String {
+        gap.mostlyUnreported
+            ? L("not reported: \(gap.notReportedDevices) of \(gap.totalDevices)")
+            : L("not reported: \(gap.notReportedDevices)")
     }
 
     private static func warningCount(_ count: Int) -> String {
         count == 1 ? L("1 warning") : L("\(count) warnings")
     }
 
-    private func barColor(for pct: Double?) -> Color {
-        guard let pct else { return Theme.Text.tertiary(contrast) }
+    nonisolated static func barColor(
+        for gap: CompliancePostureService.Snapshot.ControlGap, contrast: ColorSchemeContrast
+    ) -> Color {
+        guard let pct = gap.pct else { return Theme.Text.tertiary(contrast) }
         switch pct {
-        case ..<1:  return Theme.Colors.ok
+        case ..<1:  return gap.mostlyUnreported ? Theme.Text.tertiary(contrast) : Theme.Colors.ok
         case ..<5:  return Theme.Colors.goldBright
         case ..<15: return Theme.Colors.warn
         default:    return Theme.Colors.danger
         }
     }
 
-    private func controlIcon(for pct: Double?) -> String {
-        guard let pct else { return "minus.circle" }
+    nonisolated static func controlIcon(
+        for gap: CompliancePostureService.Snapshot.ControlGap
+    ) -> String {
+        guard let pct = gap.pct else { return "minus.circle" }
         switch pct {
-        case ..<1:  return "checkmark.circle.fill"
+        case ..<1:  return gap.mostlyUnreported ? "minus.circle" : "checkmark.circle.fill"
         case ..<5:  return Theme.Severity.medium.systemImage
         case ..<15: return Theme.Severity.high.systemImage
         default:    return Theme.Severity.critical.systemImage
@@ -791,8 +796,81 @@ private struct MSCPComplianceBandsDonutExport: View {
     }
 }
 
+/// One control's bar. Its own view, so a preview can show a gap the demo data does not hold.
+struct ControlGapRow: View {
+    let gap: CompliancePostureService.Snapshot.ControlGap
+    let percentFormat: PercentFormat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                HStack(spacing: 4) {
+                    let icon = CompliancePostureView.controlIcon(for: gap)
+                    Image(systemName: icon)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(tone)
+                    Text(gap.control)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Theme.Colors.fg)
+                }
+                Spacer()
+                Text(CompliancePostureView.controlBarCountText(gap))
+                    .font(Theme.Fonts.mono(11))
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                Text(gap.pct.map { percentFormat.text($0) } ?? "—")
+                    .font(Theme.Fonts.mono(11, weight: .semibold))
+                    .foregroundStyle(tone)
+                    .frame(minWidth: 56, alignment: .trailing)
+                    .monospacedDigit()
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.white.opacity(0.06))
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(tone)
+                        .frame(width: max(
+                            0, min(geo.size.width, geo.size.width * (gap.pct ?? 0) / 100)))
+                }
+            }
+            .frame(height: 6)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            CompliancePostureView.controlBarAccessibilityLabel(gap, format: percentFormat))
+    }
+
+    private var tone: Color { CompliancePostureView.barColor(for: gap, contrast: contrast) }
+}
+
 #if DEBUG
+#Preview("Compliance Posture: control bars, most Macs did not report") {
+    func gap(_ control: String, failing: Int, notReported: Int)
+        -> CompliancePostureService.Snapshot.ControlGap {
+        .init(control: control, failingDevices: failing, totalDevices: 40,
+              notReportedDevices: notReported)
+    }
+    return VStack(alignment: .leading, spacing: 6) {
+        // The names a live row carries: the row says why itself.
+        ControlGapRow(gap: gap("FileVault", failing: 0, notReported: 3), percentFormat: .standard)
+        ControlGapRow(gap: gap("Firewall", failing: 0, notReported: 30), percentFormat: .standard)
+        ControlGapRow(gap: gap("Gatekeeper", failing: 2, notReported: 30),
+                      percentFormat: .standard)
+        ControlGapRow(gap: gap("SIP", failing: 0, notReported: 40), percentFormat: .standard)
+    }
+    .padding(16)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 #Preview("Compliance Posture") { pagePreview(CompliancePostureView()) }
+/// A folder the app cannot read: the error card alone, with no proxy note above it.
+#Preview("Compliance Posture: folder not readable") {
+    pagePreview(CompliancePostureView(
+        pinned: .failed(CompliancePostureService.unreadableReason)))
+}
 #Preview("Compliance Posture: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true

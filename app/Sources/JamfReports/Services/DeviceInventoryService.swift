@@ -398,11 +398,13 @@ fileprivate extension DeviceInventoryService {
     static func displayPath(_ url: URL, root: URL) -> String {
         let path = url.standardizedFileURL.path
         let rootPath = root.standardizedFileURL.path
-        guard path.hasPrefix(rootPath) else { return url.lastPathComponent }
         let suffix = path.dropFirst(rootPath.count).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        return WorkspaceRootStore.displayPath(
-            profile: profileName(ofWorkspace: root), subpath: suffix
-        )
+        let shown = path.hasPrefix(rootPath)
+            ? WorkspaceRootStore.displayPath(profile: profileName(ofWorkspace: root),
+                                             subpath: suffix)
+            : url.lastPathComponent
+        // A folder or file name comes from a data folder other Macs can write to.
+        return ConfigSchema.fullDisplayText(shown).text
     }
 
     /// The profile a workspace folder belongs to: its name decoded (`a%2Fb` is `a/b`).
@@ -1149,8 +1151,9 @@ extension DeviceInventoryService {
     /// warning must not carry a device name.
     static func leftOutWarnings(_ rows: [String: Int]) -> [String] {
         rows.sorted { $0.key < $1.key }.map { source, count in
-            "\(source): left out \(count) \(count == 1 ? "row" : "rows") that could not be "
-                + "matched to one Mac, because the serial, ID or name they carry fits more than one."
+            "\(ConfigSchema.displayText(source)): left out \(count) "
+                + "\(count == 1 ? "row" : "rows") that could not be matched to one Mac, because "
+                + "the serial, ID or name they carry fits more than one."
         }
     }
 }

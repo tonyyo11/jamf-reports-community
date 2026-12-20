@@ -97,16 +97,27 @@ struct SecurityPostureService: Sendable {
         case decodeFailed(String)
     }
 
+    static var unreadableReason: String {
+        L("Couldn't read the latest security snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+    }
+
     /// Returns the newest snapshot for `profile`. Returns `.empty` (not throws)
     /// when no snapshot exists — that's a normal state pre-first-collect and
     /// the view should render a "Run Collect" prompt rather than an error.
     /// `scope` counts the shares and the score over the kept Macs where the `security` rows can
     /// recount them, as the daily summary does.
     static func load(profile: String, scope: FleetScope = .whole) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
-            return .empty
+        // A profile with no workspace has collected nothing; a data folder the path rules
+        // refuse, a linked kind folder or a newest entry that is not a regular file is a read
+        // that did not happen, which the screen says (class 16).
+        guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            return .failed(unreadableReason)
         }
         let securityDir = dir.appendingPathComponent("security", isDirectory: true)
+        if FileManager.isUnreadableSnapshotFolder(securityDir) {
+            return .failed(unreadableReason)
+        }
         guard let newest = FileManager.newestJSONFile(in: securityDir) else {
             return .empty
         }
@@ -249,7 +260,8 @@ struct SecurityPostureService: Sendable {
             AppLogger.platform.warning(
                 "SecurityPostureService: failed to decode security file \(url.lastPathComponent, privacy: .private)"
             )
-            throw LoadError.decodeFailed(L("failed to decode \(url.lastPathComponent)"))
+            let name = ConfigSchema.displayText(url.lastPathComponent)
+            throw LoadError.decodeFailed(L("failed to decode \(name)"))
         }
         return items
     }

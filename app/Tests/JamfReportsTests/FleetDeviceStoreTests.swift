@@ -106,6 +106,23 @@ final class FleetDeviceStoreTests: XCTestCase {
                 .contains { $0.message == line })
     }
 
+    /// With no readable computers file there are no records to be blank, so the blank-names line
+    /// is not logged; the line that says the inventory could not be read is.
+    func testAnUnreadableComputersFileLogsNoBlankNamesLine() throws {
+        let write = try makeWorkspace("matchnamesorder", computers: "{")
+        // A stamp no other test uses, so the shared log holds only this test's lines for it.
+        try write("{", "buildings", "20261101T070000")
+        guard case .unreadable = DeviceInventoryService.readComputerRecordsSplit(
+            profile: "matchnamesorder") else { return XCTFail("the computers file must not read") }
+        let lines = LogBuffer.shared.snapshot(minLevel: .debug, limit: 2000).map(\.message)
+        XCTAssertTrue(
+            lines.contains { $0.contains("computers_20261101T060000") },
+            "the unreadable inventory was logged")
+        XCTAssertFalse(
+            lines.contains { $0.contains("buildings_20261101T070000") },
+            "no records exist, so no names are blank on them")
+    }
+
     /// A names file's name is written by whichever Mac synced the data folder, and the warning
     /// is shown and logged, so a line break in it must not split or forge a line.
     func testAWarningAboutAFileNamedWithALineBreakStaysOneLine() throws {
@@ -124,6 +141,7 @@ final class FleetDeviceStoreTests: XCTestCase {
             dataDir: ProfileService.workspaceURL(for: "matchnamesbreak")?
                 .appendingPathComponent("jamf-cli-data", isDirectory: true),
             root: ProfileService.workspaceURL(for: "matchnamesbreak")!, warnings: &warnings)
+        XCTAssertFalse(warnings.isEmpty, "the unreadable names file gave a warning")
         XCTAssertTrue(warnings.allSatisfy { !$0.contains("\n") }, "\(warnings)")
     }
 

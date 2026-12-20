@@ -1311,7 +1311,9 @@ final class WorkspaceStore {
     /// Nil removes the list, so the default factors apply.
     @discardableResult
     func saveScoreFactors(_ factors: [SecurityScoreFactor]?) throws -> ConfigSaveReport {
-        try saveSecuritySetting(.scoreFactors(factors)) { $0.scoreFactors = factors }
+        try saveSecuritySetting(.scoreFactors(factors), requireLoadable: true) {
+            $0.scoreFactors = factors
+        }
     }
 
     /// The agent the EDR card describes; nil removes the key, so the first agent counts.
@@ -1319,11 +1321,16 @@ final class WorkspaceStore {
     func saveEDRAgent(_ name: String?) throws -> ConfigSaveReport {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let chosen = trimmed?.isEmpty == false ? trimmed : nil
-        return try saveSecuritySetting(.edrAgent(chosen)) { $0.edrAgent = chosen }
+        return try saveSecuritySetting(.edrAgent(chosen), requireLoadable: true) {
+            $0.edrAgent = chosen
+        }
     }
 
+    /// `requireLoadable` is for the two Scoring card writes (the list and the EDR agent): they
+    /// refuse a config.yaml that does not load, as the card's own controls are off for one. The
+    /// level pickers write one key and are not built from a read, so they are not asked.
     private func saveSecuritySetting(
-        _ setting: SecurityPolicyConfigWriter.Setting,
+        _ setting: SecurityPolicyConfigWriter.Setting, requireLoadable: Bool = false,
         adopt: (inout SecurityControlPolicy) -> Void
     ) throws -> ConfigSaveReport {
         guard !demoMode else { return ConfigSaveReport() }
@@ -1332,7 +1339,8 @@ final class WorkspaceStore {
         // that had already changed on disk keeps the old stamp, so that Save still refuses.
         let loadedWasCurrent = (try? ConfigService.configURL(for: profile))
             .map { _loadedStamp?.matches($0) ?? false } ?? false
-        let written = try SecurityPolicyConfigWriter.save(setting, profile: profile)
+        let written = try SecurityPolicyConfigWriter.save(
+            setting, profile: profile, requireLoadable: requireLoadable)
         noteConfigWritten()
         if loadedWasCurrent { _loadedStamp = written.stamp }
         adopt(&securityPolicy)

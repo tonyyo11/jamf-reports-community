@@ -1605,12 +1605,17 @@ enum ConfigLoader {
     /// app's language, else the error's own text. The one place a screen formats `LoadError`, so
     /// no screen shows the English sentence of a link refusal.
     static func screenText(for error: Error) -> String {
-        guard case .linked(_, let hard)? = error as? LoadError else {
+        switch error as? LoadError {
+        case .linked(_, let hard)?:
+            return hard
+                ? L("config.yaml has another hard link, so it was not read. Replace it with a copy of the file that nothing else links to.")
+                : L("config.yaml is a link to another file, so it was not read. Replace the link with a copy of the file.")
+        case .fileNotFound?, .encodingError?, .notRegularFile?, .fileTooLarge?:
+            // Their own text names the path, and a screenshot carries it.
+            return L("config.yaml could not be read: it is missing, too large, not UTF-8 text or not a regular file.")
+        case .decodeError?, nil:
             return error.localizedDescription
         }
-        return hard
-            ? L("config.yaml has another hard link, so it was not read. Replace it with a copy of the file that nothing else links to.")
-            : L("config.yaml is a link to another file, so it was not read. Replace the link with a copy of the file.")
     }
 
     /// The sentence a refused run, a run record or a webhook card carries for a config.yaml that
@@ -1636,12 +1641,13 @@ enum ConfigLoader {
         return (config, false)
     }
 
-    /// Decode a `ReportConfig` directly from a YAML string (convenience for tests).
-    static func loadFromString(_ yaml: String) throws -> ReportConfig {
+    /// Decode a `ReportConfig` directly from a YAML string: for tests, and for a write that
+    /// checks the text it is about to rewrite (`name` is the file the error names).
+    static func loadFromString(_ yaml: String, name: String = "<string>") throws -> ReportConfig {
         do {
             return try decodeConfig(try YAMLCodec.decode(yaml))
         } catch {
-            throw LoadError.decodeError("<string>", error)
+            throw LoadError.decodeError(name, error)
         }
     }
 

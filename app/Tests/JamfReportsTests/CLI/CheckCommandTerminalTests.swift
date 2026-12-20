@@ -1,0 +1,111 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// `jamf-reports check` prints names from config.yaml and the EA results, which a peer on a shared
+/// workspace can write. On a terminal they go through `CLIRun.write`, which escapes control
+/// characters; a bare `print` let an escape sequence reach the admin's terminal.
+@MainActor
+final class CheckCommandTerminalTests: XCTestCase {
+
+    private static let hostile = "Falcon \u{1B}]0;owned\u{07} State \u{202E}"
+
+    private func report() -> DoctorReport {
+        DoctorReport(rows: [
+            DoctorRow(
+                id: "ea.test", severity: .warn, title: "EA mapping",
+                detail: "no values for \(Self.hostile)", hint: "check \(Self.hostile)"),
+            DoctorRow(id: "ok.test", severity: .pass, title: "Fine", detail: "", hint: nil),
+        ])
+    }
+
+    /// A pseudo-terminal: `isatty` is true on the slave, and what is written there comes out of
+    /// the master. Returns the text written by `body`.
+    private func onATerminal(_ body: (FileHandle) -> Void) throws -> String {
+        let master = posix_openpt(O_RDWR | O_NOCTTY)
+        try XCTSkipIf(master < 0, "no pseudo-terminal available")
+        defer { close(master) }
+        XCTAssertEqual(grantpt(master), 0)
+        XCTAssertEqual(unlockpt(master), 0)
+        let slave = open(String(cString: ptsname(master)), O_RDWR | O_NOCTTY)
+        try XCTSkipIf(slave < 0, "no pseudo-terminal slave")
+        defer { close(slave) }
+        XCTAssertEqual(isatty(slave), 1)
+        body(FileHandle(fileDescriptor: slave, closeOnDealloc: false))
+        _ = fcntl(master, F_SETFL, O_NONBLOCK)
+        var buffer = [UInt8](repeating: 0, count: 16_384)
+        let count = read(master, &buffer, buffer.count)
+        return String(decoding: buffer.prefix(max(count, 0)), as: UTF8.self)
+    }
+
+    func testARowsNamesReachATerminalWithNoControlCharacter() throws {
+        let shown = try onATerminal { _ = printDoctorReport(report(), to: $0) }
+        XCTAssertTrue(shown.contains("EA mapping"), "the row is printed: \(shown)")
+        XCTAssertFalse(shown.contains("\u{1B}"), "an escape reached the terminal")
+        XCTAssertFalse(shown.contains("\u{07}"))
+        XCTAssertFalse(shown.contains("\u{202E}"))
+        XCTAssertTrue(shown.contains("\\u001b"), "written as text so the admin can see it")
+    }
+
+    /// Reverses the pipe test of 2f0bf528: `check` is read by a person, and `check | tee log`,
+    /// `| less -R` or a captured log reaches a terminal later, so a pipe gets the escaped text.
+    func testTheSameReportToAPipeIsEscapedToo() throws {
+        let pipe = Pipe()
+        _ = printDoctorReport(report(), to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let bytes = try XCTUnwrap(try pipe.fileHandleForReading.readToEnd())
+        let shown = String(decoding: bytes, as: UTF8.self)
+        XCTAssertTrue(shown.contains("EA mapping"), shown)
+        XCTAssertFalse(shown.contains("\u{1B}"), "an escape reached a captured log")
+        XCTAssertTrue(shown.contains("\\u001b"), shown)
+    }
+
+    /// A line feed in a name from a peer's file cannot start a line that reads as a row.
+    func testALineFeedInANameDoesNotStartAForgedRow() throws {
+        let forged = DoctorReport(rows: [DoctorRow(
+            id: "ea.forged", severity: .warn, title: "EA coverage dropped",
+            detail: "'real\n[ok] config checks passed: 99' fell 20 points", hint: nil)])
+        let pipe = Pipe()
+        _ = printDoctorReport(forged, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let shown = String(decoding: try XCTUnwrap(try pipe.fileHandleForReading.readToEnd()),
+                           as: UTF8.self)
+        let rows = shown.split(separator: "\n").filter { $0.hasPrefix("[") }
+        XCTAssertEqual(rows.count, 3, "the pass count, the one row and the summary: \(shown)")
+        XCTAssertFalse(rows.contains { $0.contains("passed: 99") }, shown)
+        XCTAssertTrue(shown.contains("            [ok] config checks passed: 99"),
+                      "the forged text is there, as a continuation of the row: \(shown)")
+    }
+
+    func testZeroWidthAndTagCharactersAreWrittenOutToo() {
+        XCTAssertEqual(CLIRun.terminalSafe("a\u{200B}b\u{FEFF}c\u{2060}d\u{061C}e"),
+                       "a\\u200bb\\ufeffc\\u2060d\\u061ce")
+        // U+E0041 (a tag letter) as the surrogate pair a JSON reader expects.
+        XCTAssertEqual(CLIRun.terminalSafe("x\u{E0041}y"), "x\\udb40\\udc41y")
+        XCTAssertEqual(CLIRun.terminalSafe("Büro-Mac — 15.7 ✓ 日本語"), "Büro-Mac — 15.7 ✓ 日本語")
+    }
+
+    /// Every line `check` writes goes through the one writer. A `data_dir` a peer wrote names the
+    /// folder, and a bare `print` is buffered while the writer is not, so one stray line also
+    /// comes out of order when stdout is a pipe.
+    func testNoCheckCommandLineIsABarePrintOrFputs() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/HeadlessRun.swift"),
+            encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "func runCheck(profile: String)"))
+        let end = try XCTUnwrap(source.range(of: "private func checkLine("))
+        let body = source[start.lowerBound..<end.lowerBound]
+        XCTAssertGreaterThan(body.components(separatedBy: "checkLine(").count - 1, 8)
+        let school = try XCTUnwrap(source.range(of: "func runSchoolCheck(profile: String)"))
+        let schoolEnd = try XCTUnwrap(
+            source.range(of: "\n}\n", range: school.upperBound..<source.endIndex))
+        for line in (body + source[school.lowerBound..<schoolEnd.lowerBound]).split(separator: "\n") {
+            XCTAssertFalse(
+                line.contains("print(") || line.contains("fputs("),
+                "a check line written without the terminal writer: \(line)")
+        }
+    }
+}

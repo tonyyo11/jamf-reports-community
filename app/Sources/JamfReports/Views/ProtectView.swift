@@ -1534,4 +1534,12 @@ func protectMatchPreview(
 #Preview("Jamf Protect: computers grid") {
     protectPartPreview(unmanagedLeftOut: true, height: 3_600, from: 2_350)
 }
+/// Unmanaged Macs left out, and the Macs kept have no serial number or UDID to match on: the
+/// sentence says only the ones with an identifier were left out.
+#Preview("Jamf Protect: kept Macs carry no identifier") {
+    var match = ProtectProCorrelation(protectCount: 12, inventorySize: 0, leftOutSize: 31)
+    match.noIdentifierRecords = [0, 1]
+    return protectMatchPreview(.init(
+        match: match, note: FleetScopeNote(macsLeftOut: 31), computerRows: 3))
+}
 #endif

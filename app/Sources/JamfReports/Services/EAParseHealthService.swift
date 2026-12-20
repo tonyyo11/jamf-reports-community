@@ -166,6 +166,10 @@ struct EAParseHealthService {
         for (i, ch) in value.enumerated() {
             if ch.isLetter { out.append("x") }
             else if ch.isNumber { out.append("9") }
+            // A value is another Mac's text: a break or an override stays out of the shape.
+            else if ch.isNewline || ch.unicodeScalars.contains(where: {
+                [.control, .format].contains($0.properties.generalCategory)
+            }) { out.append(" ") }
             else { out.append(ch) }
             if out.count == 40 {
                 // "…" only when characters actually remain past the cap.

@@ -186,8 +186,8 @@ extension DailySummary {
     /// two-population basis is a joined string, never the plain key.
     func leftOutCounts(_ reach: ScopeReach) -> [Int?] {
         guard let scope = fleetScope else { return [] }
-        let macs = scope.macsKey == RecordedFleetScope.unmanagedOut ? [scope.macsLeftOut] : []
-        let mobile = scope.mobileKey == RecordedFleetScope.unmanagedOut ? [scope.mobileLeftOut] : []
+        let macs = scope.scopesMacs ? [scope.macsLeftOut] : []
+        let mobile = scope.scopesMobile ? [scope.mobileLeftOut] : []
         switch reach {
         case .none: return []
         case .macs: return macs
@@ -299,8 +299,16 @@ extension FleetScope {
     /// The caption beside a chart marker where a figure's scope changed between two measured
     /// days (`from` and `to` are `DailySummary.scopeBasis` values).
     static func changeReason(from: String, to: String) -> String {
+        // A basis is "" (whole fleet) or population keys joined with "+". A key the writer
+        // never makes is one that did not read: that day's scope is unknown, as an uncounted
+        // one is, and no sentence says what the setting did across it.
+        func isKnown(_ basis: String) -> Bool {
+            basis.isEmpty
+                || basis.split(separator: "+").contains { $0 == RecordedFleetScope.unmanagedOut }
+        }
         // A figure over two populations names the one it could not count after a "+".
-        if from.contains(DailySummary.uncountedScope) || to.contains(DailySummary.uncountedScope) {
+        if from.contains(DailySummary.uncountedScope) || to.contains(DailySummary.uncountedScope)
+            || !isKnown(from) || !isKnown(to) {
             return L("Unmanaged devices could not be counted on one of these days, so it is not compared with the day beside it.")
         }
         if to.isEmpty {

@@ -1462,6 +1462,12 @@ enum DiagnosticBundleService {
         return lines.joined(separator: "\n")
     }
 
+    /// A name from the data folder, which another Mac writes, as one line: a break in it would
+    /// otherwise start a forged line in the tree.
+    private static func treeName(_ name: String) -> String {
+        ConfigSchema.fullDisplayText(name).text
+    }
+
     private static func walkTree(
         _ dir: URL, depth: Int, maxDepth: Int, lines: inout [String]
     ) {
@@ -1477,12 +1483,13 @@ enum DiagnosticBundleService {
         let files = contents.filter { !isDir($0) }
             .map { $0.lastPathComponent }.sorted()
         for file in files {
-            lines.append(String(repeating: "  ", count: depth + 1) + file)
+            lines.append(String(repeating: "  ", count: depth + 1) + treeName(file))
         }
         for child in dirs {
             let childDepth = depth + 1
             if childDepth > maxDepth { continue }
-            lines.append(String(repeating: "  ", count: childDepth) + child.lastPathComponent + "/")
+            lines.append(String(repeating: "  ", count: childDepth)
+                + treeName(child.lastPathComponent) + "/")
             // A CSV folder's file names are EA names, which the config reduction removes.
             if ReportLibrary.isCSVFolder(child) {
                 let count = (try? FileManager.default.contentsOfDirectory(atPath: child.path).count) ?? 0

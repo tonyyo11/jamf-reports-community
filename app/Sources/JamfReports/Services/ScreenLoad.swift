@@ -47,3 +47,19 @@ enum ScreenLoad {
         return value
     }
 }
+
+/// Latest-started wins, for a screen whose reads of one source can overlap: its `.task(id:)` and
+/// a reload started from an `onChange`, a notification or a callback. Each read takes a ticket
+/// before it starts and paints only while no later read has started, so an older read that
+/// finishes last never replaces a newer one. A class, so taking a ticket does not redraw.
+@MainActor
+final class ReadSequence {
+    private var latest = 0
+
+    func begin() -> Int {
+        latest += 1
+        return latest
+    }
+
+    func isLatest(_ ticket: Int) -> Bool { ticket == latest }
+}
