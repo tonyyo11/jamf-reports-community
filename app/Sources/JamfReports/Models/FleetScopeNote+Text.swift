@@ -73,11 +73,13 @@ extension FleetScopeNote {
     private static func leftUnmanagedOut(_ summary: DailySummary, reach: ScopeReach?) -> Bool? {
         guard let recorded = summary.fleetScope else { return false }
         guard let reach else { return recorded.confirmsExclusion ? true : nil }
-        switch summary.scopeBasis(reach) {
-        case "": return false
-        case DailySummary.uncountedScope: return nil
-        default: return true
-        }
+        let basis = summary.scopeBasis(reach)
+        if basis.isEmpty { return false }
+        // A basis is a population's key, or two joined by "+". Only the key the writer makes
+        // says devices were left out; `uncounted` and any other text (a peer's, or written by
+        // hand) is a day that could not say.
+        return basis.split(separator: "+").map(String.init)
+            .contains(RecordedFleetScope.unmanagedOut) ? true : nil
     }
 
     /// The notes for one Trends metric: the page's, narrowed to the population the metric counts
