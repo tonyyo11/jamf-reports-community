@@ -1,14 +1,14 @@
 # Every per-row Mac site takes its left-out Macs from the summary's keys
 
-Status: design, revised 2026-12-19 after the plan review, not built. It writes against
+Status: design, revised 2026-12-19 after the second plan review, not built. It writes against
 `DeviceInventoryService`, `FleetDeviceStore` and `OverviewLiveData` after the screens lane's stack
 has merged, which edits `cachedComputerRecordsSplit`, `readJamfPro` and the Overview partition.
 
-**What moves, in one sentence.** For ordinary jamf-cli data this change moves no count in a
-workspace where every Mac has its own Jamf ID and no serial repeats in the compliance list or the
-computers list; where two Jamf records or two compliance rows share a serial, or a row has no
-Jamf ID, it moves those Macs, in both directions, so that Outreach, the Overview table, the Fleet
-no-binary counts, the Devices list and its CSV export leave out the same Macs as the daily summary.
+**What moves, in one sentence.** Nothing moves where every Mac has one Jamf record and one
+compliance row, and a re-enrolled Mac (two Jamf records on one serial, the same name, a compliance
+row for each) does not move either; a Mac moves only when the lists are out of step, as the table
+below shows: one compliance row for two Jamf records, two compliance rows for one record, two
+records with different names, a repeated computers row, or a row with no Jamf ID.
 
 ## Problem
 
@@ -44,37 +44,48 @@ The two rules read different identifiers and join differently:
 
 ## Every case in which a count or a list moves
 
-Measured at `0559ef2f` with a throwaway test that loads each fixture through
-`DeviceInventoryService.load` and compares `keeps(managedText:)` on the record with
-`keeps(jamfID:serial:keys:)` on the keys `FleetScope.unmanagedKeys` builds from the same rows (the
-scenarios become committed tests, below). The computers rows have the `computers-list` shape:
-`general.id`, `general.name`, `hardware.serialNumber` and no flag of their own.
+Proven at `0559ef2f` by a throwaway test (filtered run, exit 0, not committed) that loads each
+fixture through `DeviceInventoryService.load` and compares `keeps(managedText:)` on each record with
+`keeps(jamfID:serial:keys:)` on the keys `FleetScope.unmanagedKeys` builds from the same rows; the
+scenarios become committed tests, below. The computers rows have the `computers-list` shape:
+`general.id`, `general.name`, `hardware.serialNumber` and no flag of their own, as the app collects
+them. A compliance row carries no Jamf ID (`DeviceComplianceRow`: current jamf-cli rows do not),
+so a row joins a record by serial and, when two records fit, by name (`DeviceRecordMerger`:
+`.leaveOut` when the name does not pick exactly one). "Proven" below is that run; "read" is the
+code, not run.
 
-| # | Data | Today | After | In ordinary jamf-cli data |
+| # | Data | Today | After | Ordinary jamf-cli data? |
 |---|---|---|---|---|
-| S1 | Each Mac has its own ID and a serial no other row shares; compliance rows with unique serials | by flag | same | the common case; nothing moves |
-| S1b | The serial differs only in case or spaces between the two files | by flag | same | nothing moves |
-| S1c | A Mac's own flag is set and compliance says the opposite | own flag | same | nothing moves |
-| S2 | One Mac, two compliance rows on its serial, the first unmanaged | out | kept | a computers list behind its compliance list |
-| S3 | Two Macs (own IDs) on one serial, one unmanaged compliance row | the Mac the row's name picks is out, the other kept; with no name match both kept (read) | both out | duplicate Jamf records on one serial |
-| S4 | Two Macs (own IDs) on one serial, each with its own unmanaged compliance row | both out (each row joins by name) | both kept | duplicate Jamf records on one serial |
-| S5 | Compliance rows only, two on one serial, unmanaged | out | kept | a compliance row with no computers row, twice |
-| S6 | A compliance row only, unique serial, unmanaged | out | out | nothing moves |
-| S7 | A computers row with no Jamf ID and no serial, or a serial another row shares, its own flag unmanaged | out | kept | no: the jamf-cli fixtures carry an ID on every row; exports without one |
-| S8 | The same Mac twice in the computers file (same ID) | one record, out | kept | a computers file with repeated rows |
-| S9 | A compliance row keyed `serial_number`, or by `jamf_id` or name only | out (the merge joins it) | kept (the keys read `serial` only) | no: the typed `DeviceComplianceRow` reads `serial` only |
-| S10 | A computers row with a bare `serialNumber` (flat shape) and a compliance row | out | kept | no: jamf-cli nests it under `hardware` |
+| S1 | Each Mac has one record with its own ID, a serial no other row shares, and one compliance row | by flag | same | the common case; nothing moves (proven) |
+| S1b | The serial differs only in case or spaces between the two files | by flag | same | nothing moves (proven) |
+| S1c | A record's own flag is set (with or without a compliance row saying the opposite) | own flag | same | nothing moves (proven) |
+| S2 | One record, two compliance rows on its serial, the first unmanaged (same name or not) | out | kept | the compliance list is newer than the computers list and holds a second record (proven) |
+| S3 | Two records (own IDs) on one serial, one compliance row, unmanaged | same name (a re-enrolled Mac): both kept. Different names, the row naming one: that one out, the other kept. The row naming neither: both kept | both out | the compliance list has one row for two records (proven) |
+| S4 | Two records (own IDs) on one serial, a compliance row for each, both unmanaged | same name (a re-enrolled Mac): both kept, also with flags (unmanaged, managed). Different names: both out | both kept | moves only with different names (proven); the same-name re-enrolled Mac does not move |
+| S5 | Compliance rows only, two on one serial, unmanaged (same name or not) | out | kept | a compliance row with no computers row, twice (proven) |
+| S6 | A compliance row only, unique serial, unmanaged | out | out | nothing moves (proven) |
+| S7 | A computers row with no Jamf ID and no serial, or a serial another row shares; its own flag unmanaged | out | kept | no: jamf-cli rows carry an ID; an export without one (proven) |
+| S8 | The same Mac twice in the computers file (same ID and serial), the row's own flag unmanaged | one record, out | kept (a shared ID places nothing) | a computers file with repeated rows (proven) |
+| S9 | A compliance row keyed `serial_number`, by `jamf_id` only or by name only; the computers row has no flag | out (the merge joins it) | kept (the keys read `serial` only) | no: the typed `DeviceComplianceRow` reads `serial` only (proven) |
+| S10 | A computers row with a bare `serialNumber` (flat shape) and a compliance row | out | kept | no: jamf-cli nests it under `hardware` (proven) |
 
 "Today" is what the Devices record's flag decides; "After" is what the summary decides and what
-every site below will decide. S2, S4, S5, S7, S8, S9 and S10 go from left out to kept; S3 goes
-from kept to left out. In S7 and S8 two rows are one record, so a count of Macs also changes unit
-there: the summary counts rows, the list counts records.
+every site below will decide. S2, S4 (different names), S5, S7, S8, S9 and S10 go from left out to
+kept; S3 goes from kept to left out, except where the row names one of two records (one record was
+out already). In S7 and S8 two rows are one record, so a count of Macs also changes unit there:
+the summary counts rows, the list counts records.
 
-In S2, S4 and S5 the owner has a choice. The per-row answer (every compliance row for the Mac says
-unmanaged) is arguably the better one, and parity moves the list toward the summary, which keeps the
-Mac because it will not guess between rows. The other way, making the keys read compliance as the
-merge does, moves the summary and every stored day's comparison. This note takes the summary as the
-published headline and moves the list.
+For a re-enrolled Mac the whole answer is: the same name and a compliance row for each record, no
+move (S4, proven); one compliance row for the two records and that row unmanaged, both records go
+from kept to left out (S3); renamed records with a row for each, both go from left out to kept
+(S4). Both S3 and the renamed S4 need the lists out of step or a rename, and the first needs
+`devices.exclude_unmanaged` on.
+
+In S2, S3, S4 and S5 the owner has a choice. The summary's answer (it keeps a Mac it cannot tell
+apart, and leaves both records out when one row says so) is the published headline, and parity
+moves the list to it. The other way, making the keys read compliance as the merge does, moves the
+summary and every stored day's comparison. This note takes the summary as the headline and moves
+the list.
 
 ## Decision
 
@@ -149,26 +160,47 @@ answer from the device alone. The Managed column keeps showing the row's own tex
 devices (`ChangeLogFacts`, built from per-day rows) keep `scopeKept == nil`; the list matches them
 by key against the store's own devices, so they do not decide membership (read).
 
-Every reader of the managed reading, classified. The class greps:
+Every reader of the managed reading and every call that sorts a record by its flag, classified.
+The class greps:
 
 ```
 rg -n '\.reading\(\.managed' app/Sources
-rg -n 'keeps\(managedText|\.partition\(' app/Sources
+rg -n 'BinaryMissing\.(managed|isUnmanaged)\(|keeps\(managedText|\.partition\(' app/Sources
 ```
 
 | Reader | Meaning | Treatment |
 |---|---|---|
 | `FleetScope.keptPredicate` | kept | the branch above |
 | `FleetScope.seesEveryMac` (`.reading(.managed, .off)`, line 187) | the Unmanaged lists are about the flag | unchanged: a fact, not membership |
-| `SecurityCoverage.line` `leftOut` (line 240) | left out | the count becomes the devices of the platform that `scope.keeps` rejects; the figure's link still opens the Unmanaged list |
-| `SecurityCoverage.line` `managedKnown`, `denominator`, `missing` (245-266) | "a kept device is never off" | the comment is amended: a Mac the keys cannot place can be kept and off, and is in `devices` and in no sub-figure, as a not-reported one is today |
+| `SecurityCoverage.line` `leftOut` (line 240) | left out | its own count, below |
+| `SecurityCoverage.line` `managedKnown`, `denominator`, `missing` (245-266) | "a kept device is never off" | the comment is amended: a Mac the keys keep can read off, and is in `devices` and in no sub-figure, as a not-reported one is today |
+| `SecurityCoverage.line` `managedNotReported` (line 270) | kept devices with no flag | unchanged: it counts inside the kept set, so it follows `scopeKept` |
 | `FleetScopeNote+Text.matchShare` (152-155) | left out and unknown | `out` already uses `scope.keeps`; `unknown` becomes the kept devices with no readable value, so a left-out Mac is in one count only |
 | `FleetCounts.onOffRows`, `school`, `supervisionRows` (165-237) | readings | unchanged: facts |
-| `PresentSnapshot.swift:69`, `OverviewView+Detail.swift:429`, `FleetDeviceConverters.swift:108` | a link or a label | unchanged |
+| `FleetDeviceConverters.swift:32` (the `.managed` reading) | the row's own flag | unchanged: it is the Managed column and the reading `scopeKept` sits beside |
+| `ManagementHealth.swift:194`, `EnrollmentSafetyNet.swift:186` (`!isUnmanaged($0.managedState)`) | the enrolled population: a fact about the flag | unchanged: Management health reads every Mac's record, scope or not (`ManagementCard.swift:111`); in S2 to S10 a Mac the keys keep can be outside it, which this change leaves as it is |
+| `SiteScope.swift:32, 73` | raw computers rows against the Fleet's Managed Computers total | unchanged: a fact |
+| `PresentSnapshot.swift:69`, `OverviewView+Detail.swift:429` | a link or a label | unchanged |
+| `.partition(` in `Engine/`, `SummaryDeviceMaps`, `MobileFleetService+Scope`, `SchoolFleetService`, `DeviceCorrelation` | the summary's own rows, mobile or School (read) | unchanged: not a Mac record |
 
-In S2 to S10 the `SecurityCoverage` left-out count and the Unmanaged list it links to can differ by
-the moved Macs. A left-out predicate would remove that, and it is a saved-query format change, so
-it is the owner's call and is not made here.
+A kept row can read Not managed: in S2 to S10 the Devices list keeps a Mac under the kept chip
+whose own Managed cell says so, because the cell shows the row's flag and the chip shows the
+summary's answer. That is the intended figure, not a defect, and a test pins it (below); the
+list's note wording is the screens' pass (checklist class 16).
+
+### The coverage line's left-out figure
+
+`Figure` promises that its query lists exactly the counted devices (`SecurityCoverage.swift:10`),
+and the left-out count after this change is not that list in S2 to S10: it counts the devices of
+the platform that `scope.keeps` rejects, while its link opens the Unmanaged list, which is by flag.
+So `Line.leftOut` stops being a `Figure`. It becomes `LeftOut { count, listed: Figure }`: `count` is
+the keys' answer, `listed` is today's figure (the Unmanaged list and its own count). The row shows
+`count`, links to `listed.query`, and draws one caption line naming the source, only when
+`count != listed.count`: "N left out by the scope; the list shows the M the flag marks
+unmanaged" (both whole strings, singular and plural). With the two equal, which is every case in
+S1, the row is the one it is today. No saved query and no `DevicePredicate` case changes. The row
+is a layout change: `SecurityCoverageRow` gets a preview with the caption, rendered at
+`PageScaffold.minSupportedWidth`, and the commit carries `DRAFT — needs visual verification`.
 
 ### Where the summary cannot count
 
@@ -186,7 +218,8 @@ The Devices CSV export takes its rows from the same query (`DeviceExport.csv` ca
 
 ## Counts that move
 
-For data in S1 nothing moves. In S2 to S10 the Macs named move, with `devices.exclude_unmanaged`
+For data in S1 nothing moves, and neither does a re-enrolled Mac with the same name and a compliance
+row for each record. In the rows of S2 to S10 the Macs named move, with `devices.exclude_unmanaged`
 on. CHANGELOG line (Fixed): "With unmanaged Macs left out, Outreach, the Overview table, the Fleet
 no-binary counts and the Devices list, with its CSV export, now count the same Macs as the daily
 summary when two Jamf records or two compliance rows share a serial or a row has no Jamf ID: a Mac
@@ -214,7 +247,9 @@ and enter through the real callers, so a site that is reverted fails one:
   more Macs, so a moved Mac is in the table), the instance `FleetDeviceStore.noBinaryMacs(in:)`
   and `staleWithoutBinaryCount()`, the Devices list's count through `DeviceQuery.count`,
   `DeviceExport.csv`, and `SecurityCoverage.line` (the left-out count, and a kept-and-off Mac).
-- Per scenario the expected answer is the summary's: `keptComputers` over the same rows.
+- Per scenario the expected answer is `keys.keeps(record)` for each record (not `keptComputers`,
+  which filters computers rows only and has no answer for a compliance-only Mac or for two rows
+  that make one record); where two rows are one record, the test also states the row count.
 - Nil mapping: no file, an unreadable file (each of the two) and an empty readable file give,
   respectively, `keys` nil, keys with `unreadable` set, and keys with no Macs; an empty file never
   reads as an absent one.
@@ -225,19 +260,29 @@ and enter through the real callers, so a site that is reverted fails one:
   saved query holding the scope predicate encodes and decodes to the same bytes as before; a held
   chip with the switch off follows `scopeKept`.
 - `matchShare`: a Mac the keys leave out with a blank reading is in `out` and not in `unknown`.
-- A class scan in `ChecklistClassScanTests`, baseline zero: no `keeps(managedText` on a Mac record
-  and no `.reading(.managed, .off)` outside the allow-list the table above names.
+- A kept Mac whose own flag reads off (S2): `scopeKept` is true, the Managed reading is `.off`,
+  the list holds the row under the kept chip, and the coverage line's `count` and `listed.count`
+  differ with the caption on; with the lists in step (S1) they are equal and no caption shows.
+- A class scan in `ChecklistClassScanTests` with a per-file baseline: the pattern
+  `BinaryMissing\.(managed|isUnmanaged)\([^)]*managedState|keeps\(managedText` may appear only
+  in `SnapshotFleetDrift` (the by-flag fallback), `FleetScope` (its definition), `ManagementHealth`,
+  `EnrollmentSafetyNet` and `FleetDeviceConverters` (facts, one hit each). It catches
+  `partition { BinaryMissing.managed($0.managedState) }` in `StaleDeviceService`,
+  `OverviewLiveData` and `DemoData+FleetScope`, and `keeps(managedText:)` in `FleetDeviceStore`
+  (2), which move into the helper. A second pattern holds `.reading(.managed, .off)` to the files
+  the table names.
 
 ## Measurements
 
 The keys decode every computers row again (`ComputerDates(item:)`) on each caller of
-`DeviceInventoryService.load`, with the switch off too. The build adds an absolute budget test over
-12,000 generated rows (the top size in the large-fleet design) that builds the keys five times and
-asserts the median under 2 seconds; it catches a quadratic mistake and nothing finer. The PR body
-gives the loader's time before and after on that fleet (five runs each, the median, the
-`Device inventory load` signpost) and the time of one Devices list pass with the new `.anyOf`
-branch. If the keys add more than a tenth to the load, they are built only when the switch is on
-and the store re-reads on a switch change.
+`DeviceInventoryService.load`, with the switch off too, and they are built every time: there is no
+"only with the switch on" variant, because a held kept chip needs `scopeKept` with the switch off.
+The build adds a ratio test: build the keys over 3,000 and 12,000 generated rows, five times each,
+and assert the median time at 12,000 is under eight times the one at 3,000 (linear is four,
+quadratic sixteen). A ratio holds in debug and under load, where an absolute time does not. The PR
+body gives the loader's time before and after on a 12,000-row workspace (five runs each, the
+median, the `Device inventory load` signpost) and the time of one Devices list pass with the new
+`.anyOf` branch, as numbers, not as a bound.
 
 ## Files
 
@@ -247,7 +292,9 @@ and the store re-reads on a switch change.
 (`unknown`), `Services/DeviceInventoryService.swift` (`loadFromDisk`),
 `Services/StaleDeviceService.swift`, `Services/OverviewLiveData.swift`,
 `Services/FleetDeviceStore.swift` (`Facts`, `jamfProFacts`, `derive`, the counts),
-`Services/SecurityCoverage.swift` (`leftOut`, the comment), `Models/DemoData+FleetScope.swift`,
+`Services/SecurityCoverage.swift` (`LeftOut`, the comment), `Views/SecurityCoverageRow.swift` (the
+count, the link and the caption, with a preview), `Models/DemoData+FleetScope.swift`,
+`ChecklistScanBaselines.swift`,
 `CHANGELOG.md`, and the tests above, including the comment of
 `testTheDeviceListCountsTheMacsTheSummaryMembershipKeeps`.
 
@@ -259,6 +306,7 @@ and the store re-reads on a switch change.
   the Outreach note and the list's note as the summary's note names them (`unmatched`,
   `unreadableSources`; checklist class 16) is a wording change for the screens' pass, logged to the
   epic. The keys carry `unreadable` and `unplacedCount` for it.
-- A left-out predicate for the `SecurityCoverage` link (a saved-query format change, the owner's).
+- A left-out predicate for the `SecurityCoverage` link (a saved-query format change): not in 3.0;
+  the caption above names the difference instead.
 - Not checked: the Trends recount, AI input, the Present snapshot and the CLI for a reader of the
   record's managed text.
