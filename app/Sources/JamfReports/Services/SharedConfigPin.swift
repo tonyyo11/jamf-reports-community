@@ -304,15 +304,20 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         return keys
     }
 
-    /// The keys a first sight keeps working and lists for one acknowledgement: each only while
-    /// `current` sets it to something other than its default (a webhook, a detail level other
-    /// than `full`, the heartbeat on, a Protect login other than the workspace's own, a logo).
+    /// The keys a first sight keeps working and lists for one acknowledgement: a webhook and,
+    /// with it, the two keys that say what it receives (the `full` detail level, the heartbeat
+    /// on); a Protect login other than the workspace's own; a logo. Without a webhook neither
+    /// notify key sends anything, so neither is listed, and `minimal` is the safe level.
     /// A Protect login naming the workspace is held instead (`unconfirmedKeys`).
     private static func reviewKeys(current: SharedConfigPin, profile: String) -> [Key] {
         var keys: [Key] = []
-        if !current.notifyURLHash.isEmpty { keys.append(.notifyURL) }
-        if current.notifyDetail != NotifyConfig.Detail.full.rawValue { keys.append(.notifyDetail) }
-        if current.notifyHeartbeat { keys.append(.notifyHeartbeat) }
+        if !current.notifyURLHash.isEmpty {
+            keys.append(.notifyURL)
+            if current.notifyDetail == NotifyConfig.Detail.full.rawValue {
+                keys.append(.notifyDetail)
+            }
+            if current.notifyHeartbeat { keys.append(.notifyHeartbeat) }
+        }
         if !current.protectProfile.isEmpty, current.protectProfile != profile {
             keys.append(.protectProfile)
         }

@@ -93,7 +93,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
 
     /// Everything the review lists, each set to something other than its default.
     private func writeInherited(
-        webhook: String = "https://hooks.example.com/a", detail: String = "minimal",
+        webhook: String = "https://hooks.example.com/a", detail: String = "full",
         heartbeat: Bool = true, protect: String = "protect-a", logo: String = "logo.png"
     ) throws {
         try write("""
@@ -132,7 +132,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertEqual(first.pinned?.firstSightReview, allReviewed.map(\.rawValue))
         XCTAssertTrue(first.drifts.isEmpty, "nothing in the list is held")
         let notify = SharedConfigPin.effectiveNotify(
-            NotifyConfig(enabled: true, url: "https://hooks.example.com/a", detail: "minimal",
+            NotifyConfig(enabled: true, url: "https://hooks.example.com/a", detail: "full",
                          heartbeat: true), profile: profile, appSupport: appSupport)
         XCTAssertEqual(notify?.heartbeat, true, "the webhook is used before the review")
         XCTAssertTrue(SharedConfigPin.protectAllowed(
@@ -154,7 +154,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
         let reloaded = try storedPin()
         XCTAssertTrue(reloaded.firstSightReview.isEmpty)
         XCTAssertTrue(reloaded.unconfirmed.isEmpty, "the acknowledgement holds nothing")
-        XCTAssertEqual(reloaded.notifyDetail, "minimal")
+        XCTAssertEqual(reloaded.notifyDetail, "full")
         XCTAssertTrue(check().drifts.isEmpty)
     }
 
@@ -207,6 +207,24 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertTrue(check().review.isEmpty, "an absent notify block is the defaults")
     }
 
+    /// `detail` and `heartbeat` say what a webhook receives: with none they send nothing, and the
+    /// `minimal` level is the safe one, so neither is worth a person's attention.
+    func testDetailAndHeartbeatAreListedOnlyBesideAWebhookAndOnlyWhenTheyShareMore() throws {
+        try writeInherited(detail: "minimal", heartbeat: false)
+        XCTAssertEqual(check().review.map(\.key), [.protectProfile, .notifyURL, .brandingLogoPath])
+        try? fileManager.removeItem(
+            at: try XCTUnwrap(SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport)))
+        try write("""
+        shared_workspace:
+          enabled: true
+        notify:
+          enabled: true
+          detail: full
+          heartbeat: true
+        """)
+        XCTAssertTrue(check().review.isEmpty, "no webhook: nothing is sent, nothing to review")
+    }
+
     func testAProtectLoginNamingTheWorkspaceIsHeldNotListed() throws {
         try writeInherited(protect: profile)
         let first = check()
@@ -244,7 +262,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
     func testConfirmingADriftedReviewKeyDoesNotListItAgain() throws {
         try writeInherited()
         _ = check()
-        try writeInherited(detail: "full")
+        try writeInherited(detail: "minimal")
         try confirmAll()
         XCTAssertFalse(check().review.contains { $0.key == .notifyDetail })
         XCTAssertFalse(try storedPin().firstSightReview.contains(Key.notifyDetail.rawValue))
@@ -254,7 +272,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
         try writeInherited()
         _ = check()
         SharedConfigPin.confirmWritten(
-            [.notifyDetail: "minimal"], profile: profile, appSupport: appSupport)
+            [.notifyDetail: "full"], profile: profile, appSupport: appSupport)
         XCTAssertEqual(check().review.map(\.key), allReviewed.filter { $0 != .notifyDetail })
     }
 
@@ -281,7 +299,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertTrue(later.review.isEmpty, "a pin from before the review asks nothing")
         XCTAssertTrue(later.drifts.isEmpty)
         XCTAssertEqual(try storedPin().notifyURLHash, first.pinned?.notifyURLHash)
-        XCTAssertEqual(try storedPin().notifyDetail, "minimal")
+        XCTAssertEqual(try storedPin().notifyDetail, "full")
         XCTAssertEqual(try storedPin().protectProfile, "protect-a")
     }
 
@@ -324,7 +342,8 @@ final class SharedConfigFirstSightTests: XCTestCase {
         notify:
           url: "https://hooks.example.com/a"
         """)
-        XCTAssertEqual(check().review.map(\.key), [.notifyURL])
+        XCTAssertEqual(check().review.map(\.key), [.notifyDetail, .notifyURL],
+                       "an absent detail is full, which the webhook receives")
     }
 
     func testAProtectOnlyWorkspaceHoldsItsLoginAndListsItsWebhook() throws {
@@ -338,7 +357,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
         """)
         let first = check()
         XCTAssertEqual(first.drifts.map(\.key), [.protectProfile])
-        XCTAssertEqual(first.review.map(\.key), [.notifyURL])
+        XCTAssertEqual(first.review.map(\.key), [.notifyDetail, .notifyURL])
     }
 
     func testAProtectLoginInTheProfilesBlockIsListed() throws {
@@ -364,7 +383,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
     }
 
     private let inheritedNotify = NotifyConfig(
-        enabled: true, url: "https://hooks.example.com/a", detail: "minimal", heartbeat: true)
+        enabled: true, url: "https://hooks.example.com/a", detail: "full", heartbeat: true)
 
     private var webhookInForce: NotifyConfig? {
         SharedConfigPin.effectiveNotify(inheritedNotify, profile: profile, appSupport: appSupport)
@@ -824,7 +843,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
         notify:
           enabled: true
           url: "https://hooks.example.com/a"
-          detail: minimal
+          detail: full
         """)
         _ = check()
         XCTAssertEqual(try XCTUnwrap(reviewRow()).items.map(\.id),
@@ -846,7 +865,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(rows.first { $0.id == "shared_config.drift" }).items.map(\.id),
                        [Key.protectProfile.rawValue])
         XCTAssertEqual(try XCTUnwrap(rows.first { $0.id == Self.reviewRowID }).items.map(\.id),
-                       [Key.notifyURL.rawValue])
+                       [Key.notifyDetail.rawValue, Key.notifyURL.rawValue])
     }
 
     func testAValueWithHiddenCharactersIsShownButLeftOutOfTheConfirm() throws {
