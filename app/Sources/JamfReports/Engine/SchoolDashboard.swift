@@ -760,7 +760,9 @@ struct SchoolDashboard: Sendable {
         guard let newest = FileManager.newestSnapshot(among: candidates) else {
             throw SchoolDashboardError.noCachedData(names: names)
         }
-        guard let data = BoundedFile.readLogged(newest, inside: dataDir) else {
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            newest, kind: names, inside: dataDir)
+        else {
             throw SchoolDashboardError.noCachedData(names: names)
         }
         // `null` is how jamf-cli saves an empty list. An answer that is no list of records (an
@@ -849,8 +851,8 @@ enum SchoolDashboardError: Error, LocalizedError, SheetSkippable {
     var skipReason: String {
         switch self {
         case .noCachedData(let names):
-            if let refusal = BoundedFile.sizeRefusal(forAnyOf: names) {
-                return "\(refusal.sentence); left out"
+            if let refusal = BoundedFile.refusalSentence(forAnyOf: names) {
+                return "\(refusal); left out"
             }
             return "No cached school snapshot found for: \(names.joined(separator: ", "))"
         }

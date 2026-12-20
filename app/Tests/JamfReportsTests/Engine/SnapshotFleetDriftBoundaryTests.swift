@@ -41,6 +41,15 @@ final class SnapshotFleetDriftBoundaryTests: XCTestCase {
         XCTAssertNil(drift(macs(1...10), macs(1...20)).largeChangePercent, "exactly half is not")
     }
 
+    /// An empty list is what a partial collect or a site-limited login saves, and a fleet under
+    /// 20 has no halving rule, so a snapshot with no Macs against one with some is large at any
+    /// size; two empty ones moved nothing.
+    func testASnapshotWithNoMacsAgainstOneWithSomeIsLargeAtAnySize() {
+        XCTAssertEqual(drift([], macs(1...3)).largeChangePercent, 100, "3 of 3 left")
+        XCTAssertEqual(drift(macs(1...3), []).largeChangePercent, 100, "3 of 3 joined")
+        XCTAssertNil(drift([], []).largeChangePercent)
+    }
+
     // MARK: - Identity
 
     func testAJoinedMacIsNotAmbiguousAndUnidentifiedCountsBothSides() {

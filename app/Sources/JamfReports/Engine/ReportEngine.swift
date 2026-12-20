@@ -3286,12 +3286,19 @@ struct ReportEngine: Sendable {
         return error
     }
 
-    /// One `[warn]` and a Needs attention item per snapshot this report could not read for its
-    /// size; clears the item when there is none. `artifact` is what the data was left out of.
+    /// One `[warn]` per snapshot this report could not read, for its size or for another reason
+    /// (a folder where the file should be, a link, a read error), and a Needs attention item per
+    /// size refusal; clears the item when there is none. A tab left out is a skip, not a
+    /// `[partial]` run, so the reason is a `[warn]`. `artifact` is what the data was left out of.
     static func reportSizeRefusals(
         artifact: String, clearsWhenNone: Bool = true,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
+        for other in BoundedFile.allOtherRefusals {
+            let text = "[warn] \(other.sentence): the \(artifact) that use it are left out"
+            AppLogger.report.warning("\(text, privacy: .private)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: text))
+        }
         let refusals = BoundedFile.allSizeRefusals
         guard !refusals.isEmpty else {
             if clearsWhenNone { AttentionLog.clear(.snapshotTooLarge) }
@@ -4837,6 +4844,8 @@ struct ReportEngine: Sendable {
         // generation too. PDF is built on top of HTML; the underlying snapshot
         // data must be verified before either artifact is produced.
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
+        // The HTML appendix lists the refusals of this run, not an earlier one's.
+        BoundedFile.resetSizeRefusals()
         // The HTML goes to a temp file first; the PDF is rendered from its text.
         let tmpDir = FileManager.default.temporaryDirectory
         let tmpHTML = tmpDir.appendingPathComponent(
@@ -5376,6 +5385,7 @@ struct ReportEngine: Sendable {
         // dir and share the manifest discipline; integrity violations here
         // should abort the run, not silently render against tampered data.
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
+        BoundedFile.resetSizeRefusals()
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
         let workbook = Workbook(accentColor: accent, percentFormat: config.percentFormat)
         // The workspace's daily summaries feed the Trends tab; none leaves it out.
@@ -5392,6 +5402,7 @@ struct ReportEngine: Sendable {
             } ?? [])
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
         let (_, schoolFailures) = core.writeAll(sheets: sheets, onLine: onLine)
+        reportSizeRefusals(artifact: "tabs", onLine: onLine)
 
         workbook.arrange(by: sheets)
         try workbook.write(to: outputURL)

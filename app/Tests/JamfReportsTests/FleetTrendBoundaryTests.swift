@@ -631,4 +631,28 @@ final class FleetTrendBoundaryTests: XCTestCase {
         XCTAssertTrue(note.hasPrefix("Patch compliance is not drawn on Dec 2:"), note)
         XCTAssertFalse(note.contains("measured differently from"), note)
     }
+
+    /// Days 1 and 2 mix score definitions, so the group line has no point, and a scoped
+    /// workspace flips on day 2. Every workspace agrees from day 3, the line's first drawn day:
+    /// a flip carried there would mark a break with nothing on its left to differ from.
+    func testAScopeFlipBeforeTheScoreLinesFirstDrawnDayMarksNoBreak() throws {
+        let members = [
+            ("a", [day("2026-12-01", scoreBasis: "x"), day("2026-12-02", scoreBasis: "x"),
+                   day("2026-12-03", scoreBasis: "x")]),
+            ("b", [day("2026-12-01"), day("2026-12-02", scope: Self.kept),
+                   day("2026-12-03", scope: Self.kept, scoreBasis: "x")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let score = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Security Score" })
+        XCTAssertEqual(score.points.map(\.date), [try date("2026-12-03")], "drawn from day 3")
+        XCTAssertEqual(score.definitionChanges, [])
+        XCTAssertEqual(model.definitionBreaks.filter { $0.metric == .securityScore }, [])
+        // The Mac lines flip on day 2 and break there; the score line has no break to name.
+        let note = try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+        XCTAssertFalse(note.contains("Security Score measured differently"), note)
+        XCTAssertTrue(note.contains("Security Score is not drawn on Dec 1 and Dec 2"), note)
+        assertEveryBreakIsDrawn(model)
+    }
 }

@@ -150,7 +150,9 @@ The app reads a School list through `ReportEngine.recordRows` (a list of records
 `{results: [...]}` envelope), the reader the workbook loader and the server-health reductions
 use; no captured School list was an envelope, so that acceptance rests on the shared reader and
 not on a School capture. The change log's day reads a saved devices file through
-`DeviceInventoryService.rows(decoding:)`, which takes `null` as no rows by the same rule. The
+`DeviceInventoryService.rows(decoding:)`, which takes `null` as no rows by the same rule; a day it
+reads as empty after a day with devices (or the reverse) is flagged `large` at any fleet size
+(`SnapshotFleetDrift.largeChangePercent`), so the return is not read as new devices. The
 workbook loader also takes `items`, `nodes` and `data` envelopes, which no capture shows either;
 for any other answer (an object with none of these, a list of non-records) it throws `SchoolListUnreadable`, a failed tab, where the Overview reader marks the source unreadable.
 `protect overview` and `school overview` print `{section, resource, value}` rows. The keys are the

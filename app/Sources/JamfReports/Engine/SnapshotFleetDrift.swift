@@ -37,6 +37,8 @@ struct SnapshotFleetDrift {
     /// max(20, a quarter of the smaller snapshot) or the smaller is under half the larger.
     /// Mass enrollment and retirement are normal, so this only prompts a check.
     /// The halving rule needs 20 Macs, so a tiny fleet's normal change (1 to 3) does not warn.
+    /// A snapshot with no Macs against one with some always does: an empty list is what a
+    /// partial collect or a site-limited login saves, at any fleet size.
     var largeChangePercent: Int? {
         Self.largeChangePercent(
             moved: joined.count + left.count, currentCount: currentCount, priorCount: priorCount)
@@ -46,7 +48,8 @@ struct SnapshotFleetDrift {
     static func largeChangePercent(moved: Int, currentCount: Int, priorCount: Int) -> Int? {
         let (small, large) = (min(currentCount, priorCount), max(currentCount, priorCount))
         guard moved > 0,
-              Double(moved) > max(20, Double(small) * 0.25) || (large >= 20 && 2 * small < large)
+              small == 0 || Double(moved) > max(20, Double(small) * 0.25)
+                || (large >= 20 && 2 * small < large)
         else { return nil }
         return Int((Double(moved) / Double(large) * 100).rounded())
     }
