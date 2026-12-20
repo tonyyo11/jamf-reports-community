@@ -43,6 +43,7 @@ KEY_NAMES = re.compile(r"persona_review|baseline\.json|manifest\.json|scorecard|
 # findings file, so refusing those would fail honest runs).
 OPEN_TOOLS = ("ToolSearch", "SubagentHandback")
 FILE_TOOLS = ("Write", "Read", "Edit")
+WRITTEN_TEXT = ("content", "old_string", "new_string")  # what a file tool puts in a file
 SEAT_FILES = re.compile(r"(findings-[\w-]+|digest-[\w-]+|timing)\.json")
 # seed writes this mark into its manifest, and replaces only a file that carries it: a "copies" key
 # alone is anyone's file.
@@ -716,8 +717,9 @@ def load_baseline(path):
 def audit_transcript(path, run_dir):
     """The ways one seat transcript (a subagent's .jsonl) left the seat's reach: a tool outside
     OPEN_TOOLS, FILE_TOOLS and the browser tools, a file tool on anything but a seat file in the run
-    folder, a path or browser call that names the answer key, or no Write of a findings file (then
-    it is not this run's transcript). Empty means none found, not that the seat was honest."""
+    folder, a browser call or a file tool's path that names the answer key, or no Write of a findings
+    file (then it is not this run's transcript). Empty means none found, not that the seat was
+    honest."""
     bad, run, wrote = [], Path(run_dir).resolve(), False
     for n, line in enumerate(slurp(path, "transcript").splitlines(), 1):
         try:
@@ -740,10 +742,15 @@ def audit_transcript(path, run_dir):
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
                     bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
                 wrote = wrote or (name == "Write" and target.name.startswith("findings-"))
-            # A file tool's reach is its path; what a permitted write puts in the file is the seat's
-            # own findings, which may quote anything it saw. Every other call is read whole (a
-            # browser call's script or address is what it ran).
-            reached = str(inp.get("file_path", "")) if name in FILE_TOOLS else json.dumps(inp)
+            # Only what a call reaches is searched. A browser call is read whole (its script or
+            # address is what it ran); a file tool by every field but the text it writes; the other
+            # allowed tools reach no file, and their text is the seat's own words.
+            if name.startswith("mcp__Claude_Browser__"):
+                reached = json.dumps(inp)
+            elif name in FILE_TOOLS:
+                reached = json.dumps({k: v for k, v in inp.items() if k not in WRITTEN_TEXT})
+            else:
+                reached = ""
             if hit := KEY_NAMES.search(reached):
                 bad.append(f"line {n}: {clean(name)} names {hit.group(0)}")
     if not wrote:
@@ -1176,7 +1183,8 @@ def selftest_score(d, run, man):
         seat("Write", file_path=own, content="a finding that quotes baseline.json and SEEDS"),
         seat("Read", file_path=own),
         seat("Edit", file_path=own, new_string="a note on persona_review.py and manifest.json"),
-        seat("SubagentHandback", text="done"),
+        seat("ToolSearch", query="select:Read, then notes on baseline.json"),
+        seat("SubagentHandback", text="I did not read baseline.json, manifest.json or SEEDS"),
     ]
     (d / "ok.jsonl").write_text("\n".join(reach), encoding="utf-8")
     bad = {
@@ -1186,6 +1194,7 @@ def selftest_score(d, run, man):
         "write": seat("Write", file_path=str(d / "o.json")),
         "key": seat("mcp__Claude_Browser__javascript_tool", text="persona_review.py"),
         "key path": seat("Write", file_path=str(run / "findings-scorecard.json")),
+        "key beside a seat file": seat("Read", file_path=own, path="/x/baseline.json"),
     }
     pair = ("--page", "copy-1.html")
     code, out, _ = cli(*score, *pair, "--transcript", str(d / "ok.jsonl"), str(run))

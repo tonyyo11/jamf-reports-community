@@ -92,9 +92,11 @@ reviewer file forbids reading the key; the prompt cannot enforce it. So a score 
 each run was scored with `--transcript <the seat's transcript file>` (one per run folder, in order):
 it exits 2 when any call used a tool other than the browser tools, `ToolSearch`, `SubagentHandback`
 and `Write`, `Read` or `Edit` of `findings-*.json`, `digest-*.json` or `timing.json` in the run
-folder, named `persona_review`, `baseline.json`, `manifest.json`, `scorecard` or `SEEDS` in a path
-or a browser call (what a permitted findings write holds is not searched), or never
-wrote a `findings-*.json` there (an empty or unrelated transcript). A score printed with
+folder, named `persona_review`, `baseline.json`, `manifest.json`, `scorecard` or `SEEDS` in a
+browser call, or in a file tool's fields other than the text it writes (the text of a findings
+write, a `ToolSearch` query and the `SubagentHandback` answer reach no file and are the seat's own
+words, so they are not searched), or never wrote a `findings-*.json` there (an empty or unrelated
+transcript). A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript
 records; it does not show the seat was honest about anything else. The key stays in the repository
 because `seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs
