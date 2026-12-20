@@ -93,7 +93,7 @@ struct SummaryScopeRun {
             macsLeftOut: macsLeftOut, mobileLeftOut: mobileLeftOut, macsUnknown: macsUnknown,
             mobileUnknown: mobileUnknown,
             unreadableSources: macsScoped ? keys.flatMap { Self.names(of: $0.unreadable) } : nil,
-            macsLeftOutNoBinary: macsLeftOutNoBinary)
+            macsLeftOutNoBinary: macsLeftOutNoBinary, macsWholeFleet: macsScoped ? wholeMacs : nil)
     }
 }
 

@@ -26,6 +26,11 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
     var securityWholeFleet: Bool
     /// What the day left out, for the caption. nil is "could not be read", never 0.
     var macsLeftOut: Int?
+    /// Every Mac the fleet held when the day was counted: the kept Macs plus every Mac left out,
+    /// the overview's own managed plus unmanaged when the day's aggregate was managed-only, where
+    /// `macsLeftOut` holds only the rows the login could read. nil on a day written before the
+    /// field, and wherever the run did not know it (the Macs not scoped, School); never 0.
+    var macsWholeFleet: Int?
     var mobileLeftOut: Int?
     var macsUnknown: Int?
     /// Of `macsLeftOut`, the Macs with no Jamf binary; nil when none or not counted.
@@ -41,9 +46,10 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         mobileKey: String? = nil, macsBase: String? = nil, securityWholeFleet: Bool = false,
         macsLeftOut: Int? = nil, mobileLeftOut: Int? = nil, macsUnknown: Int? = nil,
         mobileUnknown: Int? = nil, unreadableSources: [String]? = nil,
-        macsLeftOutNoBinary: Int? = nil
+        macsLeftOutNoBinary: Int? = nil, macsWholeFleet: Int? = nil
     ) {
         self.macsLeftOutNoBinary = macsLeftOutNoBinary
+        self.macsWholeFleet = macsWholeFleet
         self.key = key
         self.macsKey = macsKey
         self.mobileKey = mobileKey
@@ -58,7 +64,7 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case key, macsKey, mobileKey, macsBase, securityWholeFleet, macsLeftOut, mobileLeftOut,
-             macsUnknown, mobileUnknown, unreadableSources, macsLeftOutNoBinary
+             macsUnknown, mobileUnknown, unreadableSources, macsLeftOutNoBinary, macsWholeFleet
     }
 
     /// Never throws: a marker that does not read costs its day the comparison (every key reads
@@ -85,6 +91,7 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         mobileLeftOut = count(.mobileLeftOut)
         macsUnknown = count(.macsUnknown)
         macsLeftOutNoBinary = count(.macsLeftOutNoBinary)
+        macsWholeFleet = count(.macsWholeFleet)
         mobileUnknown = count(.mobileUnknown)
         // Only the two names the writer makes, once each: the list is shown, so it is bounded.
         let named = ((try? container?.decodeIfPresent([String].self, forKey: .unreadableSources))
@@ -104,6 +111,7 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         try container.encodeIfPresent(mobileLeftOut, forKey: .mobileLeftOut)
         try container.encodeIfPresent(macsUnknown, forKey: .macsUnknown)
         try container.encodeIfPresent(macsLeftOutNoBinary, forKey: .macsLeftOutNoBinary)
+        try container.encodeIfPresent(macsWholeFleet, forKey: .macsWholeFleet)
         try container.encodeIfPresent(mobileUnknown, forKey: .mobileUnknown)
         try container.encodeIfPresent(unreadableSources, forKey: .unreadableSources)
     }
@@ -118,7 +126,8 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
 
     /// Every count, for the summary's range check.
     var counts: [Int] {
-        [macsLeftOut, mobileLeftOut, macsUnknown, mobileUnknown, macsLeftOutNoBinary].compactMap { $0 }
+        [macsLeftOut, mobileLeftOut, macsUnknown, mobileUnknown, macsLeftOutNoBinary,
+         macsWholeFleet].compactMap { $0 }
     }
 }
 
