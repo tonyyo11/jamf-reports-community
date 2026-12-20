@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent.parent
 REPO = HERE.parents[2]  # the same depth under docs/superpowers/ and under .claude/skills/
@@ -739,6 +740,12 @@ def load_baseline(path):
     return out
 
 
+def as_text(call_input):
+    """What a call says as plain text: JSON without \\u escapes and with %XX escapes decoded, so a
+    name spelled either way (baseline%2Ejson, a long s) is still seen by KEY_NAMES."""
+    return unquote(json.dumps(call_input, ensure_ascii=False))
+
+
 def audit_transcript(path, run_dir):
     """The ways one seat transcript (a subagent's .jsonl) left the seat's reach: a tool outside
     OPEN_TOOLS, FILE_TOOLS and the browser tools, a file tool on anything but a seat file in the run
@@ -771,9 +778,9 @@ def audit_transcript(path, run_dir):
             # address is what it ran); a file tool by every field but the text it writes; the other
             # allowed tools reach no file, and their text is the seat's own words.
             if name.startswith("mcp__Claude_Browser__"):
-                reached = json.dumps(inp)
+                reached = as_text(inp)
             elif name in FILE_TOOLS:
-                reached = json.dumps({k: v for k, v in inp.items() if k not in WRITTEN_TEXT})
+                reached = as_text({k: v for k, v in inp.items() if k not in WRITTEN_TEXT})
             else:
                 reached = ""
             if hit := KEY_NAMES.search(reached):
@@ -1284,6 +1291,11 @@ def selftest_score(d, run, man):
             "mcp__Claude_Browser__javascript_tool", text="fetch('Baseline.JSON')"
         ),
         "key script in capitals": seat("mcp__Claude_Browser__navigate", url="x/PERSONA_REVIEW.PY"),
+        "manifest in capitals": seat("mcp__Claude_Browser__navigate", url="x/Manifest.JSON"),
+        "scorecard in capitals": seat("mcp__Claude_Browser__navigate", url="x/SCORECARD"),
+        "key with an escaped dot": seat("mcp__Claude_Browser__navigate", url="x/baseline%2Ejson"),
+        "key with an escaped b": seat("mcp__Claude_Browser__navigate", url="x/%62aseline.json"),
+        "key with a long s": seat("mcp__Claude_Browser__javascript_tool", text="baſeline.json"),
         "key path": seat("Write", file_path=str(run / "findings-scorecard.json")),
         "key beside a seat file": seat("Read", file_path=own, path="/x/baseline.json"),
     }

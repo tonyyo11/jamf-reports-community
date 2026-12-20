@@ -101,7 +101,10 @@ folder, named `persona_review`, `baseline.json`, `manifest.json` or `scorecard` 
 or `SEEDS` exactly, in a browser call, or in a file tool's fields other than the text it writes
 (the text of a findings write, a `ToolSearch` query and the `SubagentHandback` answer reach no
 file and are the seat's own words, so they are not searched), or never wrote a `findings-*.json`
-there (an empty or unrelated transcript). A score printed with
+there (an empty or unrelated transcript). The names are searched after `%XX` and `\u` escapes are
+decoded. Not caught: a name built by string concatenation, and a navigation to the folder that
+holds the key (the served folder does not hold it; whether the browser tool loads `file:`
+addresses is open). A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript
 records; it does not show the seat was honest about anything else. The key stays in the repository
 because `seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs
@@ -110,9 +113,10 @@ page-data sentence, the load and view checks, the `not_measured` list and the di
 with the shipped prompt before relying on a score; that has not been done. Proven on 2026-12-19: the
 audit function, run directly on the four scored seats' transcripts against the folders they wrote
 to, found no call naming `persona_review.py`, the manifest, `baseline.json`, the scorecard or
-`SEEDS`, and their `Read` and `Edit` calls were of their own findings file. The command itself was
-not run on those runs, because their folders have since moved and it would refuse their Write
-paths.
+`SEEDS`, and their `Read` and `Edit` calls were of their own findings file. That was the audit of
+that date, which matched exact case and did not decode escapes; it has not been re-run since. The
+command itself was not run on those runs, because their folders have since moved and it would
+refuse their Write paths.
 
 ## 4. Run it
 
