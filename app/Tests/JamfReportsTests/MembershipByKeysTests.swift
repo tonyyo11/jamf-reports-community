@@ -582,6 +582,36 @@ final class MembershipByKeysTests: XCTestCase {
                      "no link is drawn, so no sentence says where it opens")
     }
 
+    /// Nothing left out and one kept Mac whose own flag says unmanaged: the row's figure is 0
+    /// and the Unmanaged list it opens holds 1. The link follows the list; an ordinary figure's
+    /// follows its own count.
+    func testTheLeftOutLinkFollowsTheListItOpensNotTheFigureShown() throws {
+        func mac(_ key: String, reads: Bool) -> FleetDevice {
+            var mac = device(scopeKept: true, managed: reads)
+            mac.key = key
+            mac.layers[.securityCloud] = .record
+            return mac
+        }
+        let coverage = SecurityCoverage.compute(
+            devices: [mac("m1", reads: true), mac("m2", reads: false)],
+            counted: [.securityCloud], inventory: .jamfPro, protect: nil, securityCloud: nil,
+            withheld: [:], dates: .init(), layerHistory: [], scope: on)
+        let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
+        XCTAssertEqual([left.count, left.listed.count], [0, 1])
+        XCTAssertTrue(SecurityCoverageText.rowOpensDevices(left.figure, leftOut: left),
+                      "the list holds a device, so the link opens something")
+
+        let figure = { (count: Int) in
+            SecurityCoverage.Figure(count: count, of: nil, query: left.listed.query, ofQuery: nil)
+        }
+        XCTAssertFalse(SecurityCoverageText.rowOpensDevices(figure(0), leftOut: nil),
+                       "an ordinary figure of 0 opens nothing")
+        XCTAssertTrue(SecurityCoverageText.rowOpensDevices(figure(3), leftOut: nil))
+        let emptyList = SecurityCoverage.LeftOut(count: 2, listed: figure(0), differs: true)
+        XCTAssertFalse(SecurityCoverageText.rowOpensDevices(emptyList.figure, leftOut: emptyList),
+                       "two left out and nothing in the list: no link")
+    }
+
     /// The keys join on identifiers and a flag only: the identifier-only decode must read them
     /// exactly as the full decode does, whatever shape the row has.
     func testTheKeysDecodeReadsIdentifiersAndFlagAsTheFullDecodeDoes() {

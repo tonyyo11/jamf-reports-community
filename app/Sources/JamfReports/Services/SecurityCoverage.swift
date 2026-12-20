@@ -477,6 +477,16 @@ enum SecurityCoverageText {
         guard leftOut.differs, leftOut.opensDevices else { return nil }
         return L("The link opens the devices whose own flag says unmanaged: \(leftOut.listed.count). They are not the devices counted here.")
     }
+    /// Whether a figure's row links to Devices: when the list it opens holds devices. An
+    /// ordinary figure opens the devices it counts. The left-out row passes its `LeftOut`: its
+    /// figure is the keys' count and its link opens the Unmanaged list, so a 0 left out beside
+    /// a kept Mac whose own flag says unmanaged still links, and a count with an empty list
+    /// does not.
+    static func rowOpensDevices(
+        _ figure: SecurityCoverage.Figure, leftOut: SecurityCoverage.LeftOut?
+    ) -> Bool {
+        leftOut?.opensDevices ?? (figure.count > 0)
+    }
     static var noIdentifierLabel: String { L("No identifier or ambiguous") }
 
     static var noIdentifierHelp: String {
