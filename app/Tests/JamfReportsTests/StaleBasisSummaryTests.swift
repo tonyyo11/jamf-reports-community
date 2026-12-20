@@ -229,6 +229,17 @@ final class StaleBasisSummaryTests: XCTestCase {
         XCTAssertEqual(checkInOnly.devicesByTier[.offline]?.map(\.id), ["C"])
     }
 
+    /// A Mac with no date that jamf-cli flags stale is listed as stale, not under Recent with
+    /// the Macs in contact. One with no date and no flag stays under Recent on this screen.
+    func testAFlaggedMacWithNoDateIsListedAsStale() {
+        var flagged = record("flagged", checkInDays: nil, inventoryDays: nil, carries: false)
+        flagged.stale = true
+        let plain = record("plain", checkInDays: nil, inventoryDays: nil, carries: false)
+        let snapshot = StaleDeviceService.snapshot(from: [flagged, plain], staleDays: 30, now: now)
+        XCTAssertEqual(snapshot.devicesByTier[.offline]?.map(\.id), ["flagged"])
+        XCTAssertEqual(snapshot.devicesByTier[.recent]?.map(\.id), ["plain"])
+    }
+
     func testAMacIsListedMostStaleFirstWithinItsTier() {
         let records = [
             record("old", checkInDays: 5, inventoryDays: 80),
@@ -243,7 +254,11 @@ final class StaleBasisSummaryTests: XCTestCase {
 
     func testTierForAStaleAge() {
         typealias Tier = StaleDeviceService.Tier
-        XCTAssertEqual(Tier.tier(forAge: nil), .recent)
+        XCTAssertNil(Tier.tier(forAge: nil), "no counted date is in no tier, not recent")
+        XCTAssertEqual(Tier.tier(forAge: nil, flagged: true), .offline,
+                       "the source's flag is the one stale evidence it has")
+        XCTAssertNil(Tier.tier(forAge: .days(-2), flagged: true),
+                     "a date in the future is neither recent nor stale, whatever the flag")
         XCTAssertEqual(Tier.tier(forAge: .never), .dormant)
         XCTAssertEqual(Tier.tier(forAge: .days(30), staleDays: 30), .recent)
         XCTAssertEqual(Tier.tier(forAge: .days(31), staleDays: 30), .offline)

@@ -3364,10 +3364,12 @@ struct CoreDashboard: Sendable {
         var unaged = 0
         for item in items {
             let age = item.staleAge(applied, computers: computers, now: now)
-            let tier = StaleDeviceService.Tier.tier(forAge: age, staleDays: rule.days)
             // "Recent" is the Macs in contact, the verdict Active Devices gives: no usable date,
             // a future date or no Jamf binary is in no tier.
-            if tier == .recent, !isActive(item, rule: rule) { unaged += 1; continue }
+            guard let tier = StaleDeviceService.Tier.tier(
+                    forAge: age, staleDays: rule.days, flagged: item.stale == true),
+                  tier != .recent || isActive(item, rule: rule)
+            else { unaged += 1; continue }
             tierCounts[tier, default: 0] += 1
         }
         m.unagedCount = unaged

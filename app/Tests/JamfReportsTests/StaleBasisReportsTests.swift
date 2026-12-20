@@ -317,6 +317,23 @@ final class StaleBasisReportsTests: XCTestCase {
                        "the Active card and the tier hold the same Macs")
     }
 
+    /// A Mac with no date that jamf-cli flags stale is stale on every count of stale Macs: the
+    /// Executive Summary puts it in the first stale tier instead of leaving it out, as Check-in
+    /// Health calls it overdue and Active Devices counts it stale.
+    func testAFlaggedMacWithNoDateIsStaleOnEverySheetThatCountsStaleMacs() throws {
+        let rows = [complianceRow(1, days: 2),
+                    ["name": "Mac-2", "serial": "SER2", "managed": true, "stale": true]]
+        let dash = try dashboard("", compliance: rows)
+        let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
+        XCTAssertEqual(metrics.recentCount, 1)
+        XCTAssertEqual(metrics.offlineCount, 1, "no age to place: the first stale tier")
+        XCTAssertEqual(metrics.unagedCount, 0)
+        try dash.writeActiveDevices()
+        XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "1")
+        try dash.writeCheckinHealth()
+        XCTAssertEqual(try row(dash, "Check-in Health", "Overdue (>7 days)")[1], "1")
+    }
+
     func testTheExecutiveSummaryHasNoNotCountedRowWhenEveryMacHasADate() throws {
         let dash = try dashboard("")
         let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)

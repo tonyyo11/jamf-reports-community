@@ -56,12 +56,17 @@ struct StaleDeviceService: Sendable {
         }
 
         /// The tier of a Mac's stale age (`StaleRule`): a Mac that never had a counted date is
-        /// the most stale there is, and one the rule has no date for is recent, as a Mac with
-        /// no day count always was.
-        static func tier(forAge age: StaleAge?, staleDays: Int = 30) -> Tier {
+        /// the most stale there is. A Mac with no counted date, or a date in the future, is in
+        /// no tier unless the source flags it stale: it is neither recent nor stale, the
+        /// verdict `StaleRule.isActive` gives, so no consumer reads it as recent. A flagged Mac
+        /// has no age to place, so it takes the first stale tier, which it is at least.
+        static func tier(
+            forAge age: StaleAge?, staleDays: Int = 30, flagged: Bool = false
+        ) -> Tier? {
             switch age {
-            case nil: .recent
+            case nil: flagged ? .offline : nil
             case .never?: .dormant
+            case .days(let days)? where days < 0: nil
             case .days(let days)?: tier(for: days, staleDays: staleDays)
             }
         }
@@ -188,7 +193,10 @@ struct StaleDeviceService: Sendable {
         for record in records {
             let age = record.staleAge(rule, now: now)
             ages[record.id] = age
-            let tier = Tier.tier(forAge: age, staleDays: staleDays)
+            // A Mac in no tier stays under Recent here: this screen's subtitle says every Mac
+            // is bucketed, so it needs its own line for them before they can leave the tile.
+            let tier = Tier.tier(forAge: age, staleDays: staleDays, flagged: record.stale)
+                ?? .recent
             tierCounts[tier, default: 0] += 1
             devicesByTier[tier, default: []].append(record)
         }
