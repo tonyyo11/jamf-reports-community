@@ -56,22 +56,23 @@ extension SourceTimingParser {
 
     /// Where the API's own path begins in a request path, by the product of the row that made
     /// the call: at the last of `roots`, else, for a product whose calls can have none
-    /// (`versionFallback`), at the last version, else nowhere, and the whole path is `{id}`.
-    /// What is in front is the server's own path whatever its words read like, so a root word
-    /// there is not the API's root: the last one is. It runs on the templated path, so a value
-    /// after a selector word is `{id}` and never taken for a root, and before the depth cap, so
-    /// a long server path cannot push the root out of it.
+    /// (`versionFallback`, Security Cloud), at the last version, taking a root right before it
+    /// along. What is in front is the server's own path whatever its words read like, so it is
+    /// found on the raw segments: a root word in front of the API is not its root, and a
+    /// server word that reads like a selector cannot hide the root, since the last candidate is
+    /// never before the API's own. A value that equals a root word shortens the stored path,
+    /// the safe direction. No start means the whole path is `{id}`.
     struct PathStart: Sendable {
         let roots: Set<String>
         let versionFallback: Bool
 
-        func cut(_ parts: [String]) -> [String] {
-            guard !parts.isEmpty else { return parts }
-            let version = versionFallback
-                ? parts.lastIndex { SourceTimingParser.isVersion(Substring($0)) } : nil
-            guard let start = parts.lastIndex(where: { roots.contains($0) }) ?? version
-            else { return ["{id}"] }
-            return Array(parts[start...])
+        func index(in segments: [Substring]) -> Int? {
+            let lastRoot = segments.lastIndex { roots.contains(String($0)) }
+            guard versionFallback,
+                  let version = segments.lastIndex(where: { SourceTimingParser.isVersion($0) })
+            else { return lastRoot }
+            return version > 0 && roots.contains(String(segments[version - 1]))
+                ? version - 1 : version
         }
     }
 
@@ -79,11 +80,23 @@ extension SourceTimingParser {
     /// version (`v1`) or the Classic root; everything else, and the segment after a selector, is
     /// `{id}`. After the Classic root and its resource, every second segment is a value
     /// (`/JSSResource/policies/category/<name>`), so the position decides there, whatever the
-    /// selector word is.
-    static func templated(_ segments: [Substring], start: PathStart? = nil) -> String {
+    /// selector word is. With a `start` the path is cut there first and only what follows is read,
+    /// the Classic root being the one the cut begins at; then the 16-segment cap applies.
+    static func templated(_ all: [Substring], start: PathStart? = nil) -> String {
+        var segments = all
+        if let start, !all.isEmpty {
+            guard let index = start.index(in: all) else { return "/{id}" }
+            // One more than the cap is all `templated` reads, so a very long line is not walked.
+            segments = Array(all[index...].prefix(maxSegments + 1))
+        }
+        let root: Int?
+        if start == nil {
+            root = segments.lastIndex { $0 == classicRoot }
+        } else {
+            root = segments.first.flatMap { $0 == classicRoot ? 0 : nil }
+        }
         var parts: [String] = []
         var previous = ""
-        let root = segments.lastIndex { $0 == classicRoot }
         for (index, segment) in segments.enumerated() {
             let classicValue = root.map { index - $0 >= 3 && (index - $0) % 2 == 1 } ?? false
             let keep = !classicValue && !selectorSegments.contains(previous)
@@ -92,7 +105,6 @@ extension SourceTimingParser {
             parts.append(keep ? String(segment) : "{id}")
             previous = segment.lowercased()
         }
-        if let start { parts = start.cut(parts) }
         if parts.count > maxSegments { parts = Array(parts.prefix(maxSegments)) + ["{id}"] }
         return "/" + parts.joined(separator: "/")
     }

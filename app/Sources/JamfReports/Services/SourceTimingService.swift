@@ -419,6 +419,8 @@ extension SourceTimingParser.PathStart {
     static func of(_ product: CollectSourcesPlan.Product) -> Self {
         switch product {
         case .jamfPro, .other: Self(roots: ["api", "uapi", "JSSResource"], versionFallback: false)
+        // No Platform row is timed (`timeableSources` leaves them out), so `.platformAPI` is not
+        // reached; it shares School's table.
         case .platformAPI, .school: Self(roots: ["api"], versionFallback: false)
         case .protect: Self(roots: ["app", "graphql"], versionFallback: false)
         case .securityCloud: Self(roots: ["risk"], versionFallback: true)

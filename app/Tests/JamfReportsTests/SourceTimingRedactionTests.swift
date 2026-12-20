@@ -132,12 +132,15 @@ final class SourceTimingRedactionTests: XCTestCase {
         let lines = timingCall("/api/acme-keyed-tenant/api/v1/computers-inventory")
             + timingCall("/uapi/acme-keyed-tenant/JSSResource/policies")
             + timingCall("/v1/acme-keyed-tenant/v2/login")
+            + timingCall("/api/acme-keyed-tenant/group/api/v1/computers-inventory")
         let (text, paths) = try await runComputers(lines) { folder in
             timingDependencies(directory: folder, basePaths: { _ in [] })
         }
-        // A Jamf Pro call always has a root, so one with none is the server's own path.
+        // A Jamf Pro call always has a root, so one with none is the server's own path; a
+        // selector word in the server's path does not hide the root.
         XCTAssertEqual(
-            paths, ["/api/v1/computers-inventory", "/JSSResource/policies", "/{id}"])
+            paths, ["/api/v1/computers-inventory", "/JSSResource/policies", "/{id}",
+                    "/api/v1/computers-inventory"])
         XCTAssertFalse(text.contains("acme-keyed-tenant"))
     }
 
@@ -165,17 +168,18 @@ final class SourceTimingRedactionTests: XCTestCase {
             executor: StubTimingExecutor(captures: [kind: timingCapture(
                 timingCall("/api/acme-keyed-tenant/v1/login")
                     + timingCall("/app/acme-keyed-tenant/v1/login")
-                    + timingCall("/v1/acme-keyed-tenant/risk/v2/devices"))]),
+                    + timingCall("/v1/acme-keyed-tenant/risk/v2/devices")
+                    + timingCall("/risk/acme-keyed-tenant/v1/login"))]),
             dependencies: timingDependencies(
                 plan: timingPlan(securityCloud: "lab-security"), securityCloud: "lab-security",
                 directory: folder))
         XCTAssertEqual(
             result.record.commands[0].calls.map(\.path),
-            ["/v1/login", "/v1/login", "/risk/v2/devices"])
+            ["/v1/login", "/v1/login", "/risk/v2/devices", "/v1/login"])
     }
 
-    /// One redactor serves every row of a run, and the same raw path reads differently by
-    /// product: the cache key carries it.
+    /// One run serves every row, and the same raw path reads differently by product: the parser
+    /// cuts it by the product of the row that printed it.
     func testOneRawPathIsCutByTheProductOfTheRowThatPrintedIt() async throws {
         _ = useTemporaryTickLock()
         let folder = try timingTempFolder()
@@ -223,7 +227,7 @@ final class SourceTimingRedactionTests: XCTestCase {
         let folder = try timingTempFolder()
         let plan = timingPlan(protect: "lab-protect", securityCloud: "lab-security")
         let executor = StubTimingExecutor(captures: [
-            "protect-overview": timingCapture(timingCall("/api/v1/protect-keyed-tenant/alerts")),
+            "protect-overview": timingCapture(timingCall("/app/v1/protect-keyed-tenant/alerts")),
             ReportEngine.securityRiskKind: timingCapture(
                 timingCall("/risk/v2/security-keyed-tenant/devices")),
         ])
