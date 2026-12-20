@@ -61,7 +61,8 @@ extension FileManager {
     /// all is not unreadable: that is a folder never collected into.
     static func isUnreadableSnapshotFolder(_ dir: URL, fileExtension: String = "json") -> Bool {
         var info = stat()
-        guard lstat(dir.path, &info) == 0 else { return errno != ENOENT && errno != ENOTDIR }
+        // ENOTDIR: a folder above `dir` is a plain file, so the data folder is not one.
+        guard lstat(dir.path, &info) == 0 else { return errno != ENOENT }
         guard (info.st_mode & S_IFMT) == S_IFDIR else { return true }
         guard (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) != nil else {
             return true

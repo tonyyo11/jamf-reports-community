@@ -115,6 +115,16 @@ final class UnreadableSecurityFolderTests: XCTestCase {
         XCTAssertEqual(ScoreFactorsSnapshot.load(profile: profile).unread, .data)
     }
 
+    /// A peer can replace the data folder itself with a plain file: the kind folder below it is
+    /// then not missing, it cannot exist.
+    func testAPlainFileWhereTheDataFolderShouldBeIsAFailureNotNothingCollected() throws {
+        let made = try fixture()
+        try FileManager.default.removeItem(at: made.dataDir)
+        try Data("not a folder".utf8).write(to: made.dataDir)
+        XCTAssertTrue(FileManager.isUnreadableSnapshotFolder(made.securityDir))
+        assertBothLoadersFail("a plain file where the data folder should be")
+    }
+
     func testASecurityFolderThatCannotBeListedIsAFailureNotNothingCollected() throws {
         let made = try fixture()
         XCTAssertEqual(chmod(made.securityDir.path, 0o000), 0)
