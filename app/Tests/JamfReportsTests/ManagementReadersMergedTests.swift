@@ -91,6 +91,25 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(expired.evaluated, 2)
     }
 
+    /// Three rows of one Mac, one of which disagrees about user approval: the Mac keeps no
+    /// management facts whichever row comes first, so it is in no share. A third row that agrees
+    /// with the second must not bring that answer back.
+    func testAMacWhoseThreeRowsDisagreeIsInNoShareInAnyOrder() throws {
+        let orders: [[Bool]] = [[false, true, true], [true, false, true], [true, true, false]]
+        for order in orders {
+            let rows = order.map { mac(1, profile: -5, approved: $0) }
+                + [mac(3, profile: 400, approved: true)]
+            let health = ManagementReport.health(
+                computers: rows, compliance: [], rule: StaleRule(days: 30), warningDays: 90,
+                now: Date(), sections: .empty, diskLevels: .defaults, onLine: nil)
+            XCTAssertEqual(health?.managedCount, 2, "\(order)")
+            let expired = try figure(health, .profileExpired)
+            XCTAssertEqual(expired.count, 0, "\(order): the Mac's facts are not kept")
+            XCTAssertEqual(expired.evaluated, 1, "\(order)")
+            XCTAssertEqual(try figure(health, .notUserApproved).evaluated, 1, "\(order)")
+        }
+    }
+
     // MARK: - The workbook
 
     private func sheet(_ dataDir: URL) throws -> [[Int: String]] {
