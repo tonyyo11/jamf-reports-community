@@ -153,7 +153,7 @@ final class CLIDoctorServiceTests: XCTestCase {
     func testRunShowsALaunchFailureInTheAppsLanguage() async {
         let service = CLIDoctorService(executor: CannedDoctorExecutor(
             result: .failure(.didNotRun(shown: "SHOWN", logged: "LOGGED"))))
-        let outcome = await service.run(profile: "prod")
+        let outcome = await service.run(profile: "alpha")
         XCTAssertEqual(outcome, .failed(reason: "SHOWN"))
     }
 

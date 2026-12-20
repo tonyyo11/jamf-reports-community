@@ -380,7 +380,7 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
     /// 320, 560 and 1100 px wide and no header text is cut off.
     func testALongOrganizationAndProfileNameWrapAtEveryWidth() async throws {
         let org = "ExampleRegionalEducationServiceAgencyDistrictNineOperationsGroupUnit"
-        let profile = "exampleregionaleducationserviceagencytenantproduction0000000001"
+        let profile = "exampleregionaleducationserviceagencytenantoperations0000000001"
         let report = try fixtureReport(config: "branding:\n  org_name: \(org)\n")
         let file = FileManager.default.temporaryDirectory
             .appendingPathComponent("long-names-\(UUID().uuidString).html")
