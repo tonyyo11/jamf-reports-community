@@ -357,6 +357,7 @@ struct UpdatesView: View {
                 ZStack(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color.white.opacity(0.06))
+                    // An unread share draws an empty track; the figure above reads the dash.
                     RoundedRectangle(cornerRadius: 3)
                         .fill(Color(hex: slice.colorHex))
                         .frame(width: max(0, min(

@@ -222,6 +222,7 @@ struct PatchView: View {
                 value: failingTile.value,
                 sub: failingTile.sub,
                 fillsHeight: true,
+                // The 0 only keeps an unread count from linking: the tile shows a dash for nil.
                 action: (failing ?? 0) > 0 ? {
                     Self.failuresQuery(failing ?? 0).open()
                 } : nil,
