@@ -96,6 +96,31 @@ final class HtmlSummariesFolderTests: XCTestCase {
         XCTAssertTrue(SummaryJSONParser.parseDirectory(dir, inside: workspace).isEmpty)
     }
 
+    /// The Trends store falls back to the workspace's own `snapshots/summaries` when the resolver
+    /// refuses; a link at that folder or at `snapshots` above it holds nothing for every reader.
+    func testTheTrendStoreReadsAndListsALinkedFallbackFolderAsNothing() throws {
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        try writeSummary("2026-01-17", in: outside.appendingPathComponent("summaries"))
+        let snapshots = workspace.appendingPathComponent("snapshots", isDirectory: true)
+        try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
+        try writeConfig("")
+        func assertNothing(_ context: String, line: UInt = #line) {
+            XCTAssertTrue(TrendStore.readSummaries(profile: profile).isEmpty, context, line: line)
+            XCTAssertFalse(TrendStore.hasDailySummary(profile: profile), context, line: line)
+            XCTAssertNil(TrendStore.readLatestSnapshotMTime(profile: profile), context, line: line)
+        }
+
+        let summaries = snapshots.appendingPathComponent("summaries", isDirectory: true)
+        try FileManager.default.createSymbolicLink(
+            at: summaries, withDestinationURL: outside.appendingPathComponent("summaries"))
+        assertNothing("a link at summaries")
+
+        try FileManager.default.removeItem(at: summaries)
+        try FileManager.default.removeItem(at: snapshots)
+        try FileManager.default.createSymbolicLink(at: snapshots, withDestinationURL: outside)
+        assertNothing("a link at snapshots")
+    }
+
     /// A refused folder says so on the run's log, with fixed wording.
     func testARefusedSummariesFolderIsNamedOnTheRunsLog() throws {
         let outside = root.appendingPathComponent("outside-summaries", isDirectory: true)
