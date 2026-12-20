@@ -273,16 +273,15 @@ struct ServerHealth: Sendable, Equatable {
         }
         let sso = CredentialRow(key: "sso", label: ssoLabel, fact: ssoFact, asOf: ssoAsOf)
         let (notices, noticesAsOf) = read(notificationsKind) { object, landed in
-            guard let rows = ReportEngine.listRows(of: object) else { return nil }
-            let types = rows.map { ($0 as? [String: Any])?["type"] as? String }
+            guard let rows = ReportEngine.recordRows(of: object) else { return nil }
+            let types = rows.map { $0["type"] as? String }
             return .value(.notifications(Notifications(types: types)), stale: landed)
         }
         var tokens: [CredentialRow] = []
         let (licences, licencesAsOf) = read(vppKind) { object, landed in
-            guard let rows = ReportEngine.listRows(of: object) else { return nil }
+            guard let rows = ReportEngine.recordRows(of: object) else { return nil }
             var figures: [Licences] = []
             for (index, row) in rows.enumerated() {
-                let row = row as? [String: Any] ?? [:]
                 let name = (row["locationName"] as? String).map(ConfigSchema.displayText)
                 figures.append(Licences(
                     name: name, used: wholeCount(row["totalUsedLicenses"]),
@@ -310,15 +309,14 @@ struct ServerHealth: Sendable, Equatable {
         health.volumePurchasing = licences
         health.volumePurchasingAsOf = licencesAsOf
         let (syncs, syncsAsOf) = read(adeSyncsKind) { object, landed in
-            guard let rows = ReportEngine.listRows(of: object) else { return nil }
+            guard let rows = ReportEngine.recordRows(of: object) else { return nil }
             let names = Dictionary(
                 EnrollmentTokenSnapshot.load(
                     dataDir: dataDir, warningDays: warningDays, now: now, calendar: calendar)
                     .tokens.compactMap { token in token.id.map { ($0, token.name) } },
                 uniquingKeysWith: { first, _ in first })
             let figures = rows.compactMap { row -> ADESync? in
-                guard let row = row as? [String: Any],
-                      let id = ReportEngine.idText(row["instanceId"]) else { return nil }
+                guard let id = ReportEngine.idText(row["instanceId"]) else { return nil }
                 return ADESync(
                     instanceId: id, name: names[id]?.map(ConfigSchema.displayText),
                     state: (row["syncState"] as? String).map(ConfigSchema.displayText),
