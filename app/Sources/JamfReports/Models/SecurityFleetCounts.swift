@@ -86,9 +86,14 @@ struct SecurityFleetCounts: Sendable, Equatable {
     /// about the fleet: a report must not call it on track. False at `ignore`, with no count
     /// for the control or with no Mac.
     func mostlyUnreported(_ control: SecurityControl) -> Bool {
-        guard let counts = controls[control], counts.level != .ignore, totalDevices > 0
-        else { return false }
-        return counts.notReported * 2 > totalDevices
+        guard let counts = controls[control], counts.level != .ignore else { return false }
+        return Self.mostlyUnreported(notReported: counts.notReported, of: totalDevices)
+    }
+
+    /// Where "most Macs did not report" starts, for the report's tiles and rows and the app's
+    /// control rows alike, so the two cannot drift apart. False with no Mac.
+    static func mostlyUnreported(notReported: Int, of total: Int) -> Bool {
+        total > 0 && notReported * 2 > total
     }
 
     /// A control's share for the score: Macs on or at a warning (a warning is not a gap) over

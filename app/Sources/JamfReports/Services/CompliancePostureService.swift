@@ -37,8 +37,12 @@ struct CompliancePostureService: Sendable {
             var id: String { control }
             var reportedDevices: Int { totalDevices - notReportedDevices }
             /// More than half the Macs did not report the control, so 0 failing of the rest says
-            /// nothing about the fleet: no "ok" colour or check.
-            var mostlyUnreported: Bool { totalDevices > 0 && notReportedDevices * 2 > totalDevices }
+            /// nothing about the fleet: no "ok" colour or check. The report's tiles and rows draw
+            /// the same line.
+            var mostlyUnreported: Bool {
+                SecurityFleetCounts.mostlyUnreported(
+                    notReported: notReportedDevices, of: totalDevices)
+            }
             /// Failing over the Macs that reported the control; nil when none did, never 0%.
             var pct: Double? {
                 reportedDevices > 0

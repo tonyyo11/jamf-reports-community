@@ -45,6 +45,20 @@ final class CompliancePostureControlToneTests: XCTestCase {
         XCTAssertFalse(CompliancePostureView.controlBarCountText(few).contains(" of 40"))
     }
 
+    /// The report's tiles and the workbook's rows use `SecurityFleetCounts`; a control row on this
+    /// screen must flip at the same count or the two disagree about one control.
+    func testTheRowAndTheReportDrawTheLineAtTheSameCount() {
+        for total in [1, 2, 3, 10, 101] {
+            for notReported in 0...total {
+                XCTAssertEqual(
+                    gap(total: total, notReported: notReported).mostlyUnreported,
+                    SecurityFleetCounts.mostlyUnreported(notReported: notReported, of: total),
+                    "\(notReported) of \(total)")
+            }
+        }
+        XCTAssertFalse(SecurityFleetCounts.mostlyUnreported(notReported: 0, of: 0))
+    }
+
     func testMostlyUnreportedIsMoreThanHalfOfAllMacs() {
         XCTAssertTrue(gap(total: 10, notReported: 6).mostlyUnreported)
         XCTAssertFalse(gap(total: 10, notReported: 5).mostlyUnreported)
