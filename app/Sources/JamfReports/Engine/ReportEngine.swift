@@ -555,9 +555,9 @@ struct ReportEngine: Sendable {
                 // The file still holds the earlier run's counts, so the finalize does not take
                 // the keys of a rebuild that did not land: it derives them from the newest
                 // files, as under the kept branch below, and withholds a match (the day's
-                // earlier share stands) when the compliance file it reads is past
-                // `max_cache_age_hours` (`matchInputKinds`). It does not know a source turned
-                // off, and the files may have changed since the rebuild read them.
+                // earlier share stands) when they do not leave out the Macs the day's marker
+                // says it left out (`matchInputs`): a newer file, or a source turned off or past
+                // `max_cache_age_hours` that the builder treated as absent.
                 Self.landedSources?.scopeKeys = nil
                 return .writeFailed
             }
