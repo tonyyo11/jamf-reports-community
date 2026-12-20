@@ -599,7 +599,7 @@ enum ScheduledRunSignals {
             let metricStr = rule.metric ?? "(none)"
             let whenStr = rule.when ?? "(none)"
             let message = "[warn] alert rule ignored — metric='\(metricStr)' when='\(whenStr)': "
-                + "unknown metric/operator or invalid threshold"
+                + "unknown metric/operator, invalid threshold or lookback_days outside 1 to 365"
             AppLogger.webhook.warning("\(message, privacy: .private)")
             recorder?.record(message)
         }

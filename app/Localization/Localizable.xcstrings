@@ -185910,6 +185910,52 @@
         }
       }
     },
+    "lookback_days %lld is outside 1 to %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld liegt außerhalb von 1 bis %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "lookback_days %1$lld is outside 1 to %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld está fuera del rango de 1 a %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld est hors de la plage de 1 à %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld è fuori dall’intervallo da 1 a %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lldは1〜%lldの範囲外です"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lookback_days %lld está fora do intervalo de 1 a %lld"
+          }
+        }
+      }
+    },
     "mSCP Compliance" : {
       "localizations" : {
         "de" : {

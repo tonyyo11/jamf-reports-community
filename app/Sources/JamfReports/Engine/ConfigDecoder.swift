@@ -1117,7 +1117,8 @@ struct AlertsConfig: Decodable, Sendable {
     /// A threshold must be finite (rejects a "nan"/"inf" string that parsed to a
     /// non-finite Double), non-negative (a negative threshold is meaningless
     /// for every operator: below/above on 0–100 metrics and drops_more_than
-    /// expects a positive drop) and at most `AlertRule.maxThreshold`.
+    /// expects a positive drop) and at most `AlertRule.maxThreshold`. A drop rule's
+    /// `lookback_days` must be 1 to `AlertRule.maxLookbackDays`.
     var resolvedRules: [AlertRule] {
         (rules ?? []).filter { rule in
             guard let metric = rule.metric, let known = AlertMetric(rawValue: metric),
@@ -1125,7 +1126,8 @@ struct AlertsConfig: Decodable, Sendable {
                   known.accepts(comparison),
                   let threshold = rule.threshold,
                   threshold.isFinite, threshold >= 0,
-                  threshold <= AlertRule.maxThreshold else { return false }
+                  threshold <= AlertRule.maxThreshold,
+                  rule.lookbackIsAccepted else { return false }
             return true
         }
     }
@@ -1144,6 +1146,10 @@ struct AlertRule: Decodable, Sendable, Equatable {
     /// metrics (stale, P0, total devices) at a fleet's size, so a billion is far past any real
     /// rule: a larger value is a typo (`1e19`), and the rule is dropped.
     static let maxThreshold: Double = 1_000_000_000
+
+    /// The longest `lookback_days` a drop rule may carry: the year of history the app keeps by
+    /// default (`retention.snapshot_keep_days`). A longer value finds no prior and never fires.
+    static let maxLookbackDays = 365
 
     var metric: String?
     var when: String?
@@ -1219,6 +1225,14 @@ struct AlertRule: Decodable, Sendable, Equatable {
 
     /// Default 7 — only consulted by `drops_more_than`.
     var resolvedLookbackDays: Int { lookbackDays ?? 7 }
+
+    /// False for a drop rule whose `lookback_days` is below 1 (its cutoff would fall on today or
+    /// later, so the prior would be the day before) or past `maxLookbackDays`. `below` and
+    /// `above` have no lookback, so the key is never read for them.
+    var lookbackIsAccepted: Bool {
+        guard resolvedComparison == .dropsMoreThan, let days = lookbackDays else { return true }
+        return (1...Self.maxLookbackDays).contains(days)
+    }
     var resolvedComparison: Comparison? { when.flatMap(Comparison.init(rawValue:)) }
     var resolvedMetric: AlertMetric? { metric.flatMap(AlertMetric.init(rawValue:)) }
 }
