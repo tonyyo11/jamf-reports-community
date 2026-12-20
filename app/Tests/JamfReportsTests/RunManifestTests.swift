@@ -661,7 +661,9 @@ final class RunManifestTests: XCTestCase {
         let warning = try XCTUnwrap(lines.all.first { $0.hasPrefix("[warn] Could not create") })
         // The error's sentence ends with its domain and code, never the `Error Domain=` dump.
         XCTAssertFalse(warning.contains("Error Domain") || warning.contains("UserInfo"), warning)
-        XCTAssertTrue(warning.hasSuffix("(NSCocoaErrorDomain 512)"), warning)
+        // The code is the system's; macOS releases have worded and numbered this refusal alike.
+        XCTAssertNotNil(
+            warning.range(of: #"\(NSCocoaErrorDomain \d+\)$"#, options: .regularExpression), warning)
     }
 
     func testRetentionNeverTakesAManifestOrReply() {

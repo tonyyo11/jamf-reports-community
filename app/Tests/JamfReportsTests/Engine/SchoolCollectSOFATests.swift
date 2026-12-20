@@ -99,11 +99,17 @@ final class SchoolCollectSOFATests: XCTestCase {
         into dataDir: URL
     ) -> (SOFAFeedService.Snapshot, [String]) {
         let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
-        try? FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
-        for name in ["macos_data_feed.json", "ios_data_feed.json"] {
-            try? TestFixtures.copyFile(
-                TestFixtures.dir("sofa").appendingPathComponent(name),
-                to: sofa.appendingPathComponent(name))
+        do {
+            // The closure that calls this cannot throw, so a failed copy fails the test here:
+            // a missing fixture would leave an empty feed and let the test go on.
+            try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
+            for name in ["macos_data_feed.json", "ios_data_feed.json"] {
+                try TestFixtures.copyFile(
+                    TestFixtures.dir("sofa").appendingPathComponent(name),
+                    to: sofa.appendingPathComponent(name))
+            }
+        } catch {
+            XCTFail("the SOFA feed fixture was not copied: \(error)")
         }
         return (SOFAFeedService.load(dataDir: dataDir), [])
     }
