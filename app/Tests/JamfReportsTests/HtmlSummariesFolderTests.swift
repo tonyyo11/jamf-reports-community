@@ -96,6 +96,30 @@ final class HtmlSummariesFolderTests: XCTestCase {
         XCTAssertTrue(SummaryJSONParser.parseDirectory(dir, inside: workspace).isEmpty)
     }
 
+    /// A history folder deeper than `snapshots` opens its files from the workspace root, so a link
+    /// at any level above the summaries folder is refused; one outside the workspace, which the
+    /// config can opt into, opens from its own parent.
+    func testTheReadsOpenFromTheWorkspaceRootForAFolderInsideIt() throws {
+        try writeConfig("charts:\n  historical_csv_dir: area/history\n")
+        try writeSummary("2026-01-15", in: workspace.appendingPathComponent("area/history/summaries"))
+        let inside = try XCTUnwrap(report(named: true).summariesFolder)
+        XCTAssertEqual(inside.root, workspace.resolvingSymlinksInPath().standardizedFileURL)
+
+        // Under the home folder, which a policy-permitted folder outside the workspace must be.
+        let outside = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("jrc-hist-\(UUID().uuidString.prefix(8))/history", isDirectory: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: outside.deletingLastPathComponent())
+        }
+        try writeSummary("2026-01-16", in: outside.appendingPathComponent("summaries"))
+        try writeConfig(
+            "output:\n  allow_absolute_paths: true\ncharts:\n  historical_csv_dir: \(outside.path)\n")
+        let away = try XCTUnwrap(report(named: true).summariesFolder)
+        XCTAssertEqual(
+            away.root, outside.resolvingSymlinksInPath().standardizedFileURL)
+        XCTAssertEqual(report(named: true).loadSummarySnapshots().snapshots.map(\.date), ["2026-01-16"])
+    }
+
     /// The Trends store falls back to the workspace's own `snapshots/summaries` when the resolver
     /// refuses; a link at that folder or at `snapshots` above it holds nothing for every reader.
     func testTheTrendStoreReadsAndListsALinkedFallbackFolderAsNothing() throws {

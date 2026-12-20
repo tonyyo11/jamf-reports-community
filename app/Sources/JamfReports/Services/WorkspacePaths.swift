@@ -652,6 +652,16 @@ enum WorkspacePaths {
         } ?? false
     }
 
+    /// The folder a read of files in `folder` opens from (`BoundedFile` `inside:`), which refuses a
+    /// link anywhere below it and follows one above it. A folder inside `workspace` opens from the
+    /// workspace root, so a link swapped in at any level under it is refused; one the config put
+    /// outside it (`output.allow_absolute_paths`) opens from its own parent, as far up as it can be
+    /// trusted.
+    static func readRoot(for folder: URL, workspace: URL) -> URL {
+        let root = workspace.resolvingSymlinksInPath().standardizedFileURL
+        return isInside(folder, root: root) ? root : folder.deletingLastPathComponent()
+    }
+
     private static func isInside(_ url: URL, root: URL) -> Bool {
         let path = url.standardizedFileURL.path
         let rootPath = root.standardizedFileURL.path

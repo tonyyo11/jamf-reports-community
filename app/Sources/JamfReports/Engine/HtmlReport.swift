@@ -64,9 +64,9 @@ struct HtmlReport: Sendable {
     /// a folder outside the workspace), as the engine refuses it when it writes them.
     var summariesDir: URL? { summariesFolder?.dir }
 
-    /// `summariesDir` and the folder above its fixed components. A file read opens from `root`,
-    /// so a link swapped in for `summaries` (or `snapshots`) after the check is refused instead
-    /// of followed: `BoundedFile` follows the links of the root it opens, never of what is below.
+    /// `summariesDir` and the folder a file read opens from: the workspace root for a folder inside
+    /// it, so a link swapped in at any level under it after the check is refused instead of
+    /// followed (`BoundedFile` follows the links of the root it opens, never of what is below).
     var summariesFolder: (dir: URL, root: URL)? {
         let onLine = onLine ?? CLIBridge.noOpOnLine
         guard let workspace else {
@@ -77,7 +77,8 @@ struct HtmlReport: Sendable {
         }
         do {
             let dir = try WorkspacePaths.summariesDir(for: workspace.name)
-            return (dir, dir.deletingLastPathComponent())
+            return (dir, WorkspacePaths.readRoot(
+                for: dir, workspace: WorkspacePaths.workspaceURL(for: workspace)))
         } catch {
             // Fixed wording: the raw error carries config.yaml text a peer can write.
             let why = WorkspacePaths.refusal(
