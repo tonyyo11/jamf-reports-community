@@ -163,6 +163,19 @@ final class ReportNarrativeTests: XCTestCase {
         XCTAssertFalse(note.contains(mark), note)
     }
 
+    /// The hop's own default build (the one `makeForGUIGenerate` uses) reads the workspace and
+    /// gives English input, with no closure injected.
+    func testTheDefaultBuildOfTheHopReadsTheWorkspaceInEnglish() async throws {
+        let (dataDir, configURL) = try scopedWorkspace()
+        let mark = "\u{27E6}"
+        let built = await Localization.$isPseudo.withValue(true) {
+            await ReportNarrative.detachedInput(configURL: configURL, dataDir: dataDir)
+        }
+        let note = try XCTUnwrap(built?.metrics.scopeNote)
+        XCTAssertFalse(note.contains(mark), note)
+        XCTAssertTrue(note.contains("Agent coverage"), note)
+    }
+
     /// A config.yaml that is there and does not decode gives the default thresholds, not no
     /// input: the section is still written, from the data on disk.
     func testAnUndecodableConfigStillBuildsTheInputFromDefaults() throws {
