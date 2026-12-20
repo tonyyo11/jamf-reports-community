@@ -527,6 +527,7 @@ versions in this repository map to git tags.
 - The Overview's "Since last collect" counts, the digest's changes line and the Devices banner behind a count now say when "Leave unmanaged devices out" placed a day's Macs by the computers list alone because that day has no readable device-compliance file, as the Fleet Drift tab already did.
 - A `config.yaml` that does not decode is now read as far as it goes in three more places: Present's saved fleet scope, the shared-workspace setting and the file-name prefix.
 - Config settings read for a run budget, notification organization name, period reports and the mobile and agent backfills now fall back to their defaults with a log line naming what the default changes, instead of silently.
+- Security Posture, Compliance Posture, Outreach, the Health Audit's mobile findings and the Scoring card now read the Unmanaged devices setting again when it is saved or a collect ends, where they kept the old note until you changed tabs.
 
 ## [2.12.0] - 2026-11-23
 

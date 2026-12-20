@@ -184,9 +184,10 @@ struct ScoreFactorsCard: View {
         loadedProfile = profile
     }
 
-    /// Shares do not depend on weights, so only a changed list or profile reloads them.
+    /// Shares do not depend on weights, so only a changed list or profile reloads them, or a save
+    /// or collect that may have moved the saved scope (`savedScopeLoadKey`).
     private func reloadKey(_ factors: [SecurityScoreFactor]) -> String {
-        ([workspace.profile] + factors.map(\.key)).joined(separator: "\u{1F}")
+        ([workspace.savedScopeLoadKey()] + factors.map(\.key)).joined(separator: "\u{1F}")
     }
 
     // MARK: Pure helpers

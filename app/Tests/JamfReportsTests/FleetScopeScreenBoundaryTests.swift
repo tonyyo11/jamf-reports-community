@@ -103,6 +103,37 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertEqual(offenders, [], "read the scope through ScreenLoad.scope(of:stillCurrent:)")
     }
 
+    /// Every screen that paints the saved scope restarts its read when a save or a collect may
+    /// have moved it: its task key names the store's reload key. A screen keyed on its profile
+    /// alone shows the old setting until a tab switch.
+    func testEveryScreenThatReadsTheSavedScopeReloadsItOnASaveOrACollect() throws {
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views")
+        let reloading = ["savedScopeLoadKey(", "overviewHealthLoadKey", "overviewReloadCount"]
+        var readers: [String] = []
+        var unkeyed: [String] = []
+        for case let url as URL in try XCTUnwrap(FileManager.default.enumerator(
+            at: views, includingPropertiesForKeys: nil)) where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            guard text.contains("FleetScope.load(") || text.contains("ScreenLoad.scope(") else {
+                continue
+            }
+            readers.append(url.lastPathComponent)
+            if !reloading.contains(where: text.contains) { unkeyed.append(url.lastPathComponent) }
+        }
+        XCTAssertGreaterThanOrEqual(readers.count, 9, "the scan found its readers: \(readers)")
+        XCTAssertEqual(unkeyed, [], "key the read on workspace.savedScopeLoadKey(reloads:)")
+    }
+
+    func testTheSavedScopeKeyMovesWithASaveACollectAndARefresh() throws {
+        let store = liveStore()
+        let first = store.savedScopeLoadKey()
+        XCTAssertNotEqual(first, store.savedScopeLoadKey(reloads: 1), "Refresh")
+        store.noteBackgroundRunEnded(for: profile)
+        XCTAssertNotEqual(first, store.savedScopeLoadKey(), "a run or collect ending")
+    }
+
     /// Overview reads the saved scope inside its live-sections read, so the end of a config save
     /// or a collect (each raises `overviewReloadCount`) has to restart that read, as it does for
     /// Trends, Fleet and the School overview. `saveConfig` raising the count is the store's own

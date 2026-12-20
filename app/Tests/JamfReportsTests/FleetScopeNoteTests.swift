@@ -408,14 +408,15 @@ final class FleetScopeNoteTests: XCTestCase {
     }
 
     func testTheTrendsSavedScopeIsReadAgainAfterARefresh() throws {
+        let store = WorkspaceStore(demoMode: true)
         XCTAssertNotEqual(
-            TrendsView.savedScopeKey("k", reloads: 0), TrendsView.savedScopeKey("k", reloads: 1))
+            store.savedScopeLoadKey(reloads: 0), store.savedScopeLoadKey(reloads: 1))
         let source = try String(
             contentsOf: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Sources/JamfReports/Views/TrendsView.swift"),
             encoding: .utf8)
-        XCTAssertTrue(source.contains(".task(id: Self.savedScopeKey("))
+        XCTAssertTrue(source.contains(".task(id: workspaceStore.savedScopeLoadKey("))
     }
 
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {

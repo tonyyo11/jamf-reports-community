@@ -42,7 +42,7 @@ struct SecurityPostureView: View {
             }
         }
         .tint(Theme.Colors.goldBright)
-        .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: workspace.savedScopeLoadKey(reloads: reloads)) { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
