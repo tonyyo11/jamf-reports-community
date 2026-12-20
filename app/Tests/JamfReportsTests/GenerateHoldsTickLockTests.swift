@@ -197,7 +197,7 @@ final class GenerateHoldsTickLockTests: XCTestCase {
     /// task left over from an earlier run, is refused.
     func testOnlyTheRunsOwnCollectIsLetThrough() async throws {
         _ = try makeStore()
-        let release = Flag()
+        let release = TestFlag()
         var leftover: Task<String, Never>?
         try await duringAReport {
             let elsewhere = await self.fromElsewhere { () -> String in
@@ -211,7 +211,7 @@ final class GenerateHoldsTickLockTests: XCTestCase {
             XCTAssertEqual(elsewhere, "generateInProgress")
             // Started inside the run, so it carries the run's hold, and outlives it.
             leftover = Task { @MainActor () -> String in
-                while !release.isSet { try? await Task.sleep(for: .milliseconds(5)) }
+                try? await release.wait()
                 do {
                     _ = try await CLIBridge.holdingTickLock { () -> Bool in true }
                     return "ran"
@@ -234,7 +234,7 @@ final class GenerateHoldsTickLockTests: XCTestCase {
         let (_, lock) = try makeStore()
         _ = try await CLIBridge.holdingTickLock { () -> Int32 in 0 }
         XCTAssertNil(holderPid(lock))
-        let ran = Flag()
+        let ran = TestFlag()
         try await duringAReport { ran.set() }
         XCTAssertTrue(ran.isSet)
         XCTAssertNil(CLIBridge.collectRefusal())
@@ -322,11 +322,4 @@ private final class Recorder: @unchecked Sendable {
     private var recorded: [String] = []
     var values: [String] { lock.withLock { recorded } }
     func record(_ value: String) { lock.withLock { recorded.append(value) } }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }

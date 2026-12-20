@@ -256,7 +256,9 @@ private final class Gate: @unchecked Sendable {
             return !started
         }
         guard first else { return }
-        while !lock.withLock({ open }) { usleep(5_000) }
+        // Bounded: a test that failed before it opened the gate must not leave this thread here.
+        let end = Date().addingTimeInterval(30)
+        while !lock.withLock({ open }), Date() < end { usleep(5_000) }
     }
 }
 

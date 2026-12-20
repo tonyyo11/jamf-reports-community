@@ -184,8 +184,8 @@ final class HeadlessRunTickLockTests: XCTestCase {
     /// call cannot run beside the next wake's.
     func testARunPastTheLimitGivesTheLockUpAndRunsTheGiveUp() async throws {
         let lock = temporaryLock()
-        let gaveUp = Flag()
-        let releasedAtGiveUp = Flag()
+        let gaveUp = TestFlag()
+        let releasedAtGiveUp = TestFlag()
         _ = try await lock.holdingForRun(
             beatEvery: .milliseconds(10), limit: .milliseconds(40),
             onGiveUp: { gaveUp.set(); if lock.namesNoHolder { releasedAtGiveUp.set() } }
@@ -270,7 +270,7 @@ final class HeadlessRunTickLockTests: XCTestCase {
     func testAHeldLockRunsNothingAndIsLeftAlone() async throws {
         let lock = temporaryLock()
         try await whileAnotherProcessHolds(lock) {
-            let ran = Flag()
+            let ran = TestFlag()
             let result = await lock.holdingForRun { () -> Int in
                 ran.set()
                 return 1
@@ -301,13 +301,6 @@ final class HeadlessRunTickLockTests: XCTestCase {
         let result = await TickLock(url: missing).holdingForRun { 7 }
         XCTAssertEqual(result, 7)
     }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }
 
 private final class LockedCode: @unchecked Sendable {

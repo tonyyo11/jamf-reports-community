@@ -28,7 +28,7 @@ final class SourceTimingReviewTests: XCTestCase {
     func testTheResultIsWrittenWhileTheHoldIsStillOn() async throws {
         _ = useTemporaryTickLock()
         let folder = try timingTempFolder()
-        let holds = SourceTimingFlag()
+        let holds = TestFlag()
         let base = timingDependencies(directory: folder)
         var dependencies = base
         dependencies.directory = { profile in

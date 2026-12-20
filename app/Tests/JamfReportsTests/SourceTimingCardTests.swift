@@ -215,7 +215,7 @@ final class SourceTimingCardTests: XCTestCase {
     private func waitUntilIdle(_ model: SourceTimingCardModel) async throws {
         let end = ContinuousClock.now + .seconds(60)
         while model.running {
-            guard ContinuousClock.now < end else { throw SourceTimingFlag.TimedOut() }
+            guard ContinuousClock.now < end else { throw TestFlag.TimedOut() }
             try await Task.sleep(for: .milliseconds(10))
         }
     }
@@ -250,7 +250,7 @@ final class SourceTimingCardTests: XCTestCase {
 
     func testStopEndsTheRunAndKeepsWhatWasRead() async throws {
         _ = useTemporaryTickLock()
-        let entered = SourceTimingFlag(), release = SourceTimingFlag()
+        let entered = TestFlag(), release = TestFlag()
         let executor = StubTimingExecutor(
             captures: ["computers": timingCapture(timingCall("/api/v4/computers-inventory"))],
             beforeAnswer: { _ in
@@ -293,7 +293,7 @@ final class SourceTimingCardTests: XCTestCase {
 
     func testASecondStartWhileRunningDoesNothing() async throws {
         _ = useTemporaryTickLock()
-        let release = SourceTimingFlag()
+        let release = TestFlag()
         let executor = StubTimingExecutor(beforeAnswer: { _ in
             try? await release.wait()
         })

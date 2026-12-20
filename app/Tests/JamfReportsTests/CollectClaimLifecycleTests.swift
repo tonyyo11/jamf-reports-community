@@ -1,4 +1,3 @@
-import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -89,7 +88,7 @@ final class CollectClaimLifecycleTests: XCTestCase {
         holdsClaim: Bool = true, throwing: Bool
     ) async throws -> Bool {
         let config = try ConfigLoader.loadFromString("shared_workspace:\n  enabled: true\n")
-        let renewed = Flag()
+        let renewed = TestFlag()
         let profile = self.profile
         let gate: CollectRouter.Gate
         if holdsClaim {
@@ -122,7 +121,7 @@ final class CollectClaimLifecycleTests: XCTestCase {
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertFalse(FileManager.default.fileExists(atPath: claimFile().path),
                        "no claim is left after the run (throwing: \(throwing))")
-        return renewed.value
+        return renewed.isSet
     }
 
     func testTheClaimIsRenewedDuringTheCollectAndReleasedAfterIt() async throws {
@@ -291,9 +290,3 @@ private final class LockedFlag: @unchecked Sendable {
 }
 
 private struct StubFailure: Error {}
-
-private final class Flag: Sendable {
-    private let state = Mutex(false)
-    var value: Bool { state.withLock { $0 } }
-    func set() { state.withLock { $0 = true } }
-}

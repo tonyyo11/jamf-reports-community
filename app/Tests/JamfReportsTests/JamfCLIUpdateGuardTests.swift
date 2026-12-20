@@ -44,19 +44,19 @@ final class JamfCLIUpdateGuardTests: XCTestCase {
 
     func testAnUpdateIsRefusedWhileACollectRuns() async throws {
         _ = try makeStore()
-        let started = Flag()
-        let finish = Flag()
+        let started = TestFlag()
+        let finish = TestFlag()
         defer { finish.set() }
         let collect = Task { @MainActor in
             try await CLIBridge.holdingTickLock { () -> Int32 in
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
                 return 0
             }
         }
         try await waitUntil { started.isSet }
 
-        let ran = Flag()
+        let ran = TestFlag()
         let installed = installed
         let result = await JamfCLIInstaller.refusingWhileBusy {
             ran.set()
@@ -74,7 +74,7 @@ final class JamfCLIUpdateGuardTests: XCTestCase {
 
     func testAnUpdateIsRefusedWhileAScheduledRunHoldsTheLock() async throws {
         let (_, lock) = try makeStore()
-        let ran = Flag()
+        let ran = TestFlag()
         let installed = installed
         try await whileAnotherProcessHolds(lock) {
             let result = await JamfCLIInstaller.refusingWhileBusy {
@@ -104,14 +104,14 @@ final class JamfCLIUpdateGuardTests: XCTestCase {
 
     func testNoCollectStartsWhileAnUpdateRuns() async throws {
         let (store, lock) = try makeStore()
-        let started = Flag()
-        let finish = Flag()
+        let started = TestFlag()
+        let finish = TestFlag()
         defer { finish.set() }
         let installed = installed
         let update = Task { @MainActor in
             await JamfCLIInstaller.refusingWhileBusy {
                 started.set()
-                while !finish.isSet { try? await Task.sleep(for: .milliseconds(10)) }
+                try? await finish.wait()
                 return installed
             }
         }
@@ -120,7 +120,7 @@ final class JamfCLIUpdateGuardTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: lock.url, encoding: .utf8), String(getpid()))
 
         // Manual: refused before any state changes.
-        let collected = Flag()
+        let collected = TestFlag()
         await store.runTierRefresh([.refresh]) { _, _, _ in
             collected.set()
             return 0
@@ -171,11 +171,4 @@ final class JamfCLIUpdateGuardTests: XCTestCase {
                 CLIBridgeError.toolUpdateInProgress, operation: "Refresh").message,
             updating)
     }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }

@@ -44,13 +44,13 @@ final class OneCollectAtATimeTests: XCTestCase {
     /// Runs `body` while a collect holds the bridge's lock, as any GUI or automatic collect
     /// does, then lets that collect finish.
     private func whileACollectRuns(_ body: () async throws -> Void) async throws {
-        let started = Flag()
-        let finish = Flag()
+        let started = TestFlag()
+        let finish = TestFlag()
         defer { finish.set() }
         let hold = Task { @MainActor in
             try await CLIBridge.holdingTickLock { () -> Int32 in
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
                 return 0
             }
         }
@@ -72,15 +72,15 @@ final class OneCollectAtATimeTests: XCTestCase {
     /// History as the first left them. Once the first ends, the second can run.
     func testASecondManualCollectIsRefusedWithoutTouchingState() async throws {
         let (store, _) = try makeStore()
-        let started = Flag()
-        let finish = Flag()
+        let started = TestFlag()
+        let finish = TestFlag()
         defer { finish.set() }
         let seen = Recorder()
         let first = Task { @MainActor in
             await store.runTierRefresh([.refresh]) { _, _, _ in
                 seen.record("first")
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
                 return 0
             }
         }
@@ -159,7 +159,7 @@ final class OneCollectAtATimeTests: XCTestCase {
         store.beginCollect(for: "beta")
         defer { store.endCollect(for: "beta") }
         XCTAssertTrue(store.isAnyCollectInFlight)
-        let ran = Flag()
+        let ran = TestFlag()
         await store.runTierRefresh([.refresh]) { _, _, _ in
             ran.set()
             return 0
@@ -171,7 +171,7 @@ final class OneCollectAtATimeTests: XCTestCase {
 
     func testTheTickLockRefusalIsUnchanged() async throws {
         let (store, lock) = try makeStore()
-        let ran = Flag()
+        let ran = TestFlag()
         try await whileAnotherProcessHolds(lock) {
             await store.runTierRefresh([.refresh]) { _, _, _ in
                 ran.set()
@@ -334,11 +334,4 @@ private final class Recorder: @unchecked Sendable {
     private var recorded: [String] = []
     var values: [String] { lock.withLock { recorded } }
     func record(_ value: String) { lock.withLock { recorded.append(value) } }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }

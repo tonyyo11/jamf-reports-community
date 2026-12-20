@@ -16,7 +16,7 @@ final class SourceTimingHoldTests: XCTestCase {
 
     func testATimingHoldRefusesACollectAndASecondTiming() async throws {
         _ = useTemporaryTickLock()
-        let started = SourceTimingFlag(), finish = SourceTimingFlag()
+        let started = TestFlag(), finish = TestFlag()
         defer { finish.set() }
         let timing = Task { @MainActor in
             try await CLIBridge.holdingTickLock(purpose: .timing) {
@@ -41,7 +41,7 @@ final class SourceTimingHoldTests: XCTestCase {
 
     func testACollectHoldRefusesATimingRun() async throws {
         _ = useTemporaryTickLock()
-        let started = SourceTimingFlag(), finish = SourceTimingFlag()
+        let started = TestFlag(), finish = TestFlag()
         defer { finish.set() }
         let collect = Task { @MainActor in
             try await CLIBridge.holdingTickLock {

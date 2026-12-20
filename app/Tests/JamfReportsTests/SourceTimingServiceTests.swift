@@ -88,7 +88,7 @@ final class SourceTimingServiceTests: XCTestCase {
 
     func testAHeldLockRefusesTheRunAndRunsNothing() async throws {
         _ = useTemporaryTickLock()
-        let started = SourceTimingFlag(), finish = SourceTimingFlag()
+        let started = TestFlag(), finish = TestFlag()
         defer { finish.set() }
         let collect = Task { @MainActor in
             try await CLIBridge.holdingTickLock {
@@ -284,7 +284,7 @@ final class SourceTimingServiceTests: XCTestCase {
 
     func testCancellingStopsTheRunningCommandAndRecordsTheRestCancelled() async throws {
         _ = useTemporaryTickLock()
-        let entered = SourceTimingFlag(), release = SourceTimingFlag()
+        let entered = TestFlag(), release = TestFlag()
         let executor = StubTimingExecutor(
             captures: ["computers": timingCapture(timingCall("/api/v4/computers-inventory"))],
             beforeAnswer: { _ in
@@ -547,25 +547,6 @@ final class SourceTimingServiceTests: XCTestCase {
 
     private func permissions(_ url: URL) throws -> Int {
         (try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int ?? 0) & 0o777
-    }
-}
-
-final class SourceTimingFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
-
-    struct TimedOut: Error {}
-
-    /// Waits for the flag, and throws at `limit` instead of polling for ever: a child that ended
-    /// before it raised the flag fails the test rather than hanging it.
-    func wait(limit: Duration = .seconds(60)) async throws {
-        let end = ContinuousClock.now + limit
-        while !isSet {
-            guard ContinuousClock.now < end else { throw TimedOut() }
-            try await Task.sleep(for: .milliseconds(10))
-        }
     }
 }
 
