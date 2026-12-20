@@ -65,6 +65,7 @@ extension DemoData {
             series.merge(history.mobilePlatform) { $1 }
         }
         if environment.has(.protect) { series.merge(protectTrends) { $1 } }
+        if environment.has(.jamfPro) { series.merge(managementTrends) { $1 } }
         if environment.has(.securityCloud) { series.merge(history.securityCloud) { $1 } }
         return series
     }
@@ -132,6 +133,21 @@ extension DemoData {
             .protectSignaturesBehind: (start: 5, jitter: 1.0, isCount: true),
             .protectAgentBehind: (start: 6, jitter: 1.0, isCount: true),
             .protectDisconnected: (start: 2, jitter: 0.8, isCount: true),
+        ])
+
+    /// Management Health's four shares: the managed Macs' MDM profile, user approval, automated
+    /// enrollment and attestation, ending on the Health Audit card's own figures.
+    private static let managementTrends: [TrendSeries.Metric: [Double]] = endingOn(
+        DailySummary(date: "", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+                     staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil)
+            .withEnvironment(
+                products: nil, protect: nil,
+                management: ManagementSummaryFigures(
+                    management: ManagementSummary(health: managementHealth))), [
+            .mdmProfileNotExpired: (start: 93, jitter: 1.2, isCount: false),
+            .userApprovedMdm: (start: 90, jitter: 1.2, isCount: false),
+            .automatedEnrollment: (start: 62, jitter: 1.5, isCount: false),
+            .attested: (start: 70, jitter: 1.5, isCount: false),
         ])
 
     // MARK: - Security Cloud

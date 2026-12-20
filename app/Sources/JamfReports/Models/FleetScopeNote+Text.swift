@@ -323,12 +323,14 @@ extension DailySummary {
 
 extension TrendSeries.Metric {
     /// False for a figure that counts nothing about devices (server credentials, notifications,
-    /// open alerts, installer titles, patch policies, ADE sync): no scope note applies to it. No
+    /// open alerts, installer titles, patch policies, ADE sync) or counts only the managed Macs
+    /// the setting never leaves out (the four management shares): no scope note applies to it. No
     /// default, as `scopeReach` has none: a new figure must say, or it does not compile.
     var countsDevices: Bool {
         switch self {
         case .serverCredentialSoonestDays, .jamfProNotifications, .protectOpenAlerts,
-             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing:
+             .appInstallersAtLevel, .patchPoliciesAtLevel, .adeSyncFailing,
+             .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment, .attested:
             false
         case .stability, .activeDevices, .stale, .managedDevices, .osCurrent, .protectMatched,
              .securityCloudMatched, .fileVault, .sip, .firewall, .gatekeeper, .securityScore,

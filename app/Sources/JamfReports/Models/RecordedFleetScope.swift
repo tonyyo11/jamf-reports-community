@@ -248,6 +248,8 @@ extension TrendSeries.Metric {
              .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
              .appInstallersAtLevel, .patchPoliciesAtLevel:
             .none
+        // Management Health counts managed Macs only, so the scope removes nothing it keeps.
+        case .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment, .attested: .none
         }
     }
 }
@@ -270,7 +272,8 @@ extension AlertMetric {
              .protectAgentBehindCount, .protectDisconnectedCount, .securityCloudDeviceCount,
              .securityCloudHighRiskCount, .serverCredentialDaysLeft, .jamfProNotificationCount,
              .lapsPendingCount, .adeSyncFailingCount, .appInstallersAtLevelCount,
-             .patchPoliciesAtLevelCount:
+             .patchPoliciesAtLevelCount, .mdmProfileNotExpiredPct, .userApprovedMdmPct,
+             .automatedEnrollmentPct, .attestedPct:
             .none
         }
     }

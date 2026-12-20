@@ -606,6 +606,7 @@ final class MacSectionFindingsTests: XCTestCase {
         XCTAssertNil(school.macsIdentityCertExpiringCount)
         XCTAssertNil(school.macsMultipleAdminsCount)
         XCTAssertNil(school.macsLowDiskCount)
+        XCTAssertNil(school.management, "a School day has no Mac shares")
     }
 
     func testTheCountsSurviveARoundTripAndALaterDayFillsFromAnEarlierOne() throws {

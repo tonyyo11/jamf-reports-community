@@ -185,6 +185,9 @@ struct ManagementHealth: Sendable {
         attentionIDs.contains(record.id)
     }
 
+    /// The population is the managed Macs with a Jamf binary. `ManagementSummary.definition` pins
+    /// this filter, `addProfile`, `addFlags` and `addAttestation`: a change to what any of them
+    /// counts bumps it, so Trends and alerts never compare two definitions.
     init(
         records: [DeviceInventoryRecord], rule: StaleRule,
         warningDays: Int = ManagementHealth.defaultWarningDays, now: Date,
@@ -222,6 +225,7 @@ struct ManagementHealth: Sendable {
 
     // MARK: - Findings
 
+    /// Feeds `ManagementSummary`; a change to what counts here bumps its `definition`.
     private static func addProfile(
         _ managed: [DeviceInventoryRecord], _ rule: StaleRule, _ warningDays: Int,
         _ now: Date, _ figures: inout [Finding: Figure]
@@ -284,6 +288,7 @@ struct ManagementHealth: Sendable {
         return BinaryVersion(text)
     }
 
+    /// Feeds `ManagementSummary`; a change to what counts here bumps its `definition`.
     private static func addFlags(
         _ managed: [DeviceInventoryRecord], _ figures: inout [Finding: Figure]
     ) {
@@ -300,6 +305,7 @@ struct ManagementHealth: Sendable {
         }
     }
 
+    /// Feeds `ManagementSummary`; a change to what counts here bumps its `definition`.
     private static func addAttestation(
         _ managed: [DeviceInventoryRecord], _ figures: inout [Finding: Figure],
         _ breakdowns: inout [Breakdown: [String: [DeviceInventoryRecord]]]

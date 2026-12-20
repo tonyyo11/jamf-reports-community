@@ -39,7 +39,7 @@ final class TrendPickerRenderTests: XCTestCase {
             demoMode: false, demoPlatforms: [], livePlatforms: store.platforms,
             available: Metric.allCases + Metric.mobileMetrics + Metric.protectMetrics
                 + Metric.securityCloudMetrics + Metric.serverHealthMetrics
-                + Metric.deploymentMetrics,
+                + Metric.deploymentMetrics + Metric.managementMetrics,
             offer: { candidates in
                 TrendMetricOffer.offered(
                     candidates: candidates, demoMode: false, isSchool: false,

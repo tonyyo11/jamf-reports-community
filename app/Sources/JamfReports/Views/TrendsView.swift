@@ -537,7 +537,8 @@ struct TrendsView: View {
 #if DEBUG
 /// The demo Trends screen with `metric` as the hero, dark, at the minimum page width. Its
 /// sections read the screen's own state, so a preview shows the whole page, not one section.
-/// `unmanagedLeftOut` turns the device-scope switch on, so the header's note shows.
+/// `unmanagedLeftOut` turns the device-scope switch on, so the header's note shows. `height`
+/// is taller for a hero that sits below a long picker.
 @MainActor
 func trendsPreview(
     _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false,
@@ -564,4 +565,6 @@ func trendsPreview(
 #Preview("Trends: a product's own count") {
     trendsPreview(.securityCloudDevices, unmanagedLeftOut: true)
 }
+// The demo picker lists every product's lines, so the hero sits below the 1400-point frame.
+#Preview("Trends: a management share") { trendsPreview(.userApprovedMdm, height: 2600) }
 #endif

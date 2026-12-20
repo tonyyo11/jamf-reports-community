@@ -10,15 +10,89 @@ struct ManagementSummaryFigures: Equatable, Sendable {
     var multipleAdminsCount: Int?
     /// `bootVolumeWarning` plus `bootVolumeCritical`.
     var lowDiskCount: Int?
+    /// The four `{met, of}` shares Trends and the alert keys read; nil when none was judged.
+    var management: ManagementSummary?
+}
+
+/// The `management` object of a Jamf Pro day's summary: four `{met, of}` shares over the managed
+/// Macs that reported the field, and the definition they were counted under. A share no Mac
+/// reported is absent, never 0 of 0, and a day written before this object has none (a gap on
+/// Trends, never 0).
+struct ManagementSummary: Codable, Equatable, Sendable {
+    /// What `basis` pins: the managed-Macs population (`ManagementHealth.init`'s filter, which
+    /// reads `BinaryMissing.isMissing` and `isUnmanaged`, so a Mac that never checked in or is
+    /// never inventoried is out of it), the four source fields (`mdmProfileExpiration`, `userApprovedMDM`, `enrolledViaADE`,
+    /// `attestationStatus`) and the hardware-that-cannot-attest exclusion. A change to
+    /// `addProfile`, `addFlags`, `addAttestation` or that filter bumps it, so Trends and alerts
+    /// never compare two definitions. No config value moves these shares.
+    static let definition = "1"
+
+    /// Text from a file a peer can write: compared, never shown, read as nil past this length.
+    static let maxBasisLength = 64
+
+    /// The definition the shares were counted under (`definition` when written by this build).
+    var basis: String?
+    /// Managed Macs whose MDM profile has not expired, of those with a known expiry.
+    var mdmProfileNotExpired: MobileSummary.Share?
+    /// Managed Macs with user-approved MDM, of those that reported it.
+    var userApprovedMdm: MobileSummary.Share?
+    /// Managed Macs enrolled through Automated Device Enrollment, of those that reported it.
+    var automatedEnrollment: MobileSummary.Share?
+    /// Managed Macs whose attestation succeeded, of those that can attest and reported a status.
+    var attested: MobileSummary.Share?
+
+    var shares: [MobileSummary.Share] {
+        [mdmProfileNotExpired, userApprovedMdm, automatedEnrollment, attested].compactMap { $0 }
+    }
+
+    /// Every count is non-negative and no share has more met than judged; a damaged day is
+    /// refused whole (`DailySummary.numbersAreInRange`).
+    var isConsistent: Bool {
+        shares.allSatisfy { $0.met >= 0 && $0.of >= 0 && $0.met <= $0.of }
+    }
+}
+
+// The memberwise init stays: initializers declared in an extension do not remove it.
+extension ManagementSummary {
+    /// The four shares of one `ManagementHealth`, the calculator the Health Audit card and the
+    /// workbook read; nil when it judged none of them. The workbook's records are the raw
+    /// `computers` rows, the card's the merged Macs, so a Mac listed twice counts twice here.
+    init?(health: ManagementHealth) {
+        func share(_ finding: ManagementHealth.Finding, inverted: Bool) -> MobileSummary.Share? {
+            health.figures[finding].map { figure in
+                let met = inverted ? figure.evaluated - figure.count : figure.count
+                return MobileSummary.Share(met: met, of: figure.evaluated)
+            }
+        }
+        basis = Self.definition
+        mdmProfileNotExpired = share(.profileExpired, inverted: true)
+        userApprovedMdm = share(.notUserApproved, inverted: true)
+        automatedEnrollment = share(.notEnrolledViaADE, inverted: true)
+        attested = share(.attested, inverted: false)
+        if shares.isEmpty { return nil }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let text = try container.decodeIfPresent(String.self, forKey: .basis)
+        basis = text.flatMap { !$0.isEmpty && $0.count <= Self.maxBasisLength ? $0 : nil }
+        mdmProfileNotExpired = try container.decodeIfPresent(
+            MobileSummary.Share.self, forKey: .mdmProfileNotExpired)
+        userApprovedMdm = try container.decodeIfPresent(
+            MobileSummary.Share.self, forKey: .userApprovedMdm)
+        automatedEnrollment = try container.decodeIfPresent(
+            MobileSummary.Share.self, forKey: .automatedEnrollment)
+        attested = try container.decodeIfPresent(MobileSummary.Share.self, forKey: .attested)
+    }
 }
 
 extension ReportEngine {
     /// One `ManagementHealth` over the newest `computers` snapshot and the section snapshots,
     /// built as the workbook builds it (`ManagementReport.health`) with the configured
-    /// thresholds; nil when it judged none of the three, or when `computers` did not land this
-    /// run and its newest snapshot is past `maxCacheAgeHours` (`<= 0` is no limit), as the
-    /// server-health figures refuse an old snapshot. The per-Mac section snapshots count at any
-    /// age (`MacSectionFacts.load`).
+    /// thresholds; nil when it judged none of the three counts or four shares, or when
+    /// `computers` did not land this run and its newest snapshot is past `maxCacheAgeHours`
+    /// (`<= 0` is no limit), as the server-health figures refuse an old snapshot. The per-Mac
+    /// section snapshots count at any age (`MacSectionFacts.load`).
     static func managementSummaryFigures(
         dataDir: URL, thresholds: ThresholdsConfig, landed: Set<String>, maxCacheAgeHours: Int,
         now: Date
@@ -43,7 +117,8 @@ extension ReportEngine {
         let result = ManagementSummaryFigures(
             identityCertExpiringCount: figures[.identityCertExpiring]?.count,
             multipleAdminsCount: figures[.multipleLocalAdmins]?.count,
-            lowDiskCount: warning.flatMap { warning in critical.map { warning + $0 } })
+            lowDiskCount: warning.flatMap { warning in critical.map { warning + $0 } },
+            management: ManagementSummary(health: health))
         return result == ManagementSummaryFigures() ? nil : result
     }
 }

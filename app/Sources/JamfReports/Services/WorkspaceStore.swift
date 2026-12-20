@@ -295,6 +295,7 @@ final class WorkspaceStore {
         }
         metrics += productMetrics
         if deploymentMetricsOffered { metrics += TrendSeries.Metric.deploymentMetrics }
+        if managementMetricsOffered { metrics += TrendSeries.Metric.managementMetrics }
         if !isSchoolWorkspace && !environmentProducts.isProtectOnly { metrics += agentMetrics }
         return metrics
     }
@@ -310,6 +311,12 @@ final class WorkspaceStore {
 
     /// Deployment-health series: the server-health rule (Jamf Pro, not School, never demo).
     var deploymentMetricsOffered: Bool { serverHealthMetricsOffered }
+
+    /// Management Health's four shares: a Jamf Pro workspace with Macs (never School), and the
+    /// Jamf Pro demo, whose history carries them. Trends offers one only where a day has it.
+    var managementMetricsOffered: Bool {
+        environmentProducts.has(.jamfPro) && !isSchoolWorkspace
+    }
 
     /// Server-health series: a Jamf Pro workspace, never demo (no demo history carries them).
     var serverHealthMetricsOffered: Bool {
@@ -348,7 +355,7 @@ final class WorkspaceStore {
         if metric.isSecurityCloud, !securityCloudMetricsOffered { return false }
         if metric.isServerHealth, !serverHealthMetricsOffered { return false }
         // Trends series only: never an Overview score card.
-        if metric.isDeployment { return false }
+        if metric.isDeployment || metric.isManagement { return false }
         guard metric.isOffered(under: securityPolicy, in: composition) else {
             return false
         }

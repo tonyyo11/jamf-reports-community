@@ -80,6 +80,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
              adeSyncFailingCount,
              // Management Health's per-Mac section findings (batch 2), Jamf Pro only.
              macsIdentityCertExpiringCount, macsMultipleAdminsCount, macsLowDiskCount,
+             // The four management shares and the definition they were counted under.
+             management,
              // Deployment health (wave C): rows judged and at a level, with the levels used.
              appInstallersHealth, patchPolicyHealth,
              // Wave B2: what changed since the newest earlier-day snapshot.
@@ -231,6 +233,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
     private(set) var macsIdentityCertExpiringCount: Int?
     private(set) var macsMultipleAdminsCount: Int?
     private(set) var macsLowDiskCount: Int?
+    /// Management Health's four shares of managed Macs (`ManagementSummary`); nil until measured.
+    private(set) var management: ManagementSummary?
     /// App Installers deployments as judged on this day; nil unless the kind landed that day.
     private(set) var appInstallersHealth: DeploymentSummaryGroup?
     /// Patch policies as judged on this day; nil unless the kind landed that day.
@@ -425,6 +429,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
         }
         if let count = management?.multipleAdminsCount { resolved.macsMultipleAdminsCount = count }
         if let count = management?.lowDiskCount { resolved.macsLowDiskCount = count }
+        // The four shares come from one snapshot read, so a measured object replaces the day's
+        // whole: a share absent today was not reported today, and yesterday's must not stand
+        // beside today's under one definition.
+        if let measured = management?.management { resolved.management = measured }
         // Each group this run measured replaces that group only; the other keeps its own.
         if let group = deployments?[.appInstallers] { resolved.appInstallersHealth = group }
         if let group = deployments?[.patchPolicy] { resolved.patchPolicyHealth = group }
@@ -524,6 +532,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
                 ?? older.macsIdentityCertExpiringCount,
             macsMultipleAdminsCount: macsMultipleAdminsCount ?? older.macsMultipleAdminsCount,
             macsLowDiskCount: macsLowDiskCount ?? older.macsLowDiskCount,
+            // Unscoped: Management Health already leaves out every unmanaged Mac, so the object
+            // fills from `older` on either side of a scope change, whole.
+            management: management ?? older.management,
             appInstallersHealth: appInstallersHealth ?? older.appInstallersHealth,
             patchPolicyHealth: patchPolicyHealth ?? older.patchPolicyHealth,
             changes: changes.map { $0.filling(from: olderChanges) } ?? olderChanges,
@@ -634,6 +645,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         macsIdentityCertExpiringCount: Int? = nil,
         macsMultipleAdminsCount: Int? = nil,
         macsLowDiskCount: Int? = nil,
+        management: ManagementSummary? = nil,
         appInstallersHealth: DeploymentSummaryGroup? = nil,
         patchPolicyHealth: DeploymentSummaryGroup? = nil,
         changes: FleetChangeSummary? = nil,
@@ -705,6 +717,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
         self.macsIdentityCertExpiringCount = macsIdentityCertExpiringCount
         self.macsMultipleAdminsCount = macsMultipleAdminsCount
         self.macsLowDiskCount = macsLowDiskCount
+        self.management = management
         self.appInstallersHealth = appInstallersHealth
         self.patchPolicyHealth = patchPolicyHealth
         self.osVersionCounts = osVersionCounts
@@ -792,6 +805,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
         macsMultipleAdminsCount = try container.decodeIfPresent(
             Int.self, forKey: .macsMultipleAdminsCount)
         macsLowDiskCount = try container.decodeIfPresent(Int.self, forKey: .macsLowDiskCount)
+        // A malformed object reads as absent: it must not hide the rest of the day.
+        management = (try? container.decodeIfPresent(
+            ManagementSummary.self, forKey: .management)) ?? nil
         // A malformed group reads as absent: it must not hide the rest of the day.
         appInstallersHealth = (try? container.decodeIfPresent(
             DeploymentSummaryGroup.self, forKey: .appInstallersHealth)) ?? nil
@@ -869,6 +885,7 @@ struct DailySummary: Codable, Identifiable, Sendable {
             macsIdentityCertExpiringCount, forKey: .macsIdentityCertExpiringCount)
         try container.encodeIfPresent(macsMultipleAdminsCount, forKey: .macsMultipleAdminsCount)
         try container.encodeIfPresent(macsLowDiskCount, forKey: .macsLowDiskCount)
+        try container.encodeIfPresent(management, forKey: .management)
         try container.encodeIfPresent(appInstallersHealth, forKey: .appInstallersHealth)
         try container.encodeIfPresent(patchPolicyHealth, forKey: .patchPolicyHealth)
         try container.encodeIfPresent(changes, forKey: .changes)
@@ -921,6 +938,7 @@ extension DailySummary {
             .flatMap { [$0.met, $0.of] }
         let deployments = [appInstallersHealth, patchPolicyHealth].compactMap { $0 }
             .flatMap { [$0.judged, $0.atWarning, $0.atCritical, $0.minimumInScope] }
+        let managementCounts = management?.shares.flatMap { [$0.met, $0.of] } ?? []
         // Built in steps: one long `+` chain is too slow for the Swift 6.1 type checker.
         let singles: [Int?] = [protectComputerCount, protectOpenAlerts, securityCloudDeviceCount,
                                jamfProNotificationCount, lapsPendingCount, adeSyncFailingCount,
@@ -930,6 +948,7 @@ extension DailySummary {
         counts += maps
         counts += pairs
         counts += deployments
+        counts += managementCounts
         counts += lastSeenBuckets?.computers?.values ?? []
         counts += lastSeenBuckets?.mobile?.values ?? []
         counts += lastSeenBuckets?.mobilePlatforms?.values.flatMap(\.values) ?? []
@@ -956,6 +975,7 @@ extension DailySummary {
         }
         for group in [appInstallersHealth, patchPolicyHealth].compactMap({ $0 })
         where !group.isConsistent { return false }
+        if management?.isConsistent == false { return false }
         return true
     }
 }

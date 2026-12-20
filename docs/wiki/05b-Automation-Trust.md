@@ -254,7 +254,7 @@ alerts:
   points for percentage metrics) versus a prior summary. `lookback_days` (default 7) sets
   how far back the prior is read; it is ignored by `below`/`above`.
 
-**Metric keys.** 37 in all: 19 are percentages or 0–100 scores and 18 are
+**Metric keys.** 42 in all: 23 are percentages or 0–100 scores and 19 are
 whole-number counts (one, `server_credential_days_left`, counts whole days and is evaluated once per credential, `below` only). The mobile, Jamf Protect and Jamf Security Cloud keys never fire for a
 workspace that has no such data.
 
@@ -266,6 +266,7 @@ workspace that has no such data.
 | Jamf Security Cloud | `security_cloud_matched_pct` | `security_cloud_device_count`, `security_cloud_high_risk_count` |
 | Jamf Pro server health | | `server_credential_days_left`, `jamf_pro_notification_count`, `laps_pending_count`, `ade_sync_failing_count` |
 | Deployments and patch policies | | `app_installers_at_level_count`, `patch_policies_at_level_count` |
+| Management health | `mdm_profile_not_expired_pct`, `user_approved_mdm_pct`, `automated_enrollment_pct`, `attested_pct` | |
 
 ### How and when alerts fire
 

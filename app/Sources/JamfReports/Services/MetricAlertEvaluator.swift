@@ -52,6 +52,11 @@ enum AlertMetric: String, CaseIterable, Sendable {
     // warning or critical level, judged at the levels the group records.
     case appInstallersAtLevelCount = "app_installers_at_level_count"
     case patchPoliciesAtLevelCount = "patch_policies_at_level_count"
+    // Management Health (`DailySummary.management`): shares of managed Macs, `met / of`.
+    case mdmProfileNotExpiredPct = "mdm_profile_not_expired_pct"
+    case userApprovedMdmPct = "user_approved_mdm_pct"
+    case automatedEnrollmentPct = "automated_enrollment_pct"
+    case attestedPct = "attested_pct"
 
     /// Short human label for the alert card (never a percentage sign — the
     /// message string carries units).
@@ -95,6 +100,10 @@ enum AlertMetric: String, CaseIterable, Sendable {
         case .adeSyncFailingCount: return "ADE syncs failing"
         case .appInstallersAtLevelCount: return "App Installers deployments at a level"
         case .patchPoliciesAtLevelCount: return "Patch policies at a level"
+        case .mdmProfileNotExpiredPct: return "MDM profile not expired"
+        case .userApprovedMdmPct: return "User-approved MDM"
+        case .automatedEnrollmentPct: return "Automated Device Enrollment"
+        case .attestedPct: return "Attested"
         }
     }
 
@@ -116,6 +125,18 @@ enum AlertMetric: String, CaseIterable, Sendable {
              .protectSignaturesBehindCount,
              .protectAgentBehindCount, .protectDisconnectedCount: return false
         default: return true
+        }
+    }
+
+    /// The stored share behind a Management Health metric, so a message can name the Macs it
+    /// counts; nil for every other metric.
+    func share(in summary: DailySummary) -> MobileSummary.Share? {
+        switch self {
+        case .mdmProfileNotExpiredPct: summary.management?.mdmProfileNotExpired
+        case .userApprovedMdmPct: summary.management?.userApprovedMdm
+        case .automatedEnrollmentPct: summary.management?.automatedEnrollment
+        case .attestedPct: summary.management?.attested
+        default: nil
         }
     }
 
@@ -171,6 +192,14 @@ enum AlertMetric: String, CaseIterable, Sendable {
         // a measured 0.
         case .appInstallersAtLevelCount: return summary.appInstallersHealth.map { Double($0.atLevel) }
         case .patchPoliciesAtLevelCount: return summary.patchPolicyHealth.map { Double($0.atLevel) }
+        // A share no managed Mac reported is absent (and one of 0 devices has no pct), so it
+        // never fires.
+        case .mdmProfileNotExpiredPct:
+            return summary.management?.mdmProfileNotExpired?.pctOneDecimal
+        case .userApprovedMdmPct: return summary.management?.userApprovedMdm?.pctOneDecimal
+        case .automatedEnrollmentPct:
+            return summary.management?.automatedEnrollment?.pctOneDecimal
+        case .attestedPct: return summary.management?.attested?.pctOneDecimal
         // One value per credential, read by `evaluateCredentials`.
         case .serverCredentialDaysLeft: return nil
         }
@@ -211,6 +240,10 @@ extension AlertMetric {
         case .adeSyncFailingCount: .adeSyncFailing
         case .appInstallersAtLevelCount: .appInstallersAtLevel
         case .patchPoliciesAtLevelCount: .patchPoliciesAtLevel
+        case .mdmProfileNotExpiredPct: .mdmProfileNotExpired
+        case .userApprovedMdmPct: .userApprovedMdm
+        case .automatedEnrollmentPct: .automatedEnrollment
+        case .attestedPct: .attested
         case .secureBootPct, .bootstrapPct, .xprotectPct, .cvePct, .mscpScorePct, .actionItemsP0,
              .protectHighAlertCount, .serverCredentialDaysLeft: nil
         }
@@ -464,6 +497,10 @@ enum MetricAlertEvaluator {
             return current.appInstallersHealth?.basis == prior.appInstallersHealth?.basis
         case .patchPoliciesAtLevelCount:
             return current.patchPolicyHealth?.basis == prior.patchPolicyHealth?.basis
+        // A rule behind a share changed with the constant, not the fleet; the scope plays no
+        // part (`ScopeReach.none`), so only the marker decides.
+        case .mdmProfileNotExpiredPct, .userApprovedMdmPct, .automatedEnrollmentPct, .attestedPct:
+            return current.management?.basis == prior.management?.basis
         default: return true
         }
     }
@@ -482,8 +519,19 @@ enum MetricAlertEvaluator {
         return MetricAlertHit(
             metricLabel: metric.label, ruleDescription: ruleDescription,
             current: value, prior: prior,
-            message: counts.isEmpty ? message : message + suffix
+            message: (counts.isEmpty ? message : message + suffix) + baseSuffix(metric, day)
         )
+    }
+
+    /// `(0 of 1 reporting managed Mac)` after a Management Health share: 0% over one Mac must
+    /// show its base. English: it is webhook text.
+    private static func baseSuffix(_ metric: AlertMetric, _ day: DailySummary) -> String {
+        guard let share = metric.share(in: day),
+              let text = Localization.english({
+                  PercentFormat.countText(share, noun: .reportingManagedMacs)
+              })
+        else { return "" }
+        return " (\(text))"
     }
 
     /// Stable per-rule dedup identity for a hit. `metricLabel` maps 1:1 to the

@@ -314,7 +314,8 @@ final class FleetScopeNoteTests: XCTestCase {
         let marked = try SummaryJSONParser.decode(Data(json.utf8))
         for metric in [TrendSeries.Metric.serverCredentialSoonestDays, .jamfProNotifications,
                        .protectOpenAlerts, .appInstallersAtLevel, .patchPoliciesAtLevel,
-                       .adeSyncFailing] {
+                       .adeSyncFailing, .mdmProfileNotExpired, .userApprovedMdm,
+                       .automatedEnrollment, .attested] {
             XCTAssertEqual(
                 FleetScopeNote.forMetric(metric, label: "L", summary: marked, saved: on), [],
                 "\(metric)")

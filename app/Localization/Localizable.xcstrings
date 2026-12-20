@@ -21969,6 +21969,98 @@
         }
       }
     },
+    "%lld of %lld reporting managed Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld meldendem verwalteten Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld reporting managed Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld Mac gestionado que informa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur %lld Mac géré qui communique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld Mac gestito che riporta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 台（報告している管理対象の Mac）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld Mac gerenciado que informa"
+          }
+        }
+      }
+    },
+    "%lld of %lld reporting managed Macs" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld meldenden verwalteten Macs"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld reporting managed Macs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld Mac gestionados que informan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur %lld Mac gérés qui communiquent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld Mac gestiti che riportano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 台（報告している管理対象の Mac）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld Mac gerenciados que informam"
+          }
+        }
+      }
+    },
     "%lld of %lld reporting managed device" : {
       "localizations" : {
         "de" : {
@@ -97071,6 +97163,46 @@
         }
       }
     },
+    "MDM profile not expired" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDM-Profil nicht abgelaufen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil MDM no caducado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil MDM non expiré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profilo MDM non scaduto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDMプロファイルが期限内"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil MDM não expirado"
+          }
+        }
+      }
+    },
     "MIT" : {
       "localizations" : {
         "de" : {
@@ -101888,6 +102020,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requer o status de patches, o relatório de segurança do jamf-cli ou um EA de conformidade."
+          }
+        }
+      }
+    },
+    "Needs the computer inventory collected for this Jamf Pro server." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfordert, dass das Computerinventar für diesen Jamf-Pro-Server erfasst wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere recopilar el inventario de ordenadores para este servidor Jamf Pro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite la collecte de l’inventaire des ordinateurs pour ce serveur Jamf Pro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richiede la raccolta dell’inventario dei computer per questo server Jamf Pro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Jamf Pro サーバーのコンピュータのインベントリの収集が必要です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requer a coleta do inventário de computadores para este servidor Jamf Pro."
           }
         }
       }
@@ -118126,6 +118298,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abra o Health Audit para ver o cartão de implantações e políticas de patch."
+          }
+        }
+      }
+    },
+    "Open Health Audit to see the management health card." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie die Integritätsprüfung, um die Karte „Verwaltungszustand“ zu sehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Auditoría de estado para ver la tarjeta de estado de la administración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez l’audit de santé pour voir la carte d’état de la gestion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Controllo di integrità per vedere la scheda di stato della gestione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ヘルス監査を開くと、管理の状態カードを確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra a Auditoria de integridade para ver o cartão de saúde do gerenciamento."
           }
         }
       }
@@ -169164,6 +169376,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contato com o usuário — localizar dispositivo, forçar check-in."
+          }
+        }
+      }
+    },
+    "User-approved MDM" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Benutzer genehmigtes MDM"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDM aprobado por el usuario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDM approuvé par l’utilisateur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDM approvato dall’utente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ユーザー承認済みのMDM"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MDM aprovado pelo usuário"
           }
         }
       }
