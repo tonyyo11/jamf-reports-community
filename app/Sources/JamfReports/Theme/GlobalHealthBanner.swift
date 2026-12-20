@@ -426,6 +426,39 @@ struct GlobalHealthBanner: View {
         .preferredColorScheme(.dark)
 }
 
+#Preview("Needs attention, Jamf Pro backup held back") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        onOpenAutomation: {},
+        attentionItems: [.preview(.proBackupChoiceNeeded, ProBackup.unreadableChoiceMessage)])
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// A preview shows English, so the German catalog text stands in for its length.
+#Preview("Needs attention, Jamf Pro backup held back, German text") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        onOpenAutomation: {},
+        attentionItems: [.preview(
+            .proBackupChoiceNeeded,
+            "Jamf Pro-Backups werden zurückgehalten: config.yaml konnte nicht gelesen werden, "
+                + "daher ist die Backup-Auswahl unbekannt. Datei reparieren oder Config Doctor "
+                + "ausführen")])
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+private extension AttentionItem {
+    static func preview(_ code: AttentionCode, _ message: String) -> AttentionItem {
+        AttentionItem(
+            code: code, message: message, firstSeen: Date(), lastSeen: Date(), count: 1,
+            profile: "Acme", runLog: nil)
+    }
+}
+
 #Preview("Held keys with a review waiting") {
     GlobalHealthBanner(
         freshnessIssues: [], automationIssues: [], isRemediating: false,
