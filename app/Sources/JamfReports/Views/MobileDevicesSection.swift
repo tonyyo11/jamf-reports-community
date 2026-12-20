@@ -66,12 +66,13 @@ let mobileFindingDeviceCap = 200
 
 extension MobileFinding {
     /// The newest summary dated before `day` (yyyy-MM-dd) that carries mobile figures counted
-    /// over the same devices (`basis`, a `DailySummary.scopeBasis(.mobile)` value), from
-    /// summaries in date order.
+    /// over the same devices (`basis`, a `DailySummary.scopeBasis` value for the mobile reach),
+    /// from summaries in date order.
     static func previous(
         in summaries: [DailySummary], before day: String, basis: String = ""
     ) -> (date: String, mobile: MobileSummary)? {
-        summaries.last { $0.date < day && $0.mobile != nil && $0.scopeBasis(.mobile) == basis }
+        let reach = TrendSeries.Metric.mobileManaged.scopeReach
+        return summaries.last { $0.date < day && $0.mobile != nil && $0.scopeBasis(reach) == basis }
             .flatMap { summary in summary.mobile.map { (summary.date, $0) } }
     }
 }
