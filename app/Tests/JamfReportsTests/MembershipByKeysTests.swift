@@ -578,10 +578,8 @@ final class MembershipByKeysTests: XCTestCase {
         let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
         XCTAssertEqual([left.count, left.listed.count], [2, 0])
         XCTAssertFalse(left.opensDevices, "the Unmanaged list holds none of them")
-        XCTAssertEqual(
-            SecurityCoverageText.leftOutCaption(left),
-            "The link opens the devices whose own flag says unmanaged: 0. "
-                + "They are not the devices counted here.")
+        XCTAssertNil(SecurityCoverageText.leftOutCaption(left),
+                     "no link is drawn, so no sentence says where it opens")
     }
 
     /// The keys join on identifiers and a flag only: the identifier-only decode must read them

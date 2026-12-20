@@ -471,9 +471,10 @@ enum SecurityCoverageText {
     static var leftOutLabel: String { L("Unmanaged left out") }
 
     /// The line under the left-out figure when the list it opens holds other devices: the figure
-    /// is the keys' answer, the list is by each device's own flag. Nil when they are the same.
+    /// is the keys' answer, the list is by each device's own flag. Nil when they are the same,
+    /// and when the list is empty, where the row draws no link to name.
     static func leftOutCaption(_ leftOut: SecurityCoverage.LeftOut) -> String? {
-        guard leftOut.differs else { return nil }
+        guard leftOut.differs, leftOut.opensDevices else { return nil }
         return L("The link opens the devices whose own flag says unmanaged: \(leftOut.listed.count). They are not the devices counted here.")
     }
     static var noIdentifierLabel: String { L("No identifier or ambiguous") }
