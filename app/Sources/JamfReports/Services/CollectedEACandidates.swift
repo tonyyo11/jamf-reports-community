@@ -123,8 +123,7 @@ enum CollectedEACandidates {
             let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
             // A linked folder, or a newest entry that is not a regular file, is there and
             // cannot be read: the seam every reader that claims "none collected" asks first.
-            if FileManager.isLink(folder)
-                || FileManager.plantedNewestSnapshot(in: folder, fileExtension: "json") != nil {
+            if FileManager.isUnreadableSnapshotFolder(folder) {
                 unreadable.append(kind)
                 return nil
             }

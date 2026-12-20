@@ -53,6 +53,13 @@ extension FileManager {
         return ConfigSchema.displayText(newest.lastPathComponent) + ": not a regular file"
     }
 
+    /// Whether the kind folder `dir` is there and cannot be read as a snapshot folder: it is a
+    /// link, or its newest `fileExtension` entry is not a regular file. A reader that would
+    /// otherwise say "none collected" for such a folder asks this first.
+    static func isUnreadableSnapshotFolder(_ dir: URL, fileExtension: String = "json") -> Bool {
+        isLink(dir) || plantedNewestSnapshot(in: dir, fileExtension: fileExtension) != nil
+    }
+
     /// `lstat`, so a link is not followed.
     static func isRegularFile(_ url: URL) -> Bool {
         var info = stat()

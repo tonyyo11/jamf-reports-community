@@ -80,6 +80,9 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
             for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config,
             computerDates: dates)
         snapshot.scopeNote = posture.scopeNote
+        // A file that was there and did not read leaves no share to show; "No data yet" is for
+        // a folder with nothing in it.
+        if posture.loadError != nil { snapshot.unread = .data }
         return snapshot
     }
 }
