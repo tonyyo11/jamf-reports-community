@@ -45,6 +45,7 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         snapshot.agents = SecurityScoreInputs.namedAgents(in: config).map(\.name)
         snapshot.baselines = (config.compliance?.resolvedBaselines ?? []).map(\.name)
         snapshot.staleDays = config.thresholds?.resolvedStaleDays ?? 30
+        // No data folder, no applied rule: `staleBasis` stays the default and `label` names none.
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
             snapshot.scopeNote = unreadScope
             snapshot.unread = .data
@@ -148,8 +149,7 @@ struct ScoreFactorsCard: View {
         return VStack(spacing: 6) {
             ForEach(factors, id: \.key) { factor in
                 ScoreFactorRow(
-                    label: factor.label(
-                        staleDays: snapshot.staleDays, staleBasis: snapshot.staleBasis),
+                    label: Self.label(of: factor, snapshot: snapshot),
                     status: Self.status(of: factor, snapshot: snapshot,
                                         policy: workspace.securityPolicy,
                                         format: percentFormat),
@@ -257,6 +257,14 @@ struct ScoreFactorsCard: View {
         let total = scoring.values.reduce(0, +)
         guard total > 0, let weight = scoring[factor.key] else { return nil }
         return weight / total * 100
+    }
+
+    /// The factor's name. With config.yaml or the data folder unread no stale rule was applied,
+    /// so the checked-in row names none ("Checked in recently") rather than the default's.
+    static func label(of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot) -> String {
+        factor.label(
+            staleDays: snapshot.unread == nil ? snapshot.staleDays : nil,
+            staleBasis: snapshot.staleBasis)
     }
 
     /// Today's share, or why the factor does not score.

@@ -92,6 +92,8 @@ final class FleetScopeScreensTests: XCTestCase {
     /// has no share to show, and says the Macs could not be counted instead of nothing.
     func testTheScoreFactorsCardSaysSoWhenTheSharesCannotBeReadWithTheSwitchOn() throws {
         try (Self.configText + "jamf_cli:\n  data_dir: /private/etc\n" + """
+            thresholds:
+              stale_basis: [inventory]
             compliance:
               enabled: true
               baselines:
@@ -110,6 +112,12 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(snapshot.unread, .data, "the card says so, with its own sentence")
         // The file read, so the list is built from it: a first edit keeps the baseline factor.
         XCTAssertEqual(snapshot.baselines, ["cis_lvl1"], "the config's baselines are kept")
+        // No share was counted, so no rule was applied: the saved setting is not copied over.
+        XCTAssertEqual(snapshot.staleBasis, StaleBasis.default)
+        let checkedIn = SecurityScoreFactor(.checkedIn, weight: 1)
+        XCTAssertEqual(
+            ScoreFactorsCard.label(of: checkedIn, snapshot: snapshot),
+            "Checked in recently", "the row names no rule")
         // With the switch off there is no note, and the card still says the shares are missing.
         try "jamf_cli:\n  data_dir: /private/etc\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
