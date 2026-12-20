@@ -709,7 +709,7 @@ final class FleetDeviceStore {
                 inputs.securityRows = rows
                 inputs.unavailable[.securityCloud] = facts.layerWithheld[.securityCloud]
                     .map { .inventoryOlderThanSource(hours: $0) }
-                    ?? facts.unreadable[.jamfProMobile].map { .unreadable($0) }
+                    ?? facts.unreadable[.jamfProMobile].map { _ in .mobileSnapshotUnreadable }
             case .notCollected(let reason)?: inputs.unavailable[.securityCloud] = reason
             case nil: inputs.unavailable[.securityCloud] = .neverCollected
             }

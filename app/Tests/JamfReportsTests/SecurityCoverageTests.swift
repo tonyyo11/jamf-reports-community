@@ -288,6 +288,56 @@ final class SecurityCoverageTests: XCTestCase {
         XCTAssertNil(result.macs?.notCombined, "the Macs line reads Security Cloud as usual")
     }
 
+    /// The lead names why the layers are not combined. "Is not collected" holds for a layer that
+    /// was never collected, not for one whose list was collected and could not be read or matched.
+    func testTheLeadSaysWhyALayerCollectedButUnusableIsNotCombined() throws {
+        func lead(
+            _ reason: NotCollectedReason, layer: SecurityLayer = .securityCloud,
+            mobile: Bool = false
+        ) throws -> String {
+            let devices = fleet.map { device -> FleetDevice in
+                var copy = device
+                if (copy.platform != .macOS) == mobile {
+                    copy.layers[layer] = .notCollected(reason)
+                }
+                return copy
+            }
+            let result = compute(devices)
+            let line = try XCTUnwrap(mobile ? result.mobile : result.macs)
+            return SecurityCoverageText.leadText(line)
+        }
+        XCTAssertEqual(try lead(.neverCollected), "Not combined: Security Cloud is not collected")
+        XCTAssertEqual(try lead(.collectFailed(day), layer: .protect),
+                       "Not combined: Jamf Protect is not collected")
+        XCTAssertEqual(try lead(.unreadable("x")), "Not combined: Security Cloud could not be read")
+        XCTAssertEqual(try lead(.unreadable("x"), layer: .protect),
+                       "Not combined: Jamf Protect could not be read")
+        XCTAssertEqual(try lead(.noJoinKey(.mobileListWithoutUDID), mobile: true),
+                       "Not combined: the mobile device list carries no UDID")
+    }
+
+    func testALayerRowSaysWhyItsListIsUnusableAndNotCollectedOtherwise() {
+        XCTAssertEqual(SecurityCoverageText.unavailableText(.notCollected(.neverCollected)),
+                       "Not collected")
+        XCTAssertEqual(SecurityCoverageText.unavailableText(.notCollected(.unreadable("x"))),
+                       "could not be read")
+    }
+
+    func testAnUnreadableMobileSnapshotHasItsOwnReasonInTheLeadAndTheRow() throws {
+        let devices = fleet.map { device -> FleetDevice in
+            var copy = device
+            copy.layers[.securityCloud] = .notCollected(.mobileSnapshotUnreadable)
+            return copy
+        }
+        let result = compute(devices)
+        XCTAssertEqual(SecurityCoverageText.leadText(try XCTUnwrap(result.macs)),
+                       "Not combined: the mobile device snapshot could not be read")
+        let reason = NotCollectedReason.mobileSnapshotUnreadable
+        XCTAssertEqual(SecurityCoverageText.unavailableText(.notCollected(reason)),
+                       "not matched: the mobile device snapshot could not be read")
+        XCTAssertTrue(DeviceListText.isWarning(reason))
+    }
+
     func testTheTextForANotCollectedLayerAndEveryReason() {
         XCTAssertEqual(SecurityCoverageText.unavailableText(.notCollected(.neverCollected)),
                        "Not collected")

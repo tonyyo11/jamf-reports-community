@@ -1044,7 +1044,15 @@ final class FleetDeviceStoreTests: XCTestCase {
             XCTAssertEqual(store.unreadable[.jamfProMobile], why, kind)
             XCTAssertNil(store.securityCloudCorrelation, kind)
             XCTAssertEqual(
-                store.devices.first?.layers[.securityCloud], .notCollected(.unreadable(why)), kind)
+                store.devices.first?.layers[.securityCloud],
+                .notCollected(.mobileSnapshotUnreadable), kind)
+            let coverage = SecurityCoverage.compute(
+                devices: store.devices, counted: [.securityCloud], inventory: .jamfPro,
+                protect: nil, securityCloud: store.securityCloudCorrelation,
+                withheld: store.layerWithheld, dates: SecurityCoverage.Dates(), layerHistory: [])
+            XCTAssertEqual(
+                SecurityCoverageText.leadText(try XCTUnwrap(coverage.macs)),
+                "Not combined: the mobile device snapshot could not be read", kind)
         }
     }
 

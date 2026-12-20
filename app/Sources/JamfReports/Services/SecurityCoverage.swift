@@ -398,9 +398,13 @@ enum SecurityCoverageText {
         switch result {
         case .figure: nil
         case .withheld(let hours): withheldLine(hours: hours)
-        case .notCollected(.noJoinKey(let gap)):
-            DeviceListText.reasonText(.noJoinKey(gap))
-        case .notCollected: L("Not collected")
+        case .notCollected(let reason):
+            switch reason {
+            // Collected, so "Not collected" would name a cause that is not true.
+            case .noJoinKey, .unreadable, .mobileSnapshotUnreadable:
+                DeviceListText.reasonText(reason)
+            default: L("Not collected")
+            }
         }
     }
 
@@ -414,13 +418,35 @@ enum SecurityCoverageText {
             }
         }
         guard let every = line.everyLayer, let of = every.of else {
-            return line.notCombined.map(notCombinedText) ?? "—"
+            guard let reason = line.notCombined else { return "—" }
+            return collectedButUnusableLead(reason, in: line) ?? notCombinedText(reason)
         }
         switch (line.kind, of == 1) {
         case (.macs, true): return L("\(every.count) of 1 Mac has every layer")
         case (.macs, false): return L("\(every.count) of \(of) Macs have every layer")
         case (.mobile, true): return L("\(every.count) of 1 mobile device has every layer")
         case (.mobile, false): return L("\(every.count) of \(of) mobile devices have every layer")
+        }
+    }
+
+    /// The lead for a layer whose list was collected and cannot be read or matched: "is not
+    /// collected" would name a cause that is not true. Nil for a layer that is not collected.
+    private static func collectedButUnusableLead(
+        _ reason: SecurityCoverage.NotCombined, in line: SecurityCoverage.Line
+    ) -> String? {
+        guard case .layerNotCollected(let layer) = reason,
+              case .notCollected(let why)? = line.layers.first(where: { $0.layer == layer })?.result
+        else { return nil }
+        switch (why, layer) {
+        case (.mobileSnapshotUnreadable, _):
+            return L("Not combined: the mobile device snapshot could not be read")
+        case (.noJoinKey(.mobileListWithoutUDID), _):
+            return L("Not combined: the mobile device list carries no UDID")
+        case (.unreadable, .protect):
+            return L("Not combined: Jamf Protect could not be read")
+        case (.unreadable, .securityCloud):
+            return L("Not combined: Security Cloud could not be read")
+        default: return nil
         }
     }
 

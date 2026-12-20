@@ -307,6 +307,8 @@ enum DeviceListText {
             L("collect failed \(date.formatted(date: .abbreviated, time: .omitted))")
         case .noJoinKey(.mobileListWithoutUDID):
             L("not matchable: the mobile device list carries no UDID")
+        case .mobileSnapshotUnreadable:
+            L("not matched: the mobile device snapshot could not be read")
         case .inventoryOlderThanSource(let hours):
             hours == 1
                 ? L("not matched: the inventory is more than \(hours) hour older than this list")
@@ -317,7 +319,7 @@ enum DeviceListText {
     /// A reason the line shows as a warning, not as an ordinary absence.
     static func isWarning(_ reason: NotCollectedReason) -> Bool {
         switch reason {
-        case .unreadable, .collectFailed: true
+        case .unreadable, .collectFailed, .mobileSnapshotUnreadable: true
         default: false
         }
     }
