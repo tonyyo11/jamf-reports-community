@@ -221,13 +221,23 @@ def die(msg):
 
 
 def write_bytes(path, data):
-    """Every file this script writes goes through here, so a link at the name is never followed
-    (shortcut: O_NOFOLLOW covers the last name only; a linked folder is checked by the callers)."""
+    """Every file this script writes goes through here. The data goes to a new file beside the
+    target and replaces it in one step, so a link or hard link put at the name after a caller's
+    check is replaced and never written through; a link at the name is refused outright
+    (shortcut: a linked folder is checked by the callers; the mode ignores the umask)."""
+    tmp = None
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+        if os.path.islink(path):
+            raise OSError(errno.ELOOP, os.strerror(errno.ELOOP))
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".persona-")
         with os.fdopen(fd, "wb") as fh:
+            os.fchmod(fh.fileno(), 0o644)
             fh.write(data)
+        os.replace(tmp, path)
     except OSError as e:
+        if tmp:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
         die(
             f"cannot write {path}: {e.strerror}"
             + (" (a link there is refused)" if e.errno == errno.ELOOP else "")
@@ -1099,6 +1109,17 @@ def selftest_cli():
         man = str(d / "m" / "manifest.json")
         assert cli(*seed, "--manifest", man)[0] == 0 and cli(*seed, "--manifest", man)[0] == 0
         assert json.loads(Path(man).read_text())["writer"] == MANIFEST_WRITER
+        # a manifest with a second hard-linked name is replaced, not rewritten through that name
+        old = d / "old-name.json"
+        old.write_text(json.dumps({"writer": MANIFEST_WRITER, "copies": {}, "note": "old"}))
+        os.link(old, d / "alias.json")
+        assert cli(*seed, "--manifest", str(d / "alias.json"))[0] == 0
+        assert json.loads(old.read_text())["note"] == "old"
+        assert json.loads((d / "alias.json").read_text())["copies"]
+        # a write that fails after the temp file exists leaves no temp file behind
+        (d / "adir").mkdir()
+        assert refuses(write_bytes, str(d / "adir"), b"x")
+        assert not [p for p in d.iterdir() if p.name.startswith(".persona-")]
         run = selftest_merge(d)
         selftest_score(d, run, man)
         selftest_shapes(d, run, man)
