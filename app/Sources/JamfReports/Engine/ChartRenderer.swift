@@ -297,8 +297,9 @@ enum ChartRenderer {
         return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
     }
 
-    /// "A", "A and B", "A, B and C", and from four lines "A, B and 2 more".
-    private static func namedLines(_ labels: [String]) -> String {
+    /// "A", "A and B", "A, B and C", and from four names "A, B and 2 more": a day's lines, or the
+    /// days a figure is left out.
+    static func namedLines(_ labels: [String]) -> String {
         if labels.count > linesNamedInFull {
             let named = labels.prefix(namedLinesBeforeCount).joined(separator: ", ")
             return "\(named) and \(labels.count - namedLinesBeforeCount) more"

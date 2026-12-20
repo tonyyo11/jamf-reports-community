@@ -101,10 +101,11 @@ final class ChartFootnoteRenderTests: XCTestCase {
             patchPctBasis: patchBasis, securityScoreBasis: scoreBasis)
     }
 
-    /// Workspace A counts patch per device from Dec 2; B stays on the old figure through Dec 3,
-    /// so Dec 2 mixes the two (no point) and Dec 3 is B alone on the old one. The break is drawn
-    /// on Dec 4, where A alone first draws the new figure, and the score's step from the Checked
-    /// in rule says so.
+    /// Workspace A counts patch per device and scores with the new Checked in rule from Dec 2; B
+    /// stays on the old figures through Dec 3, so Dec 2 mixes the two (no patch or score point),
+    /// Dec 3 is B alone on the old ones and Dec 4 is A alone on the new ones. Both lines break on
+    /// Dec 4, where each first draws the new definition, the score's reason is the Checked in
+    /// rule, and the footnote says which day the score is not drawn.
     func testTheFleetTrendBreaksPatchWhereTheNewFigureFirstDrawsAndExplainsTheScore() throws {
         let device = DailySummary.deviceWeightedPatchBasis
         let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
@@ -123,13 +124,16 @@ final class ChartFootnoteRenderTests: XCTestCase {
         let patch = try XCTUnwrap(lines.first { $0.label == "Patch %" })
         XCTAssertEqual(patch.definitionChanges, [day("2026-12-04")])
         let note = try XCTUnwrap(ChartRenderer.definitionChangeNote(lines, calendar: cal))
-        XCTAssertTrue(note.contains("Patch % measured differently from Dec 4, 2026"), note)
-        XCTAssertTrue(note.contains("Security Score measured differently from Dec 2, 2026: "
-                                    + "\"Checked in\" now leaves out Macs"), note)
+        XCTAssertTrue(
+            note.contains("Patch % and Security Score measured differently from Dec 4, 2026"), note)
+        XCTAssertTrue(note.contains("\"Checked in\" now leaves out Macs"), note)
+        let gap = try XCTUnwrap(FleetWorkbookEmitter.scoreGapNote(model))
+        XCTAssertTrue(gap.hasPrefix("Security Score is not drawn on Dec 2:"), gap)
         XCTAssertFalse(note.contains(".;"), note)
         try save(
             ChartRenderer.lineChart(
-                series: lines, yAxis: .percent, title: "Fleet Trend", asOf: day("2026-12-04")),
+                series: lines, yAxis: .percent, title: "Fleet Trend", footnote: gap,
+                asOf: day("2026-12-04")),
             as: "fleet-trend-patch-and-score")
     }
 }

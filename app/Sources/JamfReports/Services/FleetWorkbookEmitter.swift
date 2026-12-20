@@ -259,8 +259,8 @@ enum FleetWorkbookEmitter {
     }
 
     /// Which lines changed definition on which day and why: one sentence per day and reason,
-    /// oldest day first, naming the lines in the chart's order; nil when none did. English
-    /// whatever the app's language.
+    /// oldest day first, naming the lines in the chart's order, then why the group score is left
+    /// out (`scoreGapNote`); nil when none did. English whatever the app's language.
     static func trendBreakNote(_ model: FleetWorkbookModel) -> String? {
         var groups: [(day: String, reason: String, labels: [String])] = []
         for kpi in trendKPIs() {
@@ -284,7 +284,26 @@ enum FleetWorkbookEmitter {
                 return "\(group.labels.joined(separator: ", ")) measured differently from \(day)."
                     + (group.reason.isEmpty ? "" : " " + group.reason)
             }
-        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+        let all = sentences + [scoreGapNote(model)].compactMap { $0 }
+        return all.isEmpty ? nil : all.joined(separator: " ")
+    }
+
+    /// Why the group Security Score has no figure on some days, or on any: its workspaces are
+    /// scored under different definitions (`FleetWorkbookModel.groupScore`). Said under the
+    /// chart and under the table alike, so the cells that read "—" and the line that stops
+    /// are explained where they show.
+    static func scoreGapNote(_ model: FleetWorkbookModel) -> String? {
+        guard let gap = model.scoreGap else { return nil }
+        let cause = "its workspaces are scored on different factors or weights"
+        if gap.drawsNothing {
+            return "Security Score is not drawn for the group: \(cause). "
+                + "Each workspace's own Trends shows its score."
+        }
+        let calendar = ChartRenderer.chartCalendar()
+        let days = gap.days.compactMap(SummaryJSONParser.dateFormatter.date(from:)).map {
+            ChartRenderer.dayLabel($0, calendar: calendar, withYear: false)
+        }
+        return "Security Score is not drawn on \(ChartRenderer.namedLines(days)): \(cause)."
     }
 
     /// The breaks of one line. Each is on a day the line is drawn (`FleetWorkbookModel` puts it
@@ -295,10 +314,11 @@ enum FleetWorkbookEmitter {
         model.definitionBreaks.filter { $0.metric == kpi.metric }
     }
 
-    private static func trendLine(_ model: FleetWorkbookModel) -> Data? {
+    static func trendLine(_ model: FleetWorkbookModel) -> Data? {
         let series = trendSeries(model)
-        return series.isEmpty ? nil : ChartRenderer.lineChart(series: series, yAxis: .percent,
-                                                               title: "Fleet Trend", yLabel: "Percent, or score out of 100")
+        return series.isEmpty ? nil : ChartRenderer.lineChart(
+            series: series, yAxis: .percent, title: "Fleet Trend",
+            yLabel: "Percent, or score out of 100", footnote: scoreGapNote(model))
     }
 
     private typealias Break = FleetWorkbookModel.DefinitionBreak

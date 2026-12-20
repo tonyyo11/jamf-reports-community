@@ -30,6 +30,16 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// workspace's own day for the scope and the security score, the group's own drawn day for
     /// patch compliance (`TrendStore.definitionChangeDates`); the line breaks there.
     var definitionBreaks: [DefinitionBreak] = []
+    /// The days the group Security Score has no figure because the workspaces that scored them
+    /// used different definitions; nil when every day with a score has one.
+    var scoreGap: ScoreGap? = nil
+
+    /// The days a group figure is left out, oldest first, and whether that is every day with a
+    /// score (a fleet whose workspaces are scored differently for good), so the line is gone.
+    struct ScoreGap: Sendable, Equatable {
+        let days: [String]
+        let drawsNothing: Bool
+    }
 
     struct ProfileRow: Sendable, Equatable {
         let profile: String
@@ -120,7 +130,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
             trend: trend(members),
             mixedScope: rollup.mixedScope,
             withheld: rollup.withheld,
-            definitionBreaks: definitionBreaks(members)
+            definitionBreaks: definitionBreaks(members),
+            scoreGap: scoreGap(members)
         )
     }
 
@@ -196,11 +207,12 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// Each day the group line of a figure was defined differently than on the day before it,
     /// by the one calculator the Trends screen, the Charts sheet and the slides use. Every break
     /// falls on a day the line has a point. A figure that counts the whole fleet either way has
-    /// the one scope and breaks only on its own basis: the security score by each workspace's
-    /// own days, patch by the group's own (`patchBreaks`). A workspace that stops counting
+    /// the one scope and breaks only on its own basis: patch and the security score on the
+    /// group's own drawn days (`groupBreaks`), not on a workspace's switch, which can land on a
+    /// day the line mixes definitions and has no point. A workspace that stops counting
     /// devices in a figure (every Mac left out), or counts them again, while another workspace
-    /// still plots changes the group point with no basis to compare, so the first day the line gains
-    /// or loses it breaks too (`countChanges`).
+    /// still plots changes the group point with no basis to compare, so the first day the line
+    /// gains or loses it breaks too (`countChanges`).
     private static func definitionBreaks(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> [DefinitionBreak] {
@@ -219,12 +231,17 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 return memberBreaks(members[index].summaries, metric, otherDays: others)
             }
             // A break belongs on a day the group line has a point, which the trend itself says
-            // (`groupPatch` is nil on a day whose workspaces mix patch definitions).
-            let drawn = metric == .patch
-                ? Set(daysByDate(members).filter { groupPatch($0.value) != nil }.keys)
-                : Set(membersPlotting.filter { $0.value > 0 }.keys)
-            return ofMembers.filter { drawn.contains($0.date) }
-                + (metric == .patch ? patchBreaks(members) : [])
+            // (`groupPatch` and `groupScore` are nil on a day whose workspaces mix definitions).
+            let drawn: Set<String>
+            switch metric {
+            case .patch:
+                drawn = Set(daysByDate(members).filter { groupPatch($0.value) != nil }.keys)
+            case .securityScore:
+                drawn = Set(daysByDate(members).filter { groupScore($0.value) != nil }.keys)
+            default:
+                drawn = Set(membersPlotting.filter { $0.value > 0 }.keys)
+            }
+            return ofMembers.filter { drawn.contains($0.date) } + groupBreaks(members, metric)
         }
     }
 
@@ -240,9 +257,10 @@ struct FleetWorkbookModel: Sendable, Equatable {
         _ summaries: [DailySummary], _ metric: TrendSeries.Metric, otherDays: [String]
     ) -> [DefinitionBreak] {
         // A day the group line has no point for (a weight of 0) is no "day before" and cannot
-        // carry a basis break. Patch's own-basis days are the group's, not a workspace's: a
-        // workspace's switch can land on a day the line mixes definitions and has no point.
-        var found = metric == .patch ? [] : ownBasisBreaks(
+        // carry a basis break. Patch's and the score's own-basis days are the group's, not a
+        // workspace's: a workspace's switch can land on a day the line mixes definitions and has
+        // no point.
+        var found = [.patch, .securityScore].contains(metric) ? [] : ownBasisBreaks(
             summaries.filter { $0.rollupWeight(metric.scopeReach) > 0 }, metric)
         for change in countChanges(summaries, metric, otherDays: otherDays)
         where !found.contains(where: { $0.date == change.date }) {
@@ -271,18 +289,29 @@ struct FleetWorkbookModel: Sendable, Equatable {
         }
     }
 
-    /// The group patch line changes definition where two days it draws, one after the other,
-    /// were recorded on different bases: a day whose workspaces mix them has no point, so the
-    /// break belongs to the next day that has one and not to a workspace's own switch, which can
-    /// land on a day that still draws the old definition (another workspace alone has a point
-    /// there). One contributing summary stands for each drawn day.
-    private static func patchBreaks(
-        _ members: [(profile: String, summaries: [DailySummary])]
+    /// The group patch or score line changes definition where two days it draws, one after the
+    /// other, were recorded on different bases: a day whose workspaces mix them has no point, so
+    /// the break belongs to the next day that has one and not to a workspace's own switch, which
+    /// can land on a day that still draws the old definition (another workspace alone has a
+    /// point there). One contributing summary stands for each drawn day. Other figures have no
+    /// group basis of their own.
+    private static func groupBreaks(
+        _ members: [(profile: String, summaries: [DailySummary])], _ metric: TrendSeries.Metric
     ) -> [DefinitionBreak] {
-        let drawn = daysByDate(members).sorted { $0.key < $1.key }.compactMap { _, onDate in
-            groupPatch(onDate) == nil ? nil : onDate.first { $0.patchPct != nil }
+        let drawn: [DailySummary]
+        switch metric {
+        case .patch:
+            drawn = daysByDate(members).sorted { $0.key < $1.key }.compactMap { _, onDate in
+                groupPatch(onDate) == nil ? nil : onDate.first { $0.patchPct != nil }
+            }
+        case .securityScore:
+            drawn = daysByDate(members).sorted { $0.key < $1.key }.compactMap { _, onDate in
+                groupScore(onDate) == nil ? nil : onDate.first { plots($0, .securityScore) }
+            }
+        default:
+            return []
         }
-        return ownBasisBreaks(drawn, .patch)
+        return ownBasisBreaks(drawn, metric)
     }
 
     private static let stopsCountingReason =
@@ -335,6 +364,30 @@ struct FleetWorkbookModel: Sendable, Equatable {
             : nil
     }
 
+    /// The group's Security Score for one day: none where the workspaces that scored it used
+    /// different definitions (factors, weights or a Checked in mark), which a weighted mean would
+    /// blend into a level that is no score on either. A workspace that counts no devices in the
+    /// score adds nothing to the mean and so no definition to it.
+    private static func groupScore(_ onDate: [DailySummary]) -> Double? {
+        let scored = onDate.filter { plots($0, .securityScore) }
+        return FleetRollup.sameScoreBasis(scored)
+            ? FleetRollup.deviceWeighted(
+                scored, \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)
+            : nil
+    }
+
+    /// The days `groupScore` leaves out, from the days that have a score at all.
+    private static func scoreGap(
+        _ members: [(profile: String, summaries: [DailySummary])]
+    ) -> ScoreGap? {
+        let scoredDays = daysByDate(members).filter {
+            $0.value.contains { plots($0, .securityScore) }
+        }
+        let left = scoredDays.filter { groupScore($0.value) == nil }.keys.sorted()
+        guard !left.isEmpty else { return nil }
+        return ScoreGap(days: left, drawsNothing: left.count == scoredDays.count)
+    }
+
     private static func trend(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> [TrendPoint] {
@@ -355,9 +408,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 patchPct: groupPatch(onDate),
                 osCurrentPct: FleetRollup.deviceWeighted(
                     onDate, \.osCurrentPct, reach: TrendSeries.Metric.osCurrent.scopeReach),
-                // The rollup's score row weighs it the same way (see `rollupWeight`).
-                securityScore: FleetRollup.deviceWeighted(
-                    onDate, \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)
+                securityScore: groupScore(onDate)
             )
         }
     }
