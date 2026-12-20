@@ -153,7 +153,8 @@ enum SourceTimingService {
                     position: offset + 1, total: rows.count, command: source.command))
                 results[source.kind] = await time(
                     source, login: login, staleDays: current.staleDays, executor: executor,
-                    basePaths: dependencies.basePaths(login), redact: { redactor.redact($0) })
+                    basePaths: dependencies.basePaths(login),
+                    redact: { redactor.redact($0, product: source.product) })
             }
             return finish(
                 kinds: kinds, timed: results, heldReasons: heldReasons, current: current,
@@ -249,9 +250,9 @@ enum SourceTimingService {
     // MARK: - Redaction
 
     /// The second layer after the parser's templating (which has already taken the configured
-    /// server URL's own path off the front): the segments before the first known API root, then
-    /// `redactedForSharing` over each stored path, seeded once with every login the run used,
-    /// since one call builds a redactor.
+    /// server URL's own path off the front when it could read it): the segments before the
+    /// first API root of the row's product, then `redactedForSharing` over each stored path,
+    /// seeded once with every login the run used, since one call builds a redactor.
     final class PathRedactor: @unchecked Sendable {
         private let profiles: [String]
         private let scopeIDs: [String: [String]]
@@ -277,31 +278,38 @@ enum SourceTimingService {
             localWorkspaces = dependencies.localWorkspaces()
         }
 
-        func redact(_ text: String) -> String {
-            if let known = cache.withLock({ seen[text] }) { return known }
+        func redact(_ text: String, product: CollectSourcesPlan.Product) -> String {
+            let key = "\(product.rawValue)|\(text)"
+            if let known = cache.withLock({ seen[key] }) { return known }
             let value = LogRedactor.redactedForSharing(
-                Self.fromKnownRoot(text),
+                Self.fromKnownRoot(text, product: product),
                 profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
                 localWorkspaces: { localWorkspaces })
-            cache.withLock { seen[text] = value }
+            cache.withLock { seen[key] = value }
             return value
         }
 
-        /// The API roots jamf-cli requests start with (the Classic root, `/api`, the Protect and
-        /// Security Cloud roots, a bare version).
-        private static let knownRoots: Set<String> = [
-            "api", "app", "risk", "graphql", "uapi", "JSSResource",
-        ]
+        /// The roots every product's requests can start with: the API, the Classic root and the
+        /// Jamf Pro `uapi`.
+        private static let commonRoots: Set<String> = ["api", "uapi", "JSSResource"]
 
-        /// `path` from its first known API root, or `/{id}` when it has none: the segments in
-        /// front are the server's own, whatever they read like.
-        static func fromKnownRoot(_ path: String) -> String {
+        /// Roots only the Protect and Security Cloud servers use. On any other row a path in
+        /// front of the API can read the same, so there they are not a place to start from.
+        private static let cloudRoots: Set<String> = ["app", "risk", "graphql"]
+
+        /// `path` from its last API root for `product`, else from its last version, or `/{id}`
+        /// when it has neither: the segments in front are the server's own, whatever they read
+        /// like, and a root word can be one of them, so the last one is the API's. A version
+        /// counts only when no root is present, since a server's own path can carry one.
+        static func fromKnownRoot(_ path: String, product: CollectSourcesPlan.Product) -> String {
             let segments = path.split(separator: "/", omittingEmptySubsequences: true)
             guard !segments.isEmpty else { return path }
-            guard let start = segments.firstIndex(where: {
-                knownRoots.contains(String($0)) || SourceTimingParser.isVersion($0)
-            }) else { return "/{id}" }
+            let roots = product == .protect || product == .securityCloud
+                ? commonRoots.union(cloudRoots) : commonRoots
+            guard let start = segments.lastIndex(where: { roots.contains(String($0)) })
+                ?? segments.lastIndex(where: { SourceTimingParser.isVersion($0) })
+            else { return "/{id}" }
             return "/" + segments[start...].joined(separator: "/")
         }
     }
