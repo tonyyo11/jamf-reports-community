@@ -1128,7 +1128,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld altro non ha il binario Jamf ed è elencato in Dispositivi sotto Binario mancante."
+            "value" : "%@ %lld altro Mac non ha il binario Jamf ed è elencato in Dispositivi sotto Binario mancante."
           }
         },
         "ja" : {
@@ -1174,7 +1174,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld altri non hanno il binario Jamf e sono elencati in Dispositivi sotto Binario mancante."
+            "value" : "%@ %lld altri Mac non hanno il binario Jamf e sono elencati in Dispositivi sotto Binario mancante."
           }
         },
         "ja" : {
@@ -20928,7 +20928,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri %lld sono senza contatto e senza binario Jamf e sono elencati sotto quel motivo."
+            "value" : "%lld altri Mac sono senza contatto e senza binario Jamf e sono elencati sotto quel motivo."
           }
         },
         "ja" : {
@@ -20968,7 +20968,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altro %lld non ha il binario Jamf ed è elencato sotto quel motivo."
+            "value" : "%lld altro Mac non ha il binario Jamf ed è elencato sotto quel motivo."
           }
         },
         "ja" : {
@@ -21008,7 +21008,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altro %lld non ha una data utilizzabile e non rientra in nessuna fascia."
+            "value" : "%lld altro Mac non ha una data utilizzabile e non rientra in nessuna fascia."
           }
         },
         "ja" : {
@@ -21048,7 +21048,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri %lld non hanno il binario Jamf e sono elencati sotto quel motivo."
+            "value" : "%lld altri Mac non hanno il binario Jamf e sono elencati sotto quel motivo."
           }
         },
         "ja" : {
@@ -21088,7 +21088,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri %lld non hanno una data utilizzabile e non rientrano in nessuna fascia."
+            "value" : "%lld altri Mac non hanno una data utilizzabile e non rientrano in nessuna fascia."
           }
         },
         "ja" : {
@@ -21128,7 +21128,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altro %lld è senza contatto e senza binario Jamf ed è elencato sotto quel motivo."
+            "value" : "%lld altro Mac è senza contatto e senza binario Jamf ed è elencato sotto quel motivo."
           }
         },
         "ja" : {
