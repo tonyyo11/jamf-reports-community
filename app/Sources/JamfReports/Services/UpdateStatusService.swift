@@ -26,6 +26,11 @@ struct UpdateStatusService: Sendable {
         /// the data was never fetched — NOT because nothing is failing.
         /// KPIs must not render those empty arrays as "0 failures".
         var scanFailuresAvailable: Bool = false
+        /// A failure scan file is on disk and could not be read or decoded.
+        var scanFailuresUnreadable: Bool = false
+        /// The file carried `plan_total`. Without it `planTotal` is 0 for want of a figure, and
+        /// a screen must not read that 0 as "no plans".
+        var planTotalReported: Bool = true
 
         static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
             lhs.total == rhs.total
@@ -38,26 +43,31 @@ struct UpdateStatusService: Sendable {
                 && lhs.snapshotDate == rhs.snapshotDate
                 && lhs.sourceDates == rhs.sourceDates
                 && lhs.scanFailuresAvailable == rhs.scanFailuresAvailable
+                && lhs.scanFailuresUnreadable == rhs.scanFailuresUnreadable
+                && lhs.planTotalReported == rhs.planTotalReported
         }
 
         /// A snapshot was read and Jamf Pro reported no update statuses and no plans.
-        var collectedWithNoData: Bool { sourceFile != nil && total == 0 && planTotal == 0 }
+        var collectedWithNoData: Bool {
+            sourceFile != nil && total == 0 && planTotal == 0 && planTotalReported
+        }
 
         /// Failed/exception plan count derived from `plan_state_summary`,
         /// which every update-status snapshot carries. This is the number the
         /// plan-state donut shows — the "Failing Plans" KPI uses it so the two
         /// can never disagree. PlanCanceled is a user action, not a failure.
-        var plansFailedFromStates: Int? { plans(in: [.failed, .exception]) }
+        var plansFailedFromStates: Int? { plans { $0.isFailure } }
 
         /// Completed plan count from `plan_state_summary`, read the way the donut reads a state.
-        var plansCompletedFromStates: Int? { plans(in: [.completed]) }
+        var plansCompletedFromStates: Int? { plans { $0 == .completed } }
 
-        /// Plans in a state of one of `kinds`; nil when plans exist but no state summary came
+        /// Plans in a state whose kind `matches`; nil when plans exist but no state summary came
         /// with them, since the count is then unknown, not 0.
-        private func plans(in kinds: Set<PlanStateKind>) -> Int? {
-            guard !planStateBreakdown.isEmpty || planTotal == 0 else { return nil }
+        private func plans(_ matches: (PlanStateKind) -> Bool) -> Int? {
+            guard !planStateBreakdown.isEmpty || (planTotalReported && planTotal == 0)
+            else { return nil }
             return planStateBreakdown
-                .filter { kinds.contains(UpdateStatusService.planStateKind(for: $0.label)) }
+                .filter { matches(UpdateStatusService.planStateKind(for: $0.label)) }
                 .reduce(0) { $0 + $1.count }
         }
 
@@ -115,13 +125,21 @@ struct UpdateStatusService: Sendable {
     /// exists; the failure arrays only ever come from the scan.
     static func load(statusURL: URL?, failuresURL: URL?) -> Snapshot {
         let scan = failuresURL.flatMap { load(from: $0) }
-        guard var merged = statusURL.flatMap({ load(from: $0) }) ?? scan else { return .empty }
+        // A scan that alone could not be read still dates its file below, as a readable one does.
+        var merged = statusURL.flatMap { load(from: $0) } ?? scan ?? .empty
         if let scan, scan.scanFailuresAvailable {
             merged.errorDevices = scan.errorDevices
             merged.failedPlans = scan.failedPlans
             merged.scanFailuresAvailable = true
             merged.sourceDates["update-device-failures"] =
                 scan.sourceDates["update-device-failures"]
+        }
+        if let failuresURL, scan == nil {
+            merged.scanFailuresUnreadable = true
+            // The chip shows the newest file on disk, readable or not.
+            merged.sourceDates["update-device-failures"] =
+                (try? failuresURL.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
         }
         return merged
     }
@@ -171,7 +189,8 @@ struct UpdateStatusService: Sendable {
             sourceFile: url,
             snapshotDate: mtime,
             sourceDates: sourceDates,
-            scanFailuresAvailable: true
+            scanFailuresAvailable: true,
+            planTotalReported: failures.planTotal != nil
         )
     }
 
@@ -197,7 +216,8 @@ struct UpdateStatusService: Sendable {
             failedPlans: [],
             sourceFile: url,
             snapshotDate: mtime,
-            sourceDates: sourceDates
+            sourceDates: sourceDates,
+            planTotalReported: status.planTotal != nil
         )
     }
 
@@ -294,7 +314,13 @@ struct UpdateStatusService: Sendable {
     private static let inProgressHues: [UInt32] = [0x007AFF, 0xBF5AF2, 0x64D2FF, 0x5E5CE6, 0xAC8E68]
 
     /// How a plan state reads, for its colour, its pill and the counts alike.
-    enum PlanStateKind: Equatable { case completed, failed, exception, canceled, inProgress }
+    enum PlanStateKind: Equatable {
+        case completed, failed, exception, canceled, inProgress
+
+        /// A canceled plan is a user action, not a failure: gray on the donut, muted on the
+        /// pill and left out of the Failing Plans count.
+        var isFailure: Bool { self == .failed || self == .exception }
+    }
 
     /// Case and underscores do not matter: `PlanCompleted`, `PLAN_COMPLETED` and `plancompleted`
     /// are one state.
@@ -311,7 +337,7 @@ struct UpdateStatusService: Sendable {
 
     /// The colour of a finished plan state; nil for one still in progress. Failed, exception
     /// and canceled were all red, so the donut showed one red ring for three outcomes.
-    private static func planStateColor(for state: String) -> UInt32? {
+    static func planStateColor(for state: String) -> UInt32? {
         switch planStateKind(for: state) {
         case .completed: 0x30D158  // green
         case .failed: 0xFF453A  // red

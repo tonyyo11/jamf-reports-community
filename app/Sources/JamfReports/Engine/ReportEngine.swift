@@ -540,7 +540,7 @@ struct ReportEngine: Sendable {
             // the existing file. The rebuild keeps every value the existing summary had that
             // this run cannot measure, so nothing goes from known to nil. A population this
             // run measured as empty has no figures to keep, and a match share is kept only from
-            // a day that left out the same devices (`filling`).
+            // a day that left out as many devices (`filling`).
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
@@ -1854,11 +1854,15 @@ struct ReportEngine: Sendable {
             guard slices.contains(where: { $0.count > 0 }) else { continue }
 
             let baseline = idx < baselines.count ? baselines[idx] : nil
-            var footer = "Total systems: \(result.totalDevices)"
-            if let rc = baseline?.ruleCount { footer += " · Baseline: \(rc) auditable rules" }
+            var footer = "Total systems: \(ExportText.count(result.totalDevices))"
+            if let rc = baseline?.ruleCount {
+                let rules = ExportText.counted(rc, "auditable rule", "auditable rules")
+                footer += " · Baseline: \(rules)"
+            }
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
-            let donutTitle = "\(result.name) — compliance bands, all Macs"
+            let shownName = ConfigSchema.displayText(result.name)
+            let donutTitle = "\(shownName) — compliance bands, all Macs"
             if let png = ChartRenderer.donutChart(slices: slices, title: donutTitle, footer: footer,
                                                   asOf: eaResultsDate) {
                 let fname = "mscp-donut-\(idx).png"
@@ -1882,12 +1886,14 @@ struct ReportEngine: Sendable {
         guard !points.isEmpty else { return embedRow }
 
         let stackSeries = MSCPChartDataBuilder.toStackedSeries(points: points)
-        let trendTitle = "mSCP/STIG Compliance Trend — \(primaryBaseline.name)"
+        let shownBaseline = ConfigSchema.displayText(primaryBaseline.name)
+        let trendTitle = "mSCP/STIG Compliance Trend — \(shownBaseline)"
         // The trend leaves No Data out (no area to stack it in); say how many, so its total
         // is not read against the donut's.
         let noData = points.last?.counts.noData ?? 0
         let note = noData > 0
-            ? "Not shown: \(noData) \(noData == 1 ? "Mac" : "Macs") with no compliance data on the last day."
+            ? "Not shown: \(ExportText.counted(noData, "Mac", "Macs")) with no compliance data"
+                + " on the last day."
             : nil
         if let png = ChartRenderer.stackedAreaChart(
             series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,

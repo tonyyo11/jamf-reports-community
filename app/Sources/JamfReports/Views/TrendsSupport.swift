@@ -457,13 +457,15 @@ struct ChartExportView: View {
     /// carries no unit here, as before.
     private var newestLabel: String {
         trendPoints.last.map {
-            TrendsView.pointValueText($0, format: percentFormat, unit: isPercentMetric ? "%" : "")
+            TrendsView.pointValueText(
+                $0, format: percentFormat, unit: isPercentMetric ? "%" : "", groupsCounts: true)
         } ?? ""
     }
 
     private func formatAxisValue(_ value: Double) -> String {
-        let whole = Int(value.rounded())
-        return isPercentMetric ? "\(whole)%" : DashboardChartExport.count(whole)
+        isPercentMetric
+            ? PercentFormat.whole.text(value.rounded())
+            : ExportText.count(Int(value.rounded()))
     }
 }
 

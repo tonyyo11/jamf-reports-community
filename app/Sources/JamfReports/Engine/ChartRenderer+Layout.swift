@@ -192,17 +192,25 @@ extension ChartRenderer {
         guard width(word) > maxWidth else { return [word] }
         var pieces: [String] = []
         var piece = ""
+        var length = 0
         for character in word {
             let next = piece + String(character)
-            if piece.isEmpty || width(next) <= maxWidth {
+            if piece.isEmpty || (length < measuredCharacterCap && width(next) <= maxWidth) {
                 piece = next
+                length += 1
             } else {
                 pieces.append(piece)
                 piece = String(character)
+                length = 1
             }
         }
         return pieces + [piece]
     }
+
+    /// The most characters one piece or one fitted line is measured over. A row holds a few
+    /// hundred visible characters, so only zero-width ones (a run of U+200B in a device name)
+    /// get past it; without the cap each step measures the whole growing text again.
+    private static let measuredCharacterCap = 512
 
     // MARK: - Y axis
 
@@ -240,13 +248,7 @@ extension ChartRenderer {
             // A percent axis steps by 20 (or more past 100), so a whole number always fits.
             return PercentFormat.whole.text(value)
         case .count:
-            let f = NumberFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.numberStyle = .decimal
-            f.groupingSeparator = ","
-            f.usesGroupingSeparator = true
-            f.maximumFractionDigits = 0
-            return f.string(from: NSNumber(value: value)) ?? "\(Int(value))"
+            return ExportText.count(Int(value.rounded()))
         }
     }
 
@@ -328,7 +330,7 @@ extension ChartRenderer {
     static func fitted(_ text: String, fontSize: CGFloat, maxWidth: CGFloat,
                        bold: Bool = false) -> String {
         guard textWidth(text, fontSize: fontSize, bold: bold) > maxWidth else { return text }
-        var chars = Array(text)
+        var chars = Array(text.prefix(measuredCharacterCap))
         while !chars.isEmpty {
             chars.removeLast()
             let candidate = String(chars).trimmingCharacters(in: .whitespaces) + "…"

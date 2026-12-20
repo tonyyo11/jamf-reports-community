@@ -282,17 +282,16 @@ struct CompliancePostureView: View {
     /// and how many devices the bands count.
     nonisolated static func bandsFootnote(total: Int, demo: Bool) -> String {
         let source = FigureSource.named("pro report security", demo: demo)
-        let devices = total == 1 ? "1 device" : "\(DashboardChartExport.count(total)) devices"
+        let devices = ExportText.counted(total, "device", "devices")
         return "Source: \(source) · \(devices) banded by control-gap count"
     }
 
     nonisolated static func mscpFootnote(
         devicesWithData: Int, totalDevices: Int, demo: Bool
     ) -> String {
-        let evaluated = totalDevices == 1
-            ? "1 device evaluated" : "\(DashboardChartExport.count(totalDevices)) devices evaluated"
+        let evaluated = ExportText.counted(totalDevices, "device evaluated", "devices evaluated")
         return "Source: \(FigureSource.named("mSCP Extension Attribute", demo: demo))"
-            + " · \(DashboardChartExport.count(devicesWithData)) of \(evaluated)"
+            + " · \(ExportText.count(devicesWithData)) of \(evaluated)"
     }
 
     private func exportBandsDonut() {
@@ -744,7 +743,7 @@ private struct CompliancePostureBandsDonutExport: View {
                     }
                 }
                 if total > 0 {
-                    Text("Total: " + DashboardChartExport.counted(total, "device", "devices"))
+                    Text("Total: " + ExportText.counted(total, "device", "devices"))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x475569))
                         .padding(.top, 4)
@@ -802,7 +801,7 @@ private struct MSCPComplianceBandsDonutExport: View {
                 }
                 if result.totalDevices > 0 {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Total: " + DashboardChartExport.counted(
+                        Text("Total: " + ExportText.counted(
                             result.totalDevices, "device", "devices"))
                             .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color(hex: 0x475569))

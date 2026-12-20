@@ -352,9 +352,27 @@ struct ProtectView: View {
         }
     }
 
+    /// The spoken line of a distribution bar; the percent is left out when there is no total.
+    nonisolated static func distributionSpoken(
+        _ stage: String, count: Int, total: Int, share: Double?, _ format: PercentFormat
+    ) -> String {
+        guard let share else { return L("\(stage): \(count) of \(total)") }
+        let percent = format.numberText(share)
+        return L("\(stage): \(count) of \(total), \(percent) percent")
+    }
+
+    /// The spoken line of an alert severity bar; the percent is left out when there is no total.
+    nonisolated static func severitySpoken(
+        _ label: String, count: Int, total: Int, share: Double?, _ format: PercentFormat
+    ) -> String {
+        guard let share else { return L("\(label) severity alerts: \(count) of \(total) total") }
+        let percent = format.numberText(share)
+        return L("\(label) severity alerts: \(count) of \(total) total, \(percent) percent")
+    }
+
     @ViewBuilder
     private func distributionBar(stage: String, count: Int, total: Int) -> some View {
-        let pct = total > 0 ? Double(count) / Double(total) * 100 : 0
+        let pct = PercentFormat.share(count, of: total)
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(ManagementDetail.eventTypeValue(stage))
@@ -378,13 +396,14 @@ struct ProtectView: View {
                         .frame(height: 6)
                     RoundedRectangle(cornerRadius: 2)
                         .fill(Theme.Colors.goldBright)
-                        .frame(width: max(2, geometry.size.width * pct / 100), height: 6)
+                        .frame(width: barFill(geometry.size.width, pct), height: 6)
                 }
             }
             .frame(height: 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(stage): \(count) of \(total), \(percentFormat.numberText(pct)) percent")
+        .accessibilityLabel(
+            Self.distributionSpoken(stage, count: count, total: total, share: pct, percentFormat))
     }
 
     /// The card was the deep dive's; any workspace with Jamf Protect computers shows it.
@@ -452,6 +471,12 @@ struct ProtectView: View {
         }
     }
 
+    /// "3 of 12 (25%)": the share goes through `PercentFormat`, so a total of 0 prints a dash.
+    private func countOfComputers(_ count: Int) -> String {
+        let share = PercentFormat.share(count, of: snapshot.totalComputers)
+        return L("\(count) of \(snapshot.totalComputers) (\(percentFormat.text(share)))")
+    }
+
     /// Tiles with and without a caption share a row, so the grid evens each row's height.
     private var kpiGrid: some View {
         EqualHeightTileGrid(minTileWidth: 220) {
@@ -467,7 +492,7 @@ struct ProtectView: View {
                 StatTile(
                     label: L("Web Protection"),
                     value: "\(snapshot.webProtectionActiveCount)",
-                    sub: L("\(snapshot.webProtectionActiveCount) of \(snapshot.totalComputers) (\(percentFormat.text(snapshot.totalComputers > 0 ? Double(snapshot.webProtectionActiveCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
+                    sub: countOfComputers(snapshot.webProtectionActiveCount),
                     fillsHeight: true
                 )
             }
@@ -476,7 +501,7 @@ struct ProtectView: View {
                 StatTile(
                     label: L("Full Disk Access"),
                     value: "\(snapshot.fullDiskAccessCount)",
-                    sub: L("\(snapshot.fullDiskAccessCount) of \(snapshot.totalComputers) (\(percentFormat.text(snapshot.totalComputers > 0 ? Double(snapshot.fullDiskAccessCount) / Double(snapshot.totalComputers) * 100 : 0)))"),
+                    sub: countOfComputers(snapshot.fullDiskAccessCount),
                     fillsHeight: true
                 )
             }
@@ -575,7 +600,7 @@ struct ProtectView: View {
 
     nonisolated static func alertsFootnote(total: Int, demo: Bool) -> String {
         "Source: \(FigureSource.named("jamf-cli protect alerts", demo: demo)) · "
-            + (total == 1 ? "1 open alert" : "\(DashboardChartExport.count(total)) open alerts")
+            + ExportText.counted(total, "open alert", "open alerts")
     }
 
     private func exportAlertSeverityChart() {
@@ -605,7 +630,7 @@ struct ProtectView: View {
         let count = row.count
         let label = row.label
         let color = row.severity.inApp
-        let pct = total > 0 ? Double(count) / Double(total) * 100 : 0
+        let pct = PercentFormat.share(count, of: total)
 
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -637,13 +662,14 @@ struct ProtectView: View {
 
                     RoundedRectangle(cornerRadius: 2)
                         .fill(color)
-                        .frame(width: max(2, geometry.size.width * pct / 100), height: 6)
+                        .frame(width: barFill(geometry.size.width, pct), height: 6)
                 }
             }
             .frame(height: 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) severity alerts: \(count) of \(total) total, \(percentFormat.numberText(pct)) percent")
+        .accessibilityLabel(
+            Self.severitySpoken(label, count: count, total: total, share: pct, percentFormat))
     }
 
     private var recentAlertsCard: some View {
@@ -1433,7 +1459,7 @@ private struct ProtectAlertsSeverityExport: View {
     var body: some View {
         VStack(spacing: 10) {
             ForEach(rows) { row in
-                let pct = total > 0 ? Double(row.count) / Double(total) * 100 : 0
+                let pct = PercentFormat.share(row.count, of: total)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(row.label)
@@ -1456,7 +1482,7 @@ private struct ProtectAlertsSeverityExport: View {
                                 .fill(Theme.Chart.borders)
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(row.severity.export)
-                                .frame(width: max(2, geo.size.width * pct / 100))
+                                .frame(width: barFill(geo.size.width, pct))
                         }
                     }
                     .frame(height: 10)
@@ -1465,7 +1491,7 @@ private struct ProtectAlertsSeverityExport: View {
             if total > 0 {
                 HStack {
                     Spacer()
-                    Text("Total: " + DashboardChartExport.counted(total, "alert", "alerts"))
+                    Text("Total: " + ExportText.counted(total, "alert", "alerts"))
                         .font(.caption.monospaced().weight(.semibold))
                         .foregroundStyle(Theme.Chart.textSecondary)
                 }
@@ -1474,6 +1500,13 @@ private struct ProtectAlertsSeverityExport: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// The filled part of a share bar: nothing for a share that could not be worked out, else at
+/// least 2 points so a small share still shows.
+private func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
+    share.map { max(2, track * $0 / 100) } ?? 0
+}
+
 #if DEBUG
 #Preview("Protect") { pagePreview(ProtectView()) }
 

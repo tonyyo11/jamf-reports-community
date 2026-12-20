@@ -25,9 +25,11 @@ struct TrendChange: Equatable, Sendable {
 
     /// For a figure that is not a trend metric (the HTML report's P0 count): `unit` is "%" for
     /// a share or score, whose change is in percentage points, and "" for a count.
+    /// `groupsCounts` prints a count as an exported image does (`ExportText.count`); a screen
+    /// leaves it off, since a grouped English number reads as a decimal in some languages.
     init(
         unit: String, polarity: FleetInsightInput.Polarity, first: Double, last: Double,
-        format: PercentFormat
+        format: PercentFormat, groupsCounts: Bool = false
     ) {
         self.format = format
         let isShare = unit == "%"
@@ -38,7 +40,9 @@ struct TrendChange: Equatable, Sendable {
         direction = moved
         size = switch moved {
         case .flat: ""
-        default: isShare ? format.points(abs(delta)) : "\(Int(abs(delta)))"
+        default:
+            isShare ? format.points(abs(delta))
+                : (groupsCounts ? ExportText.count(Int(abs(delta))) : "\(Int(abs(delta)))")
         }
         verdict = switch (moved, polarity) {
         case (.flat, _), (_, .neutral): .neutral
@@ -85,13 +89,15 @@ struct TrendChange: Equatable, Sendable {
     /// after moving did not hold.
     static func takeaway(
         label: String, unit: String, first: Double, last: Double, since: String,
-        format: PercentFormat, range: ClosedRange<Double>? = nil
+        format: PercentFormat, range: ClosedRange<Double>? = nil, groupsCounts: Bool = false
     ) -> String {
         func text(_ value: Double) -> String {
-            unit == "%" ? format.text(value) : "\(Int(value.rounded()))\(unit)"
+            if unit == "%" { return format.text(value) }
+            let whole = Int(value.rounded())
+            return (groupsCounts ? ExportText.count(whole) : "\(whole)") + unit
         }
         let change = TrendChange(unit: unit, polarity: .neutral, first: first, last: last,
-                                 format: format)
+                                 format: format, groupsCounts: groupsCounts)
         let from = text(first), to = text(last)
         switch change.direction {
         case .up: return L("\(label) rose from \(from) to \(to) since \(since).")

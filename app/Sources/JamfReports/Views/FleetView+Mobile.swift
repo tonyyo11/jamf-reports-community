@@ -77,7 +77,7 @@ struct FleetCountRowButton: View {
     }
 
     private func content(chevron: Bool) -> some View {
-        let share = total > 0 ? Double(row.count) / Double(total) * 100 : 0
+        let share = PercentFormat.share(row.count, of: total)
         return HStack(spacing: 10) {
                 if let swatch {
                     RoundedRectangle(cornerRadius: 3).fill(swatch).frame(width: 12, height: 12)
@@ -228,7 +228,7 @@ struct FleetSchoolTiles: View {
             label: row.label,
             value: reporting > 0 ? "\(row.count)" : "—",
             sub: reporting > 0
-                ? sub(percentFormat.text(Double(row.count) / Double(reporting) * 100))
+                ? sub(percentFormat.text(PercentFormat.share(row.count, of: reporting)))
                 : L("Not reported"),
             fillsHeight: true,
             action: reporting > 0 ? row.query.map { query in { query.open() } } : nil,

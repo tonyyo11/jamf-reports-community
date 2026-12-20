@@ -67,7 +67,7 @@ enum SlideImage {
                 metric: metric, title: model.label, series: series,
                 yAxis: metric.unit == "%" ? .percent : .count,
                 definitionChangeDays: model.definitionChanges, definitionChangeReason: reason,
-                takeaway: model.takeawayText,
+                takeaway: model.exportTakeawayText,
                 source: model.figureSource(in: store, demo: snapshot.isDemo),
                 asOf: asOf, story: snapshot.story))
         }
@@ -138,7 +138,7 @@ enum SlideImage {
         let calendar = ChartRenderer.chartCalendar()
         let days = Set(series.flatMap(\.points).map { calendar.startOfDay(for: $0.date) }).sorted()
         guard let first = days.first, let last = days.last else { return nil }
-        return DashboardChartExport.snapshotRange(first: first, last: last, count: days.count)
+        return ExportText.snapshotRange(first: first, last: last, count: days.count)
     }
 
     /// Copy description (D8): the title, the takeaway when the story level shows one, and the

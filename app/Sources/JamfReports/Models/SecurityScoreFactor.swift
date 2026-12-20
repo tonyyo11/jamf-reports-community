@@ -105,8 +105,9 @@ struct SecurityScoreFactor: Sendable, Hashable {
         case .checkedIn:
             return staleDays.map { StaleRule(days: $0, basis: staleBasis).checkedInLabel() }
                 ?? L("Checked in recently")
-        case .mscp: return target.map { L("mSCP: \($0)") } ?? L("mSCP baseline")
-        case .agent: return L("\(target ?? L("Agent")) connected")
+        case .mscp: return target.map { L("mSCP: \(ConfigSchema.displayText($0))") }
+            ?? L("mSCP baseline")
+        case .agent: return L("\(target.map(ConfigSchema.displayText) ?? L("Agent")) connected")
         }
     }
 
@@ -168,7 +169,7 @@ struct SecurityScoreFactor: Sendable, Hashable {
         basis.split(separator: ",").compactMap { entry in
             let id = unescaped(String(entry.split(separator: "=").first ?? ""))
             if id == "crowdstrike", let name = edrAgentName, !name.isEmpty {
-                return L("\(name) connected")
+                return L("\(ConfigSchema.displayText(name)) connected")
             }
             if let label = legacyBasisLabels[id] { return label }
             let (word, target) = idParts(id)

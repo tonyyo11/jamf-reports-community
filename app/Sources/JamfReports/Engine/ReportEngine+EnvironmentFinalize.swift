@@ -222,7 +222,7 @@ extension ReportEngine {
             guard let derived, let recorded else { return (derived, nil, read) }
             return recorded.describes(derived)
                 ? (derived, nil, read)
-                : (nil, "the files now leave out other Macs than the day", read)
+                : (nil, "the files now count a different number of Macs than the day", read)
         }
     }
 

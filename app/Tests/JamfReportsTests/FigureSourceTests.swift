@@ -85,16 +85,16 @@ final class FigureSourceTests: XCTestCase {
             SecurityPostureView.osFootnote(hasTotal: true, total: 1, demo: false),
             "Source: pro report security · 1 device")
         XCTAssertEqual(
-            UpdatesView.planStateFootnote(planTotal: 1, demo: false),
+            UpdatesView.planStateFootnote(hasTotal: true, planTotal: 1, demo: false),
             "Source: pro report update-status · 1 plan tracked")
         XCTAssertEqual(
             SecurityPostureView.osFootnote(hasTotal: true, total: 9, demo: true),
             "Source: demo data · 9 devices")
         XCTAssertEqual(
-            UpdatesView.planStateFootnote(planTotal: 4, demo: false),
+            UpdatesView.planStateFootnote(hasTotal: true, planTotal: 4, demo: false),
             "Source: pro report update-status · 4 plans tracked")
         XCTAssertEqual(
-            UpdatesView.planStateFootnote(planTotal: 4, demo: true),
+            UpdatesView.planStateFootnote(hasTotal: true, planTotal: 4, demo: true),
             "Source: demo data · 4 plans tracked")
         XCTAssertEqual(
             ProtectView.alertsFootnote(total: 1, demo: false),
@@ -113,7 +113,7 @@ final class FigureSourceTests: XCTestCase {
             SecurityPostureView.osFootnote(hasTotal: true, total: 1_234, demo: false),
             "Source: pro report security · 1,234 devices")
         XCTAssertEqual(
-            UpdatesView.planStateFootnote(planTotal: 1_234, demo: false),
+            UpdatesView.planStateFootnote(hasTotal: true, planTotal: 1_234, demo: false),
             "Source: pro report update-status · 1,234 plans tracked")
         XCTAssertEqual(
             ProtectView.alertsFootnote(total: 1_234, demo: false),

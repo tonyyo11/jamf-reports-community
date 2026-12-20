@@ -295,6 +295,10 @@ struct SecurityAgent: Identifiable, Sendable {
     enum Trend: String, Sendable { case up, flat, down }
     var id: String { name }
     let name: String
+    /// `name` and `column` come from config.yaml, so a screen shows them capped and cleaned like
+    /// any file text; `name` stays as written for identity.
+    var displayName: String { ConfigSchema.displayText(name) }
+    var displayColumn: String { ConfigSchema.displayText(column) }
     let installed: Int
     let pct: Double
     let column: String
@@ -1475,8 +1479,13 @@ struct TrendSeries: Identifiable, Sendable {
             if case .compliance = self, complianceIsProxy {
                 return L("Compliance (4-control proxy)")
             }
-            if case .compliance = self, let b = benchmarkLabel, !b.isEmpty { return b }
-            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty { return L("\(e) coverage") }
+            // Both names come from config.yaml: capped and stripped like every file text.
+            if case .compliance = self, let b = benchmarkLabel, !b.isEmpty {
+                return ConfigSchema.displayText(b)
+            }
+            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty {
+                return L("\(ConfigSchema.displayText(e)) coverage")
+            }
             return displayLabel
         }
         var unit: String {

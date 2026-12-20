@@ -180,7 +180,7 @@ struct DeviceRisk: Sendable, Equatable {
         /// static label for everything else.
         func displayLabel(agentName: String?) -> String {
             if case .securityAgentDisconnected = self, let name = agentName, !name.isEmpty {
-                return L("\(name) Disconnected")
+                return L("\(ConfigSchema.displayText(name)) Disconnected")
             }
             return displayLabel
         }
@@ -207,7 +207,7 @@ struct DeviceRisk: Sendable, Equatable {
         /// static remediation for everything else.
         func remediation(agentName: String?) -> String {
             if case .securityAgentDisconnected = self, let name = agentName, !name.isEmpty {
-                return L("Re-link \(name) via its deployment policy.")
+                return L("Re-link \(ConfigSchema.displayText(name)) via its deployment policy.")
             }
             return remediation
         }

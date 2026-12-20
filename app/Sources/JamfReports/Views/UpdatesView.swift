@@ -43,13 +43,12 @@ struct UpdatesView: View {
                         expectedKinds: ["update-status", "update-device-failures"]
                     )
                 }
-                if snapshot.collectedWithNoData {
+                switch Self.screenState(snapshot) {
+                case .collectedNothing:
                     noUpdateDataState
-                // Plans with no device statuses are data too: one failed plan and no statuses
-                // showed "No update status data yet" over a collect five hours old.
-                } else if snapshot.total == 0 && snapshot.planTotal == 0 {
+                case .neverCollected:
                     emptyState
-                } else {
+                case .data:
                     kpiGrid
                     planStateCard
                     statusSummaryCard
@@ -135,9 +134,14 @@ struct UpdatesView: View {
     }
 
     private var errorDevicesSubtitle: String {
-        snapshot.scanFailuresAvailable
-            ? L("Device-level failures")
-            : L("Failure scan not run")
+        Self.errorDevicesCaption(
+            available: snapshot.scanFailuresAvailable, unreadable: snapshot.scanFailuresUnreadable)
+    }
+
+    /// The Error Devices tile's caption: the scan's own, or why there is no count.
+    nonisolated static func errorDevicesCaption(available: Bool, unreadable: Bool) -> String {
+        if available { return L("Device-level failures") }
+        return unreadable ? L("Failure scan could not be read") : L("Failure scan not run")
     }
 
     // MARK: - Sections
@@ -178,7 +182,7 @@ struct UpdatesView: View {
             // donut's percentages divide by it); "Plans Active" misnamed it.
             StatTile(
                 label: L("Total Plans"),
-                value: "\(snapshot.planTotal)",
+                value: Self.totalPlansText(snapshot),
                 sub: L("Update plans tracked"),
                 fillsHeight: true
             )
@@ -234,19 +238,26 @@ struct UpdatesView: View {
         }
     }
 
-    nonisolated static func planStateFootnote(planTotal: Int, demo: Bool) -> String {
-        let plans = planTotal == 1
-            ? "1 plan tracked" : "\(DashboardChartExport.count(planTotal)) plans tracked"
-        return "Source: \(FigureSource.named("pro report update-status", demo: demo)) · \(plans)"
+    /// A file that does not report plan_total names its source and no count, where 0 would say
+    /// no plans are tracked.
+    nonisolated static func planStateFootnote(
+        hasTotal: Bool, planTotal: Int, demo: Bool
+    ) -> String {
+        let source = FigureSource.named("pro report update-status", demo: demo)
+        guard hasTotal else { return "Source: \(source)" }
+        let plans = ExportText.counted(planTotal, "plan tracked", "plans tracked")
+        return "Source: \(source) · \(plans)"
     }
 
     private func exportPlanStateDonut() {
         let slices = snapshot.planStateBreakdown
         let planTotal = snapshot.planTotal
+        let hasTotal = snapshot.planTotalReported
         let result = DashboardChartExport.run(
             title: "Plan State Distribution",
             subtitle: "OS Updates",
-            footnote: Self.planStateFootnote(planTotal: planTotal, demo: workspace.demoMode),
+            footnote: Self.planStateFootnote(
+                hasTotal: hasTotal, planTotal: planTotal, demo: workspace.demoMode),
             suggestedFilename: DashboardChartExport.filename(for: "update-plan-states", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
@@ -308,9 +319,8 @@ struct UpdatesView: View {
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(share.map {
-                    "\(name), \(slice.count) plans, \(percentFormat.numberText($0)) percent"
-                } ?? "\(name), \(slice.count) plans")
+                .accessibilityLabel(
+                    Self.planLegendSpoken(name, count: slice.count, share: share, percentFormat))
             }
         }
     }
@@ -506,13 +516,46 @@ struct UpdatesView: View {
         listed < failing ? L("\(listed) sampled of \(failing)") : L("\(listed) total")
     }
 
+    enum ScreenState: Equatable {
+        /// A file was read and it holds no statuses and no plans.
+        case collectedNothing
+        /// No file, or one that reports no plan total and has no statuses.
+        case neverCollected
+        case data
+    }
+
+    /// Which body the screen shows. Plans with no device statuses are data too: one failed plan
+    /// and no statuses showed "No update status data yet" over a collect five hours old. A file
+    /// that does not report plan_total is not "no plans" (`planTotalReported`).
+    nonisolated static func screenState(_ snapshot: UpdateStatusService.Snapshot) -> ScreenState {
+        if snapshot.collectedWithNoData { return .collectedNothing }
+        if snapshot.total == 0 && snapshot.planTotal == 0 && snapshot.planTotalReported {
+            return .neverCollected
+        }
+        return .data
+    }
+
+    /// The Total Plans tile's figure: a dash when the file did not report a plan total, where 0
+    /// would claim there are no plans.
+    nonisolated static func totalPlansText(_ snapshot: UpdateStatusService.Snapshot) -> String {
+        snapshot.planTotalReported ? "\(snapshot.planTotal)" : "—"
+    }
+
     /// The pill for a plan state, read the way the donut and the tiles read it.
     static func pillTone(for state: String) -> Pill.Tone {
-        switch UpdateStatusService.planStateKind(for: state) {
-        case .completed: .teal
-        case .failed, .exception, .canceled: .danger
-        case .inProgress: .muted
-        }
+        let kind = UpdateStatusService.planStateKind(for: state)
+        if kind == .completed { return .teal }
+        return kind.isFailure ? .danger : .muted
+    }
+
+    /// The spoken line for a plan-state legend row; the share is left out when there is no total.
+    /// A `String` is not looked up in the catalog, so the line goes through `L`.
+    nonisolated static func planLegendSpoken(
+        _ name: String, count: Int, share: Double?, _ percentFormat: PercentFormat
+    ) -> String {
+        guard let share else { return L("\(name), \(count) plans") }
+        let percent = percentFormat.numberText(share)
+        return L("\(name), \(count) plans, \(percent) percent")
     }
 
     /// The spoken line for a status bar; the share is left out when there is no total to divide.
@@ -652,7 +695,7 @@ private struct UpdatesPlanStateDonutExport: View {
                     }
                 }
                 if planTotal > 0 {
-                    Text("Total: " + DashboardChartExport.counted(planTotal, "plan", "plans"))
+                    Text("Total: " + ExportText.counted(planTotal, "plan", "plans"))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x475569))
                         .padding(.top, 4)

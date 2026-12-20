@@ -227,14 +227,38 @@ final class PercentFormatTests: XCTestCase {
 
     // MARK: - The class stays closed
 
+    /// What the scan below counts as a percentage printed by hand.
+    private static let percentPrintPattern = [
+        #"%\.[0-9]f%%"#, #"%\.[0-9]f pp"#, #""%\.[0-9]f", [^)]*\)\)(%|pp)"#,
+        #"\.rounded\(\)\)\)%"#, #"Int\([^()]*\)\)%"#, #""[0-9]+\.[0-9]+%""#,
+        #"\(Int\([^"]*\)\) percent"#,
+        // The Trends axis once printed `"\(whole)%"`, which none of the above matched.
+        #"\\\(whole\)%"#,
+    ].joined(separator: "|")
+
+    /// The scan must see the hand-built forms it exists to stop, the axis one included.
+    func testTheScanSeesAHandBuiltPercent() throws {
+        let pattern = try NSRegularExpression(pattern: Self.percentPrintPattern)
+        let lines = [
+            #"return isPercentMetric ? "\(whole)%" : "n""#,
+            #"Text("\(Int(share.rounded()))%")"#,
+            #"String(format: "%.1f%%", value)"#,
+        ]
+        for line in lines {
+            let hits = pattern.numberOfMatches(
+                in: line, range: NSRange(location: 0, length: line.utf16.count))
+            XCTAssertGreaterThan(hits, 0, line)
+        }
+    }
+
     /// A percentage printed outside `PercentFormat` would ignore `display.percent_decimals`.
-    /// Axis ticks, SVG coordinates and data labels from jamf-cli are not shares on screen.
+    /// SVG coordinates, config thresholds and data labels from jamf-cli are not shares on screen;
+    /// the Trends axis is, and prints through the formatter.
     func testNoPercentageIsPrintedOutsideTheFormatter() throws {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports", isDirectory: true)
-        let pattern = try NSRegularExpression(pattern:
-            #"%\.[0-9]f%%|%\.[0-9]f pp|"%\.[0-9]f", [^)]*\)\)(%|pp)|\.rounded\(\)\)\)%|Int\([^()]*\)\)%|"[0-9]+\.[0-9]+%"|\(Int\([^"]*\)\) percent"#)
+        let pattern = try NSRegularExpression(pattern: Self.percentPrintPattern)
         let allowed: [String: Int] = [
             "Models/PercentFormat.swift": 0,
             // The patch record's fallback label when jamf-cli sends none; no screen shows it.

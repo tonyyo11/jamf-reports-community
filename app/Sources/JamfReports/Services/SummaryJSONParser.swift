@@ -466,9 +466,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
     /// included), so the figures and the marker that describes them stay one day's. The same
     /// for a population this run measured as empty (`withholds`): its nil figures say none is
     /// kept, so the morning's would sit beside a count of zero. A match share (Protect, Security
-    /// Cloud) is also kept only from a day that left out the same devices
-    /// (`RecordedFleetScope.sameDevicesLeftOut`): finalize may withhold a new match, and the
-    /// share it keeps must not describe other Macs than the marker beside it.
+    /// Cloud) is also kept only from a day that left out as many devices
+    /// (`RecordedFleetScope.sameDevicesLeftOut`, which compares counts, not which devices):
+    /// finalize may withhold a new match, and the share it keeps was counted over as many
+    /// left-out devices as the marker beside it names.
     func filling(from older: DailySummary) -> DailySummary {
         let differs = withholds(from: older)
         let olderIsReal = older.complianceIsProxy == false && complianceIsProxy != false

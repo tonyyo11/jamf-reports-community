@@ -441,13 +441,25 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(snapshot(planTotal: 0, []).plansCompletedFromStates, 0, "no plans at all")
     }
 
-    func testThePlanPillAgreesWithTheDonutOnEverySpelling() {
-        XCTAssertEqual(UpdatesView.pillTone(for: "PlanCompleted"), .teal)
-        XCTAssertEqual(UpdatesView.pillTone(for: "PLAN_COMPLETED"), .teal)
-        for state in ["PlanFailed", "PLAN_FAILED", "plan_exception", "PlanCanceled"] {
+    /// A canceled plan is a user action: gray on the donut, muted on the pill, and not counted
+    /// by Failing Plans. The donut colour and the pill tone are read side by side so they cannot
+    /// part again.
+    func testThePlanPillAndTheDonutAgreeOnEverySpelling() {
+        let gray: UInt32 = 0x8E8E93
+        for state in ["PlanCompleted", "PLAN_COMPLETED"] {
+            XCTAssertEqual(UpdatesView.pillTone(for: state), .teal, state)
+            XCTAssertEqual(UpdateStatusService.planStateColor(for: state), 0x30D158, state)
+        }
+        for state in ["PlanFailed", "PLAN_FAILED", "plan_exception"] {
             XCTAssertEqual(UpdatesView.pillTone(for: state), .danger, state)
+            XCTAssertNotNil(UpdateStatusService.planStateColor(for: state), state)
+        }
+        for state in ["PlanCanceled", "PLAN_CANCELED", "PlanCancelled"] {
+            XCTAssertEqual(UpdatesView.pillTone(for: state), .muted, state)
+            XCTAssertEqual(UpdateStatusService.planStateColor(for: state), gray, state)
         }
         XCTAssertEqual(UpdatesView.pillTone(for: "PendingPlanValidation"), .muted)
+        XCTAssertNil(UpdateStatusService.planStateColor(for: "PendingPlanValidation"))
     }
 
     func testPlanTilesShowADashAndTheReasonWhenStatesWereNotReported() {
@@ -469,6 +481,27 @@ final class UpdateStatusServiceTests: XCTestCase {
                        "\(name) update status, 5 update statuses")
         XCTAssertEqual(UpdatesView.statusSpoken(slice, of: 10, format),
                        "\(name) update status, 50 percent, 5 update statuses")
+    }
+
+    /// The plan legend's spoken row is built with `L`, like the status bar's, so VoiceOver speaks
+    /// the app's language; with no plan total it names the count and no percent.
+    func testAPlanLegendRowSpeaksNoPercentWithoutATotal() {
+        let format = PercentFormat.whole
+        XCTAssertEqual(
+            UpdatesView.planLegendSpoken("Completed", count: 4, share: nil, format),
+            "Completed, 4 plans")
+        XCTAssertEqual(
+            UpdatesView.planLegendSpoken("Completed", count: 4, share: 40, format),
+            "Completed, 4 plans, 40 percent")
+        // `L` returns English under test, so the proof is that the line carries the pseudo mark.
+        Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(
+                UpdatesView.planLegendSpoken("Completed", count: 4, share: nil, format)
+                    .contains("\u{27E6}"))
+            XCTAssertTrue(
+                UpdatesView.planLegendSpoken("Completed", count: 4, share: 40, format)
+                    .contains("\u{27E6}"))
+        }
     }
 
     func testFailuresSnapshotReportsScanAvailable() throws {
@@ -526,6 +559,103 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(snapshot.failedPlans.count, 2)
         XCTAssertTrue(snapshot.errorDevices.isEmpty)
         XCTAssertNotNil(snapshot.sourceDates["update-device-failures"])
+    }
+
+    /// A file with no `plan_total` and no `plan_state_summary` reports nothing about plans: the
+    /// 0 the decoder falls back to is no figure, so the plan tiles and the empty screen must
+    /// not read it as "no plans".
+    func testAFileThatDoesNotReportPlansIsNotSaidToHaveNone() throws {
+        func load(_ json: String) throws -> UpdateStatusService.Snapshot {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("us-plans-\(UUID().uuidString).json")
+            try Data(json.utf8).write(to: url)
+            addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+            return try XCTUnwrap(UpdateStatusService.load(from: url))
+        }
+        let silent = try load(#"[{"total": 0, "status_summary": []}]"#)
+        XCTAssertFalse(silent.planTotalReported)
+        XCTAssertNil(silent.plansCompletedFromStates, "no plan figures: unknown, not 0")
+        XCTAssertNil(silent.plansFailedFromStates)
+        XCTAssertFalse(silent.collectedWithNoData, "a file silent about plans is not 'no data'")
+
+        let none = try load(#"[{"total": 0, "status_summary": [], "plan_total": 0,"#
+            + #" "plan_state_summary": []}]"#)
+        XCTAssertTrue(none.planTotalReported)
+        XCTAssertEqual(none.plansCompletedFromStates, 0, "a reported 0 is a true 0")
+        XCTAssertTrue(none.collectedWithNoData)
+
+        let scan = try load(#"[{"total": 3, "status_summary": [], "error_devices": [],"#
+            + #" "failed_plans": []}]"#)
+        XCTAssertTrue(scan.scanFailuresAvailable)
+        XCTAssertFalse(scan.planTotalReported, "a scan file with no plan_total is silent too")
+
+        XCTAssertEqual(UpdatesView.totalPlansText(silent), "—", "unreported: a dash, not 0")
+        XCTAssertEqual(UpdatesView.totalPlansText(none), "0", "reported as 0: a true 0")
+
+        // The body each file gets: silent about plans is data with dashes, a reported 0 with
+        // no statuses is "collected nothing", and no file at all is "never collected".
+        XCTAssertEqual(UpdatesView.screenState(silent), .data)
+        XCTAssertEqual(UpdatesView.screenState(none), .collectedNothing)
+        XCTAssertEqual(UpdatesView.screenState(.empty), .neverCollected)
+        XCTAssertEqual(UpdatesView.screenState(scan), .data)
+
+        // The exported donut's footnote names the source and no count for a silent file.
+        XCTAssertEqual(
+            UpdatesView.planStateFootnote(hasTotal: false, planTotal: 0, demo: false),
+            "Source: pro report update-status")
+        XCTAssertEqual(
+            UpdatesView.planStateFootnote(hasTotal: true, planTotal: 0, demo: false),
+            "Source: pro report update-status · 0 plans tracked")
+    }
+
+    /// With no summary file the scan is the only file there is. Unreadable, it still dates the
+    /// chip and still says so, as it does beside a readable summary.
+    func testAnUnreadableScanAloneIsDatedAndFlagged() throws {
+        let scanURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("udf-alone-\(UUID().uuidString).json")
+        try Data("not json".utf8).write(to: scanURL)
+        addTeardownBlock { try? FileManager.default.removeItem(at: scanURL) }
+
+        let snapshot = UpdateStatusService.load(statusURL: nil, failuresURL: scanURL)
+        XCTAssertTrue(snapshot.scanFailuresUnreadable)
+        XCTAssertFalse(snapshot.scanFailuresAvailable)
+        XCTAssertNotNil(snapshot.sourceDates["update-device-failures"])
+        XCTAssertEqual(UpdatesView.screenState(snapshot), .neverCollected,
+                       "no summary file: the screen says no status data, as before")
+    }
+
+    func testAFailureScanThatCannotBeReadIsNotSaidToBeUnrun() throws {
+        let tmp = FileManager.default.temporaryDirectory
+        let statusURL = tmp.appendingPathComponent("us-ok-\(UUID().uuidString).json")
+        let scanURL = tmp.appendingPathComponent("udf-bad-\(UUID().uuidString).json")
+        try Data("""
+        [{"total": 10, "status_summary": [], "plan_total": 0, "plan_state_summary": []}]
+        """.utf8).write(to: statusURL)
+        try Data("not json".utf8).write(to: scanURL)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: statusURL)
+            try? FileManager.default.removeItem(at: scanURL)
+        }
+
+        let snapshot = UpdateStatusService.load(statusURL: statusURL, failuresURL: scanURL)
+        XCTAssertFalse(snapshot.scanFailuresAvailable)
+        XCTAssertTrue(snapshot.scanFailuresUnreadable)
+        XCTAssertNotNil(
+            snapshot.sourceDates["update-device-failures"],
+            "the freshness chip shows the newest file on disk, read or not")
+        XCTAssertEqual(
+            UpdatesView.errorDevicesCaption(available: false, unreadable: true),
+            "Failure scan could not be read")
+        XCTAssertEqual(
+            UpdatesView.errorDevicesCaption(available: false, unreadable: false),
+            "Failure scan not run")
+        XCTAssertEqual(
+            UpdatesView.errorDevicesCaption(available: true, unreadable: false),
+            "Device-level failures")
+
+        let unrun = UpdateStatusService.load(statusURL: statusURL, failuresURL: nil)
+        XCTAssertFalse(unrun.scanFailuresUnreadable, "no failure file at all is not unreadable")
+        XCTAssertNil(unrun.sourceDates["update-device-failures"], "no file, no date")
     }
 
     func testScanWithBothListsNullIsAScanWithNoFailures() throws {

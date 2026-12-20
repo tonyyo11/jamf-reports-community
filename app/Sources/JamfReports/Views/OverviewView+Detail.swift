@@ -231,10 +231,10 @@ extension OverviewView {
         let fleet = overviewWholeFleetCount
         return VStack(alignment: .leading, spacing: Theme.Metrics.detailSectionGap) {
             PageHeader(
-                kicker: agent.name,
+                kicker: agent.displayName,
                 breadcrumbs: [Breadcrumb(label: L("Overview"), action: { popDrillDown() })],
-                title: agent.name,
-                subtitle: L("\(agent.installed) installed · mapped from \(agent.column)")
+                title: agent.displayName,
+                subtitle: L("\(agent.installed) installed · mapped from \(agent.displayColumn)")
             )
             // DRAFT — needs visual verification at PageScaffold.minSupportedWidth. An HStack
             // left the tile without a caption shorter than its neighbour; the grid gives
@@ -253,7 +253,7 @@ extension OverviewView {
             Card(padding: Theme.Metrics.cardPad) {
                 VStack(alignment: .leading, spacing: Theme.Metrics.detailCardContentGap) {
                     detailProgressRow(
-                        label: agent.name,
+                        label: agent.displayName,
                         value: agent.pct,
                         trailing: percentFormat.text(agent.pct),
                         color: agent.isAtRisk ? Theme.Colors.warn : Theme.Colors.ok

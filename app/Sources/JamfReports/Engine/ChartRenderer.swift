@@ -325,7 +325,8 @@ enum ChartRenderer {
             return TrendChange.takeaway(
                 label: label, unit: yAxis == .percent ? "%" : "", first: first.value,
                 last: last.value, since: dayLabel(first.date, calendar: calendar, withYear: true),
-                format: format, range: TrendChange.range(of: points.map(\.value)))
+                format: format, range: TrendChange.range(of: points.map(\.value)),
+                groupsCounts: true)
         }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
@@ -363,14 +364,14 @@ enum ChartRenderer {
         else { return nil }
         let unit = yAxis == .percent ? "%" : ""
         func value(_ v: Double) -> String {
-            unit == "%" ? format.text(v) : "\(Int(v.rounded()))"
+            unit == "%" ? format.text(v) : ExportText.count(Int(v.rounded()))
         }
         func day(_ d: Date) -> String { dayLabel(d, calendar: calendar, withYear: true) }
         let high = "High \(value(highlights.high.value)) (\(day(highlights.high.date)))"
         let low = "low \(value(highlights.low.value)) (\(day(highlights.low.date)))"
         guard let change = highlights.largestChange else { return "\(high), \(low)." }
         let size = TrendChange(unit: unit, polarity: .neutral, first: change.from.value,
-                               last: change.to.value, format: format).pillText
+                               last: change.to.value, format: format, groupsCounts: true).pillText
         return "\(high), \(low), largest change \(size) (\(day(change.to.date)))."
     }
 
@@ -517,7 +518,7 @@ enum ChartRenderer {
             if fraction > 0.07 {
                 let mid = startAngle + sweep / 2
                 let r = (outerR + innerR) / 2
-                let label = slice.count >= 1000 ? "\(slice.count / 1000)k" : "\(slice.count)"
+                let label = sliceLabel(slice.count, ringWidth: outerR - innerR)
                 drawText(ctx: ctx, text: label,
                          at: CGPoint(x: centerX + r * cos(mid), y: centerY + r * sin(mid)),
                          fontSize: 13, color: white, alignment: .center, bold: true)
@@ -529,7 +530,7 @@ enum ChartRenderer {
                                    width: innerR * 2, height: innerR * 2))
         drawText(ctx: ctx, text: "Total", at: CGPoint(x: centerX, y: centerY - 12),
                  fontSize: 12, color: muted, alignment: .center)
-        drawText(ctx: ctx, text: "\(total)", at: CGPoint(x: centerX, y: centerY + 10),
+        drawText(ctx: ctx, text: ExportText.count(total), at: CGPoint(x: centerX, y: centerY + 10),
                  fontSize: 20, color: ink, alignment: .center, bold: true)
 
         drawDonutLegend(ctx: ctx, slices: slices, startX: ringAreaWidth + 10,
@@ -543,6 +544,24 @@ enum ChartRenderer {
         }
     }
 
+    /// A slice's count inside the ring: the grouped number when it fits the ring, else thousands
+    /// rounded to the nearest ("2k" for 1,999). From 999,500 up the "k" form would read
+    /// "1000k", so the full number stands even where it is wider than the ring.
+    static func sliceLabel(_ count: Int, ringWidth: CGFloat) -> String {
+        let full = ExportText.count(count)
+        if count < 1000 || count >= 999_500
+            || textWidth(full, fontSize: 13, bold: true) <= ringWidth - 8 {
+            return full
+        }
+        return "\((count + 500) / 1000)k"
+    }
+
+    /// One legend row: "macOS 26: 1,000 (81%)".
+    static func donutLegendText(_ slice: DonutSlice) -> String {
+        "\(slice.label): \(ExportText.count(slice.count))"
+            + " (\(PercentFormat.whole.text(slice.pct)))"
+    }
+
     private static func drawDonutLegend(
         ctx: CGContext, slices: [DonutSlice], startX: CGFloat, centerY: CGFloat, maxWidth: CGFloat
     ) {
@@ -554,8 +573,7 @@ enum ChartRenderer {
             ctx.setFillColor(slice.color)
             ctx.fill(CGRect(x: startX, y: y - Style.swatch / 2,
                             width: Style.swatch, height: Style.swatch))
-            let text = "\(slice.label): \(slice.count) (\(PercentFormat.whole.text(slice.pct)))"
-            drawText(ctx: ctx, text: fitted(text, fontSize: Style.legendFont,
+            drawText(ctx: ctx, text: fitted(donutLegendText(slice), fontSize: Style.legendFont,
                                             maxWidth: maxWidth - (labelX - startX)),
                      at: CGPoint(x: labelX, y: y), fontSize: Style.legendFont, color: ink,
                      alignment: .left)
