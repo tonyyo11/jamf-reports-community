@@ -63,3 +63,21 @@ final class ReadSequence {
 
     func isLatest(_ ticket: Int) -> Bool { ticket == latest }
 }
+
+/// A reload asked for while the screen's own load runs. The load may have read the source before
+/// the change that asked, so the ask is kept and run once the load lands, not dropped.
+struct PendingReload {
+    private var isPending = false
+
+    /// True when the reload runs now; false when it was kept for `take`.
+    mutating func request(whileLoading: Bool) -> Bool {
+        if whileLoading { isPending = true }
+        return !whileLoading
+    }
+
+    /// Whether a reload was kept; clears it.
+    mutating func take() -> Bool {
+        defer { isPending = false }
+        return isPending
+    }
+}
