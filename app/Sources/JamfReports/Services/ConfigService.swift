@@ -309,8 +309,9 @@ enum ConfigService {
         case invalidProfile(String)
         case pathTraversal
         case symlinkDestination(URL)
-        /// The workspaces folder is a symbolic link into shared or synced storage.
-        case linkedWorkspacesFolder(URL)
+        /// The workspaces folder is a symbolic link that sits in or leads to shared or synced
+        /// storage, and where it leads.
+        case linkedWorkspacesFolder(link: URL, target: URL)
         case missingConfig(URL)
         case credentialKey(String)
         case invalidTopLevel
@@ -328,8 +329,8 @@ enum ConfigService {
             case .invalidProfile(let profile): ProfileName.invalidMessage(profile)
             case .pathTraversal: L("Refusing config path with a '..' component.")
             case .symlinkDestination(let url): L("Refusing to write symlink: \(url.path)")
-            case .linkedWorkspacesFolder(let url):
-                L("The workspace location \((url.path as NSString).abbreviatingWithTildeInPath) is a symbolic link into a shared or synced folder, where another Mac could change what it points to, so nothing was saved. In Settings, under Workspace location, choose the folder again to use the folder the link leads to. If your administrator sets the location, ask them to point it at that folder directly. Then save again.")
+            case .linkedWorkspacesFolder(let link, let target):
+                L("The workspace location \(ConfigService.shownPath(link)) is a symbolic link to \(ConfigService.shownPath(target)). It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so nothing was saved. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then save again.")
             case .missingConfig(let url): L("No config.yaml at \(url.path)")
             case .credentialKey(let key): L("Refusing to load credential-shaped key: \(key)")
             case .invalidTopLevel: L("config.yaml must contain a top-level mapping.")
@@ -820,24 +821,41 @@ enum ConfigService {
         throw ConfigError.symlinkDestination(folder)
     }
 
-    /// A save refuses a workspaces folder that is itself a link into shared or synced storage.
-    /// `configURL` resolves the root before `rejectLinkedWorkspaceFolder` sees the path, so a
-    /// root replaced by a link would read as the plain local folder it leads to. `lstat` on the
-    /// root's own name, as stored (not resolved). The storage is judged by the root's parent
-    /// (`provider(for:)` resolves links, so the root's own path would read as where it leads)
-    /// and by where the link leads; a link made on a local disk keeps working.
+    /// A save refuses a workspaces folder that is itself a link that sits in or leads to shared
+    /// or synced storage. `configURL` resolves the root before `rejectLinkedWorkspaceFolder`
+    /// sees the path, so a root replaced by a link would read as the plain local folder it
+    /// leads to. `lstat` on the root's own name, as stored (not resolved). Every link on the way
+    /// is judged by its parent folder (`provider(for:)` resolves links, so a link's own path would
+    /// read as where it leads), and the end of the chain by where it leads: a local link to a
+    /// shared folder is refused, and so is one whose shared end a peer has pointed back at a
+    /// local folder. A chain of links on a local disk keeps working.
     static func rejectLinkedWorkspacesFolder(
         for operation: String, under root: URL? = nil,
         isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
     ) throws {
-        let stored = root ?? ProfileService.workspacesRoot()
-        guard FileManager.isLink(stored),
-              isSharedStorage(stored.deletingLastPathComponent())
-                || isSharedStorage(stored.resolvingSymlinksInPath())
-        else { return }
+        let stored = (root ?? ProfileService.workspacesRoot()).standardizedFileURL
+        guard FileManager.isLink(stored) else { return }
+        var hop = stored
+        var depth = 0
+        var shared = false
+        while !shared, depth < 32, FileManager.isLink(hop),
+              let next = try? FileManager.default.destinationOfSymbolicLink(atPath: hop.path) {
+            shared = isSharedStorage(hop.deletingLastPathComponent())
+            hop = URL(fileURLWithPath: next, relativeTo: hop.deletingLastPathComponent())
+                .absoluteURL
+            depth += 1
+        }
+        let target = stored.resolvingSymlinksInPath()
+        guard shared || isSharedStorage(target) else { return }
         AppLogger.event(.collect, .error,
             "\(operation) refused: the workspaces folder is a link into shared storage")
-        throw ConfigError.linkedWorkspacesFolder(stored)
+        throw ConfigError.linkedWorkspacesFolder(link: stored, target: target)
+    }
+
+    /// A path for a message: `~` for home, control characters out (a link's destination is text
+    /// a peer chose).
+    private static func shownPath(_ url: URL) -> String {
+        ConfigSchema.displayText((url.path as NSString).abbreviatingWithTildeInPath)
     }
 
     private static func rejectSymlinkDestination(_ url: URL) throws {

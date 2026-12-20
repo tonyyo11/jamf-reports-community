@@ -58,9 +58,9 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
             guard case ConfigService.ConfigError.linkedWorkspacesFolder = error else {
                 return XCTFail("expected linkedWorkspacesFolder, got \(error)", line: line)
             }
-            XCTAssertTrue(
-                (error as? LocalizedError)?.errorDescription?.contains("nothing was saved")
-                    == true, line: line)
+            let text = (error as? LocalizedError)?.errorDescription ?? ""
+            XCTAssertTrue(text.contains("nothing was saved"), line: line)
+            XCTAssertTrue(text.contains("is a symbolic link to ~/"), text, line: line)
         }
     }
 
@@ -137,6 +137,36 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         try save(chosen)
         XCTAssertTrue(FileManager.default.fileExists(
             atPath: target.appendingPathComponent("\(profile)/config.yaml").path))
+    }
+
+    func testALocalLinkToAShareLinkThatAPeerPointedBackAtALocalFolderIsRefused() throws {
+        let planted = try folder("planted")
+        let shared = try mountPath()
+        try link(shared, to: planted)
+        let root = home.appendingPathComponent("local-link", isDirectory: true)
+        try link(root, to: shared)
+
+        assertRefused { try save(root) }
+        assertRefused { try saveNotify(root) }
+        XCTAssertEqual(try entries(in: planted), [], "the peer's folder gained nothing")
+    }
+
+    func testAChainOfLinksOnALocalDiskStillSaves() throws {
+        let target = try folder("chain-target")
+        let middle = home.appendingPathComponent("chain-middle", isDirectory: true)
+        try link(middle, to: target)
+        let root = home.appendingPathComponent("chain-root", isDirectory: true)
+        try link(root, to: middle)
+        try save(root)
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: target.appendingPathComponent("\(profile)/config.yaml").path))
+    }
+
+    func testARootWrittenWithATrailingDotIsStillJudged() throws {
+        let root = try mountPath()
+        try link(root, to: try folder("elsewhere"))
+        let dotted = URL(fileURLWithPath: root.path + "/.", isDirectory: true)
+        assertRefused { try save(dotted) }
     }
 
     func testTheSeamJudgesTheRootsParentAndWhereTheLinkLeads() throws {
