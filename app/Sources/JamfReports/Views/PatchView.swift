@@ -931,7 +931,7 @@ struct PatchTitlesTableExport: View {
                 PatchStatusRow(
                     title: "An application title far longer than its column, number \(index)",
                     id: "t\(index)", onLatest: 1_100, onOther: 134, total: 1_234,
-                    latest: "2024.12.3.1234567-beta.2.rc1", compliancePct: "89.1%")
+                    latest: "2024.12.3.1234567-beta.2.rc1", compliancePct: "89%")
             },
             omitted: 1_234)
     }
