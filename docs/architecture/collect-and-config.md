@@ -307,8 +307,9 @@ sets (a name) or clears (nil) one `Slot` through `saveBlock`. The first write on
 the Platform kinds to it and a block without the slot would not; a School workspace gets none), so
 the next run collects the same kinds, and leaves the old keys in place (they are not read once the block
 exists; `environment.old_keys` suggests deleting them). When jamf-cli cannot say what that profile
-is, the write is refused and the file stays as it was, since a block is not written from a guess
-about the login; a collect never waits on this (it asks nothing of the block). It refuses with a
+is, a write that would seed the Platform slot from it is refused and the file stays as it was, since
+a block is not written from a guess about the login (a Platform slot write sets the slot itself and
+asks nothing); a collect never waits on this (it asks nothing of the block). It refuses with a
 `WriteError`: `invalidProfile`, `invalidSlotProfile`, `mdmIsTheWorkspace` (the Jamf Pro and Jamf
 School slots always name the workspace), `configDoesNotLoad`, `protectHasNoProfile` and
 `workspaceAuthUnknown`. The operator's write
@@ -796,9 +797,11 @@ path (`/JSSResource`), every second segment after the resource, by position. A p
 the last API root of the row's product (Jamf Pro `api`, `uapi`, `JSSResource`; School `api`; Protect
 `app`, `graphql`; Security Cloud `risk`) and keeps 16 segments from there, so a long server path
 cannot push the root out; a word in front of the API that is another product's root belongs to the
-server and goes with the rest. A call with no root becomes `/{id}`, except on a Security Cloud row,
-which starts it at its last version (`/v1/login`). In a Classic path the position rule counts from
-the last `JSSResource`. Then `LogRedactor.redactedForSharing` runs over each stored path.
+server and goes with the rest. The start is found on the raw segments, so a server word that reads like a selector cannot hide the
+root; a value that equals a root word only shortens the path. A call with no root becomes `/{id}`,
+except on a Security Cloud row, which starts at its last version, taking a `risk` right before it
+(`/v1/login`, `/risk/v2/devices`). In a Classic path the position rule counts from the
+`JSSResource` the path starts at. Then `LogRedactor.redactedForSharing` runs over each stored path.
 A `[resp body …]` line is given to a call only while no earlier body is
 still owed. The record (`SourceTiming`) is `source-timing.json` under `WorkspacePaths.diagnosticsDir`:
 newest run only, 0600 through `AtomicInstall.write` inside the hold, so a second run cannot write

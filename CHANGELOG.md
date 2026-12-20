@@ -575,11 +575,11 @@ versions in this repository map to git tags.
 - A diagnostic bundle refused because the workspace folder is a link on shared storage now says so in the app's language, without the advice about disk space and permissions that does not apply to it.
 - Present's check for a daily summary and the Trends last-run time no longer count a summaries folder that is a link.
 - Source timing keeps a saved path from the API's own root, by product: a word in front of it that belongs to the server's path (another product's root, or a path long enough to push the API out of view) is dropped with the rest, and a Jamf Pro or School call with no root of its own is stored as `{id}`.
+- Source timing keeps a saved path from the API's own root, by product: a word in front of it that belongs to the server's path (another product's root, or a path long enough to push the API out of view) is dropped with the rest, and a call with no root of its own is stored as `{id}` (a Security Cloud call is kept from its version).
 - A Mac or School device scan, the patch release dates and the patch title-by-title snapshot that cannot be written now record why (the snapshot could not be written on this Mac), as other sources do; a title-by-title snapshot that cannot be written shows as a failed run instead of nothing.
-- Connecting Protect or a Platform profile to an older workspace file whose jamf-cli profile cannot be read no longer guesses the Platform slot into the new profiles block: the app says jamf-cli could not read the profile and leaves config.yaml as it was.
+- Connecting a Protect or Security Cloud profile to an older workspace file whose jamf-cli profile cannot be read no longer guesses the Platform slot into the new profiles block: the app says jamf-cli could not read the profile and leaves config.yaml as it was. Connecting a Platform profile asks nothing of jamf-cli and is never held up by it.
 - A config.yaml that appears while a workspace is set up is left alone, and the run log now says so in words that fit every case. A refused workspace link is named by its folder in the run log, not its path.
-- A link planted at a workspace, change-log or merged-workspaces folder name after the app checked it is refused instead of followed when the folder is made owner-only.
-- The Source timing documentation now matches what is stored: the limits on a saved file, when a result is forgotten, and how much of a long jamf-cli log is read.
+- A link planted at a workspace, run-log, change-log or merged-workspaces folder name after the app checked it is refused instead of followed when the folder is made owner-only. A folder the app cannot open is logged and the workspace is still set up.
 
 ## [2.12.0] - 2026-11-23
 
