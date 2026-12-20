@@ -5367,6 +5367,46 @@
         }
       }
     },
+    "%@ has another hard link, so it cannot be merged. Nothing was changed. Make an independent copy of it (duplicate it in Finder, delete the original, then rename the copy) and merge again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat einen weiteren Hardlink und kann deshalb nicht zusammengeführt werden. Es wurde nichts geändert. Erstellen Sie eine unabhängige Kopie der Datei (im Finder duplizieren, das Original löschen, dann die Kopie umbenennen) und führen Sie die Zusammenführung erneut aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene otro enlace físico, por lo que no se puede fusionar. No se cambió nada. Cree una copia independiente del archivo (duplíquelo en Finder, elimine el original y cambie el nombre de la copia) y vuelva a fusionar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a un autre lien physique ; il ne peut donc pas être fusionné. Rien n’a été modifié. Créez-en une copie indépendante (dupliquez-le dans le Finder, supprimez l’original, puis renommez la copie) et relancez la fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha un altro collegamento fisico, quindi non può essere unito. Non è stato modificato nulla. Ne crei una copia indipendente (la duplichi nel Finder, elimini l’originale, poi rinomini la copia) e unisca di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ には別のハードリンクがあるため、マージできません。何も変更されていません。独立したコピーを作成し（Finder で複製し、元のファイルを削除してから、コピーの名前を変更）、もう一度マージしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tem outro link físico, então não pode ser mesclado. Nada foi alterado. Crie uma cópia independente dele (duplique-o no Finder, exclua o original e renomeie a cópia) e mescle novamente."
+          }
+        }
+      }
+    },
     "%@ has data protection off." : {
       "localizations" : {
         "de" : {
@@ -18429,86 +18469,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld arquivos deste espaço de trabalho movidos para o arquivo morto"
-          }
-        }
-      }
-    },
-    "%lld folder to copy" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Ordner zu kopieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld carpeta por copiar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dossier à copier"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld cartella da copiare"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピー対象フォルダ: %lld"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pasta a copiar"
-          }
-        }
-      }
-    },
-    "%lld folders to copy" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Ordner zu kopieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld carpetas por copiar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dossiers à copier"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld cartelle da copiare"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コピー対象フォルダ: %lld"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pastas a copiar"
           }
         }
       }
@@ -115773,42 +115733,42 @@
         }
       }
     },
-    "Nothing is lost. Close this sheet and choose Resume on the Environment card to continue." : {
+    "Nothing is lost. Close this sheet, fix what the message names, and choose Resume on the Environment card. If the file is gone or cannot be fixed, choose Start over, then merge again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es geht nichts verloren. Schließen Sie dieses Blatt und wählen Sie auf der Umgebungskarte „Fortsetzen“, um weiterzumachen."
+            "value" : "Es geht nichts verloren. Schließen Sie dieses Blatt, beheben Sie, was die Meldung nennt, und wählen Sie auf der Umgebungskarte „Fortsetzen“. Wenn die Datei fehlt oder sich nicht beheben lässt, wählen Sie „Neu beginnen“ und führen Sie die Zusammenführung dann erneut aus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pierde nada. Cierre esta hoja y elija Reanudar en la tarjeta Entorno para continuar."
+            "value" : "No se pierde nada. Cierre esta hoja, corrija lo que indica el mensaje y elija Reanudar en la tarjeta Entorno. Si el archivo ya no existe o no se puede corregir, elija Empezar de nuevo y vuelva a fusionar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n’est perdu. Fermez cette feuille et choisissez Reprendre sur la carte Environnement pour continuer."
+            "value" : "Rien n’est perdu. Fermez cette feuille, corrigez ce que le message indique, puis choisissez Reprendre sur la carte Environnement. Si le fichier a disparu ou ne peut pas être corrigé, choisissez Recommencer, puis relancez la fusion."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non si perde nulla. Chiudere questo foglio e scegliere Riprendi nella scheda Ambiente per continuare."
+            "value" : "Non si perde nulla. Chiudere questo foglio, correggere quanto indicato dal messaggio e scegliere Riprendi nella scheda Ambiente. Se il file non esiste più o non è possibile correggerlo, scegliere Ricomincia, quindi unire di nuovo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "失われたものはありません。このシートを閉じ、「環境」カードで「再開」を選んで続行してください。"
+            "value" : "失われたものはありません。このシートを閉じ、メッセージに示された内容を修正してから、「環境」カードで「再開」を選んでください。ファイルが見つからない場合や修正できない場合は、「最初からやり直す」を選び、もう一度マージしてください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada se perde. Feche esta folha e escolha Retomar no cartão Ambiente para continuar."
+            "value" : "Nada se perde. Feche esta folha, corrija o que a mensagem indica e escolha Retomar no cartão Ambiente. Se o arquivo não existir mais ou não puder ser corrigido, escolha Recomeçar e mescle novamente."
           }
         }
       }

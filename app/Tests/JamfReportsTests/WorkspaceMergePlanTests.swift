@@ -69,18 +69,13 @@ final class WorkspaceMergePlanTests: XCTestCase {
         XCTAssertTrue(archived.archive?.hasPrefix(p.mergedFolder) == true)
     }
 
-    func testBackupsPastTheKeepCountStayWithTheSource() throws {
-        func backup(_ ws: String, _ name: String, label: String) throws {
-            try write(#"{"label":"\#(label)"}"#, ws, "backups/\(name)/manifest.json")
+    /// A backup folder is read by no step: it stays in the source folder the merge moves.
+    func testNoBackupIsPlannedForCopying() throws {
+        for day in 10..<14 {
+            try write("{}", src, "backups/202601\(day)T000000/manifest.json")
+            try write("{}", tgt, "backups/202602\(day)T000000/manifest.json")
         }
-        for day in 10..<20 { try backup(tgt, "202602\(day)T000000", label: "scheduled-x") }
-        for day in 10..<20 { try backup(src, "202601\(day)T000000", label: "scheduled-x") }
-        try backup(src, "20260105T000000", label: "manual-keep")
-        let copied = steps(try plan(), .backups).map { URL(fileURLWithPath: $0.source).lastPathComponent }
-        XCTAssertEqual(copied, ["20260105T000000"])
-        // Fewer than the keep count in total: every one is copied.
-        for day in 12..<20 { try fm.removeItem(at: root.appendingPathComponent("\(tgt)/backups/202602\(day)T000000")) }
-        XCTAssertEqual(steps(try plan(), .backups).count, 1 + 8)
+        XCTAssertTrue(steps(try plan(), .backups).isEmpty)
     }
 
     func testSummaries() throws {
@@ -126,7 +121,7 @@ final class WorkspaceMergePlanTests: XCTestCase {
         // Both absent from the target: plain copies (the archive is only a fallback).
         XCTAssertEqual(steps(p, .runHistory).map(\.action), [.copy, .copy])
         XCTAssertFalse(paths.contains { $0.contains("claim") || $0.contains("hosts") })
-        XCTAssertEqual(steps(p, .backups).map(\.action), [.copyFolder])
+        XCTAssertTrue(steps(p, .backups).isEmpty)
     }
 
     func testSourceProductLoginsTheTargetLacksAreListed() throws {
@@ -288,5 +283,75 @@ final class WorkspaceMergePlanTests: XCTestCase {
         let copied = steps(try plan(), .runHistory).map { URL(fileURLWithPath: $0.source)
             .lastPathComponent }
         XCTAssertEqual(Set(copied), ["s.20260201-000000.log", "notes.txt"])
+    }
+}
+
+// MARK: - Hard links
+
+extension WorkspaceMergePlanTests {
+    private func hardLink(_ ws: String, _ rel: String) throws {
+        let file = root.appendingPathComponent(ws).appendingPathComponent(rel)
+        try fm.linkItem(
+            at: file, to: file.deletingLastPathComponent().appendingPathComponent("zz-second-name"))
+    }
+
+    private func assertHardLinked(
+        _ ws: String, _ rel: String, line: UInt = #line
+    ) throws {
+        XCTAssertThrowsError(try plan(), "\(ws)/\(rel)", line: line) { error in
+            guard case WorkspaceMergePlan.PlanError.hardLinked(let path) = error else {
+                return XCTFail("expected hardLinked, got \(error)", line: line)
+            }
+            // Both names of the file are regular files with two links, so either one is named.
+            let folder = (rel as NSString).deletingLastPathComponent
+            XCTAssertTrue(
+                [rel, folder + "/zz-second-name"].contains { path == "\(ws)/\($0)" },
+                path, line: line)
+        }
+    }
+
+    /// A second name for a file leaves its bytes reachable from outside the merge, so the copy
+    /// would carry another file's content: the plan refuses it and names the file and its side.
+    func testASourceFileWithAnotherHardLinkRefusesThePlan() throws {
+        let rel = "jamf-cli-data/computers/c_2026-01-01_000000.json"
+        try write("a", src, rel)
+        try hardLink(src, rel)
+        try assertHardLinked(src, rel)
+    }
+
+    func testEverySourceListingChecksItsFilesLinkCount() throws {
+        for rel in ["jamf-cli-data/state/overview.last",
+                    "snapshots/summaries/summary_2026-01-02.json",
+                    "automation/logs/a.log"] {
+            try write("x", src, rel)
+            try hardLink(src, rel)
+            try assertHardLinked(src, rel)
+            try fm.removeItem(at: root.appendingPathComponent(src).appendingPathComponent(rel))
+            try fm.removeItem(at: root.appendingPathComponent(src)
+                .appendingPathComponent(rel).deletingLastPathComponent()
+                .appendingPathComponent("zz-second-name"))
+        }
+    }
+
+    /// The target file a step reads (to compare, archive or replace) is checked; one nothing
+    /// reads is not a reason to refuse the merge.
+    func testATargetFileAStepReadsWithAnotherHardLinkRefusesThePlanAndOneNothingReadsDoesNot() throws {
+        let rel = "jamf-cli-data/computers/c_2026-01-04_000000.json"
+        try write("source", src, rel)
+        try write("target", tgt, rel)
+        try hardLink(tgt, rel)
+        try assertHardLinked(tgt, rel)
+        try fm.removeItem(at: root.appendingPathComponent(tgt)
+            .appendingPathComponent("jamf-cli-data/computers/zz-second-name"))
+        let unread = "jamf-cli-data/computers/c_2026-01-09_000000.json"
+        try write("only", tgt, unread)
+        try hardLink(tgt, unread)
+        XCTAssertNoThrow(try plan())
+    }
+
+    func testAHardLinkedBackupFileIsNotAReasonToRefuseTheMerge() throws {
+        try write("{}", src, "backups/20260105T000000/manifest.json")
+        try hardLink(src, "backups/20260105T000000/manifest.json")
+        XCTAssertNoThrow(try plan())
     }
 }

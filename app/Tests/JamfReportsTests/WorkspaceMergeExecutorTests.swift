@@ -170,12 +170,14 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         XCTAssertEqual(read(url(tgt, "jamf-cli-data/state/overview.last")), "2026-02-01T00:00:00Z")
         XCTAssertFalse(fm.fileExists(atPath: url(tgt, "jamf-cli-data/state/overview.fail").path))
         XCTAssertEqual(read(url(tgt, "automation/logs/a.log")), "l")
-        XCTAssertEqual(read(url(tgt, "backups/scheduled-1/manifest.json")), "1")
+        XCTAssertNil(read(url(tgt, "backups/scheduled-1/manifest.json")),
+                     "a backup stays with the moved source folder")
         XCTAssertNotNil(read(merged(j).appendingPathComponent("archive/config/config.yaml")))
 
         XCTAssertFalse(fm.fileExists(atPath: root.appendingPathComponent(src).path))
         let moved = merged(j).appendingPathComponent("workspace")
         XCTAssertTrue(fm.fileExists(atPath: moved.appendingPathComponent("config.yaml").path))
+        XCTAssertEqual(read(moved.appendingPathComponent("backups/scheduled-1/manifest.json")), "1")
         // Nothing the source held is deleted.
         for rel in sourceFiles {
             let inside = String(rel.dropFirst(src.count + 1))
@@ -617,13 +619,21 @@ extension WorkspaceMergeExecutorTests {
         XCTAssertFalse(fm.fileExists(atPath: merged(j).appendingPathComponent("workspace").path))
     }
 
-    func testBackupCopyRemovesAStaleStagedCopy() async throws {
-        let backups = url(tgt, "backups")
-        let leftover = backups.appendingPathComponent(".scheduled-1.tmp-\(UUID().uuidString)")
-        try fm.createDirectory(at: leftover, withIntermediateDirectories: true)
-        try await WorkspaceMergeExecutor.run(try journal(), deps: deps())
-        XCTAssertFalse(fm.fileExists(atPath: leftover.path))
-        XCTAssertEqual(read(url(tgt, "backups/scheduled-1/manifest.json")), "1")
+    /// A journal written by v2.12.0 plans a `.copyFolder` step for a backup; it must still run, and
+    /// it leaves the backup in the source folder that the merge then moves.
+    func testAnOlderJournalsBackupStepLeavesTheBackupWhereItIs() async throws {
+        var j = try journal()
+        j.plan.steps.insert(
+            WorkspaceMergePlan.Step(
+                area: .backups, action: .copyFolder,
+                source: url(src, "backups/scheduled-1").path,
+                target: url(tgt, "backups/scheduled-1").path, archive: nil),
+            at: 0)
+        try await WorkspaceMergeExecutor.run(j, deps: deps())
+        XCTAssertFalse(fm.fileExists(atPath: url(tgt, "backups").path))
+        XCTAssertEqual(
+            read(merged(j).appendingPathComponent("workspace/backups/scheduled-1/manifest.json")),
+            "1")
     }
 }
 
@@ -1008,5 +1018,111 @@ extension WorkspaceMergeExecutorTests {
         try await stopped(try journal(), after: 1)
         try await WorkspaceMergeExecutor.startOver(target: tgt, deps: deps())
         XCTAssertNil(started())
+    }
+}
+
+// MARK: - Checked copies
+
+extension WorkspaceMergeExecutorTests {
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var fired = false
+        func first() -> Bool { lock.withLock { defer { fired = true }; return !fired } }
+    }
+
+    private func linkSecondName(_ ws: String, _ rel: String) throws {
+        let file = url(ws, rel)
+        try fm.linkItem(
+            at: file, to: file.deletingLastPathComponent().appendingPathComponent("zz-second-name"))
+    }
+
+    private func assertStepRefuses(
+        _ j: WorkspaceMergeJournal, line: UInt = #line
+    ) async throws {
+        do {
+            try await WorkspaceMergeExecutor.run(j, deps: deps())
+            XCTFail("the step must refuse", line: line)
+        } catch WorkspaceMergeExecutor.RunError.step {}
+    }
+
+    /// The plan checks the link count, but a file can gain a name after it; the copy checks again.
+    func testAFileThatGainedAHardLinkAfterPlanningIsNotCopied() async throws {
+        let rel = snap + "c_2026-01-01_000000.json"
+        let j = try journal()
+        try linkSecondName(src, rel)
+        try await assertStepRefuses(j)
+        XCTAssertFalse(fm.fileExists(atPath: url(tgt, rel).path))
+    }
+
+    func testAReplacingStateFileThatGainedAHardLinkAfterPlanningIsNotInstalled() async throws {
+        let rel = "jamf-cli-data/state/overview.last"
+        let j = try journal()
+        try linkSecondName(src, rel)
+        try await assertStepRefuses(j)
+        XCTAssertEqual(read(url(tgt, rel)), "2026-01-01T00:00:00Z")
+    }
+
+    /// A status file that cannot be read ends the step; it is not copied as a plain file.
+    func testAHardLinkedStatusFileIsRefusedAndNeverCopiedUnstripped() async throws {
+        let rel = "automation/l.one_status.json"
+        try write(#"{"exit_code":0,"attention":[{"code":"x"}]}"#, src, rel)
+        let j = try journal()
+        try linkSecondName(src, rel)
+        try await assertStepRefuses(j)
+        XCTAssertFalse(fm.fileExists(atPath: url(tgt, rel).path))
+    }
+
+    func testAStatusFileThatIsNotJSONIsCopiedAsItIs() async throws {
+        try write("not json", src, "automation/l.one_status.json")
+        try await WorkspaceMergeExecutor.run(try journal(), deps: deps())
+        XCTAssertEqual(read(url(tgt, "automation/l.one_status.json")), "not json")
+    }
+
+    /// The source folder is swapped for a link after every earlier check, between the step's
+    /// checks and its copy: the checked open refuses it.
+    func testASourceFolderSwappedForALinkJustBeforeTheCopyIsRefused() async throws {
+        let j = try journal()
+        let kind = url(src, "jamf-cli-data/computers")
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        let once = Once()
+        do {
+            try await WorkspaceMergeExecutor.$beforeCopy.withValue({ _ in
+                guard once.first() else { return }
+                try? FileManager.default.moveItem(at: kind, to: elsewhere)
+                try? FileManager.default.createSymbolicLink(at: kind, withDestinationURL: elsewhere)
+            }) { try await WorkspaceMergeExecutor.run(j, deps: deps()) }
+            XCTFail("a folder swapped for a link must stop the copy")
+        } catch WorkspaceMergeExecutor.RunError.step {}
+        XCTAssertNotNil(try? fm.destinationOfSymbolicLink(atPath: kind.path))
+        XCTAssertFalse(fm.fileExists(atPath: url(tgt, snap + "c_2026-01-01_000000.json").path))
+    }
+
+    func testACopiedLogKeepsTheSourcesModificationTime() async throws {
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: url(src, "automation/logs/a.log").path)
+        try await WorkspaceMergeExecutor.run(try journal(), deps: deps())
+        let copied = try fm.attributesOfItem(atPath: url(tgt, "automation/logs/a.log").path)
+        XCTAssertEqual((copied[.modificationDate] as? Date)?.timeIntervalSince1970, 1_700_000_000)
+        XCTAssertEqual(copied[.posixPermissions] as? Int, 0o600)
+    }
+
+    /// The workspaces folder itself is a link (a synced folder repointed by the settings): the
+    /// plan's workspace paths have it resolved and its merged and archive paths do not, so one
+    /// step can hold both forms and each must still open below the root.
+    func testAMergeUnderALinkedWorkspacesFolderCompletes() async throws {
+        let linked = fm.temporaryDirectory
+            .appendingPathComponent("jrc-linked-root-\(UUID().uuidString)")
+        try fm.createSymbolicLink(at: linked, withDestinationURL: root)
+        addTeardownBlock { try? FileManager.default.removeItem(at: linked) }
+        XCTAssertNotEqual(linked.path, linked.resolvingSymlinksInPath().path)
+        setenv("JRC_TEST_WORKSPACES_ROOT", linked.path, 1)
+        let j = WorkspaceMergeJournal(
+            plan: try WorkspaceMergePlan.make(source: src, target: tgt, root: linked), done: 0)
+        XCTAssertTrue(j.plan.steps.contains { $0.action == .archiveSource })
+        try await WorkspaceMergeExecutor.run(j, deps: deps())
+        XCTAssertEqual(read(url(tgt, snap + "c_2026-01-01_000000.json")), "a")
+        XCTAssertEqual(read(merged(j).appendingPathComponent(
+            "archive/snapshots/computers/c_2026-01-04_000000.json")), "source")
+        XCTAssertNil(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
     }
 }

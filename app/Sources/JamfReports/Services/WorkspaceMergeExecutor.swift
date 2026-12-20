@@ -314,8 +314,8 @@ enum WorkspaceMergeExecutor {
         switch step.action {
         case .copy:
             let isStatus = step.area == .runHistory && target.lastPathComponent.hasSuffix("_status.json")
-            if isStatus, let stripped = try? strippedStatus(source) {
-                if exists(target), !isRegular(target) || BoundedFile.sha256Hex(target) != Self.sha256(stripped) {
+            if isStatus, let stripped = try strippedStatus(source) {
+                if exists(target), !isRegular(target) || hash(target) != Self.sha256(stripped) {
                     try copyFallback(step, source: source, target: target, plan: plan)
                 } else if !exists(target) {
                     try place(stripped, at: target, mode: 0o600)
@@ -356,7 +356,10 @@ enum WorkspaceMergeExecutor {
             try prepareParent(of: archive)
             try FileManager.default.moveItem(at: target, to: archive)
         case .copyFolder:
-            try copyFolder(source, to: target)
+            // A plan from before backups stayed with the moved source folder: this one stays too.
+            AppLogger.event(.collect, .notice,
+                "merge: backup folder \(ConfigSchema.displayText(source.lastPathComponent)) "
+                    + "stays in the moved source folder")
         case .tail(let tail):
             try await perform(tail, plan: plan, deps: deps)
         }
@@ -443,8 +446,14 @@ enum WorkspaceMergeExecutor {
         if !exists(sourceArchive) { try place(source, at: sourceArchive) }
         // From the two originals, so a second run writes the same file.
         func summary(_ url: URL) throws -> DailySummary {
-            try SummaryJSONParser.decode(BoundedFile.read(
-                url, limit: SummaryJSONParser.maxSummaryFileBytes, followSymlinks: false))
+            let workspaces = try root(for: url)
+            let data: Data
+            do {
+                data = try BoundedFile.read(
+                    url, limit: SummaryJSONParser.maxSummaryFileBytes, followSymlinks: false,
+                    inside: workspaces)
+            } catch { throw StepError(reason(of: error, reading: url)) }
+            return try SummaryJSONParser.decode(data)
         }
         let filled = try summary(targetArchive).filling(from: summary(sourceArchive))
         let encoder = JSONEncoder()
@@ -452,8 +461,8 @@ enum WorkspaceMergeExecutor {
         let data = try encoder.encode(filled)
         // The target is the original (first run) or this output (a rerun); anything else
         // changed after a crash and is not replaced unseen.
-        let current = BoundedFile.sha256Hex(target)
-        guard isRegular(target), current == BoundedFile.sha256Hex(targetArchive)
+        let current = hash(target)
+        guard isRegular(target), current == hash(targetArchive)
                 || current == SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined()
         else { throw StepError("\(ConfigSchema.displayText(target.lastPathComponent)) changed since the merge began") }
         try requireNoLinkedAncestor(target)
@@ -531,8 +540,8 @@ enum WorkspaceMergeExecutor {
 
     /// Both are regular files with the same SHA-256.
     private static func sameBytes(_ a: URL, _ b: URL) -> Bool {
-        guard isRegular(a), isRegular(b), let hash = BoundedFile.sha256Hex(a) else { return false }
-        return hash == BoundedFile.sha256Hex(b)
+        guard isRegular(a), isRegular(b), let digest = hash(a) else { return false }
+        return digest == hash(b)
     }
 
     /// Copies `source` to `destination` when nothing is there; the same bytes there is done.
@@ -549,7 +558,7 @@ enum WorkspaceMergeExecutor {
         try prepareParent(of: destination)
         let staged = AtomicInstall.stagedURL(for: destination)
         do {
-            try FileManager.default.copyItem(at: source, to: staged)
+            try copyFile(source, to: staged)
             try AtomicInstall.installExclusive(staged, at: destination)
         } catch {
             AtomicInstall.discard(staged)
@@ -558,14 +567,22 @@ enum WorkspaceMergeExecutor {
     }
 
     /// The source's status file without the open attention items: `AttentionLog` reads the
-    /// newest file's set, so a copied one would replace the target's.
-    private static func strippedStatus(_ source: URL) throws -> Data {
+    /// newest file's set, so a copied one would replace the target's. Nil when the file is not a
+    /// JSON object (it is then copied as it is); a refusal to read it ends the step.
+    private static func strippedStatus(_ source: URL) throws -> Data? {
         try requireNoLinkedAncestor(source)
         try requireRegular(source)
-        let data = try BoundedFile.read(source, limit: BoundedFile.documentLimit, followSymlinks: false)
-        guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw StepError("\(ConfigSchema.displayText(source.lastPathComponent)) is not a status record")
+        let workspaces = try root(for: source)
+        let data: Data
+        do {
+            data = try BoundedFile.read(
+                source, limit: BoundedFile.documentLimit, followSymlinks: false,
+                inside: workspaces)
+        } catch {
+            throw StepError(reason(of: error, reading: source))
         }
+        guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        else { return nil }
         object["attention"] = nil
         object["attention_at"] = nil
         return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
@@ -598,7 +615,7 @@ enum WorkspaceMergeExecutor {
         try prepareParent(of: destination)
         let staged = AtomicInstall.stagedURL(for: destination)
         do {
-            try FileManager.default.copyItem(at: source, to: staged)
+            try copyFile(source, to: staged)
             try AtomicInstall.install(staged, at: destination)
         } catch {
             AtomicInstall.discard(staged)
@@ -606,39 +623,47 @@ enum WorkspaceMergeExecutor {
         }
     }
 
-    private static func copyFolder(_ source: URL, to destination: URL) throws {
-        guard !exists(destination) else { return }
-        guard !FileManager.isLink(source) else {
-            throw StepError("\(ConfigSchema.displayText(source.lastPathComponent)) is a link")
-        }
-        try requireNoLinkedAncestor(source)
-        try prepareParent(of: destination)
-        removeStagedCopies(of: destination)
-        let staged = AtomicInstall.stagedURL(for: destination, isDirectory: true)
-        do {
-            try FileManager.default.copyItem(at: source, to: staged)
-            try AtomicInstall.installExclusive(staged, at: destination)
-        } catch {
-            AtomicInstall.discard(staged)
-            throw error
+    /// Runs once the checks on a file have passed and before it is opened to be copied; a test
+    /// swaps the file or its folder here, and the open must still refuse the swap.
+    @TaskLocal static var beforeCopy: @Sendable (URL) -> Void = { _ in }
+
+    /// `BoundedFile.copy` of `source` to `staged`, a refusal turned into a step reason.
+    private static func copyFile(_ source: URL, to staged: URL) throws {
+        let workspaces = try root(for: source)
+        beforeCopy(source)
+        do { try BoundedFile.copy(from: source, to: staged, inside: workspaces) } catch {
+            throw StepError(reason(of: error, reading: source))
         }
     }
 
-    /// Hidden `.<name>.tmp-*` folders a crashed copy of this backup left (real folders only,
-    /// never a link): our own staged copies, which would otherwise stay forever.
-    private static func removeStagedCopies(of destination: URL) {
-        let parent = destination.deletingLastPathComponent()
-        let prefix = ".\(destination.lastPathComponent).tmp-"
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: parent.path)) ?? []
-        for name in names where name.hasPrefix(prefix) {
-            let url = parent.appendingPathComponent(name)
-            var info = stat()
-            guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { continue }
-            do { try FileManager.default.removeItem(at: url) } catch {
-                AppLogger.event(.collect, .error,
-                                "merge staging not removed: \(error.englishDescription)")
-            }
+    /// Why a checked read or copy of `url` refused, naming the entry.
+    private static func reason(of error: Error, reading url: URL) -> String {
+        let name = ConfigSchema.fullDisplayText(url.lastPathComponent).text
+        switch error {
+        case BoundedFile.Failure.unreadable(ELOOP): return "\(name) is a link"
+        case BoundedFile.Failure.unreadable(EMLINK): return "\(name) has another hard link"
+        case BoundedFile.Failure.notRegular: return "\(name) is not a regular file"
+        case BoundedFile.Failure.tooLarge: return "\(name) is larger than the merge reads"
+        case BoundedFile.CopyFailure.cannotWrite(let code):
+            return "a copy of \(name) could not be written: \(String(cString: strerror(code)))"
+        default: return "\(name) \(error.englishDescription)"
         }
+    }
+
+    /// The workspaces root in the form `url` is written in, for `inside:`.
+    private static func root(for url: URL) throws -> URL {
+        guard let root = WorkspaceMergePlan.workspacesRoot(containing: url) else {
+            let name = ConfigSchema.fullDisplayText(url.lastPathComponent).text
+            throw StepError("\(name) is not in the workspaces folder")
+        }
+        return root
+    }
+
+    /// SHA-256 of the regular file at `url`, read below the workspaces root; nil when it is
+    /// unreadable or refused (a link below the root, a second hard link, not a regular file).
+    private static func hash(_ url: URL) -> String? {
+        WorkspaceMergePlan.workspacesRoot(containing: url)
+            .flatMap { BoundedFile.fingerprint(url, inside: $0)?.sha256 }
     }
 
     private static func prepareParent(of url: URL) throws {

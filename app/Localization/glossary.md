@@ -27,6 +27,7 @@ config.yaml and every config key, command, flag, path and file name, anything in
 | schedule (noun) | planification | programación | Zeitplan | agendamento | pianificazione | スケジュール |
 | background item | élément en arrière-plan | elemento en segundo plano | Hintergrundobjekt | item em segundo plano | elemento in background | バックグラウンド項目 |
 | backup | sauvegarde | copia de seguridad | Backup | backup | backup | バックアップ |
+| hard link | lien physique | enlace físico | Hardlink | link físico | collegamento fisico | ハードリンク |
 | fleet | parc | flota | Flotte | frota | parco dispositivi | フリート |
 | device | appareil | dispositivo | Gerät | dispositivo | dispositivo | デバイス |
 | computer | ordinateur | ordenador | Computer | computador | computer | コンピュータ |

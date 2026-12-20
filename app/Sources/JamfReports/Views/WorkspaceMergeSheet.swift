@@ -81,7 +81,7 @@ struct WorkspaceMergeSheet: View {
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
         case .failed(let text):
             banner(text, .danger)
-            Text(L("Nothing is lost. Close this sheet and choose Resume on the Environment card to continue."))
+            Text(L("Nothing is lost. Close this sheet, fix what the message names, and choose Resume on the Environment card. If the file is gone or cannot be fixed, choose Start over, then merge again."))
                 .font(.callout).foregroundStyle(Theme.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -186,13 +186,12 @@ struct WorkspaceMergeSheet: View {
 
     /// One phrase per action the area has, in a fixed order.
     static func phrases(_ counts: [String: Int]) -> [String] {
-        let order = ["copy", "copyFolder", "skipIdentical", "fillSummary", "replaceState",
+        let order = ["copy", "skipIdentical", "fillSummary", "replaceState",
                      "archiveSource", "archiveTarget"]
         return order.compactMap { name in
             guard let n = counts[name], n > 0 else { return nil }
             switch name {
             case "copy": return L("\(n) to copy")
-            case "copyFolder": return n == 1 ? L("\(n) folder to copy") : L("\(n) folders to copy")
             case "skipIdentical": return L("\(n) already the same")
             case "fillSummary":
                 return n == 1 ? L("\(n) summary filled in") : L("\(n) summaries filled in")

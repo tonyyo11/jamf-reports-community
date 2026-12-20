@@ -217,6 +217,79 @@ enum BoundedFile {
         return FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
     }
 
+    /// A refusal of `copy` that is not about reading the source (`Failure` is that side).
+    enum CopyFailure: LocalizedError, Equatable {
+        /// The source's size or modification time moved while it was copied, or it ended early.
+        case changedWhileCopying
+        /// The new file could not be created or written with this errno (EEXIST: name taken).
+        case cannotWrite(Int32)
+
+        var errorDescription: String? {
+            switch self {
+            case .changedWhileCopying: "changed while it was being copied"
+            case .cannotWrite(let code): "could not be written: \(String(cString: strerror(code)))"
+            }
+        }
+    }
+
+    /// Runs once the source is open, before it is read; a test changes the file here.
+    @TaskLocal static var afterCopyOpen: @Sendable () -> Void = {}
+
+    /// The regular file at `source` copied to a new file at `destination`, which must not exist
+    /// and is created 0600 with no extended attributes. `source` is opened as `read(inside:)`
+    /// opens it: a link at any component below `root` and a second hard link are refused. Exactly
+    /// the size `fstat` gave at open is copied, and a source whose size or modification time moved
+    /// meanwhile is refused; the copy takes the source's modification time, which readers that
+    /// rank files by age depend on. A failed copy leaves no `destination`.
+    static func copy(from source: URL, to destination: URL, inside root: URL) throws {
+        let input = try openRegular(source, followSymlinks: false, inside: root)
+        defer { close(input) }
+        var before = stat()
+        guard fstat(input, &before) == 0 else { throw Failure.unreadable(errno) }
+        afterCopyOpen()
+        let output = open(
+            destination.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard output >= 0 else { throw CopyFailure.cannotWrite(errno) }
+        var finished = false
+        defer {
+            close(output)
+            if !finished { unlink(destination.path) }
+        }
+        var buffer = [UInt8](repeating: 0, count: 1_048_576)
+        var remaining = Int(max(before.st_size, 0))
+        while remaining > 0 {
+            let count = Darwin.read(input, &buffer, min(remaining, buffer.count))
+            if count < 0, errno == EINTR { continue }
+            guard count >= 0 else { throw Failure.unreadable(errno) }
+            // Zero before the opened size is reached: the file shrank under the copy.
+            guard count > 0 else { throw CopyFailure.changedWhileCopying }
+            try writeAll(output, buffer, count: count)
+            remaining -= count
+        }
+        var after = stat()
+        guard fstat(input, &after) == 0, after.st_size == before.st_size,
+              after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec,
+              after.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec
+        else { throw CopyFailure.changedWhileCopying }
+        var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), before.st_mtimespec]
+        guard futimens(output, &times) == 0 else { throw CopyFailure.cannotWrite(errno) }
+        finished = true
+    }
+
+    private static func writeAll(_ descriptor: Int32, _ bytes: [UInt8], count: Int) throws {
+        var written = 0
+        while written < count {
+            let n = bytes.withUnsafeBytes { raw in
+                raw.baseAddress.map {
+                    Darwin.write(descriptor, $0 + written, count - written)
+                } ?? -1
+            }
+            if n < 0, errno == EINTR { continue }
+            guard n > 0 else { throw CopyFailure.cannotWrite(n < 0 ? errno : EIO) }
+            written += n
+        }
+    }
+
     /// SHA-256 of the regular file at `url`, hashed in 1 MB chunks through `openChecked`, so
     /// a workbook of any size is neither held in memory nor read twice. Exactly the size
     /// `fstat` gave at open is hashed, so a file a peer keeps growing cannot stretch the read.
