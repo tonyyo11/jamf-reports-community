@@ -179,9 +179,10 @@ final class SchoolDeviceHealthTests: XCTestCase {
         }
     }
 
-    /// The record reader is `ReportEngine.recordRows`, so a School list reads as every other
-    /// saved list does: a `results` envelope is its rows, and the loader-only envelopes are not.
-    func test_theSchoolRecordReaderIsTheOneEveryOtherListUses() throws {
+    /// The record reader is `ReportEngine.recordRows`, so a School list reads as the lists the
+    /// loader and the server-health reductions read do: a `results` envelope is its rows, and
+    /// the loader-only envelopes are not.
+    func test_theSchoolRecordReaderIsRecordRows() throws {
         let row = #"{"id":1}"#
         // The answer each payload has, pinned here and not read back from the reader.
         let answers: [(text: String, rows: Int?)] = [

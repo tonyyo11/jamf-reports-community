@@ -155,6 +155,21 @@ final class FleetScoreGapTests: XCTestCase {
                 + "ways. Each workspace's own Trends shows its score.")
     }
 
+    /// One gap day that is mark-only and one that is a changed factor: the footnote cannot call
+    /// all of them the upgrade.
+    func testAGapOfBothCausesNamesTheChangedFactor() throws {
+        let older = SecurityScoreFactor.withoutDefinitionMarks(full)
+        let m = try model([
+            ("a", [day(1, score: 70, basis: older), day(2, score: 70, basis: older)]),
+            ("b", [day(1, score: 80, basis: full), day(2, score: 80, basis: slim)]),
+        ])
+        XCTAssertEqual(m.scoreGap?.days, ["2026-12-01", "2026-12-02"])
+        XCTAssertEqual(m.scoreGap?.markOnly, false)
+        XCTAssertTrue(
+            try XCTUnwrap(FleetWorkbookEmitter.scoreGapNote(m))
+                .contains(FleetRollup.scoreGroupCause))
+    }
+
     // MARK: A clean fleet
 
     /// Workspaces on one definition draw the weighted mean as before, with no note and a break

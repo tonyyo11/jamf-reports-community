@@ -79,7 +79,6 @@ final class FleetRollupScoreGroupTests: XCTestCase {
         let out = try rollup(twoWorkspaces(a: Self.older, b: Self.upgraded))
         XCTAssertNil(try score(out).value)
         XCTAssertEqual(out.withheld, [FleetRollup.scoreGroupMarkNote])
-        XCTAssertTrue(FleetRollup.scoreGroupMarkNote.contains("\"Checked in\" two ways"))
     }
 
     func testOneDefinitionKeepsTheDeviceWeightedScore() throws {
@@ -140,36 +139,49 @@ final class FleetRollupScoreGroupTests: XCTestCase {
 
     // MARK: Each reader of the group figure
 
+    /// Two groups with no score: one whose workspaces differ in a factor or weight, one whose
+    /// differ only in how "Checked in" counts. Each reader says the cause of its own.
+    private var groupsWithNoScore: [(members: [Member], note: String)] {
+        [(twoWorkspaces(a: Self.lighter, b: Self.heavier), FleetRollup.scoreGroupNote),
+         (twoWorkspaces(a: Self.older, b: Self.upgraded), FleetRollup.scoreGroupMarkNote)]
+    }
+
     func testTheFleetCSVReadsTheScoreAsDashesAndSaysWhy() throws {
-        let csv = FleetReportEmitter.csv(
-            for: try rollup(twoWorkspaces(a: Self.lighter, b: Self.heavier)))
-        let lines = csv.split(separator: "\n").map(String.init)
-        XCTAssertTrue(lines.contains("Security Score,—,—,—"), "\(lines)")
-        XCTAssertTrue(lines.contains { $0.contains(FleetRollup.scoreGroupNote) }, "\(lines)")
-        XCTAssertFalse(csv.contains("Security Score,0"), "\(lines)")
-        XCTAssertFalse(csv.contains("Security Score,60"), "\(lines)")
+        for (members, note) in groupsWithNoScore {
+            let csv = FleetReportEmitter.csv(for: try rollup(members))
+            let lines = csv.split(separator: "\n").map(String.init)
+            XCTAssertTrue(lines.contains("Security Score,—,—,—"), "\(lines)")
+            // CSV doubles the quotes inside a quoted field.
+            let field = note.replacingOccurrences(of: "\"", with: "\"\"")
+            XCTAssertTrue(lines.contains { $0.contains(field) }, "\(lines)")
+            XCTAssertFalse(csv.contains("Security Score,0"), "\(lines)")
+            XCTAssertFalse(csv.contains("Security Score,60"), "\(lines)")
+        }
     }
 
     func testTheFleetSummaryScoreRowReadsDashesAndCarriesTheNote() throws {
-        let all = try cells(twoWorkspaces(a: Self.lighter, b: Self.heavier), sheet: "Fleet Summary")
-        let label = try XCTUnwrap(all.first { $0.col == 0 && $0.text == "Security Score" })
-        let row = all.filter { $0.row == label.row }.sorted { $0.col < $1.col }.map(\.text)
-        XCTAssertEqual(row, ["Security Score", "—", "—", "—"])
-        XCTAssertTrue(all.contains { $0.text == "Note: " + FleetRollup.scoreGroupNote })
+        for (members, note) in groupsWithNoScore {
+            let all = try cells(members, sheet: "Fleet Summary")
+            let label = try XCTUnwrap(all.first { $0.col == 0 && $0.text == "Security Score" })
+            let row = all.filter { $0.row == label.row }.sorted { $0.col < $1.col }.map(\.text)
+            XCTAssertEqual(row, ["Security Score", "—", "—", "—"])
+            XCTAssertTrue(all.contains { $0.text == "Note: " + note }, note)
+        }
     }
 
     func testTheSecurityPostureSheetReadsDashesAndSaysWhyInTheFreeRowBelow() throws {
-        let all = try cells(
-            twoWorkspaces(a: Self.lighter, b: Self.heavier), sheet: "Security Posture")
-        let label = try XCTUnwrap(all.first { $0.col == 0 && $0.text == "Security Score" })
-        XCTAssertEqual(all.first { $0.row == label.row && $0.col == 1 }?.text, "—")
-        let note = try XCTUnwrap(all.first { $0.text == "Note: " + FleetRollup.scoreGroupNote })
-        let controls = all.filter { $0.col == 0 && $0.row > 0 && $0.row < note.row }
-        XCTAssertEqual(note.row, controls.map(\.row).max().map { $0 + 1 },
-                       "the note sits directly under the table, so no row of it moves")
-        XCTAssertEqual(all.first { $0.text == "FileVault %" }.flatMap { file in
-            all.first { $0.row == file.row && $0.col == 1 }?.text }, "80.0%",
-            "the other controls keep their figures")
+        for (members, text) in groupsWithNoScore {
+            let all = try cells(members, sheet: "Security Posture")
+            let label = try XCTUnwrap(all.first { $0.col == 0 && $0.text == "Security Score" })
+            XCTAssertEqual(all.first { $0.row == label.row && $0.col == 1 }?.text, "—")
+            let note = try XCTUnwrap(all.first { $0.text == "Note: " + text }, text)
+            let controls = all.filter { $0.col == 0 && $0.row > 0 && $0.row < note.row }
+            XCTAssertEqual(note.row, controls.map(\.row).max().map { $0 + 1 },
+                           "the note sits directly under the table, so no row of it moves")
+            XCTAssertEqual(all.first { $0.text == "FileVault %" }.flatMap { file in
+                all.first { $0.row == file.row && $0.col == 1 }?.text }, "80.0%",
+                "the other controls keep their figures")
+        }
     }
 
     func testAGroupOnOneDefinitionKeepsTheScoreAndShowsNoNoteOnEitherSheet() throws {
