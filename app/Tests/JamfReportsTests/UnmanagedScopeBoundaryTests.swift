@@ -354,10 +354,54 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(
             try finalize(FleetScopeWorkspace.day, keys: keys).securityCloudMatched,
             .init(met: 1, of: 2), "the keys the day resolved keep Mac 10's row")
+        let lines = LineLog()
         XCTAssertEqual(
-            try finalize(FleetScopeWorkspace.day, keys: nil).securityCloudMatched,
+            try finalize(FleetScopeWorkspace.day, keys: nil, onLine: lines).securityCloudMatched,
             .init(met: 1, of: 2),
             "the newer file leaves out another Mac than the day did, so the day's share stands")
+        XCTAssertEqual(
+            lines.leftOut, ["[info] Security Cloud match left out: the files now leave out other "
+                + "Macs than the day"],
+            "withheld by the marker, not by the age of a file")
+        guard case .read(_, _, let derived?) = DeviceInventoryService.readComputerRecordsSplit(
+            profile: fixture.profile, scope: FleetScopeWorkspace.on)
+        else { return XCTFail("set up: the newest computers file reads") }
+        XCTAssertNotEqual(
+            derived.unmanagedCount, keys.unmanagedCount,
+            "set up: the flip changes the keys finalize derives")
+    }
+
+    /// The Security Cloud share also counts the mobile devices, which no keys describe: a kept
+    /// day compares the newest mobile list with the marker's mobile counts and withholds the
+    /// share when another device is left out; a run that holds the day's keys rebuilt the day.
+    func testAKeptDayWithholdsTheSecurityCloudShareWhenTheMobileListLeavesOutOtherDevices() throws {
+        try fixture.install()
+        try writeRiskRows()
+        let landed = LandedSources()
+        let before = try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        XCTAssertEqual(before.fleetScope?.mobileLeftOut, 2, "set up: the day left two out")
+        let first = try finalize(FleetScopeWorkspace.day, keys: try XCTUnwrap(landed.scopeKeys))
+        XCTAssertNotNil(first.securityCloudMatched, "set up: the day has a share")
+        var mobile = try fixture.fixtureRows("mobile-devices-list")
+        let index = try XCTUnwrap(mobile.indices.first {
+            (mobile[$0]["general"] as? [String: Any])?["managed"] as? Bool == true })
+        var general = try XCTUnwrap(mobile[index]["general"] as? [String: Any])
+        general["managed"] = false
+        mobile[index]["general"] = general
+        try fixture.write(
+            "mobile-devices-list", rows: mobile,
+            day: FleetScopeWorkspace.day.addingTimeInterval(86_400))
+        let reason = "[info] Security Cloud match left out: the mobile list now leaves out "
+            + "other devices than the day"
+        let kept = LineLog()
+        _ = try finalize(FleetScopeWorkspace.day, keys: nil, onLine: kept)
+        XCTAssertEqual(kept.leftOut, [reason])
+        let rebuilt = LineLog()
+        _ = try finalize(
+            FleetScopeWorkspace.day, keys: try XCTUnwrap(landed.scopeKeys), onLine: rebuilt)
+        XCTAssertEqual(rebuilt.leftOut, [])
     }
 
     func testTheProtectMatchCountsUnderTheKeysTheDayResolved() throws {
@@ -646,4 +690,6 @@ private final class LineLog: @unchecked Sendable {
     private var stored: [String] = []
     func add(_ text: String) { lock.withLock { stored.append(text) } }
     var all: [String] { lock.withLock { stored } }
+    /// The `match left out` lines: finalize writes other `[info]` lines of its own.
+    var leftOut: [String] { all.filter { $0.contains("match left out") } }
 }

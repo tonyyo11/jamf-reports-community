@@ -314,8 +314,18 @@ extension RecordedFleetScope {
     /// out, the same count with no flag, the same sources unreadable. Keys a later run derives
     /// from the newest files stand for the day only when they reproduce this; a newer file, a
     /// source the day treated as absent (turned off or past `max_cache_age_hours`) or another
-    /// spelling of a kind gives keys that do not. A marker of a day that did not scope the Macs
-    /// describes no keys.
+    /// spelling of a kind gives keys that do not. It compares counts, not which Macs: a swap of
+    /// equally many left-out Macs passes. A marker of a day that did not scope the Macs
+    /// describes no keys. An unknown count the marker omits is 0 (a day written before the
+    /// field).
+    /// Whether the mobile list `devices` leaves out, under `scope`, the mobile devices this
+    /// marker says the day left out (the same counts as `describes` compares for the Macs).
+    func describesMobile(_ devices: [MobileDeviceInventoryItem], under scope: FleetScope) -> Bool {
+        guard mobileKey != nil, let mobileLeftOut else { return false }
+        let split = scope.partition(devices, managed: MobileSummary.managedFlag(of:))
+        return mobileLeftOut == split.leftOut && (mobileUnknown ?? 0) == split.unknown
+    }
+
     func describes(_ keys: UnmanagedKeys) -> Bool {
         guard macsKey != nil, let macsLeftOut else { return false }
         return macsLeftOut == keys.unmanagedCount && (macsUnknown ?? 0) == keys.unknownCount
