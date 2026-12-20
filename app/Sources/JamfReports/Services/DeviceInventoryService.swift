@@ -150,10 +150,11 @@ enum DeviceInventoryService {
     }
 
     /// The Mac records of one day's `computers` and `device-compliance` rows, merged one per Mac.
-    /// The one body of the newest-file load and of a per-day read: `snapshotDate` is the instant
-    /// the rows age against, and `computersSource` and `complianceSource` are the file names the
-    /// records and the left-out warning carry. The merger comes back open so a caller can add
-    /// more sources before taking `records` and `leftOutRows`.
+    /// The one body of the newest-file load, of a per-day read and of the management readers
+    /// (`ManagementReport.records`): `snapshotDate` is the instant the rows age against, and
+    /// `computersSource` and `complianceSource` are the file names the records and the left-out
+    /// warning carry. The merger comes back open so a caller can add more sources before taking
+    /// `records` and `leftOutRows`.
     static func records(
         computerRows: [[String: Any]], complianceRows: [[String: Any]], snapshotDate: Date,
         locations: LocationNames.Maps = .empty, staleThresholdDays: Int = 30,

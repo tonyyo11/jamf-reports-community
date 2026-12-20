@@ -5,19 +5,46 @@ import Foundation
 enum ManagementReport {
     typealias Finding = ManagementHealth.Finding
 
-    /// The health of the Macs in a raw `computers` snapshot; nil with no rows or no field judged.
+    /// One record per Mac from a raw `computers` snapshot, merged as the Devices load merges them
+    /// (`DeviceRecordMerger`), so two rows with one Jamf ID count once, as the Health Audit card
+    /// counts them; one serial on two Jamf IDs stays two Macs there and here. A Mac whose rows
+    /// disagree about its management facts keeps none (it stays in the managed population and is
+    /// in no share). A row that fits more than one Mac is left out, as in the Devices load, and
+    /// the run's log (`onLine`) and the app log say how many (counts only).
+    static func records(
+        computers: [[String: Any]], now: Date,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+    ) -> [DeviceInventoryRecord] {
+        let merger = DeviceInventoryService.records(
+            computerRows: computers, complianceRows: [], snapshotDate: now)
+        for line in DeviceInventoryService.leftOutWarnings(merger.leftOutRows) {
+            AppLogger.event(.report, .notice, "management health: \(line)")
+            onLine?(.init(
+                timestamp: Date(), level: .warn, text: "[warn] Management Health: \(line)"))
+        }
+        return merger.records
+    }
+
+    /// What ties a merged record to the raw `computers` row it came from: its Jamf ID, since a
+    /// record's id gains a `#` suffix when another Mac holds the same serial and a raw row's
+    /// cannot. A record with no Jamf ID falls back to its id.
+    static func key(of record: DeviceInventoryRecord) -> String {
+        record.identifier(.jamfID) ?? record.id
+    }
+
+    /// The health of the Macs in a raw `computers` snapshot, one per Mac (`records`); nil with no
+    /// rows or no field judged.
     static func health(
         computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
         serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
-        diskLevels: ManagementHealth.DiskLevels
+        diskLevels: ManagementHealth.DiskLevels,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
-        let records = computers.map {
-            DeviceInventoryService.recordFromComputer($0, source: "computers")
-        }
         let health = ManagementHealth(
-            records: records, rule: rule, warningDays: warningDays, now: now,
-            serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
+            records: records(computers: computers, now: now, onLine: onLine),
+            rule: rule, warningDays: warningDays,
+            now: now, serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
         return health.judgedAnything ? health : nil
     }
 
@@ -88,7 +115,7 @@ enum ManagementReport {
         }
     }
 
-    /// The findings that put a Mac on the HTML report's intervention list, by record ID.
+    /// The findings that put a Mac on the HTML report's intervention list, by `key(of:)`.
     /// A Mac that is stale and cannot renew is already on that list for being stale.
     static let interventionFindings: [Finding] = [
         .profileExpired, .profileExpiringCheckingIn, .notUserApproved, .notMDMCapable,
@@ -99,7 +126,7 @@ enum ManagementReport {
         var byID: [String: [Finding]] = [:]
         for finding in interventionFindings {
             for record in health.figures[finding]?.records ?? [] {
-                byID[record.id, default: []].append(finding)
+                byID[key(of: record), default: []].append(finding)
             }
         }
         return byID
