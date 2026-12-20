@@ -933,6 +933,7 @@ files another Mac writes into a shared workspace.
 
 ### Fixed
 
+- The log excerpt that Explain this run hands to the AI model now hides workspace names, logins, tenant IDs and server hosts, the same as a copied or exported log.
 - The Overview's Live Workspace card counts every trend summary, the same number as the sidebar's Trends badge, and says since when. The jamf-cli tile shows the version. File paths moved into the tiles' tooltips, so they stay off a presented or captured screen.
 - Counts of one no longer read "1 devices" or "1 versions" on the Overview, Compliance, Patch, Extension Attributes and Trends screens or in the profile menu. Recent Activity's count now names its unit ("10 of 482 Macs"), and the failing-rules link reads "View all 38 rules".
 - On the Overview, days now follow your language and region ("13 déc." in French) instead of always printing an English month.

@@ -235,11 +235,20 @@ enum LogRedactor {
         // Each seed call replaces the last, so hand over every profile's values at once.
         redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
         redactor.seedServerHosts(profiles.flatMap(serverHosts))
-        // The profile is often the organisation's name; the bundle seeds the same forms.
-        // Config Doctor names another local workspace in a run log, so every one is seeded.
-        redactor.seedWorkspaceNames(profiles.flatMap { profileNameForms(of: $0) }
-            + (profiles.isEmpty ? [] : localWorkspaces()))
+        redactor.seedWorkspaceNames(
+            workspaceNameSeeds(profiles: profiles, localWorkspaces: localWorkspaces))
         return redactor.redactText(redact(text))
+    }
+
+    /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:
+    /// each profile's name and logins (`profileNameForms`, a config.yaml the full decode rejects
+    /// included) and every local workspace, since Config Doctor names another one in a run log.
+    /// The bundle and `redactedForSharing` seed this list; a caller that redacts a run log's text
+    /// any other way asks for it here, with no bundle state. No profile, no seeds.
+    static func workspaceNameSeeds(
+        profiles: [String], localWorkspaces: () -> [String] = { localWorkspaceNameForms() }
+    ) -> [String] {
+        profiles.flatMap { profileNameForms(of: $0) } + (profiles.isEmpty ? [] : localWorkspaces())
     }
 
     /// Words run logs and their markers are made of; a workspace or host named one is not masked.

@@ -890,8 +890,7 @@ enum DiagnosticBundleService {
         if !sources.cliProfile.isEmpty {
             redactor?.seedWorkspaceNames(
                 [sources.workspaceName, profileSlug]
-                    + LogRedactor.profileNameForms(of: sources.cliProfile)
-                    + LogRedactor.localWorkspaceNameForms())
+                    + LogRedactor.workspaceNameSeeds(profiles: [sources.cliProfile]))
         }
 
         let entries = try stageFiles(

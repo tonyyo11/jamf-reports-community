@@ -638,10 +638,11 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let (root, _) = try makeUndecodableLoginsWorkspace()
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT"); try? fm.removeItem(at: root) }
         let line = "[info] collecting Zenithapi, Quasarshield and Nimbusrisk for Fabrikam\n"
+        let logName = "refresh.20261220-101500.log"
         let workspace = try makeWorkspace()
         defer { try? fm.removeItem(at: workspace.root) }
         try line.write(
-            to: workspace.sources.logsDir.appendingPathComponent("collect.log"),
+            to: workspace.sources.logsDir.appendingPathComponent(logName),
             atomically: true, encoding: .utf8)
         var sources = workspace.sources
         sources.cliProfile = "Fabrikam"
@@ -655,7 +656,7 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         try unzip(zip, into: extracted)
 
         let log = try String(
-            contentsOf: extracted.appendingPathComponent("logs/collect.log"), encoding: .utf8)
+            contentsOf: extracted.appendingPathComponent("logs/\(logName)"), encoding: .utf8)
         let shared = LogRedactor.redactedForSharing(
             line, profile: "Fabrikam", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
             localWorkspaces: { [] })
@@ -664,6 +665,26 @@ final class DiagnosticBundleServiceTests: XCTestCase {
             XCTAssertFalse(shared.contains(login), "\(login) in the shared copy: \(shared)")
         }
         XCTAssertTrue(log.contains("[info] collecting"), "the rest of the line stays: \(log)")
+    }
+
+    /// A caller outside the bundle asks for the seed list by workspace and seeds its own redactor.
+    func testWorkspaceNameSeedsCarryTheLoginsWithNoBundleState() throws {
+        let (root, _) = try makeUndecodableLoginsWorkspace()
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let seeds = LogRedactor.workspaceNameSeeds(
+            profiles: ["Fabrikam"], localWorkspaces: { ["Elsewhere"] })
+        for name in ["Fabrikam", "Zenithapi", "Quasarshield", "Nimbusrisk", "Elsewhere"] {
+            XCTAssertTrue(seeds.contains(name), "\(name) missing from \(seeds)")
+        }
+        XCTAssertEqual(
+            LogRedactor.workspaceNameSeeds(profiles: [], localWorkspaces: { ["Elsewhere"] }), [])
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(seeds)
+        let line = redactor.redactText("[error] Quasarshield: HTTP 401")
+        XCTAssertFalse(line.contains("Quasarshield"), line)
     }
 
     /// The scope IDs jamf-cli echoes for a login are hidden for that workspace too.
