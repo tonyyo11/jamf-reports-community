@@ -591,6 +591,67 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             lines.all.filter { $0.contains("the computers file could not be read") }.count, 2)
     }
 
+    /// The day is rebuilt (a run that landed a source) after `computers` went unreadable: the
+    /// rebuild's marker names the file, `filling` keeps the morning's shares and the finalize
+    /// that follows marks them as kept.
+    func testARebuildAfterTheComputersFileWentUnreadableKeepsTheDaysShares() throws {
+        try fixture.install()
+        try writeRiskRows()
+        try fixture.write("protect-computers", rows: [
+            ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
+            ["uuid": "00008101-FIXTURE0001", "hostname": "left-out-mac"],
+        ])
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        let first = try finalize(
+            FleetScopeWorkspace.day, keys: try XCTUnwrap(landed.scopeKeys), protect: true)
+        XCTAssertNotNil(first.protectMatched, "set up: the day has a Protect share")
+        XCTAssertNotNil(first.securityCloudMatched, "set up: the day has a Security Cloud share")
+        try damage("computers")
+        let rebuiltRun = LandedSources()
+        let rebuilt = try ReportEngine.$landedSources.withValue(rebuiltRun) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        XCTAssertEqual(rebuilt.fleetScope?.unreadableSources, ["computers"], "set up")
+        XCTAssertEqual(rebuilt.protectMatched, first.protectMatched)
+        XCTAssertEqual(rebuilt.securityCloudMatched, first.securityCloudMatched)
+        let later = try finalize(
+            FleetScopeWorkspace.day, keys: rebuiltRun.scopeKeys, protect: true)
+        XCTAssertEqual(later.protectMatched, first.protectMatched)
+        XCTAssertEqual(later.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
+    }
+
+    /// Neither `computers` nor the compliance rows read: the run names no Macs, so it does not
+    /// replace the day, which keeps its shares as it was.
+    func testARebuildThatCannotReadEitherMacSourceKeepsTheDayAsItWas() throws {
+        try fixture.install()
+        try writeRiskRows()
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        let first = try finalize(FleetScopeWorkspace.day, keys: try XCTUnwrap(landed.scopeKeys))
+        XCTAssertNotNil(first.securityCloudMatched, "set up: the day has a share")
+        try damage("computers")
+        try damage("device-compliance")
+        let summaries = fixture.workspace.appendingPathComponent(
+            "snapshots/summaries", isDirectory: true)
+        let engine = ReportEngine(
+            config: try ConfigLoader.loadFromString(FleetScopeWorkspace.configText),
+            dataDir: fixture.dataDir)
+        let outcome = engine.emitSummaryJSON(
+            summariesDir: summaries,
+            liveKinds: ["computers", "security", "mobile-devices-list"],
+            day: FleetScopeWorkspace.day)
+        XCTAssertEqual(outcome, .keptExisting)
+        let file = summaries.appendingPathComponent(
+            "summary_\(SummaryJSONParser.dateFormatter.string(from: FleetScopeWorkspace.day)).json")
+        let kept = try SummaryJSONParser.decode(Data(contentsOf: file))
+        XCTAssertEqual(kept.securityCloudMatched, first.securityCloudMatched)
+    }
+
     /// The same file damaged after the run that built the day: that run holds the keys, so it never
     /// derives them, and the match still has to see that there is no inventory to count.
     func testAnUnreadableComputersFileLeavesTheDaysSharesWhenTheRunHoldsTheKeys() throws {

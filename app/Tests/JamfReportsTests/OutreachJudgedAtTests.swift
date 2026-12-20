@@ -65,4 +65,22 @@ final class OutreachJudgedAtTests: XCTestCase {
         XCTAssertEqual(Calendar.current.component(.year, from: judged), 2025,
                        "the screen's clock is the snapshot's date, which the cells and the CSV share")
     }
+
+    /// The Days Since column and the copied CSV age a Mac at the screen's clock; it is the
+    /// snapshot's date for a live tenant and the demo's own date in demo mode.
+    func testTheScreenClockIsTheSnapshotDateSoTheCellAndTheCSVAgreeWithTheTiers() throws {
+        try installComputers(["Recent": "2024-12-30T09:00:00Z"])
+        let snapshot = StaleDeviceService.snapshot(
+            profile: profile, demoMode: false, staleDays: 30)
+        let judged = try XCTUnwrap(snapshot.judgedAt)
+        let clock = OutreachView.screenNow(demoMode: false, judgedAt: judged)
+        XCTAssertEqual(clock, judged)
+        XCTAssertEqual(OutreachView.screenNow(demoMode: true, judgedAt: judged),
+                       DemoData.referenceDate)
+        let device = try XCTUnwrap(snapshot.devicesByTier[.recent]?.first)
+        let age = device.staleAge(StaleRule(days: 30, basis: snapshot.staleBasis), now: clock)
+        XCTAssertEqual(OutreachView.csvAge(age, fallbackDays: nil), "2",
+                       "2 days at the snapshot's date, not the days since it up to today")
+        XCTAssertEqual(OutreachView.daysSinceCell(age, basis: "check-in").text, "2")
+    }
 }

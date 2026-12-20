@@ -621,11 +621,14 @@ struct ReportEngine: Sendable {
         // and it is a day worth protecting: one test for the existing and the fresh summary.
         let freshMeasuredMacs = EnvironmentComposition.hasMacs(fresh)
         if !freshMeasuredMacs, EnvironmentComposition.hasMacs(existing) { return false }
-        // A run that could not tell which Macs are unmanaged (`computers` unreadable) never
-        // replaces a day that counted them, whatever else it landed: its figures are over a
-        // population it could not name. Before the early returns below. A day that was itself
-        // uncounted has nothing to protect: refusing there would freeze it, and every other
-        // figure of the day, at the first run.
+        // A run that could not tell which Macs are unmanaged (neither `computers` nor the
+        // compliance rows read, so no key and no marker) never replaces a day that counted them,
+        // whatever else it landed: its figures are over a population it could not name, and the
+        // day keeps its match shares as it was. With `computers` unreadable and the compliance
+        // rows read the run does name them and may rebuild the day (`filling` keeps the shares).
+        // Before the early returns below. A day that was itself uncounted has nothing to
+        // protect: refusing there would freeze it, and every other figure of the day, at the
+        // first run.
         let existingCountedMacs = existing.fleetScope.map(\.scopesMacs)
             ?? (existing.totalDevices > 0)
         if let scope = fresh.fleetScope, !scope.scopesMacs, existingCountedMacs { return false }

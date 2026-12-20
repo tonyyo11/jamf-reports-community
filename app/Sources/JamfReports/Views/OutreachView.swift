@@ -162,6 +162,7 @@ struct OutreachView: View {
                 from: DemoData.outreachRecords,
                 staleDays: staleDays,
                 dataCollectedDate: DemoData.referenceDate,
+                now: DemoData.referenceDate,
                 scope: FleetScope(excludesUnmanaged: workspace.configState.excludeUnmanaged)
             )
             loadedSource = source
@@ -534,7 +535,11 @@ struct OutreachView: View {
     /// Demo ages are measured from the demo's own "now", not today's date; a live Mac's, from
     /// the date the tiers judged it at, so a cell agrees with its tier.
     private var screenNow: Date {
-        workspace.demoMode ? DemoData.referenceDate : snapshot.judgedAt ?? Date()
+        Self.screenNow(demoMode: workspace.demoMode, judgedAt: snapshot.judgedAt)
+    }
+
+    static func screenNow(demoMode: Bool, judgedAt: Date?) -> Date {
+        demoMode ? DemoData.referenceDate : judgedAt ?? Date()
     }
 
     private func relativeDate(from dateString: String) -> String {

@@ -111,6 +111,65 @@ final class MobileListUnreadableSurfacesTests: XCTestCase {
         }
     }
 
+    func testAReadableEmptyListIsNotUnreadableAndLogsNoWarning() throws {
+        try install(MobileFleetService.deviceKind, "[]")
+        let lines = LineBox()
+        XCTAssertThrowsError(try dashboard(lines).writeMobileInventory()) { error in
+            XCTAssertFalse(
+                (error as? CoreDashboardError)?.skipReason.contains("could not be read") == true,
+                "\(error)")
+        }
+        XCTAssertEqual(lines.lines.filter { $0.contains("[warn]") }, [])
+    }
+
+    /// A list over the size limit keeps the message that names its size.
+    func testAnOversizeListKeepsTheMessageThatNamesItsSize() throws {
+        let folder = dataDir.appendingPathComponent(MobileFleetService.deviceKind)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(
+            "\(MobileFleetService.deviceKind)_20261101T060000.json")
+        try Data(count: 3 * 1_048_576).write(to: file)
+        BoundedFile.resetSizeRefusals()
+        addTeardownBlock { BoundedFile.resetSizeRefusals() }
+        XCTAssertNil(BoundedFile.readSnapshotLogged(file, limit: 2 * 1_048_576))
+        XCTAssertThrowsError(try dashboard().writeMobileInventory()) { error in
+            XCTAssertEqual(
+                (error as? CoreDashboardError)?.skipReason,
+                "the mobile-devices-list snapshot is 3 MB, over the 2 MB this Mac reads; left out")
+        }
+    }
+
+    /// OS Currency's mobile rows show a dash for a list that could not be read, not 0 and 0.
+    func testOSCurrencyShowsDashesForAMobileListThatCouldNotBeRead() throws {
+        let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
+        try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
+        try TestFixtures.copyFile(
+            TestFixtures.dir("sofa/ios_data_feed.json"),
+            to: sofa.appendingPathComponent("ios_data_feed.json"))
+        func isDash(_ cell: CellValue?) -> Bool {
+            if case .string("\u{2014}")? = cell { return true }
+            return false
+        }
+        func iosRow(_ dash: CoreDashboard) throws -> [CellValue?] {
+            try dash.writeOSCurrency()
+            let cells = try XCTUnwrap(dash.workbook.sheet(named: "OS Currency")).dedupedCells
+            let row = try XCTUnwrap(cells.first {
+                if case .string(let text) = $0.value { return $0.col == 0 && text.contains("iOS") }
+                return false
+            }?.row)
+            return (7...9).map { col in cells.first { $0.row == row && $0.col == col }?.value }
+        }
+        let none = try iosRow(dashboard())
+        if case .int(0)? = none[0] {} else { XCTFail("no list at all counts 0 on latest: \(none)") }
+        try unreadableList()
+        let lines = LineBox()
+        let unreadable = try iosRow(dashboard(lines))
+        XCTAssertTrue(unreadable.allSatisfy(isDash), "\(unreadable)")
+        XCTAssertTrue(lines.lines.contains {
+            $0.contains("[warn]") && $0.contains("OS Currency") && $0.contains("could not be read")
+        }, "\(lines.lines)")
+    }
+
     func testNoMobileFileStillSaysNoCachedSnapshot() throws {
         XCTAssertThrowsError(try dashboard().writeMobileInventory()) { error in
             XCTAssertTrue(

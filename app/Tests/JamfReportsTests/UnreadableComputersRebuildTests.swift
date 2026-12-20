@@ -18,7 +18,7 @@ final class UnreadableComputersRebuildTests: XCTestCase {
     }
 
     private func day(
-        _ scope: RecordedFleetScope, protect: MobileSummary.Share? = nil,
+        _ scope: RecordedFleetScope?, protect: MobileSummary.Share? = nil,
         securityCloud: MobileSummary.Share? = nil
     ) -> DailySummary {
         DailySummary(
@@ -63,7 +63,17 @@ final class UnreadableComputersRebuildTests: XCTestCase {
     }
 
     func testAnUnreadableComplianceSourceIsStillABasisChange() {
-        let filled = day(marker(macsLeftOut: 0, unreadable: ["compliance"])).filling(from: morning)
-        XCTAssertNil(filled.protectMatched)
+        let same = day(marker(macsLeftOut: 1)).filling(from: morning)
+        XCTAssertEqual(same.protectMatched, protect, "control: the same marker carries it")
+        let filled = day(marker(macsLeftOut: 1, unreadable: ["compliance"])).filling(from: morning)
+        XCTAssertNil(filled.protectMatched, "only the unreadable set differs")
+        XCTAssertNil(filled.securityCloudMatched)
+    }
+
+    func testADayWithNoMarkerCarriesNothingToARebuildThatCannotReadComputers() {
+        let unmarked = day(nil, protect: protect, securityCloud: cloud)
+        let filled = day(marker(macsLeftOut: 0, unreadable: ["computers"])).filling(from: unmarked)
+        XCTAssertNil(filled.protectMatched, "the morning's basis is not known")
+        XCTAssertNil(filled.securityCloudMatched)
     }
 }

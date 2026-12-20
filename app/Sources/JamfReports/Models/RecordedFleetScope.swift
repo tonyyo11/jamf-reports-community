@@ -330,7 +330,9 @@ extension RecordedFleetScope {
     ///
     /// `ignoringMacs` leaves the Mac comparison out, for a share the day keeps because this run
     /// could not read `computers` (`computersUnreadable`): no Mac is placed, so the earlier
-    /// share is the day's only one. The mobile counts, when `mobile`, are still compared.
+    /// share is the day's only one. The mobile counts, when `mobile`, are still compared. The
+    /// share then stands beside this run's marker although it was counted under the morning's;
+    /// that is accepted, since dropping it is what the run could not replace.
     static func sameDevicesLeftOut(
         _ one: RecordedFleetScope?, _ other: RecordedFleetScope?, mobile: Bool,
         ignoringMacs: Bool = false

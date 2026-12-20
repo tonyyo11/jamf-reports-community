@@ -336,6 +336,8 @@ final class EnvironmentFinalizeTests: XCTestCase {
     }
 
     // MARK: An inventory the match cannot use, case by case
+    // These cases drive the finalize (withhold, mark, log); the rebuild that carries the
+    // earlier share is `UnmanagedScopeBoundaryTests`'s.
 
     private func leftOutLines(_ o: Options) -> [String] {
         o.lines.all.filter { $0.contains("match left out") }
