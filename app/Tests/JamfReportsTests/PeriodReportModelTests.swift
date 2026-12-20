@@ -80,6 +80,7 @@ final class PeriodReportModelTests: XCTestCase {
         XCTAssertEqual(row.endValue, 79.3)
         XCTAssertNil(row.change)
         XCTAssertTrue(row.definitionChanged)
+        XCTAssertFalse(row.scoreMarkOnly)
         XCTAssertEqual(PeriodReportModel.definitionNote(for: row.metricID),
                        PeriodReportModel.securityScoreDefinitionNote)
     }
@@ -104,6 +105,29 @@ final class PeriodReportModelTests: XCTestCase {
             scoreSummary("2026-06-30", score: 85, basis: "filevault=20,checked_in@2=5")])
         let changed = try XCTUnwrap(other.rows.first { $0.metricID == "securityScore" })
         XCTAssertFalse(changed.scoreMarkOnly)
+    }
+
+    /// A default-config upgrader's two ends differ only by the `checked_in@2` mark: the change is
+    /// still withheld, and the About sheet says the Checked in rule moved, not the inputs.
+    func testAScoreStepThatIsOnlyTheCheckedInMarkSaysSoOnTheAboutSheet() throws {
+        let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+        let older = SecurityScoreFactor.withoutDefinitionMarks(upgraded)
+        let m = model([scoreSummary("2026-04-01", score: 90, basis: older),
+                       scoreSummary("2026-06-30", score: 82, basis: upgraded)])
+        let row = try XCTUnwrap(m.rows.first { $0.metricID == "securityScore" })
+        XCTAssertNil(row.change)
+        XCTAssertTrue(row.definitionChanged)
+        XCTAssertTrue(row.scoreMarkOnly)
+        XCTAssertEqual(
+            PeriodReportModel.definitionNote(for: row.metricID, markOnly: row.scoreMarkOnly),
+            PeriodReportModel.securityScoreMarkNote)
+        let about = try XCTUnwrap(PeriodReportEmitter.workbook(for: m).sheet(named: "About"))
+        let cells = about.cells.compactMap { cell -> String? in
+            if case .string(let text) = cell.value { return text }
+            return nil
+        }
+        XCTAssertTrue(cells.contains(PeriodReportModel.securityScoreMarkNote), "\(cells)")
+        XCTAssertFalse(cells.contains(PeriodReportModel.securityScoreDefinitionNote), "\(cells)")
     }
 
     func testScoreChangeIsKeptWhenBothEndsWeighTheSameInputs() throws {

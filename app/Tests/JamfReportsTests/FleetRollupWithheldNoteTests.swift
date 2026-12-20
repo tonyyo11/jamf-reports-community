@@ -61,6 +61,11 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
             Self.shareRows, "the default arm: the Macs compare, the security figures do not")
     }
 
+    /// A default-config upgrader's two bases: the same native factors, one written with the
+    /// `checked_in@2` mark, built by the writer and its mark stripper.
+    private static let upgradedBasis = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+    private static let olderBasis = SecurityScoreFactor.withoutDefinitionMarks(upgradedBasis)
+
     private func day(
         _ date: String, scope: RecordedFleetScope? = nil, devices: Int = 10,
         patchBasis: String? = nil, scoreBasis: String? = nil, staleDays: Int? = nil
@@ -247,6 +252,40 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         ])
         XCTAssertEqual(notes(out.csv), [Self.scoreMark])
         XCTAssertEqual(notes(out.sheet), [Self.scoreMark])
+    }
+
+    /// Every default-config workspace that upgrades differs by the `checked_in@2` mark alone: the
+    /// score still shows no Previous, and the note says the Checked in rule moved, not that
+    /// factors or weights did.
+    func testAnUpgradersScoreSaysTheCheckedInRuleChangedNotTheFactors() throws {
+        let out = try outputs([
+            ("a", [day("2026-12-01", scoreBasis: Self.olderBasis),
+                   day("2026-12-02", scoreBasis: Self.upgradedBasis)]),
+        ])
+        XCTAssertEqual(notes(out.csv), [Self.scoreMark])
+        XCTAssertEqual(notes(out.sheet), [Self.scoreMark])
+        XCTAssertFalse(keepsItsPrevious("Security Score", out.csv), "\(out.csv)")
+    }
+
+    /// The mark beside a changed weight is a change of factors; so is one workspace's weight
+    /// change beside another's mark: the note that says the most says it.
+    func testAWeightChangeBesideTheMarkSaysTheFactorsChanged() throws {
+        var heavier = SecurityScoreFactor.nativeDefaults
+        heavier[0].weight = 20
+        let heavierBasis = SecurityScoreFactor.basis(heavier)
+        let alone = try outputs([
+            ("a", [day("2026-12-01", scoreBasis: Self.olderBasis),
+                   day("2026-12-02", scoreBasis: heavierBasis)]),
+        ])
+        XCTAssertEqual(notes(alone.csv), [Self.score])
+        let beside = try outputs([
+            ("a", [day("2026-12-01", scoreBasis: Self.olderBasis),
+                   day("2026-12-02", scoreBasis: Self.upgradedBasis)]),
+            ("b", [day("2026-12-01", scoreBasis: Self.olderBasis),
+                   day("2026-12-02", scoreBasis: heavierBasis)]),
+        ])
+        XCTAssertEqual(notes(beside.csv), [Self.score])
+        XCTAssertEqual(notes(beside.sheet), [Self.score])
     }
 
     /// The mix note (one workspace marked, one not) comes first, then each reason a previous was

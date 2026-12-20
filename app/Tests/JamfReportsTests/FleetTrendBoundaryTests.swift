@@ -245,18 +245,33 @@ final class FleetTrendBoundaryTests: XCTestCase {
         }
     }
 
-    func testASecurityScoreBasisChangeBreaksTheScoreLineWithNoReasonOfItsOwn() throws {
+    /// The score's break says what changed, since the Trends screen's own note is not on this
+    /// sheet or its picture.
+    func testASecurityScoreBasisChangeBreaksTheScoreLineAndSaysWhy() throws {
         let members = [("a", [day("2026-12-01", scoreBasis: "fileVault"),
                               day("2026-12-02", scoreBasis: "fileVault,sip")])]
         let lines = try series(members)
         let score = try XCTUnwrap(lines["Security Score"])
         XCTAssertEqual(score.definitionChanges, [try date("2026-12-02")])
-        XCTAssertNil(score.definitionChangeReason, "the score's inputs are named beside it")
+        let reason = try XCTUnwrap(score.definitionChangeReason)
+        XCTAssertTrue(reason.hasPrefix("Its factors or their weights changed"), reason)
         XCTAssertEqual(try XCTUnwrap(lines["FileVault %"]).definitionChanges, [])
         let model = try XCTUnwrap(FleetWorkbookModel.build(
             groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
         XCTAssertEqual(FleetWorkbookEmitter.trendBreakNote(model),
-                       "Security Score measured differently from Dec 2, 2026.")
+                       "Security Score measured differently from Dec 2, 2026. \(reason)")
+    }
+
+    /// A default-config upgrader's score steps because Checked in counts Macs by another rule,
+    /// not because a factor or weight changed, and the footnote says that.
+    func testAnUpgradersScoreBreakNamesTheCheckedInRuleNotTheFactors() throws {
+        let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+        let older = SecurityScoreFactor.withoutDefinitionMarks(upgraded)
+        let lines = try series([("a", [day("2026-12-01", scoreBasis: older),
+                                       day("2026-12-02", scoreBasis: upgraded)])])
+        let reason = try XCTUnwrap(try XCTUnwrap(lines["Security Score"]).definitionChangeReason)
+        XCTAssertTrue(reason.hasPrefix("\"Checked in\" now leaves out Macs"), reason)
+        XCTAssertFalse(reason.contains("Config › Scoring"), reason)
     }
 
     // MARK: What the reader sees of a break

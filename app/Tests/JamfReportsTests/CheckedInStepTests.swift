@@ -7,7 +7,7 @@ final class CheckedInStepTests: XCTestCase {
     private let before = "filevault=15,sip=10,checked_in=5"
     private let after = "filevault=15,sip=10,checked_in@2=5"
 
-    private func scored(_ date: String, _ basis: String, score: Double = 85) -> DailySummary {
+    private func scored(_ date: String, _ basis: String?, score: Double = 85) -> DailySummary {
         DailySummary(
             date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil, staleCount: nil,
             osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil, source: "jamf-cli",
@@ -76,5 +76,67 @@ final class CheckedInStepTests: XCTestCase {
             .securityScore, days[1], scored("2026-12-03", after)))
         XCTAssertEqual(TrendStore.definitionChangeDates(of: .securityScore, in: days).count, 1,
                        "Trends breaks the line once, at the step")
+    }
+
+    // MARK: Telling the mark from a change of factors
+
+    /// A default-config upgrader's two bases: the same ten native factors, one written with the
+    /// `@2` mark, built by the writer and its mark stripper, not typed.
+    private let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+    private var older: String { SecurityScoreFactor.withoutDefinitionMarks(upgraded) }
+
+    func testTheClassifierTellsAMarkFromAFactorChange() {
+        XCTAssertTrue(upgraded.contains("checked_in@2"), upgraded)
+        XCTAssertFalse(older.contains("@"), older)
+        XCTAssertTrue(SecurityScoreFactor.differOnlyByMark([older, upgraded]))
+        XCTAssertTrue(SecurityScoreFactor.differOnlyByMark([upgraded, older]))
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark([upgraded, upgraded]))
+        var heavier = SecurityScoreFactor.nativeDefaults
+        heavier[0].weight = 20
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark(
+            [older, SecurityScoreFactor.basis(heavier)]))
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark([nil, upgraded]))
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark([upgraded, nil]))
+    }
+
+    /// The footnote beside a chart marker says what changed, in the direction it changed, and for
+    /// a changed weight says the factors did (the Present slide and the Fleet Trend carry it).
+    func testTheChartReasonNamesTheCheckedInChangeInEitherDirection() throws {
+        let forward = try XCTUnwrap(TrendStore.definitionChangeReason(
+            of: .securityScore, in: [scored("2026-12-01", older), scored("2026-12-02", upgraded)]))
+        XCTAssertTrue(forward.hasPrefix("\"Checked in\" now leaves out Macs with no usable date"),
+                      forward)
+        let back = try XCTUnwrap(TrendStore.definitionChangeReason(
+            of: .securityScore, in: [scored("2026-12-01", upgraded), scored("2026-12-02", older)]))
+        XCTAssertTrue(back.hasPrefix("\"Checked in\" now counts Macs with no usable date"), back)
+        var heavier = SecurityScoreFactor.nativeDefaults
+        heavier[0].weight = 20
+        let weights = try XCTUnwrap(TrendStore.definitionChangeReason(
+            of: .securityScore,
+            in: [scored("2026-12-01", upgraded),
+                 scored("2026-12-02", SecurityScoreFactor.basis(heavier))]))
+        XCTAssertTrue(
+            weights.hasPrefix("Its factors or their weights changed in Config › Scoring"), weights)
+        let beforeTheBasis = try XCTUnwrap(TrendStore.definitionChangeReason(
+            of: .securityScore, in: [scored("2026-12-01", nil), scored("2026-12-02", upgraded)]))
+        XCTAssertTrue(beforeTheBasis.hasPrefix("Its factors or their weights changed"),
+                      beforeTheBasis)
+    }
+
+    /// A day with no recorded basis says nothing of what changed, as its note does not.
+    func testADayWithNoBasisHasNoChartReason() {
+        XCTAssertNil(TrendStore.definitionChangeReason(
+            of: .securityScore, in: [scored("2026-12-01", upgraded), scored("2026-12-02", nil)]))
+    }
+
+    /// The reason is English: it reaches the workbook, the HTML report and a slide, never a
+    /// translated screen.
+    func testTheChartReasonStaysEnglishUnderPseudoLocalization() throws {
+        let reason = try Localization.$isPseudo.withValue(true) {
+            try XCTUnwrap(TrendStore.definitionChangeReason(
+                of: .securityScore,
+                in: [scored("2026-12-01", older), scored("2026-12-02", upgraded)]))
+        }
+        XCTAssertFalse(reason.contains("\u{27E6}"), reason)
     }
 }

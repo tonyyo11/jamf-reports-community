@@ -247,9 +247,11 @@ final class TrendStoreScoreBasisTests: XCTestCase {
         XCTAssertTrue(TrendStore.definitionChangeReason(of: .patch, in: patch)?
             .hasPrefix("Patch compliance is now weighted by device") == true)
         XCTAssertNil(TrendStore.definitionChangeReason(of: .compliance, in: [toBenchmark[1]]))
-        // The Security Score names its own factors elsewhere.
-        XCTAssertNil(TrendStore.definitionChangeReason(of: .securityScore, in: [
-            day("2026-10-01", score: 90, basis: old), day("2026-10-02", score: 80, basis: new)]))
+        // The Security Score's chart footnote names its factors too: the Fleet Trend and the
+        // Present slide read this reason, and only the Trends caption has a note of its own.
+        XCTAssertTrue(TrendStore.definitionChangeReason(of: .securityScore, in: [
+            day("2026-10-01", score: 90, basis: old), day("2026-10-02", score: 80, basis: new)])?
+            .hasPrefix("Its factors or their weights changed") == true)
     }
 
     func testOneBasisAndOneDefinitionMetricsHaveNoChanges() {

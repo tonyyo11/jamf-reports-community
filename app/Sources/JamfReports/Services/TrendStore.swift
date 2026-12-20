@@ -650,27 +650,63 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             """)
     }
 
-    /// The note for two bases that differ only by the checked-in mark: the factors and weights are
-    /// the same. It runs both ways, because a build from before the mark can write a day after a
-    /// marked one on a shared workspace. Nil when the mark is not the only difference.
+    /// Which way the checked-in rule moved between two bases that differ only by its mark. It runs
+    /// both ways, because a build from before the mark can write a day after a marked one on a
+    /// shared workspace. Nil when the mark is not the only difference.
+    private enum CheckedInStep { case leftOut, countedAgain }
+
+    private nonisolated static func checkedInStep(before: String, after: String) -> CheckedInStep? {
+        guard SecurityScoreFactor.differOnlyByMark([before, after]) else { return nil }
+        let plain = SecurityScoreFactor.withoutDefinitionMarks
+        if before == plain(before) { return .leftOut }
+        return after == plain(after) ? .countedAgain : nil
+    }
+
+    /// The note for two bases that differ only by the checked-in mark: the factors and weights
+    /// are the same. Nil when the mark is not the only difference.
     private nonisolated static func checkedInDefinitionNote(
         before: String, basis: String, date: String
     ) -> String? {
-        let plain = SecurityScoreFactor.withoutDefinitionMarks
-        guard SecurityScoreFactor.differOnlyByMark([before, basis]) else { return nil }
-        if before == plain(before) {
+        switch checkedInStep(before: before, after: basis) {
+        case .leftOut?:
             return L("""
                 The Security Score is measured differently from \(date): "Checked in" now leaves \
                 out Macs with no usable date, a date in the future or no Jamf binary. Before, they \
                 counted as checked in, so the change can account for the step there.
                 """)
-        }
-        guard basis == plain(basis) else { return nil }
-        return L("""
+        case .countedAgain?:
+            return L("""
             The Security Score is measured differently from \(date): "Checked in" now counts Macs \
             with no usable date, a date in the future or no Jamf binary as checked in, as an \
             earlier version of the app did. The change can account for the step there.
             """)
+        case nil:
+            return nil
+        }
+    }
+
+    /// What changed in the score at `after`, for the chart footnote that names it. English
+    /// only, and never on a translated screen: the Trends caption shows
+    /// `securityScoreDefinitionNote` for the score, which needs the same two bases this does.
+    /// Nil where the day recorded no basis, as that note is.
+    private nonisolated static func securityScoreChangeReason(
+        before: String?, after: String?
+    ) -> String? {
+        guard let after else { return nil }
+        let mark = before.flatMap { checkedInStep(before: $0, after: after) }
+        switch mark {
+        case .leftOut?:
+            return "\"Checked in\" now leaves out Macs with no usable date, a date in the future "
+                + "or no Jamf binary. Before, they counted as checked in, so the change can "
+                + "account for the step there."
+        case .countedAgain?:
+            return "\"Checked in\" now counts Macs with no usable date, a date in the future or "
+                + "no Jamf binary as checked in, as an earlier version of the app did. The change "
+                + "can account for the step there."
+        case nil:
+            return "Its factors or their weights changed in Config › Scoring, so the change can "
+                + "account for the step there."
+        }
     }
 
     /// A note under a deployment-health chart when the visible days were judged at different
@@ -765,8 +801,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     /// What the latest definition change of `metric` in `summaries` changed, for the text
-    /// beside its marker. nil when none is in range, and for the Security Score and the
-    /// deployment counts, whose notes name their own inputs.
+    /// beside its marker. nil when none is in range, and for the deployment counts, whose notes
+    /// name their own inputs. The Security Score's reason is English only (see
+    /// `securityScoreChangeReason`): the Trends caption shows its own note instead.
     nonisolated static func definitionChangeReason(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> String? {
@@ -779,6 +816,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }
         let now = change.0.basis.metric
         switch metric {
+        case .securityScore:
+            return securityScoreChangeReason(before: change.1.basis.metric, after: now)
         case .patch where now == DailySummary.deviceWeightedPatchBasis:
             return L("Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage. Jamf Reports 2.9 changed the calculation.")
         case .compliance where now == "true":
