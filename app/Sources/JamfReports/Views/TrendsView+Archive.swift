@@ -40,7 +40,7 @@ extension TrendsView {
                     }
                 }
 
-                if let labels = Self.archiveDateLabels(Self.archiveBuckets(points).map(\.point.date)) {
+                if let labels = Self.archiveDateLabels(Self.archiveBuckets(points).map(\.date)) {
                     TrendsArchiveBars(points: points, unit: metric.unit)
                     .frame(height: 56)
                     .padding(.vertical, 8)
@@ -93,26 +93,20 @@ extension TrendsView {
     /// wide enough to hover.
     nonisolated static let archiveMaxBars = 60
 
-    /// A bar: the newest snapshot of the `count` it stands for.
-    struct ArchiveBucket: Equatable, Sendable {
-        let point: TrendPoint
-        let count: Int
-    }
-
     /// Snapshots per bar: one until a range holds more than `maxBars`.
     nonisolated static func archiveSpan(_ count: Int, maxBars: Int = archiveMaxBars) -> Int {
         max(1, (count + maxBars - 1) / maxBars)
     }
 
-    /// The range's snapshots in at most `maxBars` bars, oldest first. A bar takes the newest
-    /// snapshot of its span (a count at that day, not a sum), and the spans are cut from the
-    /// newest end, so the last bar is whole and always the newest snapshot.
+    /// The snapshot each bar draws, oldest first, at most `maxBars` of them. A bar takes the
+    /// newest snapshot of its span (a count at that day, not a sum), and the spans are cut from
+    /// the newest end, so the last bar is whole and always the newest snapshot.
     nonisolated static func archiveBuckets(
         _ points: [TrendPoint], maxBars: Int = archiveMaxBars
-    ) -> [ArchiveBucket] {
+    ) -> [TrendPoint] {
         let span = archiveSpan(points.count, maxBars: maxBars)
         return stride(from: points.count - 1, through: 0, by: -span)
-            .map { ArchiveBucket(point: points[$0], count: min(span, $0 + 1)) }
+            .map { points[$0] }
             .reversed()
     }
 

@@ -12,11 +12,17 @@ final class TrendsArchiveBucketTests: XCTestCase {
         }
     }
 
+    /// Snapshots each bar stands for, read from where its snapshot sits in the range (a point's
+    /// value is its index here): the gap to the bar before it, the first bar counting from -1.
+    private func sizes(of bars: [TrendPoint]) -> [Int] {
+        zip([-1] + bars.map { Int($0.value) }, bars.map { Int($0.value) }).map { $1 - $0 }
+    }
+
     func testARangeWithinTheLimitKeepsOneBarPerSnapshot() {
         let all = points(28)
         let buckets = TrendsView.archiveBuckets(all)
-        XCTAssertEqual(buckets.map(\.point), all)
-        XCTAssertEqual(Set(buckets.map(\.count)), [1])
+        XCTAssertEqual(buckets, all)
+        XCTAssertEqual(Set(sizes(of: buckets)), [1])
         XCTAssertEqual(TrendsView.archiveSpan(28), 1)
     }
 
@@ -24,19 +30,18 @@ final class TrendsArchiveBucketTests: XCTestCase {
         let all = points(365)
         let buckets = TrendsView.archiveBuckets(all)
         XCTAssertLessThanOrEqual(buckets.count, TrendsView.archiveMaxBars)
-        XCTAssertEqual(try XCTUnwrap(buckets.last).point, try XCTUnwrap(all.last))
-        XCTAssertEqual(buckets.map(\.count).reduce(0, +), 365, "every snapshot is in a bar")
-        XCTAssertEqual(buckets.last?.count, TrendsView.archiveSpan(365), "the newest bar is whole")
-        XCTAssertEqual(
-            buckets.map(\.point.date), buckets.map(\.point.date).sorted(), "oldest first")
+        XCTAssertEqual(try XCTUnwrap(buckets.last), try XCTUnwrap(all.last))
+        XCTAssertEqual(sizes(of: buckets).reduce(0, +), 365, "every snapshot is in a bar")
+        XCTAssertEqual(sizes(of: buckets).last, TrendsView.archiveSpan(365), "the newest bar is whole")
+        XCTAssertEqual(buckets.map(\.date), buckets.map(\.date).sorted(), "oldest first")
     }
 
     func testNoCountOfSnapshotsDrawsMoreBarsThanTheLimit() {
         for count in 1...800 {
             let buckets = TrendsView.archiveBuckets(points(count))
             XCTAssertLessThanOrEqual(buckets.count, TrendsView.archiveMaxBars, "\(count)")
-            XCTAssertEqual(buckets.map(\.count).reduce(0, +), count, "\(count)")
-            XCTAssertEqual(buckets.last?.point.date, points(count).last?.date, "\(count)")
+            XCTAssertEqual(sizes(of: buckets).reduce(0, +), count, "\(count)")
+            XCTAssertEqual(buckets.last?.date, points(count).last?.date, "\(count)")
         }
     }
 

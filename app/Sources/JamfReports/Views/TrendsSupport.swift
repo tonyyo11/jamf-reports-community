@@ -624,14 +624,14 @@ struct TrendsArchiveBars: View {
     let unit: String
 
     var body: some View {
-        let buckets = TrendsView.archiveBuckets(points)
-        let top = max(buckets.map(\.point.value).max() ?? 1, 1)
-        HStack(spacing: buckets.count > 30 ? 2 : 4) {
-            ForEach(Array(buckets.enumerated()), id: \.offset) { idx, bucket in
+        let bars = TrendsView.archiveBuckets(points)
+        let top = max(bars.map(\.value).max() ?? 1, 1)
+        HStack(spacing: bars.count > 30 ? 2 : 4) {
+            ForEach(Array(bars.enumerated()), id: \.offset) { idx, bar in
                 TrendsArchiveBar(
-                    date: bucket.point.date, point: bucket.point,
-                    height: 4 + (bucket.point.value / top) * 36,
-                    isLatest: idx == buckets.count - 1, unit: unit)
+                    date: bar.date, point: bar,
+                    height: 4 + (bar.value / top) * 36,
+                    isLatest: idx == bars.count - 1, unit: unit)
             }
         }
     }
