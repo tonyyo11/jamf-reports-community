@@ -164,7 +164,8 @@ enum ScaffoldService {
             "  data_dir: \"jamf-cli-data\"",
         ]
         // Beside a block nothing reads `jamf_cli.profile`, and Config Doctor would flag it.
-        if workspace == nil { lines.append("  profile: \"\(yamlEscape(profile))\"") }
+        let block = workspace.flatMap { $0.unreadable ? nil : $0 }
+        if block == nil { lines.append("  profile: \"\(yamlEscape(profile))\"") }
         lines += [
             "  use_cached_data: true",
             "",
@@ -199,8 +200,8 @@ enum ScaffoldService {
         }
         lines.append("")
         let text = lines.joined(separator: "\n")
-        guard let workspace else { return text }
-        return text + ProfilesConfigWriter.newWorkspaceBlock(workspace: profile, workspace)
+        guard let block else { return text }
+        return text + ProfilesConfigWriter.newWorkspaceBlock(workspace: profile, block)
     }
 
     // MARK: - EA proposal (CSV → custom_eas walkthrough)

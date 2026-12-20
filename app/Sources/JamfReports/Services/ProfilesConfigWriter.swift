@@ -57,24 +57,28 @@ enum ProfilesConfigWriter {
         var school = false
         /// A Platform API profile also collects the Platform kinds, so it fills `platform` too.
         var platform = false
+        /// jamf-cli's record of the profile could not be read: the file starts with no
+        /// `profiles:` block, on the old `jamf_cli.profile` key, and a later write that can ask
+        /// writes the block. Guessing a product here would store the guess as the owner's choice.
+        var unreadable = false
 
-        /// From jamf-cli's record of the profile. One it cannot read is Jamf Pro with the
-        /// `platform` slot, as the block seed does, so a Platform workspace keeps its kinds.
+        /// From jamf-cli's record of the profile; one it cannot read is `unreadable`.
         static func of(
             _ profile: String,
             resolve: (String) -> ProfileAuthMethod.Resolved? = {
                 ProfileAuthMethod.resolve(profile: $0)
             }
         ) -> NewWorkspace {
-            guard let resolved = resolve(profile) else { return NewWorkspace(platform: true) }
+            guard let resolved = resolve(profile) else { return NewWorkspace(unreadable: true) }
             if resolved.product == .school { return NewWorkspace(school: true) }
             return NewWorkspace(platform: resolved.method?.isPlatform == true)
         }
     }
 
     /// The `profiles:` block a new workspace starts with (D3): its own profile in the MDM slot,
-    /// and in `platform` too for a Platform API profile.
+    /// and in `platform` too for a Platform API profile. Empty for an `unreadable` profile.
     static func newWorkspaceBlock(workspace: String, _ kind: NewWorkspace) -> String {
+        if kind.unreadable { return "" }
         let own = "\"\(ScaffoldService.yamlEscape(workspace))\""
         var block = "\nprofiles:\n  \((kind.school ? Slot.jamfSchool : Slot.jamfPro).rawValue): \(own)\n"
         if kind.platform, !kind.school { block += "  \(Slot.platform.rawValue): \(own)\n" }
