@@ -21,7 +21,7 @@ final class FleetDeviceStoreTests: XCTestCase {
     /// more snapshots.
     @discardableResult
     private func makeWorkspace(
-        _ profile: String, computers: String
+        _ profile: String, computers: String?
     ) throws -> (String, String, String) throws -> Void {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("JRC-FleetStore-\(UUID().uuidString)", isDirectory: true)
@@ -37,7 +37,7 @@ final class FleetDeviceStoreTests: XCTestCase {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try Data(json.utf8).write(to: dir.appendingPathComponent("\(kind)_\(stamp).json"))
         }
-        try write(computers, "computers", "20261101T060000")
+        if let computers { try write(computers, "computers", "20261101T060000") }
         return write
     }
 
@@ -65,6 +65,28 @@ final class FleetDeviceStoreTests: XCTestCase {
                                "Could not parse computers.json"])
         XCTAssertEqual(FleetCounts(devices: [], isSchool: false, unreadable: facts.unreadable,
                                    warnings: facts.readWarnings).unreadable, lines)
+    }
+
+    /// The names file is read for the sites, the one name the Mac section needs, so an unreadable
+    /// one is said once: by the load that reads it when there are no computers, and by the
+    /// inventory's own load, not again, when there are.
+    func testAnUnreadableSitesFileIsSaidOnceWithOrWithoutComputers() throws {
+        let line = "Could not parse sites_20261101T060000.json"
+        let source = FleetDeviceStore.Source(
+            workspace: "fleetsiteswarn", demoMode: false, school: false, protect: false)
+        let write = try makeWorkspace("fleetsiteswarn", computers: nil)
+        try write("{", "sites", "20261101T060000")
+        let none = FleetDeviceStore.readFacts(source: source, stamps: [:])
+        XCTAssertEqual(none.readWarnings.filter { $0 == line }.count, 1, "\(none.readWarnings)")
+
+        let mac = #"[{"id":"1","general":{"name":"A1","remoteManagement":{"managed":true}},"#
+            + #""hardware":{"serialNumber":"A1"}}]"#
+        try write(mac, "computers", "20261101T060000")
+        XCTAssertTrue(
+            DeviceInventoryService.load(profile: "fleetsiteswarn", demoMode: false)
+                .warnings.contains(line), "the inventory reports it too once computers exist")
+        let both = FleetDeviceStore.readFacts(source: source, stamps: [:])
+        XCTAssertEqual(both.readWarnings.filter { $0 == line }.count, 1, "\(both.readWarnings)")
     }
 
     /// A Mac whose FileVault is off on hardware-encrypted storage that the policy counts lower

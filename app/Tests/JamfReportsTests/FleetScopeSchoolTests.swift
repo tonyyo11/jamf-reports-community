@@ -185,6 +185,22 @@ final class FleetScopeSchoolTests: XCTestCase {
         XCTAssertNil(backfilled.fleetScope)
     }
 
+    /// A School day stores no whole-fleet count: its kept Macs plus the Macs it left out are the
+    /// whole fleet, which is what an agent share would divide by, and an unscoped day is its total.
+    func testASchoolDayReadsItsWholeFleetFromTheKeptAndLeftOutMacs() throws {
+        let kept = try summary(scope: Self.on)
+        let marker = try XCTUnwrap(kept.fleetScope)
+        XCTAssertNil(marker.macsWholeFleet)
+        XCTAssertEqual(marker.macsBase, SchoolFleetService.devicesKind)
+        XCTAssertEqual(marker.macsLeftOut, 2)
+        XCTAssertEqual(kept.totalDevices, 4, "6 Macs less the 2 marked unmanaged")
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: kept), 6)
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: kept, overviewUnmanaged: 9), 6)
+        let whole = try summary(scope: .whole)
+        XCTAssertNil(whole.fleetScope)
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: whole), whole.totalDevices)
+    }
+
     func testTheDemoDistrictSummaryFollowsTheScopeToo() throws {
         let whole = try XCTUnwrap(DemoData.schoolSummary(scope: .whole))
         let kept = try XCTUnwrap(DemoData.schoolSummary(scope: Self.on))
