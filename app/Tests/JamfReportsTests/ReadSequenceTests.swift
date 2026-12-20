@@ -50,6 +50,7 @@ final class ReadSequenceTests: XCTestCase {
             ("RunsView.swift", "func reload()", 1),
             ("Sidebar.swift", "func loadBadgeCounts", 2),
             ("EnvironmentCard.swift", "func reloadPendingMerge", 1),
+            ("SourcesView.swift", "func reloadSourcesPlan", 1),
         ] {
             let text = try String(
                 contentsOf: views.appendingPathComponent(file), encoding: .utf8)

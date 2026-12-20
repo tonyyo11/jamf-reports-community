@@ -22,6 +22,8 @@ struct SourcesView: View {
     @State private var showingEAWalkthrough = false
     @State private var showingReauth = false
     @State private var sourcesPlan: CollectSourcesPlan?
+    /// Five triggers reload the plan; the one that started last paints.
+    @State private var planReads = ReadSequence()
     /// config.yaml is there and does not decode, so there is no plan to show.
     @State private var configUnreadable = false
     /// Newest snapshot per kind, read off the main actor when the plan is built.
@@ -958,11 +960,13 @@ struct SourcesView: View {
         let profile = workspace.profile
         let version = workspace.jamfCLIVersion
         let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
+        let ticket = planReads.begin()
         Task {
             let read = await Task.detached(priority: .userInitiated) {
                 Self.readPlan(profile: profile, version: version, skipExpensive: skipExpensive)
             }.value
-            guard profile == workspace.profile, !workspace.demoMode else { return }
+            guard planReads.isLatest(ticket), profile == workspace.profile,
+                  !workspace.demoMode else { return }
             sourcesPlan = read.plan
             cachedAt = read.dates
             schoolResolved = read.school
