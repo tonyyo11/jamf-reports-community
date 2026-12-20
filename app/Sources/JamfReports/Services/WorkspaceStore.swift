@@ -134,9 +134,12 @@ final class WorkspaceStore {
     @ObservationIgnored var readConfigSources: @Sendable (String) -> WorkspaceConfigRead = {
         WorkspaceConfigRead.read(profile: $0)
     }
-    /// Raised by every config load and save. A load applies only if nothing started after it,
-    /// since a save or a newer load during its read leaves the older read stale.
-    @ObservationIgnored private var configGeneration = 0
+    /// Raised by every config load. A load applies only if no newer load started, which then
+    /// applies its own read.
+    @ObservationIgnored private var configLoadGeneration = 0
+    /// Raised each time a write to config.yaml lands (`noteConfigWritten`). A read that began
+    /// before it is stale for what was written, so the load repeats it.
+    @ObservationIgnored private var configWriteGeneration = 0
     /// How long a manual refresh waits for a scheduled run in another process to stop at its
     /// next source, and how often it looks. 0 refuses at once, as before 2.12 (tests).
     var manualRefreshWait: TimeInterval = WorkspaceStore.defaultManualRefreshWait
@@ -1064,8 +1067,10 @@ final class WorkspaceStore {
 
     /// Load config.yaml for the current profile. Falls back to defaults if the
     /// file doesn't exist yet (new workspace). Other errors are rethrown. The file is read off
-    /// the main actor; a profile switch, a demo flip, a save or a newer load while it is read
-    /// drops the result, since the new state starts its own load or already holds the file.
+    /// the main actor. A profile switch, a demo flip or a newer load while it is read drops the
+    /// result (returning normally, with nothing applied): the new state starts its own load or
+    /// already holds the file. A write that lands during the read does not drop it; the read is
+    /// repeated after the write, so the written values and the rest both come from the file.
     func loadConfig() async throws {
         configRepairedKeys = []
         // A config.yaml under the demo profile's name is not the demo's, and
@@ -1076,11 +1081,17 @@ final class WorkspaceStore {
             return
         }
         let started = profile
-        configGeneration += 1
-        let generation = configGeneration
+        configLoadGeneration += 1
+        let generation = configLoadGeneration
         let reader = readConfigSources
-        let read = await Task.detached { reader(started) }.value
-        guard profile == started, !demoMode, generation == configGeneration else { return }
+        var read: WorkspaceConfigRead
+        while true {
+            let writes = configWriteGeneration
+            read = await Task.detached { reader(started) }.value
+            guard profile == started, !demoMode, generation == configLoadGeneration
+            else { return }
+            if writes == configWriteGeneration { break }
+        }
         applyEnvironment(read.environment)
         // Applied before the config decode below, which can throw: the loaders never do, and a
         // workspace with no policy (or a profile switch) has to drop the previous one.
@@ -1117,7 +1128,6 @@ final class WorkspaceStore {
         // config.yaml in the real workspaces root, where profile discovery and the
         // background item's all-profiles runs treat it as a real workspace.
         guard !demoMode else { return ConfigSaveReport() }
-        configGeneration += 1
         let changedFolders = SharedConfigPin.changedFolderKeys(
             before: _savedState.map { ($0.outputDir, $0.archiveDir) },
             after: (configState.outputDir, configState.archiveDir))
@@ -1130,6 +1140,8 @@ final class WorkspaceStore {
             existingDocument: _loadedDoc,
             ifUnchangedSince: _loadedStamp
         )
+        // After the write: a save that throws (changed on disk, a refused value) wrote nothing.
+        noteConfigWritten()
         _loadedDoc = saved.document
         _loadedStamp = saved.stamp
         // A folder this save changed was typed on this Mac; one it left alone is not confirmed.
@@ -1293,6 +1305,7 @@ final class WorkspaceStore {
         let loadedWasCurrent = (try? ConfigService.configURL(for: profile))
             .map { _loadedStamp?.matches($0) ?? false } ?? false
         let written = try SecurityPolicyConfigWriter.save(setting, profile: profile)
+        noteConfigWritten()
         if loadedWasCurrent { _loadedStamp = written.stamp }
         adopt(&securityPolicy)
         securityPolicyIssues = SecurityPolicyConfigLoader.issues(profile: profile)
@@ -1316,8 +1329,14 @@ final class WorkspaceStore {
         rebuildCustomEAs()
     }
 
-    /// After Customize writes `display:`, without reloading the rest of the config.
+    /// A write to config.yaml landed and the store took its values: a load whose read began
+    /// earlier repeats it rather than applying values older than the write.
+    private func noteConfigWritten() { configWriteGeneration += 1 }
+
+    /// After Customize writes `display:`, without reloading the rest of the config. It calls
+    /// `applyChartOptions` right after, with nothing suspended between the two.
     func reloadPercentFormat() {
+        noteConfigWritten()
         percentFormat = demoMode ? .standard : DisplayConfigLoader.percentFormat(profile: profile)
     }
 
@@ -1554,6 +1573,7 @@ final class WorkspaceStore {
 
     /// Re-reads which products the active workspace names (`EnvironmentProfiles`).
     func refreshEnvironmentProducts() {
+        noteConfigWritten()
         guard !demoMode else {
             environmentProfiles = .none
             environmentConfigUnreadable = false
