@@ -301,6 +301,7 @@ enum FleetWorkbookEmitter {
                                                                title: "Fleet Trend", yLabel: "Percent, or score out of 100")
     }
 
+    private typealias Break = FleetWorkbookModel.DefinitionBreak
     private typealias TrendKPI = (label: String, metric: TrendSeries.Metric,
                                   value: (FleetWorkbookModel.TrendPoint) -> Double?)
 
@@ -314,8 +315,7 @@ enum FleetWorkbookEmitter {
 
     /// The Fleet Trend chart's lines, one per KPI with a figure on some day.
     static func trendSeries(_ model: FleetWorkbookModel) -> [ChartSeries] {
-        let kpis = trendKPIs()
-        return kpis.compactMap { kpi -> ChartSeries? in
+        let built = trendKPIs().compactMap { kpi -> (series: ChartSeries, breaks: [Break])? in
             let points = model.trend.compactMap { tp -> (date: Date, value: Double)? in
                 guard let date = SummaryJSONParser.dateFormatter.date(from: tp.date),
                       let value = kpi.value(tp) else { return nil }
@@ -328,22 +328,24 @@ enum FleetWorkbookEmitter {
             let breaks = drawnBreaks(model, kpi)
             series.definitionChanges = Set(breaks.map(\.date))
                 .compactMap(SummaryJSONParser.dateFormatter.date(from:)).sorted()
-            series.definitionChangeReason = latestReason(of: breaks)
+            return (series, breaks)
+        }
+        // The chart's footnote says a day's reasons on the clause of the first line whose latest
+        // break is that day, each sentence once, however many lines gave it.
+        var carried = Set<String>()
+        return built.map { entry in
+            var series = entry.series
+            if let latest = entry.breaks.map(\.date).max(), carried.insert(latest).inserted {
+                var reasons: [String] = []
+                for reason in built.flatMap(\.breaks).filter({ $0.date == latest })
+                    .compactMap(\.reason) where !reasons.contains(reason) {
+                    reasons.append(reason)
+                }
+                series.definitionChangeReason = reasons.isEmpty
+                    ? nil : reasons.joined(separator: " ")
+            }
             return series
         }
-    }
-
-    /// What changed on the line's latest broken day, English whatever the app's language: each
-    /// distinct reason the day's breaks gave, in order. The chart's footnote says each line's
-    /// reason once for the day it names, so no line's reason hides another's.
-    private static func latestReason(
-        of breaks: [FleetWorkbookModel.DefinitionBreak]
-    ) -> String? {
-        guard let latest = breaks.map(\.date).max() else { return nil }
-        var reasons: [String] = []
-        for reason in breaks.filter({ $0.date == latest }).compactMap(\.reason)
-        where !reasons.contains(reason) { reasons.append(reason) }
-        return reasons.isEmpty ? nil : reasons.joined(separator: " ")
     }
 
     // MARK: - Cell formatting

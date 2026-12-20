@@ -124,6 +124,8 @@ final class ChartFootnoteRenderTests: XCTestCase {
         XCTAssertEqual(patch.definitionChanges, [day("2026-12-04")])
         let note = try XCTUnwrap(ChartRenderer.definitionChangeNote(lines, calendar: cal))
         XCTAssertTrue(note.contains("Patch % measured differently from Dec 4, 2026"), note)
+        XCTAssertTrue(note.contains("Security Score measured differently from Dec 2, 2026: "
+                                    + "\"Checked in\" now leaves out Macs"), note)
         XCTAssertFalse(note.contains(".;"), note)
         try save(
             ChartRenderer.lineChart(

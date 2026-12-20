@@ -18,11 +18,12 @@ final class FleetTrendBoundaryTests: XCTestCase {
 
     private func day(
         _ date: String, scope: RecordedFleetScope? = nil, fileVault: Double? = 50,
-        devices: Int = 10, patchBasis: String? = nil, scoreBasis: String? = nil
+        devices: Int = 10, patchBasis: String? = nil, scoreBasis: String? = nil,
+        patch: Double? = 50
     ) -> DailySummary {
         DailySummary(
             date: date, totalDevices: devices, fileVaultPct: fileVault, compliancePct: nil,
-            staleCount: nil, osCurrentPct: 50, crowdstrikePct: nil, patchPct: 50,
+            staleCount: nil, osCurrentPct: 50, crowdstrikePct: nil, patchPct: patch,
             source: "jamf-cli", sipPct: 50, firewallPct: 50, gatekeeperPct: 50,
             securityScore: 50, patchPctBasis: patchBasis, securityScoreBasis: scoreBasis,
             fleetScope: scope)
@@ -60,14 +61,12 @@ final class FleetTrendBoundaryTests: XCTestCase {
             let line = try XCTUnwrap(lines[label], label)
             XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")], label)
         }
-        // Every broken line carries its reason; the footnote says a reason the lines of a day
-        // share once.
-        for label in scopedLines {
-            XCTAssertEqual(
-                try XCTUnwrap(lines[label]).definitionChangeReason,
-                reason(from: "", to: RecordedFleetScope.unmanagedOut), label)
-        }
-        XCTAssertNil(try XCTUnwrap(lines["Patch %"]).definitionChangeReason)
+        // The chart's one-line footnote has a clause per broken day: the day's reasons ride on
+        // the first line that breaks there.
+        XCTAssertEqual(
+            try XCTUnwrap(lines["FileVault %"]).definitionChangeReason,
+            reason(from: "", to: RecordedFleetScope.unmanagedOut))
+        XCTAssertEqual(lines.values.filter { $0.definitionChangeReason != nil }.count, 1)
         XCTAssertEqual(try XCTUnwrap(lines["Patch %"]).definitionChanges, [],
                        "patch counts the whole fleet either way")
     }
@@ -353,7 +352,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
             XCTAssertFalse(made.joined().contains("\u{27E6}"), "\(made)")
             let reasons = FleetWorkbookEmitter.trendSeries(model)
                 .compactMap(\.definitionChangeReason)
-            XCTAssertEqual(reasons.count, 6)
+            XCTAssertEqual(reasons.count, 1)
             XCTAssertFalse(reasons.joined().contains("\u{27E6}"), "\(reasons)")
             let sentence = FleetWorkbookEmitter.trendBreakNote(model) ?? ""
             XCTAssertFalse(sentence.isEmpty)
@@ -468,6 +467,49 @@ final class FleetTrendBoundaryTests: XCTestCase {
             note, "FileVault %, SIP % and 4 more measured differently from Dec 2, 2026: "
                 + "\(Self.flipReason) \(stops)")
         XCTAssertFalse(note.contains(".;"), note)
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// Lines that break on one day for different reasons: FileVault's has a second one (a
+    /// workspace has no FileVault figure that day) and the others' has the scope flip alone.
+    /// The footnote names the day once and each sentence once, not "flip stops flip".
+    func testLinesWithOverlappingReasonsOnOneDayDoNotRepeatASentence() throws {
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.kept)]),
+            ("b", [day("2026-12-01", scope: Self.kept),
+                   day("2026-12-02", scope: Self.kept, fileVault: nil)]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let series = FleetWorkbookEmitter.trendSeries(model)
+        let stops = "A workspace counts no devices in this figure from this day, so it covers "
+            + "the other workspaces only."
+        let note = try XCTUnwrap(
+            ChartRenderer.definitionChangeNote(series, calendar: ChartRenderer.chartCalendar()))
+        XCTAssertEqual(
+            note, "FileVault %, SIP % and 4 more measured differently from Dec 2, 2026: "
+                + "\(Self.flipReason) \(stops)")
+        XCTAssertEqual(note.components(separatedBy: Self.flipReason).count, 2, note)
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// A scoped workspace whose patch figure appears on a day whose workspaces mix definitions
+    /// would "count again" on a day the group line has no point; no break is drawn there.
+    func testAPatchFigureThatAppearsOnAMixedDayMarksNoDayWithNoPoint() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let members = [
+            ("a", [day("2026-12-01"), day("2026-12-02")]),
+            ("b", [day("2026-12-01", scope: Self.kept, patch: nil),
+                   day("2026-12-02", scope: Self.kept, patchBasis: device)]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        XCTAssertEqual(model.definitionBreaks.filter { $0.metric == .patch }, [])
+        let patch = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
+        XCTAssertEqual(patch.points.map(\.date), [try date("2026-12-01")],
+                       "no point on the day that mixes the two definitions")
+        XCTAssertEqual(patch.definitionChanges, [])
         assertEveryBreakIsDrawn(model)
     }
 

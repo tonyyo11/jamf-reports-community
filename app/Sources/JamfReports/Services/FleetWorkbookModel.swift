@@ -26,8 +26,9 @@ struct FleetWorkbookModel: Sendable, Equatable {
     var mixedScope: String? = nil
     /// `FleetRollup.withheld`: why a figure shows no Previous.
     var withheld: [String] = []
-    /// The days a workspace's trend figure was defined differently than on its day before
-    /// (`TrendStore.definitionChangeDates`); the Fleet Trend line breaks there.
+    /// The days a Fleet Trend line was defined differently than on the day before it: a
+    /// workspace's own day for the scope and the security score, the group's own drawn day for
+    /// patch compliance (`TrendStore.definitionChangeDates`); the line breaks there.
     var definitionBreaks: [DefinitionBreak] = []
 
     struct ProfileRow: Sendable, Equatable {
@@ -62,9 +63,9 @@ struct FleetWorkbookModel: Sendable, Equatable {
         let bands: MSCPBandCounts
     }
 
-    /// A day `date` on which one workspace's `metric` was defined differently than on its day
-    /// before, and what changed (`TrendStore.definitionChangeReason`, English; nil where the
-    /// metric's own note names it, as the security score's does).
+    /// A day `date` on which `metric`'s group line was defined differently than on the day before
+    /// it, and what changed (`TrendStore.definitionChangeReason`, English; nil where it has none
+    /// to give, as for a score day that recorded no basis).
     struct DefinitionBreak: Sendable, Equatable {
         let metric: TrendSeries.Metric
         let date: String
@@ -215,7 +216,13 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 }
                 return memberBreaks(members[index].summaries, metric, othersPlot: others)
             }
-            return metric == .patch ? ofMembers + patchBreaks(members) : ofMembers
+            // A break belongs on a day the group line has a point, which the trend itself says
+            // (`groupPatch` is nil on a day whose workspaces mix patch definitions).
+            let drawn = metric == .patch
+                ? Set(daysByDate(members).filter { groupPatch($0.value) != nil }.keys)
+                : Set(membersPlotting.filter { $0.value > 0 }.keys)
+            return ofMembers.filter { drawn.contains($0.date) }
+                + (metric == .patch ? patchBreaks(members) : [])
         }
     }
 

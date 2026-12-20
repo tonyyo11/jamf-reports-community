@@ -72,6 +72,28 @@ final class SlideImageTests: XCTestCase {
         return slide
     }
 
+    /// A default-config upgrader's score steps because "Checked in" counts Macs by another rule;
+    /// the slide's footnote says so, as the Trends caption does for its own screen.
+    func testTheSecurityScoreSlideSaysWhatChangedAtItsBreak() throws {
+        let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+        let older = SecurityScoreFactor.withoutDefinitionMarks(upgraded)
+        let days = [("2026-12-01", 82.0, older), ("2026-12-02", 83.0, older),
+                    ("2026-12-03", 74.0, upgraded), ("2026-12-04", 75.0, upgraded)]
+            .map { date, score, basis in
+                DailySummary(
+                    date: date, totalDevices: 10, fileVaultPct: 80, compliancePct: nil,
+                    staleCount: nil, osCurrentPct: 70, crowdstrikePct: nil, patchPct: 70,
+                    source: "jamf-cli", securityScore: score, securityScoreBasis: basis)
+            }
+        let chart = try XCTUnwrap(
+            SlideImage.chart(from: session(metric: .securityScore, days: days)))
+        let slide = try trend(chart)
+        let reason = try XCTUnwrap(slide.definitionChangeReason)
+        XCTAssertTrue(reason.hasPrefix("\"Checked in\" now leaves out Macs with no usable date"),
+                      reason)
+        XCTAssertTrue(SlideImage.notes(for: chart).joined(separator: " | ").contains(reason))
+    }
+
     func testTheStaleImageIsDatedAndKeepsTheRuleChange() throws {
         let chart = try XCTUnwrap(SlideImage.chart(from: session()))
         let slide = try trend(chart)

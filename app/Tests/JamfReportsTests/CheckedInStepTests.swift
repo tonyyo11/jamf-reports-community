@@ -85,6 +85,15 @@ final class CheckedInStepTests: XCTestCase {
     private let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
     private var older: String { SecurityScoreFactor.withoutDefinitionMarks(upgraded) }
 
+    /// The 2.12 writer's string for the same factors, typed, so the premise that an upgrader
+    /// differs by the mark alone does not rest on the stripper under test.
+    func testAWrittenTwoTwelveBasisDiffersFromTheCurrentOneByTheMarkAlone() {
+        XCTAssertTrue(SecurityScoreFactor.differOnlyByMark(
+            ["filevault=15,sip=10,checked_in=5", "filevault=15,sip=10,checked_in@2=5"]))
+        XCTAssertFalse(SecurityScoreFactor.differOnlyByMark(
+            ["filevault=15,sip=10,checked_in=5", "filevault=20,sip=10,checked_in@2=5"]))
+    }
+
     func testTheClassifierTellsAMarkFromAFactorChange() {
         XCTAssertTrue(upgraded.contains("checked_in@2"), upgraded)
         XCTAssertFalse(older.contains("@"), older)
