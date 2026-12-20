@@ -60,14 +60,47 @@ struct HtmlReport: Sendable {
 
     /// Where the daily summaries are read from: the folder the run wrote them to
     /// (`charts.historical_csv_dir`) for a named workspace, else `snapshots/summaries` beside
-    /// the data folder. Nil, with one `[warn]` per call, when the path rules refuse it (a link,
+    /// the data folder. Nil, with one `[warn]`, when the path rules refuse it (a link,
     /// a folder outside the workspace), as the engine refuses it when it writes them.
     var summariesDir: URL? { summariesFolder?.dir }
+
+    /// The answer `summariesFolder` first gave this report, shared by every copy of it. The two
+    /// history readers take their folder from it, so a config.yaml edited between them cannot
+    /// point one at another folder, and a refusal is logged once.
+    let summariesResolution = SummariesResolution()
+
+    final class SummariesResolution: @unchecked Sendable {
+        private enum Held {
+            case unresolved
+            case refused
+            case folder(dir: URL, root: URL)
+        }
+
+        private let lock = NSLock()
+        private var held = Held.unresolved
+
+        func folder(_ resolve: () -> (dir: URL, root: URL)?) -> (dir: URL, root: URL)? {
+            lock.withLock {
+                switch held {
+                case .folder(let dir, let root): return (dir, root)
+                case .refused: return nil
+                case .unresolved:
+                    let found = resolve()
+                    held = found.map { Held.folder(dir: $0.dir, root: $0.root) } ?? .refused
+                    return found
+                }
+            }
+        }
+    }
 
     /// `summariesDir` and the folder a file read opens from: the workspace root for a folder inside
     /// it, so a link swapped in at any level under it after the check is refused instead of
     /// followed (`BoundedFile` follows the links of the root it opens, never of what is below).
     var summariesFolder: (dir: URL, root: URL)? {
+        summariesResolution.folder { resolveSummariesFolder() }
+    }
+
+    private func resolveSummariesFolder() -> (dir: URL, root: URL)? {
         let onLine = onLine ?? CLIBridge.noOpOnLine
         guard let workspace else {
             return WorkspacePaths.confinedFolderOrWarn(

@@ -120,6 +120,37 @@ final class HtmlSummariesFolderTests: XCTestCase {
         XCTAssertEqual(report(named: true).loadSummarySnapshots().snapshots.map(\.date), ["2026-01-16"])
     }
 
+    /// A report reads one history folder: config.yaml edited between its two readers does not
+    /// send the second to another folder, and the next report reads the new one.
+    func testAConfigEditBetweenTheTwoReadersDoesNotChangeTheFolderOfAReport() throws {
+        try writeSummary("2026-01-15", in: workspace.appendingPathComponent("one/summaries"))
+        try writeSummary("2026-01-16", in: workspace.appendingPathComponent("two/summaries"))
+        try writeConfig("charts:\n  historical_csv_dir: one\n")
+        let first = report(named: true)
+        XCTAssertEqual(first.loadDailySummaries().map(\.date), ["2026-01-15"])
+        try writeConfig("charts:\n  historical_csv_dir: two\n")
+        XCTAssertEqual(first.loadSummarySnapshots().snapshots.map(\.date), ["2026-01-15"])
+        XCTAssertEqual(report(named: true).loadSummarySnapshots().snapshots.map(\.date), ["2026-01-16"])
+    }
+
+    /// A refused folder is refused for the whole report, and its warning is written once.
+    func testARefusedFolderIsRefusedAndLoggedOncePerReport() throws {
+        let outside = root.appendingPathComponent("outside-summaries", isDirectory: true)
+        try writeSummary("2026-01-17", in: outside)
+        let snapshots = workspace.appendingPathComponent("snapshots", isDirectory: true)
+        try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: snapshots.appendingPathComponent("summaries", isDirectory: true),
+            withDestinationURL: outside)
+        try writeConfig("")
+        let lines = LockedLines()
+        var named = report(named: true)
+        named.onLine = { lines.append($0.text) }
+        XCTAssertTrue(named.loadDailySummaries().isEmpty)
+        XCTAssertTrue(named.loadSummarySnapshots().snapshots.isEmpty)
+        XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
+    }
+
     /// The Trends store falls back to the workspace's own `snapshots/summaries` when the resolver
     /// refuses; a link at that folder or at `snapshots` above it holds nothing for every reader.
     func testTheTrendStoreReadsAndListsALinkedFallbackFolderAsNothing() throws {
