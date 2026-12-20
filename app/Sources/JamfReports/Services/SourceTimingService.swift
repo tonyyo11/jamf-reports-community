@@ -293,7 +293,10 @@ enum SourceTimingService {
             let value = LogRedactor.redactedForSharing(
                 text, profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
-                localWorkspaces: { localWorkspaces })
+                localWorkspaces: { localWorkspaces },
+                // The run's own logins are in `profiles`; the last result's file is not read
+                // once per distinct path.
+                savedLogins: { _ in [] })
             cache.withLock { seen[text] = value }
             return value
         }
@@ -376,15 +379,20 @@ enum SourceTimingService {
     /// Every login `profile`'s saved result names, as typed and in its folder and label forms,
     /// for the log redactor: a run log prints a login (`[plan] profile <login>`) that config.yaml
     /// may no longer name and that the config seed leaves out under its 4-character and log-word
-    /// rules. The file is this Mac's own and holds only names the launcher accepted, so the
-    /// seed's own two-character rule is the only one left. A file that is not read adds nothing
-    /// (the card and the bundle report it); no read is logged here, since this runs per redaction.
+    /// rules, so the two-character rule is the only length rule left. A login that is a log word
+    /// (`warn`, `info`) is left out, as the config seed leaves it out, so no `[warn]` marker
+    /// turns into a placeholder; the plan lines that print a login mask it by position. The file
+    /// is this Mac's own and holds only names the launcher accepted. A file that is not read adds
+    /// nothing (the card and the bundle report it); no read is logged here, since this runs per
+    /// redaction.
     static func loginForms(profile: String, dependencies: Dependencies = .live) -> [String] {
         guard let url = try? fileURL(profile: profile, dependencies: dependencies),
               let data = try? BoundedFile.read(
                 url, limit: BoundedFile.documentLimit, followSymlinks: false),
               let record = SourceTiming.validated(from: data) else { return [] }
-        return Set(record.commands.compactMap(\.login)).flatMap {
+        return Set(record.commands.compactMap(\.login))
+            .filter { !LogRedactor.commonLogWords.contains($0.lowercased()) }
+            .flatMap {
             [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
         }
     }

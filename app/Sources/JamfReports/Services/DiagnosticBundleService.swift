@@ -224,10 +224,30 @@ final class DiagnosticRedactor {
             }
         }
         // Last: a workspace or login name (some come from a peer-writable config.yaml) must not
-        // split a host, an address or a seeded device or user name before its own rule ran.
+        // split a host, an address or a seeded device or user name before its own rule ran. The
+        // plan lines go first, so a name a seed also holds gets the one placeholder.
+        out = redactPlanLogins(in: out)
         out = redactWorkspaceNames(in: out)
         return out
     }
+
+    /// The two run-log lines that print a login, whatever its length or whether anything seeds
+    /// it: `[plan] profile <login> — collecting ...` and `[plan] Platform API kinds run as <login>`
+    /// (`ReportEngine.collectPlanLines`, `platformRunsAsPlanPrefix`). The placeholder is the
+    /// workspace one, so the same name reads the same wherever a seed hides it.
+    private func redactPlanLogins(in text: String) -> String {
+        var out = text
+        for re in [Self.planProfileRE, Self.planPlatformRE] {
+            out = replaceMatches(re, in: out) { g in
+                (g[1] ?? "") + self.placeholder("workspace", (g[2] ?? "").lowercased()) + (g[3] ?? "")
+            }
+        }
+        return out
+    }
+
+    private static let planProfileRE = mustCompile(#"(\[plan\] profile )(\S.*?)( — collecting)"#)
+    private static let planPlatformRE = mustCompile(
+        #"(\[plan\] Platform API kinds run as )(\S[^\n]*?)([ \t]*$)"#, [.anchorsMatchLines])
 
     /// Recursively redact a JSON value (from `JSONSerialization`): sensitive keys
     /// become `REDACTED_<UPPER>`, PII keys become placeholders, strings are

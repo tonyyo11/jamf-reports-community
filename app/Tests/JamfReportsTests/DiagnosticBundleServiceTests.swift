@@ -594,17 +594,21 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         return url
     }
 
-    /// A login the last Source timing result names is hidden in the run logs too. The config
-    /// seed leaves out a login of under 4 characters, one that is a log word and one that
-    /// config.yaml no longer names, and run logs print it (`[plan] profile <login>`).
-    func testBuildBundleHidesTheLoginsOfTheSourceTimingResultInRunLogs() throws {
+    /// The plan lines print a login. The config seed leaves out one of under 4 characters or one
+    /// that is a log word, and a workspace nobody timed has no result, so the line is masked by
+    /// position as well; a login the saved result names is a seed for every other line.
+    func testBuildBundleHidesTheLoginsOfThePlanLinesWhateverSeedsHoldThem() throws {
         let workspace = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: workspace.root) }
-        let logins = ["IT", "prod", "Ridgeline-Protect"]
         var sources = workspace.sources
         sources.cliProfile = "Acme-School"
-        sources.sourceTiming = try saveTimingResult(logins: logins, profile: "Acme-School")
-        try logins.map { "[plan] profile \($0) — collecting protect\n" }.joined()
+        sources.sourceTiming = try saveTimingResult(
+            logins: ["IT", "Ridgeline-Protect"], profile: "Acme-School")
+        try ("[plan] profile IT — collecting protect\n"
+            + "[plan] profile prod — collecting protect\n"
+            + "[plan] profile Ridgeline-Protect — collecting protect\n"
+            + "[plan] Platform API kinds run as Fabrikam-Platform\n"
+            + "[error] Ridgeline-Protect: HTTP 401\n")
             .write(to: workspace.sources.logsDir.appendingPathComponent("collect.log"),
                    atomically: true, encoding: .utf8)
         let outputDir = try makeTempDir()
@@ -617,29 +621,39 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: extracted) }
         try unzip(zip, into: extracted)
 
-        let log = try String(
+        let lines = try String(
             contentsOf: extracted.appendingPathComponent("logs/collect.log"), encoding: .utf8)
-        for login in logins {
-            XCTAssertFalse(log.contains("profile \(login) "), "\(login) in: \(log)")
+            .split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines.count, 5, "\(lines)")
+        for line in lines.prefix(3) {
+            XCTAssertNotNil(
+                line.range(
+                    of: #"^\[plan\] profile workspace-[0-9a-f]{8} — collecting protect$"#,
+                    options: .regularExpression), line)
         }
-        XCTAssertTrue(log.contains("collecting protect"), "the rest of the line is kept: \(log)")
+        XCTAssertNotNil(
+            lines[3].range(
+                of: #"^\[plan\] Platform API kinds run as workspace-[0-9a-f]{8}$"#,
+                options: .regularExpression), lines[3])
+        XCTAssertEqual(lines[4].hasPrefix("[error] workspace-"), true, "the seed hides it elsewhere")
     }
 
-    /// The seam every copy and export of a log goes through seeds the same logins.
-    func testASharedLogHidesTheLoginsOfTheSourceTimingResult() throws {
-        _ = try saveTimingResult(logins: ["IT", "Ridgeline-Protect"], profile: "Acme-School")
+    /// The seam every copy and export of a log goes through seeds the logins of the saved result
+    /// and masks the plan lines, and leaves a marker alone when a login is named like one.
+    func testASharedLogHidesTheLoginsOfTheSourceTimingResultAndKeepsItsMarkers() throws {
+        _ = try saveTimingResult(logins: ["IT", "warn"], profile: "Acme-School")
         let shared = LogRedactor.redactedForSharing(
-            "[plan] profile IT — collecting protect\n[plan] profile Ridgeline-Protect — x",
+            "[warn] slow call\n[error] IT: HTTP 401\n[plan] profile warn — collecting protect",
             profile: "Acme-School", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
             localWorkspaces: { [] })
-        XCTAssertFalse(shared.contains("profile IT "), shared)
-        XCTAssertFalse(shared.contains("Ridgeline"), shared)
-        XCTAssertTrue(shared.contains("collecting protect"), shared)
+        let lines = shared.split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines[0], "[warn] slow call", "a marker is not a login")
+        XCTAssertTrue(lines[1].hasPrefix("[error] workspace-"), lines[1])
+        XCTAssertTrue(lines[2].hasPrefix("[plan] profile workspace-"), lines[2])
         let other = LogRedactor.redactedForSharing(
-            "[plan] profile IT — collecting protect",
-            profile: "Another-One", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
-            localWorkspaces: { [] })
-        XCTAssertTrue(other.contains("profile IT "), "another workspace's result seeds nothing")
+            "[error] IT: HTTP 401", profile: "Another-One", scopeIDs: { _ in [] },
+            serverHosts: { _ in [] }, localWorkspaces: { [] })
+        XCTAssertEqual(other, "[error] IT: HTTP 401", "another workspace's result seeds nothing")
     }
 
     /// The bundle's log pass matches `LogRedactor.redactedForSharing`: the log redactor
