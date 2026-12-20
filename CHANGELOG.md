@@ -533,6 +533,10 @@ versions in this repository map to git tags.
 - Config > Scoring says when config.yaml or the collected data could not be read, instead of an empty list that looked normal, and leaves the factors read-only while config.yaml cannot be read, so a first edit cannot drop the baseline factor.
 - The Extension Attribute walkthrough no longer says nothing was collected when a collected file could not be read: the empty list and each attribute's note say its values could not be read, a values file cut short is named, and the notice stays on screen after you adopt attributes.
 - The Overview's agent coverage ignores a recorded whole-fleet count that does not add up on a day that counted every Mac, and where the number of Macs left out cannot be read it shows the share of the Macs that reported, with no fleet size.
+- The Extension Attribute walkthrough shows the notice about a file it could not read as a warning above the list, reads a folder it was refused as unreadable instead of empty, and treats a file holding only an empty list as nothing collected. Config > Scoring factor rows say "Could not be read", not "No data yet", when config.yaml or the collected data could not be read.
+- The Jamf School Overview says both Macs and mobile devices could not be counted when no School devices were read. The Protect match card no longer says every Mac was left out when a kept Mac had no serial number or UDID. Setting up a workspace whose config.yaml cannot be read says the file was left as it is, since the folders around it are still created.
+- File names shown in Devices warnings and in the log no longer carry line breaks or other control characters.
+- A day whose record holds a whole-fleet Mac count past the allowed range is no longer skipped by history, a same-day rebuild or a workspace merge; the count is ignored instead.
 
 ## [2.12.0] - 2026-11-23
 
