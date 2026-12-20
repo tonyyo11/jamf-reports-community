@@ -61,7 +61,6 @@ struct GlobalHealthBanner: View {
                 action: bannerAction(),
                 onDismiss: Self.attentionLeads(
                     freshness: freshnessIssues, sharedConfig: sharedConfigKeys,
-                    firstSightReview: firstSightReviewKeys,
                     automationFolderRefused: automationFolderRefused, attention: attentionItems)
                     ? onDismissAttention : nil
             )
@@ -177,12 +176,12 @@ struct GlobalHealthBanner: View {
         attention: [AttentionItem] = []
     ) -> PrimaryAction {
         // The Doctor-driven entries rank below failing kinds, so the button follows the headline.
-        if !sharedConfig.isEmpty || !firstSightReview.isEmpty || automationFolderRefused,
+        if !sharedConfig.isEmpty || automationFolderRefused,
            !freshness.contains(where: { $0.kind == .failing }) {
             return .openConfigDoctor
         }
         if attentionLeads(
-            freshness: freshness, sharedConfig: sharedConfig, firstSightReview: firstSightReview,
+            freshness: freshness, sharedConfig: sharedConfig,
             automationFolderRefused: automationFolderRefused, attention: attention),
            let top = attention.first {
             switch top.code.destination {
@@ -191,6 +190,11 @@ struct GlobalHealthBanner: View {
             case .runHistory: return .openRunHistory
             }
         }
+        if reviewLeads(
+            freshness: freshness, sharedConfig: sharedConfig, firstSightReview: firstSightReview,
+            automationFolderRefused: automationFolderRefused, attention: attention) {
+            return .openConfigDoctor
+        }
         return (canCollect && !freshness.isEmpty) ? .collectNow : .openAutomation
     }
 
@@ -198,11 +202,37 @@ struct GlobalHealthBanner: View {
     /// Doctor-driven entries, above stale data.
     nonisolated static func attentionLeads(
         freshness: [DataFreshnessIssue], sharedConfig: [String],
-        firstSightReview: [String] = [],
         automationFolderRefused: Bool, attention: [AttentionItem]
     ) -> Bool {
-        !attention.isEmpty && sharedConfig.isEmpty && firstSightReview.isEmpty
-            && !automationFolderRefused && !freshness.contains { $0.kind == .failing }
+        !attention.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
+            && !freshness.contains { $0.kind == .failing }
+    }
+
+    /// Whether the first-sight review is the headline: it ranks below failing and stale data,
+    /// the held keys, a linked automation folder and the "Needs attention" entry, since the
+    /// values it lists already work and a person answers it once.
+    nonisolated static func reviewLeads(
+        freshness: [DataFreshnessIssue], sharedConfig: [String], firstSightReview: [String],
+        automationFolderRefused: Bool, attention: [AttentionItem]
+    ) -> Bool {
+        !firstSightReview.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
+            && attention.isEmpty
+            && !freshness.contains { $0.kind == .failing || ($0.kind == .stale && !$0.neverCollected) }
+    }
+
+    /// The held keys' detail line, with the values waiting for review counted beside them.
+    nonisolated private static func heldDetail(named: String, reviews: Int) -> String {
+        switch reviews {
+        case 0: L("\(named) — background runs use safe values until you confirm")
+        case 1: L("""
+            \(named) — background runs use safe values until you confirm \
+            · 1 value to review
+            """)
+        default: L("""
+            \(named) — background runs use safe values until you confirm \
+            · \(reviews) values to review
+            """)
+        }
     }
 
     // MARK: - Pure headline derivation
@@ -255,25 +285,7 @@ struct GlobalHealthBanner: View {
                 icon: "lock.trianglebadge.exclamationmark",
                 tone: .warn,
                 text: L("Shared config needs confirming on this Mac"),
-                detail: firstSightReview.isEmpty
-                    ? L("\(named) — background runs use safe values until you confirm")
-                    : L("""
-                        \(named) — background runs use safe values until you confirm \
-                        · +\(firstSightReview.count) to review
-                        """)
-            )
-        }
-        // Values this Mac took at first sight work now; the entry asks for one answer in Config
-        // Doctor and ranks with the held keys, since both are answered there.
-        if !firstSightReview.isEmpty {
-            let named = withOverflow(
-                firstSightReview.prefix(maxNamedKinds).joined(separator: ", "),
-                extra: firstSightReview.count - min(firstSightReview.count, maxNamedKinds))
-            return Headline(
-                icon: "list.bullet.clipboard",
-                tone: .info,
-                text: L("Shared config values to review on this Mac"),
-                detail: L("\(named) — in use now; review them in Config Doctor")
+                detail: heldDetail(named: named, reviews: firstSightReview.count)
             )
         }
         if automationFolderRefused {
@@ -306,6 +318,19 @@ struct GlobalHealthBanner: View {
                     ? L("1 data source is far behind schedule")
                     : L("\(stale.count) data sources are far behind schedule"),
                 detail: L("\(kindList(stale)) — a re-scan is needed")
+            )
+        }
+        // Values this Mac took at first sight work now; the entry asks for one answer in Config
+        // Doctor and ranks below everything that is failing, held, stale or logged.
+        if !firstSightReview.isEmpty {
+            let named = withOverflow(
+                firstSightReview.prefix(maxNamedKinds).joined(separator: ", "),
+                extra: firstSightReview.count - min(firstSightReview.count, maxNamedKinds))
+            return Headline(
+                icon: "list.bullet.clipboard",
+                tone: .info,
+                text: L("Shared config values to review on this Mac"),
+                detail: L("\(named) — in use now; review them in Config Doctor")
             )
         }
         if !neverCollected.isEmpty {

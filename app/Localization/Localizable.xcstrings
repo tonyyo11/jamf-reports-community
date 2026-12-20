@@ -11294,48 +11294,88 @@
         }
       }
     },
-    "%@ — background runs use safe values until you confirm · +%lld to review" : {
+    "%@ — background runs use safe values until you confirm · %lld values to review" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ – Hintergrundläufe verwenden sichere Werte, bis Sie bestätigen · +%lld zu prüfen"
+            "value" : "%@ – Hintergrundläufe verwenden sichere Werte, bis Sie bestätigen · %lld Werte zu prüfen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ — background runs use safe values until you confirm · +%2$lld to review"
+            "value" : "%1$@ — background runs use safe values until you confirm · %2$lld values to review"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ — las ejecuciones en segundo plano usan valores seguros hasta que lo confirme · +%lld por revisar"
+            "value" : "%@ — las ejecuciones en segundo plano usan valores seguros hasta que lo confirme · %lld valores por revisar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ — les exécutions en arrière-plan utilisent des valeurs sûres jusqu’à votre confirmation · +%lld à examiner"
+            "value" : "%@ — les exécutions en arrière-plan utilisent des valeurs sûres jusqu’à votre confirmation · %lld valeurs à examiner"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ — le esecuzioni in background usano valori sicuri finché non si conferma · +%lld da rivedere"
+            "value" : "%@ — le esecuzioni in background usano valori sicuri finché non si conferma · %lld valori da rivedere"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ — 確認するまで、バックグラウンド実行では安全な値が使用されます · 確認待ち +%lld 件"
+            "value" : "%@ — 確認するまで、バックグラウンド実行では安全な値が使用されます · 確認が必要な値: %lld件"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ — as execuções em segundo plano usam valores seguros até você confirmar · +%lld para revisar"
+            "value" : "%@ — as execuções em segundo plano usam valores seguros até você confirmar · %lld valores para revisar"
+          }
+        }
+      }
+    },
+    "%@ — background runs use safe values until you confirm · 1 value to review" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – Hintergrundläufe verwenden sichere Werte, bis Sie bestätigen · 1 Wert zu prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — las ejecuciones en segundo plano usan valores seguros hasta que lo confirme · 1 valor por revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — les exécutions en arrière-plan utilisent des valeurs sûres jusqu’à votre confirmation · 1 valeur à examiner"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — le esecuzioni in background usano valori sicuri finché non si conferma · 1 valore da rivedere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — 確認するまで、バックグラウンド実行では安全な値が使用されます · 確認が必要な値: 1件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — as execuções em segundo plano usam valores seguros até você confirmar · 1 valor para revisar"
           }
         }
       }
