@@ -380,7 +380,7 @@ struct RunsView: View {
                 }
             } catch {
                 AppLogger.platform.error(
-                    "Run explanation failed: \(error.localizedDescription, privacy: .private)")
+                    "Run explanation failed: \(error.englishDescription, privacy: .private)")
                 if selectedRun?.id == runID { explainError = L("Explanation failed.") }
             }
         }

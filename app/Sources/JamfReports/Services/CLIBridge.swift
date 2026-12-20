@@ -1420,7 +1420,7 @@ try await ReportEngine.schoolGenerateReport(
                         return DeviceDetailResult(data: data, fromCache: false, cacheURL: nil)
                     }
                 } catch {
-                    let reason = error.localizedDescription
+                    let reason = error.englishDescription
                     AppLogger.cli.warning(
                         "deviceDetail: could not read staged output: \(reason, privacy: .private)"
                     )
@@ -1488,7 +1488,7 @@ try await ReportEngine.schoolGenerateReport(
             try AtomicInstall.write(data, to: cache, mode: 0o600)
             return true
         } catch {
-            let reason = error.localizedDescription
+            let reason = error.englishDescription
             AppLogger.cli.warning(
                 "deviceDetail: cache write failed: \(reason, privacy: .private)"
             )
@@ -1805,7 +1805,7 @@ try await ReportEngine.inventoryCSV(
         do {
             return try ConfigLoader.load(from: url).thresholds?.resolvedStaleDays ?? 30
         } catch {
-            let reason = error.localizedDescription
+            let reason = error.englishDescription
             AppLogger.cli.warning(
                 """
                 audit: config.yaml unreadable (\(reason, privacy: .private)); \
@@ -2510,7 +2510,7 @@ try await ReportEngine.inventoryCSV(
                         "the count of scheduled backups that run before this choice is needed "
                             + "could not be saved on this Mac",
                         .asking, place: place,
-                        detail: LogRedactor.redact(error.localizedDescription))
+                        detail: LogRedactor.redact(error.englishDescription))
                 }
             }
             let message = ProBackup.choiceNeededMessage(place: place, runsLeft: left)
@@ -2844,7 +2844,7 @@ try await ReportEngine.inventoryCSV(
                     onLine: onLine
                 )
             } catch {
-                let reason = error.localizedDescription
+                let reason = error.englishDescription
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile): \(reason)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)

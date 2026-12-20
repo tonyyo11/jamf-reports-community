@@ -352,7 +352,7 @@ struct SOFAFeedService: Sendable {
             try AtomicInstall.write(data, to: url)
         } catch {
             let msg = "SOFAFeedService: could not write cache \(url.lastPathComponent): " +
-                      error.localizedDescription
+                      error.englishDescription
             AppLogger.collect.warning("\(msg, privacy: .private)")
         }
     }

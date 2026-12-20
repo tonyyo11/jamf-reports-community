@@ -427,7 +427,7 @@ private func scheduledRunSingleBody(
                 configError = error
             }
         } catch {
-            setupFailure = "workspace setup failed: \(error.localizedDescription)"
+            setupFailure = "workspace setup failed: \(error.englishDescription)"
         }
     }
 
@@ -560,7 +560,7 @@ private func scheduledRunSingleBody(
             }
             return exit
         } catch {
-            let errorDesc = error.localizedDescription
+            let errorDesc = error.englishDescription
             let message = LogRedactor.redact(
                 "[error] scheduled backup failed for '\(profile)': \(errorDesc)")
             fputs(message + "\n", stderr)
@@ -801,7 +801,7 @@ private func scheduledRunSingleBody(
         progress.ranToEnd = true
         return 0
     } catch {
-        let errorDesc = error.localizedDescription
+        let errorDesc = error.englishDescription
         let message = LogRedactor.redact("[error] '\(profile)': \(errorDesc)")
         fputs(message + "\n", stderr)
         recorder?.record(message)

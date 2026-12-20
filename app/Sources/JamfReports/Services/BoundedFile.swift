@@ -281,7 +281,7 @@ enum BoundedFile {
             if failure == .tooLarge { noteSizeRefusal(url, limit: limit) }
             let name = ConfigSchema.displayText(url.lastPathComponent)
             let detail = failure == .tooLarge
-                ? "over \(limit / 1_048_576) MB" : failure.localizedDescription
+                ? "over \(limit / 1_048_576) MB" : failure.englishDescription
             AppLogger.event(category, .error, "\(name) not read: \(detail)")
             return .failure(failure)
         } catch {

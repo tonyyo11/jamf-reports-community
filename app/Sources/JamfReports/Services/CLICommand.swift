@@ -304,13 +304,13 @@ struct DefaultCLIExecutor: CLIExecutor {
         } catch let bridgeError as CLIBridgeError {
             let accumulated = stderrBuffer.snapshot()
             let stderrText = accumulated.isEmpty
-                ? bridgeError.localizedDescription
-                : bridgeError.localizedDescription + "\n" + accumulated
+                ? bridgeError.englishDescription
+                : bridgeError.englishDescription + "\n" + accumulated
             throw CLIExecutorError.nonZeroExit(code: -1, stderr: stderrText)
         } catch {
             // Catch-all: if a future change causes runAndCapture to throw a
             // non-CLIBridgeError type, convert it rather than propagate unknown.
-            throw CLIExecutorError.nonZeroExit(code: -1, stderr: error.localizedDescription)
+            throw CLIExecutorError.nonZeroExit(code: -1, stderr: error.englishDescription)
         }
         if exitCode == CLIBridge.exitCodeTimedOut {
             let accumulated = stderrBuffer.snapshot()

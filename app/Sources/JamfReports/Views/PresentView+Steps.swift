@@ -185,7 +185,7 @@ struct SlideImageActions: View {
             try data.write(to: url, options: .atomic)
         } catch {
             AppLogger.ui.error(
-                "SlideImageActions: write failed — \(error.localizedDescription, privacy: .private)")
+                "SlideImageActions: write failed — \(error.englishDescription, privacy: .private)")
             saveError = L("Could not save PNG: \(error.localizedDescription)")
         }
     }

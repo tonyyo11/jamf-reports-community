@@ -414,7 +414,7 @@ final class StaleAgesStore: @unchecked Sendable {
         do {
             try AutomationStateFile.write(data, to: file)
         } catch {
-            AppLogger.report.notice("stale ages not kept on this Mac: \(error.localizedDescription)")
+            AppLogger.report.notice("stale ages not kept on this Mac: \(error.englishDescription)")
         }
     }
 }
