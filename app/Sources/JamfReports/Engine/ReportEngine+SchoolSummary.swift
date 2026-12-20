@@ -33,6 +33,8 @@ extension ReportEngine {
         let macDevices = devices.filter { $0.platform == "macOS" }
         let macs = macDevices.count
         let staleMacs = macDevices.filter { $0.isStale(atDays: staleDays, now: now) }.count
+        // Macs with no check-in date are neither stale nor fresh: none dated is no figure, not 0.
+        let anyMacDated = macDevices.contains { $0.lastCheckin != nil }
         let mobileDevices = devices.filter(isMobile)
         let macVersions = macDevices.map { String($0.os.drop { !$0.isNumber }) }
         let osCurrent = osCurrentPercent(
@@ -42,7 +44,7 @@ extension ReportEngine {
         let maps = SummaryDeviceMaps.schoolFields(devices, now: now)
         return DailySummary(
             date: date, totalDevices: macs, fileVaultPct: nil, compliancePct: nil,
-            staleCount: macs > 0 ? staleMacs : nil,
+            staleCount: anyMacDated ? staleMacs : nil,
             osCurrentPct: osCurrent.map { ($0 * 10).rounded() / 10 },
             crowdstrikePct: nil, patchPct: nil,
             source: "jamf-cli", collectionSources: collectionSources,

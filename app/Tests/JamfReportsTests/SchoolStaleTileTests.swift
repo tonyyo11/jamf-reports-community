@@ -10,11 +10,14 @@ final class SchoolStaleTileTests: XCTestCase {
     private let fiveDaysAgo = "2026-10-26 09:00:00"
 
     /// One device per entry: a check-in time, or nil for a row that has none.
-    private func snapshot(_ checkins: [String?]) -> SchoolFleetService.Snapshot {
+    private func snapshot(
+        _ checkins: [String?], os: String = "iPadOS 18.0"
+    ) -> SchoolFleetService.Snapshot {
         var snapshot = SchoolFleetService.Snapshot()
         snapshot.devices = checkins.enumerated().map { index, checkin in
-            let row = checkin.map { SchoolRows.device(index + 1, ["lastCheckin": $0]) }
-                ?? SchoolRows.device(index + 1, omitting: ["lastCheckin"])
+            let row = checkin.map {
+                SchoolRows.device(index + 1, ["lastCheckin": $0, "os": os])
+            } ?? SchoolRows.device(index + 1, ["os": os], omitting: ["lastCheckin"])
             return SchoolFleetService.device(from: row, index: index)
         }
         return snapshot
@@ -51,6 +54,18 @@ final class SchoolStaleTileTests: XCTestCase {
         let one = SchoolTileValues.make(
             snapshot: snapshot([sixtyDaysAgo, nil]), staleDays: 30, now: now)
         XCTAssertEqual(one.query(.stale).shown, ShownFigure(count: 1, figure: .other))
+    }
+
+    /// The day's recorded Mac stale count reads an unknown check-in the same way: no figure, not 0.
+    func testTheDailySummaryRecordsNoMacStaleCountWhereNoMacHasADate() throws {
+        func staleCount(_ checkins: [String?]) throws -> Int? {
+            try XCTUnwrap(ReportEngine.schoolSummary(
+                from: snapshot(checkins, os: "macOS 15.1"), date: "2026-10-31", staleDays: 30,
+                now: now, collectionSources: nil, collectedByHost: nil)).staleCount
+        }
+        XCTAssertNil(try staleCount([nil, nil]), "two Macs, neither with a date")
+        XCTAssertEqual(try staleCount([sixtyDaysAgo, nil]), 1)
+        XCTAssertEqual(try staleCount([fiveDaysAgo]), 0, "measured: seen five days ago")
     }
 
     func testAnEmptyWorkspaceHasNoStaleFigureEither() {
