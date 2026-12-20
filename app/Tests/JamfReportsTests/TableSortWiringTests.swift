@@ -152,6 +152,35 @@ final class TableSortWiringTests: XCTestCase {
         XCTAssertEqual(names("status", .forward), ["ten", "nine", "two"], "blank is last, not first")
     }
 
+    /// A group or search with no name and one named "" both read as the placeholder and sort as
+    /// absent, last in either direction (the cell and the sort share `presentName`).
+    func testANamelessGroupOrSearchReadsAsUntitledAndSortsLast() {
+        XCTAssertEqual(GroupsView.groupNameText(groupRow(1, nil)), "Untitled Group")
+        XCTAssertEqual(GroupsView.groupNameText(groupRow(2, "")), "Untitled Group")
+        XCTAssertEqual(GroupsView.groupNameText(groupRow(3, "Macs")), "Macs")
+        func search(_ name: String?) -> AdvancedMobileSearchRow {
+            AdvancedMobileSearchRow(
+                id: name ?? "-", name: name, criteria: nil, displayFields: nil, siteId: nil)
+        }
+        XCTAssertEqual(GroupsView.searchNameText(search(nil)), "Untitled Search")
+        XCTAssertEqual(GroupsView.searchNameText(search("")), "Untitled Search")
+        let rows: [(ClassicGroupRow, GroupInventoryService.GroupDetail)] = [
+            (groupRow(1, nil), detail(members: 1)), (groupRow(2, "b"), detail(members: 1)),
+            (groupRow(3, ""), detail(members: 1)), (groupRow(4, "a"), detail(members: 1)),
+        ]
+        for order in [SortOrder.forward, .reverse] {
+            let ids = sorted(
+                rows, "name", order, value: { GroupsView.groupSortValue($0.0, $0.1, $1) }
+            ).map(\.0.id)
+            XCTAssertEqual(Set(ids.suffix(2)), [1, 3], "no name is absent, last either way")
+        }
+        for order in [SortOrder.forward, .reverse] {
+            let named = [search(nil), search("b"), search(""), search("a")]
+            let last2 = sorted(named, "name", order, value: GroupsView.searchSortValue).suffix(2)
+            XCTAssertEqual(Set(last2.map { $0.name ?? "-" }), ["-", ""])
+        }
+    }
+
     func testNoListOfFieldsShowsADashNotZero() {
         XCTAssertEqual(GroupsView.displayFieldsText(nil), "—")
         XCTAssertEqual(GroupsView.displayFieldsText([]), "0", "a list of none is a real 0")

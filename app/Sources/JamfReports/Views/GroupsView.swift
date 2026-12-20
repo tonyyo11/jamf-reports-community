@@ -269,7 +269,7 @@ struct GroupsView: View {
                 let site = PageTableMetrics.headerFit(L("Site"), min: 60, ideal: 60, sortable: true)
                 Table(sortedSearches, sortOrder: searchesSort) {
                     TableColumn("Name", sortUsing: searchToken(.name)) { wrapper in
-                        let name = wrapper.search.name ?? L("Untitled Search")
+                        let name = Self.searchNameText(wrapper.search)
                         Text(name)
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Theme.Colors.fg)
@@ -331,6 +331,20 @@ extension GroupsView {
     static let groupColumns = GroupColumn.allCases.map(\.rawValue)
     static let searchColumns = SearchColumn.allCases.map(\.rawValue)
 
+    /// A name that is there: nil and "" are both none. The Name cell then says "Untitled Group"
+    /// or "Untitled Search" and its sort treats the row as absent, so one rule decides both.
+    nonisolated static func presentName(_ name: String?) -> String? {
+        name.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    nonisolated static func groupNameText(_ group: ClassicGroupRow) -> String {
+        presentName(group.name) ?? L("Untitled Group")
+    }
+
+    nonisolated static func searchNameText(_ search: AdvancedMobileSearchRow) -> String {
+        presentName(search.name) ?? L("Untitled Search")
+    }
+
     /// What the Type cell shows and the column sorts by.
     nonisolated static func typeLabel(_ group: ClassicGroupRow) -> String {
         group.isSmart ? L("Smart") : L("Static")
@@ -342,7 +356,7 @@ extension GroupsView {
         _ group: ClassicGroupRow, _ detail: GroupInventoryService.GroupDetail, _ column: String
     ) -> SortValue? {
         switch GroupColumn(rawValue: column) {
-        case .name: SortValue.nonEmpty(group.name)
+        case .name: presentName(group.name).map { .text($0) }
         case .type: SortValue.nonEmpty(typeLabel(group))
         case .status: statusRank(detail)
         case .members: detail.memberCount.map { .number(Double($0)) }
@@ -365,7 +379,7 @@ extension GroupsView {
         _ search: AdvancedMobileSearchRow, _ column: String
     ) -> SortValue? {
         switch SearchColumn(rawValue: column) {
-        case .name: SortValue.nonEmpty(search.name)
+        case .name: presentName(search.name).map { .text($0) }
         case .criteria: SortValue.nonEmpty(search.criteriaSummary)
         case .displayFields: search.displayFields.map { .number(Double($0.count)) }
         case .site: SortValue.nonEmpty(siteLabel(search.siteId))
@@ -480,11 +494,11 @@ private struct GroupTableCard: View {
         let id = PageTableMetrics.headerFit(L("ID"), min: 46, ideal: 46, sortable: true)
         return Table(visible, sortOrder: sort) {
             TableColumn("Name", sortUsing: token(.name)) { wrapper in
-                Text(wrapper.group.name ?? L("Untitled Group"))
+                let name = GroupsView.groupNameText(wrapper.group)
+                Text(name)
                     .font(.callout.weight(.medium))
                     .foregroundStyle(Theme.Colors.fg)
-                    .tableCellText(
-                        wrapper.group.name ?? L("Untitled Group"), whole: wrapper.group.name ?? "")
+                    .tableCellText(name, whole: GroupsView.presentName(wrapper.group.name) ?? "")
             }
             // Names carry a prefix and a long tail ("… CIS Level 1 (monitor only) – Sequoia"),
             // so the name gets the width a mostly empty Description had.
