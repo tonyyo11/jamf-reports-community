@@ -7,18 +7,26 @@ import XCTest
 final class SummaryDayZoneTests: XCTestCase {
 
     private var savedZone: TimeZone!
-    private var savedFormatterZone: TimeZone!
 
     override func setUp() {
         super.setUp()
         savedZone = NSTimeZone.default
-        savedFormatterZone = SummaryJSONParser.dateFormatter.timeZone
     }
 
+    /// Setting the formatter's zone to nil makes it follow the process's zone again, as the
+    /// app's own formatter does (`testResettingTheFormatterZoneMakesItFollowTheProcessZone`).
     override func tearDown() {
         NSTimeZone.default = savedZone
-        SummaryJSONParser.dateFormatter.timeZone = savedFormatterZone
+        SummaryJSONParser.dateFormatter.timeZone = nil
         super.tearDown()
+    }
+
+    func testResettingTheFormatterZoneMakesItFollowTheProcessZone() throws {
+        SummaryJSONParser.dateFormatter.timeZone = try XCTUnwrap(
+            TimeZone(identifier: "Pacific/Auckland"))
+        SummaryJSONParser.dateFormatter.timeZone = nil
+        NSTimeZone.default = try XCTUnwrap(TimeZone(identifier: "Pacific/Honolulu"))
+        XCTAssertEqual(SummaryJSONParser.dateFormatter.timeZone.identifier, "Pacific/Honolulu")
     }
 
     private let on = FleetScope(excludesUnmanaged: true)
