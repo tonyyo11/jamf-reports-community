@@ -176,17 +176,27 @@ enum AppUpdateCheck {
         current: String, isBeta: Bool = false, fetch: @escaping Fetch,
         deadline: TimeInterval = overallDeadline
     ) async -> Outcome {
-        guard let request else { return .failed(L("the GitHub address could not be built")) }
+        guard let request else {
+            return failed(L("the GitHub address could not be built"),
+                          logged: Localization.english { L("the GitHub address could not be built") })
+        }
         do {
             let data = try await Self.fetch(request, using: fetch, deadline: deadline)
             return outcome(current: current, release: try release(from: data), isBeta: isBeta)
         } catch let error as CheckError {
-            return .failed(error.reason)
+            return failed(error.reason, logged: Localization.english { error.reason })
         } catch is DecodingError {
-            return .failed(L("the answer was not a GitHub release"))
+            return failed(L("the answer was not a GitHub release"),
+                          logged: Localization.english { L("the answer was not a GitHub release") })
         } catch {
-            return .failed(error.localizedDescription)
+            return failed(error.localizedDescription, logged: error.englishDescription)
         }
+    }
+
+    /// The failure shown in Settings, with its English text in the log: the log is not translated.
+    private static func failed(_ shown: String, logged: String) -> Outcome {
+        AppLogger.event(.ui, .notice, "App update check failed: \(logged)")
+        return .failed(shown)
     }
 }
 
@@ -289,7 +299,6 @@ final class AppUpdateModel {
             defaults.removeObject(forKey: AppUpdateCheck.latestTagKey)
         case .failed(let reason):
             lastError = reason
-            AppLogger.event(.ui, .notice, "App update check failed: \(reason)")
         }
     }
 

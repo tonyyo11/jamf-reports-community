@@ -168,7 +168,7 @@ struct WorkspaceMergeJournal: Equatable, Sendable {
             try journal.retire(planData: planData, appSupport: appSupport)
             return (.none, nil)
         } catch {
-            return (unreadable(error.localizedDescription), nil)
+            return (unreadable(error.englishDescription), nil)
         }
     }
 

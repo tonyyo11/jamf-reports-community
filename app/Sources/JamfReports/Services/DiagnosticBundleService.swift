@@ -972,7 +972,7 @@ enum DiagnosticBundleService {
             case .unreadable(ELOOP), .notRegular:
                 return [.skipped(path: arcname, reason: "symlink or not a regular file — skipped")]
             default:
-                return [.skipped(path: arcname, reason: "\(failure.localizedDescription) — skipped")]
+                return [.skipped(path: arcname, reason: "\(failure.englishDescription) — skipped")]
             }
         case .success(let bytes):
             data = bytes
