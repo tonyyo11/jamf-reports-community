@@ -461,8 +461,11 @@ enum WorkspaceMergeExecutor {
         let data = try encoder.encode(filled)
         // The target is the original (first run) or this output (a rerun); anything else
         // changed after a crash and is not replaced unseen.
-        let current = hash(target)
-        guard isRegular(target), current == hash(targetArchive)
+        guard isRegular(target), let current = hash(target) else {
+            let name = ConfigSchema.displayText(target.lastPathComponent)
+            throw StepError("\(name) could not be read")
+        }
+        guard current == hash(targetArchive)
                 || current == SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined()
         else { throw StepError("\(ConfigSchema.displayText(target.lastPathComponent)) changed since the merge began") }
         try requireNoLinkedAncestor(target)

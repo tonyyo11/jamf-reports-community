@@ -251,8 +251,9 @@ enum BoundedFile {
             destination.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard output >= 0 else { throw CopyFailure.cannotWrite(errno) }
         var finished = false
+        var closed = false
         defer {
-            close(output)
+            if !closed { close(output) }
             if !finished { unlink(destination.path) }
         }
         var buffer = [UInt8](repeating: 0, count: 1_048_576)
@@ -267,12 +268,18 @@ enum BoundedFile {
             remaining -= count
         }
         var after = stat()
+        // The change time is checked too: a writer can put the modification time back, not this.
         guard fstat(input, &after) == 0, after.st_size == before.st_size,
               after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec,
-              after.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec
+              after.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec,
+              after.st_ctimespec.tv_sec == before.st_ctimespec.tv_sec,
+              after.st_ctimespec.tv_nsec == before.st_ctimespec.tv_nsec
         else { throw CopyFailure.changedWhileCopying }
         var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), before.st_mtimespec]
         guard futimens(output, &times) == 0 else { throw CopyFailure.cannotWrite(errno) }
+        // A share can report a failed write only at close.
+        closed = true
+        guard close(output) == 0 else { throw CopyFailure.cannotWrite(errno) }
         finished = true
     }
 

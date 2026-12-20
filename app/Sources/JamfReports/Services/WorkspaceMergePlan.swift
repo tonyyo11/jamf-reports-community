@@ -306,6 +306,8 @@ private final class Builder {
         let tgtDir = try WorkspacePaths.stateDir(for: target)
         let srcFiles = try Self.children(of: srcDir, directories: false)
         let tgtFiles = try Self.children(of: tgtDir, directories: false)
+        // Before the kinds: a `.last` that cannot be read would otherwise drop its kind unseen.
+        for name in srcFiles { try requireSingleLink(srcDir.appendingPathComponent(name)) }
         let kinds = Set((srcFiles + tgtFiles).filter { $0.hasSuffix(".last") }
             .map { String($0.dropLast(".last".count)) })
         func kind(of name: String) -> String? {
@@ -321,7 +323,6 @@ private final class Builder {
             guard let srcLast, tgtLast.map({ srcLast > $0 }) ?? true else { continue }
             let sourceNames = srcFiles.filter { Self.kindPrefix($0) == kind }
             for name in sourceNames {
-                try requireSingleLink(srcDir.appendingPathComponent(name))
                 _ = try requireTargetClear(tgtDir, name, area: .state)
                 // Archive path named even when the target lacks the file: a collect may write
                 // it before the step runs.
@@ -418,6 +419,7 @@ private final class Builder {
     func differingKeys(source sourceWS: URL, target targetWS: URL) throws -> [String] {
         func mapping(_ ws: URL) throws -> [String: Any] {
             let file = ws.appendingPathComponent("config.yaml")
+            try requireSingleLink(file)
             do {
                 return try ConfigLoader.rawMapping(fromYAML: ConfigLoader.readText(at: file))
             } catch {
@@ -481,8 +483,12 @@ private final class Builder {
         var info = stat()
         guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
               info.st_nlink > 1 else { return }
-        let base = (WorkspaceMergePlan.workspacesRoot(containing: url, root: root) ?? root)
-            .standardizedFileURL.pathComponents.count
+        guard let inside = WorkspaceMergePlan.workspacesRoot(containing: url, root: root) else {
+            throw WorkspaceMergePlan.PlanError.unreadable(
+                area: "files", reason: "\(ConfigSchema.displayText(url.lastPathComponent)) "
+                    + "is not in the workspaces folder")
+        }
+        let base = inside.standardizedFileURL.pathComponents.count
         let shown = url.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")
         throw WorkspaceMergePlan.PlanError.hardLinked(path: shown)
     }

@@ -289,10 +289,11 @@ final class WorkspaceMergePlanTests: XCTestCase {
 // MARK: - Hard links
 
 extension WorkspaceMergePlanTests {
+    /// The second name is made outside every folder the plan lists, so the file under test is
+    /// the one that is named (a second name inside the folder would be refused in its place).
     private func hardLink(_ ws: String, _ rel: String) throws {
         let file = root.appendingPathComponent(ws).appendingPathComponent(rel)
-        try fm.linkItem(
-            at: file, to: file.deletingLastPathComponent().appendingPathComponent("zz-second-name"))
+        try fm.linkItem(at: file, to: root.appendingPathComponent("outside-\(UUID().uuidString)"))
     }
 
     private func assertHardLinked(
@@ -302,11 +303,7 @@ extension WorkspaceMergePlanTests {
             guard case WorkspaceMergePlan.PlanError.hardLinked(let path) = error else {
                 return XCTFail("expected hardLinked, got \(error)", line: line)
             }
-            // Both names of the file are regular files with two links, so either one is named.
-            let folder = (rel as NSString).deletingLastPathComponent
-            XCTAssertTrue(
-                [rel, folder + "/zz-second-name"].contains { path == "\(ws)/\($0)" },
-                path, line: line)
+            XCTAssertEqual(path, "\(ws)/\(rel)", line: line)
         }
     }
 
@@ -320,16 +317,39 @@ extension WorkspaceMergePlanTests {
     }
 
     func testEverySourceListingChecksItsFilesLinkCount() throws {
-        for rel in ["jamf-cli-data/state/overview.last",
-                    "snapshots/summaries/summary_2026-01-02.json",
-                    "automation/logs/a.log"] {
-            try write("x", src, rel)
+        try write("2026-01-01T00:00:00Z", tgt, "jamf-cli-data/state/overview.last")
+        let files: [(String, String)] = [
+            ("jamf-cli-data/state/overview.last", "2026-02-01T00:00:00Z"),
+            ("jamf-cli-data/state/overview.fail", "1 x"),
+            ("snapshots/summaries/summary_2026-01-02.json", "{}"),
+            ("automation/logs/a.log", "x"),
+        ]
+        for (rel, text) in files {
+            try write("2026-02-01T00:00:00Z", src, "jamf-cli-data/state/overview.last")
+            try write(text, src, rel)
             try hardLink(src, rel)
             try assertHardLinked(src, rel)
-            try fm.removeItem(at: root.appendingPathComponent(src).appendingPathComponent(rel))
-            try fm.removeItem(at: root.appendingPathComponent(src)
-                .appendingPathComponent(rel).deletingLastPathComponent()
-                .appendingPathComponent("zz-second-name"))
+            for other in files { try? fm.removeItem(
+                at: root.appendingPathComponent(src).appendingPathComponent(other.0)) }
+        }
+    }
+
+    /// The state kind's date is read from its `.last`; a `.last` that cannot be read must
+    /// refuse the merge, not drop the kind's files from it.
+    func testAHardLinkedLastRunFileRefusesInsteadOfDroppingItsKind() throws {
+        try write("2026-01-01T00:00:00Z", tgt, "jamf-cli-data/state/overview.last")
+        try write("2026-02-01T00:00:00Z", src, "jamf-cli-data/state/overview.last")
+        try hardLink(src, "jamf-cli-data/state/overview.last")
+        try assertHardLinked(src, "jamf-cli-data/state/overview.last")
+    }
+
+    func testAHardLinkedConfigFileOnEitherSideRefusesThePlan() throws {
+        for ws in [src, tgt] {
+            try write("a: 1\n", ws, "config.yaml")
+            try hardLink(ws, "config.yaml")
+            try assertHardLinked(ws, "config.yaml")
+            try fm.removeItem(at: root.appendingPathComponent(ws).appendingPathComponent("config.yaml"))
+            try write("", ws, "config.yaml")
         }
     }
 
@@ -342,7 +362,8 @@ extension WorkspaceMergePlanTests {
         try hardLink(tgt, rel)
         try assertHardLinked(tgt, rel)
         try fm.removeItem(at: root.appendingPathComponent(tgt)
-            .appendingPathComponent("jamf-cli-data/computers/zz-second-name"))
+            .appendingPathComponent(rel))
+        try write("target", tgt, rel)
         let unread = "jamf-cli-data/computers/c_2026-01-09_000000.json"
         try write("only", tgt, unread)
         try hardLink(tgt, unread)

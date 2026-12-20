@@ -111,8 +111,8 @@ final class BoundedFileCopyTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: victim), Data("victim".utf8))
     }
 
-    func testASourceThatGrowsOrIsTouchedWhileCopyingIsRefusedAndRemoved() throws {
-        for change in ["grow", "touch"] {
+    func testASourceThatChangesWhileCopyingIsRefusedAndRemoved() throws {
+        for change in ["grow", "shrink", "touch", "chmod"] {
             let source = try file("src/\(change)")
             let destination = root.appendingPathComponent("out-\(change)")
             XCTAssertThrowsError(
@@ -122,6 +122,11 @@ final class BoundedFileCopyTests: XCTestCase {
                         _ = try? handle?.seekToEnd()
                         try? handle?.write(contentsOf: Data("more".utf8))
                         try? handle?.close()
+                    } else if change == "shrink" {
+                        truncate(source.path, 2)
+                    } else if change == "chmod" {
+                        // Only the change time moves; a writer cannot put that back.
+                        chmod(source.path, 0o640)
                     } else {
                         var times = [timeval(tv_sec: 1_600_000_000, tv_usec: 0),
                                      timeval(tv_sec: 1_600_000_000, tv_usec: 0)]

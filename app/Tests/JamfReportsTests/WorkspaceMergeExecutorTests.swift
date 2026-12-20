@@ -1083,7 +1083,9 @@ extension WorkspaceMergeExecutorTests {
     func testASourceFolderSwappedForALinkJustBeforeTheCopyIsRefused() async throws {
         let j = try journal()
         let kind = url(src, "jamf-cli-data/computers")
-        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        let elsewhere = fm.temporaryDirectory
+            .appendingPathComponent("jrc-outside-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: elsewhere) }
         let once = Once()
         do {
             try await WorkspaceMergeExecutor.$beforeCopy.withValue({ _ in
@@ -1095,6 +1097,28 @@ extension WorkspaceMergeExecutorTests {
         } catch WorkspaceMergeExecutor.RunError.step {}
         XCTAssertNotNil(try? fm.destinationOfSymbolicLink(atPath: kind.path))
         XCTAssertFalse(fm.fileExists(atPath: url(tgt, snap + "c_2026-01-01_000000.json").path))
+    }
+
+    /// One file is swapped for a link to a file outside the workspaces folder between the
+    /// step's checks and its copy; its bytes must not reach the target.
+    func testASourceFileSwappedForALinkOutsideJustBeforeTheCopyIsRefused() async throws {
+        let outside = fm.temporaryDirectory
+            .appendingPathComponent("jrc-outside-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        let secret = outside.appendingPathComponent("secret")
+        try "outside secret".write(to: secret, atomically: true, encoding: .utf8)
+        let j = try journal()
+        let once = Once()
+        do {
+            try await WorkspaceMergeExecutor.$beforeCopy.withValue({ file in
+                guard once.first() else { return }
+                try? FileManager.default.removeItem(at: file)
+                try? FileManager.default.createSymbolicLink(at: file, withDestinationURL: secret)
+            }) { try await WorkspaceMergeExecutor.run(j, deps: deps()) }
+            XCTFail("a file swapped for a link must stop the copy")
+        } catch WorkspaceMergeExecutor.RunError.step {}
+        XCTAssertFalse(try tree().values.contains(Data("outside secret".utf8)))
     }
 
     func testACopiedLogKeepsTheSourcesModificationTime() async throws {
