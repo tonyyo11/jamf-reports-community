@@ -269,6 +269,22 @@ final class AppUpdateCheckTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 10)
     }
 
+    /// The failure Settings shows: the app's own reasons are in the app's language, and a
+    /// system error keeps the system's own text. The log line in English is not observable here.
+    func testAFailureIsShownInTheAppsLanguageAndASystemErrorKeepsItsOwnText() async throws {
+        let marker = "\u{27E6}"
+        let notARelease = await Localization.$isPseudo.withValue(true) {
+            await AppUpdateCheck.check(
+                current: "2.10.0", fetch: FakeGitHub(.success(Data("[]".utf8))).fetch)
+        }
+        guard case .failed(let shown) = notARelease else { return XCTFail("\(notARelease)") }
+        XCTAssertTrue(shown.contains(marker), shown)
+        let offline = URLError(.notConnectedToInternet)
+        let outcome = await AppUpdateCheck.check(
+            current: "2.10.0", fetch: FakeGitHub(.failure(offline)).fetch)
+        XCTAssertEqual(outcome, .failed(offline.localizedDescription))
+    }
+
     func testAFetchThatAnswersInTimeIsNotCutOff() async {
         let body = releaseJSON(tag: "v2.10.1")
         let outcome = await AppUpdateCheck.check(

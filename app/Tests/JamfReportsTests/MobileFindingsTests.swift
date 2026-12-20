@@ -98,6 +98,29 @@ final class MobileFindingsTests: XCTestCase {
         list.first { $0.mobileFilter == f.rawValue }
     }
 
+    // MARK: - Joined list row
+
+    /// A legacy inventory row has a null `hardware` section and an OS-family `deviceType`, so it
+    /// names no model; the list row with the same id says it is an Apple TV, and the OS rule
+    /// judges it against the tvOS feed, not the iOS one that has no 17 to compare it with.
+    func testAnInventoryRowThatNamesNoModelIsJudgedAgainstTheFeedOfItsListRow() throws {
+        let decoder = JSONDecoder()
+        let inventory = try decoder.decode(MobileDeviceInventoryItem.self, from: Data("""
+            {"mobileDeviceId": "9", "deviceType": "iOS", "hardware": null,
+             "general": {"osVersion": "17.0", "managed": true}}
+            """.utf8))
+        let listRow = try decoder.decode(MobileDeviceListRow.self, from: Data("""
+            {"id": "9", "name": "Lobby", "model": "Apple TV 4K"}
+            """.utf8))
+        let snapshot = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: [listRow], richDevices: [inventory],
+            profiles: [], sourceFile: nil, snapshotDate: nil)
+        let context = MobileFinding.Context(
+            latestByFeed: ["tvos": [17: "17.6"], "ios": [18: "18.7"]], staleDays: 30, now: now)
+        XCTAssertEqual(snapshot.findingMembers(context)[.osBehind], [0],
+                       "17.0 is behind tvOS 17.6; the iOS feed has no 17 to judge it by")
+    }
+
     // MARK: - Each finding
 
     func testEachFindingCountsTheDevicesThatReportTheFieldAndShowIt() throws {

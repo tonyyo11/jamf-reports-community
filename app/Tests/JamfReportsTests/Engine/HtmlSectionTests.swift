@@ -255,6 +255,20 @@ final class HtmlSectionTests: XCTestCase {
                 + "so a gap there cannot be ruled out.")
     }
 
+    /// The section hands its own fleet counts to the clear line: a report whose Needs attention
+    /// section is empty must still say what the fleet could not tell it.
+    func testTheNeedsAttentionSectionSaysWhatTheFleetCouldNotTell() {
+        let report = makeReport()
+        var inputs = report.loadInputs(for: [])
+        inputs.fleet = fleet(fileVaultFail: 0, firewallFail: 0, unreported: 60)
+        let html = report.buildNeedsAttention(inputs, shown: [])
+        XCTAssertTrue(html.contains("Nothing measured needs attention right now. "
+            + "Most Macs did not report SIP, so a gap there cannot be ruled out."), html)
+        inputs.fleet = fleet(fileVaultFail: 0, firewallFail: 0, unreported: 3)
+        XCTAssertTrue(report.buildNeedsAttention(inputs, shown: [])
+            .contains("Nothing needs attention right now."))
+    }
+
     func testSecurityGapSentenceSkipsAnIgnoredControl() {
         let ignored = SecurityFleetCounts(
             totalDevices: 100,
