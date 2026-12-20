@@ -503,49 +503,10 @@ struct CompliancePostureView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Control Coverage Gaps"))
                 ForEach(snapshot.controlGaps) { gap in
-                    controlBar(for: gap)
+                    ControlGapRow(gap: gap, percentFormat: percentFormat)
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private func controlBar(for gap: CompliancePostureService.Snapshot.ControlGap) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                HStack(spacing: 4) {
-                    let icon = controlIcon(for: gap.pct)
-                    Image(systemName: icon)
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(barColor(for: gap.pct))
-                    Text(gap.control)
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(Theme.Colors.fg)
-                }
-                Spacer()
-                Text(Self.controlBarCountText(gap))
-                    .font(Theme.Fonts.mono(11))
-                    .foregroundStyle(Theme.Text.tertiary(contrast))
-                Text(gap.pct.map { percentFormat.text($0) } ?? "—")
-                    .font(Theme.Fonts.mono(11, weight: .semibold))
-                    .foregroundStyle(barColor(for: gap.pct))
-                    .frame(minWidth: 56, alignment: .trailing)
-                    .monospacedDigit()
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.white.opacity(0.06))
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(barColor(for: gap.pct))
-                        .frame(width: max(0, min(geo.size.width, geo.size.width * (gap.pct ?? 0) / 100)))
-                }
-            }
-            .frame(height: 6)
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.controlBarAccessibilityLabel(gap, format: percentFormat))
     }
 
     static func controlBarCountText(_ gap: CompliancePostureService.Snapshot.ControlGap) -> String {
@@ -571,20 +532,24 @@ struct CompliancePostureView: View {
         count == 1 ? L("1 warning") : L("\(count) warnings")
     }
 
-    private func barColor(for pct: Double?) -> Color {
-        guard let pct else { return Theme.Text.tertiary(contrast) }
+    nonisolated static func barColor(
+        for gap: CompliancePostureService.Snapshot.ControlGap, contrast: ColorSchemeContrast
+    ) -> Color {
+        guard let pct = gap.pct else { return Theme.Text.tertiary(contrast) }
         switch pct {
-        case ..<1:  return Theme.Colors.ok
+        case ..<1:  return gap.mostlyUnreported ? Theme.Text.tertiary(contrast) : Theme.Colors.ok
         case ..<5:  return Theme.Colors.goldBright
         case ..<15: return Theme.Colors.warn
         default:    return Theme.Colors.danger
         }
     }
 
-    private func controlIcon(for pct: Double?) -> String {
-        guard let pct else { return "minus.circle" }
+    nonisolated static func controlIcon(
+        for gap: CompliancePostureService.Snapshot.ControlGap
+    ) -> String {
+        guard let pct = gap.pct else { return "minus.circle" }
         switch pct {
-        case ..<1:  return "checkmark.circle.fill"
+        case ..<1:  return gap.mostlyUnreported ? "minus.circle" : "checkmark.circle.fill"
         case ..<5:  return Theme.Severity.medium.systemImage
         case ..<15: return Theme.Severity.high.systemImage
         default:    return Theme.Severity.critical.systemImage
@@ -791,7 +756,77 @@ private struct MSCPComplianceBandsDonutExport: View {
     }
 }
 
+/// One control's bar. Its own view, so a preview can show a gap the demo data does not hold.
+struct ControlGapRow: View {
+    let gap: CompliancePostureService.Snapshot.ControlGap
+    let percentFormat: PercentFormat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                HStack(spacing: 4) {
+                    let icon = CompliancePostureView.controlIcon(for: gap)
+                    Image(systemName: icon)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(tone)
+                    Text(gap.control)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(Theme.Colors.fg)
+                }
+                Spacer()
+                Text(CompliancePostureView.controlBarCountText(gap))
+                    .font(Theme.Fonts.mono(11))
+                    .foregroundStyle(Theme.Text.tertiary(contrast))
+                Text(gap.pct.map { percentFormat.text($0) } ?? "—")
+                    .font(Theme.Fonts.mono(11, weight: .semibold))
+                    .foregroundStyle(tone)
+                    .frame(minWidth: 56, alignment: .trailing)
+                    .monospacedDigit()
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.white.opacity(0.06))
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(tone)
+                        .frame(width: max(
+                            0, min(geo.size.width, geo.size.width * (gap.pct ?? 0) / 100)))
+                }
+            }
+            .frame(height: 6)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            CompliancePostureView.controlBarAccessibilityLabel(gap, format: percentFormat))
+    }
+
+    private var tone: Color { CompliancePostureView.barColor(for: gap, contrast: contrast) }
+}
+
 #if DEBUG
+#Preview("Compliance Posture: control bars, most Macs did not report") {
+    func gap(_ control: String, failing: Int, notReported: Int)
+        -> CompliancePostureService.Snapshot.ControlGap {
+        .init(control: control, failingDevices: failing, totalDevices: 40,
+              notReportedDevices: notReported)
+    }
+    return VStack(alignment: .leading, spacing: 6) {
+        ControlGapRow(gap: gap("FileVault: 3 of 40 did not report", failing: 0, notReported: 3),
+                      percentFormat: .standard)
+        ControlGapRow(gap: gap("Firewall: 30 of 40 did not report, 0 failing", failing: 0,
+                               notReported: 30), percentFormat: .standard)
+        ControlGapRow(gap: gap("Gatekeeper: 30 of 40 did not report, 2 failing", failing: 2,
+                               notReported: 30), percentFormat: .standard)
+        ControlGapRow(gap: gap("SIP: none reported", failing: 0, notReported: 40),
+                      percentFormat: .standard)
+    }
+    .padding(16)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 #Preview("Compliance Posture") { pagePreview(CompliancePostureView()) }
 #Preview("Compliance Posture: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

@@ -36,6 +36,10 @@ struct CompliancePostureService: Sendable {
             var notReportedDevices: Int = 0
             var id: String { control }
             var reportedDevices: Int { totalDevices - notReportedDevices }
+            /// More than half the Macs did not report the control, so 0 failing of the rest says
+            /// nothing about the fleet: no "ok" colour or check. The report's security rows
+            /// leave such a control ungraded on the same threshold.
+            var mostlyUnreported: Bool { totalDevices > 0 && notReportedDevices * 2 > totalDevices }
             /// Failing over the Macs that reported the control; nil when none did, never 0%.
             var pct: Double? {
                 reportedDevices > 0
