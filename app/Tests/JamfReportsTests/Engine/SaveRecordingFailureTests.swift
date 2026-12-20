@@ -26,7 +26,11 @@ final class SaveRecordingFailureTests: XCTestCase {
         XCTAssertEqual(cause.kind, .other)
         XCTAssertEqual(cause.hint, FailureCause.snapshotNotWritten(exitCode: 0).hint)
         XCTAssertTrue(ReportEngine.causeSuffix(cause).contains("could not be written"))
-        XCTAssertEqual(cause.label, "the snapshot could not be written on this Mac")
+        // A peer on a shared workspace reads this cause too, so neither text names "this Mac".
+        XCTAssertEqual(cause.label, "the snapshot could not be written")
+        XCTAssertFalse(cause.hint?.contains("this Mac") ?? true)
+        XCTAssertTrue(cause.isSnapshotNotWritten)
+        XCTAssertFalse(FailureCause(kind: .other, names: [], hint: nil, exitCode: 0).isSnapshotNotWritten)
         XCTAssertEqual(FailureCause(kind: .other, names: [], hint: nil, exitCode: 0).label, "exit 0")
         XCTAssertTrue(lines.all.contains { $0.hasPrefix("[fail] security-risk:") }, "\(lines.all)")
     }

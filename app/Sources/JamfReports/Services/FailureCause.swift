@@ -64,15 +64,19 @@ struct FailureCause: Codable, Equatable, Sendable {
     /// Exit 0 with output this app cannot read; see `Kind.unexpectedOutput`.
     static let unexpectedOutput = FailureCause(kind: .unexpectedOutput, names: [], hint: nil, exitCode: 0)
 
-    /// jamf-cli answered, but this Mac could not write the snapshot (disk full, a folder it refuses).
-    /// `.other` with a fixed hint, so the stored record has no new kind; the error's own text names
-    /// a file, so it stays in the run log line and out of the record.
+    /// jamf-cli answered, but the Mac that collected could not write the snapshot (disk full, a folder
+    /// it refuses). `.other` with a fixed hint, so the stored record has no new kind; the error's own
+    /// text names a file, so it stays in the run log line and out of the record. A peer Mac on a
+    /// shared workspace reads this record too, so the text names the collecting Mac, not "this Mac".
     static func snapshotNotWritten(exitCode: Int32) -> FailureCause {
         FailureCause(kind: .other, names: [], hint: snapshotNotWrittenHint, exitCode: exitCode)
     }
 
     static let snapshotNotWrittenHint =
-        "The snapshot could not be written on this Mac; the run log has the reason."
+        "The snapshot could not be written; the run log of the Mac that collected it has the reason."
+
+    /// The one definition of "a snapshot write failed": the label and the banners read it.
+    var isSnapshotNotWritten: Bool { kind == .other && hint == Self.snapshotNotWrittenHint }
 
     let kind: Kind
     /// Permission or privilege names parsed from the hint; empty when it names none.
@@ -228,8 +232,8 @@ struct FailureCause: Codable, Equatable, Sendable {
         case .other:
             // The banners show the label, not the hint: "exit 0" would read as a success.
             exitCode == CLIBridge.exitCodeTimedOut ? L("timed out and was stopped")
-                : hint == Self.snapshotNotWrittenHint
-                ? L("the snapshot could not be written on this Mac") : L("exit \(exitCode)")
+                : isSnapshotNotWritten
+                ? L("the snapshot could not be written") : L("exit \(exitCode)")
         }
     }
 

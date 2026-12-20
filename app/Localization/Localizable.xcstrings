@@ -194542,42 +194542,42 @@
         }
       }
     },
-    "the snapshot could not be written on this Mac" : {
+    "the snapshot could not be written" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "der Snapshot konnte auf diesem Mac nicht geschrieben werden"
+            "value" : "der Snapshot konnte nicht geschrieben werden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "no se pudo escribir la instantánea en este Mac"
+            "value" : "no se pudo escribir la instantánea"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "l'instantané n'a pas pu être écrit sur ce Mac"
+            "value" : "l'instantané n'a pas pu être écrit"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "non è stato possibile scrivere lo snapshot su questo Mac"
+            "value" : "non è stato possibile scrivere lo snapshot"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacにスナップショットを書き込めませんでした"
+            "value" : "スナップショットを書き込めませんでした"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "não foi possível gravar o snapshot neste Mac"
+            "value" : "não foi possível gravar o snapshot"
           }
         }
       }
