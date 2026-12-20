@@ -441,13 +441,25 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(snapshot(planTotal: 0, []).plansCompletedFromStates, 0, "no plans at all")
     }
 
-    func testThePlanPillAgreesWithTheDonutOnEverySpelling() {
-        XCTAssertEqual(UpdatesView.pillTone(for: "PlanCompleted"), .teal)
-        XCTAssertEqual(UpdatesView.pillTone(for: "PLAN_COMPLETED"), .teal)
-        for state in ["PlanFailed", "PLAN_FAILED", "plan_exception", "PlanCanceled"] {
+    /// A canceled plan is a user action: gray on the donut, muted on the pill, and not counted
+    /// by Failing Plans. The donut colour and the pill tone are read side by side so they cannot
+    /// part again.
+    func testThePlanPillAndTheDonutAgreeOnEverySpelling() {
+        let gray: UInt32 = 0x8E8E93
+        for state in ["PlanCompleted", "PLAN_COMPLETED"] {
+            XCTAssertEqual(UpdatesView.pillTone(for: state), .teal, state)
+            XCTAssertEqual(UpdateStatusService.planStateColor(for: state), 0x30D158, state)
+        }
+        for state in ["PlanFailed", "PLAN_FAILED", "plan_exception"] {
             XCTAssertEqual(UpdatesView.pillTone(for: state), .danger, state)
+            XCTAssertNotNil(UpdateStatusService.planStateColor(for: state), state)
+        }
+        for state in ["PlanCanceled", "PLAN_CANCELED", "PlanCancelled"] {
+            XCTAssertEqual(UpdatesView.pillTone(for: state), .muted, state)
+            XCTAssertEqual(UpdateStatusService.planStateColor(for: state), gray, state)
         }
         XCTAssertEqual(UpdatesView.pillTone(for: "PendingPlanValidation"), .muted)
+        XCTAssertNil(UpdateStatusService.planStateColor(for: "PendingPlanValidation"))
     }
 
     func testPlanTilesShowADashAndTheReasonWhenStatesWereNotReported() {

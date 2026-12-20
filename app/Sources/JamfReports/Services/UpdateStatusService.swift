@@ -47,17 +47,17 @@ struct UpdateStatusService: Sendable {
         /// which every update-status snapshot carries. This is the number the
         /// plan-state donut shows — the "Failing Plans" KPI uses it so the two
         /// can never disagree. PlanCanceled is a user action, not a failure.
-        var plansFailedFromStates: Int? { plans(in: [.failed, .exception]) }
+        var plansFailedFromStates: Int? { plans { $0.isFailure } }
 
         /// Completed plan count from `plan_state_summary`, read the way the donut reads a state.
-        var plansCompletedFromStates: Int? { plans(in: [.completed]) }
+        var plansCompletedFromStates: Int? { plans { $0 == .completed } }
 
-        /// Plans in a state of one of `kinds`; nil when plans exist but no state summary came
+        /// Plans in a state whose kind `matches`; nil when plans exist but no state summary came
         /// with them, since the count is then unknown, not 0.
-        private func plans(in kinds: Set<PlanStateKind>) -> Int? {
+        private func plans(_ matches: (PlanStateKind) -> Bool) -> Int? {
             guard !planStateBreakdown.isEmpty || planTotal == 0 else { return nil }
             return planStateBreakdown
-                .filter { kinds.contains(UpdateStatusService.planStateKind(for: $0.label)) }
+                .filter { matches(UpdateStatusService.planStateKind(for: $0.label)) }
                 .reduce(0) { $0 + $1.count }
         }
 
@@ -294,7 +294,13 @@ struct UpdateStatusService: Sendable {
     private static let inProgressHues: [UInt32] = [0x007AFF, 0xBF5AF2, 0x64D2FF, 0x5E5CE6, 0xAC8E68]
 
     /// How a plan state reads, for its colour, its pill and the counts alike.
-    enum PlanStateKind: Equatable { case completed, failed, exception, canceled, inProgress }
+    enum PlanStateKind: Equatable {
+        case completed, failed, exception, canceled, inProgress
+
+        /// A canceled plan is a user action, not a failure: gray on the donut, muted on the
+        /// pill and left out of the Failing Plans count.
+        var isFailure: Bool { self == .failed || self == .exception }
+    }
 
     /// Case and underscores do not matter: `PlanCompleted`, `PLAN_COMPLETED` and `plancompleted`
     /// are one state.
@@ -311,7 +317,7 @@ struct UpdateStatusService: Sendable {
 
     /// The colour of a finished plan state; nil for one still in progress. Failed, exception
     /// and canceled were all red, so the donut showed one red ring for three outcomes.
-    private static func planStateColor(for state: String) -> UInt32? {
+    static func planStateColor(for state: String) -> UInt32? {
         switch planStateKind(for: state) {
         case .completed: 0x30D158  // green
         case .failed: 0xFF453A  // red

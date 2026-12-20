@@ -508,11 +508,9 @@ struct UpdatesView: View {
 
     /// The pill for a plan state, read the way the donut and the tiles read it.
     static func pillTone(for state: String) -> Pill.Tone {
-        switch UpdateStatusService.planStateKind(for: state) {
-        case .completed: .teal
-        case .failed, .exception, .canceled: .danger
-        case .inProgress: .muted
-        }
+        let kind = UpdateStatusService.planStateKind(for: state)
+        if kind == .completed { return .teal }
+        return kind.isFailure ? .danger : .muted
     }
 
     /// The spoken line for a status bar; the share is left out when there is no total to divide.
