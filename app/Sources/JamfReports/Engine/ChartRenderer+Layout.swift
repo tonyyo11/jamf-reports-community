@@ -240,13 +240,7 @@ extension ChartRenderer {
             // A percent axis steps by 20 (or more past 100), so a whole number always fits.
             return PercentFormat.whole.text(value)
         case .count:
-            let f = NumberFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.numberStyle = .decimal
-            f.groupingSeparator = ","
-            f.usesGroupingSeparator = true
-            f.maximumFractionDigits = 0
-            return f.string(from: NSNumber(value: value)) ?? "\(Int(value))"
+            return ExportText.count(Int(value.rounded()))
         }
     }
 

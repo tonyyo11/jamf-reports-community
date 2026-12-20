@@ -241,8 +241,7 @@ struct UpdatesView: View {
     }
 
     nonisolated static func planStateFootnote(planTotal: Int, demo: Bool) -> String {
-        let plans = planTotal == 1
-            ? "1 plan tracked" : "\(DashboardChartExport.count(planTotal)) plans tracked"
+        let plans = ExportText.counted(planTotal, "plan tracked", "plans tracked")
         return "Source: \(FigureSource.named("pro report update-status", demo: demo)) · \(plans)"
     }
 
@@ -656,7 +655,7 @@ private struct UpdatesPlanStateDonutExport: View {
                     }
                 }
                 if planTotal > 0 {
-                    Text("Total: " + DashboardChartExport.counted(planTotal, "plan", "plans"))
+                    Text("Total: " + ExportText.counted(planTotal, "plan", "plans"))
                         .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(hex: 0x475569))
                         .padding(.top, 4)

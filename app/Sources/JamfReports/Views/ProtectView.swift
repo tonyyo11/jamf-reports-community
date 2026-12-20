@@ -594,7 +594,7 @@ struct ProtectView: View {
 
     nonisolated static func alertsFootnote(total: Int, demo: Bool) -> String {
         "Source: \(FigureSource.named("jamf-cli protect alerts", demo: demo)) · "
-            + (total == 1 ? "1 open alert" : "\(DashboardChartExport.count(total)) open alerts")
+            + ExportText.counted(total, "open alert", "open alerts")
     }
 
     private func exportAlertSeverityChart() {
@@ -1485,7 +1485,7 @@ private struct ProtectAlertsSeverityExport: View {
             if total > 0 {
                 HStack {
                     Spacer()
-                    Text("Total: " + DashboardChartExport.counted(total, "alert", "alerts"))
+                    Text("Total: " + ExportText.counted(total, "alert", "alerts"))
                         .font(.caption.monospaced().weight(.semibold))
                         .foregroundStyle(Theme.Chart.textSecondary)
                 }

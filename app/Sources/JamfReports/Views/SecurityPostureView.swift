@@ -654,12 +654,13 @@ struct SecurityPostureView: View {
     nonisolated static func osFootnote(hasTotal: Bool, total: Int, demo: Bool) -> String {
         let source = FigureSource.named("pro report security", demo: demo)
         guard hasTotal else { return "Source: \(source)" }
-        let devices = total == 1 ? "1 device" : "\(DashboardChartExport.count(total)) devices"
+        let devices = ExportText.counted(total, "device", "devices")
         return "Source: \(source) · \(devices)"
     }
 
     private func exportOSChart() {
-        let rows = osChartRows
+        // The export prints English, so its "Other (N versions)" row is built in English too.
+        let (rows, otherLabel) = Localization.english { (osChartRows, osOtherLabel) }
         let total = Self.versionRowsTotal(snapshot)
         let result = DashboardChartExport.run(
             title: "macOS Version Distribution",
@@ -669,7 +670,7 @@ struct SecurityPostureView: View {
             suggestedFilename: DashboardChartExport.filename(for: "macos-version-distribution", profile: workspace.profile),
             percentFormat: percentFormat
         ) {
-            SecurityPostureOSDonutExport(rows: rows, otherLabel: osOtherLabel, totalDevices: total)
+            SecurityPostureOSDonutExport(rows: rows, otherLabel: otherLabel, totalDevices: total)
         }
         if case .failure(let error) = result {
             workspace.toast = Toast(message: error.userMessage, style: .danger)

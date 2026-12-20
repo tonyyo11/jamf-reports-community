@@ -184,7 +184,7 @@ extension TrendsView {
         let m = metric
 
         let (label, subtitle) = Self.exportTitles(
-            points: pts, label: { metricLabel(m) }, takeaway: { hero.takeawayText })
+            points: pts, label: { metricLabel(m) }, takeaway: { hero.exportTakeawayText })
         let exportResult = DashboardChartExport.run(
             title: label,
             subtitle: subtitle,
@@ -218,7 +218,7 @@ extension TrendsView {
         Localization.english {
             var subtitle: String?
             if let first = pts.first, let last = pts.last {
-                subtitle = DashboardChartExport.snapshotRange(
+                subtitle = ExportText.snapshotRange(
                     first: first.date, last: last.date, count: pts.count)
             }
 

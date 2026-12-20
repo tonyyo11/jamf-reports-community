@@ -830,7 +830,7 @@ struct PatchTitlesTableExport: View {
     nonisolated static func omittedLine(_ omitted: Int) -> String {
         omitted == 1
             ? "+ 1 more title not shown"
-            : "+ \(DashboardChartExport.count(omitted)) more titles not shown"
+            : "+ \(ExportText.count(omitted)) more titles not shown"
     }
 
     var body: some View {

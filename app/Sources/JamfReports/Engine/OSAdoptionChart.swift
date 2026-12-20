@@ -75,14 +75,14 @@ enum OSAdoptionChart {
             bar.major == nil ? ChartPalette.noDataColor : ChartPalette.cgColor(hex: hex)
         }
         let valueLabels = zip(bars, shares).map { bar, share in
-            "\(bar.macs) \(bar.macs == 1 ? "Mac" : "Macs") · \(PercentFormat.whole.text(share))"
+            "\(ExportText.counted(bar.macs, "Mac", "Macs")) · \(PercentFormat.whole.text(share))"
         }
         let subLabels = bars.map { bar -> String in
             guard bar.major != nil else { return "Jamf has no version for these Macs" }
             guard let latest = bar.latest, let onLatest = bar.onLatest else {
                 return "Latest release not in the SOFA feed"
             }
-            return "\(onLatest) of \(bar.macs) on \(latest)"
+            return "\(ExportText.count(onLatest)) of \(ExportText.count(bar.macs)) on \(latest)"
         }
         return BarChartData(categories: bars.map(\.label), values: shares, colors: colors,
                             subLabels: subLabels, valueLabels: valueLabels)
@@ -92,6 +92,6 @@ enum OSAdoptionChart {
         let total = bars.reduce(0) { $0 + $1.macs }
         let source = hasFeed ? "latest releases from the cached SOFA feed"
                              : "no SOFA feed cached, so latest releases are not shown"
-        return "Share of all \(DashboardChartExport.counted(total, "Mac", "Macs")); \(source)."
+        return "Share of all \(ExportText.counted(total, "Mac", "Macs")); \(source)."
     }
 }
