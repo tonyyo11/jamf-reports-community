@@ -103,11 +103,14 @@ or `SEEDS` exactly, in a browser call, or in a file tool's fields other than the
 the text of a findings write, a `ToolSearch` query and the `SubagentHandback` answer reach no
 file and are the seat's own words, so they are not searched), or named an address other than
 `http://127.0.0.1:8766` in a browser call (`--origin` names another served address; a
-`http://www.w3.org/` URL is a name in SVG and XML code and passes), or made a call whose input is
+navigation's `url` is parsed the way a browser reads it, so `http://127.0.0.1:8766%2F@host/` is
+another host, and `back` and `forward` pass; script text is matched for `scheme://` strings only,
+and only the SVG and XML namespace names pass there), or made a call whose input is
 not an object, or did not write every `findings-*.json` the run folder holds (an empty or unrelated
 transcript, or a run folder that holds a persona's file the transcript never wrote). The names are
-searched after `%XX` and `\u` escapes are decoded. Not caught: a name built by string
-concatenation, and a navigation to the folder that holds the key (the served folder does not hold
+searched after `%XX` and `\u` escapes are decoded; an address is matched as written. Not
+caught: a name or an address built by string concatenation, a script's `//host`, `localhost:port`
+or `data:` address, and a navigation to the folder that holds the key (the served folder does not hold
 it; whether the browser tool loads `file:` addresses is open). A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript
 records; it does not show the seat was honest about anything else. The key stays in the repository

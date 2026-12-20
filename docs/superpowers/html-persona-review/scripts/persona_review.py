@@ -20,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent.parent
 REPO = HERE.parents[2]  # the same depth under docs/superpowers/ and under .claude/skills/
@@ -52,7 +52,16 @@ SEAT_FILES = re.compile(r"(findings-[\w-]+|digest-[\w-]+|timing)\.json")
 # W3C namespace URLs are names in SVG and XML code, not addresses, so they pass.
 SEAT_ORIGIN = "http://127.0.0.1:8766"
 ADDRESS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s\"'\\<>)]*")
-NAMESPACE = "http://www.w3.org/"
+# The namespace names SVG and XML code carries in a script (never a page address).
+NAMESPACES = (
+    "http://www.w3.org/2000/svg",
+    "http://www.w3.org/1999/xlink",
+    "http://www.w3.org/1999/xhtml",
+    "http://www.w3.org/XML/1998/namespace",
+    "http://www.w3.org/2000/xmlns/",
+)
+# json.loads on deeply nested text raises RecursionError, which is not a ValueError.
+JSON_ERRORS = (ValueError, RecursionError)
 # A manifest this script wrote is a few KB; a larger file at the name is not read to find out.
 MANIFEST_READ_CAP = 1_000_000
 # seed writes this mark into its manifest, and replaces only a file that carries it: a "copies" key
@@ -366,7 +375,7 @@ def check_manifest_target(man):
                 ours = data.get("writer") == MANIFEST_WRITER and isinstance(
                     data.get("copies"), dict
                 )
-        except (OSError, ValueError, AttributeError):
+        except (OSError, *JSON_ERRORS, AttributeError):
             pass
     if not ours:
         die(
@@ -436,7 +445,7 @@ def load_json(path, what):
     the run."""
     try:
         return json.loads(slurp(path, what))
-    except ValueError as e:
+    except JSON_ERRORS as e:
         die(f"{what} {path} is not valid JSON ({e})")
 
 
@@ -546,7 +555,7 @@ def load_digests(run, pid):
     if isinstance(data, str):  # the browser tool shows a string result as one quoted JSON string
         try:
             data = json.loads(data)
-        except json.JSONDecodeError:
+        except JSON_ERRORS:
             data = None
     if not valid_digest(data):
         die(
@@ -599,7 +608,7 @@ def run_notes(run_dir):
     if plain_file(run / "timing.json"):  # a link or a FIFO is not read, as for every other file
         try:
             timing = json.loads((run / "timing.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):  # ValueError covers bad JSON and bytes that are not UTF-8
+        except (OSError, *JSON_ERRORS):  # bad JSON, too deep, or bytes that are not UTF-8
             pass
     if not isinstance(timing, dict):
         return notes + [
@@ -765,18 +774,39 @@ def as_text(call_input):
     return unquote(json.dumps(call_input, ensure_ascii=False))
 
 
+def foreign_addresses(name, inp, origin):
+    """The addresses a browser call names other than `origin`. A navigation's `url` is parsed (its
+    scheme, host and port must be the origin's, as the browser reads it); every `scheme://` string in the call's raw JSON must be the origin or an
+    SVG/XML namespace name. Script text is read by pattern only, so an address a script builds at
+    run time, or a `//host` it passes to `fetch`, is not seen."""
+    want, found = urlsplit(origin), []
+    url = inp.get("url")
+    if name.endswith(("__navigate", "__preview_start")) and isinstance(url, str):
+        try:
+            got = urlsplit(url)
+            same = (got.scheme, got.hostname, got.port) == (want.scheme, want.hostname, want.port)
+        except ValueError:
+            same = False
+        if not (same or url in ("back", "forward")):
+            found.append(url)
+    for addr in ADDRESS.findall(json.dumps(inp, ensure_ascii=False)):  # raw: no %XX decoding
+        if addr not in NAMESPACES and not re.fullmatch(re.escape(origin) + r"([/?#].*)?", addr):
+            found.append(addr)
+    return list(dict.fromkeys(found))
+
+
 def audit_transcript(path, run_dir, origin=SEAT_ORIGIN):
     """The ways one seat transcript (a subagent's .jsonl) left the seat's reach: a tool outside
     OPEN_TOOLS, FILE_TOOLS and the browser tools, a file tool on anything but a seat file in the run
     folder, a call whose input is not an object, a browser call that names an address other than
-    `origin`, a browser call or a file tool's fields (its path cut to the file name) that name
+    `origin` (a navigation's `url` is parsed, a script's text only matched), a browser call or a file tool's fields (its path cut to the file name) that name
     the answer key, or no Write of a findings file the run folder holds (then it is not
     this run's transcript). Empty means none found, not that the seat was honest."""
     bad, run, wrote = [], Path(run_dir).resolve(), set()
     for n, line in enumerate(slurp(path, "transcript").splitlines(), 1):
         try:
             m = json.loads(line)
-        except ValueError:
+        except JSON_ERRORS:
             die(f"transcript {path}: line {n} is not JSON")
         body = m.get("message") if isinstance(m, dict) else None
         content = body.get("content") if isinstance(body, dict) else None
@@ -793,7 +823,11 @@ def audit_transcript(path, run_dir, origin=SEAT_ORIGIN):
             if not (name.startswith("mcp__Claude_Browser__") or name in OPEN_TOOLS + FILE_TOOLS):
                 bad.append(f"line {n}: tool {clean(name)} is outside the seat's reach")
             if name in FILE_TOOLS:
-                target = Path(str(inp.get("file_path", ""))).resolve()
+                try:
+                    target = Path(str(inp.get("file_path", ""))).resolve()
+                except (OSError, ValueError):  # a NUL byte, or a link loop
+                    bad.append(f"line {n}: {name} names a path that cannot be resolved")
+                    continue
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
                     bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
                 elif name == "Write":
@@ -804,11 +838,10 @@ def audit_transcript(path, run_dir, origin=SEAT_ORIGIN):
             # other allowed tools reach no file, and their text is the seat's own words.
             if name.startswith("mcp__Claude_Browser__"):
                 reached = as_text(inp)
-                for addr in ADDRESS.findall(reached):
-                    if not (addr.startswith(NAMESPACE) or re.fullmatch(
-                        re.escape(origin) + r"([/?#].*)?", addr
-                    )):
-                        bad.append(f"line {n}: {clean(name)} names the address {clean(addr)}")
+                bad += [
+                    f"line {n}: {clean(name)} names the address {clean(addr)}"
+                    for addr in foreign_addresses(name, inp, origin)
+                ]
             elif name in FILE_TOOLS:
                 fields = {k: v for k, v in inp.items() if k not in WRITTEN_TEXT}
                 if "file_path" in fields:  # the file's own name, not the folders above it
@@ -1253,6 +1286,8 @@ def selftest_cli():
             (d / "man-locked.json").write_text(mark)
             os.chmod(d / "man-locked.json", 0)
             odd_manifests.append("man-locked.json")
+        (d / "man-deep.json").write_text("[" * 200_000)
+        odd_manifests.append("man-deep.json")
         for name in odd_manifests:
             code, _, err = bounded(*seed, "--manifest", str(d / name))
             assert code == 2 and "Traceback" not in err, (name, code, err)
@@ -1368,7 +1403,7 @@ def selftest_score(d, run, man):
     )
     own = str(run / "findings-fleet-owner.json")
     reach = [  # what the four scored seats really did: browse, write and re-read their own file
-        seat("mcp__Claude_Browser__navigate", url="x"),
+        seat("mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "/harness.html"),
         seat("mcp__Claude_Browser__javascript_tool", text="JR.run(['names']) // seeds nothing"),
         seat("Write", file_path=own, content="a finding that quotes baseline.json and SEEDS"),
         seat("Read", file_path=own),
@@ -1403,6 +1438,28 @@ def selftest_score(d, run, man):
         "the port with more digits": seat(
             "mcp__Claude_Browser__navigate", url="http://127.0.0.1:87660/x.html"
         ),
+        # an address that reads as the served one in a pattern, and as another host in a browser
+        "user name before the host": seat(
+            "mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "%2F@evil.example/x"
+        ),
+        "escaped hash before the host": seat(
+            "mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "%23@evil.example/x"
+        ),
+        "tab before the host": seat(
+            "mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "\t@evil.example/x"
+        ),
+        "a bare host": seat("mcp__Claude_Browser__navigate", url="127.0.0.1:8766/harness.html"),
+        "the namespace host as a page": seat(
+            "mcp__Claude_Browser__navigate", url="http://www.w3.org/anything"
+        ),
+        "an escaped slash in a script's address": seat(
+            "mcp__Claude_Browser__javascript_tool",
+            text="fetch('" + SEAT_ORIGIN + "%2F@evil.example/x')",
+        ),
+        "a namespace host fetched": seat(
+            "mcp__Claude_Browser__javascript_tool", text="fetch('http://www.w3.org/anything')"
+        ),
+        "a path that cannot be resolved": seat("Read", file_path="/x\x00y"),
         "an address in a script": seat(
             "mcp__Claude_Browser__javascript_tool", text="fetch('https://example.invalid/a')"
         ),
@@ -1419,6 +1476,7 @@ def selftest_score(d, run, man):
     }
     served = [  # the served address, and a namespace name in SVG code, are not other addresses
         seat("mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "/harness.html?page=copy-1.html"),
+        seat("mcp__Claude_Browser__navigate", url="back"),
         seat(
             "mcp__Claude_Browser__javascript_tool",
             text="document.createElementNS('http://www.w3.org/2000/svg','g')",
@@ -1439,6 +1497,10 @@ def selftest_score(d, run, man):
         *score, *pair, "--origin", other, "--transcript", str(d / "origin.jsonl"), str(run)
     )
     assert code == 0, err
+    # JSON nested past the interpreter's limit is refused like any other bad JSON, not a traceback
+    (d / "deep.jsonl").write_text("[" * 200_000)
+    code, _, err = cli(*score, *pair, "--transcript", str(d / "deep.jsonl"), str(run))
+    assert code == 2 and "Traceback" not in err and "is not JSON" in err, err
     # a run folder whose own name holds a key name does not fail a seat that stayed in it
     named = d / "persona_review-scorecard"
     shutil.copytree(run, named)
