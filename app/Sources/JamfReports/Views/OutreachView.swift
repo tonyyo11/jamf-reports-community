@@ -15,6 +15,14 @@ struct OutreachView: View {
     @State private var selectedTier: StaleDeviceService.Tier = .offline
     @State private var copyConfirmation: String?
     @State private var isCollecting = false
+#if DEBUG
+    /// A preview's snapshot, shown in place of the one the workspace would load.
+    private var previewSnapshot: StaleDeviceService.Snapshot?
+
+    init(previewSnapshot: StaleDeviceService.Snapshot? = nil) {
+        self.previewSnapshot = previewSnapshot
+    }
+#endif
 
     var body: some View {
         PageScaffold {
@@ -116,6 +124,13 @@ struct OutreachView: View {
     /// `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
+#if DEBUG
+        if let previewSnapshot {
+            snapshot = previewSnapshot
+            loadedSource = source
+            return
+        }
+#endif
         if ScreenLoad.mustClear(loadedSource: loadedSource, current: source) {
             loadedSource = nil
             snapshot = .empty
@@ -547,6 +562,17 @@ struct OutreachEmptyState: View {
 
 #if DEBUG
 #Preview("Outreach") { pagePreview(OutreachView()) }
+
+#Preview("Outreach: one Mac with no usable date") {
+    // The demo fleet plus one Mac the source never dated: it sits in no tier, so the tiles add up
+    // to the header's count and the header names the extra Mac.
+    var undated = DeviceInventoryRecord.empty(id: "demo-undated", source: "demo")
+    undated.name = "Demo-Undated"
+    undated.serial = "DEMOUNDATED"
+    return pagePreview(OutreachView(previewSnapshot: StaleDeviceService.snapshot(
+        from: DemoData.outreachRecords + [undated], staleDays: 30,
+        dataCollectedDate: DemoData.referenceDate)))
+}
 
 #Preview("Outreach: every Mac left out") {
     pagePreview(OutreachEmptyState(
