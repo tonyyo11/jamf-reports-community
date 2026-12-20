@@ -46,3 +46,57 @@ final class NullListLineSink: @unchecked Sendable {
     func add(_ line: String) { lock.lock(); stored.append(line); lock.unlock() }
     var lines: [String] { lock.lock(); defer { lock.unlock() }; return stored }
 }
+
+/// Mobile and School device lists: `mobile-devices-list` holding `null` is a collected list with
+/// no devices, not an unreadable file.
+final class NullListMobileReaderTests: NullListSnapshotCase {
+
+    func testTheMobileLoaderReadsANullDeviceListAsCollectedWithNoDevices() throws {
+        try save(MobileFleetService.deviceKind, "null")
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertFalse(snapshot.inventoryUnreadable, "a null list is not a failed read")
+        XCTAssertTrue(snapshot.inventoryCollected)
+        XCTAssertTrue(snapshot.isDetected)
+        XCTAssertEqual(snapshot.lightDevices.count, 0)
+    }
+
+    func testTheRowDecodersTakeNullAsNoRows() throws {
+        let null = Data("null".utf8)
+        XCTAssertEqual(try MobileFleetService.inventoryRows(decoding: null).count, 0)
+        XCTAssertEqual(try MobileFleetService.listRows(decoding: null).count, 0)
+        XCTAssertThrowsError(try MobileFleetService.listRows(decoding: Data("nul".utf8)))
+    }
+
+    /// The same answers the empty list gives: none of these readers tells `null` from `[]`.
+    func testTheFiguresAndScanReadNullAsTheyReadAnEmptyList() {
+        let (null, empty) = (Data("null".utf8), Data("[]".utf8))
+        XCTAssertEqual(MobileFleetService.deviceCount(fromMobileDevicesListData: null), 0)
+        XCTAssertEqual(MobileFinding.updateErrors(in: null) == nil,
+                       MobileFinding.updateErrors(in: empty) == nil)
+        func summary(_ data: Data) -> MobileSummary? {
+            MobileSummary.fromMobileDevicesList(
+                data, latestByFeed: [:], staleDays: 30, now: Date(timeIntervalSince1970: 0))
+        }
+        XCTAssertEqual(summary(null), summary(empty))
+    }
+
+    /// A login limited to some sites sees fewer mobile devices than the overview counts; a
+    /// saved `null` list is 0 seen, as the empty list is.
+    func testASiteScopeCheckReadsANullMobileListAsNoDevicesSeen() throws {
+        let overview = [("Managed Computers", 0), ("Managed Devices", 3)].map {
+            ["section": "Fleet", "resource": $0.0, "value": $0.1] as [String: Any]
+        }
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "overview", dataDir: dataDir, at: Date(), rows: overview)
+        try save("computers", "[]")
+        try save(MobileFleetService.deviceKind, "null")
+        ReportEngine.recordSiteScope(
+            workspacePaths: WorkspacePaths.self, profile: "testonly-null-mobile",
+            auth: .other("password"), dataDir: dataDir,
+            savedKinds: ["overview", "computers", MobileFleetService.deviceKind],
+            onLine: { _ in })
+        let record = SiteScopeRecord.loadRecord(
+            stateDir: dataDir.appendingPathComponent("state", isDirectory: true))
+        XCTAssertNotNil(record?.scope.summary, "0 of 3 devices seen is a site-limited login")
+    }
+}

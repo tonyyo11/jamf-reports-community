@@ -190,7 +190,8 @@ struct MobileSummary: Codable, Sendable, Equatable {
         _ data: Data, latestByFeed: [String: [Int: String]], staleDays: Int, now: Date,
         updateErrors: Int? = nil
     ) -> MobileSummary? {
-        guard let rows = try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: data)
+        guard let rows = try? JSONDecoder().decode(
+            [MobileDeviceInventoryItem].self, from: data.nullAsEmptyList)
         else { return nil }
         return fromInventory(
             rows, latestByFeed: latestByFeed, staleDays: staleDays, now: now,

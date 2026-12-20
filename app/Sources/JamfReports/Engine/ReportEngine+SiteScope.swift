@@ -32,7 +32,8 @@ extension ReportEngine {
                 ? newestKindSnapshot(MobileFleetService.deviceKind, in: dataDir)
                     .flatMap { BoundedFile.readLogged($0, inside: dataDir) }
                     .flatMap {
-                        try? JSONDecoder().decode([MobileDeviceInventoryItem].self, from: $0)
+                        try? JSONDecoder().decode(
+                            [MobileDeviceInventoryItem].self, from: $0.nullAsEmptyList)
                     }
                 : nil
             let (overview, computers) = (

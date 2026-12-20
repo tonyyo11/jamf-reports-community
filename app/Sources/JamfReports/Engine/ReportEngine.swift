@@ -998,7 +998,7 @@ struct ReportEngine: Sendable {
             // when some row carries a general section: an old flat list has no managed flag.
             if scope.excludesUnmanaged,
                let inventory = try? JSONDecoder().decode(
-                   [MobileDeviceInventoryItem].self, from: mobileData),
+                   [MobileDeviceInventoryItem].self, from: mobileData.nullAsEmptyList),
                inventory.contains(where: { $0.general != nil }) {
                 let kept = scope.partition(inventory, managed: MobileSummary.managedFlag(of:))
                 mobileKey = RecordedFleetScope.unmanagedOut
