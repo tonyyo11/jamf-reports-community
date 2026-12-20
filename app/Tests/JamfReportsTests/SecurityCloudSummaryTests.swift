@@ -316,7 +316,9 @@ final class SecurityCloudSummaryTests: XCTestCase {
         }
         let other = Lines()
         let withheld = try figures(
-            RecordedFleetScope(mobileKey: "k", mobileLeftOut: split.leftOut + 3), other)
+            RecordedFleetScope(
+                mobileKey: RecordedFleetScope.unmanagedOut, mobileLeftOut: split.leftOut + 3),
+            other)
         XCTAssertEqual(withheld?.matchWithheld, true)
         XCTAssertNil(withheld?.matched)
         XCTAssertEqual(other.all, [
@@ -326,7 +328,8 @@ final class SecurityCloudSummaryTests: XCTestCase {
         let same = Lines()
         let measured = try figures(
             RecordedFleetScope(
-                mobileKey: "k", mobileLeftOut: split.leftOut, mobileUnknown: split.unknown), same)
+                mobileKey: RecordedFleetScope.unmanagedOut, mobileLeftOut: split.leftOut,
+                mobileUnknown: split.unknown), same)
         XCTAssertEqual(measured?.matchWithheld, false)
         XCTAssertEqual(same.all, [])
     }

@@ -680,6 +680,9 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             unreadable: ["compliance"]).describes(unreadableCompliance))
         XCTAssertFalse(marker().describes(unreadableCompliance), "a source the day read is missing")
         XCTAssertFalse(marker(scoped: false).describes(keys))
+        XCTAssertFalse(RecordedFleetScope(
+            macsKey: "x", macsLeftOut: keys.unmanagedCount, macsUnknown: keys.unknownCount)
+            .describes(keys), "a key that is not the writer's describes no keys")
         XCTAssertFalse(marker(leftOut: nil).describes(keys))
     }
 

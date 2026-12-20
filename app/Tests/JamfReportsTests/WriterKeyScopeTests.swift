@@ -30,6 +30,60 @@ final class WriterKeyScopeTests: XCTestCase {
         XCTAssertFalse(try marker(#"{"macsKey":"x"}"#).scopesMacs)
     }
 
+    // MARK: Readers of a stored day
+
+    /// A population is measured empty only when its marker holds the writer's key.
+    func testAKeyThatIsNotTheWritersMeasuresNoPopulationEmpty() {
+        func mobileDay(_ key: String) -> DailySummary {
+            DailySummary(
+                date: "2026-12-17", totalDevices: 5, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli", mobileDeviceCount: 0,
+                fleetScope: RecordedFleetScope(mobileKey: key, mobileLeftOut: 2))
+        }
+        XCTAssertTrue(
+            day(RecordedFleetScope(macsKey: Self.out, macsLeftOut: 4), devices: 0)
+                .macsMeasuredEmpty, "set up")
+        XCTAssertFalse(
+            day(RecordedFleetScope(macsKey: Self.junk, macsLeftOut: 4), devices: 0)
+                .macsMeasuredEmpty)
+        XCTAssertTrue(mobileDay(Self.out).mobileMeasuredEmpty, "set up")
+        XCTAssertFalse(mobileDay(Self.junk).mobileMeasuredEmpty)
+    }
+
+    /// The Overview adds the left-out Macs back to the day's total only for the writer's key.
+    func testTheOverviewsWholeFleetReadsTheWritersMacKeyOnly() {
+        let scoped = day(RecordedFleetScope(macsKey: Self.out, macsLeftOut: 4))
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: scoped), 9, "set up")
+        let junk = day(RecordedFleetScope(macsKey: Self.junk, macsLeftOut: 4))
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: junk), 5)
+    }
+
+    /// A day's note calls a population absent or uncounted by the writer's key, not by any text.
+    func testTheNoteReadsTheWritersKeys() {
+        func note(_ key: String) -> FleetScopeNote? {
+            FleetScopeNote(
+                recorded: RecordedFleetScope(macsKey: key, mobileKey: key, macsLeftOut: 1),
+                hasMacs: false, hasMobile: true)
+        }
+        XCTAssertEqual(note(Self.out)?.macsAbsent, false, "set up")
+        XCTAssertEqual(note(Self.out)?.mobileUncounted, false, "set up")
+        XCTAssertEqual(note(Self.junk)?.macsAbsent, true)
+        XCTAssertEqual(note(Self.junk)?.mobileUncounted, true)
+    }
+
+    /// A mobile list is described by a marker with the writer's mobile key and the same counts.
+    func testAMobileListIsDescribedOnlyByTheWritersKey() {
+        let scope = FleetScope(excludesUnmanaged: true)
+        let none: [MobileDeviceInventoryItem] = []
+        XCTAssertTrue(
+            RecordedFleetScope(mobileKey: Self.out, mobileLeftOut: 0)
+                .describesMobile(none, under: scope), "set up")
+        XCTAssertFalse(
+            RecordedFleetScope(mobileKey: Self.junk, mobileLeftOut: 0)
+                .describesMobile(none, under: scope))
+    }
+
     /// The morning's Macs are counted only by the writer's key: a marker with another text is a
     /// day that did not count its Macs, which a run that could not scope them may replace.
     func testTheReplaceDecisionReadsTheWritersMacKey() {
