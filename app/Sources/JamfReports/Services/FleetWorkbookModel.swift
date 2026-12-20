@@ -107,8 +107,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
         let rollup = FleetRollup.compute(
             groupName: groupName, current: current, previous: previous,
             staleComparable: FleetRollup.staleComparable(pairs),
-            macsComparable: scope.macs, securityComparable: scope.security,
-            scopeChanged: scope.changed, scopeUnknown: scope.unknown)
+            scope: scope)
         let universal = rollup.metrics
 
         return FleetWorkbookModel(

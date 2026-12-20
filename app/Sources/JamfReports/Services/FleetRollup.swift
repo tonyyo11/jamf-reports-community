@@ -86,15 +86,12 @@ struct FleetRollup: Sendable, Equatable {
         current: [DailySummary],
         previous: [DailySummary],
         staleComparable: Bool = true,
-        macsComparable: Bool = true,
-        securityComparable: Bool = true,
-        scopeChanged: Set<ScopeReach> = [],
-        scopeUnknown: Set<ScopeReach> = []
+        scope: ScopeComparison = ScopeComparison()
     ) -> FleetRollup {
         // A profile whose two days counted other devices has no prior for a figure that counts
         // them (`scopeComparable(pairs)`), as a changed stale rule has none.
-        let macsPrevious = macsComparable ? previous : []
-        let securityPrevious = securityComparable ? previous : []
+        let macsPrevious = scope.macs ? previous : []
+        let securityPrevious = scope.security ? previous : []
         // A figure's population is `TrendSeries.Metric.scopeReach`, the one table: it decides both
         // the weight of each day and which days' Previous the scope can withhold.
         func previousOf(_ metric: TrendSeries.Metric) -> [DailySummary] {
@@ -143,10 +140,8 @@ struct FleetRollup: Sendable, Equatable {
             metrics: metrics,
             mixedScope: mixedScopeNote(current),
             withheld: withheldNotes(
-                current: current, previous: previous,
-                macsComparable: macsComparable, securityComparable: securityComparable,
-                staleComparable: staleComparable, scopeChanged: scopeChanged,
-                scopeUnknown: scopeUnknown)
+                current: current, previous: previous, staleComparable: staleComparable,
+                scope: scope)
         )
     }
 
@@ -154,25 +149,19 @@ struct FleetRollup: Sendable, Equatable {
     /// The scope note comes first and wins over a stale-rule note, as the stale count is
     /// withheld by a scope change too.
     private static func withheldNotes(
-        current: [DailySummary], previous: [DailySummary],
-        macsComparable: Bool, securityComparable: Bool, staleComparable: Bool,
-        scopeChanged: Set<ScopeReach>, scopeUnknown: Set<ScopeReach>
+        current: [DailySummary], previous: [DailySummary], staleComparable: Bool,
+        scope: ScopeComparison
     ) -> [String] {
         var notes: [String] = []
         // Each cause names the rows it took: an unknown scope on the Mac count and a confirmed
-        // change on the shares are two notes with two row lists, not one list for both. A reach
-        // that did not compare with no cause given is said as a change.
-        var changed = scopeChanged
-        for (reach, comparable) in [(ScopeReach.macs, macsComparable),
-                                    (.security, securityComparable)]
-        where !comparable && !changed.contains(reach) && !scopeUnknown.contains(reach) {
-            changed.insert(reach)
+        // change on the shares are two notes with two row lists, not one list for both.
+        if !scope.changed.isEmpty {
+            notes.append(scopeChangedNote(rows: scopeRows(of: scope.changed)))
         }
-        if !changed.isEmpty { notes.append(scopeChangedNote(rows: scopeRows(of: changed))) }
-        if !scopeUnknown.isEmpty {
-            notes.append(scopeUnknownNote(rows: scopeRows(of: scopeUnknown)))
+        if !scope.unknown.isEmpty {
+            notes.append(scopeUnknownNote(rows: scopeRows(of: scope.unknown)))
         }
-        if macsComparable, !staleComparable { notes.append(staleRuleNote) }
+        if scope.macs, !staleComparable { notes.append(staleRuleNote) }
         notes += basisNotes(current: current, previous: previous)
         return notes
     }
@@ -217,10 +206,12 @@ struct FleetRollup: Sendable, Equatable {
     /// counted at all (`DailySummary.uncountedScope`), `changed` where a day had its devices
     /// counted differently from the other, so the notes can say which cause took which rows.
     struct ScopeComparison: Sendable, Equatable {
-        var macs = true
-        var security = true
         var changed: Set<ScopeReach> = []
         var unknown: Set<ScopeReach> = []
+
+        /// A reach compares when neither cause took it, so the flags and the notes cannot differ.
+        var macs: Bool { !changed.contains(.macs) && !unknown.contains(.macs) }
+        var security: Bool { !changed.contains(.security) && !unknown.contains(.security) }
     }
 
     static func scopeComparable(
@@ -230,7 +221,6 @@ struct FleetRollup: Sendable, Equatable {
         for pair in pairs {
             for reach in [ScopeReach.macs, .security]
             where !DailySummary.scopeComparable(reach, pair.current, pair.prior) {
-                if reach == .macs { result.macs = false } else { result.security = false }
                 let uncounted = [pair.current, pair.prior].contains {
                     $0?.scopeBasis(reach) == DailySummary.uncountedScope
                 }

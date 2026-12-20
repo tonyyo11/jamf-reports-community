@@ -677,8 +677,7 @@ final class FleetScopeHistoryTests: XCTestCase {
         XCTAssertFalse(scope.security)
         let rollup = FleetRollup.compute(
             groupName: "g", current: [kept], previous: [whole],
-            staleComparable: FleetRollup.staleComparable(pairs),
-            macsComparable: scope.macs, securityComparable: scope.security)
+            staleComparable: FleetRollup.staleComparable(pairs), scope: scope)
         for key in ["devices", "stale", "fileVault", "sip", "firewall", "gatekeeper", "osCurrent",
                     "securityScore"] {
             XCTAssertNil(rollup.metrics.first { $0.key == key }?.previous, key)
