@@ -11,6 +11,12 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
     private static let kept = RecordedFleetScope(
         macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security", macsLeftOut: 5)
     private static let unknown = RecordedFleetScope(key: nil)
+    /// Macs left out, shares still over the aggregate: only the Mac figures change population.
+    private static let sharesWhole = RecordedFleetScope(
+        macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security",
+        securityWholeFleet: true, macsLeftOut: 5)
+    /// The Macs could not be scoped, shares over the aggregate: only the Mac figures are unknown.
+    private static let macsUncounted = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
 
     /// What a scope withhold says it took, by which family of rows did not compare.
     private static let bothRows = "the figures that count devices"
@@ -131,11 +137,8 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
     /// The shares are over the aggregate on both days, so only the Mac figures lost a Previous:
     /// the note names them and not the shares, which keep theirs.
     func testAFlipThatLeftTheSharesAloneNamesOnlyTheMacRows() throws {
-        let shareStaysWhole = RecordedFleetScope(
-            macsKey: RecordedFleetScope.unmanagedOut, macsBase: "security",
-            securityWholeFleet: true, macsLeftOut: 5)
         let out = try outputs([
-            ("a", [day("2026-12-01"), day("2026-12-02", scope: shareStaysWhole)]),
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.sharesWhole)]),
         ])
         XCTAssertEqual(notes(out.csv).filter { !$0.hasPrefix("mixed") },
                        [Self.scopeChanged(Self.macRows)])
@@ -146,13 +149,45 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
     /// A day the writer could not scope has the shares over the aggregate too, so the shares keep
     /// their Previous against a whole-fleet day and the unknown note names the Mac rows only.
     func testAnUncountedDayNamesOnlyTheMacRows() throws {
-        let uncountedShares = RecordedFleetScope(macsKey: nil, securityWholeFleet: true)
         let out = try outputs([
-            ("a", [day("2026-12-01"), day("2026-12-02", scope: uncountedShares)]),
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.macsUncounted)]),
         ])
         XCTAssertEqual(notes(out.csv).filter { !$0.hasPrefix("scope unknown") },
                        [Self.scopeUnknown(Self.macRows)])
         XCTAssertTrue(keepsItsPrevious("FileVault %", out.csv))
+    }
+
+    /// The shares moved from the kept Macs to the aggregate while the Macs stayed out: the Mac
+    /// figures keep their Previous and the note names the shares alone.
+    func testAChangeThatTookOnlyTheSharesNamesOnlyTheShareRows() throws {
+        let out = try outputs([
+            ("a", [day("2026-12-01", scope: Self.kept),
+                   day("2026-12-02", scope: Self.sharesWhole)]),
+        ])
+        XCTAssertEqual(notes(out.csv).filter { !$0.hasPrefix("mixed") },
+                       [Self.scopeChanged(Self.shareRows)])
+        XCTAssertEqual(notes(out.sheet).filter { !$0.hasPrefix("mixed") },
+                       [Self.scopeChanged(Self.shareRows)])
+        XCTAssertTrue(keepsItsPrevious("Macs", out.csv), "\(out.csv)")
+        XCTAssertFalse(keepsItsPrevious("FileVault %", out.csv), "\(out.csv)")
+    }
+
+    /// Two workspaces, two causes, two reaches: the Macs of one could not be counted and the
+    /// shares of the other changed population. Each note names only the rows its own cause took,
+    /// not the union (CodeRabbit review of the rollup's withheld reasons).
+    func testEachScopeCauseNamesOnlyTheRowsItTook() throws {
+        let out = try outputs([
+            ("a", [day("2026-12-01"), day("2026-12-02", scope: Self.macsUncounted)]),
+            ("b", [day("2026-12-01", scope: Self.kept),
+                   day("2026-12-02", scope: Self.sharesWhole)]),
+        ])
+        let expected = [Self.scopeChanged(Self.shareRows), Self.scopeUnknown(Self.macRows)]
+        for lines in [out.csv, out.sheet] {
+            let scopeNotes = notes(lines).filter {
+                $0.hasPrefix("Unmanaged") || $0.hasPrefix("The devices")
+            }
+            XCTAssertEqual(scopeNotes, expected)
+        }
     }
 
     /// One workspace flipped and another could not be counted: each cause is said once.
