@@ -4,6 +4,10 @@ Status: design, revised 2026-12-19 after the second plan review, not built. It w
 `DeviceInventoryService`, `FleetDeviceStore` and `OverviewLiveData` after the screens lane's stack
 has merged, which edits `cachedComputerRecordsSplit`, `readJamfPro` and the Overview partition.
 
+Decision, 2026-12-19: the owner chose option A, that the screens follow the summary on Macs with a
+repeated serial. The cases in the table below are what the owner was shown; no stored history
+changes. The build is round four's first item and starts when the screens lane's stack has merged.
+
 **What moves, in one sentence.** Nothing moves where every Mac has one Jamf record and one
 compliance row, and a re-enrolled Mac (two Jamf records on one serial, the same name, a compliance
 row for each) does not move either; a Mac moves only when the lists are out of step, as the table
