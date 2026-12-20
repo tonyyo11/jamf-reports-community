@@ -63,7 +63,8 @@ final class WriterKeyScopeTests: XCTestCase {
     func testTheNoteReadsTheWritersKeys() {
         func note(_ key: String) -> FleetScopeNote? {
             FleetScopeNote(
-                recorded: RecordedFleetScope(macsKey: key, mobileKey: key, macsLeftOut: 1),
+                recorded: RecordedFleetScope(
+                    macsKey: key, mobileKey: key, macsLeftOut: 1, mobileLeftOut: 0),
                 hasMacs: false, hasMobile: true)
         }
         XCTAssertEqual(note(Self.out)?.macsAbsent, false, "set up")
@@ -81,7 +82,8 @@ final class WriterKeyScopeTests: XCTestCase {
                 date: "2026-12-17", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
                 staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
                 source: "jamf-cli", mobileDeviceCount: 3,
-                fleetScope: RecordedFleetScope(macsKey: key, mobileKey: key)).scopeNote
+                fleetScope: RecordedFleetScope(
+                    macsKey: key, mobileKey: key, mobileLeftOut: 0)).scopeNote
         }
         XCTAssertEqual(note(Self.out)?.macsAbsent, false, "set up")
         XCTAssertEqual(note(Self.out)?.mobileUncounted, false, "set up")
@@ -165,7 +167,7 @@ final class WriterKeyScopeTests: XCTestCase {
             try XCTUnwrap(FleetScopeNote(
                 recorded: scope, hasMacs: hasMacs, hasMobile: hasMobile))
         }
-        let writer = RecordedFleetScope(macsKey: Self.out, mobileKey: Self.out)
+        let writer = RecordedFleetScope(macsKey: Self.out, mobileKey: Self.out, mobileLeftOut: 0)
         let junk = RecordedFleetScope(macsKey: Self.junk, mobileKey: Self.junk)
         XCTAssertFalse(try note(writer, hasMacs: false, hasMobile: true).macsAbsent)
         XCTAssertFalse(try note(writer, hasMacs: false, hasMobile: true).mobileUncounted)

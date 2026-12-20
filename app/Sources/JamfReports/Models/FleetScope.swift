@@ -408,8 +408,8 @@ struct FleetScopeNote: Sendable, Equatable {
     var leftNothingOut: Bool {
         // A nil mobile or unplatformed count is none here: the writer sets a mobile count with its
         // key and flags a count it could not make as `mobileUncounted` (no key), and a Mac source
-        // that could not be read is `unreadableSources`. A marker hand-edited to a key with no
-        // readable count reads as none: the decoder keeps only counts of 0 and up.
+        // that could not be read is `unreadableSources`. A marker with the key and no readable
+        // count (the decoder keeps only counts of 0 and up) is `mobileUncounted` too.
         (macsAbsent || macsLeftOut == 0) && !mobileUncounted && (mobileLeftOut ?? 0) == 0
             && (unplatformedLeftOut ?? 0) == 0 && unreadableSources.isEmpty
             && switchedSinceRun == nil && (macsLeftOut != nil || mobileLeftOut != nil)
