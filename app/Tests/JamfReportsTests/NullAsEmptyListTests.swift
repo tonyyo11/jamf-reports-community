@@ -3,8 +3,8 @@ import XCTest
 
 /// `Data.nullAsEmptyList` turns a file holding only `null` into `[]` and leaves every other byte
 /// sequence alone, so a typed list decode reads jamf-cli's empty list and nothing else new.
-/// jamf-cli prints `null` for an empty list: captured for Jamf School; Jamf Pro is inferred from
-/// the same Go slice and not captured.
+/// A command can print `null` for an empty list (captured for Jamf School's devices list); Jamf
+/// Pro's computer list printed `[]`, so each command is its own case.
 final class NullAsEmptyListTests: XCTestCase {
 
     private func read(_ text: String) -> String {

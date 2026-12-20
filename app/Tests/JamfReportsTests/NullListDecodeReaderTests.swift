@@ -1,8 +1,9 @@
 import XCTest
 @testable import JamfReports
 
-/// The typed list readers: a jamf-cli list file that holds `null` (what jamf-cli prints for an
-/// empty list; captured for Jamf School, inferred for Jamf Pro) reads as no rows, as `[]` does.
+/// The typed list readers: a jamf-cli list file that holds `null` (what a command can print for
+/// an empty list; captured for Jamf School, while Jamf Pro's computer list printed `[]`) reads as
+/// no rows, as `[]` does.
 /// One class per reader family; each test saves the bytes `null` where the reader looks and reads
 /// them back through the reader's own entry point.
 final class NullListProtectReaderTests: NullListSnapshotCase {

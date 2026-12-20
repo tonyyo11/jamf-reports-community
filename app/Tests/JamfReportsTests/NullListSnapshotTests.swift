@@ -1,11 +1,12 @@
 import XCTest
 @testable import JamfReports
 
-/// jamf-cli prints `null` for an empty list (proven for Jamf School; the same for a Jamf Pro list is
-/// not captured). A list reader treats a saved `null` as no rows, as it treats `[]`; a reader of
-/// an object or of a file the app wrote keeps it unreadable. Foundation refuses a top-level
-/// `null` unless `.fragmentsAllowed` is passed, so each test here saves the bytes `null` and
-/// reads them back the way a screen or a collect does.
+/// A command can print `null` for an empty list (captured for Jamf School; Jamf Pro's computer
+/// list printed `[]`, so each command is its own case). A list reader treats a saved `null` as
+/// no rows, as it treats `[]`; a reader of an object or of a file the app wrote keeps it
+/// unreadable. Foundation refuses a top-level `null` unless `.fragmentsAllowed` is passed, so
+/// each test here saves the bytes `null` and reads them back the way a screen or a collect
+/// does.
 class NullListSnapshotCase: XCTestCase {
 
     fileprivate var root: URL!

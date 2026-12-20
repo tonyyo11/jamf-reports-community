@@ -232,9 +232,10 @@ extension ReportEngine {
 }
 
 extension Data {
-    /// A saved list that holds only `null`, as `[]`; any other bytes unchanged. jamf-cli prints
-    /// `null` for an empty list, so a typed list decode takes its input through this at each
-    /// jamf-cli list file. A byte check, not a parse: a truncated file, an object, text and a
+    /// A saved list that holds only `null`, as `[]`; any other bytes unchanged. A command can
+    /// print `null` for an empty list (Jamf School's devices list does; Jamf Pro's computer list
+    /// prints `[]`), so a typed list decode takes its input through this at each jamf-cli list
+    /// file. A byte check, not a parse: a truncated file, an object, text and a
     /// string that merely starts with `null` stay as they are and fail the decode as before.
     var nullAsEmptyList: Data {
         let space: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]

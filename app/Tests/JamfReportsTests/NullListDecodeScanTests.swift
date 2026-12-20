@@ -2,10 +2,11 @@ import Foundation
 import XCTest
 @testable import JamfReports
 
-/// The guard against a typed list reader that fails on a `null` file. jamf-cli prints `null` for an
-/// empty list (captured for Jamf School; Jamf Pro is inferred from the same Go slice and not
-/// captured), and `JSONDecoder` refuses a top-level `null` for an array, so every decode of a
-/// list a collect saved passes its bytes through `Data.nullAsEmptyList`, directly or by
+/// The guard against a typed list reader that fails on a `null` file. A command can print `null`
+/// for an empty list (captured for Jamf School; Jamf Pro's computer list printed `[]`, and Go
+/// prints a nil slice as `null`, so each command is its own case), and `JSONDecoder` refuses a
+/// top-level `null` for an array, so every decode of a list a collect saved passes its bytes
+/// through `Data.nullAsEmptyList`, directly or by
 /// `LenientElement.rows(at:nullIsEmpty: true)`. A decode of a list type, or of a type held in a
 /// variable, and a `LenientElement<…>.rows` call that does neither is listed here with the reason
 /// it stays strict; a new one fails this test until it takes the helper or is listed.
