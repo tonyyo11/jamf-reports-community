@@ -96,6 +96,12 @@ struct SecurityFleetCounts: Sendable, Equatable {
         total > 0 && notReported * 2 > total
     }
 
+    /// The controls `mostlyUnreported` holds for, in `SecurityControl.allCases` order: the ones a
+    /// sentence of "no gap" or "nothing" must not claim to have cleared.
+    var mostlyUnreportedControls: [SecurityControl] {
+        SecurityControl.allCases.filter(mostlyUnreported)
+    }
+
     /// A control's share for the score: Macs on or at a warning (a warning is not a gap) over
     /// the Macs measured. Macs that did not report the control, and the Macs the hardware rule
     /// does not count for FileVault, are left out; when that is every Mac the control has no

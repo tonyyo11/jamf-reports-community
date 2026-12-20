@@ -212,6 +212,49 @@ final class HtmlSectionTests: XCTestCase {
             " 3 control values were not reported by Jamf and not counted as gaps."), sentence)
     }
 
+    /// More than half the Macs left SIP unreported: no Mac has a gap there that anyone can see,
+    /// and the sentence must not call that "no gap".
+    func testSecurityGapSentenceDoesNotClearAControlMostMacsDidNotReport() {
+        XCTAssertEqual(
+            HtmlReport.securityGapSentence(fleet(fileVaultFail: 0, firewallFail: 0, unreported: 60)),
+            "No Mac has a gap in FileVault, Firewall, Gatekeeper. Most Macs did not report SIP, "
+                + "so a gap there cannot be ruled out. "
+                + "60 control values were not reported by Jamf and not counted as gaps.")
+        XCTAssertEqual(
+            HtmlReport.securityGapSentence(fleet(fileVaultFail: 2, firewallFail: 0, unreported: 60)),
+            "Security gaps to remediate: FileVault off on 2 Macs. Most Macs did not report SIP, "
+                + "so a gap there cannot be ruled out. "
+                + "60 control values were not reported by Jamf and not counted as gaps.")
+        // Half is not most.
+        XCTAssertTrue(HtmlReport.securityGapSentence(
+            fleet(fileVaultFail: 0, firewallFail: 0, unreported: 50))
+            .hasPrefix("No Mac has a gap in FileVault, SIP, Firewall, Gatekeeper."))
+    }
+
+    func testSecurityGapSentenceWithEveryControlMostlyUnreportedClaimsNoClearControl() {
+        func silent() -> SecurityFleetCounts.Control {
+            .init(level: .fail, on: 10, fail: 0, warning: 0, notReported: 90)
+        }
+        let all = SecurityFleetCounts(
+            totalDevices: 100, controls: [.fileVault: silent(), .sip: silent()],
+            fileVaultOffHardwareEncrypted: 0)
+        XCTAssertEqual(
+            HtmlReport.securityGapSentence(all),
+            "Most Macs did not report FileVault, SIP, so a gap there cannot be ruled out. "
+                + "180 control values were not reported by Jamf and not counted as gaps.")
+    }
+
+    /// The Needs attention section's clear line has the same rule: nothing measured, not nothing.
+    func testNeedsAttentionClearSentenceNamesAControlMostMacsDidNotReport() {
+        XCTAssertEqual(HtmlReport.attentionClearSentence(nil), "Nothing needs attention right now.")
+        XCTAssertEqual(HtmlReport.attentionClearSentence(fleet(unreported: 3)),
+                       "Nothing needs attention right now.")
+        XCTAssertEqual(
+            HtmlReport.attentionClearSentence(fleet(unreported: 60)),
+            "Nothing measured needs attention right now. Most Macs did not report SIP, "
+                + "so a gap there cannot be ruled out.")
+    }
+
     func testSecurityGapSentenceSkipsAnIgnoredControl() {
         let ignored = SecurityFleetCounts(
             totalDevices: 100,
