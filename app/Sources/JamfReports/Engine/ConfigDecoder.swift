@@ -1646,6 +1646,14 @@ enum ConfigLoader {
         return errno != ENOENT && errno != ENOTDIR
     }
 
+    /// `isPresent`, but only when `lstat` succeeds (a dangling link still does). For a caller that
+    /// changes something on the strength of the answer, such as the sweep that makes a folder a
+    /// workspace: a folder this user cannot search proves nothing about what is in it.
+    static func isConfirmedPresent(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
     /// The config at `url`: nil when nothing is there, a throw for anything there that does not
     /// load (a dangling link included, as `fileNotFound`).
     static func loadIfPresent(from url: URL) throws -> ReportConfig? {
