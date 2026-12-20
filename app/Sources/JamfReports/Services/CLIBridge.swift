@@ -2877,7 +2877,8 @@ try await ReportEngine.inventoryCSV(
         try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
     }
 
-    /// The run log is shared, so a refused link is named by its folder, not its path.
+    /// The run log is shared, so a refused link is named by its folder, not its path, and the
+    /// lines that report a workspace or its config.yaml name it the same way.
     private static func runLogReason(_ error: Error) -> String {
         let reason = error.englishDescription
         guard case ConfigService.ConfigError.symlinkDestination(let link) = error else { return reason }
@@ -2906,7 +2907,7 @@ try await ReportEngine.inventoryCSV(
             onLine(.init(
                 timestamp: Date(),
                 level: .info,
-                text: "[info] set jamf_cli.profile to \(profile) in \(config.path)"
+                text: "[info] set jamf_cli.profile to \(profile) in \(config.lastPathComponent)"
             ))
             if let line = report.statusLine {
                 onLine(.init(timestamp: Date(), level: .info, text: "[info] \(line)"))
@@ -2915,7 +2916,7 @@ try await ReportEngine.inventoryCSV(
             onLine(.init(
                 timestamp: Date(),
                 level: .fail,
-                text: "[error] could not update jamf_cli.profile in \(config.path): \(error.englishDescription)"
+                text: "[error] could not update jamf_cli.profile in \(config.lastPathComponent): \(error.englishDescription)"
             ))
             // The workspace exists; what failed is reading or writing its config.
             if error is YAMLCodec.CodecError {

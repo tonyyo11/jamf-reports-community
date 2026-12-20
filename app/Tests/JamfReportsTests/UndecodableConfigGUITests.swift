@@ -345,9 +345,8 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertTrue(linkSurvives())
     }
 
-    /// `save` and `saveBlock` (which `ProfilesConfigWriter.save` goes through) check for a link
-    /// with lstat before their `fileExists`, so a dangling link is refused and kept, never
-    /// replaced by a write.
+    /// `save` and `saveBlock` check for a link with lstat before their `fileExists`, so a
+    /// dangling link is refused and kept, never replaced by a write.
     func testTheConfigSavesRefuseADanglingLinkAndKeepIt() throws {
         let other = "other"
         let otherFolder = root.appendingPathComponent(other, isDirectory: true)
@@ -372,11 +371,23 @@ final class UndecodableConfigGUITests: XCTestCase {
         refusedAsALink({
             _ = try ConfigService.saveBlock(key: "notify", profile: profile) { _ in }
         }, "saveBlock")
-        refusedAsALink({
-            _ = try ProfilesConfigWriter.save(
-                .platform, to: profile, workspace: profile,
-                workspaceAuth: { _ in .init(authMethod: "oauth2", isTenantLevel: false) })
-        }, "ProfilesConfigWriter.save")
+        XCTAssertTrue(linkSurvives())
+    }
+
+    /// `ProfilesConfigWriter.save` reads the config before it writes: a dangling link is a
+    /// config that does not load, not no config. Read as none, the write went on to seed one
+    /// and asked for the workspace's login first.
+    func testTheProfilesWriterRefusesADanglingLinkBeforeAskingForTheLogin() throws {
+        try linkDangling()
+        var asked = false
+        XCTAssertThrowsError(try ProfilesConfigWriter.save(
+            .platform, to: profile, workspace: profile,
+            workspaceAuth: { _ in asked = true; return nil })) { error in
+            guard case .configDoesNotLoad? = error as? ProfilesConfigWriter.WriteError else {
+                return XCTFail("expected configDoesNotLoad, got \(error)")
+            }
+        }
+        XCTAssertFalse(asked, "the login is not asked for on a config that does not load")
         XCTAssertTrue(linkSurvives())
     }
 

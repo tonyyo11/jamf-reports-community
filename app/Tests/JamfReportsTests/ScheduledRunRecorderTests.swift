@@ -271,6 +271,29 @@ final class ScheduledRunRecorderTests: XCTestCase {
                       "partial line must appear in log")
     }
 
+    /// A log folder this account cannot open is logged and kept (`makeOwnerOnlySubfolder`): the
+    /// run is recorded when a log can still be made in it, and not recorded, with no recorder,
+    /// when it cannot. Either way the caller is told: a recorder or nil, never a recorder with
+    /// no log.
+    func testALogFolderTheAccountCannotOpenGivesARecorderOnlyWhereALogCanBeMade() throws {
+        for (mode, recorded) in [(0o300, true), (0o000, false)] {
+            let workspace = try makeWorkspace()
+            try WorkspacePaths.makeOwnerOnlySubfolder(["automation", "logs"], under: workspace)
+            let logs = workspace.appendingPathComponent("automation/logs", isDirectory: true)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: Int16(mode))], ofItemAtPath: logs.path)
+            addTeardownBlock {
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: logs.path)
+            }
+            let recorder = ScheduledRunRecorder(workspace: workspace, label: label)
+            XCTAssertEqual(recorder != nil, recorded, "mode \(String(mode, radix: 8))")
+            if let recorder {
+                XCTAssertTrue(FileManager.default.fileExists(atPath: recorder.logURL.path))
+            }
+        }
+    }
+
     // MARK: - Stale status removal on write failure (Fix 5b)
 
     func testStaleStatusRemovedWhenWriteFails() throws {

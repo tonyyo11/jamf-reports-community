@@ -5519,7 +5519,7 @@ struct ReportEngine: Sendable {
             wrote = true
         }
         onLine(.init(timestamp: Date(), level: .ok,
-                     text: "[ok] workspace initialized at \(workspace.path)"))
+                     text: "[ok] workspace initialized: \(workspace.lastPathComponent)"))
         return wrote
     }
 

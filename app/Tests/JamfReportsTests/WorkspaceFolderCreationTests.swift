@@ -146,6 +146,38 @@ final class WorkspaceFolderCreationTests: XCTestCase {
         XCTAssertEqual(try mode(workspace.appendingPathComponent("automation/logs")), 0o700)
     }
 
+    /// The failure of a `mkdir` is told by the `errno` it left. Spelling the path can reset it, so
+    /// it is read first: a call that read it second reported "no error" for a refused folder.
+    func testAMkdirFailureReadsItsErrnoBeforeSpellingThePath() throws {
+        func pathThatResetsErrno() -> String { errno = 0; return "/workspace/automation" }
+        errno = EACCES
+        let error = WorkspacePaths.mkdirFailure(pathThatResetsErrno())
+        XCTAssertEqual((error.userInfo[NSUnderlyingErrorKey] as? POSIXError)?.code, .EACCES)
+        XCTAssertEqual(error.userInfo[NSFilePathErrorKey] as? String, "/workspace/automation")
+    }
+
+    /// Both `mkdir` call sites report the code the system gave, for a parent the account cannot
+    /// write to.
+    func testAFolderThatCannotBeMadeThrowsTheSystemsCode() throws {
+        let workspace = try workspace("readonly-parent")
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: Int16(0o500))], ofItemAtPath: workspace.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: workspace.path)
+        }
+        for attempt in [
+            { try WorkspacePaths.createFolder(
+                workspace.appendingPathComponent("made"), inside: workspace) },
+            { try WorkspacePaths.makeOwnerOnlySubfolder(["made"], under: workspace) },
+        ] {
+            XCTAssertThrowsError(try attempt()) { error in
+                let cause = (error as? CocoaError)?.userInfo[NSUnderlyingErrorKey] as? POSIXError
+                XCTAssertEqual(cause?.code, .EACCES, "\(error)")
+            }
+        }
+    }
+
     /// A workspace refused as a link names its folder in the run log, not its path.
     /// A first run asks for its log folder before its workspace exists, and the `createDirectory`
     /// that made it used to make the workspace too.
