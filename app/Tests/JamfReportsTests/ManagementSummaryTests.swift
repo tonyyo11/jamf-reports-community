@@ -365,6 +365,26 @@ final class ManagementSummaryTests: XCTestCase {
         XCTAssertEqual(TrendStore.comparableValues(of: .userApprovedMdm, in: unmarked), [75])
     }
 
+    /// The shares counted one record per Mac (`ManagementReport.merged`) replaced a count of raw
+    /// rows that also wrote definition "1". A day an earlier build stored under "1" is another
+    /// definition from a day counted now, so Trends breaks the line there and a drop rule does
+    /// not compare across it; "1" is the one marker such a build ever wrote.
+    func testADayCountedOverRawRowsIsAnotherDefinitionFromTheMergedCount() {
+        let rowCounted = day("2026-12-17", management: figures(
+            basis: "1", approved: Share(met: 4, of: 4)))
+        let merged = day("2026-12-18", management: figures(approved: Share(met: 2, of: 4)))
+        XCTAssertNotEqual(merged.management?.basis, "1")
+        XCTAssertEqual(
+            TrendStore.comparableValues(of: .userApprovedMdm, in: [rowCounted, merged]), [50])
+        XCTAssertEqual(
+            TrendStore.definitionChangeDates(of: .userApprovedMdm, in: [rowCounted, merged]).count,
+            1)
+        let rule = AlertRule(metric: "user_approved_mdm_pct", when: "drops_more_than", threshold: 5)
+        XCTAssertTrue(MetricAlertEvaluator.evaluate(
+            rules: [rule], current: merged, prior: rowCounted).isEmpty,
+            "a share counted over raw rows is not the same figure")
+    }
+
     /// The shares count managed Macs and nothing in them moves with the unmanaged-Macs setting
     /// (`ScopeReach.none`), so a day counted under either setting is one definition.
     func testTheScopeSettingDoesNotSplitTheLine() {
@@ -416,7 +436,7 @@ final class ManagementSummaryTests: XCTestCase {
         XCTAssertEqual(
             MetricAlertEvaluator.evaluate(rules: [rule], current: sameBasis, prior: prior).count, 1)
         let newBasis = day("2026-12-18", management: figures(
-            basis: "2", approved: Share(met: 2, of: 4)))
+            basis: "0", approved: Share(met: 2, of: 4)))
         XCTAssertTrue(
             MetricAlertEvaluator.evaluate(rules: [rule], current: newBasis, prior: prior).isEmpty,
             "a share counted under another definition is not the same figure")
