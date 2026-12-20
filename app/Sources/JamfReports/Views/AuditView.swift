@@ -2395,23 +2395,62 @@ struct AccountNameReduceProgress: View {
     .preferredColorScheme(.dark)
 }
 
-#Preview("Config Doctor, first-sight review") {
-    let entry = SharedConfigPin.ReviewEntry(
-        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
-    let row = DoctorRow(
-        id: "shared_config.first_sight_review", severity: .warn,
+/// The row as `ConfigDoctorService` builds it, with its three-sentence hint.
+private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, String)]) -> DoctorRow {
+    let items = entries.map {
+        DoctorRowItem(id: $0.0.key.rawValue, text: $0.0.key.rawValue
+            + "\n  in use: \($0.0.current)" + $0.1)
+    }
+    return DoctorRow(
+        id: "shared_config.first_sight_review", severity: .suggest,
         title: "First-sight values to review on this Mac",
-        detail: "notify.url\n  now:    \"hooks.example.com (a1b2c3d4)\"",
-        hint: "These values were in this workspace's config.yaml when this Mac first saw it.",
-        action: .acknowledgeFirstSightReview([entry]),
-        items: [DoctorRowItem(
-            id: "notify.url", text: "notify.url\n  now:    \"hooks.example.com (a1b2c3d4)\"")])
-    return Card(padding: 0) { DoctorRowView(row: row, onAction: { _ in }) }
-        .padding(.horizontal, Theme.Metrics.pagePadH)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
-        .padding(.vertical)
-        .background(Theme.Colors.winBG)
-        .preferredColorScheme(.dark)
+        detail: items.map(\.text).joined(separator: "\n\n"),
+        hint: "These values were in this workspace's config.yaml when this Mac first saw it, "
+            + "and runs on this Mac use them now. Confirm keeps them in use and clears this "
+            + "row; change one you do not expect in the app first. A value that changes later "
+            + "shows as a changed key.",
+        action: .acknowledgeFirstSightReview(
+            entries.filter { $0.1.isEmpty }.map(\.0)),
+        items: items)
+}
+
+#Preview("Config Doctor, first-sight review") {
+    let url = SharedConfigPin.ReviewEntry(
+        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
+    let detail = SharedConfigPin.ReviewEntry(
+        key: .notifyDetail, current: "\"full\"", currentToken: "full")
+    let logo = SharedConfigPin.ReviewEntry(
+        key: .brandingLogoPath, current: "\"branding/team-logo.png\"",
+        currentToken: "branding/team-logo.png")
+    return Card(padding: 0) {
+        DoctorRowView(
+            row: firstSightPreviewRow([(url, ""), (detail, ""), (logo, "")]), onAction: { _ in })
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, first-sight review, one value to retype") {
+    let url = SharedConfigPin.ReviewEntry(
+        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
+    let logo = SharedConfigPin.ReviewEntry(
+        key: .brandingLogoPath,
+        current: "\"branding/a-folder-with-a-long-name/team-logo\u{200B}.png\"",
+        currentToken: "long")
+    let note = "\n  contains hidden characters and cannot be confirmed here; "
+        + "retype it in the app"
+    return Card(padding: 0) {
+        DoctorRowView(
+            row: firstSightPreviewRow([(url, ""), (logo, note)]), onAction: { _ in })
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 
 #Preview("Account-name removal running") {
