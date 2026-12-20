@@ -96,6 +96,14 @@ final class SourceTimingCardTests: XCTestCase {
                        "the slowest of 9 calls")
     }
 
+    /// Fitting the record to its file cap can leave a command none of its calls; "1 call" would
+    /// read as one call with its detail shown.
+    func testACommandFittingLeftNoCallsSaysSoInsteadOfCountingThemAsKept() {
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 1, calls: [])), "1 call, none kept")
+        XCTAssertEqual(SourceTimingText.calls(command(seen: 40, calls: [])),
+                       "40 calls, none kept")
+    }
+
     func testTheSlowestCallNamesItsPathOrSaysTheCallsRanInParallel() {
         let calls = [call("/api/v1/a", headers: 20, total: 90), call("/api/v1/b", headers: 30, total: 700),
                      call("/api/v1/c", headers: 900)]

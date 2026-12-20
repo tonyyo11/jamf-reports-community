@@ -97,7 +97,12 @@ enum SourceTimingText {
     /// "N calls" or, when the cap kept fewer than were seen, "the M slowest of N calls".
     static func calls(_ command: SourceTiming.Command) -> String {
         let kept = command.calls.count
-        if kept > 0, command.callsSeen > kept {
+        // Fitting the record to its file cap can leave a command none of its calls.
+        if kept == 0, command.callsSeen > 0 {
+            return command.callsSeen == 1 ? L("1 call, none kept")
+                : L("\(command.callsSeen) calls, none kept")
+        }
+        if command.callsSeen > kept {
             return kept == 1 ? L("the slowest of \(command.callsSeen) calls")
                 : L("the \(kept) slowest of \(command.callsSeen) calls")
         }
@@ -512,7 +517,7 @@ struct SourceTimingCard: View {
                 Spacer()
                 Button("Show in Finder") { SystemActions.reveal(url) }
             case .notKept:
-                Text("Nothing was measured, so the last saved result stays")
+                Text("Nothing was kept, so the last saved result stays")
                     .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
             case .failed:
                 Text("This result could not be saved and shows only until you leave this screen")

@@ -15953,6 +15953,46 @@
         }
       }
     },
+    "%lld calls, none kept" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Anfragen, keine behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld solicitudes, ninguna conservada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld requêtes, aucune conservée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld richieste, nessuna conservata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエスト %lld 件、保持なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld solicitações, nenhuma mantida"
+          }
+        }
+      }
+    },
     "%lld collected" : {
       "localizations" : {
         "de" : {
@@ -29370,6 +29410,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 solicitação sem resposta"
+          }
+        }
+      }
+    },
+    "1 call, none kept" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Anfrage, keine behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 solicitud, ninguna conservada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 requête, aucune conservée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 richiesta, nessuna conservata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエスト 1 件、保持なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 solicitação, nenhuma mantida"
           }
         }
       }
@@ -114878,42 +114958,42 @@
         }
       }
     },
-    "Nothing was measured, so the last saved result stays" : {
+    "Nothing was kept, so the last saved result stays" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es wurde nichts gemessen, deshalb bleibt das zuletzt gesicherte Ergebnis erhalten"
+            "value" : "Es wurde nichts übernommen, deshalb bleibt das zuletzt gesicherte Ergebnis erhalten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se midió nada, por lo que se conserva el último resultado guardado"
+            "value" : "No se conservó nada, por lo que se mantiene el último resultado guardado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été mesuré ; le dernier résultat enregistré est conservé"
+            "value" : "Rien n'a été conservé ; le dernier résultat enregistré reste en place"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato misurato nulla, quindi resta l'ultimo risultato salvato"
+            "value" : "Non è stato conservato nulla, quindi resta l'ultimo risultato salvato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "計測できたものがないため、前回保存した結果をそのまま残します"
+            "value" : "保持されたものがないため、前回保存した結果をそのまま残します"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi medido, então o último resultado salvo é mantido"
+            "value" : "Nada foi mantido, então o último resultado salvo é conservado"
           }
         }
       }
@@ -191077,6 +191157,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o release mais recente não é uma versão estável"
+          }
+        }
+      }
+    },
+    "the login changed in the shared config.yaml while the run was going and is not confirmed on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Login hat sich in der gemeinsamen config.yaml geändert, während der Lauf aktiv war, und ist auf diesem Mac nicht bestätigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el inicio de sesión cambió en el config.yaml compartido durante la ejecución y no está confirmado en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la connexion a changé dans le config.yaml partagé pendant l'exécution et n'est pas confirmée sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'accesso è cambiato nel config.yaml condiviso durante l'esecuzione e non è confermato su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中に共有の config.yaml でログインが変更され、この Mac では確認されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o login mudou no config.yaml compartilhado durante a execução e não está confirmado neste Mac"
           }
         }
       }
