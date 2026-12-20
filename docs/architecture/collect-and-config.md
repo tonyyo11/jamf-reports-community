@@ -519,6 +519,10 @@ engine and CLI writers pass `ReportConfig.filePrefix`, screens `ExportNaming.fil
 as `jamf` and Config Doctor warns. `ExportNaming.reportNameParts` is the one reader of a report
 name: any prefix and the pre-2.12 names with none (`report_`, `school-report_`, `inventory_`), so
 Reports lists them and `archiveOldRuns` rotates runs of a profile whatever prefix wrote them.
+On a pinned workspace the prefix is a pinned key (`SharedConfigPin.Key.filePrefix`, trust on first
+use, so a pin written before the key adopts the file's prefix with nothing to confirm; a Config save
+on this Mac confirms its own change). Report names still follow config.yaml; the pin keeps the
+prefix in the redactor's seed (`LogRedactor.profileNameForms`).
 
 Paths are read ONE way (2.9). `WorkspacePaths` reads `output.output_dir`,
 `output.archive_dir`, `jamf_cli.data_dir`, `charts.historical_csv_dir` and

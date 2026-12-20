@@ -285,8 +285,14 @@ enum LogRedactor {
             $0.count >= 4 && !commonLogWords.contains($0.lowercased()) && ProfileService.isValid($0)
         }
         // `output.file_prefix` is usually the organisation's name and starts every report name.
-        let prefix = ExportNaming.filePrefix(profile: profile)
-        let prefixSeed = isSeedablePrefix(prefix) ? [prefix] : []
+        // A shared workspace keeps the one this Mac pinned in the seed as well, while
+        // config.yaml holds another or none.
+        let pinned = SharedConfigPin.load(
+            profile: profile,
+            appSupport: AppSupport.resolved(home: FileManager.default.homeDirectoryForCurrentUser)
+        )?.filePrefix ?? ""
+        let prefixSeed = [ExportNaming.filePrefix(profile: profile), pinned]
+            .filter(isSeedablePrefix)
         return ([profile] + logins)
             .flatMap { name in
                 [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name)]

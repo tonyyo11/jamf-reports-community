@@ -289,7 +289,7 @@ collects from (`protect.profile`, `profiles.platform`, `profiles.security_cloud`
 `html.history_file` and `branding.logo_path` files, the `output.timestamp_authority` address, and
 the two backup-on-synced-storage choices (`protect.backup_on_synced_storage`,
 `backup.pro_on_synced_storage`), `jamf_cli.keep_account_names`, and the two source lists
-`jamf_cli.collect_skip` and `jamf_cli.collect_opt_in`. That is every pinned key, 23 in all. Each Mac records the values it was set up with in its own
+`jamf_cli.collect_skip` and `jamf_cli.collect_opt_in`, and the `output.file_prefix` that starts every report name. That is every pinned key, 24 in all. Each Mac records the values it was set up with in its own
 Application Support folder (for the webhook only the host and port and a SHA-256 of the URL,
 never the URL) and compares them with `config.yaml` at the start of every collect and report.
 If a value changed, a scheduled run, the background item, an automatic collect in the app or the
@@ -298,7 +298,7 @@ If a value changed, a scheduled run, the background item, an automatic collect i
 default, retention archives and never deletes, a changed Protect, Platform API or Security Cloud profile skips that product, a changed
 detail level sends `minimal`, a changed webhook sends nothing, a changed history file or logo
 is not used, a changed timestamp authority is not contacted, and a changed backup choice
-keeps the safer answer (a change to `false` applies at once, a `true` waits), a changed `jamf_cli.keep_account_names` reads as `false` (account names are not kept), a changed `jamf_cli.collect_skip` keeps the list this Mac confirmed, and a changed `jamf_cli.collect_opt_in` collects only the opt-in sources this Mac confirmed. The run log gets one
+keeps the safer answer (a change to `false` applies at once, a `true` waits), a changed `jamf_cli.keep_account_names` reads as `false` (account names are not kept), a changed `jamf_cli.collect_skip` keeps the list this Mac confirmed, and a changed `jamf_cli.collect_opt_in` collects only the opt-in sources this Mac confirmed, and a changed `output.file_prefix` leaves report names to follow the file while shared logs and diagnostic bundles keep hiding the prefix this Mac confirmed as well as the new one. The run log gets one
 `[warn] shared config changed <key>` line per key, and the run still counts as successful. The
 same safe values apply to a collect or report you start yourself in the app, so a changed value
 reads as its safe one there too until you confirm it; Config Doctor carries the warning and the

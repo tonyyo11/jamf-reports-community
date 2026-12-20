@@ -68,6 +68,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// `jamf_cli.collect_opt_in` in the same form. Pinned as the CONFIRMED set: a source is on
     /// only while the file lists it and this holds it, so an addition waits for a Confirm.
     var collectOptIn: String = ""
+    /// `output.file_prefix` as `ExportNaming.validFilePrefix` reads it; "" when absent or unusable.
+    /// The log redactor keeps hiding it while config.yaml holds another value.
+    var filePrefix: String = ""
 
     /// One pinned key, named as it is written in config.yaml.
     enum Key: String, CaseIterable, Sendable {
@@ -94,6 +97,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         case timestampAuthority = "output.timestamp_authority"
         case collectSkip = "jamf_cli.collect_skip"
         case collectOptIn = "jamf_cli.collect_opt_in"
+        case filePrefix = "output.file_prefix"
 
         /// `text(of:)` with everything a comparison needs: a URL's full hash.
         fileprivate func token(of pin: SharedConfigPin) -> String {
@@ -140,6 +144,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .keepAccountNames: String(pin.keepAccountNames)
             case .collectSkip: pin.collectSkip
             case .collectOptIn: pin.collectOptIn
+            case .filePrefix: pin.filePrefix
             case .notifyURL: Self.urlText(pin.notifyURLHost, pin.notifyURLHash)
             case .timestampAuthority:
                 Self.urlText(pin.timestampAuthorityHost, pin.timestampAuthorityHash)
@@ -176,6 +181,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .keepAccountNames: pin.keepAccountNames = source.keepAccountNames
             case .collectSkip: pin.collectSkip = source.collectSkip
             case .collectOptIn: pin.collectOptIn = source.collectOptIn
+            case .filePrefix: pin.filePrefix = source.filePrefix
             case .notifyURL:
                 pin.notifyURLHost = source.notifyURLHost
                 pin.notifyURLHash = source.notifyURLHash
@@ -376,7 +382,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             securityCloudProfile: (ConfigLoader.textValue(securityCloudProfile) ?? "")
                 .trimmingCharacters(in: .whitespaces),
             collectSkip: collectSkipText(raw("jamf_cli", "collect_skip")),
-            collectOptIn: collectOptInText(raw("jamf_cli", "collect_opt_in"))
+            collectOptIn: collectOptInText(raw("jamf_cli", "collect_opt_in")),
+            filePrefix: ExportNaming.validFilePrefix(
+                ConfigLoader.textValue(raw("output", "file_prefix"))) ?? ""
         )
     }
 
@@ -708,6 +716,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         case .notifyDetail:
             return trimmed.isEmpty ? "full" : trimmed.lowercased()
         case .notifyHeartbeat: return trimmed
+        case .filePrefix: return ExportNaming.validFilePrefix(trimmed) ?? ""
         default: return WorkspacePaths.expandTilde(trimmed)
         }
     }
@@ -764,6 +773,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         let differs = before.trimmingCharacters(in: .whitespacesAndNewlines)
             != after.trimmingCharacters(in: .whitespacesAndNewlines)
         return differs ? [.brandingLogoPath] : []
+    }
+
+    /// `output.file_prefix` when a save changed it against what the screen loaded.
+    static func changedFilePrefixKeys(before: String?, after: String) -> Set<Key> {
+        guard let before else { return [] }
+        let differs = before.trimmingCharacters(in: .whitespaces)
+            != after.trimmingCharacters(in: .whitespaces)
+        return differs ? [.filePrefix] : []
     }
 
     /// The notification keys a save changed against what config.yaml held.
@@ -1288,5 +1305,6 @@ extension SharedConfigPin {
             String.self, forKey: .timestampAuthorityHash) ?? ""
         collectSkip = try c.decodeIfPresent(String.self, forKey: .collectSkip) ?? ""
         collectOptIn = try c.decodeIfPresent(String.self, forKey: .collectOptIn) ?? ""
+        filePrefix = try c.decodeIfPresent(String.self, forKey: .filePrefix) ?? ""
     }
 }
