@@ -149,6 +149,32 @@ final class SummaryDeviceMapsTests: XCTestCase {
         XCTAssertEqual(MobileSummary.device(items[1]).os, .init(feed: "ios", version: "18.2"))
     }
 
+    /// The flat list older jamf-cli wrote keeps the model and type at the top level. Those rows
+    /// decode to inventory rows with every field empty, so the family map reads the list row too,
+    /// as the report's own counts do (`MobileFleetService.formFactor(of:listRow:)`).
+    func testAFlatMobileListIsCountedByItsOwnModelAndType() throws {
+        let json = #"[{"id":"1","name":"a","model":"iPad Pro 11-inch","type":"iPad"},"#
+            + #"{"id":"2","name":"b","model":"iPhone 14","type":"iPhone"},"#
+            + #"{"id":"3","name":"c","model":"Apple TV 4K","type":"tvOS"},"#
+            + #"{"id":"4","name":"d","model":"iPod touch","type":"iOS"}]"#
+        let fields = SummaryDeviceMaps.jamfPro(
+            computersData: nil, mobileData: Data(json.utf8), rule: StaleRule(days: 30), now: now)
+        XCTAssertEqual(
+            fields.formFactor, ["iPad": 1, "iPhone": 1, "Apple TV": 1, "Other": 1])
+    }
+
+    /// An inventory row whose own sections name nothing is judged by the list row beside it, for
+    /// the feed its OS is compared with as well as for the family.
+    func testAnInventoryRowWithNoModelTakesTheListRowsForItsFeed() throws {
+        let item = MobileDeviceInventoryItem(
+            mobileDeviceId: "9", deviceType: "iOS", general: nil)
+        let tv = try JSONDecoder().decode(
+            MobileDeviceListRow.self,
+            from: Data(#"{"id":"9","model":"Apple TV 4K","type":"tvOS"}"#.utf8))
+        XCTAssertEqual(MobileSummary.device(item).platform, "iOS")
+        XCTAssertEqual(MobileSummary.device(item, listRow: tv).platform, "tvOS")
+    }
+
     func testMobileOnlyFleetFieldsHaveNoComputerMaps() throws {
         let url = TestFixtures.dir(
             "jamf-cli-data-mobile-sections/mobile-devices-list/"

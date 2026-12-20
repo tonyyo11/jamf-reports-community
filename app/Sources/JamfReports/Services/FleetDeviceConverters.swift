@@ -94,9 +94,7 @@ enum FleetDeviceConverters {
 
     /// The light list row: identity only, every reading not reported.
     static func device(mobileRow row: MobileDeviceListRow, collected: Date) -> FleetDevice {
-        let form = MobileFleetService.classifyFormFactor(
-            model: row.hardware?.model ?? row.model,
-            modelIdentifier: row.hardware?.modelIdentifier, deviceType: row.deviceType ?? row.type)
+        let form = MobileFleetService.formFactor(of: row)
         let platform = SummaryDeviceMaps.mobilePlatform(deviceType: row.deviceType, form: form)
         return FleetDevice(
             key: FleetDevice.fallbackKey(.jamfProMobile, row.id ?? row.serialNumber ?? ""),

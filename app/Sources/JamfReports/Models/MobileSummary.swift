@@ -149,10 +149,11 @@ struct MobileSummary: Codable, Sendable, Equatable {
     /// The Jamf Pro reading of one `mobile-devices-list` row (`MobileFleetService` accessors).
     /// The form factor picks the feed: an Apple TV is judged against tvOS, a Vision Pro against
     /// visionOS, and a device nothing places against iOS, as before tvOS and visionOS counted.
-    static func device(_ item: MobileDeviceInventoryItem) -> Device {
-        let form = MobileFleetService.classifyFormFactor(
-            model: item.hardware?.model, modelIdentifier: item.hardware?.modelIdentifier,
-            deviceType: item.deviceType)
+    /// `listRow` is the list row with the item's id, for an inventory row that names no model.
+    static func device(
+        _ item: MobileDeviceInventoryItem, listRow: MobileDeviceListRow? = nil
+    ) -> Device {
+        let form = MobileFleetService.formFactor(of: item, listRow: listRow)
         let platform = SummaryDeviceMaps.mobilePlatform(deviceType: item.deviceType, form: form)
         let feed = SOFAFeedService.mobileFeed(platform: platform) ?? "ios"
         return Device(
