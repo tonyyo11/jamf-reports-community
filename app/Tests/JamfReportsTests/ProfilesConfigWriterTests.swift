@@ -211,8 +211,18 @@ final class ProfilesConfigWriterTests: XCTestCase {
     /// it would be the first to write: it refuses and the file stays as it was.
     func testSeedingWithUnknownAuthIsRefusedAndTheFileIsUnchanged() throws {
         try write(protectOff)
-        XCTAssertThrowsError(try save(.protect, nil, auth: nil))
+        XCTAssertThrowsError(try save(.protect, nil, auth: nil)) { error in
+            XCTAssertEqual(error as? ProfilesConfigWriter.WriteError, .workspaceAuthUnknown(ws))
+            XCTAssertTrue(error.localizedDescription.contains(ws))
+        }
         XCTAssertEqual(try readBack(), protectOff)
+    }
+
+    /// A Platform write sets the slot itself, so it needs no answer about the workspace's login.
+    func testAPlatformWriteOnAnOldKeyFileNeedsNoAnswerFromJamfCLI() throws {
+        try write(protectOff)
+        try save(.platform, "\(ws)-API", auth: nil)
+        XCTAssertEqual(try environment().platform, "\(ws)-API")
     }
 
     /// A block that exists is not seeded, so a write under it asks nothing of jamf-cli.
