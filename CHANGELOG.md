@@ -298,6 +298,7 @@ versions in this repository map to git tags.
 - Config Doctor's Confirm on a changed value that is longer than the row can show is refused, as one with hidden characters already was: the row says to retype the value in the app, which saves and confirms it.
 - A workspace on storage the app counts as local whose `config.yaml` does not load now has its Jamf Pro backup held, with the run marked Partial and a Needs attention item, until `config.yaml` is repaired or Config Doctor is run. A workspace with no `config.yaml` still backs up.
 - On Backups, the pill after Back up now reads Partial, in amber, when the Jamf Pro part was held back, as the run record does, instead of EXIT 0. A run that failed still shows its exit code.
+- With notification detail on full, the daily heartbeat and the success card add a "Jamf Pro backup" line when the next backup would hold Jamf Pro back (no choice made yet, waiting for confirmation on this Mac, or config.yaml could not be read), in fixed words with no path. A workspace with nothing held back gets the same cards as before. A backup run that is Partial still posts no success card.
 
 ### Removed
 

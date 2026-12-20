@@ -30,7 +30,11 @@ ran (`ScheduledRunSignals.notifyHeartbeats`, called from the tick's post-run hoo
 `App/Tick.swift`; no GUI path sends it, nor a `--tick --now` Run now), so a receiver can alert on a day without one when the Mac
 or the background item stops. Facts come from `heartbeatFacts`: Profile and Status ("Background item
 ran"), and in `full` detail the date of the newest `summary_*.json` (`SummaryJSONParser.newestSummaryDay`);
-never a device count or name, and `minimal` drops the date. It sends only for a usable webhook that
+never a device count or name, and `minimal` drops the date. In `full` detail a Jamf Pro backup the next
+backup would hold back adds a `Jamf Pro backup` fact in fixed English (`ProBackup.cardValue`: no choice made
+yet, waiting for confirmation on this Mac, or config.yaml could not be read; the operator's no adds
+nothing); the success card (`successFacts`, sent after a collect, generate or snapshot run and after an Ok CLI
+`backup`, never for a Partial backup) carries the same fact. It sends only for a usable webhook that
 `SharedConfigPin.effectiveNotify` allows, with the pinned heartbeat setting standing when the key
 drifted (`notify.heartbeat` joins `notify.url` and `notify.detail` in the pin). The card is the plain
 digest card from `WebhookNotifier.send`, through `DayMarker.sendOnce` with the stamp under
