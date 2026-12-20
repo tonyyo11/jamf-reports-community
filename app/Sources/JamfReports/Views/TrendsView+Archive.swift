@@ -41,19 +41,7 @@ extension TrendsView {
                 }
 
                 if let labels = Self.archiveDateLabels(trendDates) {
-                    let currentMetricValues = points.map(\.value)
-                    let lastIdx = currentMetricValues.indices.last
-                    let rangeMax = max(currentMetricValues.max() ?? 1.0, 1.0)
-                    HStack(spacing: 4) {
-                        ForEach(Array(trendDates.enumerated()), id: \.offset) { idx, date in
-                            let isLatest = idx == lastIdx
-                            let v = currentMetricValues[safe: idx] ?? 0
-                            let h = 4 + (v / rangeMax) * 36
-                            TrendsArchiveBar(
-                                date: date, point: points[idx], height: h, isLatest: isLatest,
-                                unit: metric.unit)
-                        }
-                    }
+                    TrendsArchiveBars(points: points, unit: metric.unit)
                     .frame(height: 56)
                     .padding(.vertical, 8)
                     .motionSafeAnimation(
@@ -71,6 +59,12 @@ extension TrendsView {
                     }
                     .font(Theme.Fonts.mono(10.5))
                     .foregroundStyle(Theme.Text.tertiary(contrast))
+                    let span = Self.archiveSpan(points.count)
+                    if span > 1 {
+                        Text("Each bar is the newest of \(span) snapshots")
+                            .font(.caption)
+                            .foregroundStyle(Theme.Text.tertiary(contrast))
+                    }
                 } else {
                     Text("No snapshot in this range records \(metricLabel(metric)).")
                         .font(.caption)
@@ -91,6 +85,34 @@ extension TrendsView {
     nonisolated static func archiveDateLabels(_ dates: [Date]) -> ArchiveDateLabels? {
         guard let first = dates.first, let last = dates.last else { return nil }
         return ArchiveDateLabels(first: first, middle: dates[dates.count / 2], last: last)
+    }
+
+    /// The most bars the archive card draws. One per snapshot ran past the card at 52 weeks and
+    /// All (a snapshot a day); a bar this many across a card at its smallest width is still
+    /// wide enough to hover.
+    nonisolated static let archiveMaxBars = 60
+
+    /// A bar: the newest snapshot of the `count` it stands for.
+    struct ArchiveBucket: Equatable, Sendable {
+        let point: TrendPoint
+        let count: Int
+    }
+
+    /// Snapshots per bar: one until a range holds more than `maxBars`.
+    nonisolated static func archiveSpan(_ count: Int, maxBars: Int = archiveMaxBars) -> Int {
+        max(1, (count + maxBars - 1) / maxBars)
+    }
+
+    /// The range's snapshots in at most `maxBars` bars, oldest first. A bar takes the newest
+    /// snapshot of its span (a count at that day, not a sum), and the spans are cut from the
+    /// newest end, so the last bar is whole and always the newest snapshot.
+    nonisolated static func archiveBuckets(
+        _ points: [TrendPoint], maxBars: Int = archiveMaxBars
+    ) -> [ArchiveBucket] {
+        let span = archiveSpan(points.count, maxBars: maxBars)
+        return stride(from: points.count - 1, through: 0, by: -span)
+            .map { ArchiveBucket(point: points[$0], count: min(span, $0 + 1)) }
+            .reversed()
     }
 
     // MARK: Archive
@@ -285,15 +307,30 @@ extension TrendsView {
 #Preview("Trends: Archive bars") {
     let metric = TrendSeries.Metric.stability
     let values = TrendDemoSeries.values(for: metric, scope: .whole)
-    let top = max(values.max() ?? 1, 1)
-    HStack(spacing: 4) {
-        ForEach(Array(zip(TrendDemoSeries.dates, values).enumerated()), id: \.offset) { idx, pair in
-            TrendsArchiveBar(date: pair.0, point: TrendPoint(date: pair.0, value: pair.1),
-                             height: 4 + (pair.1 / top) * 36,
-                             isLatest: idx == values.count - 1, unit: metric.unit)
+    archiveBarsPreview(zip(TrendDemoSeries.dates, values).map { TrendPoint(date: $0, value: $1) },
+                       unit: metric.unit)
+}
+
+/// A year of daily snapshots, which the card draws as at most `archiveMaxBars` bars.
+#Preview("Trends: Archive bars, 365 daily snapshots") {
+    let start = Date(timeIntervalSince1970: 1_700_000_000)
+    let points = (0..<365).map {
+        TrendPoint(date: start.addingTimeInterval(Double($0) * 86_400),
+                   value: 70 + 20 * sin(Double($0) / 23))
+    }
+    archiveBarsPreview(points, unit: "%")
+}
+
+private func archiveBarsPreview(_ points: [TrendPoint], unit: String) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+        TrendsArchiveBars(points: points, unit: unit).frame(height: 56)
+        if TrendsView.archiveSpan(points.count) > 1 {
+            Text("Each bar is the newest of \(TrendsView.archiveSpan(points.count)) snapshots")
+                .font(.caption)
         }
     }
-    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 56)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth - 2 * Theme.Metrics.pagePadH
+           - 2 * Theme.Metrics.cardPad)
     .padding()
     .background(Theme.Colors.winBG)
     .preferredColorScheme(.dark)

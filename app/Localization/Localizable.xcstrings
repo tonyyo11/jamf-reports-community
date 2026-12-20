@@ -70065,6 +70065,47 @@
         }
       }
     },
+    "Each bar is the newest of %lld snapshots" : {
+      "comment" : "Under the Trends snapshot archive bars when a long range is drawn as fewer bars than it has snapshots. %lld is how many snapshots one bar stands for (2 or more).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Balken zeigt den neuesten von %lld Snapshots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada barra muestra la más reciente de %lld instantáneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque barre montre le plus récent de %lld instantanés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni barra mostra il più recente di %lld snapshot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各バーは %lld 件のスナップショットのうち最新のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada barra mostra o mais recente de %lld snapshots"
+          }
+        }
+      }
+    },
     "Each device is bucketed by how many of FileVault, SIP, Firewall, and Gatekeeper are failing. For full mSCP failure-count banding, configure a Compliance EA in your Jamf Pro tenant." : {
       "localizations" : {
         "de" : {

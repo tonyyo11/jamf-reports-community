@@ -617,6 +617,26 @@ struct HeroSelectionHost<Key: Equatable, Content: View>: View {
     }
 }
 
+/// The archive card's bars: the range's snapshots in at most `TrendsView.archiveMaxBars` of
+/// them, the newest marked. Close-set past 30 bars so 60 of them still leave each some width.
+struct TrendsArchiveBars: View {
+    let points: [TrendPoint]
+    let unit: String
+
+    var body: some View {
+        let buckets = TrendsView.archiveBuckets(points)
+        let top = max(buckets.map(\.point.value).max() ?? 1, 1)
+        HStack(spacing: buckets.count > 30 ? 2 : 4) {
+            ForEach(Array(buckets.enumerated()), id: \.offset) { idx, bucket in
+                TrendsArchiveBar(
+                    date: bucket.point.date, point: bucket.point,
+                    height: 4 + (bucket.point.value / top) * 36,
+                    isLatest: idx == buckets.count - 1, unit: unit)
+            }
+        }
+    }
+}
+
 /// Single archive timeline bar with hover tooltip and (for `isLatest`) a pulsing dot. The hover
 /// is this bar's own state, so moving the pointer redraws one bar, not the whole Trends page.
 struct TrendsArchiveBar: View {
