@@ -44,11 +44,13 @@
 
   // ---- colour
   function rgba(s) {
-    const m = (s || '').match(/rgba?\(([^)]+)\)/);
+    const m = (s || '').trim().match(/^rgba?\(([^)]+)\)$/); // anchored: `url(#g) rgb(...)` is not a colour
     if (!m) return null;
     const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
     return p.length < 3 || p.some(isNaN) ? null : [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
   }
+  // fontSize of SVG text is in user units; a scaled viewBox draws it at ctm.a times that size
+  const scaled = (px, ctm) => (ctm ? px * Math.hypot(ctm.a, ctm.b) : px);
   const over = (f, b) => [0, 1, 2].map((i) => f[i] * f[3] + b[i] * (1 - f[3])).concat([1]);
   function lum(c) {
     const l = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -104,7 +106,9 @@
       const bg = bgOf(el);
       const fg = over([fg0[0], fg0[1], fg0[2], fg0[3] * opacityOf(el)], bg.c);
       const r = ratio(fg, bg.c);
-      const px = parseFloat(s.fontSize), large = px >= 24 || (px >= 18.66 && parseInt(s.fontWeight) >= 700);
+      const px0 = parseFloat(s.fontSize);
+      const px = svg && el.getScreenCTM ? Math.round(scaled(px0, el.getScreenCTM()) * 10) / 10 : px0;
+      const large = px >= 24 || (px >= 18.66 && parseInt(s.fontWeight) >= 700);
       const need = large ? th.contrastLarge : th.contrast;
       if (r >= need) continue;
       const sev = r < 3 ? 'M' : (!large && r < 4.5 ? 'S' : 'C');
@@ -179,13 +183,14 @@
   const indicator = (el) => {
     const s = cs(el);
     return { outline: s.outlineStyle + ' ' + s.outlineWidth, shadow: s.boxShadow, bg: s.backgroundColor,
-      border: s.borderTopColor + s.borderBottomColor, color: s.color, deco: s.textDecorationLine };
+      border: s.borderTopColor + s.borderBottomColor, color: s.color, deco: s.textDecorationLine,
+      paint: s.fill + s.stroke };
   };
   function how(before, after) {
     const o = after.outline.split(' ');
     if (o[0] !== 'none' && parseFloat(o[1]) > 0) return 'outline';
     if (after.shadow !== 'none' && after.shadow !== before.shadow) return 'shadow';
-    if (after.bg !== before.bg || after.border !== before.border || after.deco !== before.deco || after.color !== before.color) return 'colour';
+    if (after.bg !== before.bg || after.border !== before.border || after.deco !== before.deco || after.color !== before.color || after.paint !== before.paint) return 'colour';
     return '';
   }
   // Needs a real Tab key press in the frame first (JR.focusStart, then the key), so script focus
@@ -286,6 +291,20 @@
     return [...by.values()];
   }
 
+  // What sweep and run returned since the last digest: the seat cannot keep a variable between its
+  // browser calls, so the page keeps the results the digest is made from.
+  const seen = [];
+  function runProbes(names, th, max) {
+    th = Object.assign({ contrast: 4.5, contrastLarge: 3, target: 24 }, th || {});
+    const cap = max === undefined ? 40 : max;
+    return JSON.stringify(names.map((n) => {
+      if (!P[n]) throw new Error('unknown probe ' + n);
+      const r = P[n](th), all = group(r.findings);
+      const over = cap ? Math.max(0, all.length - cap) : 0;
+      return Object.assign(r, { raw: r.findings.length, truncated: over, findings: cap ? all.slice(0, cap) : all });
+    }));
+  }
+
   const JR = {
     // Reload the report at a width in a theme, open every group with the report's own control, and
     // say what state the page is really in (the theme key is shared by the whole origin).
@@ -299,7 +318,7 @@
       const x = d.querySelector('[data-action="expand"]');
       if (x) x.click(); else d.querySelectorAll('details').forEach((e) => { e.open = true; });
       await wait(250);
-      const st = { page: page(), view: view(), innerWidth: W().innerWidth, themeAsked: want, themeGot: theme(),
+      const st = { page: page(), view: view(), asked: width + 'px ' + want, innerWidth: W().innerWidth, themeAsked: want, themeGot: theme(),
         groupsOpen: d.querySelectorAll('details[open]').length + '/' + d.querySelectorAll('details').length, title: d.title };
       if (st.themeGot !== want) st.error = 'theme is ' + st.themeGot + ', not ' + want;
       if (st.innerWidth !== width) st.error = 'frame is ' + st.innerWidth + ' px, not ' + width;
@@ -314,34 +333,44 @@
       for (const v of p.views) {
         const names = (v.probes || p.probes).filter((n) => n !== 'focus');
         const state = await JR.load(report, v.width, v.theme);
-        views.push(state.error ? { state } : { state, probes: JSON.parse(JR.run(names, p.thresholds, 0)) });
+        views.push(state.error ? { state } : { state, probes: JSON.parse(runProbes(names, p.thresholds, 0)) });
       }
-      return JSON.stringify({ persona: id, views });
+      const out = JSON.stringify({ persona: id, views });
+      seen.push(out);
+      return out;
     },
     run(names, th, max) {
-      th = Object.assign({ contrast: 4.5, contrastLarge: 3, target: 24 }, th || {});
-      const cap = max === undefined ? 40 : max;
-      return JSON.stringify(names.map((n) => {
-        if (!P[n]) throw new Error('unknown probe ' + n);
-        const r = P[n](th), all = group(r.findings);
-        const over = cap ? Math.max(0, all.length - cap) : 0;
-        return Object.assign(r, { raw: r.findings.length, truncated: over, findings: cap ? all.slice(0, cap) : all });
-      }));
+      const out = runProbes(names, th, max);
+      seen.push(out);
+      return out;
     },
+    // What the probes said they could not measure, without the findings, for everything sweep and run
+    // returned since the last digest; the seat writes it to digest-<persona>.json exactly as printed.
+    // It is an array, not a string, so the browser tool prints it as plain JSON.
+    digest() {
+      const slim = (p) => ({ probe: p.probe, checked: p.checked, raw: p.raw, truncated: p.truncated,
+        info: Object.fromEntries(['skipped', 'unmeasurable', 'notKeyboardFocus'].filter((k) => p.info && k in p.info).map((k) => [k, p.info[k]])) });
+      return seen.splice(0).map((r) => {
+        const o = JSON.parse(r);
+        if (o.views) return { views: o.views.map((v) => ({ state: v.state, probes: (v.probes || []).map(slim) })) };
+        return { views: [{ state: { view: view(), page: page() }, probes: o.map(slim) }] };
+      });
+    },
+    helpers: { rgba, scaled }, // pure parts, so selftest can run them under node without a browser
     media() { return mediaRules(); },
     focusStart() { W().focus(); if (D().activeElement) D().activeElement.blur(); W().scrollTo(0, 0); return D().activeElement.tagName; },
     focused() {
       const el = D().activeElement;
       if (!el || el === D().body) return { tag: 'BODY' };
       const r = el.getBoundingClientRect(), s = cs(el);
-      return { element: sel(el), text: snip(el), focusVisible: el.matches(':focus-visible'),
+      return { view: view(), element: sel(el), text: snip(el), focusVisible: el.matches(':focus-visible'),
         outline: s.outlineStyle + ' ' + s.outlineWidth + ' ' + s.outlineColor, shadow: s.boxShadow,
         inViewport: r.bottom > 0 && r.top < W().innerHeight && r.right > 0 && r.left < W().innerWidth };
     },
     // The visible text of one part of the page, for the judgment questions; max defaults to 1500.
     text(selector, max) {
       const el = D().querySelector(selector);
-      return el ? { element: sel(el), text: el.innerText.replace(/\s+/g, ' ').trim().slice(0, max || 1500) } : null;
+      return el ? { view: view(), element: sel(el), text: el.innerText.replace(/\s+/g, ' ').trim().slice(0, max || 1500) } : null;
     },
     mark(selector) {
       const el = D().querySelector(selector);
@@ -353,7 +382,7 @@
       el.setAttribute('data-jr-mark', '');
       el.scrollIntoView({ block: 'center' });
       const r = el.getBoundingClientRect();
-      return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+      return { view: view(), x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
     },
     unmark() { D().querySelectorAll('[data-jr-mark]').forEach((e) => e.removeAttribute('data-jr-mark')); },
   };

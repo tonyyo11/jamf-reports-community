@@ -22,12 +22,14 @@ cannot be exercised; the contrast probe only checks that a rule exists.
 
 ## Layout (under `docs/superpowers/html-persona-review/`)
 
-`SKILL.md` (procedure), `html-persona-reviewer.md` (the seat's prompt), `personas.json`, `probes.js`,
-`harness.html`, `baseline.json`, `scripts/build-report` (stages fixtures and runs `html`, as `verify`
-does), `scripts/persona_review.py` (`stage`, `seed`, `merge`, `score`, `selftest`). The seat has no
-shell: `JR.sweep` loads every view of a persona and returns its probes grouped (24 identical cells are
-one finding with a count); the seat adds the real Tab press, answers the judgment questions from
-`JR.text`, and writes `findings-<persona>.json`. The caller runs `stage` and `merge`.
+`SKILL.md` (procedure), `html-persona-reviewer.md` (the seat's prompt), `personas.json`,
+`probes.js`, `harness.html`, `baseline.json`, `scripts/build-report` (stages fixtures and runs
+`html`, as `verify` does), `scripts/persona_review.py` (`stage`, `seed`, `merge`, `score`,
+`selftest`). The seat is asked to use no shell: `JR.sweep` loads every view of a persona and returns
+its probes grouped (24 identical cells are one finding with a count); the seat adds the real Tab
+press, answers the judgment questions from `JR.text`, and writes `findings-<persona>.json` and the
+probes' own `digest-<persona>.json`. The caller runs `stage` and `merge`, and scores with
+`--transcript` so a seat's tool calls are checked.
 
 ## Findings
 
