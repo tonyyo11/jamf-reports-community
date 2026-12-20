@@ -389,6 +389,28 @@ private let previewState = EnvironmentCardState(
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .preferredColorScheme(.dark)
 }
+
+extension EnvironmentCard {
+    /// The card as it reads after a removal kept a copy of config.yaml that leaves out both
+    /// addresses, which is the longest note a save adds.
+    fileprivate init(afterKeptCopy state: EnvironmentCardState) {
+        self.init(state: state, onAddProtect: {}, onChanged: {})
+        var report = ConfigSaveReport()
+        report.backupName = "config.yaml.bak-20261219-213045"
+        report.backupOmitted = ["notify.url", "output.timestamp_authority"]
+        _backupNote = State(initialValue: [
+            L("A copy of config.yaml is in \(report.backupName ?? "")."), report.backupOmissionNote,
+        ].compactMap { $0 }.joined(separator: " "))
+    }
+}
+
+#Preview("Environment card, kept copy note") {
+    EnvironmentCard(afterKeptCopy: previewState)
+        .environment(WorkspaceStore(demoMode: false))
+        .padding(16)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .preferredColorScheme(.dark)
+}
 #endif
 
 extension EnvironmentCard {

@@ -110,3 +110,30 @@ struct ProtectProductControl: View {
         }
     }
 }
+
+#if DEBUG
+extension ProtectProductControl {
+    /// The control as it reads after a disconnect kept a copy of config.yaml that leaves out both
+    /// addresses: the longest note a disconnect adds.
+    fileprivate init(afterKeptCopy workspace: String) {
+        self.init(workspace: workspace, state: .notConnected, demoMode: false,
+                  onConnect: {}, onDisconnected: {})
+        var report = ConfigSaveReport()
+        report.backupName = "config.yaml.bak-20261219-213045"
+        report.backupOmitted = ["notify.url", "output.timestamp_authority"]
+        let disconnected = ProtectConnection.disconnectedNote(
+            profile: "acme-protect", profileMissing: false)
+        _note = State(initialValue: [
+            L("\(disconnected) A copy of config.yaml is in \(report.backupName ?? "")."),
+            report.backupOmissionNote,
+        ].compactMap { $0 }.joined(separator: " "))
+    }
+}
+
+#Preview("Jamf Protect row, kept copy note") {
+    Card(padding: 18) { ProtectProductControl(afterKeptCopy: "acme") }
+        .padding(16)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .preferredColorScheme(.dark)
+}
+#endif
