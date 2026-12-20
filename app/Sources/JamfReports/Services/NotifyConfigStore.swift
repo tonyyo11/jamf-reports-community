@@ -87,7 +87,9 @@ enum NotifyConfigWriter {
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
         let previous = NotifyConfigLoader.load(profile: profile)
-        let saved = try ConfigService.saveBlock(key: "notify", profile: profile) {
+        let saved = try ConfigService.saveBlock(
+            key: "notify", profile: profile, verifyText: ConfigService.requireLoads
+        ) {
             apply(
                 enabled: enabled, provider: provider, url: url, detail: detail,
                 heartbeat: heartbeat, to: &$0)

@@ -316,6 +316,9 @@ enum ConfigService {
         case credentialKey(String)
         case invalidTopLevel
         case changedOnDisk
+        /// The file does not load (`ConfigLoader.screenText` of why), so a block built from a
+        /// read that fell back to defaults would overwrite the real values.
+        case doesNotLoad(String)
         /// A scoped writer's block typed as a single value or a list.
         case notASettingsBlock(String)
         /// A number field holding text the engine cannot read as a whole number.
@@ -335,6 +338,8 @@ enum ConfigService {
             case .credentialKey(let key): L("Refusing to load credential-shaped key: \(key)")
             case .invalidTopLevel: L("config.yaml must contain a top-level mapping.")
             case .changedOnDisk: L("config.yaml changed on disk since this screen loaded it.")
+            case .doesNotLoad(let detail):
+                L("config.yaml does not load, so nothing was saved: \(detail)")
             case .notASettingsBlock(let key):
                 L("\(key) in config.yaml is not a set of settings, so it was left as typed and nothing was written. Write its settings indented under \"\(key):\", or remove that line.")
             case .notAWholeNumber(let key, let value):
@@ -446,6 +451,19 @@ enum ConfigService {
         return SavedConfig(
             document: written, state: Self.state(from: written), stamp: writtenStamp,
             report: report)
+    }
+
+    /// A `verifyText` for a writer that builds the block it saves from a screen's read of the
+    /// file, which falls back to defaults when the file does not load: it throws `doesNotLoad`
+    /// for a file that does not, so the defaults are not written over the values the file holds.
+    /// It is asked about the text `saveBlock` read, not a second read a rewrite could land
+    /// between. An absent file loads as no settings.
+    static func requireLoads(_ text: String) throws {
+        do {
+            _ = try ConfigLoader.loadFromString(text, name: "config.yaml")
+        } catch {
+            throw ConfigError.doesNotLoad(ConfigLoader.screenText(for: error))
+        }
     }
 
     /// Writes the one top-level block a scoped writer owns (`charts`, `notify`, `ai`,

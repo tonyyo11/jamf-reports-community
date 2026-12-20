@@ -53,7 +53,9 @@ enum HTMLReportConfigWriter {
         withWorkbook: Bool, profile: String
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
-        return try ConfigService.saveBlock(key: "html", profile: profile) {
+        return try ConfigService.saveBlock(
+            key: "html", profile: profile, verifyText: ConfigService.requireLoads
+        ) {
             apply(withWorkbook: withWorkbook, to: &$0)
         }
     }

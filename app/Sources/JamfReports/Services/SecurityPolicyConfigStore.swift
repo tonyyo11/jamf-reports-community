@@ -352,17 +352,16 @@ enum SecurityPolicyConfigWriter {
         }
     }
 
-    /// Throws `configUnreadable` when the text of config.yaml the write is about to rewrite does
-    /// not load. The Scoring card builds the list it saves from what it read of the file and
-    /// turns its edits off when that read failed; a file that stopped loading after the card's
-    /// read is not what the list was built from, so the write asks the same question, of the
-    /// bytes it read itself, not of a second read that a rewrite could land between. A link
-    /// at the name is refused by the write; an absent file loads as no settings.
+    /// The Scoring card builds the list it saves from what it read of the file and turns its
+    /// edits off when that read failed; a file that stopped loading after the card's read is
+    /// not what the list was built from, so the write asks `ConfigService.requireLoads` of the
+    /// bytes it read itself. A link at the name is refused by the write; an absent file loads
+    /// as no settings.
     private static func requireLoads(_ text: String) throws {
         do {
-            _ = try ConfigLoader.loadFromString(text, name: "config.yaml")
-        } catch {
-            throw WriteError.configUnreadable(ConfigLoader.screenText(for: error))
+            try ConfigService.requireLoads(text)
+        } catch ConfigService.ConfigError.doesNotLoad(let detail) {
+            throw WriteError.configUnreadable(detail)
         }
     }
 
