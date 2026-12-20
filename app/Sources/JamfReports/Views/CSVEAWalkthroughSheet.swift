@@ -132,7 +132,8 @@ struct CSVEAWalkthroughSheet: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
-                if importedCSVName == nil {
+                // Not while the collected data loads: a pick would be replaced when it lands.
+                if importedCSVName == nil && loaded {
                     PNPButton(
                         title: L("Import from a CSV export (one time)"),
                         icon: "tablecells.badge.ellipsis", style: .ghost, size: .sm

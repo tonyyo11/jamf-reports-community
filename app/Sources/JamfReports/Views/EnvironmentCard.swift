@@ -237,6 +237,7 @@ struct EnvironmentCard: View {
 
     /// Discovery, the sidebar and the active profile (P5's owner switch) read the new layout.
     private func mergeFinished(_ folder: String) {
+        _ = journalReads.begin()
         pendingMerge = .none
         workspace.toast = Toast(
             message: L("Merge finished. The source folder is in \(ConfigSchema.fullDisplayText(folder).text)."),

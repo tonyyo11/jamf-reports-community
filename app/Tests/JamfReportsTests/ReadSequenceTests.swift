@@ -45,10 +45,11 @@ final class ReadSequenceTests: XCTestCase {
         let views = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
-        for (file, function) in [
-            ("AuditView.swift", "func loadMobileFindings"), ("RunsView.swift", "func reload()"),
-            ("Sidebar.swift", "func loadBadgeCounts"),
-            ("EnvironmentCard.swift", "func reloadPendingMerge"),
+        for (file, function, checks) in [
+            ("AuditView.swift", "func loadMobileFindings", 1),
+            ("RunsView.swift", "func reload()", 1),
+            ("Sidebar.swift", "func loadBadgeCounts", 2),
+            ("EnvironmentCard.swift", "func reloadPendingMerge", 1),
         ] {
             let text = try String(
                 contentsOf: views.appendingPathComponent(file), encoding: .utf8)
@@ -56,7 +57,25 @@ final class ReadSequenceTests: XCTestCase {
             let body = text[start.upperBound...].prefix { _ in true }
                 .components(separatedBy: "\n    }\n").first ?? ""
             XCTAssertTrue(body.contains(".begin()"), "\(file) \(function) takes no ticket")
-            XCTAssertTrue(body.contains(".isLatest("), "\(file) \(function) never asks it")
+            XCTAssertGreaterThanOrEqual(
+                body.components(separatedBy: ".isLatest(").count - 1, checks,
+                "\(file) \(function) asks the ticket less often than it paints")
         }
+    }
+
+    /// A write that sets the state outright, with no read behind it, has to outdate the reads in
+    /// flight, or an older one lands after it.
+    func testAMergeThatFinishedOutdatesTheJournalReadsInFlight() throws {
+        let text = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/EnvironmentCard.swift"),
+            encoding: .utf8)
+        let start = try XCTUnwrap(text.range(of: "func mergeFinished"))
+        let body = text[start.upperBound...].components(separatedBy: "\n    }\n").first ?? ""
+        let begin = try XCTUnwrap(body.range(of: "journalReads.begin()"))
+        let clear = try XCTUnwrap(body.range(of: "pendingMerge = .none"))
+        XCTAssertLessThan(begin.lowerBound, clear.lowerBound)
     }
 }

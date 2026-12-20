@@ -26,8 +26,9 @@ final class ScopeNoteStateClearedTests: XCTestCase {
     }
 
     func testOverviewClearsItsSavedScopeWhenTheProfileOrDemoModeChanges() throws {
-        let text = try ["OverviewView.swift", "OverviewView+Layout.swift", "OverviewView+Header.swift"]
-            .map(code).joined(separator: "\n")
+        let text = try [
+            "OverviewView.swift", "OverviewView+Layout.swift", "OverviewView+Header.swift",
+        ].map(code).joined(separator: "\n")
         for trigger in [".onChange(of: workspace.profile)", ".onChange(of: workspace.demoMode)"] {
             XCTAssertTrue(
                 try handler(in: text, after: trigger).contains("savedScope = nil"),
@@ -38,7 +39,8 @@ final class ScopeNoteStateClearedTests: XCTestCase {
     func testTrendsClearsItsSavedScopeOnTheSameChanges() throws {
         let text = try code("TrendsView.swift")
         let clearing = try handler(
-            in: text, after: #".onChange(of: "\(workspaceStore.demoMode)|\(workspaceStore.profile)")"#)
+            in: text,
+            after: #".onChange(of: "\(workspaceStore.demoMode)|\(workspaceStore.profile)")"#)
         XCTAssertTrue(clearing.contains("savedScope = nil"))
     }
 }
