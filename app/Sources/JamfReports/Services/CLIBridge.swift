@@ -575,7 +575,7 @@ await engine.writeHTMLWithWorkbook(
         do {
             return try ConfigLoader.load(from: url)
         } catch {
-            let msg = "[error] config.yaml parse failed — aborting: \(error.englishDescription)"
+            let msg = "[error] config.yaml parse failed — aborting: \(ConfigLoader.logText(for: error))"
             AppLogger.cli.error("\(msg, privacy: .private)")
             onLine(.init(timestamp: Date(), level: .fail, text: msg))
             throw CLIBridgeError.configLoadFailed(

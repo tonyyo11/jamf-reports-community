@@ -43,7 +43,7 @@ extension WorkspaceStore {
     nonisolated static func overviewRules(profile: String) -> (rules: [AlertRule], unreadable: Bool) {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return ([], false) }
         let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path) else { return ([], false) }
+        guard ConfigLoader.isPresent(url) else { return ([], false) }
         guard let config = try? ConfigLoader.load(from: url) else { return ([], true) }
         return (config.alerts?.resolvedRules ?? [], false)
     }

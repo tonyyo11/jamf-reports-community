@@ -125,7 +125,7 @@ struct ConfigView: View {
             do {
                 try await workspace.loadConfig()
             } catch {
-                workspace.configError = error.localizedDescription
+                workspace.configError = ConfigLoader.screenText(for: error)
             }
             refreshEngineParseStatus()
         }
@@ -172,7 +172,7 @@ struct ConfigView: View {
         guard !workspace.demoMode,
               let url = ProfileService.workspaceURL(for: workspace.profile)?
                   .appendingPathComponent("config.yaml"),
-              FileManager.default.fileExists(atPath: url.path) else {
+              ConfigLoader.isPresent(url) else {
             engineParseDetail = nil
             parseNotes = []
             return
@@ -183,7 +183,7 @@ struct ConfigView: View {
             _ = try ConfigLoader.load(from: url)
             engineParseDetail = nil
         } catch let error as ConfigLoader.LoadError {
-            engineParseDetail = error.keyPathDetail ?? error.localizedDescription
+            engineParseDetail = error.keyPathDetail ?? ConfigLoader.screenText(for: error)
         } catch {
             engineParseDetail = error.localizedDescription
         }
@@ -339,7 +339,7 @@ struct ConfigView: View {
             do {
                 try await workspace.loadConfig()
             } catch {
-                workspace.configError = error.localizedDescription
+                workspace.configError = ConfigLoader.screenText(for: error)
             }
             changedOnDisk = false
             saveReport = nil

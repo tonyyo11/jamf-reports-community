@@ -168,7 +168,8 @@ enum ConfigFileReading: Equatable, Sendable {
     static func read(at url: URL?, demoMode: Bool = false) -> ConfigFileReading {
         guard !demoMode else { return .sections(ConfigFileSections()) }
         guard let url else { return .unavailable(L("The workspace folder was not found.")) }
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        // `isPresent` is an `lstat`: a dangling link is a link to refuse, not a file to create.
+        guard ConfigLoader.isPresent(url) else {
             return .unavailable(
                 L("config.yaml does not exist yet. Saving from another tab creates it."))
         }
@@ -176,6 +177,9 @@ enum ConfigFileReading: Equatable, Sendable {
         do {
             text = try ConfigLoader.readText(at: url)
         } catch {
+            if case .linked? = error as? ConfigLoader.LoadError {
+                return .unavailable(ConfigLoader.screenText(for: error))
+            }
             return .unavailable(L("config.yaml could not be read: \(error.localizedDescription)"))
         }
         do {

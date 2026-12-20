@@ -163,7 +163,7 @@ enum ProfilesConfigWriter {
             .appendingPathComponent("config.yaml"),
             FileManager.default.fileExists(atPath: url.path) {
             do { config = try ConfigLoader.load(from: url) } catch {
-                throw WriteError.configDoesNotLoad(error.localizedDescription)
+                throw WriteError.configDoesNotLoad(ConfigLoader.screenText(for: error))
             }
         }
         var derived = EnvironmentProfiles.resolve(config: config, workspace: profile)

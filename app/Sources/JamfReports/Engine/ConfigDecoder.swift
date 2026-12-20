@@ -1503,9 +1503,10 @@ enum ConfigLoader {
         case decodeError(String, Error)
         case fileTooLarge(URL, bytes: Int)
         case notRegularFile(URL)
-        /// A link, or a file with another hard link, where a copy or a rewrite needs the file
-        /// itself: what is read through it may be another file.
-        case linked(URL)
+        /// A link at the name (`hard` false), or a file with another hard link (`hard` true):
+        /// what is read, copied or rewritten through it may be another file, so the file itself
+        /// is what the app uses.
+        case linked(URL, hard: Bool)
 
         var errorDescription: String? {
             switch self {
@@ -1513,9 +1514,10 @@ enum ConfigLoader {
             case .encodingError(let u): return "Could not read config.yaml at \(u.path)"
             case .notRegularFile(let u):
                 return "config.yaml at \(u.path) is not a regular file"
-            case .linked(let u):
-                return "config.yaml at \(u.path) is a link, or has another hard link, so it was "
-                    + "not read and nothing was copied or written"
+            case .linked(let u, let hard):
+                return "config.yaml at \(u.path) is "
+                    + (hard ? "a file with another hard link" : "a link to another file")
+                    + ", so the app did not use it; " + ConfigLoader.linkedAdvice(hard: hard)
             case .fileTooLarge(let u, let bytes):
                 return "config.yaml at \(u.path) is \(bytes) bytes, over the "
                     + "\(ConfigLoader.maxConfigBytes / 1_048_576) MB limit"
@@ -1570,14 +1572,56 @@ enum ConfigLoader {
     /// The part of a load failure that is safe to show: the key path and problem of a decode
     /// error, nil for anything else (a path, a system error), which the file may name.
     static func displayDetail(of error: Error) -> String? {
-        (error as? LoadError)?.keyPathDetail ?? describeDecodingFailure(error)
+        if case .linked(_, let hard)? = error as? LoadError { return linkedDetail(hard: hard) }
+        return (error as? LoadError)?.keyPathDetail ?? describeDecodingFailure(error)
+    }
+
+    /// What to do about a config.yaml that is a link (`hard` false) or has another hard link:
+    /// English, no path, no final period. The file itself must not be a link, whatever folder
+    /// holds it.
+    static func linkedAdvice(hard: Bool) -> String {
+        hard ? "replace it with a copy of the file that nothing else links to"
+            : "replace the link with a copy of the file"
+    }
+
+    /// `error.englishDescription` for a log line, a run record or a console, except a refused
+    /// link, whose own text names the path: its sentence without it. English, never `L()`.
+    static func logText(for error: Error) -> String {
+        guard case .linked(_, let hard)? = error as? LoadError else {
+            return error.englishDescription
+        }
+        return (hard ? "config.yaml has another hard link" : "config.yaml is a link")
+            + ", so the app did not read it; " + linkedAdvice(hard: hard)
+    }
+
+    /// The detail of a sentence about a file that was not read, for a log line or a screen's own
+    /// sentence ("config.yaml could not be parsed — <detail>").
+    static func linkedDetail(hard: Bool) -> String {
+        (hard ? "the file has another hard link" : "the file is a link")
+            + ", so the app did not read it; " + linkedAdvice(hard: hard)
+    }
+
+    /// The text a screen shows for a config.yaml that did not load: the refusal of a link in the
+    /// app's language, else the error's own text. The one place a screen formats `LoadError`, so
+    /// no screen shows the English sentence of a link refusal.
+    static func screenText(for error: Error) -> String {
+        guard case .linked(_, let hard)? = error as? LoadError else {
+            return error.localizedDescription
+        }
+        return hard
+            ? L("config.yaml has another hard link, so it was not read. Replace it with a copy of the file that nothing else links to.")
+            : L("config.yaml is a link to another file, so it was not read. Replace the link with a copy of the file.")
     }
 
     /// The sentence a refused run, a run record or a webhook card carries for a config.yaml that
     /// does not load: the decoder's key path and problem, or "the file may be corrupt". Never the
     /// error's own text, which names the path (peers can read a run record) or quotes a line.
     static func undecodableText(_ error: Error) -> String {
-        "config.yaml does not decode, so the product cannot be told and nothing ran: "
+        if case .linked(_, let hard)? = error as? LoadError {
+            return (hard ? "config.yaml has another hard link" : "config.yaml is a link")
+                + ", so the product cannot be told and nothing ran: " + linkedAdvice(hard: hard)
+        }
+        return "config.yaml does not decode, so the product cannot be told and nothing ran: "
             + (displayDetail(of: error) ?? "the file may be corrupt")
     }
 
@@ -1608,11 +1652,12 @@ enum ConfigLoader {
     /// The bytes of a config.yaml, read from one descriptor that was checked to be a regular
     /// file (a FIFO at the name cannot hang the read) and never past the cap: a file that grows
     /// between a size check and a read is still caught. Every read of a workspace's
-    /// config.yaml goes through here or `readText(at:)`. A link at the name is read through
-    /// (the loader's recorded behaviour); a read whose bytes are copied or rewritten passes
-    /// `followSymlinks: false`, which refuses a link and a file with another hard link
-    /// (`LoadError.linked`), so what is copied is the file itself and not another file's text.
-    static func readData(at url: URL, followSymlinks: Bool = true) throws -> Data {
+    /// config.yaml goes through here or `readText(at:)`. A link at the name, and a file with
+    /// another hard link, are refused (`LoadError.linked`), so what is read, copied or rewritten
+    /// is the file itself and not another file's text; a linked folder above the name is still
+    /// followed (a moved or synced workspace). `followSymlinks: true` reads through a link at the
+    /// name, for a caller that names a file that is not a workspace's config.yaml.
+    static func readData(at url: URL, followSymlinks: Bool = false) throws -> Data {
         do {
             return try BoundedFile.read(url, limit: maxConfigBytes, followSymlinks: followSymlinks)
         } catch BoundedFile.Failure.tooLarge {
@@ -1621,21 +1666,20 @@ enum ConfigLoader {
         } catch BoundedFile.Failure.notRegular {
             throw LoadError.notRegularFile(url)
         } catch BoundedFile.Failure.unreadable(let code) {
-            if !followSymlinks, code == ELOOP || code == EMLINK { throw LoadError.linked(url) }
+            if code == ELOOP || code == EMLINK { throw LoadError.linked(url, hard: code == EMLINK) }
             throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         }
     }
 
     /// `readData(at:followSymlinks:)` as UTF-8 text; bytes that are not UTF-8 throw
     /// `LoadError.encodingError`.
-    static func readText(at url: URL, followSymlinks: Bool = true) throws -> String {
+    static func readText(at url: URL, followSymlinks: Bool = false) throws -> String {
         guard let text = String(
             data: try readData(at: url, followSymlinks: followSymlinks), encoding: .utf8)
         else { throw LoadError.encodingError(url) }
         return text
     }
 
-    /// Load and decode `config.yaml` at `url`, merging defaults via `withDefaults()`.
     /// Something is at `url`, a link included, dangling or not: `fileExists` follows a link, so
     /// a dangling one would read as no config.yaml, which routes as Jamf Pro. Absent only when
     /// `lstat` says ENOENT or ENOTDIR: a folder this user cannot search (EACCES) holds a file
@@ -1658,7 +1702,7 @@ enum ConfigLoader {
     }
 
     /// The config at `url`: nil when nothing is there, a throw for anything there that does not
-    /// load (a dangling link included, as `fileNotFound`).
+    /// load (a link included, a dangling one too, as `linked`).
     static func loadIfPresent(from url: URL) throws -> ReportConfig? {
         guard isPresent(url) else { return nil }
         return try load(from: url)
@@ -1686,10 +1730,12 @@ enum ConfigLoader {
         }
     }
 
+    /// Load and decode `config.yaml` at `url`, merging defaults via `withDefaults()`. A link at
+    /// the name or a file with another hard link throws `LoadError.linked`.
     static func load(from url: URL) throws -> ReportConfig {
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            throw LoadError.fileNotFound(url)
-        }
+        // `isPresent` is an `lstat`: a dangling link is something at the name, refused as a link
+        // below, not "not found" (`fileExists` follows the link).
+        guard isPresent(url) else { throw LoadError.fileNotFound(url) }
         let text: String
         do {
             text = try readText(at: url)

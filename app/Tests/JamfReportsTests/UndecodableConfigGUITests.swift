@@ -69,7 +69,9 @@ final class UndecodableConfigGUITests: XCTestCase {
         try linkDangling()
         let dangling = EnvironmentProfiles.read(workspace: profile)
         XCTAssertNotNil(dangling.unreadable, "a link to nothing is a config.yaml that cannot load")
-        XCTAssertNil(dangling.unreadable?.detail, "no path in the detail")
+        let detail = try XCTUnwrap(dangling.unreadable?.detail, "the link is named")
+        XCTAssertTrue(detail.contains("is a link"), detail)
+        XCTAssertFalse(detail.contains(root.path), "no path in the detail: \(detail)")
     }
 
     // MARK: - The Pro gate
@@ -207,15 +209,43 @@ final class UndecodableConfigGUITests: XCTestCase {
         XCTAssertFalse(log.contains(root.path), "the run log names no path: \(log)")
     }
 
-    /// A config.yaml link that leads nowhere has no key path to show: the run log says the file
-    /// may be corrupt, and the path the error would have carried is not in it.
+    /// A config.yaml link, one that leads nowhere included, has no key path to show: the run log
+    /// says the file is a link and what to do, and the path the error would have carried is not
+    /// in it. The run exits 1 and lands nothing; it never falls back to the defaults.
     func testARunScheduleOnADanglingLinkLogsNoPath() async throws {
         try linkDangling()
         let outcome = await runBrokenSchedule()
         XCTAssertEqual(outcome.outcome, .failed)
+        XCTAssertEqual(outcome.exitCode, 1)
+        XCTAssertEqual(snapshots(), [], "nothing landed")
         let log = runLogText()
-        XCTAssertTrue(log.contains("the file may be corrupt"), log)
+        XCTAssertTrue(
+            log.contains("config.yaml is a link, so the product cannot be told and nothing ran: "
+                + "replace the link with a copy of the file"), log)
         XCTAssertFalse(log.contains(root.path), "the run log names no path: \(log)")
+    }
+
+    /// The jamf-cli-only run reads config.yaml itself (`ConfigLoader.load`) and has no routing
+    /// refusal: a linked file still ends it with exit 1 and the link named, not as defaults, and
+    /// the run record carries no path (`LoadError`'s own text names it).
+    func testAJamfCLIOnlyRunOnALinkedConfigFailsNamingTheLink() async throws {
+        let target = root.appendingPathComponent("outside.yaml")
+        try "thresholds:\n  stale_device_days: 45\n".write(
+            to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            atPath: configURL.path, withDestinationPath: target.path)
+        let schedule = Schedule(
+            name: "broken", profile: profile, schedule: "manual", cadence: "custom",
+            mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true,
+            launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.broken.jamf-cli-only")
+        let outcome = await runSchedule(schedule, verbose: false)
+        XCTAssertEqual(outcome.outcome, .failed)
+        XCTAssertEqual(outcome.exitCode, 1)
+        let log = runLogText()
+        XCTAssertTrue(log.contains("config.yaml is a link, so the app did not read it"), log)
+        XCTAssertFalse(log.contains(root.path), "the run record names no path: \(log)")
+        XCTAssertFalse(log.contains("stale_device_days"), "the target was not read: \(log)")
     }
 
     private func runLogText() -> String {
@@ -254,7 +284,8 @@ final class UndecodableConfigGUITests: XCTestCase {
         } catch CLIBridgeError.configLoadFailed {}
         XCTAssertFalse(lines.all.contains { $0.contains(root.path) }, "\(lines.all)")
         XCTAssertTrue(
-            lines.all.contains { $0.hasSuffix("the file may be corrupt") }, "\(lines.all)")
+            lines.all.contains { $0.hasSuffix("replace the link with a copy of the file") },
+            "\(lines.all)")
     }
 
     /// A source switch is not written into a config.yaml that does not load: read as no config,

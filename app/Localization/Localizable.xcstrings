@@ -178180,46 +178180,6 @@
         }
       }
     },
-    "config could not be parsed" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfiguration konnte nicht geparst werden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "no se ha podido analizar la configuración"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config n’a pas pu être analysé"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "impossibile analizzare la configurazione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "構成を解析できませんでした"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "não foi possível analisar o config"
-          }
-        }
-      }
-    },
     "config.yaml changed on disk since this screen loaded it." : {
       "localizations" : {
         "de" : {
@@ -178822,6 +178782,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O config.yaml tem um bloco profiles, então nada foi gravado aqui; edite profiles.%@ no config.yaml."
+          }
+        }
+      }
+    },
+    "config.yaml has another hard link, so it was not read. Replace it with a copy of the file that nothing else links to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml hat einen weiteren Hardlink und wurde deshalb nicht gelesen. Ersetzen Sie die Datei durch eine Kopie, auf die nichts anderes verweist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml tiene otro enlace físico, así que no se leyó. Sustitúyalo por una copia del archivo a la que no apunte nada más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml a un autre lien physique ; il n’a donc pas été lu. Remplacez-le par une copie du fichier vers laquelle rien d’autre ne pointe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ha un altro collegamento fisico, quindi non è stato letto. Lo sostituisca con una copia del file a cui non punti nient’altro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml には別のハードリンクがあるため、読み込まれませんでした。他のどこからもリンクされていないファイルのコピーに置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml tem outro link físico, então não foi lido. Substitua-o por uma cópia do arquivo para a qual nada mais aponte."
+          }
+        }
+      }
+    },
+    "config.yaml is a link to another file, so it was not read. Replace the link with a copy of the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ist ein Link auf eine andere Datei und wurde deshalb nicht gelesen. Ersetzen Sie den Link durch eine Kopie der Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml es un enlace a otro archivo, así que no se leyó. Sustituya el enlace por una copia del archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml est un lien vers un autre fichier ; il n’a donc pas été lu. Remplacez le lien par une copie du fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml è un link a un altro file, quindi non è stato letto. Sostituisca il link con una copia del file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml は別のファイルへのリンクのため、読み込まれませんでした。リンクをファイルのコピーに置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml é um link para outro arquivo, então não foi lido. Substitua o link por uma cópia do arquivo."
           }
         }
       }

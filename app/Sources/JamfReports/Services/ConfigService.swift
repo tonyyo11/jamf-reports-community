@@ -358,9 +358,9 @@ enum ConfigService {
 
     static func load(profile: String, workspaceRoot: URL? = nil) throws -> LoadedConfig {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            throw ConfigError.missingConfig(url)
-        }
+        // `isPresent` is an `lstat`: a dangling link is refused as a link below, not applied as
+        // "no config.yaml yet" (the store shows the defaults for that, with no message).
+        guard ConfigLoader.isPresent(url) else { throw ConfigError.missingConfig(url) }
 
         // Date and size are taken before the read, so a change made during it shows as one.
         var stamp = ConfigFileStamp.of(url)
