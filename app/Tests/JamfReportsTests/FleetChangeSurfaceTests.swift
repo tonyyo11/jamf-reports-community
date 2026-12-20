@@ -176,6 +176,86 @@ final class FleetChangeSurfaceTests: XCTestCase {
         XCTAssertEqual(undecodable.computerNote, "Could not be read: the file did not decode")
     }
 
+    // MARK: - Days placed by the computers list alone
+
+    private static let twoDaysNote = "Left-out Macs on 2026-11-02 and 2026-11-01 were placed by "
+        + "the computers list alone: no readable device-compliance file for that day"
+
+    /// A stored summary of 2026-11-02 whose Mac counts were taken under the unmanaged scope;
+    /// `extra` adds keys to the computers part.
+    private func storedSummary(_ extra: String) throws -> DailySummary {
+        let json = #"{"date":"2026-11-02","totalDevices":10,"source":"jamf-cli","changes":"#
+            + #"{"computers":{"current_stamp":"20261102T060000","#
+            + #""baseline_stamp":"20261101T060000","current_count":10,"prior_count":9,"#
+            + #""joined":1,"left":0,"scope":"\#(RecordedFleetScope.unmanagedOut)""# + extra + "}}}"
+        return try SummaryJSONParser.decode(Data(json.utf8))
+    }
+
+    private func storedChanges(_ extra: String) throws -> OverviewChanges {
+        try XCTUnwrap(OverviewChanges.build(
+            summaries: [try storedSummary(extra)], format: .standard))
+    }
+
+    /// The digest sets the sentence after the Mac counts and before the next part, each with
+    /// the digest's "; ".
+    func testTheDigestSetsTheDaysNoteBetweenTheMacCountsAndTheNextPart() {
+        var computers = ComputerChanges(
+            currentStamp: "20261102T060000", baselineStamp: "20261101T060000",
+            currentCount: 3, priorCount: 2, joined: 1, left: 0, osChanged: 0, becameStale: 0,
+            noLongerStale: 0, fileVaultOff: 0, fileVaultStoppedReporting: 0)
+        computers.scope = RecordedFleetScope.unmanagedOut
+        computers.leftScope = 0
+        computers.enteredScope = 0
+        computers.unkeyedDays = ["2026-11-02", "2026-11-01"]
+        let changes = FleetChangeSummary(
+            computers: computers, patch: PatchChanges(startedFailing: 2))
+        XCTAssertEqual(
+            ScheduledRunSignals.changesText(changes),
+            "1 enrolled; " + Self.twoDaysNote + "; 2 patch policy failures started")
+    }
+
+    func testTheOverviewNamesTheDaysTheComputersListAlonePlaced() throws {
+        let both = try storedChanges(#","unkeyed_days":["2026-11-02","2026-11-01"]"#)
+        XCTAssertEqual(both.computerNote, Self.twoDaysNote)
+        let one = try storedChanges(#","unkeyed_days":["2026-11-01"]"#)
+        XCTAssertEqual(
+            one.computerNote,
+            "Left-out Macs on 2026-11-01 were placed by the computers list alone: "
+                + "no readable device-compliance file for that day")
+    }
+
+    func testTheOverviewNamesNoDayWhenTheFieldIsAbsentOrEmpty() throws {
+        for extra in ["", #","unkeyed_days":[]"#] {
+            let changes = try storedChanges(extra)
+            XCTAssertEqual(changes.computersSince, "2026-11-01", "the part decoded: \(extra)")
+            XCTAssertNil(changes.computerNote, extra)
+        }
+    }
+
+    /// A large change and a day placed by the list alone are two notes; neither hides the other.
+    func testTheDaysNoteShowsBesideTheLargeChangeNote() throws {
+        let changes = try storedChanges(
+            #","large_change_percent":40,"unkeyed_days":["2026-11-02"]"#)
+        let lines = try XCTUnwrap(changes.computerNote).components(separatedBy: "\n")
+        XCTAssertEqual(lines.count, 2, "\(lines)")
+        XCTAssertTrue(lines.first?.hasPrefix("Large change: 40%") == true, "\(lines)")
+        XCTAssertEqual(
+            lines.last,
+            "Left-out Macs on 2026-11-02 were placed by the computers list alone: "
+                + "no readable device-compliance file for that day")
+    }
+
+    /// Present builds its "What changed" card from the presenting copy of the summaries, with
+    /// no Mobile part and no links; the days survive each step.
+    func testPresentsChangesCardCarriesTheDays() throws {
+        let presenting = try storedSummary(#","unkeyed_days":["2026-11-02","2026-11-01"]"#)
+            .forPresenting()
+        let built = try XCTUnwrap(OverviewChanges.build(summaries: [presenting], format: .standard))
+        let card = try XCTUnwrap(built.withoutMobile()).withoutLinks()
+        XCTAssertTrue(card.linksRemoved)
+        XCTAssertEqual(card.computerNote, Self.twoDaysNote)
+    }
+
     func testWithoutLinksDropsEveryFilterAndOpensButKeepsTheFigures() {
         let full = OverviewChanges(
             day: "d",

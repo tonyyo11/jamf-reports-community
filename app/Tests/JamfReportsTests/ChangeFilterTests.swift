@@ -440,7 +440,9 @@ final class ChangeFilterTests: XCTestCase {
         XCTAssertTrue(changes.isValid)
         let digest = try XCTUnwrap(ScheduledRunSignals.changesText(FleetChangeSummary(computers: changes)))
         XCTAssertTrue(
-            digest.contains("scope placement on \(day(0)) and \(day(-10)) used the computers list alone"),
+            digest.contains(
+                "Left-out Macs on \(day(0)) and \(day(-10)) were placed by the computers list "
+                    + "alone: no readable device-compliance file for that day"),
             digest)
         XCTAssertNil(try scopedChanges(.whole, in: dir).unkeyedDays, "no scope, no placement")
 
@@ -457,9 +459,44 @@ final class ChangeFilterTests: XCTestCase {
         let banner = DevicesChangeFilterBanner.lines(
             result: all[.joined], notInList: nil, kind: .joined)
         XCTAssertTrue(banner.contains {
-            $0 == "Left-out Macs on \(day(0)), \(day(-10)) were placed by the computers list alone: "
-                + "no readable device-compliance file for that day"
+            $0 == "Left-out Macs on \(day(0)) and \(day(-10)) were placed by the computers list "
+                + "alone: no readable device-compliance file for that day"
         }, "\(banner)")
+    }
+
+    /// The days the writer names are days the stored summary reads back, with both days keyed by
+    /// the list alone and with one keyed by a compliance file.
+    func testTheDaysTheWriterNamesSurviveTheStoredSummary() throws {
+        let dir = dataDir()
+        try seedComputers(in: dir)
+        let on = FleetScope(excludesUnmanaged: true)
+        func readBack(_ part: ComputerChanges) throws -> [String]? {
+            var summary = try SummaryJSONParser.decode(Data(
+                #"{"date":"2026-11-02","totalDevices":3,"source":"jamf-cli"}"#.utf8))
+            summary.changes = FleetChangeSummary(computers: part)
+            return try SummaryJSONParser.decode(JSONEncoder().encode(summary))
+                .changes?.computers?.unkeyedDays
+        }
+        XCTAssertEqual(try readBack(try scopedChanges(on, in: dir)), [day(0), day(-10)])
+        try write("device-compliance", day: -10, json([["serial": "S1", "managed": true]]), in: dir)
+        let mixed = try scopedChanges(on, in: dir)
+        XCTAssertEqual(mixed.unkeyedDays, [day(0)], "the baseline day has its compliance file")
+        XCTAssertEqual(try readBack(mixed), [day(0)])
+    }
+
+    /// The tab and the digest print the sentence the banner, the Overview card and Present show
+    /// (the catalog's English), joined the same way.
+    func testTheEnglishNoteIsTheSentenceTheScreensShow() {
+        let literal = "Left-out Macs on 2026-11-02 and 2026-11-01 were placed by the computers "
+            + "list alone: no readable device-compliance file for that day"
+        for days in [["2026-11-02"], ["2026-11-02", "2026-11-01"]] {
+            XCTAssertEqual(SnapshotFleetDrift.rowsAloneNoteEnglish(days: days),
+                           Localization.english { SnapshotFleetDrift.rowsAloneNote(days: days) })
+        }
+        XCTAssertEqual(SnapshotFleetDrift.rowsAloneNoteEnglish(days: ["2026-11-02", "2026-11-01"]),
+                       literal)
+        XCTAssertNil(SnapshotFleetDrift.rowsAloneNoteEnglish(days: []))
+        XCTAssertNil(SnapshotFleetDrift.rowsAloneNote(days: []))
     }
 
     /// The days come from a summary a peer can write: only `yyyy-MM-dd`, at most two, reach the
@@ -468,6 +505,7 @@ final class ChangeFilterTests: XCTestCase {
         var part = ComputerChanges(
             currentStamp: "20261102T060000", baselineStamp: "20261101T060000",
             currentCount: 3, priorCount: 2, joined: 1, left: 0)
+        part.scope = RecordedFleetScope.unmanagedOut
         part.unkeyedDays = ["2026-11-02"]
         XCTAssertTrue(part.isValid)
         part.unkeyedDays = ["2026-11-02", "<b>x</b>"]

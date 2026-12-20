@@ -71,12 +71,8 @@ struct DevicesChangeFilterBanner: View {
             lines.append(L("Comparing snapshots…"))
         }
         if result.ruleChanged { lines.append(L("The rule changed since these counts")) }
-        if !result.unkeyedDays.isEmpty {
-            let days = result.unkeyedDays.joined(separator: ", ")
-            lines.append(L("""
-                Left-out Macs on \(days) were placed by the computers list alone: \
-                no readable device-compliance file for that day
-                """))
+        if let note = SnapshotFleetDrift.rowsAloneNote(days: result.unkeyedDays) {
+            lines.append(note)
         }
         return lines
     }
@@ -124,3 +120,31 @@ struct DevicesChangeFilterBanner: View {
         .padding(.top, 2)
     }
 }
+
+#if DEBUG
+/// The banner over a list of joined Macs, dark, at the minimum page width; `unkeyedDays` names
+/// the days the computers list alone placed.
+@MainActor
+private func devicesChangeFilterBannerPreview(unkeyedDays: [String]) -> some View {
+    DevicesChangeFilterBanner(
+        filter: ChangeFilter(
+            kind: .joined, currentStamp: "20261102T060000", baselineStamp: "20261101T060000",
+            scope: RecordedFleetScope.unmanagedOut),
+        result: ChangeFilterResult(
+            outcome: .macs([MacKey(jamfID: "12", serial: "C02XK1A2B3C4"),
+                            MacKey(jamfID: "37", serial: "C02XK5D6E7F8")]),
+            unkeyedDays: unkeyedDays),
+        notInList: nil, onClear: {})
+        .padding(Theme.Metrics.pagePadH)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Devices banner, two days placed by the list alone") {
+    devicesChangeFilterBannerPreview(unkeyedDays: ["2026-11-02", "2026-11-01"])
+}
+#Preview("Devices banner, no day placed by the list alone") {
+    devicesChangeFilterBannerPreview(unkeyedDays: [])
+}
+#endif

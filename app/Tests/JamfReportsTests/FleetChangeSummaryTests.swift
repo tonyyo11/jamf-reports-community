@@ -19,14 +19,114 @@ final class FleetChangeSummaryTests: XCTestCase {
 
     func testCodableRoundTrip() throws {
         var day = try summary()
+        var placed = counts
+        placed.scope = RecordedFleetScope.unmanagedOut
+        placed.unkeyedDays = ["2026-11-02", "2026-11-01"]
         day.changes = FleetChangeSummary(
-            computers: counts,
+            computers: placed,
             benchmarks: BenchmarkChanges(newlyFailing: 2, notCompared: 1))
         let data = try JSONEncoder().encode(day)
         let text = String(decoding: data, as: UTF8.self)
         XCTAssertTrue(text.contains("\"filevault_off\":1"))
         XCTAssertTrue(text.contains("\"newly_failing\":2"))
+        XCTAssertTrue(text.contains("\"unkeyed_days\":[\"2026-11-02\",\"2026-11-01\"]"), text)
         XCTAssertEqual(try SummaryJSONParser.decode(data).changes, day.changes)
+    }
+
+    // MARK: - unkeyed_days
+
+    /// A stored summary whose computers part, counted under the unmanaged scope for 2026-11-02
+    /// against 2026-11-01, carries `extra`. The benchmark part beside it is the control: a bad
+    /// computers part drops alone, and the day survives.
+    private func stored(
+        _ extra: String, scope: String? = RecordedFleetScope.unmanagedOut,
+        baselineStamp: String? = "20261101T060000"
+    ) throws -> DailySummary {
+        let baseline = baselineStamp.map { #""baseline_stamp":"\#($0)","# } ?? ""
+        let scopeKey = scope.map { #","scope":"\#($0)""# } ?? ""
+        return try summary(
+            #","changes":{"computers":{"current_stamp":"20261102T060000","# + baseline
+                + #""current_count":3,"prior_count":2,"joined":1,"left":0"# + scopeKey + extra
+                + #"},"benchmarks":{"newly_failing":2}}"#)
+    }
+
+    /// The part is dropped, the rest of the stored summary is not.
+    private func assertPartDropped(
+        _ extra: String, _ why: String, scope: String? = RecordedFleetScope.unmanagedOut,
+        baselineStamp: String? = "20261101T060000"
+    ) throws {
+        let kept = try stored(extra, scope: scope, baselineStamp: baselineStamp)
+        XCTAssertNil(kept.changes?.computers, why)
+        XCTAssertEqual(kept.changes?.benchmarks?.newlyFailing, 2, "the benchmark part: \(why)")
+        XCTAssertEqual(kept.totalDevices, 3, "the day: \(why)")
+    }
+
+    func testStoredDaysPlacedByTheListAloneAreKept() throws {
+        XCTAssertEqual(try stored(#","unkeyed_days":["2026-11-02","2026-11-01"]"#)
+            .changes?.computers?.unkeyedDays, ["2026-11-02", "2026-11-01"])
+        let one = try stored(#","unkeyed_days":["2026-11-01"]"#)
+        XCTAssertEqual(one.changes?.computers?.unkeyedDays, ["2026-11-01"],
+                       "one day keyed by the list alone and one not")
+        XCTAssertEqual(one.changes?.benchmarks?.newlyFailing, 2)
+    }
+
+    func testAnAbsentOrNullDayListDecodesToNil() throws {
+        for extra in ["", #","unkeyed_days":null"#] {
+            let part = try XCTUnwrap(try stored(extra).changes?.computers, extra)
+            XCTAssertNil(part.unkeyedDays, extra)
+            XCTAssertEqual(part.joined, 1, "the part decoded: \(extra)")
+        }
+    }
+
+    func testAnEmptyDayListDecodesToEmptyAndSaysNothing() throws {
+        let changes = try XCTUnwrap(try stored(#","unkeyed_days":[]"#).changes)
+        XCTAssertEqual(changes.computers?.unkeyedDays, [])
+        let digest = try XCTUnwrap(ScheduledRunSignals.changesText(changes))
+        XCTAssertTrue(digest.contains("1 enrolled"), digest)
+        XCTAssertFalse(digest.contains("placed by the computers list"), digest)
+    }
+
+    func testABadDayDropsTheComputersPartAndKeepsTheRest() throws {
+        for days in [#"["2026-11-02","<b>x</b>"]"#, #"["2026-13-45"]"#, #"["2026-02-30"]"#,
+                     #"[""]"#] {
+            try assertPartDropped(#","unkeyed_days":"# + days, days)
+        }
+    }
+
+    func testAStringWhereTheDayListBelongsDropsThePart() throws {
+        try assertPartDropped(#","unkeyed_days":"2026-11-02""#, "a string")
+        try assertPartDropped(#","unkeyed_days":[20261102]"#, "numbers in the list")
+    }
+
+    func testMoreThanTwoDaysDropTheComputersPart() throws {
+        try assertPartDropped(#","unkeyed_days":["2026-11-02","2026-11-01","2026-10-31"]"#, "three")
+    }
+
+    /// A day is claimed only for the two days the summary itself compares, whatever else it is.
+    func testADayThatIsNotOneOfTheSummarysOwnDaysDropsThePart() throws {
+        for days in [#"["2026-11-03"]"#, #"["2026-11-02","2026-10-31"]"#, #"["2026-12-01"]"#] {
+            try assertPartDropped(#","unkeyed_days":"# + days, days)
+        }
+        for days in [#"["2026-11-02"]"#, #"["2026-11-01"]"#, #"["2026-11-01","2026-11-02"]"#] {
+            XCTAssertEqual(try stored(#","unkeyed_days":"# + days).changes?.computers?.unkeyedDays,
+                           try JSONDecoder().decode([String].self, from: Data(days.utf8)), days)
+        }
+    }
+
+    func testDaysWithNoScopeDropThePart() throws {
+        try assertPartDropped(#","unkeyed_days":["2026-11-02"]"#, "a day, no scope", scope: nil)
+        let empty = try stored(#","unkeyed_days":[]"#, scope: nil)
+        XCTAssertEqual(empty.changes?.computers?.unkeyedDays, [], "no day claims nothing")
+        XCTAssertNotNil(try stored(#","unkeyed_days":["2026-11-02"]"#).changes?.computers)
+    }
+
+    /// With no baseline stamp only the current day can be confirmed.
+    func testADayWithNoStampToConfirmItDropsThePart() throws {
+        XCTAssertEqual(
+            try stored(#","unkeyed_days":["2026-11-02"]"#, baselineStamp: nil)
+                .changes?.computers?.unkeyedDays, ["2026-11-02"])
+        try assertPartDropped(#","unkeyed_days":["2026-11-01"]"#, "the baseline day, no stamp",
+                              baselineStamp: nil)
     }
 
     func testPatchPartWithoutComputersStampStillDecodes() throws {

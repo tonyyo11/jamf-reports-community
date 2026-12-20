@@ -231,16 +231,33 @@ struct SnapshotFleetDrift {
 
     /// The days (`yyyy-MM-dd`, in the order given) whose Macs the unmanaged scope placed by the
     /// `computers` rows alone: the setting is on and the day has no readable device-compliance
-    /// file. Every surface that shows a count taken under the scope names these days.
+    /// file. Every surface that shows a count taken under the scope names these days. A day is
+    /// printed by `SummaryJSONParser.dateFormatter`, the one `ComputerChanges.isDay` checks with.
     static func daysPlacedByRowsAlone(
         _ days: [(date: Date, snapshot: ComputerSnapshot)], scope: FleetScope
     ) -> [String] {
         guard scope.excludesUnmanaged else { return [] }
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "yyyy-MM-dd"
         return days.filter { $0.snapshot.keys?.unreadable.contains(.compliance) == true }
-            .map { format.string(from: $0.date) }
+            .map { SummaryJSONParser.dateFormatter.string(from: $0.date) }
+    }
+
+    /// The note for `days` (from `daysPlacedByRowsAlone`) in the app's language: the Devices
+    /// banner, the Overview card and Present's "What changed" step. Nil with no day.
+    static func rowsAloneNote(days: [String]) -> String? {
+        guard !days.isEmpty else { return nil }
+        return L("""
+            Left-out Macs on \(Localization.joined(days)) were placed by the computers list alone: \
+            no readable device-compliance file for that day
+            """)
+    }
+
+    /// The same sentence and join in English, for the Fleet Drift tab and the digest, which stay
+    /// English in a localized app. `rowsAloneNote` is the catalog's copy of this text.
+    static func rowsAloneNoteEnglish(days: [String]) -> String? {
+        guard !days.isEmpty else { return nil }
+        let joined = Localization.english { Localization.joined(days) }
+        return "Left-out Macs on \(joined) were placed by the computers list alone: "
+            + "no readable device-compliance file for that day"
     }
 
     /// The newest `computers` snapshot stamped on a local day before `stamp`'s. Same-day
@@ -352,9 +369,7 @@ extension CoreDashboard {
         let unkeyed = SnapshotFleetDrift.daysPlacedByRowsAlone(
             [(pair.current.date, current), (pair.prior.date, prior)], scope: fleetScope)
         let notes = [
-            unkeyed.isEmpty ? nil
-                : "Left-out Macs on \(unkeyed.joined(separator: " and ")) were placed by the "
-                    + "computers rows alone: no readable device-compliance file for that day",
+            SnapshotFleetDrift.rowsAloneNoteEnglish(days: unkeyed),
             drift.unidentified > 0
                 ? "\(drift.unidentified) Macs with no Jamf ID or serial left out" : nil,
             drift.ambiguous > 0

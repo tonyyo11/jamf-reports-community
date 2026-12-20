@@ -56,6 +56,19 @@ struct FleetChangeSummary: Codable, Sendable, Equatable {
     static func inRange(_ counts: [Int?]) -> Bool {
         counts.allSatisfy { ($0 ?? 0) >= 0 && ($0 ?? 0) <= SummaryJSONParser.maxSummaryNumber }
     }
+
+    /// The day (`yyyy-MM-dd`) a snapshot stamp (`yyyyMMdd'T'HHmmss`) names, read from its text:
+    /// the stamp is a local wall-clock time with no zone, and parsing it would drop a time
+    /// inside an hour the reader's zone skips. Nil when the text is not a stamp of a real day.
+    static func day(ofStamp stamp: String?) -> String? {
+        let bytes = Array((stamp ?? "").utf8)
+        guard bytes.count == 15, bytes[8] == UInt8(ascii: "T"),
+              bytes.enumerated().allSatisfy({ $0.offset == 8 || (48...57).contains($0.element) })
+        else { return nil }
+        let digits = String(decoding: bytes[0..<8], as: UTF8.self)
+        let day = "\(digits.prefix(4))-\(digits.dropFirst(4).prefix(2))-\(digits.suffix(2))"
+        return ComputerChanges.isDay(day) ? day : nil
+    }
 }
 
 /// The Mac half: `SnapshotFleetDrift` between this run's `computers` snapshot and the newest
@@ -100,7 +113,8 @@ struct ComputerChanges: Codable, Sendable, Equatable {
     /// nil for the whole fleet. The list behind a count is rebuilt under the same scope.
     var scope: String?
     /// Days (`yyyy-MM-dd`) whose Macs the scope placed by the `computers` rows alone, for want of
-    /// a readable device-compliance file; nil when none. At most the two days compared.
+    /// a readable device-compliance file; nil when none. At most the two days compared, and
+    /// read only with a `scope` and as one of those two stamps' days.
     var unkeyedDays: [String]?
 
     private enum CodingKeys: String, CodingKey {
@@ -132,6 +146,15 @@ struct ComputerChanges: Codable, Sendable, Equatable {
         return format.string(from: date) == text
     }
 
+    /// A day claimed as placed by the computers list alone is one of the two days this summary
+    /// compares, under a scope; an empty list claims no day.
+    private var unkeyedDaysAreOwn: Bool {
+        guard let unkeyedDays, !unkeyedDays.isEmpty else { return true }
+        let own = [currentStamp, baselineStamp].compactMap { FleetChangeSummary.day(ofStamp: $0) }
+        return scope != nil && unkeyedDays.count <= 2
+            && unkeyedDays.allSatisfy { Self.isDay($0) && own.contains($0) }
+    }
+
     private var changeCounts: [Int?] {
         [joined, left, leftScope, enteredScope, osChanged, becameStale, noLongerStale, fileVaultOff,
          fileVaultStoppedReporting, unidentified, ambiguous]
@@ -142,9 +165,7 @@ struct ComputerChanges: Codable, Sendable, Equatable {
     var isValid: Bool {
         let all = changeCounts + [currentCount, priorCount, staleDays, largeChangePercent]
         guard FleetChangeSummary.inRange(all) else { return false }
-        if let unkeyedDays, unkeyedDays.count > 2 || !unkeyedDays.allSatisfy(Self.isDay) {
-            return false
-        }
+        guard unkeyedDaysAreOwn else { return false }
         if baselineUnreadable == true { return changeCounts.allSatisfy { $0 == nil } }
         guard joined != nil || left != nil else { return true }
         guard let currentCount, let priorCount else { return false }
