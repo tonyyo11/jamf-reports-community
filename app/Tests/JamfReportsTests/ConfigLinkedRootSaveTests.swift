@@ -26,6 +26,14 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         return mount.appendingPathComponent("Jamf-Reports", isDirectory: true)
     }
 
+    /// A folder the storage check reads as a provider's mount, by its path.
+    private func sharedFolder(_ name: String) throws -> URL {
+        let url = home.appendingPathComponent(
+            "Library/CloudStorage/OneDrive-JRCTest/\(name)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     private func folder(_ name: String) throws -> URL {
         let url = home.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -53,14 +61,16 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         try FileManager.default.contentsOfDirectory(atPath: folder.path)
     }
 
-    private func assertRefused(_ attempt: () throws -> Void, line: UInt = #line) {
+    private func assertRefused(
+        leadingTo shown: String = "~/", _ attempt: () throws -> Void, line: UInt = #line
+    ) {
         XCTAssertThrowsError(try attempt(), line: line) { error in
             guard case ConfigService.ConfigError.linkedWorkspacesFolder = error else {
                 return XCTFail("expected linkedWorkspacesFolder, got \(error)", line: line)
             }
             let text = (error as? LocalizedError)?.errorDescription ?? ""
             XCTAssertTrue(text.contains("nothing was saved"), line: line)
-            XCTAssertTrue(text.contains("is a symbolic link to ~/"), text, line: line)
+            XCTAssertTrue(text.contains("is a symbolic link to \(shown)"), text, line: line)
         }
     }
 
@@ -180,6 +190,134 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         XCTAssertTrue(
             ConfigService.sharedForLinkRefusal(disk, volumeIsLocal: { _ in nil }),
             "a volume that does not answer")
+    }
+
+    func testALinkToAFolderOnAnExternalDiskIsJudgedByItsVolume() throws {
+        let root = home.appendingPathComponent("disk-link", isDirectory: true)
+        // Nothing is mounted there: the judgement reads the link's text and the injected answer.
+        try link(root, to: URL(
+            fileURLWithPath: "/Volumes/JRCTestDisk-\(UUID().uuidString)/Jamf-Reports",
+            isDirectory: true))
+        func judge(volumeIsLocal answer: Bool?) throws {
+            try ConfigService.rejectLinkedWorkspacesFolder(
+                for: "test", under: root,
+                isSharedStorage: {
+                    ConfigService.sharedForLinkRefusal(
+                        $0, volumeIsLocal: { $0.path.hasPrefix("/Volumes/") ? answer : true })
+                })
+        }
+        XCTAssertNoThrow(try judge(volumeIsLocal: true), "an external disk is a local disk")
+        assertRefused(leadingTo: "/Volumes/") { try judge(volumeIsLocal: false) }
+        assertRefused(leadingTo: "/Volumes/") { try judge(volumeIsLocal: nil) }
+    }
+
+    func testALinkAboveTheRootsLastComponentIsJudged() throws {
+        let planted = try folder("planted")
+        let inside = planted.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+        let shared = try sharedFolder("Team")
+        try link(shared.appendingPathComponent("dir"), to: planted)
+        let root = shared.appendingPathComponent("dir/Jamf-Reports", isDirectory: true)
+
+        assertRefused { try save(root) }
+        assertRefused { try saveNotify(root) }
+        XCTAssertEqual(try entries(in: inside), [], "the folder the link leads to gained nothing")
+    }
+
+    func testAHopBelowALinkedFolderIsJudged() throws {
+        let end = try folder("end")
+        let area = try folder("local-area")
+        try link(area.appendingPathComponent("hop"), to: end)
+        let shared = try sharedFolder("Team")
+        try link(shared.appendingPathComponent("dir"), to: area)
+        let root = home.appendingPathComponent("hop-root", isDirectory: true)
+        try link(root, to: shared.appendingPathComponent("dir/hop", isDirectory: true))
+
+        assertRefused { try save(root) }
+        assertRefused { try saveNotify(root) }
+        XCTAssertEqual(try entries(in: end), [], "the end of the chain gained nothing")
+    }
+
+    func testARelativeTargetIsResolvedAfterALinkedFolderAsTheKernelDoes() throws {
+        let team = try sharedFolder("Team")
+        let sub = try sharedFolder("Team/sub")
+        let end = try folder("end")
+        try link(home.appendingPathComponent("via"), to: sub)
+        try link(team.appendingPathComponent("Jamf-Reports"), to: end)
+        // `via/..` is the folder holding what `via` leads to (Team), not the folder holding `via`.
+        let root = home.appendingPathComponent("rel-root", isDirectory: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: root.path, withDestinationPath: "via/../Jamf-Reports")
+
+        assertRefused { try save(root) }
+        XCTAssertEqual(try entries(in: end), [], "the end of the chain gained nothing")
+    }
+
+    func testARootBelowALocalLinkedFolderStillSaves() throws {
+        let area = try folder("real-area")
+        try FileManager.default.createDirectory(
+            at: area.appendingPathComponent("Jamf-Reports"), withIntermediateDirectories: true)
+        try link(home.appendingPathComponent("area-link"), to: area)
+        try save(home.appendingPathComponent("area-link/Jamf-Reports", isDirectory: true))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: area.appendingPathComponent("Jamf-Reports/\(profile)/config.yaml").path))
+    }
+
+    func testAPlainLocalRootStillSaves() throws {
+        let root = try folder("plain-root")
+        try save(root)
+        try saveNotify(root)
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("\(profile)/config.yaml").path))
+    }
+
+    private func kernelPath(_ path: String) -> String? {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        return realpath(path, &buffer).map { String(cString: $0) }
+    }
+
+    func testTheWalkEndsWhereTheKernelAndTheSaveResolveTheRoot() throws {
+        let inner = try folder("w/a/b/c")
+        _ = try folder("w/a/b/x")
+        _ = try folder("w/a/x")
+        try link(home.appendingPathComponent("via"), to: inner)
+        try FileManager.default.createSymbolicLink(
+            atPath: inner.appendingPathComponent("rel").path, withDestinationPath: "../x")
+        try link(home.appendingPathComponent("abs"), to: home.appendingPathComponent("w/a"))
+
+        let shapes = ["via/../x", "via/rel", "abs/b/../x", "abs/./b//c/", "w/a/b/c", "via/rel/../.."]
+        for path in shapes {
+            let full = home.path + "/" + path
+            let walked = ConfigService.LinkWalk(full).end.path
+            XCTAssertEqual(walked, kernelPath(full), path)
+            let saved = try ConfigService.configURL(
+                for: profile, workspaceRoot: URL(fileURLWithPath: full, isDirectory: true))
+            XCTAssertEqual(
+                saved.deletingLastPathComponent().deletingLastPathComponent().path, walked, path)
+        }
+    }
+
+    func testTheWalkStopsWhereTheKernelDoes() throws {
+        let one = home.appendingPathComponent("loop-a")
+        let other = home.appendingPathComponent("loop-b")
+        try link(one, to: other)
+        try link(other, to: one)
+        var info = stat()
+        XCTAssertFalse(ConfigService.LinkWalk(one.path).finished, "a loop")
+        XCTAssertNotEqual(stat(one.path, &info), 0)
+        XCTAssertEqual(errno, ELOOP)
+
+        var previous = try folder("chain-tail")
+        for count in 1...(ConfigService.LinkWalk.maxLinks + 1) {
+            let next = home.appendingPathComponent("hop\(count)")
+            try link(next, to: previous)
+            previous = next
+            // `stat` is the kernel's own lookup (`realpath(3)` counts the links its own way).
+            XCTAssertEqual(
+                ConfigService.LinkWalk(previous.path).finished, stat(previous.path, &info) == 0,
+                "\(count) links")
+        }
+        XCTAssertFalse(ConfigService.LinkWalk(previous.path).finished)
     }
 
     func testTheSeamJudgesTheRootsParentAndWhereTheLinkLeads() throws {
