@@ -1082,18 +1082,19 @@ extension DeviceInventoryService {
         var nameWarnings: [String] = []
         let locations = LocationNames.load(
             dataDir: config.jamfCLIDataDir, root: root, warnings: &nameWarnings)
-        // A names file that does not read leaves its names blank on the records; the match has no
-        // other place to say so.
-        for warning in nameWarnings {
-            AppLogger.event(.collect, .error,
-                "device inventory: \(warning); its names are blank on the records for the match")
-        }
         let before = warnings.count
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else {
             AppLogger.event(.collect, .error,
                 "device inventory: could not read \(shownName(url)) for the match "
                     + "(\(refusal(warnings, since: before))); no inventory to match against")
             return .unreadable
+        }
+        // Said once the records exist: with no computers file there are none to be blank.
+        // A names file that does not read leaves its names blank on them; the match has no other
+        // place to say so.
+        for warning in nameWarnings {
+            AppLogger.event(.collect, .error,
+                "device inventory: \(warning); its names are blank on the records for the match")
         }
         let records = rows.map {
             recordFromComputer($0, source: url.lastPathComponent, locations: locations)
