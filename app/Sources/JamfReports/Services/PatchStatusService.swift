@@ -143,8 +143,10 @@ struct PatchStatusService: Sendable {
         var failuresScanned = false
         if let failuresURL, FileManager.default.fileExists(atPath: failuresURL.path) {
             if let failuresData = BoundedFile.readSnapshotLogged(failuresURL) {
+                // Written by the app, `[]` for a clean scan: a `null` file is damaged, not a scan
+                // with no failures.
                 if let decodedFailures = try? JSONDecoder().decode(
-                    [PatchFailureRow].self, from: failuresData.nullAsEmptyList
+                    [PatchFailureRow].self, from: failuresData
                 ) {
                     failures = decodedFailures
                     failuresScanned = true

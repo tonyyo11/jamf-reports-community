@@ -230,7 +230,8 @@ struct GroupInventoryService: Sendable {
     private static func loadMembership(
         from url: URL?
     ) -> (computer: [String: GroupsListRow], mobile: [String: GroupsListRow]) {
-        guard let url, let rows = LenientElement<GroupsListRow>.rows(at: url, logging: .collect)
+        guard let url, let rows = LenientElement<GroupsListRow>.rows(
+            at: url, logging: .collect, nullIsEmpty: true)
         else { return ([:], [:]) }
         var computer: [String: GroupsListRow] = [:]
         var mobile: [String: GroupsListRow] = [:]
@@ -255,8 +256,10 @@ struct GroupInventoryService: Sendable {
 
     /// Ids in the newest Analyze Groups result, which lists the unused computer groups. Nil
     /// when there is no result or it is not a list: an unreadable file is not "nothing unused".
+    /// jamf-cli prints `null` for an analysis that found none, which is "nothing unused".
     private static func loadAnalysis(from url: URL?) -> Set<String>? {
-        guard let url, let rows = LenientElement<AnalyzedGroup>.rows(at: url, logging: .collect)
+        guard let url, let rows = LenientElement<AnalyzedGroup>.rows(
+            at: url, logging: .collect, nullIsEmpty: true)
         else { return nil }
         return Set(rows.compactMap(\.id))
     }

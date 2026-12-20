@@ -144,8 +144,9 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
 
     private let now = Date()
 
-    /// A workspace with a security report and a computers snapshot, and `kind` saved as `text`.
-    private func workspace(kind: String, text: String) throws -> URL {
+    /// A workspace with a security report and a computers snapshot, and `kind` saved as `text`
+    /// (not saved at all when `text` is nil).
+    private func workspace(kind: String, text: String?) throws -> URL {
         let dir = dataDir.deletingLastPathComponent().appendingPathComponent("ws-\(UUID().uuidString)", isDirectory: true)
             .appendingPathComponent("data", isDirectory: true)
         var report = GoldenFleetWorkspace.securitySummaryPayload(
@@ -165,6 +166,7 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
             _ = try GoldenFleetWorkspace.writeSnapshot(
                 kind: "security", dataDir: dir, at: now, rows: report)
         }
+        guard let text else { return dir }
         let kindDir = dir.appendingPathComponent(kind, isDirectory: true)
         try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
         try Data(text.utf8).write(
@@ -189,6 +191,18 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
             let null = try summary(try workspace(kind: kind, text: "null"))
             let empty = try summary(try workspace(kind: kind, text: "[]"))
             XCTAssertEqual(null, empty, kind)
+        }
+    }
+
+    /// An empty compliance or inventory list is no measurement: the day's stale count and OS
+    /// share stay unknown, as for a kind never collected, not a measured 0 and 0%.
+    func testAnEmptyComplianceOrInventoryListIsNotAMeasuredZero() throws {
+        for kind in ["device-compliance", "inventory-summary"] {
+            let never = try summary(try workspace(kind: kind, text: nil))
+            for text in ["null", "[]"] {
+                XCTAssertEqual(try summary(try workspace(kind: kind, text: text)), never,
+                               "\(kind) holding \(text)")
+            }
         }
     }
 
@@ -238,13 +252,17 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
                      "an object is still not a list")
     }
 
-    /// The drift reads two saved files of a kind; a `null` side is a side with no rows.
-    func testPatchFailureDriftReadsANullSideAsNoRows() throws {
-        let result = PatchFailureDrift.load(
-            current: try writeKind(PatchFailureDrift.kind, "null", stamp: "20261202T060000"),
-            baseline: try writeKind(PatchFailureDrift.kind, "[]", stamp: "20261201T060000"),
-            dataDir: dataDir, computers: ComputerDateIndex([]))
-        XCTAssertNoThrow(try result.get())
+    /// `patch-device-failures` is written by the app, with `[]` for a scan that found none, so a
+    /// `null` side is a damaged file. Read as no rows, a damaged current side would show every
+    /// failure clearing at once.
+    func testPatchFailureDriftStaysStrictAboutANullSide() throws {
+        for (current, baseline) in [("null", "[]"), ("[]", "null")] {
+            let result = PatchFailureDrift.load(
+                current: try writeKind(PatchFailureDrift.kind, current, stamp: "20261202T060000"),
+                baseline: try writeKind(PatchFailureDrift.kind, baseline, stamp: "20261201T060000"),
+                dataDir: dataDir, computers: ComputerDateIndex([]))
+            XCTAssertThrowsError(try result.get(), "\(current) / \(baseline)")
+        }
     }
 
     private func writeKind(_ kind: String, _ text: String, stamp: String) throws -> URL {
@@ -277,6 +295,18 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
         let (null, empty) = try pair("patch-status") { PatchStatusService.load(from: $0) }
         XCTAssertEqual(null == nil, empty == nil)
         XCTAssertEqual(null?.titles.count, empty?.titles.count)
+    }
+
+    /// The failures scan is written by the app, so a `null` file is damaged: it is not a scan
+    /// with no failures (`devicesWithFailures` is nil when no scan was read, 0 for a clean one).
+    func testThePatchFailuresFileStaysStrictAboutNull() throws {
+        let titles = try file("patch-status", "[]")
+        let damaged = PatchStatusService.load(
+            from: titles, failuresURL: try file("patch-device-failures", "null"))
+        XCTAssertNil(try XCTUnwrap(damaged).devicesWithFailures)
+        let clean = PatchStatusService.load(
+            from: titles, failuresURL: try file("patch-device-failures", "[]"))
+        XCTAssertEqual(try XCTUnwrap(clean).devicesWithFailures, 0)
     }
 
     func testTheSecurityReadersTakeANullListAsAnEmptyOne() throws {
@@ -316,11 +346,27 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
         XCTAssertEqual(update.null, update.empty)
     }
 
-    func testTheRowDecodersOfTheScoreAndSecurityCloudInputsTakeNullAsNoRows() {
+    func testTheScoreRowDecoderTakesNullAsNoRowsAndTheSecurityRiskReaderDoesNot() {
         let null = Data("null".utf8)
         XCTAssertEqual(ComputerScoreFacts.decodeSnapshot(null)?.count, 0)
-        XCTAssertEqual(SecurityRiskRow.rows(from: null)?.count, 0)
+        // `security-risk` is saved by the app after `reducingSecurityRisk`, which writes `[]` for
+        // a `null` answer, so `null` in that file is damage.
+        XCTAssertNil(SecurityRiskRow.rows(from: null))
         XCTAssertNil(SecurityRiskRow.rows(from: Data("nul".utf8)))
+    }
+
+    /// The Analyze Groups list is jamf-cli's stdout, saved as printed: `null` is an analysis that
+    /// found no unused group, which is a count of 0, where an unreadable file is no count.
+    func testANullGroupAnalysisIsAnAnalysisThatFoundNothingUnused() throws {
+        let groups = try file("classic-computer-groups", "[]")
+        let null = GroupInventoryService.load(
+            searchesURL: nil, computerGroupsURL: groups, mobileGroupsURL: nil,
+            analysisURL: try file("group-tools-analyze", "null"))
+        let empty = GroupInventoryService.load(
+            searchesURL: nil, computerGroupsURL: groups, mobileGroupsURL: nil,
+            analysisURL: try file("group-tools-analyze", "[]"))
+        XCTAssertEqual(empty.unusedGroupCount, 0)
+        XCTAssertEqual(null.unusedGroupCount, empty.unusedGroupCount)
     }
 }
 

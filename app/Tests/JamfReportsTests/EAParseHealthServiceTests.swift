@@ -298,6 +298,28 @@ final class EAParseHealthServiceTests: XCTestCase {
         XCTAssertEqual(Service.coverageDrift(dataDir: dir), [])
     }
 
+    /// A day with no EA results at all (`null` or `[]`) is no coverage reading: the drift is
+    /// taken between the two newest days that have rows, not read as every EA falling to 0%.
+    func testCoverageDriftSkipsADayWithNoResults() throws {
+        let older = [("Mac1", "FileVault", "Encrypted"), ("Mac2", "FileVault", "Encrypted")]
+        let newer = [("Mac1", "FileVault", "Encrypted"), ("Mac2", "FileVault", "")]
+        func drift(emptyDay text: String?) throws -> [Service.CoverageDrift] {
+            let dir = try makeTempDataDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            try writeSnapshot(in: dir, name: "ea-results_20260601T080000.json", rows: older)
+            try writeSnapshot(in: dir, name: "ea-results_20260602T080000.json", rows: newer)
+            if let text {
+                try Data(text.utf8).write(
+                    to: dir.appendingPathComponent("ea-results/ea-results_20260603T080000.json"))
+            }
+            return Service.coverageDrift(dataDir: dir)
+        }
+        let without = try drift(emptyDay: nil)
+        XCTAssertEqual(try XCTUnwrap(without.first).currentPct, 50, accuracy: 0.001)
+        XCTAssertEqual(try drift(emptyDay: "null"), without)
+        XCTAssertEqual(try drift(emptyDay: "[]"), without)
+    }
+
     func testCoverageDriftMissingDirectoryReturnsEmpty() {
         let dir = URL(fileURLWithPath: "/nonexistent-\(UUID().uuidString)")
         XCTAssertEqual(Service.coverageDrift(dataDir: dir), [])

@@ -1556,11 +1556,12 @@ struct LenientElement<Row: Decodable>: Decodable {
     }
 
     /// The rows of the snapshot at `url`, logging a file that is not a list and any element
-    /// skipped; nil when the file cannot be read or is not a list.
-    static func rows(at url: URL, logging category: AppLogger.Category) -> [Row]? {
+    /// skipped; nil when the file cannot be read or is not a list. `nullIsEmpty` reads a file
+    /// holding `null` as no rows: true for a list jamf-cli wrote, false for one the app wrote.
+    static func rows(at url: URL, logging category: AppLogger.Category, nullIsEmpty: Bool) -> [Row]? {
         let name = ConfigSchema.displayText(url.lastPathComponent)
         guard let data = BoundedFile.readSnapshotLogged(url, category: category) else { return nil }
-        guard let result = rows(in: data) else {
+        guard let result = rows(in: nullIsEmpty ? data.nullAsEmptyList : data) else {
             AppLogger.event(category, .error, "\(name) is not a JSON list of rows; nothing read")
             return nil
         }

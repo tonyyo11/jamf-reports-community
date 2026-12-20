@@ -1070,9 +1070,12 @@ struct ReportEngine: Sendable {
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         var allComplianceRows: [DeviceComplianceRow]? = nil
+        // An empty list is no measurement (CoreDashboard's readers skip it the same way), so the
+        // stale count stays nil, not a measured 0.
         if let compData = cachedData(kind: "device-compliance"),
            let everyRow = try? JSONDecoder().decode(
-               [DeviceComplianceRow].self, from: compData.nullAsEmptyList) {
+               [DeviceComplianceRow].self, from: compData.nullAsEmptyList),
+           !everyRow.isEmpty {
             allComplianceRows = everyRow
             let rows = everyRow.filter {
                 macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
@@ -1129,7 +1132,7 @@ struct ReportEngine: Sendable {
         } else if let invData = cachedData(kind: "inventory-summary"),
            let rows = try? JSONDecoder().decode(
                [InventorySummaryRow].self, from: invData.nullAsEmptyList),
-           totalDevices > 0 {
+           !rows.isEmpty, totalDevices > 0 {
             let osCounts = Dictionary(rows.map { ($0.osVersion, $0.count) }, uniquingKeysWith: +)
             osCurrentPct = osCurrent(counts: osCounts, of: totalDevices)
         }
@@ -4430,9 +4433,10 @@ struct ReportEngine: Sendable {
         // `.landed` when the merged snapshot was written, `.failed` when it was not.
         // Read patch-status snapshot to get title list.
         guard let patchData = try? loadLatestSnapshotData(kind: "patch-status", dataDir: dataDir),
-              let patchItems = try? JSONDecoder().decode(
-                  [PatchStatusRow].self, from: patchData.nullAsEmptyList)
+              let patchItems = try? JSONDecoder().decode([PatchStatusRow].self, from: patchData)
         else {
+            // A `null` patch-status stays unread here: an empty title list would write an empty
+            // patch-release-dates file and drop every carried patch-version-dates row.
             onLine(.init(timestamp: Date(), level: .warn,
                          text: "[warn] patch-release-dates: no patch-status snapshot; skipping"))
             return nil

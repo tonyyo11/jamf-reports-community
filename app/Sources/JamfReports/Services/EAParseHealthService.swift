@@ -296,7 +296,9 @@ struct EAParseHealthService {
                 )
                 continue
             }
-            guard let rows = decoded.rows else { continue }
+            // A day with no results at all (`null` or `[]`) reads no coverage; as a side it would
+            // show every EA falling to 0%, the drift a partial day fabricates.
+            guard let rows = decoded.rows, !rows.isEmpty else { continue }
             days.append((day, rows))
             if days.count == 2 { break }
         }

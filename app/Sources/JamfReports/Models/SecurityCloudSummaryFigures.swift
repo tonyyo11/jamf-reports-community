@@ -134,9 +134,11 @@ struct SecurityRiskRow: Decodable, Equatable, Sendable {
         return osType == osType.uppercased() ? osType.capitalized : osType
     }
 
-    /// The rows in a `security-risk` snapshot; nil when `data` is not a list of objects.
+    /// The rows in a `security-risk` snapshot; nil when `data` is not a list of objects. The app
+    /// saves it after `reducingSecurityRisk`, which writes `[]` for a `null` answer, so `null`
+    /// here is a damaged file.
     static func rows(from data: Data) -> [SecurityRiskRow]? {
-        try? JSONDecoder().decode([SecurityRiskRow].self, from: data.nullAsEmptyList)
+        try? JSONDecoder().decode([SecurityRiskRow].self, from: data)
     }
 
     /// The newest `security-risk` snapshot in `dataDir`, or why there is none: never collected,

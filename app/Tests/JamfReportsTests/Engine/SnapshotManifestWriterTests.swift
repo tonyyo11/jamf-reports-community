@@ -74,13 +74,15 @@ final class SnapshotManifestWriterTests: XCTestCase {
 
     func testALinkedKindFolderIsNotReadByTheRowReader() throws {
         let layout = try linkedKindFolder()
-        let rows = LenientElement<GroupsListRow>.rows(at: layout.snapshot, logging: .collect)
+        let rows = LenientElement<GroupsListRow>.rows(
+            at: layout.snapshot, logging: .collect, nullIsEmpty: false)
         XCTAssertNil(rows)
         let folder = layout.data.appendingPathComponent("plain", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let normal = folder.appendingPathComponent("plain_20260101T000000.json")
         try Data("[]".utf8).write(to: normal)
-        XCTAssertNotNil(LenientElement<GroupsListRow>.rows(at: normal, logging: .collect))
+        XCTAssertNotNil(
+            LenientElement<GroupsListRow>.rows(at: normal, logging: .collect, nullIsEmpty: false))
     }
 
     // MARK: - Round-trip: write → verify → .verified

@@ -154,9 +154,9 @@ struct DDMBlueprintService: Sendable {
     // MARK: - Internals
 
     private static func decodeBlueprints(at url: URL) -> [Snapshot.Blueprint]? {
-        guard let items = LenientElement<RawBlueprint>.rows(at: url, logging: .platform) else {
-            return nil
-        }
+        guard let items = LenientElement<RawBlueprint>.rows(
+            at: url, logging: .platform, nullIsEmpty: true)
+        else { return nil }
         return items.enumerated().map { index, raw in
             Snapshot.Blueprint(
                 name: raw.name ?? "",
@@ -172,7 +172,8 @@ struct DDMBlueprintService: Sendable {
     }
 
     private static func decodeDeclarations(at url: URL) -> [Snapshot.Declaration]? {
-        guard let items = LenientElement<RawDeclaration>.rows(at: url, logging: .platform)
+        guard let items = LenientElement<RawDeclaration>.rows(
+            at: url, logging: .platform, nullIsEmpty: true)
         else { return nil }
         return items.enumerated().map { index, raw in
             Snapshot.Declaration(
