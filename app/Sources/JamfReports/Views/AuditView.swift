@@ -553,27 +553,43 @@ struct AuditView: View {
         switch action {
         case .confirmSharedConfig(let drifts):
             let profile = workspace.profile
-            Task {
-                do {
-                    try await Task.detached {
-                        try SharedConfigPin.confirm(profile: profile, drifts: drifts)
-                    }.value
-                    workspace.toast = Toast(
-                        message: L("Shared config confirmed on this Mac"), style: .success)
-                } catch SharedConfigPin.ConfirmError.changedSinceShown {
-                    workspace.toast = Toast(
-                        message: L("Not confirmed: the value changed since this row was shown"),
-                        style: .warning)
-                } catch {
-                    workspace.toast = Toast(
-                        message: L("Could not confirm · \(error.localizedDescription)"),
-                        style: .danger)
-                }
-                loadDoctorReport()
-                await workspace.refreshDataFreshness()
+            answerSharedConfig(success: L("Shared config confirmed on this Mac")) {
+                try SharedConfigPin.confirm(profile: profile, drifts: drifts)
+            }
+        case .acknowledgeFirstSightReview(let entries):
+            let profile = workspace.profile
+            answerSharedConfig(success: L("First-sight values confirmed on this Mac")) {
+                try SharedConfigPin.acknowledgeFirstSightReview(profile: profile, shown: entries)
             }
         case .reduceAccountNames(let profile):
             Task { await workspace.requestAccountNameReduce(profile: profile) }
+        }
+    }
+
+    /// Runs one answer to a shared-config row off the main actor, says how it went, and reloads
+    /// the Doctor and the banner.
+    private func answerSharedConfig(
+        success: String, _ answer: @escaping @Sendable () throws -> Void
+    ) {
+        Task {
+            do {
+                try await Task.detached { try answer() }.value
+                workspace.toast = Toast(message: success, style: .success)
+            } catch SharedConfigPin.ConfirmError.changedSinceShown {
+                workspace.toast = Toast(
+                    message: L("Not confirmed: the value changed since this row was shown"),
+                    style: .warning)
+            } catch SharedConfigPin.ConfirmError.reviewChanged(let key) {
+                workspace.toast = Toast(
+                    message: L("Not confirmed: \(key.rawValue) changed since this row was shown"),
+                    style: .warning)
+            } catch {
+                workspace.toast = Toast(
+                    message: L("Could not confirm · \(error.localizedDescription)"),
+                    style: .danger)
+            }
+            loadDoctorReport()
+            await workspace.refreshDataFreshness()
         }
     }
 
@@ -2250,6 +2266,7 @@ private struct DoctorRowView: View {
     private func actionTitle(_ action: DoctorAction) -> String {
         switch action {
         case .confirmSharedConfig: row.items.isEmpty ? L("Confirm") : L("Confirm all")
+        case .acknowledgeFirstSightReview: L("Confirm")
         case .reduceAccountNames: L("Remove account names…")
         }
     }
@@ -2367,6 +2384,25 @@ struct AccountNameReduceProgress: View {
     .padding(.vertical)
     .background(Theme.Colors.winBG)
     .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, first-sight review") {
+    let entry = SharedConfigPin.ReviewEntry(
+        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
+    let row = DoctorRow(
+        id: "shared_config.first_sight_review", severity: .warn,
+        title: "First-sight values to review on this Mac",
+        detail: "notify.url\n  now:    \"hooks.example.com (a1b2c3d4)\"",
+        hint: "These values were in this workspace's config.yaml when this Mac first saw it.",
+        action: .acknowledgeFirstSightReview([entry]),
+        items: [DoctorRowItem(
+            id: "notify.url", text: "notify.url\n  now:    \"hooks.example.com (a1b2c3d4)\"")])
+    return Card(padding: 0) { DoctorRowView(row: row, onAction: { _ in }) }
+        .padding(.horizontal, Theme.Metrics.pagePadH)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .padding(.vertical)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Account-name removal running") {

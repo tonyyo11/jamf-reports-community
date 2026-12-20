@@ -79495,6 +79495,46 @@
         }
       }
     },
+    "First-sight values confirmed on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstmals gesehene Werte auf diesem Mac bestätigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos por primera vez confirmados en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeurs vues pour la première fois confirmées sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valori visti per la prima volta confermati su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初回に検出された値をこのMacで確認済み"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores vistos pela primeira vez confirmados neste Mac"
+          }
+        }
+      }
+    },
     "Five places that shape what reports look like." : {
       "localizations" : {
         "de" : {
@@ -113471,6 +113511,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não comparado: não havia arquivo de conformidade para o dia"
+          }
+        }
+      }
+    },
+    "Not confirmed: %@ changed since this row was shown" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bestätigt: %@ hat sich geändert, seit diese Zeile angezeigt wurde"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No confirmado: %@ ha cambiado desde que se mostró esta fila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confirmé : %@ a changé depuis l’affichage de cette ligne"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confermato: %@ è cambiato dopo la visualizzazione di questa riga"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認されていません: この行が表示されてから %@ が変更されました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não confirmado: %@ mudou desde que esta linha foi exibida"
           }
         }
       }
