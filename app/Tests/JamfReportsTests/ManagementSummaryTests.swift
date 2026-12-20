@@ -135,8 +135,8 @@ final class ManagementSummaryTests: XCTestCase {
     func testTheCardsRecordsAndTheRawRowsGiveTheSameFourShares() throws {
         let rows = try fixtureRows()
         let raw = try XCTUnwrap(ManagementReport.health(
-            computers: rows, rule: StaleRule(days: 30), warningDays: 90, now: now, sections: .empty,
-            diskLevels: .defaults, onLine: nil))
+            computers: rows, compliance: [], rule: StaleRule(days: 30), warningDays: 90, now: now,
+            sections: .empty, diskLevels: .defaults, onLine: nil))
         // The in-app card reads the merged records of the Devices load; the workbook, the HTML
         // report and the summary writer read the raw rows through `ManagementReport.health`,
         // which merges them the same way. Two rows with one Jamf ID are one Mac in both
@@ -167,8 +167,8 @@ final class ManagementSummaryTests: XCTestCase {
         """)
         func shares(_ list: [[String: Any]]) throws -> ManagementSummary {
             try XCTUnwrap(ManagementReport.health(
-                computers: list, rule: StaleRule(days: 30), warningDays: 90, now: now,
-                sections: .empty, diskLevels: .defaults, onLine: nil)
+                computers: list, compliance: [], rule: StaleRule(days: 30), warningDays: 90,
+                now: now, sections: .empty, diskLevels: .defaults, onLine: nil)
                 .flatMap(ManagementSummary.init(health:)))
         }
         XCTAssertEqual(try shares(rows + [unmanaged]), try shares(rows))

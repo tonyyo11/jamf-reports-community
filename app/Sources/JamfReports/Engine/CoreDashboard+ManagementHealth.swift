@@ -17,7 +17,8 @@ extension CoreDashboard {
         do {
             computers = try loadManagementComputers(names, unreadable: &unreadable)
             health = ManagementReport.health(
-                computers: computers, rule: config.staleRule, warningDays: warningDays, now: now,
+                computers: computers, compliance: managementCompliance(),
+                rule: config.staleRule, warningDays: warningDays, now: now,
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
                 sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                 diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)
@@ -46,6 +47,20 @@ extension CoreDashboard {
         if let net = enrollmentSafetyNet(computers: computers) {
             writeSafetyNet(ws, net, row: row + 1)
         }
+    }
+
+    /// The newest `device-compliance` rows, which complete the Macs' dates and flags as on the
+    /// card. None when the report was not collected; none, with a line in the run's log, when it
+    /// is there and does not read as a list.
+    private func managementCompliance() -> [[String: Any]] {
+        do {
+            if let rows = ReportEngine.snapshotRows(
+                object: try loadLatestJSON(names: Self.complianceKinds)) { return rows }
+        } catch CoreDashboardError.noCachedData {
+            return []
+        } catch {}
+        ManagementReport.noteComplianceUnreadable(onLine: onLine)
+        return []
     }
 
     /// The newest computers list; throws what skips the sheet.

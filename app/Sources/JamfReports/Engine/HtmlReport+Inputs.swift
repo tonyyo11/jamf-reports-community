@@ -283,7 +283,9 @@ extension HtmlReport {
         inputs.contactGapCounts = contactGapCounts(inputs.macRows, now: now)
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
-        let merged = ManagementReport.merged(computers: inputs.computers, now: now, onLine: onLine)
+        let merged = ManagementReport.merged(
+            computers: inputs.computers, compliance: inputs.deviceCompliance, now: now,
+            onLine: onLine)
         inputs.management = ManagementReport.health(
             merged: merged, rule: config.staleRule, warningDays: warningDays,
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),

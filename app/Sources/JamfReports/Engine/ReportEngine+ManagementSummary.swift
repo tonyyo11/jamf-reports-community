@@ -92,6 +92,28 @@ extension ManagementSummary {
 }
 
 extension ReportEngine {
+    /// The newest `device-compliance` rows under the age rule `computers` is read by, which
+    /// complete the Macs' dates and flags as on the card. None when the report was not collected
+    /// or is past the limit; none, with a line in the run's log, when it is there and does not
+    /// read as a list.
+    private static func managementCompliance(
+        dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) -> [[String: Any]] {
+        for kind in CoreDashboard.complianceKinds {
+            guard let file = try? latestSnapshotURL(
+                kind: kind, dataDir: dataDir,
+                maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours, now: now)
+            else { continue }
+            guard let rows = snapshotRows(BoundedFile.readSnapshotLogged(file)) else {
+                ManagementReport.noteComplianceUnreadable(onLine: onLine)
+                return []
+            }
+            return rows
+        }
+        return []
+    }
+
     /// One `ManagementHealth` over the newest `computers` snapshot and the section snapshots,
     /// built as the workbook builds it (`ManagementReport.health`) with the configured
     /// thresholds; nil when it judged none of the three counts or four shares, or when
@@ -111,7 +133,11 @@ extension ReportEngine {
               let data = BoundedFile.readSnapshotLogged(file),
               let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
               let health = ManagementReport.health(
-                  computers: rows, rule: thresholds.staleRule,
+                  computers: rows,
+                  compliance: managementCompliance(
+                      dataDir: dataDir, landed: landed, maxCacheAgeHours: maxCacheAgeHours,
+                      now: now, onLine: onLine),
+                  rule: thresholds.staleRule,
                   warningDays: thresholds.resolvedCertWarningDays, now: now,
                   sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                   diskLevels: thresholds.resolvedDiskLevels, onLine: onLine)

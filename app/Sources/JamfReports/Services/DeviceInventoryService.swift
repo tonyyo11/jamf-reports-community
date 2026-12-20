@@ -151,7 +151,7 @@ enum DeviceInventoryService {
 
     /// The Mac records of one day's `computers` and `device-compliance` rows, merged one per Mac.
     /// The one body of the newest-file load, of a per-day read and of the management readers
-    /// (`ManagementReport.records`): `snapshotDate` is the instant the rows age against, and
+    /// (`ManagementReport.merged`): `snapshotDate` is the instant the rows age against, and
     /// `computersSource` and `complianceSource` are the file names the records and the left-out
     /// warning carry. The merger comes back open so a caller can add more sources before taking
     /// `records` and `leftOutRows`.

@@ -15,16 +15,20 @@ enum ManagementReport {
 
     /// One record per Mac from a raw `computers` snapshot, merged as the Devices load merges them
     /// (`DeviceRecordMerger`), so two rows with one Jamf ID count once, as the Health Audit card
-    /// counts them; one serial on two Jamf IDs stays two Macs there and here. A Mac whose rows
-    /// disagree about its management facts keeps none (it stays in the managed population and is
-    /// in no share). A row that fits more than one Mac is left out, as in the Devices load, and
-    /// the run's log (`onLine`) and the app log say how many (counts only).
+    /// counts them; one serial on two Jamf IDs stays two Macs there and here. The newest
+    /// `device-compliance` rows (`compliance`) go in too, as on the card: a check-in date or
+    /// managed flag the `computers` row lacks and they carry decides whether a Mac has the Jamf
+    /// binary and is managed. A Mac only they list has no management fields and is not one of the
+    /// Macs the shares count, so it is left out of `records`. A Mac whose rows disagree about its
+    /// management facts keeps none (it stays in the managed population and is in no share). A row
+    /// that fits more than one Mac is left out, as in the Devices load, and the run's log
+    /// (`onLine`) and the app log say how many (counts only).
     static func merged(
-        computers: [[String: Any]], now: Date,
+        computers: [[String: Any]], compliance: [[String: Any]], now: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> Merged {
         let merger = DeviceInventoryService.records(
-            computerRows: computers, complianceRows: [], snapshotDate: now)
+            computerRows: computers, complianceRows: compliance, snapshotDate: now)
         for line in DeviceInventoryService.leftOutWarnings(merger.leftOutRows) {
             AppLogger.event(.report, .notice, "management health: \(line)")
             onLine?(.init(
@@ -37,8 +41,20 @@ enum ManagementReport {
             let key = rowKey(dates), id = merger.records[index].id
             if let known = owners[key], known != id { shared.insert(key) } else { owners[key] = id }
         }
+        let ofComputers = Set(merger.computerRecordIndex.compactMap { $0 })
         return Merged(
-            records: merger.records, owners: owners.filter { !shared.contains($0.key) })
+            records: merger.records.indices.filter(ofComputers.contains).map { merger.records[$0] },
+            owners: owners.filter { !shared.contains($0.key) })
+    }
+
+    /// Said once when a `device-compliance` snapshot is there and does not read as a list: the
+    /// Macs are then counted from the `computers` snapshot alone, which can move a Mac in or out
+    /// of the managed population.
+    static func noteComplianceUnreadable(onLine: (@Sendable (CLIBridge.LogLine) -> Void)?) {
+        let line = "the device-compliance snapshot could not be read; the Macs are counted from "
+            + "the computers snapshot alone."
+        AppLogger.event(.report, .notice, "management health: \(line)")
+        onLine?(.init(timestamp: Date(), level: .warn, text: "[warn] Management Health: \(line)"))
     }
 
     /// What names a raw row across the merge and the list that is built from other rows of the
@@ -53,14 +69,15 @@ enum ManagementReport {
     /// The health of the Macs in a raw `computers` snapshot, one per Mac (`merged`); nil with no
     /// rows or no field judged.
     static func health(
-        computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
-        serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
-        diskLevels: ManagementHealth.DiskLevels,
+        computers: [[String: Any]], compliance: [[String: Any]], rule: StaleRule,
+        warningDays: Int, now: Date, serverVersion: BinaryVersion? = nil,
+        sections: MacSectionFacts, diskLevels: ManagementHealth.DiskLevels,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         return health(
-            merged: merged(computers: computers, now: now, onLine: onLine), rule: rule,
+            merged: merged(computers: computers, compliance: compliance, now: now, onLine: onLine),
+            rule: rule,
             warningDays: warningDays, now: now, serverVersion: serverVersion, sections: sections,
             diskLevels: diskLevels)
     }
