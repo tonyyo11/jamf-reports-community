@@ -37,6 +37,24 @@ struct StaleDeviceService: Sendable {
             StaleRule(days: staleDays).band(forDays: days) == band
         }
 
+        /// The tier's first and last day under `staleDays`, from the stale rule's own bounds
+        /// (0-30, 31-90, 91-180, 181 and on at the default); the oldest tier has no last day.
+        /// The Outreach tiles and the workbook and prompt labels are built from this one answer.
+        func days(staleDays: Int) -> (first: Int, last: Int?) {
+            let bounds = StaleRule(days: staleDays).bounds(of: band)
+            return (max(0, bounds.over + 1), bounds.upTo)
+        }
+
+        /// The range as the Executive Summary row label and the AI prompt print it: "0-30d",
+        /// "31-90d", "91-180d", "180d+" at the default. The oldest tier reads "Nd+" with N the
+        /// last day of the tier before it, as that label always has: readers find the row by
+        /// its text, so it stays. `separator` is the dash the caller's text uses.
+        func dayRange(staleDays: Int, separator: String) -> String {
+            let days = days(staleDays: staleDays)
+            guard let last = days.last else { return "\(days.first - 1)d+" }
+            return "\(days.first)\(separator)\(last)d"
+        }
+
         /// The stale rule's age band this tier is.
         var band: StaleBand {
             switch self {

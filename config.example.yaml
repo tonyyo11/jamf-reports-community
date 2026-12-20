@@ -444,7 +444,8 @@ notify:
 #                    summary (percentage points for %-metrics); needs history
 # threshold — the number to compare against (a positive drop for drops_more_than)
 # lookback_days — how far back drops_more_than looks for the prior summary
-#                 (default 7; ignored by below/above)
+#                 (default 7, 1 to 3650; a rule outside that range is ignored and
+#                 Config Doctor names it; below/above do not read it)
 #
 # Alerts are evaluated only on schedule modes that COLLECT fresh data
 # (snapshot-only, jamf-cli-full) — a jamf-cli-only schedule

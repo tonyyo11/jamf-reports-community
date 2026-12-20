@@ -407,6 +407,9 @@ enum ConfigDoctorService {
         guard let threshold = rule.threshold else {
             return L("no threshold set")
         }
+        guard rule.lookbackIsAccepted else {
+            return L("lookback_days \(rule.resolvedLookbackDays) is outside 1 to \(AlertRule.maxLookbackDays)")
+        }
         return thresholdFailure(threshold)
     }
 

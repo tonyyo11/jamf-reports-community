@@ -563,6 +563,26 @@ final class ConfigDoctorServiceTests: XCTestCase {
         XCTAssertTrue(rule?.detail.contains("unknown metric") ?? false)
     }
 
+    /// A drop rule whose `lookback_days` the app refuses is named as ignored, like any other
+    /// rule it drops; the same key on a `below` rule, or a valid one, gets no row.
+    func testADropRuleWithALookbackOutsideOneToTenYearsIsNamedAsIgnored() throws {
+        let rules = [0, -30, 3651].map {
+            "    - {metric: patch_pct, when: drops_more_than, threshold: 5, lookback_days: \($0)}\n"
+        } + ["    - {metric: patch_pct, when: drops_more_than, threshold: 5, lookback_days: 1}\n",
+             "    - {metric: patch_pct, when: below, threshold: 90, lookback_days: -1}\n"]
+        let config = try makeConfig("alerts:\n  enabled: true\n  rules:\n" + rules.joined())
+        let rows = ConfigDoctorService.evaluate(
+            config: config, parseError: nil, eaCoverageNames: [])
+        for index in 0..<3 {
+            XCTAssertEqual(row(rows, id: "alerts.rule.\(index)")?.severity, .fail, "\(index)")
+            XCTAssertTrue(
+                row(rows, id: "alerts.rule.\(index)")?.detail.contains("lookback_days") ?? false)
+        }
+        XCTAssertNil(row(rows, id: "alerts.rule.3"))
+        XCTAssertNil(row(rows, id: "alerts.rule.4"))
+        XCTAssertEqual(config.alerts?.resolvedRules.count, 2)
+    }
+
     /// The four management share keys are known to the alert rule check, as every key a rule can
     /// carry is; a misspelling of one is still named.
     func testTheFourManagementKeysPassTheAlertRuleCheck() throws {

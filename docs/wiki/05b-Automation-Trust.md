@@ -251,8 +251,9 @@ alerts:
 - `below` — fires when the value is below the threshold.
 - `above` — fires when the value is above the threshold.
 - `drops_more_than` — fires when the value fell by more than the threshold (percentage
-  points for percentage metrics) versus a prior summary. `lookback_days` (default 7) sets
-  how far back the prior is read; it is ignored by `below`/`above`.
+  points for percentage metrics) versus a prior summary. `lookback_days` (default 7, 1 to
+  3650) sets how far back the prior is read; a rule outside that range is ignored and Config
+  Doctor names it. `below`/`above` do not read it.
 
 **Metric keys.** 42 in all: 23 are percentages or 0–100 scores and 19 are
 whole-number counts (one, `server_credential_days_left`, counts whole days and is evaluated once per credential, `below` only). The mobile, Jamf Protect and Jamf Security Cloud keys never fire for a
