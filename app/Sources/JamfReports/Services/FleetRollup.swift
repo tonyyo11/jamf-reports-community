@@ -253,9 +253,7 @@ struct FleetRollup: Sendable, Equatable {
         for pair in pairs {
             for reach in [ScopeReach.macs, .security]
             where !DailySummary.scopeComparable(reach, pair.current, pair.prior) {
-                let uncounted = [pair.current, pair.prior].contains {
-                    $0?.scopeBasis(reach) == DailySummary.uncountedScope
-                }
+                let uncounted = DailySummary.scopeUncounted(reach, pair.current, pair.prior)
                 if uncounted { result.unknown.insert(reach) } else { result.changed.insert(reach) }
             }
         }
