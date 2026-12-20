@@ -222,6 +222,8 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         let pending = try XCTUnwrap(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
         XCTAssertEqual(pending.done, 0, "set up: no step is done")
         let before = try tree()
+        let noted = WorkspaceMergeJournal.started(target: tgt, appSupport: support)
+        let supportBefore = supportFiles()
 
         do {
             try await WorkspaceMergeExecutor.run(
@@ -237,5 +239,7 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
 
         XCTAssertEqual(try tree(), before)
         XCTAssertEqual(WorkspaceMergeJournal.pending(target: tgt, appSupport: support)?.done, 0)
+        XCTAssertEqual(WorkspaceMergeJournal.started(target: tgt, appSupport: support), noted)
+        XCTAssertEqual(supportFiles(), supportBefore)
     }
 }
