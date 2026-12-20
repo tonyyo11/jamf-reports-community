@@ -437,7 +437,8 @@ struct TrendsHeroModel {
         if metric == .securityScore, !demoMode,
            let note = store.securityScoreDefinitionNote(edrAgentName: edrAgentName) {
             return note
-        } else if metric.isDeployment, let note = store.deploymentLevelsNote(metric: metric) {
+        } else if metric.isDeployment, !demoMode,
+                  let note = store.deploymentLevelsNote(metric: metric) {
             return note
         } else if let changed = changes.last {
             let day = changed.formatted(.dateTime.month(.abbreviated).day())

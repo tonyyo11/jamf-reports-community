@@ -63,12 +63,14 @@ extension HtmlReport {
     /// What every figure in the report means, written from the settings in force.
     private func definitionList(_ inputs: Inputs, glance: Glance?) -> String {
         let f = HtmlSectionFormatters.self
-        let rule = config.staleRule
-        // The score and the summary counted under the rule the snapshots allowed, which only
-        // the `computers` snapshot decides (`StaleRule.applied`).
-        let scored = SecurityScoreInputs.checkedInRule(config: config, dataDir: dataDir)
+        // The rule the snapshots allow today, which only the `computers` snapshot decides
+        // (`StaleRule.applied`): what the lists count under. The summary's figures and the
+        // score were counted under the rule their day recorded.
+        let scored = config.staleRule.applied(
+            computers: SecurityScoreInputs.computerDates(for: config.staleRule, dataDir: dataDir))
+        let recorded = Self.staleFigureRule(inputs, configured: scored)
         let factorText = config.resolvedScoreFactors.map {
-            "\($0.label(staleDays: scored.days, staleBasis: scored.basis)) "
+            "\($0.label(staleDays: recorded.days, staleBasis: recorded.basis)) "
                 + SecurityScoreFactor.weightText($0.weight)
         }.joined(separator: ", ")
         let compliance: String
@@ -86,12 +88,17 @@ extension HtmlReport {
             "Each change compares the newest daily summary with the one dated \($0), about "
                 + "seven days earlier. A figure measured differently then and now shows no change."
         } ?? "There is no earlier daily summary to compare with."
+        var stale = "A Mac with no \(recorded.basisPhrase) for more than \(recorded.days) days "
+            + "(thresholds.stale_device_days and stale_basis). At a glance counts from the "
+            + "daily summary, which includes Macs enrolled without the Jamf binary; the "
+            + "lists count from the computers snapshot and show those Macs under their own "
+            + "reason."
+        if recorded != scored {
+            stale += " The summary counted under the rule its day recorded; the lists count a "
+                + "Mac with no \(scored.basisPhrase) for more than \(scored.days) days."
+        }
         let entries: [(String, String)] = [
-            ("Stale", "A Mac with no \(scored.basisPhrase) for more than \(rule.days) days "
-                + "(thresholds.stale_device_days and stale_basis). At a glance counts from the "
-                + "daily summary, which includes Macs enrolled without the Jamf binary; the "
-                + "lists count from the computers snapshot and show those Macs under their own "
-                + "reason."),
+            ("Stale", stale),
             ("P0 security gap", "A Mac measured off for FileVault, SIP or Firewall at the Fail "
                 + "level, counted once per control."),
             ("P1 security gap", "A Mac measured off for Gatekeeper at the Fail level."),

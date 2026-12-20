@@ -225,14 +225,14 @@ extension DailySummary {
     /// The day read the Macs and left every one out (Decision 6): it has a Mac key, no kept Mac
     /// and a left-out count above 0. Read from the day's own marker, so no field is stored for it.
     var macsMeasuredEmpty: Bool {
-        fleetScope?.macsKey != nil && totalDevices == 0 && (fleetScope?.macsLeftOut ?? 0) > 0
+        fleetScope?.scopesMacs == true && totalDevices == 0 && (fleetScope?.macsLeftOut ?? 0) > 0
     }
 
     /// The day read the mobile devices and left every one out: a mobile key, a kept count of 0
     /// and a left-out count above 0. The figures are nil, as a population with no kept row has
     /// none, which `filling` must not read as "not measured".
     var mobileMeasuredEmpty: Bool {
-        fleetScope?.mobileKey != nil && mobileDeviceCount == 0
+        fleetScope?.scopesMobile == true && mobileDeviceCount == 0
             && (fleetScope?.mobileLeftOut ?? 0) > 0
     }
 
@@ -336,13 +336,13 @@ extension RecordedFleetScope {
     /// Whether the mobile list `devices` leaves out, under `scope`, the mobile devices this
     /// marker says the day left out (the same counts as `describes` compares for the Macs).
     func describesMobile(_ devices: [MobileDeviceInventoryItem], under scope: FleetScope) -> Bool {
-        guard mobileKey != nil, let mobileLeftOut else { return false }
+        guard scopesMobile, let mobileLeftOut else { return false }
         let split = scope.partition(devices, managed: MobileSummary.managedFlag(of:))
         return mobileLeftOut == split.leftOut && (mobileUnknown ?? 0) == split.unknown
     }
 
     func describes(_ keys: UnmanagedKeys) -> Bool {
-        guard macsKey != nil, let macsLeftOut else { return false }
+        guard scopesMacs, let macsLeftOut else { return false }
         return macsLeftOut == keys.unmanagedCount && (macsUnknown ?? 0) == keys.unknownCount
             && Set(unreadableSources ?? []) == Set(keys.unreadable.map(\.rawValue))
     }

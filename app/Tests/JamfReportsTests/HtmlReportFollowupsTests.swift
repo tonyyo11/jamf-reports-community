@@ -33,7 +33,7 @@ final class HtmlReportFollowupsTests: XCTestCase {
     private func workspace(
         yaml: String = "",
         snapshots: [(kind: String, rows: [[String: Any]])] = [],
-        staleCount: Int? = nil
+        staleCount: Int? = nil, countedRule: RecordedStaleRule? = nil
     ) throws -> HtmlReport {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
@@ -49,7 +49,7 @@ final class HtmlReportFollowupsTests: XCTestCase {
                 totalDevices: 20, fileVaultPct: 95, compliancePct: 85, staleCount: staleCount,
                 osCurrentPct: 60, crowdstrikePct: nil, patchPct: 70, source: "jamf-cli",
                 provenance: nil, securityScore: 80, actionItemsP0: 1, complianceIsProxy: true,
-                patchPctBasis: DailySummary.deviceWeightedPatchBasis)
+                patchPctBasis: DailySummary.deviceWeightedPatchBasis, staleRule: countedRule)
             try GoldenFleetWorkspace.writeJSON(
                 try JSONSerialization.jsonObject(with: JSONEncoder().encode(summary)),
                 to: root.appendingPathComponent("snapshots/summaries/summary_\(summary.date).json"))
@@ -87,6 +87,25 @@ final class HtmlReportFollowupsTests: XCTestCase {
         XCTAssertEqual(stale.anchor, "intervention-list")
     }
 
+    /// The stale figure is the day's own count, measured under the rule the day recorded: the
+    /// check-in alone when the configured basis needs a `computers` snapshot the run lacked. The
+    /// sentence names that rule, not the configured one the figure did not use.
+    func testTheStaleSentenceNamesTheRuleTheDayWasCountedUnder() throws {
+        let both = "thresholds:\n  stale_basis: [check_in, inventory]\n"
+        let counted = try workspace(
+            yaml: both, staleCount: 2, countedRule: RecordedStaleRule(StaleRule(days: 30)))
+        XCTAssertEqual(
+            counted.attentionItems(counted.loadInputs(for: Set(SectionID.allCases)), shown: [])
+                .first?.text,
+            "2 Macs have not checked in for more than 30 days.")
+        let unrecorded = try workspace(yaml: both, staleCount: 2)
+        XCTAssertEqual(
+            unrecorded.attentionItems(
+                unrecorded.loadInputs(for: Set(SectionID.allCases)), shown: []).first?.text,
+            "2 Macs have gone more than 30 days without a check-in or inventory update.",
+            "a day that records no rule takes the configured one")
+    }
+
     func testNothingIsAddedWithoutBinaryMissingMacsOrWithoutTheSnapshot() throws {
         let plain = [computer("Healthy", managed: true, checkIn: 2),
                      computer("StaleOnly", managed: true, checkIn: 60)]
@@ -116,6 +135,65 @@ final class HtmlReportFollowupsTests: XCTestCase {
         XCTAssertEqual(
             report.groupSummary(.devices, shown: [], inputs: inputs),
             "3 Macs idle over 30 days (includes 2 without the Jamf binary, listed apart)")
+    }
+
+    /// The Devices headline's days are the day's own: a count taken under 14 days is not
+    /// "idle over 30 days" because the setting now says 30.
+    func testTheDevicesHeadlineNamesTheDaysTheDayWasCountedUnder() throws {
+        let report = try workspace(
+            staleCount: 3, countedRule: RecordedStaleRule(StaleRule(days: 14)))
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(
+            report.groupSummary(.devices, shown: [], inputs: inputs), "3 Macs idle over 14 days")
+        let unrecorded = try workspace(staleCount: 3)
+        XCTAssertEqual(
+            unrecorded.groupSummary(
+                .devices, shown: [],
+                inputs: unrecorded.loadInputs(for: Set(SectionID.allCases))),
+            "3 Macs idle over 30 days", "a day that records no rule takes the configured one")
+    }
+
+    /// The At a glance tile reads the newest day's stale count, so its label names the days the
+    /// day counted under, not the configured ones.
+    func testTheGlanceTileNamesTheDaysTheDayWasCountedUnder() throws {
+        func tile(_ report: HtmlReport) -> String {
+            report.buildAtAGlance(report.loadInputs(for: Set(SectionID.allCases))).html
+        }
+        let recorded = tile(try workspace(
+            staleCount: 3, countedRule: RecordedStaleRule(StaleRule(days: 14))))
+        XCTAssertTrue(recorded.contains("Stale Macs (&gt;14 days)"), recorded)
+        XCTAssertFalse(recorded.contains("30 days"), recorded)
+        XCTAssertTrue(
+            tile(try workspace(staleCount: 3)).contains("Stale Macs (&gt;30 days)"),
+            "a day that records no rule takes the configured one")
+    }
+
+    /// The appendix words the day's figures by the rule the day recorded and the lists by the
+    /// rule the snapshots allow today, and says so only when the two differ.
+    func testTheAppendixWordsTheStaleRuleTheDayWasCountedUnder() throws {
+        let both = "thresholds:\n  stale_basis: [check_in, inventory]\n"
+        let snapshots: [(kind: String, rows: [[String: Any]])] = [("computers", depFleet)]
+        func appendix(_ report: HtmlReport) -> String {
+            report.buildAuditAppendix(
+                report.loadInputs(for: Set(SectionID.allCases)), omissions: [], glance: nil)
+        }
+        let other = try workspace(
+            yaml: both, snapshots: snapshots, staleCount: 3,
+            countedRule: RecordedStaleRule(StaleRule(days: 14)))
+        let text = appendix(other)
+        XCTAssertTrue(
+            text.contains("A Mac with no check-in for more than 14 days"), text)
+        XCTAssertTrue(
+            text.contains("the lists count a Mac with no check-in or inventory update for more "
+                + "than 30 days"), text)
+        let same = try workspace(
+            yaml: both, snapshots: snapshots, staleCount: 3,
+            countedRule: RecordedStaleRule(StaleRule(
+                days: 30, basis: [.checkIn, .inventory])))
+        let sameText = appendix(same)
+        XCTAssertTrue(sameText.contains(
+            "A Mac with no check-in or inventory update for more than 30 days"), sameText)
+        XCTAssertFalse(sameText.contains("its day recorded"), sameText)
     }
 
     func testThePatchShareIsComputedFromTheCountsNotTheRoundedText() throws {

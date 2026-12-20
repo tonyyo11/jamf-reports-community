@@ -62,9 +62,10 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
             return snapshot
         }
         // A row beside its measured share names the dates that share counted (`applied`), not
-        // the saved setting, which a missing `computers` snapshot cannot honour.
-        snapshot.staleBasis = SecurityScoreInputs
-            .checkedInRule(config: config, dataDir: dataDir).basis
+        // the saved setting, which a missing `computers` snapshot cannot honour; both read the
+        // one `computers` read.
+        let dates = SecurityScoreInputs.computerDates(for: config.staleRule, dataDir: dataDir)
+        snapshot.staleBasis = config.staleRule.applied(computers: dates).basis
         var candidates: [SecurityScoreFactor] = config.resolvedSecurityPolicy.scoreFactors ?? []
         candidates += SecurityScoreFactor.nativeDefaults
         candidates += snapshot.agents.map { SecurityScoreFactor(.agent, weight: 1, target: $0) }
@@ -76,7 +77,8 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         // share the score will count under the saved fleet scope.
         let posture = SecurityPostureService.load(profile: profile, scope: scope)
         snapshot.measures = SecurityPostureService.measures(
-            for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config)
+            for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config,
+            computerDates: dates)
         snapshot.scopeNote = posture.scopeNote
         return snapshot
     }

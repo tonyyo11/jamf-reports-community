@@ -30,7 +30,7 @@ final class SchoolMatchInventoryTests: XCTestCase {
         let result = ReportEngine.protectSummaryFigures(
             dataDir: dataDir, workspace: try WorkspaceID(validating: profile),
             landed: ["protect-computers"], school: true, now: anchor, keys: nil,
-            onLine: { lines.add($0.text) })
+            withheldReason: nil, onLine: { lines.add($0.text) })
         return try XCTUnwrap(result?.computers)
     }
 

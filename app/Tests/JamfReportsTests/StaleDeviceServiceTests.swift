@@ -362,6 +362,29 @@ final class StaleDeviceServiceTests: XCTestCase {
         XCTAssertTrue(csv.contains("Dormant"), "Dormant tier label must appear")
     }
 
+    /// A Mac a source flags stale and that has no date is in the first stale tier, so Export CSV
+    /// lists it as Offline and the copied email list holds its address; a Mac with neither a
+    /// date nor a flag is "Not counted" and in no tier's list.
+    func testAFlaggedMacWithNoDateIsInTheCSVAndTheEmailList() {
+        var flagged = DeviceInventoryRecord.empty(id: "f1", source: "test")
+        flagged.name = "Flagged-Mac"
+        flagged.email = "flagged@example.com"
+        flagged.stale = true
+        var unknown = DeviceInventoryRecord.empty(id: "u1", source: "test")
+        unknown.name = "Unknown-Mac"
+        unknown.email = "unknown@example.com"
+        let snapshot = StaleDeviceService.snapshot(from: [flagged, unknown])
+        let csv = StaleDeviceService.outreachCSV(snapshot)
+        XCTAssertTrue(csv.contains("Flagged-Mac,"), csv)
+        XCTAssertTrue(csv.contains("flagged@example.com,,Offline\n"), csv)
+        XCTAssertTrue(csv.contains("unknown@example.com,,Not counted\n"), csv)
+        let offline = snapshot.devicesByTier[.offline] ?? []
+        XCTAssertEqual(offline.map(\.name), ["Flagged-Mac"])
+        let copied = StaleDeviceService.recipientList(from: offline.map(\.email))
+        XCTAssertEqual(copied.list, "flagged@example.com")
+        XCTAssertEqual(snapshot.undatedDevices.map(\.name), ["Unknown-Mac"])
+    }
+
     func testOutreachCSVRowColumnCount() {
         var record = DeviceInventoryRecord.empty(id: "r1", source: "test")
         record.name = "Test-Mac"

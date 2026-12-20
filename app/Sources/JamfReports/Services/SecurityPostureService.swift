@@ -132,11 +132,14 @@ struct SecurityPostureService: Sendable {
                     note.wholeFleetFigures, snapshot: snapshot, factors: factors)
                 snapshot.scopeNote = note
             }
+            // One read of the `computers` dates for the share and the label beside it.
+            let staleRule = config?.staleRule ?? StaleRule(days: 30)
+            let dates = SecurityScoreInputs.computerDates(for: staleRule, dataDir: dir)
             snapshot.scoreMeasures = measures(
-                for: factors, snapshot: snapshot, scope: scope, dataDir: dir, config: config)
+                for: factors, snapshot: snapshot, scope: scope, dataDir: dir, config: config,
+                computerDates: dates)
             snapshot.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
-            snapshot.staleBasis = SecurityScoreInputs.checkedInRule(
-                config: config, dataDir: dir).basis
+            snapshot.staleBasis = staleRule.applied(computers: dates).basis
             return snapshot
         } catch let LoadError.decodeFailed(reason) {
             return .failed(L("Couldn't read the latest security snapshot — \(reason)."))
@@ -184,16 +187,16 @@ struct SecurityPostureService: Sendable {
     /// What `factors` measured, the one read behind the Security Posture score and the Scoring
     /// tab. The shares count the kept Macs; the agent factor, a product's own count, stays on
     /// the whole fleet, and the score reads the kept Macs' rows only when the shares do.
+    /// `computerDates` is the caller's read (`SecurityScoreInputs.computerDates(for:dataDir:)`).
     static func measures(
         for factors: [SecurityScoreFactor], snapshot: Snapshot, scope: FleetScope, dataDir: URL,
-        config: ReportConfig?
+        config: ReportConfig?, computerDates: ComputerDateIndex?
     ) -> [String: SecurityScoreMeasure] {
         let recounted = snapshot.wholeFleetCounts != nil
         return SecurityScoreInputs.measures(
             for: factors, fleet: snapshot.fleetCounts, wholeFleet: snapshot.wholeFleetCounts,
             wholeFleetMacs: snapshot.wholeFleetMacs, sources: SecurityScoreInputs.load(
-                dataDir: dataDir, factors: factors,
-                staleRule: config?.staleRule ?? StaleRule(days: 30),
+                dataDir: dataDir, factors: factors, computerDates: computerDates,
                 scope: recounted ? scope : .whole,
                 keys: recounted ? SummaryScopeRun.keys(scope: scope, dataDir: dataDir) : nil),
             config: config, now: Date())

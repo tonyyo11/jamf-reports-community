@@ -136,6 +136,8 @@ extension HtmlReport {
         }
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.
         var management: ManagementHealth?
+        /// Which Mac each `computers` row is and what the follow-up list says about it.
+        var interventions = ManagementReport.Interventions.none
         /// The enrollment safety net; read only for the Needs attention sentence.
         var safetyNet: EnrollmentSafetyNet?
         /// The newest `device-enrollment-instances` snapshot, with its not-collected and
@@ -215,6 +217,26 @@ extension HtmlReport {
             return []
         }
 
+        /// `device-compliance` as the workbook and the summary read it: a list or a `results`
+        /// envelope. A file there that is neither is said in the run's log, not read as no rows.
+        func complianceRows() -> [[String: Any]] {
+            for kind in CoreDashboard.complianceKinds {
+                guard let url = newestSnapshotURL(kind: kind) else { continue }
+                guard let found = ReportEngine.snapshotRows(
+                    BoundedFile.readLogged(url, inside: dataDir))
+                else {
+                    ManagementReport.noteComplianceUnreadable(onLine: onLine)
+                    return []
+                }
+                guard !found.isEmpty else { continue }
+                sources.append(.init(
+                    label: "Device compliance", kind: kind,
+                    date: FileManager.snapshotDate(of: url)))
+                return found
+            }
+            return []
+        }
+
         inputs.security = rows("Security report", ["security"])
         inputs.overview = rows("Overview", ["overview"])
         inputs.patchStatus = rows("Patch status", ["patch-status"])
@@ -224,7 +246,7 @@ extension HtmlReport {
             rows("Profile status", ["profile-status"]), uniqueKey: "unique_profiles")
         inputs.appStatus = failureReport(
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
-        inputs.deviceCompliance = rows("Device compliance", CoreDashboard.complianceKinds)
+        inputs.deviceCompliance = complianceRows()
         inputs.patchFailures = rows(
             "Patch device failures", ["patch-device-failures", "patch-failures"])
         inputs.updateFailures = Self.updateFailureRows(
@@ -275,17 +297,28 @@ extension HtmlReport {
             inputs.securityUnmatchedMacs = security.unmatchedMacs
             applyScope(run, security: security, to: &inputs)
         }
-        inputs.staleMacCount = staleComputers(inputs.macRows, now: now).count
-        inputs.binaryMissingCount = binaryMissingComputers(inputs.computers).count
-        if run != nil { inputs.keptBinaryMissingCount = binaryMissingComputers(inputs.macRows).count }
-        inputs.contactGapCounts = contactGapCounts(inputs.macRows, now: now)
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
+        let merged = ManagementReport.merged(
+            computers: inputs.computers, compliance: inputs.deviceCompliance, now: now,
+            onLine: onLine)
         inputs.management = ManagementReport.health(
-            computers: inputs.computers, rule: config.staleRule, warningDays: warningDays,
+            merged: merged, rule: config.staleRule, warningDays: warningDays,
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
             sections: MacSectionFacts.load(dataDir: dataDir, now: now),
-            diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)
+            diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
+        inputs.interventions = ManagementReport.Interventions(
+            merged: merged, health: inputs.management)
+        // Counted one row per Mac, as the follow-up list holds them, so a Mac listed twice is one
+        // Mac in a sentence as it is in the table.
+        func perMac(_ rows: [[String: Any]]) -> [[String: Any]] {
+            rowsOnePerMac(rows, interventions: inputs.interventions, now: now)
+        }
+        let macs = perMac(inputs.macRows)
+        inputs.staleMacCount = staleComputers(macs, now: now).count
+        inputs.binaryMissingCount = binaryMissingComputers(perMac(inputs.computers)).count
+        if run != nil { inputs.keptBinaryMissingCount = binaryMissingComputers(macs).count }
+        inputs.contactGapCounts = contactGapCounts(macs, now: now)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {

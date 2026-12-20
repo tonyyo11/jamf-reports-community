@@ -40,6 +40,9 @@ enum ScoreCardFigures {
         // against a different day than FileVault in the same render.
         // The printed value, so a card and the Trends hero never read two numbers for one point.
         let values = demoValues ?? points.map(\.printedValue)
+        // The Stale card's count is the newest day's, so it names the days that day counted under.
+        var named = labels
+        named.staleDays = staleRule.days
         let comparisonDate: Date? = points.count >= 2 ? points[points.count - 2].date : nil
         let lastValue = values.last
         let current = lastValue ?? 0
@@ -50,7 +53,7 @@ enum ScoreCardFigures {
         }()
         return ScoreCardFigure(
             metric: metric,
-            title: metric.displayLabel(labels),
+            title: metric.displayLabel(named),
             valueText: valueText,
             subText: crossed.flatMap { IssuesBlockText.cardCaption($0, format: format) }
                 ?? subText(metric: metric, values: values, comparisonDate: comparisonDate,

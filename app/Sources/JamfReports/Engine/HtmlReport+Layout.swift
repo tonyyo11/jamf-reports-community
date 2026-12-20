@@ -266,7 +266,8 @@ extension HtmlReport {
         case .osCurrency: return buildOSCurrencySection()
         case .interventionList:
             return buildInterventionList(
-                computersInventory: inputs.interventionRows, now: now, management: inputs.management)
+                computersInventory: inputs.interventionRows, now: now,
+                interventions: inputs.interventions)
         case .policyTable: return buildPolicyHealthSection(inputs.policyStatus)
         case .profileTable:
             return buildProfileStatusSection(
@@ -336,7 +337,7 @@ extension HtmlReport {
                 }
             }
         case .devices:
-            let days = config.thresholds?.resolvedStaleDays ?? 30
+            let days = Self.staleFigureRule(inputs, configured: config.staleRule).days
             let stale = Self.staleFigure(inputs)
             var idle = "\(f.plural(stale.count, "Mac")) idle over \(days) days"
             if stale.includingBinaryMissing > 0 {

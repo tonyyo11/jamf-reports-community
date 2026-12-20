@@ -215,7 +215,10 @@ struct PresentSnapshotBuilder {
                 DemoData.trends(for: $0, scope: settings.scope)[metric] ?? []
             },
             comparable: demo != nil || store.latestValuesComparable(metric: metric),
-            labels: labels, format: settings.percentFormat, staleRule: settings.staleRule,
+            labels: labels, format: settings.percentFormat,
+            staleRule: demo == nil
+                ? newest?.countedRule(orElse: settings.staleRule) ?? settings.staleRule
+                : settings.staleRule,
             unaged: demo == nil ? newest?.unagedMacs : nil)
     }
 

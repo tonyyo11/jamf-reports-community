@@ -125,7 +125,8 @@ final class SecurityScoreInputsTests: XCTestCase {
         let factors = config.resolvedScoreFactors
         let measures = SecurityScoreInputs.measures(
             for: factors, fleet: try fleetCounts(),
-            sources: SecurityScoreInputs.load(dataDir: dataDir, factors: factors),
+            sources: SecurityScoreInputs.load(
+                dataDir: dataDir, factors: factors, computerDates: nil),
             config: config)
         return SecurityScoreCalculator.score(factors: factors, measures: measures)
     }
@@ -197,7 +198,8 @@ final class SecurityScoreInputsTests: XCTestCase {
         try writeWorkspace(withEAResults: false)
         let config = try load()
         let factors = config.resolvedScoreFactors
-        let sources = SecurityScoreInputs.load(dataDir: dataDir, factors: factors)
+        let sources = SecurityScoreInputs.load(
+            dataDir: dataDir, factors: factors, computerDates: nil)
         XCTAssertNil(sources.eaRows)
         let measures = SecurityScoreInputs.measures(
             for: factors, fleet: try fleetCounts(), sources: sources, config: config)
@@ -210,7 +212,7 @@ final class SecurityScoreInputsTests: XCTestCase {
         try writeWorkspace()
         try writeNativeSnapshots()
         let controls = SecurityScoreInputs.load(
-            dataDir: dataDir, factors: [SecurityScoreFactor(.sip, weight: 1)])
+            dataDir: dataDir, factors: [SecurityScoreFactor(.sip, weight: 1)], computerDates: nil)
         XCTAssertNil(controls.computers)
         XCTAssertNil(controls.sofa)
         XCTAssertNil(controls.patchRows)
@@ -218,14 +220,16 @@ final class SecurityScoreInputsTests: XCTestCase {
         XCTAssertNil(controls.eaRows)
 
         let osOnly = SecurityScoreInputs.load(
-            dataDir: dataDir, factors: [SecurityScoreFactor(.osCurrent, weight: 1)])
+            dataDir: dataDir, factors: [SecurityScoreFactor(.osCurrent, weight: 1)],
+            computerDates: nil)
         XCTAssertEqual(osOnly.computers?.count, 4)
         XCTAssertNotNil(osOnly.sofa)
         XCTAssertNil(osOnly.patchRows)
 
         let all = SecurityScoreInputs.load(
             dataDir: dataDir, factors: SecurityScoreFactor.nativeDefaults
-                + [SecurityScoreFactor(.agent, weight: 1, target: "Falcon")])
+                + [SecurityScoreFactor(.agent, weight: 1, target: "Falcon")],
+            computerDates: nil)
         XCTAssertEqual(all.patchRows?.count, 1)
         XCTAssertEqual(all.complianceRows?.count, 10)
         XCTAssertEqual(all.eaRows?.count, 20)

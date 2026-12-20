@@ -949,7 +949,6 @@ extension DailySummary {
             .flatMap { [$0.met, $0.of] }
         let deployments = [appInstallersHealth, patchPolicyHealth].compactMap { $0 }
             .flatMap { [$0.judged, $0.atWarning, $0.atCritical, $0.minimumInScope] }
-        let managementCounts = management?.shares.flatMap { [$0.met, $0.of] } ?? []
         // Built in steps: one long `+` chain is too slow for the Swift 6.1 type checker.
         let singles: [Int?] = [protectComputerCount, protectOpenAlerts, securityCloudDeviceCount,
                                jamfProNotificationCount, lapsPendingCount, adeSyncFailingCount,
@@ -959,7 +958,6 @@ extension DailySummary {
         counts += maps
         counts += pairs
         counts += deployments
-        counts += managementCounts
         counts += lastSeenBuckets?.computers?.values ?? []
         counts += lastSeenBuckets?.mobile?.values ?? []
         counts += lastSeenBuckets?.mobilePlatforms?.values.flatMap(\.values) ?? []
@@ -986,7 +984,6 @@ extension DailySummary {
         }
         for group in [appInstallersHealth, patchPolicyHealth].compactMap({ $0 })
         where !group.isConsistent { return false }
-        if management?.isConsistent == false { return false }
         return true
     }
 }

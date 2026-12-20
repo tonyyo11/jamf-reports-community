@@ -525,10 +525,13 @@ enum ScheduledRunSignals {
         ledger.recordCredentials(newCredentialHits, now: now)
     }
 
-    /// Pure hit computation: group the resolved rules by lookback, pick a strict
-    /// prior per group, and evaluate. Sorted by dedup key so the card's fact
-    /// order is stable (Dictionary grouping order is nondeterministic).
-    /// `history` is the full ascending-sorted summary list including `current`.
+    /// Pure hit computation: group the resolved rules by lookback and, for a drop rule, by the
+    /// metric it judges, pick a strict prior per group, and evaluate. A prior is chosen per
+    /// metric: one prior for a lookback would be the newest day carrying either of two drop
+    /// metrics, and a day carrying only one of them would leave the other's rule nothing to
+    /// measure against, so no alert fires. Sorted by dedup key so the card's fact order is stable
+    /// (Dictionary grouping order is nondeterministic). `history` is the full ascending-sorted
+    /// summary list including `current`.
     static func evaluateHits(
         rules: [AlertRule],
         current: DailySummary,
@@ -536,17 +539,21 @@ enum ScheduledRunSignals {
         format: PercentFormat = .standard
     ) -> [MetricAlertHit] {
         let candidates = Array(history.dropLast())  // everything older than `current`
+        // Only drops_more_than consumes a prior, so below/above rules share one group per
+        // lookback and ignore it.
+        struct PriorKey: Hashable {
+            let lookbackDays: Int
+            let dropMetric: AlertMetric?
+        }
         var hits: [MetricAlertHit] = []
-        for (lookback, group) in Dictionary(grouping: rules, by: { $0.resolvedLookbackDays }) {
-            // Only drops_more_than consumes a prior, so drive the metric-aware
-            // selection off the drop rules' metrics; below/above ignore it.
-            let dropMetrics = Set(
-                group.filter { $0.resolvedComparison == .dropsMoreThan }
-                    .compactMap { $0.resolvedMetric }
-            )
+        for (key, group) in Dictionary(grouping: rules, by: {
+            PriorKey(
+                lookbackDays: $0.resolvedLookbackDays,
+                dropMetric: $0.resolvedComparison == .dropsMoreThan ? $0.resolvedMetric : nil)
+        }) {
             let prior = strictPrior(
                 candidates: candidates, current: current,
-                metrics: dropMetrics, lookbackDays: lookback
+                metrics: key.dropMetric.map { [$0] } ?? [], lookbackDays: key.lookbackDays
             )
             hits.append(contentsOf:
                 MetricAlertEvaluator.evaluate(

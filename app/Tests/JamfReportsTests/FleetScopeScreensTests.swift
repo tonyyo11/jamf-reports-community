@@ -236,7 +236,7 @@ final class FleetScopeScreensTests: XCTestCase {
         let candidates = SecurityScoreFactor.nativeDefaults
         let measured = SecurityPostureService.measures(
             for: candidates, snapshot: posture, scope: Self.on, dataDir: dataDir,
-            config: try? ConfigLoader.loadFromString(Self.configText))
+            config: try? ConfigLoader.loadFromString(Self.configText), computerDates: nil)
         for factor in candidates {
             XCTAssertEqual(
                 measured[factor.key], posture.scoreMeasures[factor.key], "\(factor.key)")

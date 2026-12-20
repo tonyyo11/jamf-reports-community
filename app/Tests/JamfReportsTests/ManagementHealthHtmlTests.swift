@@ -153,8 +153,7 @@ final class ManagementHealthHtmlTests: XCTestCase {
             mac(5, profile: -2, approved: false),
         ])
         let macs = pair.0.interventionMacs(
-            pair.1.computers, now: Date(),
-            management: ManagementReport.interventionFindings(pair.1.management))
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
         let byName = Dictionary(uniqueKeysWithValues: macs.map {
             (pair.0.inventoryName($0.item), $0.reason)
         })
@@ -169,13 +168,27 @@ final class ManagementHealthHtmlTests: XCTestCase {
     func testTheListHasItsTitleNoteAndEscapesText() throws {
         let pair = try report([mac(1, name: "<b>Mac</b> & co", profile: -5)])
         let html = pair.0.buildInterventionList(
-            computersInventory: pair.1.computers, now: Date(), management: pair.1.management).html
+            computersInventory: pair.1.computers, now: Date(),
+            interventions: pair.1.interventions).html
         XCTAssertTrue(html.contains("Macs to follow up (1)"), html)
         XCTAssertTrue(html.contains("1 with a management finding"), html)
         XCTAssertTrue(html.contains("MDM profile expired"), html)
         XCTAssertTrue(html.contains("&lt;b&gt;Mac&lt;/b&gt; &amp; co"), html)
         XCTAssertFalse(html.contains("&amp;lt;"), "escaped once")
         XCTAssertFalse(html.contains("<b>Mac</b>"))
+    }
+
+    /// The rendered report hands the management findings to the follow-up list, not only the
+    /// builder when a test calls it with them.
+    func testTheRenderedReportCarriesTheFindingsOnTheList() async throws {
+        let pair = try report([mac(1, profile: -5)])
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let out = folder.appendingPathComponent("report.html")
+        try await pair.0.generate(outputURL: out, sections: [.interventionList])
+        let html = try String(contentsOf: out, encoding: .utf8)
+        XCTAssertTrue(html.contains("1 with a management finding"), html)
     }
 
     func testWithoutManagementTheListIsUnchanged() throws {

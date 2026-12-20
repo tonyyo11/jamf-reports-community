@@ -432,9 +432,11 @@ notify:
 #   drops_more_than rule is skipped across a change of the levels set under thresholds)
 #   Management health (a Jamf Pro workspace that collects the computer inventory):
 #   mdm_profile_not_expired_pct, user_approved_mdm_pct, automated_enrollment_pct,
-#   attested_pct   (0–100, over the managed Macs that report the field; attested leaves out
-#   Macs that cannot attest; a drops_more_than rule is skipped across a change of what the
-#   share counts)
+#   attested_pct   (0–100, over the managed Macs that report the field; each Mac counts once,
+#   from its computers and device-compliance rows merged as the Devices screen merges them,
+#   and a Mac whose rows disagree on the field is in no share; attested leaves out Macs that
+#   cannot attest; a drops_more_than rule is skipped across a change of what the share
+#   counts)
 # when — one of:
 #   below            fires when the value is below threshold
 #   above            fires when the value is above threshold
