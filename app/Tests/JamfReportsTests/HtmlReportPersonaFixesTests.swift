@@ -17,12 +17,8 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
             ("policy-status", "policy-status"), ("computers-list", "computers"),
             ("mobile-devices-list", "mobile-devices-list"),
         ] {
-            try FileManager.default.createDirectory(
-                at: dataDir.appendingPathComponent(folder).deletingLastPathComponent(),
-                withIntermediateDirectories: true)
-            try FileManager.default.copyItem(
-                at: TestFixtures.dir("jamf-cli-data/\(kind)"),
-                to: dataDir.appendingPathComponent(folder))
+            try TestFixtures.copyDir(
+                "jamf-cli-data/\(kind)", to: dataDir.appendingPathComponent(folder))
         }
         return HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
     }
