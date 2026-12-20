@@ -703,6 +703,10 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         let said = "[info] Security Cloud match left out: "
             + "the mobile device snapshot could not be read"
         XCTAssertEqual(lines.all.filter { $0 == said }.count, 1)
+        XCTAssertNil(first.matchesCarried, "a share this run measured is not marked")
+        XCTAssertEqual(
+            later.matchesCarried, CarriedMatches(securityCloud: true),
+            "the kept share is named on the day, so a rule on today's figure skips it")
     }
 
     /// With the switch on, the screen rebuilds the match itself: no figure over the Macs alone.
