@@ -24,8 +24,9 @@ struct ManagementSummary: Codable, Equatable, Sendable {
     /// never inventoried is out of it), the four source fields (`mdmProfileExpiration`, `userApprovedMDM`, `enrolledViaADE`,
     /// `attestationStatus`) and the hardware-that-cannot-attest exclusion. A change to
     /// `addProfile`, `addFlags`, `addAttestation` or that filter bumps it, so Trends and alerts
-    /// never compare two definitions. No config value moves these shares.
-    static let definition = "1"
+    /// never compare two definitions. No config value moves these shares. "1" counted one
+    /// record per raw `computers` row, "2" counts one per Mac (`ManagementReport.merged`).
+    static let definition = "2"
 
     /// Text from a file a peer can write: compared, never shown, read as nil past this length.
     static let maxBasisLength = 64

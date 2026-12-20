@@ -195,6 +195,17 @@ enum AlertMetric: String, CaseIterable, Sendable {
 }
 
 extension AlertMetric {
+    /// Whether `summary` holds this metric's figure as a share kept from an earlier run. Read
+    /// for the current day only: a day that kept it was measured that day, so it stays a valid
+    /// baseline (`value(in:)` is unchanged).
+    func isCarried(in summary: DailySummary) -> Bool {
+        switch self {
+        case .protectMatchedPct: summary.matchesCarried?.protect == true
+        case .securityCloudMatchedPct: summary.matchesCarried?.securityCloud == true
+        default: false
+        }
+    }
+
     /// The Trends series that charts the same figure this rule reads; nil when Trends has none.
     var trendMetric: TrendSeries.Metric? {
         switch self {
@@ -416,6 +427,13 @@ enum MetricAlertEvaluator {
         guard let metric = rule.resolvedMetric,
               let comparison = rule.resolvedComparison,
               let threshold = rule.threshold else { return nil }
+        // A match share the run kept from earlier in the day is not today's figure: the rule
+        // waits for a run that measures it, and its dedup key stays unspent.
+        guard !metric.isCarried(in: current) else {
+            AppLogger.event(.webhook, .notice,
+                "alert rule for \(metric.rawValue) skipped — share kept from an earlier run")
+            return nil
+        }
         // C3: a resolved rule whose metric is absent from today's summary never
         // fires (missing data is not an alert), but log once so a never-populated
         // metric is distinguishable from a metric that's present-and-not-tripped.

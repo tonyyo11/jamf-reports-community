@@ -91,6 +91,25 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(expired.evaluated, 2)
     }
 
+    /// Three rows of one Mac, one of which disagrees about user approval: the Mac keeps no
+    /// management facts whichever row comes first, so it is in no share. A third row that agrees
+    /// with the second must not bring that answer back.
+    func testAMacWhoseThreeRowsDisagreeIsInNoShareInAnyOrder() throws {
+        let orders: [[Bool]] = [[false, true, true], [true, false, true], [true, true, false]]
+        for order in orders {
+            let rows = order.map { mac(1, profile: -5, approved: $0) }
+                + [mac(3, profile: 400, approved: true)]
+            let health = ManagementReport.health(
+                computers: rows, compliance: [], rule: StaleRule(days: 30), warningDays: 90,
+                now: Date(), sections: .empty, diskLevels: .defaults, onLine: nil)
+            XCTAssertEqual(health?.managedCount, 2, "\(order)")
+            let expired = try figure(health, .profileExpired)
+            XCTAssertEqual(expired.count, 0, "\(order): the Mac's facts are not kept")
+            XCTAssertEqual(expired.evaluated, 1, "\(order)")
+            XCTAssertEqual(try figure(health, .notUserApproved).evaluated, 1, "\(order)")
+        }
+    }
+
     // MARK: - The workbook
 
     private func sheet(_ dataDir: URL) throws -> [[Int: String]] {
@@ -196,6 +215,38 @@ final class ManagementReadersMergedTests: XCTestCase {
             pair.1.computers, now: Date(),
             interventions: pair.1.interventions)
         XCTAssertEqual(macs.map { pair.0.inventorySerial($0.item) }, ["SERA"])
+    }
+
+    /// A row with no Jamf ID that the merge joined to a row with one (same serial) is that Mac's
+    /// row: its finding is found by the row's own key, not by a Jamf ID it does not carry, so
+    /// the Mac is listed whichever of its rows is kept and whichever comes first.
+    func testARowWithNoJamfIDJoinedByItsSerialKeepsTheMacsFinding() throws {
+        func row(checkedIn days: Double, withID: Bool) -> [String: Any] {
+            var row = mac(40, profile: -5, approved: true, serial: "SERQ")
+            if !withID { row.removeValue(forKey: "id") }
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["lastCheckIn"] = iso(days: days)
+            general["reportDate"] = iso(days: days)
+            general["name"] = days == -1 ? "Mac-40 (newest)" : "Mac-40"
+            row["general"] = general
+            return row
+        }
+        for identifiedIsNewest in [false, true] {
+            let pairOfRows = [row(checkedIn: identifiedIsNewest ? -1 : -3, withID: true),
+                              row(checkedIn: identifiedIsNewest ? -3 : -1, withID: false)]
+            for order in [pairOfRows, pairOfRows.reversed()] {
+                let pair = try inputs(try dataDir(
+                    order + [mac(41, profile: 400, approved: true)], folder: "jamf-cli-data"))
+                XCTAssertEqual(pair.1.management?.managedCount, 2, "one Mac on two rows")
+                let macs = pair.0.interventionMacs(
+                    pair.1.computers, now: Date(), interventions: pair.1.interventions)
+                // The row listed is the one that checked in last, with its Mac's finding.
+                XCTAssertEqual(
+                    macs.map { pair.0.inventoryName($0.item) }, ["Mac-40 (newest)"],
+                    "identified row newest: \(identifiedIsNewest)")
+                XCTAssertEqual(macs.map(\.reason), ["MDM profile expired"])
+            }
+        }
     }
 
     /// A stale Mac listed twice is one row on the list, with no management finding to tie it.
