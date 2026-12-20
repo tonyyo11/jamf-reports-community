@@ -3,8 +3,9 @@ import XCTest
 /// An unreadable config.yaml read as an absent one: `try? ConfigLoader.load(` returns nil for
 /// both, so a sweep, a send or a figure silently takes its defaults. The readers that fall back
 /// by design go through `ConfigLoader.loadBestEffort` (nil, and one warning that names the
-/// effect). A count may fall but not rise; above its baseline fails: route the new site through `loadBestEffort`, or
-/// `try` and refuse; add it here only with the reason it may stay silent.
+/// effect). A count must equal its baseline: above it, route the new site through
+/// `loadBestEffort`, or `try` and refuse, and add it here only with the reason it may stay
+/// silent; below it, lower the baseline in the same change, so a reintroduced site fails.
 final class ConfigReadClassScanTests: XCTestCase {
     private static let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -31,8 +32,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         // Screens, covered by the screen round.
         "Views/AuditView.swift": 1,
         "Views/CompliancePostureView.swift": 1,
-        "Views/SecurityCloudPartView.swift": 1,
-        "Views/SourcesView.swift": 1,
     ]
 
     private func counts() throws -> [String: Int] {
@@ -53,12 +52,20 @@ final class ConfigReadClassScanTests: XCTestCase {
     }
 
     func testNoSilentConfigReadAppearsOutsideTheBaseline() throws {
-        let grown = try counts().filter { $0.value > Self.baseline[$0.key, default: 0] }
+        let found = try counts()
+        let grown = found.filter { $0.value > Self.baseline[$0.key, default: 0] }
             .map { "\($0.key): \($0.value) (baseline \(Self.baseline[$0.key, default: 0]))" }
             .sorted()
         XCTAssertTrue(
             grown.isEmpty,
             "read config.yaml through ConfigLoader.loadBestEffort, or try and refuse:\n"
                 + grown.joined(separator: "\n"))
+        let fallen = Self.baseline.filter { found[$0.key, default: 0] < $0.value }
+            .map { "\($0.key): \(found[$0.key, default: 0]) (baseline \($0.value))" }
+            .sorted()
+        XCTAssertTrue(
+            fallen.isEmpty,
+            "a site was routed: lower its baseline so it cannot come back:\n"
+                + fallen.joined(separator: "\n"))
     }
 }
