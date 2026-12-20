@@ -107,7 +107,8 @@ final class SecurityCoverageTests: XCTestCase {
         let scoped = try XCTUnwrap(compute(scope: scopeOn).macs)
         let left = try XCTUnwrap(scoped.leftOut)
         XCTAssertEqual(left.count, 1)
-        XCTAssertEqual(keys(left, in: fleet), ["m3"], "the link lists the devices it left out")
+        XCTAssertFalse(left.differs, "a flag-read fleet: the count and the list it opens agree")
+        XCTAssertEqual(keys(left.figure, in: fleet), ["m3"], "the link lists what it left out")
         XCTAssertNil(try XCTUnwrap(compute().macs).leftOut)
     }
 

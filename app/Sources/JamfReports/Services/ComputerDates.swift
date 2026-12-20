@@ -52,20 +52,16 @@ struct ComputerDates: Sendable, Hashable {
     /// only with `security`: the HTML report builds this about nine times per Mac.
     init(item: [String: Any], security: Bool = false) {
         let general = item["general"] as? [String: Any] ?? [:]
-        let hardware = item["hardware"] as? [String: Any] ?? [:]
-        func text(_ values: [String: Any], _ keys: [String]) -> String? {
-            keys.lazy.compactMap { values[$0] as? String }
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .first { !$0.isEmpty }
-        }
+        let text = Self.text
         func date(_ values: [String: Any], _ keys: [String]) -> Date? {
             text(values, keys).flatMap(DeviceInventoryService.parseDate)
         }
         let checkIn = date(general, ["lastCheckIn", "lastContactTime", "lastContactDate"])
             ?? date(item, ["lastContactDate", "last_check_in", "last_contact"])
+        let (jamfID, serial) = Self.identifiers(of: item)
         self.init(
-            jamfID: Self.numericID(item["id"]) ?? Self.numericID(general["id"]),
-            serial: text(hardware, ["serialNumber"]) ?? text(general, ["serialNumber"]),
+            jamfID: jamfID,
+            serial: serial,
             checkIn: checkIn,
             inventory: date(general, ["reportDate", "lastReportDate"])
                 ?? date(item, ["lastReportDate"]),
@@ -78,6 +74,31 @@ struct ComputerDates: Sendable, Hashable {
         neverInventoried = NeverInventoried.isNeverInventoried(computer: item)
         hardwareEncrypted = HardwareEncryption.isHardwareEncrypted(computer: item)
         if !neverInventoried { fileVault = FileVaultValue.raw(computer: item) }
+    }
+
+    /// Only what `UnmanagedKeys` joins on: the Jamf ID, the serial and the managed flag. The
+    /// Devices loader has already parsed every row's dates, name and version into its record, so
+    /// the keys skip a second parse of them (the date formatter is most of a row's cost).
+    init(identifiersOf item: [String: Any]) {
+        let (jamfID, serial) = Self.identifiers(of: item)
+        self.init(
+            jamfID: jamfID, serial: serial,
+            managedState: DeviceInventoryService.managedFlag(ofComputer: item))
+    }
+
+    /// The one reading of a row's Jamf ID and serial, for `init(item:)` and `init(identifiersOf:)`.
+    private static func identifiers(of item: [String: Any]) -> (jamfID: String?, serial: String?) {
+        let general = item["general"] as? [String: Any] ?? [:]
+        let hardware = item["hardware"] as? [String: Any] ?? [:]
+        return (
+            numericID(item["id"]) ?? numericID(general["id"]),
+            text(hardware, ["serialNumber"]) ?? text(general, ["serialNumber"]))
+    }
+
+    private static func text(_ values: [String: Any], _ keys: [String]) -> String? {
+        keys.lazy.compactMap { values[$0] as? String }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
     }
 
     private static func numericID(_ value: Any?) -> String? {

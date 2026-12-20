@@ -285,9 +285,9 @@ enum OverviewLiveDataLoader {
         let counts = baseline.flatMap { base in
             eaRows.map { failureCounts(rows: $0, countColumn: base.failuresCountColumn) }
         } ?? [:]
-        // The table lists the Macs its "of N Macs" label counts; a Mac with no readable flag stays.
-        let kept = scope.partition(
-            inventory.devices, managed: { BinaryMissing.managed($0.managedState) }).kept
+        // The table lists the Macs its "of N Macs" label counts, the ones the summary keeps; a Mac
+        // the keys cannot place stays.
+        let kept = scope.partition(inventory.devices, keys: inventory.keys).kept
         data.recentDevices = recentDevices(kept, limit: recentLimit).map { record in
             RecentDeviceRow(
                 record: record,

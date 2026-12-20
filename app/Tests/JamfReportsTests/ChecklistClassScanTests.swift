@@ -48,6 +48,21 @@ final class ChecklistClassScanTests: XCTestCase {
             "read a workspace file through BoundedFile or confinedFolder (class 5)")
     }
 
+    /// Membership by keys: a per-row Mac screen asks the keys which Macs the summary leaves out,
+    /// so a list and the summary agree. Reading the record's own managed text, or the Managed-off
+    /// reading, to decide who is left out brings back the two-rules split.
+    func testNoScreenLeavesAMacOutByTheRecordsOwnFlag() throws {
+        assertNoGrowth(
+            try counts(
+                #"BinaryMissing\.(managed|isUnmanaged)\([^)]*managedState|keeps\(managedText"#),
+            ChecklistScanBaselines.ownFlagMembership,
+            "ask UnmanagedKeys through FleetScope.partition(_:keys:) or keeps(_:keys:)")
+        assertNoGrowth(
+            try counts(#"\.reading\(\.managed, *\.off\)"#),
+            ChecklistScanBaselines.managedOffReadings,
+            "membership is FleetScope.keptPredicate, not the Managed-off reading")
+    }
+
     /// Class 20: fonts, colors and radii come from `Theme`, so one change reaches every screen.
     func testNoLiteralFontColorOrRadiusAppearsInViews() throws {
         assertNoGrowth(

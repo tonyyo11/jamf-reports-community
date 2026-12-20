@@ -39,8 +39,10 @@ enum DeviceInventoryService {
         var sourceFiles: [String] = []
         var newestSourceDate: Date?
         var unreadable: [String: String] = [:]
-        var computerRows: [[String: Any]] = []
-        var complianceRows: [[String: Any]] = []
+        // Nil for a file that is absent or unreadable, `[]` for one that read and held no rows:
+        // the keys tell a missing source from an empty one (`UnmanagedKeys.make`).
+        var computerRows: [[String: Any]]?
+        var complianceRows: [[String: Any]]?
         var computersSource = "computers"
         var complianceSource = "device-compliance"
         var locations = LocationNames.Maps.empty
@@ -80,7 +82,8 @@ enum DeviceInventoryService {
         }
 
         var merger = records(
-            computerRows: computerRows, complianceRows: complianceRows, snapshotDate: now,
+            computerRows: computerRows ?? [], complianceRows: complianceRows ?? [],
+            snapshotDate: now,
             locations: locations, staleThresholdDays: config.staleDeviceDays,
             computersSource: computersSource, complianceSource: complianceSource)
 
@@ -139,7 +142,10 @@ enum DeviceInventoryService {
             staleDays: config.staleDeviceDays,
             staleBasis: staleRule.basis,
             contactGapDays: config.contactGapDays,
-            unreadable: unreadable
+            unreadable: unreadable,
+            keys: UnmanagedKeys.make(
+                computers: computerRows, compliance: complianceRows,
+                computerDates: merger.computerDates)
         )
     }
 
@@ -157,11 +163,17 @@ enum DeviceInventoryService {
         // Converted across the cores, merged in file order: the merge assigns record IDs.
         // Safe across threads: the shared formatters are only read (DateFormatter is thread-safe
         // since macOS 10.9), and each row builds its own record.
-        let computers = concurrentMap(computerRows) {
-            recordFromComputer($0, source: computersSource, staleThresholdDays: staleThresholdDays,
-                               now: snapshotDate, locations: locations)
+        typealias Converted = (DeviceInventoryRecord, ComputerDates)
+        let computers = concurrentMap(computerRows) { row -> Converted in
+            let dates = ComputerDates(item: row)
+            return (
+                recordFromComputer(
+                    row, source: computersSource, staleThresholdDays: staleThresholdDays,
+                    now: snapshotDate, locations: locations, dates: dates),
+                dates)
         }
-        for record in computers { merger.upsert(record) }
+        for (record, _) in computers { merger.upsert(record) }
+        merger.computerDates = computers.map(\.1)
         for item in complianceRows {
             merger.upsert(recordFromCompliance(
                 item, source: complianceSource, staleThresholdDays: staleThresholdDays,
@@ -557,7 +569,8 @@ extension DeviceInventoryService {
         source: String,
         staleThresholdDays: Int = 30,
         now: Date = Date(),
-        locations: LocationNames.Maps = .empty
+        locations: LocationNames.Maps = .empty,
+        dates decoded: ComputerDates? = nil
     ) -> DeviceInventoryRecord {
         let flat = flattened(item)
         let name = first(flat, ["general.name", "name", "general.displayName"])
@@ -598,7 +611,7 @@ extension DeviceInventoryService {
         // is a separate field, null on most Macs, so it is not a substitute.
         record.lastContact = first(flat, ["general.lastCheckIn", "general.lastContactTime", "general.lastContactDate", "lastContactDate"])
         record.lastInventory = first(flat, ["general.reportDate", "general.lastReportDate", "lastReportDate"])
-        let dates = ComputerDates(item: item)
+        let dates = decoded ?? ComputerDates(item: item)
         record.checkInDate = dates.checkIn
         record.inventoryDate = dates.inventory
         record.contactDate = dates.contact
@@ -1131,6 +1144,10 @@ extension DeviceInventoryService {
 struct DeviceRecordMerger {
     /// The most records one identifier value may sit on and still join rows.
     static let maxRecordsPerSharedIdentifier = 50
+
+    /// One entry per `computers` row, in file order, as `records` decoded them: the keys read
+    /// each row's identifiers and flag from here instead of decoding the row a second time.
+    var computerDates: [ComputerDates] = []
 
     /// The records carrying one identifier value. Past the cap it keeps no members: the value
     /// is shared, and listing thousands of records would cost O(n) per later upsert.

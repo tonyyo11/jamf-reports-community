@@ -40,9 +40,13 @@ struct SecurityCoverageRow: View {
             figureRow(
                 line.leftOut == nil
                     ? SecurityCoverageText.managedLabel : SecurityCoverageText.leftOutLabel,
-                line.leftOut ?? line.managed,
+                line.leftOut?.figure ?? line.managed,
                 note: line.managedNotReported > 0
-                    ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil)
+                    ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil,
+                linked: line.leftOut?.opensDevices ?? true)
+            if let leftOut = line.leftOut, let text = SecurityCoverageText.leftOutCaption(leftOut) {
+                caption(text)
+            }
             // A line the scope left no kept device has nothing to count layers over.
             if line.devices.count > 0 {
                 ForEach(line.layers, id: \.layer) { layer in layerRow(layer) }
@@ -71,10 +75,10 @@ struct SecurityCoverageRow: View {
     @ViewBuilder
     private func figureRow(
         _ title: String, _ figure: SecurityCoverage.Figure?, note: String? = nil,
-        help: String? = nil
+        help: String? = nil, linked: Bool = true
     ) -> some View {
         if let figure {
-            if workspace.opensDeviceList, figure.count > 0 {
+            if workspace.opensDeviceList, figure.count > 0, linked {
                 Button { figure.query.open() } label: {
                     rowContent(title, SecurityCoverageText.valueText(figure, format: format),
                                note: note, linked: true)
@@ -191,6 +195,41 @@ func securityCoverageAllLeftOutPreview() -> some View {
         .preferredColorScheme(.dark)
 }
 
+/// The row when the keys leave a Mac out under a blank flag and keep another under one that says
+/// unmanaged, so the left-out figure and the list it opens differ and the caption shows.
+@MainActor
+func securityCoverageLeftOutCaptionPreview(blankFlagMacs: Int = 2) -> some View {
+    func mac(_ key: String, flag: Bool?, kept: Bool) -> FleetDevice {
+        var device = FleetDevice(
+            key: key, source: .jamfProComputer, platform: .macOS, name: key, sourceID: key,
+            collected: Date())
+        device.readings[.managed] = FleetDevice.onOff(flag)
+        device.scopeKept = kept
+        device.layers[.securityCloud] = .record
+        return device
+    }
+    let coverage = SecurityCoverage.compute(
+        devices: [
+            mac("m1", flag: true, kept: true), mac("m2", flag: false, kept: true),
+            mac("m3", flag: nil, kept: false), mac("m4", flag: nil, kept: false),
+        ].prefix(2 + blankFlagMacs).map { $0 },
+        counted: [.securityCloud], inventory: .jamfPro, protect: nil, securityCloud: nil,
+        withheld: [:], dates: .init(), layerHistory: [], scope: FleetScope(excludesUnmanaged: true))
+    return SecurityCoverageRow(coverage: coverage, notice: nil)
+        .environment(WorkspaceStore(demoMode: true))
+        .padding(.horizontal, Theme.Metrics.pagePadH)
+        .padding(.vertical)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Security coverage, every device left out") { securityCoverageAllLeftOutPreview() }
+#Preview("Security coverage, left-out figure and list differ") {
+    securityCoverageLeftOutCaptionPreview()
+}
+#Preview("Security coverage, equal counts of different devices") {
+    securityCoverageLeftOutCaptionPreview(blankFlagMacs: 1)
+}
 #Preview("Security coverage") { securityCoveragePreview() }
 #endif

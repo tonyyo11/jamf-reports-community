@@ -23,6 +23,11 @@ struct FleetDevice: Sendable, Equatable, Identifiable {
     var staleAge: StaleAge?
     /// Facts the device's platform has; a fact that does not apply to it is absent.
     var readings: [DeviceFact: Reading<String>] = [:]
+    /// Macs only: whether the summary's keys keep this Mac under `devices.exclude_unmanaged`,
+    /// whatever the switch says; nil when the store had no keys to ask and for mobile and School
+    /// devices. The kept chip reads it (`DevicePredicate.matches`); the Managed reading stays the
+    /// row's own flag, so a kept Mac can read off.
+    var scopeKept: Bool?
     /// Macs only, from `RiskScoringService`.
     var riskLevel: DeviceRisk.Level?
     /// The risk score beside the level, for the list's Risk badge ("High · 72").

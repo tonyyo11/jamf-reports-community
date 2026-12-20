@@ -154,7 +154,14 @@ indirect enum DevicePredicate: Codable, Hashable, Sendable {
         case .reading(let fact, let state):
             return device.readings[fact].map(state.matches) ?? false
         case .field(let field, let value): return field.value(of: device) == value
-        case .anyOf(let options): return options.contains { $0.matches(device, resolved: resolved) }
+        case .anyOf(let options):
+            // The scope's kept chip: a Mac the summary's keys placed is kept or left out by the
+            // keys, the answer every per-row screen takes, not by its own managed reading.
+            if let kept = device.scopeKept, options.count == FleetScope.keptOptions.count,
+               options == FleetScope.keptOptions || Set(options) == FleetScope.keptOptionSet {
+                return kept
+            }
+            return options.contains { $0.matches(device, resolved: resolved) }
         case .neverSeen: return device.staleAge == .never
         // Matches nothing while its set is still being resolved.
         case .change(let filter): return resolved.changeKeys[filter]?.contains(device.key) ?? false

@@ -69,7 +69,7 @@ extension DemoData {
 
     private static func makeScopedFleet(_ scope: FleetScope) -> ScopedFleet {
         let (snapshot, leftOut) = makeDemoSnapshot().scoped(by: scope)
-        let macs = scope.partition(outreachRecords) { BinaryMissing.managed($0.managedState) }
+        let macs = scope.partition(outreachRecords, keys: nil)
         let devices = snapshot.richDevices
         let summary = MobileSummary.build(
             devices.map { MobileSummary.device($0) }, latestByFeed: demoLatestByFeed,

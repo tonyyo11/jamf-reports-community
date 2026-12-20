@@ -416,13 +416,12 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         return row
     }
 
-    /// `FleetDeviceStore.staleWithoutBinaryCount` and `noBinaryMacs` decide by the managed flag
-    /// each Devices record carries: the `computers` text, else the `device-compliance` flag, as
-    /// `UnmanagedKeys` merges them. A Mac with no flag of its own that only compliance marks
-    /// unmanaged is the case a per-row flag could miss, and two Macs on one serial that each carry
-    /// a flag are placed by Jamf ID. Two Macs on one serial with no flag of their own, which the
-    /// compliance list marks unmanaged, are not covered: the list keeps both and the summary
-    /// leaves both out (see the design note on the Devices list membership).
+    /// `FleetDeviceStore.staleWithoutBinaryCount` and `noBinaryMacs` ask the keys the load built
+    /// from the same two files (`DeviceInventorySnapshot.keys`), as the summary does. A Mac with no
+    /// flag of its own that only compliance marks unmanaged, and two Macs on one serial that each
+    /// carry a flag, are placed by Jamf ID. The cases where a record's own flag and the keys
+    /// differ (two Macs on one serial under one compliance row, a repeated serial) are in
+    /// `MembershipByKeysTests`.
     func testTheDeviceListCountsTheMacsTheSummaryMembershipKeeps() async throws {
         let rows = [
             neverInventoried(mac("Compliance-false", id: "401", serial: "SER401")),

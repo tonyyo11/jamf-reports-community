@@ -126,7 +126,8 @@ struct StaleDeviceService: Sendable {
             staleDays: staleDays,
             staleBasis: deviceSnapshot.staleBasis,
             dataCollectedDate: deviceSnapshot.generatedDate,
-            scope: scope
+            scope: scope,
+            keys: deviceSnapshot.keys
         )
     }
 
@@ -137,19 +138,19 @@ struct StaleDeviceService: Sendable {
     /// mtime from `DeviceInventoryService` so that `cacheSource` reflects collection
     /// time, not device activity time. `scope` leaves unmanaged Macs out of the tiers after the
     /// Macs with no binary are counted from every record; the left-out Macs are in
-    /// `macsLeftOut` and stay in the Devices list.
+    /// `macsLeftOut` and stay in the Devices list. `keys` are the ones the summary leaves Macs
+    /// out by (`DeviceInventorySnapshot.keys`); without them a record's own flag decides.
     static func snapshot(
         from records: [DeviceInventoryRecord],
         staleDays: Int = 30,
         staleBasis: [StaleBasis] = StaleBasis.default,
         dataCollectedDate: Date? = nil,
         now: Date = Date(),
-        scope: FleetScope = .whole
+        scope: FleetScope = .whole,
+        keys: UnmanagedKeys? = nil
     ) -> Snapshot {
         let binaryMissing = records.filter(\.isBinaryMissing).count
-        let split = scope.partition(records.filter { !$0.isBinaryMissing }) {
-            BinaryMissing.managed($0.managedState)
-        }
+        let split = scope.partition(records.filter { !$0.isBinaryMissing }, keys: keys)
         let records = split.kept
         guard !records.isEmpty else {
             // Preserve dataCollectedDate so cacheSource reflects collection time even when no

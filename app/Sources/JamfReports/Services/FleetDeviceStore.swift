@@ -85,6 +85,9 @@ final class FleetDeviceStore {
         var source: Source
         var stamps: [String: Date]
         var macRecords: [DeviceInventoryRecord] = []
+        /// The keys the summary leaves Macs out by, from the load that read `macRecords`; nil
+        /// when it had none (no file read, the demo). Every per-Mac scope count reads them.
+        var unmanagedKeys: UnmanagedKeys?
         /// The per-Mac section snapshots the management findings join to `macRecords`.
         var macSections = MacSectionFacts.empty
         var macCollected: Date?
@@ -226,20 +229,18 @@ final class FleetDeviceStore {
 
     /// Macs with no Jamf binary that the stale rule alone would call stale, judged at their
     /// snapshot date: the list leaves them out of Stale, the summary's stale count does not.
-    /// Under the scope an unmanaged one is in neither, as the summary leaves it out.
-    /// A record's own managed text decides: the inventory merge already gave it the `computers`
-    /// flag, else the compliance one, as `UnmanagedKeys` does. They differ only for two Macs on
-    /// one serial with no flag of their own that the compliance list marks unmanaged (the merge
-    /// cannot tell which one the row describes; the keys give the flag to both): see
-    /// `docs/superpowers/specs/2026-12-19-devices-list-membership-by-keys-design.md`.
+    /// Under the scope an unmanaged one is in neither, as the summary leaves it out: the Macs the
+    /// load's keys name (`UnmanagedKeys`), and a record's own managed text only when the load
+    /// had no keys.
     /// Counted once per load: the list asks on every recount while it shows that figure.
     func staleWithoutBinaryCount() -> Int {
         if let cached = noBinaryCount, cached.revision == revision { return cached.count }
         guard let facts, let rule = rules?.staleRule else { return 0 }
         let now = Self.judgedAt(.jamfProComputer, in: facts)
         let scope = fleetScope
+        let keys = facts.unmanagedKeys
         let count = macRecords.filter {
-            $0.isBinaryMissing && scope.keeps(managedText: $0.managedState)
+            $0.isBinaryMissing && scope.keeps($0, keys: keys)
                 && rule.isStale(Self.judged($0).staleInputs, now: now)
         }.count
         noBinaryCount = (revision, count)
@@ -257,7 +258,8 @@ final class FleetDeviceStore {
         guard let facts, let rule = rules?.staleRule else { return 0 }
         let count = Self.noBinaryMacs(
             in: band, records: macRecords, rule: rule,
-            now: Self.judgedAt(.jamfProComputer, in: facts), scope: fleetScope)
+            now: Self.judgedAt(.jamfProComputer, in: facts), scope: fleetScope,
+            keys: facts.unmanagedKeys)
         var counts = noBinaryInBand?.revision == revision ? noBinaryInBand?.counts ?? [:] : [:]
         counts[band] = count
         noBinaryInBand = (revision, counts)
@@ -265,14 +267,13 @@ final class FleetDeviceStore {
     }
 
     /// Bands each record as the summary does: its own age, not the store's `judged` copy. The
-    /// scope is read from the record's managed text, as `staleWithoutBinaryCount` does.
+    /// scope is the keys' answer, as `staleWithoutBinaryCount` takes it.
     nonisolated static func noBinaryMacs(
         in band: DevicePredicate, records: [DeviceInventoryRecord], rule: StaleRule, now: Date,
-        scope: FleetScope = .whole
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> Int {
         records.filter { record in
-            guard record.isBinaryMissing, scope.keeps(managedText: record.managedState)
-            else { return false }
+            guard record.isBinaryMissing, scope.keeps(record, keys: keys) else { return false }
             var probe = FleetDevice(
                 key: record.id, source: .jamfProComputer, platform: .macOS, sourceID: record.id,
                 collected: now)
@@ -501,6 +502,7 @@ final class FleetDeviceStore {
     ) {
         facts.layerWithheld = layerWithheld(facts)
         facts.macRecords = inventory.devices
+        facts.unmanagedKeys = inventory.keys
         facts.macCollected = inventory.generatedDate
         facts.patchCollected = patchCollected
         if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }
@@ -836,6 +838,7 @@ final class FleetDeviceStore {
                                now: now)
             macs[index].riskLevel = risk.level
             macs[index].riskScore = risk.score
+            macs[index].scopeKept = facts.unmanagedKeys.map { $0.keeps(record).isKept }
             macs[index].managementFindings = findings[record.id] ?? []
             macs[index].staleAge = record.isBinaryMissing ? nil : record.staleAge(rule, now: now)
             var checks = Set<AttentionReason>()
