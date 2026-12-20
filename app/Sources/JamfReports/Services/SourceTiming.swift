@@ -47,8 +47,8 @@ struct SourceTiming: Codable, Equatable, Sendable {
         var command: String
         /// The jamf-cli profile the command was started as: the name config.yaml holds for the
         /// row's product (`--profile`), never an account, a URL or a token. Nil for a command
-        /// that was not started and for a file saved before the field existed: unknown, not a
-        /// default login.
+        /// that was not started (skipped, held or a launch failure) and for a file saved before
+        /// the field existed: unknown, not a default login.
         var login: String?
         var outcome: Outcome
         var exitCode: Int?

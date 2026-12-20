@@ -70,8 +70,22 @@ final class SourceTimingServiceTests: XCTestCase {
         XCTAssertEqual(
             result.record.commands.map(\.outcome), [.launchFailed, .skipped, .skipped])
         XCTAssertEqual(
-            result.record.commands.map(\.login), ["lab", nil, nil],
-            "a failed start was still a start as that login; a plan skip and a held login were not")
+            result.record.commands.map(\.login), [nil, nil, nil],
+            "a launch failure, a plan skip and a held login were not started as a login")
+    }
+
+    /// A run that saves because one command measured calls shows the failed one's row too: it
+    /// says the launch failed, so it names no profile it was never started as.
+    func testALaunchFailureNamesNoLoginInARunThatMeasuredAnotherCommand() async throws {
+        _ = useTemporaryTickLock()
+        let executor = StubTimingExecutor(
+            captures: ["scripts": timingCapture(timingCall("/api/v1/scripts"))],
+            failing: ["computers"])
+        let result = try await run(
+            kinds: ["computers", "scripts"], executor: executor,
+            dependencies: timingDependencies(directory: try timingTempFolder()))
+        XCTAssertEqual(result.record.commands.map(\.outcome), [.launchFailed, .finished])
+        XCTAssertEqual(result.record.commands.map(\.login), [nil, "lab"])
     }
 
     /// The stub executor accepts any name, so this is the store's own rule: a name the launcher

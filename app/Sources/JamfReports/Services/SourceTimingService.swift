@@ -156,7 +156,9 @@ enum SourceTimingService {
                     source, login: login, staleDays: current.staleDays, executor: executor,
                     basePaths: dependencies.basePaths(login),
                     start: .of(source.product), redact: { redactor.redact($0) })
-                timed.login = SourceTiming.storable(login: login)
+                // A launch failure was never started as the login, so its row names none.
+                timed.login = timed.outcome == .launchFailed
+                    ? nil : SourceTiming.storable(login: login)
                 results[source.kind] = timed
             }
             return finish(
