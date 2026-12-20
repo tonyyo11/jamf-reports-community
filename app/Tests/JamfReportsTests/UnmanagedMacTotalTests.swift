@@ -108,22 +108,26 @@ final class UnmanagedMacTotalTests: XCTestCase {
     /// No reader pairs a total with a base by hand again: the raw init stays for tests, and the
     /// engine's own file is the one place that builds a run from its parts. The raw init has one
     /// label, `pairedByHand:`, so a call with a call in its `keys:` argument, a `.init(` or a typealias
-    /// cannot slip past a pattern that tries to read the whole argument list.
+    /// cannot slip past a pattern that tries to read the whole argument list. The engine's file
+    /// must hold the label exactly once (its call), so a label renamed in the source and not here
+    /// fails this test instead of leaving the scan matching nothing.
     func testNoReaderBuildsARunFromAnAggregateAndABaseOfItsOwn() throws {
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports", isDirectory: true)
-        let pattern = try NSRegularExpression(
-            pattern: #"\bpairedByHand:"#)
+        let pattern = try NSRegularExpression(pattern: #"\bpairedByHand\s*:"#)
+        let owner = "ReportEngine+FleetScope.swift"
         var offenders: [String] = []
+        var ownerCalls = 0
         for case let file as URL in try XCTUnwrap(FileManager.default.enumerator(
             at: sources, includingPropertiesForKeys: nil)) where file.pathExtension == "swift" {
-            guard file.lastPathComponent != "ReportEngine+FleetScope.swift" else { continue }
             let text = try String(contentsOf: file, encoding: .utf8)
-            if pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil {
+            let hits = pattern.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+            if file.lastPathComponent == owner { ownerCalls = hits } else if hits > 0 {
                 offenders.append(file.lastPathComponent)
             }
         }
+        XCTAssertEqual(ownerCalls, 1, "the engine's one call, or the label was renamed")
         XCTAssertEqual(offenders, [])
     }
 
