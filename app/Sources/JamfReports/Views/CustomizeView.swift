@@ -307,7 +307,7 @@ struct CustomizeView: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
                 Spacer()
-                PNPToggle(isOn: isOn)
+                PNPToggle(isOn: isOn, label: title)
             }
             .padding(.vertical, 8)
             if hasDivider {

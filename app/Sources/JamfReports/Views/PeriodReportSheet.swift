@@ -99,7 +99,7 @@ struct PeriodReportSheet: View {
     private var periodPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("PERIOD").font(Theme.Fonts.kicker).foregroundStyle(Theme.Colors.fgMuted)
-            Picker("", selection: $rangeChoice) {
+            Picker(L("PERIOD"), selection: $rangeChoice) {
                 ForEach(RangeChoice.allCases) { Text(LShown($0.rawValue)).tag($0) }
             }
             .labelsHidden()

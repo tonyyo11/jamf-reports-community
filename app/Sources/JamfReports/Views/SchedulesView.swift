@@ -453,7 +453,9 @@ struct SchedulesView: View {
             Table(sortedSchedules, sortOrder: sort) {
                 TableColumn("") { s in
                     Button { Task { await toggleSchedule(s) } } label: {
-                        PNPToggle(isOn: .constant(s.enabled)).allowsHitTesting(false)
+                        PNPToggle(isOn: .constant(s.enabled), label: s.name)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                     .buttonStyle(.plain)
                     .disabled(workspace.demoMode)
@@ -993,7 +995,7 @@ private struct NewScheduleSheet: View {
                     }
 
                     formRow(label: L("Profile target")) {
-                        Picker("", selection: $form.profileMode) {
+                        Picker(L("Profile target"), selection: $form.profileMode) {
                             ForEach(ScheduleFormState.ProfileMode.allCases) {
                                 Text(LShown($0.rawValue)).tag($0)
                             }
@@ -1004,7 +1006,7 @@ private struct NewScheduleSheet: View {
 
                     if form.profileMode == .single {
                         formRow(label: L("Profile")) {
-                            Picker("", selection: $form.profile) {
+                            Picker(L("Profile"), selection: $form.profile) {
                                 ForEach(profiles, id: \.self) { Text($0).tag($0) }
                             }
                             .labelsHidden()
@@ -1023,7 +1025,7 @@ private struct NewScheduleSheet: View {
                     }
 
                     formRow(label: L("Cadence")) {
-                        Picker("", selection: $form.cadenceType) {
+                        Picker(L("Cadence"), selection: $form.cadenceType) {
                             ForEach(ScheduleFormState.CadenceType.allCases) {
                                 Text(LShown($0.rawValue)).tag($0)
                             }
@@ -1047,14 +1049,14 @@ private struct NewScheduleSheet: View {
                     }
 
                     formRow(label: L("Time")) {
-                        DatePicker("", selection: $form.scheduledTime,
+                        DatePicker(L("Time"), selection: $form.scheduledTime,
                                    displayedComponents: [.hourAndMinute])
                             .labelsHidden()
                             .datePickerStyle(.compact)
                     }
 
                     formRow(label: L("Mode")) {
-                        Picker("", selection: $form.mode) {
+                        Picker(L("Mode"), selection: $form.mode) {
                             ForEach(Schedule.RunMode.allCases) {
                                 Text(LShown($0.rawValue)).tag($0)
                             }

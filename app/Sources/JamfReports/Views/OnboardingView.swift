@@ -441,7 +441,7 @@ struct OnboardingView: View {
         Card(padding: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 FieldLabel(label: L("Connection type"))
-                Picker("", selection: Binding(
+                Picker(L("Connection type"), selection: Binding(
                     get: { flow.proConnectionType },
                     set: { flow.proConnectionType = $0 }
                 )) {

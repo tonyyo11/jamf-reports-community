@@ -693,7 +693,7 @@ private struct EACardEdit: View {
                 .layoutPriority(1)
                 VStack(alignment: .leading, spacing: 8) {
                     FieldLabel(label: L("Type"))
-                    Picker("", selection: ea.type) {
+                    Picker(L("Type"), selection: ea.type) {
                         Text("Boolean").tag("boolean")
                         Text("Percentage").tag("percentage")
                         Text("Version").tag("version")
@@ -859,7 +859,7 @@ private struct ThresholdsTab: View {
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                             }
                             Spacer()
-                            PNPToggle(isOn: $ws.configState.complianceEnabled)
+                            PNPToggle(isOn: $ws.configState.complianceEnabled, label: L("Generate compliance sheet"))
                         }
                     }
                 }
@@ -1068,7 +1068,7 @@ private struct OutputTab: View {
                     FieldLabel(label: L("Output folder"), trailing: "output_dir")
                     HStack(spacing: 6) {
                         PNPTextField(value: $ws.configState.outputDir, mono: true)
-                        PNPButton(title: "", icon: "folder", size: .md) {
+                        PNPButton(title: L("Choose output folder"), icon: "folder", size: .md, iconOnly: true) {
                             pickFolder { ws.configState.outputDir = $0 }
                         }
                     }
@@ -1077,7 +1077,7 @@ private struct OutputTab: View {
                         FieldLabel(label: L("Archive folder"), trailing: "archive_dir")
                         HStack(spacing: 6) {
                             PNPTextField(value: $ws.configState.archiveDir, mono: true)
-                            PNPButton(title: "", icon: "folder", size: .md) {
+                            PNPButton(title: L("Choose archive folder"), icon: "folder", size: .md, iconOnly: true) {
                                 pickFolder { ws.configState.archiveDir = $0 }
                             }
                         }

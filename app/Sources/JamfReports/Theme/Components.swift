@@ -403,7 +403,8 @@ struct PNPButton: View {
 
 struct PNPToggle: View {
     @Binding var isOn: Bool
-    var label: String = ""
+    /// What VoiceOver says; required, since a toggle that names nothing reads as "toggle".
+    var label: String
 
     var body: some View {
         Button {
@@ -431,7 +432,7 @@ struct PNPToggle: View {
         // adding 2pt top+bottom padding lifts the interactive area to 36×26pt.
         .padding(.vertical, 2)
         .contentShape(Rectangle())
-        .accessibilityLabel(label.isEmpty ? L("Toggle") : label)
+        .accessibilityLabel(label)
         .accessibilityValue(isOn ? L("On") : L("Off"))
         .accessibilityAddTraits(.isButton)
     }

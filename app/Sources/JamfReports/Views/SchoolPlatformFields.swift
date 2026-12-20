@@ -29,7 +29,7 @@ struct SchoolPlatformFields: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(label: L("Region"))
-                Picker("", selection: Binding(
+                Picker(L("Region"), selection: Binding(
                     get: { flow.schoolPlatformRegion },
                     set: { flow.schoolPlatformRegion = $0 }
                 )) {

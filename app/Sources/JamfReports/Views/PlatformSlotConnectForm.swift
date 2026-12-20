@@ -75,7 +75,7 @@ struct PlatformSlotConnectForm: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 FieldLabel(label: L("Region"))
-                Picker("", selection: $model.region) {
+                Picker(L("Region"), selection: $model.region) {
                     ForEach(GatewayRegion.allCases) { Text($0.label).tag($0) }
                 }
                 .labelsHidden()

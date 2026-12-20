@@ -9,7 +9,7 @@ struct GatewayRegionPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             FieldLabel(label: L("Region"))
-            Picker("", selection: selection) {
+            Picker(L("Region"), selection: selection) {
                 ForEach(GatewayRegion.allCases) { region in
                     Text(region.label).tag(Optional(region))
                 }
