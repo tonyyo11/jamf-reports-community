@@ -20,13 +20,14 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        // A test below makes a folder read-only.
+        // A test below makes a folder read-only. `workspace` resolves under the test root only
+        // while the variable is set, so the variable goes last.
         for url in [workspace, root].compactMap({ $0 }) {
             try? FileManager.default.setAttributes(
                 [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: url.path)
         }
         try? FileManager.default.removeItem(at: root)
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
         try super.tearDownWithError()
     }
 
