@@ -106,6 +106,27 @@ final class FleetDeviceStoreTests: XCTestCase {
                 .contains { $0.message == line })
     }
 
+    /// A names file's name is written by whichever Mac synced the data folder, and the warning
+    /// is shown and logged, so a line break in it must not split or forge a line.
+    func testAWarningAboutAFileNamedWithALineBreakStaysOneLine() throws {
+        let write = try makeWorkspace("matchnamesbreak", computers:
+            #"[{"id":"1","general":{"name":"A1","remoteManagement":{"managed":true}},"#
+            + #""hardware":{"serialNumber":"A1"}}]"#)
+        try write("{", "buildings", "20261101T060000\n[error] forged")
+        guard case .read = DeviceInventoryService.readComputerRecordsSplit(
+            profile: "matchnamesbreak") else { return XCTFail("the computers read") }
+        let lines = LogBuffer.shared.snapshot(minLevel: .debug, limit: 2000)
+            .map(\.message).filter { $0.contains("forged") }
+        XCTAssertFalse(lines.isEmpty, "the unreadable names file was logged")
+        XCTAssertTrue(lines.allSatisfy { !$0.contains("\n") }, "\(lines)")
+        var warnings: [String] = []
+        _ = LocationNames.load(
+            dataDir: ProfileService.workspaceURL(for: "matchnamesbreak")?
+                .appendingPathComponent("jamf-cli-data", isDirectory: true),
+            root: ProfileService.workspaceURL(for: "matchnamesbreak")!, warnings: &warnings)
+        XCTAssertTrue(warnings.allSatisfy { !$0.contains("\n") }, "\(warnings)")
+    }
+
     /// A Mac whose FileVault is off on hardware-encrypted storage that the policy counts lower
     /// reads "Off (hardware-encrypted)" in its cell, on its page and in the CSV, while the
     /// FileVault-off link still lists it: the text changes, the reading and the count do not.
