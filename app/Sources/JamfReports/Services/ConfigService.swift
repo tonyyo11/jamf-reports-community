@@ -192,6 +192,25 @@ struct ConfigSaveReport: Equatable, Sendable {
     var removedRetiredKeys: [String] = []
     /// The copy of the file as it was, made before a save that dropped any of it.
     var backupName: String?
+    /// Settings (`notify.url`, `output.timestamp_authority`) `scrubbedForBackup` left out of that
+    /// copy, since either address can carry a token.
+    var backupOmitted: [String] = []
+
+    /// One sentence on what restoring the copy at `backupName` would not bring back; nil when it
+    /// holds everything. A site that says a copy was kept appends it, so none calls the copy whole.
+    var backupOmissionNote: String? {
+        guard backupName != nil else { return nil }
+        switch (backupOmitted.contains("notify.url"),
+                backupOmitted.contains("output.timestamp_authority")) {
+        case (true, true):
+            return L("The copy leaves out the webhook URL and the timestamp authority address, so enter them again after a restore.")
+        case (true, false):
+            return L("The copy leaves out the webhook URL, so enter it again after a restore.")
+        case (false, true):
+            return L("The copy leaves out the timestamp authority address, so enter it again after a restore.")
+        case (false, false): return nil
+        }
+    }
 
     /// One sentence for each thing the save left as typed or did not keep.
     var notes: [String] {
@@ -220,6 +239,7 @@ struct ConfigSaveReport: Equatable, Sendable {
         for key in droppedEarlierCopyOf {
             lines.append(L("An earlier copy of \(key) in config.yaml was removed with the last one. A copy of the file as it was is at \(copy)."))
         }
+        if let omitted = backupOmissionNote { lines.append(omitted) }
         return lines
     }
 
@@ -362,6 +382,7 @@ enum ConfigService {
     ) throws -> SavedConfig {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectSymlinkDestination(url)
+        try rejectLinkedWorkspaceFolder(url)
         if let stamp, !stamp.matches(url) {
             // A second hard link fails the digest read too: say what the file is, not that it moved.
             do {
@@ -438,6 +459,7 @@ enum ConfigService {
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectSymlinkDestination(url)
+        try rejectLinkedWorkspaceFolder(url)
         let directory = url.deletingLastPathComponent()
         try WorkspacePaths.createFolder(directory, inside: directory)
 
@@ -507,7 +529,10 @@ enum ConfigService {
             .filter { YAMLCodec.topLevelBlockRanges(of: $0, in: lines).count > 1 }.sorted()
         if report.droppedComments || report.droppedUnreadLines
             || !report.droppedEarlierCopyOf.isEmpty || !report.removedRetiredKeys.isEmpty {
-            report.backupName = try backUp(url)?.lastPathComponent
+            if let backup = try backUp(url) {
+                report.backupName = backup.lastPathComponent
+                report.backupOmitted = omittedKeys(in: backup)
+            }
         }
     }
 
@@ -607,6 +632,7 @@ enum ConfigService {
     static func backUp(_ url: URL, now: Date = Date()) throws -> URL? {
         let manager = FileManager.default
         guard manager.fileExists(atPath: url.path) else { return nil }
+        try rejectLinkedWorkspaceFolder(url)
         let directory = url.deletingLastPathComponent()
         let prefix = url.lastPathComponent + ".bak-"
         // The file itself: a link at its name would copy another file's text into this folder.
@@ -722,10 +748,22 @@ enum ConfigService {
     /// What `scrubbedForBackup` took out of the copy at `backup`, worded for a note: the webhook
     /// URL and the timestamp authority address. Empty when neither was there.
     static func backupOmissions(_ backup: URL) -> [String] {
+        omittedKeys(in: backup).map {
+            $0 == "notify.url" ? L("webhook URL") : L("timestamp authority address")
+        }
+    }
+
+    /// The `<section>.<key>` names `scrubbedForBackup` removed from the copy at `backup`: a key
+    /// written on its own line carries the comment, and one inside `{…}` or in quotes has its
+    /// address replaced in place, so the value reads `<removed>`.
+    static func omittedKeys(in backup: URL) -> [String] {
         let text = (try? ConfigLoader.readText(at: backup, followSymlinks: false)) ?? ""
-        return [("notify.url", L("webhook URL")), ("output.timestamp_authority",
-                                                L("timestamp authority address"))]
-            .filter { text.contains("# \($0.0) removed from this copy") }.map(\.1)
+        let root = try? ConfigLoader.rawMapping(fromYAML: text)
+        return ["notify.url", "output.timestamp_authority"].filter { name in
+            if text.contains("# \(name) removed from this copy") { return true }
+            let path = name.split(separator: ".").map(String.init)
+            return root.flatMap { ConfigLoader.rawValue(at: path, in: $0) as? String } == "<removed>"
+        }
     }
 
     /// `<prefix><yyyyMMdd-HHmmss>` names in `directory`; nothing else that shares the prefix.
@@ -760,6 +798,20 @@ enum ConfigService {
             .standardizedFileURL
 
         return config
+    }
+
+    /// A link at the workspace folder is read through everywhere on purpose (a moved or synced
+    /// folder works), but under a shared folder it is also a way for a peer to aim a save, a copy
+    /// or a rewrite at another folder on this Mac: `O_NOFOLLOW` covers only config.yaml's own
+    /// name. The parent decides whether the storage is shared, since a planted link leads to a
+    /// local folder.
+    static func rejectLinkedWorkspaceFolder(
+        _ config: URL, isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) throws {
+        let folder = config.deletingLastPathComponent()
+        guard FileManager.isLink(folder),
+              isSharedStorage(folder.deletingLastPathComponent()) else { return }
+        throw ConfigError.symlinkDestination(folder)
     }
 
     private static func rejectSymlinkDestination(_ url: URL) throws {

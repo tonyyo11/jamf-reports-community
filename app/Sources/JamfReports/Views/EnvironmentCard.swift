@@ -308,7 +308,8 @@ struct EnvironmentCard: View {
                 guard started == state.workspace else { return }
                 if let profile = row.profile { checks[profile] = nil }
                 backupNote = report.backupName.map {
-                    L("A copy of config.yaml is in \($0).")
+                    [L("A copy of config.yaml is in \($0)."), report.backupOmissionNote]
+                        .compactMap { $0 }.joined(separator: " ")
                 }
                 onChanged()
             } catch {

@@ -6,10 +6,9 @@ import Foundation
 enum HTMLReportConfigLoader {
     static func withWorkbook(profile: String) -> Bool {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return false }
-        let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let html = (try? ConfigLoader.load(from: url))?.html
-        else { return false }
+        guard let html = ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "the HTML report setting reads as off")?.html else { return false }
         return html.writesWithWorkbook
     }
 }
@@ -18,10 +17,9 @@ enum HTMLReportConfigLoader {
 enum CSVFolderConfigLoader {
     static func isOn(profile: String) -> Bool {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return false }
-        let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let output = (try? ConfigLoader.load(from: url))?.output
-        else { return false }
+        guard let output = ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "the CSV folder setting reads as off")?.output else { return false }
         return output.writesCSVFolder
     }
 }

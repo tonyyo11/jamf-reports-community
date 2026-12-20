@@ -19,8 +19,8 @@ enum AIConfigLoader {
 
     private static func fileConfig(profile: String) -> AIConfig {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return AIConfig() }
-        let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path) else { return AIConfig() }
-        return (try? ConfigLoader.load(from: url))?.ai ?? AIConfig()
+        return ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "AI features read as off")?.ai ?? AIConfig()
     }
 }

@@ -19,11 +19,16 @@ struct DiagnosticBundleOptions: Sendable {
 enum DiagnosticBundleError: Error, LocalizedError {
     case invalidProfile(String)
     case archiveFailed(String)
+    /// The workspace folder is a link under shared storage: every folder the bundle reads would
+    /// be read where the link leads.
+    case linkedWorkspaceFolder(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidProfile(let p): ProfileName.invalidMessage(p)
         case .archiveFailed(let msg): "Could not create diagnostic archive: \(msg)"
+        case .linkedWorkspaceFolder(let p):
+            "The workspace folder for \(ConfigSchema.displayText(p)) is a link on shared storage, so no diagnostic bundle was made from it."
         }
     }
 }
@@ -616,11 +621,22 @@ enum DiagnosticBundleService {
 
     /// The folders a bundle for `profile` reads. A fixed workspace folder that is a symlink is
     /// left out and recorded as a skipped manifest entry, so the bundle still builds.
-    static func makeSources(profile: String, options: DiagnosticBundleOptions) throws -> Sources {
-        guard let workspace = ProfileService.workspaceURL(for: profile)?
-            .resolvingSymlinksInPath().standardizedFileURL else {
+    static func makeSources(
+        profile: String, options: DiagnosticBundleOptions,
+        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) throws -> Sources {
+        guard let named = ProfileService.workspaceURL(for: profile) else {
             throw DiagnosticBundleError.invalidProfile(profile)
         }
+        // Every folder below is read where a workspace link leads; on shared storage a peer can
+        // plant that link, so no part of the bundle is built through one.
+        do {
+            try ConfigService.rejectLinkedWorkspaceFolder(
+                named.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)
+        } catch {
+            throw DiagnosticBundleError.linkedWorkspaceFolder(profile)
+        }
+        let workspace = named.resolvingSymlinksInPath().standardizedFileURL
         var refused: [ManifestEntry] = []
         func folder(_ name: String, _ resolve: () throws -> URL) -> URL? {
             do { return try resolve() } catch {
@@ -1151,15 +1167,22 @@ enum DiagnosticBundleService {
                 "DiagnosticBundle: config.yaml is not a mapping; exception text not replaced")
             return yaml
         }
-        var lines = document.originalText.components(separatedBy: .newlines)
+        let lines = document.originalText.components(separatedBy: .newlines)
+        // One forward pass: the ranges are in line order and do not overlap, and a
+        // `replaceSubrange` per copy would shift the rest of the file each time.
+        var out: [String] = []
+        var next = 0
         var changed = false
-        for range in YAMLCodec.topLevelBlockRanges(of: "exceptions", in: lines).reversed() {
+        for range in YAMLCodec.topLevelBlockRanges(of: "exceptions", in: lines) {
             let block = lines[range].joined(separator: "\n")
             guard let edited = try redactingExceptionBlock(block, with: redactor) else { continue }
-            lines.replaceSubrange(range, with: edited)
+            out += lines[next..<range.lowerBound]
+            out += edited
+            next = range.upperBound
             changed = true
         }
-        return changed ? lines.joined(separator: "\n") : yaml
+        out += lines[next...]
+        return changed ? out.joined(separator: "\n") : yaml
     }
 
     /// Keys whose text is a fixed vocabulary (a provider, a level, a mode, a kind), kept as

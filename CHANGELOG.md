@@ -490,6 +490,9 @@ versions in this repository map to git tags.
 - A department, building or site names file that cannot be read is now reported with the other read warnings on Devices, instead of leaving those names blank with no explanation.
 - The Extension Attribute walkthrough now says when a collected file could not be read, instead of offering a shorter list as if nothing else had been collected.
 - With Unmanaged devices left out, a day's run now records how many Macs the fleet held, and the Overview's agent coverage divides by that number. Before, it added today's unmanaged count to the day's total, so on a day whose total counted only managed Macs the share moved by a few Macs whenever the unmanaged count changed after the run. Days recorded before this update keep the old way.
+- One more file-handling gap in config saving is closed; details follow once the fix is released.
+- When a save keeps a copy of config.yaml that leaves out the webhook URL or the timestamp authority address (either can carry a token), the notice, and the note after disconnecting Jamf Protect or removing a connection, now says what to enter again after a restore. Before, it called the copy a copy of the file as it was.
+- A config.yaml that is there but cannot be read (saved in another encoding, say) is now logged where Customize, Notifications, AI, the security policy and snapshot retention fall back to their defaults, naming the effect. Before, it read the same as no config.yaml. With a retention policy in such a file the run log says retention was skipped and nothing is removed.
 
 ## [2.12.0] - 2026-11-23
 

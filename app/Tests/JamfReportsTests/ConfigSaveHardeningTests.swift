@@ -200,6 +200,50 @@ final class ConfigSaveHardeningTests: XCTestCase {
                       "the copy is named in a note: \(result.report.notes)")
     }
 
+    /// The copy leaves out the webhook URL (it can carry a token), so the notice that names the
+    /// copy says what a restore would not bring back (one sentence, however many things were
+    /// dropped).
+    func testTheNoticeForADroppedDuplicateBlockNamesWhatTheCopyLeavesOut() throws {
+        let root = try workspaceRoot()
+        let profile = newProfile()
+        try write(
+            "devices:\n  hand_typed: keep me\ndevices:\n  exclude_unmanaged: true\n"
+                + "notify:\n  enabled: true\n"
+                + "  url: \"https://hooks.example.com/services/T0/B0/secret-token\"\n",
+            profile: profile, root: root)
+
+        let result = try switchOff(profile: profile, root: root)
+
+        let name = try XCTUnwrap(result.report.backupName)
+        let folder = try configURL(profile, root).deletingLastPathComponent()
+        let copy = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+        XCTAssertFalse(copy.contains("secret-token"), "the copy holds no webhook URL")
+        XCTAssertEqual(result.report.backupOmitted, ["notify.url"])
+        let sentences = result.report.notes.filter { $0.contains("leaves out the webhook URL") }
+        XCTAssertEqual(sentences.count, 1, "\(result.report.notes)")
+        XCTAssertTrue(try text(profile, root).contains("secret-token"), "the live file keeps it")
+    }
+
+    /// A webhook URL inside `{…}` is replaced in place, with no comment line; the notice still
+    /// says the copy leaves it out. (A quoted key such as `"url":` is not the setting the app
+    /// reads, so it is no omission.)
+    func testTheNoticeNamesAWebhookURLWrittenInBraces() throws {
+        let root = try workspaceRoot()
+        let profile = newProfile()
+        try write(
+            "devices:\n  hand_typed: keep me\ndevices:\n  exclude_unmanaged: true\n"
+                + "notify: {enabled: true, url: \"https://hooks.example.com/services/T0/B0/secret-token\"}\n",
+            profile: profile, root: root)
+
+        let result = try switchOff(profile: profile, root: root)
+
+        let name = try XCTUnwrap(result.report.backupName)
+        let folder = try configURL(profile, root).deletingLastPathComponent()
+        let copy = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+        XCTAssertFalse(copy.contains("secret-token"), copy)
+        XCTAssertEqual(result.report.backupOmitted, ["notify.url"], copy)
+    }
+
     func testTurningTheSwitchOffFromOneBlockWithNothingToLoseMakesNoCopy() throws {
         let root = try workspaceRoot()
         let profile = newProfile()
@@ -251,6 +295,70 @@ final class ConfigSaveHardeningTests: XCTestCase {
             // The same document written again is the same text: a second save re-quotes nothing.
             let second = try YAMLCodec.encode(read, replacingTopLevelKeys: ["devices"])
             XCTAssertEqual(second, first, key.debugDescription)
+        }
+    }
+
+    /// Every short key over the characters that steer the reader's quote and comment tracking,
+    /// with values that carry the same characters. A key reads back as itself or, when written
+    /// quoted, as itself in single quotes (the reader keeps a quoted key's quotes), never as
+    /// another key, and its value never moves.
+    func testAKeyReadsBackAsItselfOrInQuotesWhateverTheValueIs() throws {
+        let alphabet = ["a", " ", "'", "\"", "#", ":", "\\", "-", "{"]
+        var keys = [""]
+        var level = [""]
+        for _ in 1...4 {
+            level = level.flatMap { prefix in alphabet.map { prefix + $0 } }
+            keys += level
+        }
+        let values: [YAMLCodec.YAMLScalar] = [.int(1), .string("x"), .string("#c"), .string("a: b")]
+        for key in keys {
+            let quoted = "'" + key.replacingOccurrences(of: "'", with: "''") + "'"
+            for value in values {
+                var document = YAMLCodec.emptyDocument()
+                document.root = .mapping(.init(entries: [.init(
+                    key: "devices",
+                    value: .mapping(.init(entries: [.init(key: key, value: .scalar(value))])))]))
+                let text = try YAMLCodec.encode(document, replacingTopLevelKeys: ["devices"])
+                let read = try YAMLCodec.decode(text)
+                let entries = read.root.mapping?.value(for: "devices")?.mapping?.entries ?? []
+                guard entries.count == 1, let entry = entries.first else {
+                    return XCTFail("key \(key.debugDescription) wrote \(text.debugDescription)")
+                }
+                guard entry.key == key || entry.key == quoted else {
+                    return XCTFail("key \(key.debugDescription) read back as "
+                        + "\(entry.key.debugDescription) from \(text.debugDescription)")
+                }
+                guard entry.value == .scalar(value) else {
+                    return XCTFail("value \(value) of key \(key.debugDescription) read back as "
+                        + "\(entry.value) from \(text.debugDescription)")
+                }
+            }
+        }
+    }
+
+    /// The text a key is written as is pinned, not only that it reads back as one entry: a key
+    /// the reader cannot split on is single-quoted, and a quote left open in a key must not
+    /// carry into the value's comment scan on the same line.
+    func testTheWrittenTextOfAKeyIsPinned() throws {
+        let cases: [(key: String, written: String)] = [
+            ("{x}", "'{x}'"), ("[x]", "'[x]'"), ("a: b", "'a: b'"), ("c #d", "'c #d'"),
+            ("x\"a: 'b", "'x\"a: ''b'"), ("it's", "'it''s'"), ("Battery Cycle Count", "Battery Cycle Count"),
+            ("a'b", "'a''b'"), ("x\"a", "'x\"a'"), ("a\\", "a\\"),
+        ]
+        for (key, written) in cases {
+            for value in [YAMLCodec.YAMLScalar.string("it's #1"), .string("a \"#b\" c")] {
+                var document = YAMLCodec.emptyDocument()
+                document.root = .mapping(.init(entries: [.init(
+                    key: "devices",
+                    value: .mapping(.init(entries: [.init(key: key, value: .scalar(value))])))]))
+                let text = try YAMLCodec.encode(document, replacingTopLevelKeys: ["devices"])
+                XCTAssertTrue(text.hasPrefix("devices:\n  \(written): "),
+                              "key \(key.debugDescription) wrote \(text.debugDescription)")
+                let read = try YAMLCodec.decode(text)
+                let entry = try XCTUnwrap(
+                    read.root.mapping?.value(for: "devices")?.mapping?.entries.first)
+                XCTAssertEqual(entry.value, .scalar(value), key.debugDescription)
+            }
         }
     }
 

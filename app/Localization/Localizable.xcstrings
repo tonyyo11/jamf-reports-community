@@ -156177,6 +156177,126 @@
         }
       }
     },
+    "The copy leaves out the timestamp authority address, so enter it again after a restore." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Kopie fehlt die Adresse der Zeitstempelautorität; geben Sie sie nach einer Wiederherstellung erneut ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia no incluye la dirección de la autoridad de marcas de tiempo; vuelve a introducirla después de restaurar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copie ne contient pas l’adresse de l’autorité d’horodatage ; saisissez-la de nouveau après une restauration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia non include l’indirizzo dell’autorità di marca temporale; inseriscilo di nuovo dopo un ripristino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコピーにはタイムスタンプ局のアドレスが含まれていません。復元後に再入力してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cópia não inclui o endereço da autoridade de carimbo de data/hora; insira-o novamente após uma restauração."
+          }
+        }
+      }
+    },
+    "The copy leaves out the webhook URL and the timestamp authority address, so enter them again after a restore." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Kopie fehlen die Webhook-URL und die Adresse der Zeitstempelautorität; geben Sie beide nach einer Wiederherstellung erneut ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia no incluye la URL del webhook ni la dirección de la autoridad de marcas de tiempo; vuelve a introducirlas después de restaurar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copie ne contient ni l’URL du webhook ni l’adresse de l’autorité d’horodatage ; saisissez-les de nouveau après une restauration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia non include l’URL del webhook né l’indirizzo dell’autorità di marca temporale; inseriscili di nuovo dopo un ripristino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコピーにはWebhook URLとタイムスタンプ局のアドレスが含まれていません。復元後に再入力してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cópia não inclui a URL do webhook nem o endereço da autoridade de carimbo de data/hora; insira-os novamente após uma restauração."
+          }
+        }
+      }
+    },
+    "The copy leaves out the webhook URL, so enter it again after a restore." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Kopie fehlt die Webhook-URL; geben Sie sie nach einer Wiederherstellung erneut ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia no incluye la URL del webhook; vuelve a introducirla después de restaurar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copie ne contient pas l’URL du webhook ; saisissez-la de nouveau après une restauration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La copia non include l’URL del webhook; inseriscila di nuovo dopo un ripristino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このコピーにはWebhook URLが含まれていません。復元後に再入力してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cópia não inclui a URL do webhook; insira-a novamente após uma restauração."
+          }
+        }
+      }
+    },
     "The daily summary holds these for mobile devices together, not per platform." : {
       "localizations" : {
         "de" : {
