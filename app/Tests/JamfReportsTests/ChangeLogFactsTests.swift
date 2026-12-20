@@ -432,6 +432,35 @@ final class ChangeLogFactsTests: XCTestCase {
         }
     }
 
+    /// A School day reads its devices file and both lookups through the one School list reader
+    /// (`SchoolFleetService.listRows`): a bare list or a `results` envelope, and nothing else, so
+    /// a `data`, `devices` or `items` object is as unreadable here as on the Devices list.
+    func testASchoolDaysFilesReadThroughTheOneSchoolListReader() throws {
+        let rows = SchoolRows.json([SchoolRows.device(1)])
+        for contents in [rows, #"{"results":\#(rows)}"#] {
+            XCTAssertEqual(try success(schoolDay(devicesFile: contents)).devices.count, 1, contents)
+        }
+        for key in ["data", "devices", "items", "nodes"] {
+            let contents = #"{"\#(key)":\#(rows)}"#
+            guard case .failure(.unreadable) = try schoolDay(devicesFile: contents) else {
+                return XCTFail("expected an unreadable day for \(contents)")
+            }
+        }
+        let location = SchoolRows.json([SchoolRows.row("school-locations", 101)])
+        for kind in ["school-locations", "school-dep-devices"] {
+            try place(Data(rows.utf8), kind: "school-devices", stamp: stampTwo)
+            for (contents, unread) in [(location, 0), (#"{"results":\#(location)}"#, 0),
+                                       (#"{"data":\#(location)}"#, 1)] {
+                try place(Data(contents.utf8), kind: kind, stamp: stampTwo)
+                let files = try XCTUnwrap(try? ChangeLogFacts.dayFiles(
+                    .jamfSchool, day: dayTwo, dataDir: dataDir, maxCacheAgeHours: 168).get())
+                let day = try success(facts(.jamfSchool, files, day: dayTwo))
+                XCTAssertEqual(day.lookupUnread, unread, "\(kind) \(contents)")
+            }
+            try FileManager.default.removeItem(at: dataDir.appendingPathComponent(kind))
+        }
+    }
+
     /// The one reader of a snapshot's shape: `null` is an empty list in both modes.
     func testTheSnapshotRowReaderTakesNullAsAnEmptyListInBothModes() {
         for strict in [false, true] {

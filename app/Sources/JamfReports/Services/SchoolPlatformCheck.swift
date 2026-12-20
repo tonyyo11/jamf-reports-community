@@ -37,8 +37,9 @@ enum SchoolPlatformCheck {
             let list = ReportEngine.jsonPayload(from: attempt.stdout).flatMap {
                 try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
             }
-            // `null` is an empty list: no blueprints, not an unknown count.
-            return .accepted(blueprints: list.flatMap(ReportEngine.listRows(of:))?.count)
+            // `null` is an empty list: no blueprints, not an unknown count. A list with an entry
+            // that is no record was not read whole, so it gives no count.
+            return .accepted(blueprints: list.flatMap(ReportEngine.recordRows(of:))?.count)
         }
         let cause = FailureCause.classify(exitCode: attempt.exitCode, stdout: attempt.stdout)
         switch cause.kind {
