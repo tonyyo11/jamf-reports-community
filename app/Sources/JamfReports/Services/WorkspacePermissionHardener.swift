@@ -73,19 +73,25 @@ enum WorkspacePermissionHardener {
 
     /// Sweep an arbitrary directory tree (escape-hatch for tests + onboarding
     /// backfill). The caller is responsible for verifying the directory belongs
-    /// to a trusted workspace before calling this.
+    /// to a trusted workspace before calling this. A workspace may be a link (a synced
+    /// folder), so `root` is followed by default; a folder that is not a workspace passes
+    /// `followingRootLink: false`, and a link at it is refused with nothing changed.
     /// Sweep result so callers and forensic logs can confirm the sweep actually
     /// did work, not just that it returned without throwing. Per the silent-
     /// failure audit (post Wave 1+2): a sweep that touches zero files when the
     /// workspace is non-empty is itself a signal worth surfacing.
     @discardableResult
     static func tighten(
-        directory root: URL, beforeChmod: (URL) -> Void = { _ in }
+        directory root: URL, followingRootLink: Bool = true, beforeChmod: (URL) -> Void = { _ in }
     ) -> SweepResult {
-        AppLogger.signpost("Permission sweep") { sweep(root, beforeChmod: beforeChmod) }
+        AppLogger.signpost("Permission sweep") {
+            sweep(root, followingRootLink: followingRootLink, beforeChmod: beforeChmod)
+        }
     }
 
-    private static func sweep(_ root: URL, beforeChmod: (URL) -> Void) -> SweepResult {
+    private static func sweep(
+        _ root: URL, followingRootLink: Bool, beforeChmod: (URL) -> Void
+    ) -> SweepResult {
         let fm = FileManager.default
         guard let walker = fm.enumerator(
             at: root,
@@ -104,7 +110,8 @@ enum WorkspacePermissionHardener {
         // Every chmod is relative to the root, held open here, and refuses a link at any step
         // below it: a folder swapped for a link mid-walk sends nothing outside. The root's own
         // links (`/var`, a linked workspace) are followed.
-        let rootFD = open(root.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        let rootFD = open(
+            root.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | (followingRootLink ? 0 : O_NOFOLLOW))
         guard rootFD >= 0 else {
             AppLogger.collect.error(
                 "WorkspacePermissionHardener: cannot open \(root.lastPathComponent, privacy: .private) — sweep skipped"

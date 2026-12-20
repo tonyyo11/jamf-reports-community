@@ -215,15 +215,10 @@ struct ChangeLogStore: Sendable {
     // MARK: - Writing
 
     private func ensureFolder(_ url: URL, name: String) throws {
-        switch Self.entry(url) {
-        case .other: throw ChangeLogStoreError.refused(name)
-        case .missing:
-            try FileManager.default.createDirectory(
-                at: url, withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700])
-        case .folder: break
-        }
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+        if case .other = Self.entry(url) { throw ChangeLogStoreError.refused(name) }
+        // The re-mode goes through a descriptor opened without following a link, so one that
+        // takes the name after the look above is refused, not followed.
+        try WorkspacePaths.makeOwnerOnlyFolder(url)
     }
 
     private func ensureFolders() throws {

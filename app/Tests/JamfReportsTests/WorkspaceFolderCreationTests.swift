@@ -102,23 +102,31 @@ final class WorkspaceFolderCreationTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
     }
 
-    /// `confinedFolder` refuses a link it sees; one that takes the name between its look and the
-    /// chmod reaches `tightenOrWarn`, which refuses it too instead of logging it as a mode the
-    /// share cannot take, and leaves the target's mode alone.
-    func testALinkThatTakesTheNameAfterTheLookIsRefusedNotWarned() throws {
+    /// `confinedFolder` refuses a link it sees; one that takes a name between its look and the
+    /// folder's creation or re-mode, at any depth, is refused too instead of logged as a mode the
+    /// share cannot take, and nothing is made or re-moded through it.
+    func testALinkThatTakesANameAfterTheLookIsRefusedNotWarned() throws {
         let workspace = try workspace("race")
         let outside = try outsideFolder()
-        let name = workspace.appendingPathComponent("jamf-cli-data")
-        try FileManager.default.createSymbolicLink(at: name, withDestinationURL: outside)
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("jamf-cli-data"), withDestinationURL: outside)
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("automation"), withDestinationURL: outside)
 
-        XCTAssertThrowsError(try WorkspacePaths.tightenOrWarn(name)) {
-            XCTAssertTrue([.ELOOP, .ENOTDIR].contains(($0 as? POSIXError)?.code), "\($0)")
+        for components in [["jamf-cli-data"], ["automation", "logs"]] {
+            XCTAssertThrowsError(
+                try WorkspacePaths.makeOwnerOnlySubfolder(components, under: workspace)
+            ) {
+                XCTAssertTrue([.ELOOP, .ENOTDIR].contains(($0 as? POSIXError)?.code), "\($0)")
+            }
         }
         XCTAssertEqual(try mode(outside), 0o755)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
 
-        let plain = workspace.appendingPathComponent("snapshots")
-        XCTAssertNoThrow(try WorkspacePaths.tightenOrWarn(plain))
-        XCTAssertEqual(try mode(plain), 0o700)
+        XCTAssertNoThrow(
+            try WorkspacePaths.makeOwnerOnlySubfolder(["snapshots", "deeper"], under: workspace))
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("snapshots/deeper")), 0o700)
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("snapshots")), 0o700)
     }
 
     /// A workspace refused as a link names its folder in the run log, not its path.
