@@ -318,6 +318,28 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
             snapshot: mobileOnly, scope: unreadable), "one note for both surfaces")
     }
 
+    func testAnUnreadableConfigWithNoDevicesReadCountsBothPopulationsAsUncounted() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let both = ["Unmanaged Macs could not be counted this run.",
+                    "Unmanaged mobile devices could not be counted this run."]
+        let none = SchoolFleetService.Snapshot.empty
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: none, scope: unreadable)?.sentences, both,
+            "no devices snapshot is unknown inventory, not a district with no Macs")
+        var cutOff = DemoData.schoolSnapshot
+        cutOff.devices = []
+        cutOff.unreadable = [SchoolFleetService.devicesKind]
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: cutOff, scope: unreadable)?.sentences, both,
+            "a devices snapshot that could not be read is the same")
+        var readEmpty = DemoData.schoolSnapshot
+        readEmpty.devices = []
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: readEmpty, scope: unreadable)?.sentences, [],
+            "a snapshot read with no device is a district with none")
+    }
+
     func testTheDemoReadsTheLiveSettingNotAFile() async {
         let store = WorkspaceStore(demoMode: true)
         store.configState.excludeUnmanaged = true
