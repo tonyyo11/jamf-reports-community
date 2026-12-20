@@ -189,9 +189,9 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(try figure(health, .profileExpiringCheckingIn).count, 0)
     }
 
-    /// A row that fits two Macs (a serial held by two Jamf records, a name neither carries) is
-    /// left out, and the log says how many without naming a Mac.
-    func testARowThatFitsTwoMacsIsLeftOutAndCounted() {
+    /// Two Macs on one serial and a row that fits both: a serial held by two Jamf records and a
+    /// name neither carries.
+    private var rowsWithOneThatFitsTwoMacs: [[String: Any]] {
         let both = [mac(10, profile: 400, approved: true, serial: "SERX"),
                     mac(11, profile: 400, approved: true, serial: "SERX")]
         var stray = mac(12, profile: 400, approved: true, serial: "SERX")
@@ -199,13 +199,68 @@ final class ManagementReadersMergedTests: XCTestCase {
         var general = stray["general"] as? [String: Any] ?? [:]
         general["name"] = "Another name"
         stray["general"] = general
-        let records = ManagementReport.records(computers: both + [stray], now: Date())
+        return both + [stray]
+    }
+
+    private final class RunLog: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [CLIBridge.LogLine] = []
+        func add(_ line: CLIBridge.LogLine) { lock.withLock { stored.append(line) } }
+        var all: [CLIBridge.LogLine] { lock.withLock { stored } }
+    }
+
+    /// A row that fits two Macs is left out, and the app log and the run's log both say how
+    /// many, as a count and without naming a Mac.
+    func testARowThatFitsTwoMacsIsLeftOutAndCounted() {
+        let run = RunLog()
+        let records = ManagementReport.records(
+            computers: rowsWithOneThatFitsTwoMacs, now: Date(), onLine: { run.add($0) })
         XCTAssertEqual(records.count, 2)
         let line = LogBuffer.shared.snapshot(minLevel: .notice, limit: 50).first {
             $0.message.hasPrefix("management health: ")
         }?.message
         XCTAssertTrue(line?.contains("left out 1 row") == true, "\(line ?? "no log line")")
         XCTAssertFalse(line?.contains("Another name") == true)
+        let runLine = run.all.first
+        XCTAssertEqual(run.all.count, 1)
+        XCTAssertEqual(runLine?.level, .warn)
+        XCTAssertTrue(runLine?.text.hasPrefix("[warn] Management Health: ") == true)
+        XCTAssertTrue(runLine?.text.contains("left out 1 row") == true, "\(run.all)")
+        XCTAssertFalse(runLine?.text.contains("Another name") == true)
+    }
+
+    /// The daily summary's builder gets the run's log too, so a collect says the count.
+    func testTheSummaryBuilderSaysHowManyRowsItLeftOut() throws {
+        let dir = try dataDir(rowsWithOneThatFitsTwoMacs)
+        let run = RunLog()
+        _ = ReportEngine.managementSummaryFigures(
+            dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+            maxCacheAgeHours: 0, now: Date(), onLine: { run.add($0) })
+        XCTAssertEqual(run.all.count, 1, "\(run.all)")
+        XCTAssertTrue(run.all.first?.text.contains("left out 1 row") == true, "\(run.all)")
+    }
+
+    /// Each place a report counts the Macs passes the run's log, so none counts them silently:
+    /// the workbook, the HTML report and the summary.
+    func testEveryCallOfTheReadersPassesTheRunLog() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
+        var calls = 0
+        for case let relative as String in walker where relative.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(relative), encoding: .utf8)
+            var rest = Substring(text)
+            while let start = rest.range(of: "ManagementReport.health(") {
+                let call = rest[start.upperBound...].prefix(600)
+                calls += 1
+                XCTAssertTrue(
+                    call.contains("onLine: "), "\(relative) calls the readers with no log")
+                rest = rest[start.upperBound...]
+            }
+        }
+        XCTAssertEqual(calls, 3, "the workbook, the HTML report and the summary")
     }
 
     // MARK: - The daily summary

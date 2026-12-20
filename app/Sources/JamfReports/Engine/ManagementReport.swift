@@ -10,12 +10,17 @@ enum ManagementReport {
     /// counts them; one serial on two Jamf IDs stays two Macs there and here. A Mac whose rows
     /// disagree about its management facts keeps none (it stays in the managed population and is
     /// in no share). A row that fits more than one Mac is left out, as in the Devices load, and
-    /// the log says how many (counts only).
-    static func records(computers: [[String: Any]], now: Date) -> [DeviceInventoryRecord] {
+    /// the run's log (`onLine`) and the app log say how many (counts only).
+    static func records(
+        computers: [[String: Any]], now: Date,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+    ) -> [DeviceInventoryRecord] {
         let merger = DeviceInventoryService.records(
             computerRows: computers, complianceRows: [], snapshotDate: now)
         for line in DeviceInventoryService.leftOutWarnings(merger.leftOutRows) {
             AppLogger.event(.report, .notice, "management health: \(line)")
+            onLine?(.init(
+                timestamp: Date(), level: .warn, text: "[warn] Management Health: \(line)"))
         }
         return merger.records
     }
@@ -32,11 +37,13 @@ enum ManagementReport {
     static func health(
         computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
         serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
-        diskLevels: ManagementHealth.DiskLevels
+        diskLevels: ManagementHealth.DiskLevels,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         let health = ManagementHealth(
-            records: records(computers: computers, now: now), rule: rule, warningDays: warningDays,
+            records: records(computers: computers, now: now, onLine: onLine),
+            rule: rule, warningDays: warningDays,
             now: now, serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
         return health.judgedAnything ? health : nil
     }

@@ -262,7 +262,7 @@ extension HtmlReport {
             computers: inputs.computers, rule: config.staleRule, warningDays: warningDays,
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
             sections: MacSectionFacts.load(dataDir: dataDir, now: now),
-            diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
+            diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {

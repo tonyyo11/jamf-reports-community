@@ -20,7 +20,7 @@ extension CoreDashboard {
                 computers: computers, rule: config.staleRule, warningDays: warningDays, now: now,
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
                 sections: MacSectionFacts.load(dataDir: dataDir, now: now),
-                diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
+                diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)
             if health == nil { throw CoreDashboardError.noCachedData(names: names) }
         } catch {
             // The safety net has rows of its own, so a fleet with no computers still gets them.

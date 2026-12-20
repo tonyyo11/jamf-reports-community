@@ -323,7 +323,7 @@ extension ReportEngine {
         // The per-Mac section counts are Jamf Pro inventory: a School day has none.
         let managementFigures = environment.jamfPro == nil ? nil : managementSummaryFigures(
             dataDir: dataDir, thresholds: thresholds, landed: landed[.jamfPro] ?? [],
-            maxCacheAgeHours: maxCacheAgeHours, now: day)
+            maxCacheAgeHours: maxCacheAgeHours, now: day, onLine: onLine)
         guard !slots.isEmpty || figures != nil || serverFigures != nil
             || deploymentFigures != nil || managementFigures != nil else {
             return .keptExisting

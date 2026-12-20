@@ -95,7 +95,7 @@ extension ReportEngine {
     /// section snapshots count at any age (`MacSectionFacts.load`).
     static func managementSummaryFigures(
         dataDir: URL, thresholds: ThresholdsConfig, landed: Set<String>, maxCacheAgeHours: Int,
-        now: Date
+        now: Date, onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> ManagementSummaryFigures? {
         // The shared age rule (`latestSnapshotURL`), as the server-health figures apply it; a
         // snapshot that landed this run is current whatever the limit.
@@ -109,7 +109,7 @@ extension ReportEngine {
                   computers: rows, rule: thresholds.staleRule,
                   warningDays: thresholds.resolvedCertWarningDays, now: now,
                   sections: MacSectionFacts.load(dataDir: dataDir, now: now),
-                  diskLevels: thresholds.resolvedDiskLevels)
+                  diskLevels: thresholds.resolvedDiskLevels, onLine: onLine)
         else { return nil }
         let figures = health.figures
         let warning = figures[.bootVolumeWarning]?.count
