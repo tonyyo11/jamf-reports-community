@@ -144,15 +144,15 @@ final class ManagementReadersMergedTests: XCTestCase {
         let lines = pair.0.attentionItems(pair.1, shown: []).map(\.text)
         XCTAssertTrue(lines.contains(
             "1 Mac has an expired MDM profile and is leaving management."), "\(lines)")
-        // The intervention rows still find the merged record by its ID: Mac-1's rows carry the
-        // finding, Mac-2's disagreeing rows carry none. The list is one row per `computers` row.
+        // The intervention rows find the merged record: Mac-1's two rows are one row on the list
+        // and carry the finding, Mac-2's disagreeing rows carry none.
         let macs = pair.0.interventionMacs(
             pair.1.computers, now: Date(),
-            management: ManagementReport.interventionFindings(health))
+            interventions: pair.1.interventions)
         let reasons = Dictionary(grouping: macs, by: { pair.0.inventoryName($0.item) })
             .mapValues { $0.map(\.reason) }
         let reason = "MDM profile expired; MDM not user-approved"
-        XCTAssertEqual(reasons["Mac-1"], [reason, reason])
+        XCTAssertEqual(reasons["Mac-1"], [reason])
         XCTAssertNil(reasons["Mac-2"])
     }
 
@@ -168,11 +168,42 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(try figure(health, .profileExpired).count, 1)
         let macs = pair.0.interventionMacs(
             pair.1.computers, now: Date(),
-            management: ManagementReport.interventionFindings(health))
+            interventions: pair.1.interventions)
         let reasons = Dictionary(grouping: macs, by: { pair.0.inventoryName($0.item) })
             .mapValues { $0.map(\.reason) }
         XCTAssertEqual(reasons["Mac-11"], ["MDM profile expired"], "\(reasons)")
         XCTAssertNil(reasons["Mac-10"])
+    }
+
+    /// Two Macs on one Jamf ID with different serials (a hand-edited file) are two Macs, as on
+    /// the card. The finding is one Mac's, so the list gives it to that Mac and not to both.
+    func testTwoMacsOnOneJamfIDKeepTheirOwnFindingsOnTheList() throws {
+        let rows = [mac(20, profile: -5, approved: true, serial: "SERA"),
+                    mac(20, profile: 400, approved: true, serial: "SERB")]
+        let pair = try inputs(try dataDir(rows, folder: "jamf-cli-data"))
+        let health = pair.1.management
+        XCTAssertEqual(health?.managedCount, 2, "two serials are two Macs")
+        XCTAssertEqual(try figure(health, .profileExpired).count, 1)
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(),
+            interventions: pair.1.interventions)
+        XCTAssertEqual(macs.map { pair.0.inventorySerial($0.item) }, ["SERA"])
+    }
+
+    /// A stale Mac listed twice is one row on the list, with no management finding to tie it.
+    func testAStaleMacOnTwoRowsIsOneRowOnTheList() throws {
+        func stale(_ id: Int) -> [String: Any] {
+            var row = mac(id, profile: 400, approved: true)
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["lastCheckIn"] = iso(days: -90)
+            general["reportDate"] = iso(days: -90)
+            row["general"] = general
+            return row
+        }
+        let pair = try inputs(try dataDir([stale(30), stale(30), stale(31)], folder: "jamf-cli-data"))
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertEqual(macs.map { pair.0.inventoryName($0.item) }.sorted(), ["Mac-30", "Mac-31"])
     }
 
     // MARK: - The snapshot instant and the rows left out
@@ -213,8 +244,8 @@ final class ManagementReadersMergedTests: XCTestCase {
     /// many, as a count and without naming a Mac.
     func testARowThatFitsTwoMacsIsLeftOutAndCounted() {
         let run = RunLog()
-        let records = ManagementReport.records(
-            computers: rowsWithOneThatFitsTwoMacs, now: Date(), onLine: { run.add($0) })
+        let records = ManagementReport.merged(
+            computers: rowsWithOneThatFitsTwoMacs, now: Date(), onLine: { run.add($0) }).records
         XCTAssertEqual(records.count, 2)
         let line = LogBuffer.shared.snapshot(minLevel: .notice, limit: 50).first {
             $0.message.hasPrefix("management health: ")
@@ -249,7 +280,10 @@ final class ManagementReadersMergedTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports", isDirectory: true)
         let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
-        var calls = ["ManagementReport.health(": 0, "managementSummaryFigures(": 0]
+        var calls = [
+            "ManagementReport.health(": 0, "ManagementReport.merged(": 0,
+            "managementSummaryFigures(": 0,
+        ]
         for case let relative as String in walker where relative.hasSuffix(".swift") {
             let text = try String(
                 contentsOf: sources.appendingPathComponent(relative), encoding: .utf8)
@@ -261,8 +295,10 @@ final class ManagementReadersMergedTests: XCTestCase {
                     let call = rest[start.upperBound...].prefix(600)
                     if !declaration {
                         calls[name, default: 0] += 1
+                        // A health call on already merged Macs has nothing to log.
+                        let merged = call.drop { $0.isWhitespace }.hasPrefix("merged:")
                         XCTAssertTrue(
-                            call.contains("onLine: "),
+                            merged || call.contains("onLine: "),
                             "\(relative) calls \(name) with no log")
                     }
                     rest = rest[start.upperBound...]
@@ -270,6 +306,7 @@ final class ManagementReadersMergedTests: XCTestCase {
             }
         }
         XCTAssertEqual(calls["ManagementReport.health("], 3, "the workbook, HTML report, summary")
+        XCTAssertEqual(calls["ManagementReport.merged("], 1, "the HTML report")
         XCTAssertEqual(calls["managementSummaryFigures("], 1, "the finalize call")
     }
 

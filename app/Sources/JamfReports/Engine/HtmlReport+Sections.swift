@@ -209,13 +209,15 @@ extension HtmlReport {
     /// The Macs with a reason first, so the row cap never hides the Macs the binary and
     /// contact-gap lines lead to: without the Jamf binary, then a contact gap (Jamf binary
     /// silent before inventory not updating, the longest silence first, stale or not), then
-    /// the Macs a management finding lists (`management`, by `ManagementReport.key`), then
-    /// the Macs that are only stale, oldest first. One row per `computers` row.
+    /// the Macs a management finding lists (`interventions`), then the Macs that are only stale,
+    /// oldest first. One row per Mac: of the rows of one Mac, the one that checked in last.
     func interventionMacs(
         _ computers: [[String: Any]], now: Date,
-        management: [String: [ManagementHealth.Finding]] = [:]
+        interventions: ManagementReport.Interventions = .none
     ) -> [InterventionMac] {
-        let rows = computers.compactMap { item -> InterventionMac? in
+        let perMac = interventions.onePerMac(computers) { staleRuleAge(of: $0, now: now) }
+        let rows = perMac.compactMap { entry -> InterventionMac? in
+            let item = entry.item
             let age = staleRuleAge(of: item, now: now)
             if BinaryMissing.isMissing(computer: item) {
                 return InterventionMac(
@@ -224,8 +226,7 @@ extension HtmlReport {
             }
             let isStale = age.map(isStale) ?? false
             let gap = contactGap(of: item, now: now)
-            let findings = management.isEmpty ? [] : management[ManagementReport.key(
-                of: DeviceInventoryService.recordFromComputer(item, source: "computers"))] ?? []
+            let findings = entry.owner.flatMap { interventions.findings[$0] } ?? []
             guard isStale || gap != nil || !findings.isEmpty else { return nil }
             return InterventionMac(
                 item: item, age: age, isStale: isStale, gap: gap,
@@ -257,14 +258,12 @@ extension HtmlReport {
     /// reason applies.
     func buildInterventionList(
         computersInventory: [[String: Any]], now: Date,
-        management: ManagementHealth? = nil
+        interventions: ManagementReport.Interventions = .none
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         let rule = config.staleRule
         guard !computersInventory.isEmpty else { return .omitted("no computers snapshot") }
-        let macs = interventionMacs(
-            computersInventory, now: now,
-            management: ManagementReport.interventionFindings(management))
+        let macs = interventionMacs(computersInventory, now: now, interventions: interventions)
         guard !macs.isEmpty else {
             return .omitted(
                 "no Mac has gone more than \(rule.days) days without a \(rule.basisPhrase)")

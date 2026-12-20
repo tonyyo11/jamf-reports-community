@@ -136,6 +136,8 @@ extension HtmlReport {
         }
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.
         var management: ManagementHealth?
+        /// Which Mac each `computers` row is and what the follow-up list says about it.
+        var interventions = ManagementReport.Interventions.none
         /// The enrollment safety net; read only for the Needs attention sentence.
         var safetyNet: EnrollmentSafetyNet?
         /// The newest `device-enrollment-instances` snapshot, with its not-collected and
@@ -281,11 +283,14 @@ extension HtmlReport {
         inputs.contactGapCounts = contactGapCounts(inputs.macRows, now: now)
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
+        let merged = ManagementReport.merged(computers: inputs.computers, now: now, onLine: onLine)
         inputs.management = ManagementReport.health(
-            computers: inputs.computers, rule: config.staleRule, warningDays: warningDays,
+            merged: merged, rule: config.staleRule, warningDays: warningDays,
             now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
             sections: MacSectionFacts.load(dataDir: dataDir, now: now),
-            diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)
+            diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
+        inputs.interventions = ManagementReport.Interventions(
+            merged: merged, health: inputs.management)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {

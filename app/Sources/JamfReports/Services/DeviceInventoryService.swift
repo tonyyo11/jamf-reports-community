@@ -173,7 +173,7 @@ enum DeviceInventoryService {
                     now: snapshotDate, locations: locations, dates: dates),
                 dates)
         }
-        for (record, _) in computers { merger.upsert(record) }
+        for (record, _) in computers { merger.computerRecordIndex.append(merger.upsert(record)) }
         merger.computerDates = computers.map(\.1)
         for item in complianceRows {
             merger.upsert(recordFromCompliance(
@@ -1175,6 +1175,9 @@ struct DeviceRecordMerger {
     /// One entry per `computers` row, in file order, as `records` decoded them: the keys read
     /// each row's identifiers and flag from here instead of decoding the row a second time.
     var computerDates: [ComputerDates] = []
+    /// One entry per `computers` row, in file order: the index in `records` of the Mac the row
+    /// went to, nil for a row left out. Set by `DeviceInventoryService.records`.
+    var computerRecordIndex: [Int?] = []
 
     /// The records carrying one identifier value. Past the cap it keeps no members: the value
     /// is shared, and listing thousands of records would cost O(n) per later upsert.
@@ -1204,19 +1207,24 @@ struct DeviceRecordMerger {
 
     private enum Placement { case merge(Int), append, leaveOut }
 
-    mutating func upsert(_ record: DeviceInventoryRecord) {
+    /// The index in `records` of the Mac the row joined or became; nil when it was left out.
+    @discardableResult
+    mutating func upsert(_ record: DeviceInventoryRecord) -> Int? {
         var record = record
         record.osVersion = OSVersionName.normalized(record.osVersion)
         switch placement(of: record) {
         case .merge(let idx):
             records[idx].merge(record)
             index(idx)
+            return idx
         case .append:
             record.id = uniqueID(for: record)
             records.append(record)
             index(records.count - 1)
+            return records.count - 1
         case .leaveOut:
             leftOutRows[record.source, default: 0] += 1
+            return nil
         }
     }
 
