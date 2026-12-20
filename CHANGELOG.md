@@ -96,6 +96,7 @@ versions in this repository map to git tags.
 ### Changed
 
 - Leaving demo mode with automation on registers the background item when it is not registered yet, as a launch does, so scheduled runs start without a visit to the Automation screen.
+- Do not collect into a workspace with an older build once it holds days written by this one, or keep a copy of its daily summaries first: a build that does not know the management shares drops them when it rebuilds the same day's summary, and this build in turn keeps only the summary fields it knows.
 - A metric alert over the Jamf Protect match, the Jamf Security Cloud match or one of the four mobile shares now names the devices behind the percentage, as the management alerts do: "0% (0 of 1 reporting device)".
 - A run that matches Jamf Protect and Jamf Security Cloud against the Mac inventory now reads the Mac inventory file once instead of two or three times, which takes several seconds off the end of a run on a fleet of 12,000 Macs.
 - Offline Outreach no longer files a Mac with no usable check-in date, or one dated in the future, under Recent. Recent now holds the Macs in contact, the same ones the Overview's Active card and the Executive Summary count, the four tiles add up to the total in the header, and the header says how many Macs are in no tier. In the exported CSV those Macs keep their rows with the Stale Tier "Not counted" where they read "Recent" before, so a script that filters on Stale Tier sees a new value.
