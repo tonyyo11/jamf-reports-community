@@ -76,10 +76,14 @@ struct MSCPComplianceService: Sendable {
         profile: String,
         baselines: [ComplianceBaselineConfig]
     ) -> (results: [BaselineResult], unreadable: Bool) {
-        guard !baselines.isEmpty,
-              let dataDir = try? WorkspacePaths.dataDir(for: profile)
-        else { return ([], false) }
+        guard !baselines.isEmpty else { return ([], false) }
+        // A data folder the path rules refuse, or an ea-results folder that is a link, a plain
+        // file or cannot be listed, is a read that did not happen, not "no results yet".
+        guard let dataDir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            return ([], true)
+        }
         let resultsDir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
+        if FileManager.isUnreadableSnapshotFolder(resultsDir) { return ([], true) }
         guard let url = FileManager.newestSnapshotFile(in: resultsDir) else { return ([], false) }
 
         guard let data = BoundedFile.readLogged(url, inside: dataDir) else {
