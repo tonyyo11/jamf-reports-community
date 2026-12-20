@@ -79,10 +79,46 @@ final class ScoringWriteRefusalTests: XCTestCase {
     }
 
     func testDemoModeNeverReadsTheFile() throws {
-        let (_, _) = try store(config: unreadable)
+        let (_, file) = try store(config: unreadable)
         let demo = WorkspaceStore(
             demoMode: true, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
+        // The demo store's own profile has no workspace here; point it at the one that does not
+        // load, or the test passes whether or not demo mode is checked.
+        demo.profile = profile
         XCTAssertNoThrow(try demo.saveScoreFactors(SecurityScoreFactor.nativeDefaults))
+        XCTAssertNoThrow(try demo.saveEDRAgent("Falcon"))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), unreadable)
+    }
+
+    // MARK: The check and the write are about the same bytes
+
+    private struct Stop: Error {}
+
+    /// The load check is asked about the text the write read, not about a second read: a file
+    /// rewritten between two reads cannot pass one and be written over by the other.
+    func testTheLoadCheckIsAskedAboutTheTextTheWriteRead() throws {
+        let (_, file) = try store(config: readable)
+        var asked: [String] = []
+        XCTAssertThrowsError(try ConfigService.saveBlock(
+            key: "security_policy", profile: profile,
+            verifyText: { asked.append($0); throw Stop() }) { _ in }) { error in
+            XCTAssertTrue(error is Stop, "\(error)")
+        }
+        XCTAssertEqual(asked, [readable], "asked once, of the file's bytes")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), readable)
+    }
+
+    func testTheWriterRefusesTextThatDoesNotLoadOnlyWhenAskedTo() throws {
+        let (_, file) = try store(config: unreadable)
+        XCTAssertThrowsError(try SecurityPolicyConfigWriter.save(
+            .edrAgent("Falcon"), profile: profile, requireLoadable: true)) { error in
+            guard case SecurityPolicyConfigWriter.WriteError.configUnreadable = error else {
+                return XCTFail("expected configUnreadable, got \(error)")
+            }
+        }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), unreadable)
+        try SecurityPolicyConfigWriter.save(.edrAgent("Falcon"), profile: profile)
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("Falcon"))
     }
 }

@@ -1636,12 +1636,13 @@ enum ConfigLoader {
         return (config, false)
     }
 
-    /// Decode a `ReportConfig` directly from a YAML string (convenience for tests).
-    static func loadFromString(_ yaml: String) throws -> ReportConfig {
+    /// Decode a `ReportConfig` directly from a YAML string: for tests, and for a write that
+    /// checks the text it is about to rewrite (`name` is the file the error names).
+    static func loadFromString(_ yaml: String, name: String = "<string>") throws -> ReportConfig {
         do {
             return try decodeConfig(try YAMLCodec.decode(yaml))
         } catch {
-            throw LoadError.decodeError("<string>", error)
+            throw LoadError.decodeError(name, error)
         }
     }
 

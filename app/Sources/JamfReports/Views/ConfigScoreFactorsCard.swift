@@ -486,8 +486,9 @@ private struct EDRAgentPickerRow: View {
 /// The card with a snapshot a failed read leaves, dark, at the minimum page width.
 @MainActor
 func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
+    // A demo store: a pinned card is editable, and a canvas click must not write a real file.
     ScoreFactorsCard(pinned: pin)
-        .environment(WorkspaceStore(demoMode: false))
+        .environment(WorkspaceStore(demoMode: true))
         .padding(20)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)

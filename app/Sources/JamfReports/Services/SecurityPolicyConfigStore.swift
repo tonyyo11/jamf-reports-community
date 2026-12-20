@@ -352,16 +352,15 @@ enum SecurityPolicyConfigWriter {
         }
     }
 
-    /// Throws `configUnreadable` when config.yaml is there and does not load (a link included).
-    /// The Scoring card builds the list it saves from what it read of the file and turns its
-    /// edits off when that read failed; a file that stopped loading after the card's read is
-    /// not what the list was built from, so the write asks the same question. An absent file
-    /// loads as no settings.
-    static func requireLoadableConfig(profile: String) throws {
-        guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
-        let url = try ConfigService.configURL(for: profile)
+    /// Throws `configUnreadable` when the text of config.yaml the write is about to rewrite does
+    /// not load. The Scoring card builds the list it saves from what it read of the file and
+    /// turns its edits off when that read failed; a file that stopped loading after the card's
+    /// read is not what the list was built from, so the write asks the same question, of the
+    /// bytes it read itself, not of a second read that a rewrite could land between. A link
+    /// at the name is refused by the write; an absent file loads as no settings.
+    private static func requireLoads(_ text: String) throws {
         do {
-            _ = try ConfigLoader.loadIfPresent(from: url)
+            _ = try ConfigLoader.loadFromString(text, name: "config.yaml")
         } catch {
             throw WriteError.configUnreadable(ConfigLoader.screenText(for: error))
         }
@@ -375,10 +374,13 @@ enum SecurityPolicyConfigWriter {
 
     @discardableResult
     static func save(
-        _ setting: Setting, profile: String
+        _ setting: Setting, profile: String, requireLoadable: Bool = false
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
-        return try ConfigService.saveBlock(key: blockKey, profile: profile) { root in
+        let verify: ((String) throws -> Void)? = requireLoadable ? { try requireLoads($0) } : nil
+        return try ConfigService.saveBlock(
+            key: blockKey, profile: profile, verifyText: verify
+        ) { root in
             var block = lastValue(of: blockKey, in: root)?.mapping ?? .init(entries: [])
             apply(setting, to: &block)
             assign(.mapping(block), to: blockKey, in: &root)

@@ -458,9 +458,11 @@ enum ConfigService {
     /// `profilesSlot` names the `profiles:` slot that replaces the block's old product keys:
     /// under a `profiles:` mapping the write would change nothing the app reads, so it throws
     /// `profilesBlock` instead, or writes nothing when that slot already names `slotValue`.
+    /// `verifyText` is asked about the text this call read, before anything is decoded or
+    /// changed, so a check on the file and the write that follows are about the same bytes.
     static func saveBlock(
         key: String, profile: String, workspaceRoot: URL? = nil, profilesSlot: String? = nil,
-        slotValue: String? = nil,
+        slotValue: String? = nil, verifyText: ((String) throws -> Void)? = nil,
         apply: (inout YAMLCodec.YAMLMapping) -> Void
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
@@ -475,6 +477,7 @@ enum ConfigService {
         if FileManager.default.fileExists(atPath: url.path) {
             let text = try ConfigLoader.readText(at: url, followSymlinks: false)
             stamp.digest = ConfigFileStamp.digest(text)
+            try verifyText?(text)
             document = try YAMLCodec.decode(text)
             try rejectCredentialKeys(in: document.root)
         }
