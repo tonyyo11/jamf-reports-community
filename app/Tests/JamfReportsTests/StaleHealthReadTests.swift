@@ -148,7 +148,8 @@ final class StaleHealthReadTests: XCTestCase {
         let store = makeStore()
         store.profile = "alpha"
         await store.refreshDataFreshness()
-        XCTAssertEqual(AutomationHealthModel.shared.firstSightReviewKeys, ["notify.url"])
+        XCTAssertEqual(AutomationHealthModel.shared.firstSightReviewKeys,
+                       ["notify.detail", "notify.url"], "an absent detail is full")
         XCTAssertTrue(AutomationHealthModel.shared.sharedConfigKeys.isEmpty)
 
         let entries = SharedConfigPin.check(profile: "alpha").review
@@ -167,7 +168,8 @@ final class StaleHealthReadTests: XCTestCase {
         store.profile = "alpha"
         await store.refreshDataFreshness()
         XCTAssertEqual(AutomationHealthModel.shared.sharedConfigKeys, ["notify.url"])
-        XCTAssertTrue(AutomationHealthModel.shared.firstSightReviewKeys.isEmpty)
+        XCTAssertEqual(AutomationHealthModel.shared.firstSightReviewKeys, ["notify.detail"],
+                       "the held webhook is in the held list only; its detail level is reviewed")
     }
 
     func testDemoModeShowsNoFirstSightReview() async throws {
