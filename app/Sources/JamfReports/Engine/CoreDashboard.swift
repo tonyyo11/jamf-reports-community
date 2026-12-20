@@ -3715,11 +3715,12 @@ struct CoreDashboard: Sendable {
                 .map { percentLabel($0, total: totalDevices) } ?? "\u{2014}"
         }
 
-        // Device compliance snapshot: nil when there is none or it does not decode (logged), so
-        // the stale count is not measured, not zero.
+        // Device compliance snapshot: nil when there is none, it is empty or it does not decode
+        // (logged), so the stale count is not measured, not zero. A scope that leaves every Mac
+        // out is a measured 0: the list is emptied after the check.
         let deviceCompRows = loadLatestTyped(
             names: Self.complianceKinds, as: [DeviceComplianceRow].self
-        ).map(keptCompliance)
+        ).flatMap { $0.isEmpty ? nil : keptCompliance($0) }
         let deviceCompItems = deviceCompRows ?? []
         let staleCount = deviceCompRows.map { $0.filter(isStaleDevice).count }
         let managedCount = deviceCompItems.filter { $0.managed == true }.count

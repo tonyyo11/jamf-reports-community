@@ -381,6 +381,26 @@ final class StaleBasisReportsTests: XCTestCase {
                        "\u{2014}")
     }
 
+    /// No device-compliance snapshot, or an empty one, is no measure of stale Macs: the same
+    /// dash, where the sibling sheets count an empty list as no data too.
+    func testCompliancePostureShowsADashForStaleMacsWhenTheSnapshotIsMissingOrEmpty() throws {
+        let dash = try dashboard("", compliance: contactRows)
+        let folder = dash.dataDir.appendingPathComponent("device-compliance")
+        for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try Data("[]".utf8).write(to: folder.appendingPathComponent(file))
+        }
+        try dash.writeCompliancePosture()
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Stale Devices (>30 days)")[1],
+                       "\u{2014}", "an empty list")
+        // A new dashboard: the first one cached the list it read.
+        let missing = try dashboard("", compliance: contactRows)
+        try FileManager.default.removeItem(
+            at: missing.dataDir.appendingPathComponent("device-compliance"))
+        try missing.writeCompliancePosture()
+        XCTAssertEqual(try row(missing, "Compliance Posture", "Stale Devices (>30 days)")[1],
+                       "\u{2014}", "a missing folder")
+    }
+
     /// The Patch Summary Dashboard's window names the rule it counted: with no `computers`
     /// snapshot, the check-in alone.
     func testThePatchSummaryWindowNamesTheAppliedRuleWithNoComputersSnapshot() throws {

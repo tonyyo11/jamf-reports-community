@@ -32,7 +32,10 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         snapshot.agents = SecurityScoreInputs.namedAgents(in: config).map(\.name)
         snapshot.baselines = (config.compliance?.resolvedBaselines ?? []).map(\.name)
         snapshot.staleDays = config.thresholds?.resolvedStaleDays ?? 30
-        snapshot.staleBasis = config.thresholds?.resolvedStaleBasis ?? StaleBasis.default
+        // A row beside its measured share names the dates that share counted (`applied`), not
+        // the saved setting, which a missing `computers` snapshot cannot honour.
+        snapshot.staleBasis = SecurityScoreInputs
+            .checkedInRule(config: config, dataDir: dataDir).basis
         var candidates: [SecurityScoreFactor] = config.resolvedSecurityPolicy.scoreFactors ?? []
         candidates += SecurityScoreFactor.nativeDefaults
         candidates += snapshot.agents.map { SecurityScoreFactor(.agent, weight: 1, target: $0) }

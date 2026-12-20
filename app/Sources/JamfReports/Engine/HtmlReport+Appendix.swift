@@ -64,8 +64,9 @@ extension HtmlReport {
     private func definitionList(_ inputs: Inputs, glance: Glance?) -> String {
         let f = HtmlSectionFormatters.self
         let rule = config.staleRule
-        // The score counted "Checked in" under the rule the snapshots allowed (`applied`).
-        let scored = rule.applied(hasComputers: !inputs.computers.isEmpty)
+        // The score and the summary counted under the rule the snapshots allowed, which only
+        // the `computers` snapshot decides (`StaleRule.applied`).
+        let scored = SecurityScoreInputs.checkedInRule(config: config, dataDir: dataDir)
         let factorText = config.resolvedScoreFactors.map {
             "\($0.label(staleDays: scored.days, staleBasis: scored.basis)) "
                 + SecurityScoreFactor.weightText($0.weight)
@@ -86,7 +87,7 @@ extension HtmlReport {
                 + "seven days earlier. A figure measured differently then and now shows no change."
         } ?? "There is no earlier daily summary to compare with."
         let entries: [(String, String)] = [
-            ("Stale", "A Mac with no \(rule.basisPhrase) for more than \(rule.days) days "
+            ("Stale", "A Mac with no \(scored.basisPhrase) for more than \(rule.days) days "
                 + "(thresholds.stale_device_days and stale_basis). At a glance counts from the "
                 + "daily summary, which includes Macs enrolled without the Jamf binary; the "
                 + "lists count from the computers snapshot and show those Macs under their own "

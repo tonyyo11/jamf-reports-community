@@ -47,8 +47,7 @@ struct StaleDeviceService: Sendable {
             }
         }
 
-        static func tier(for days: Int?, staleDays: Int = 30) -> Tier {
-            guard let days else { return .recent }
+        static func tier(for days: Int, staleDays: Int = 30) -> Tier {
             for tier in Self.allCases {
                 if tier.contains(days, staleDays: staleDays) { return tier }
             }

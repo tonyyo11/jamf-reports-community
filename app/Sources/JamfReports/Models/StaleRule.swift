@@ -195,12 +195,7 @@ struct StaleRule: Sendable, Equatable {
     /// the score's `checked_in` factor all judge under it, so they agree where the snapshot is
     /// missing.
     func applied(computers: ComputerDateIndex?) -> StaleRule {
-        applied(hasComputers: computers != nil)
-    }
-
-    /// `applied(computers:)` for a reader that holds the `computers` rows and no index.
-    func applied(hasComputers: Bool) -> StaleRule {
-        needsComputers && !hasComputers ? StaleRule(days: days, basis: [.checkIn]) : self
+        needsComputers && computers == nil ? StaleRule(days: days, basis: [.checkIn]) : self
     }
 
     // MARK: - Age bands

@@ -34,7 +34,6 @@ final class StaleDeviceServiceTests: XCTestCase {
         XCTAssertEqual(StaleDeviceService.Tier.tier(for: 91), .inactive)
         XCTAssertEqual(StaleDeviceService.Tier.tier(for: 180), .inactive)
         XCTAssertEqual(StaleDeviceService.Tier.tier(for: 181), .dormant)
-        XCTAssertEqual(StaleDeviceService.Tier.tier(for: nil), .recent, "nil days should default to recent")
     }
 
     func testTierContains() throws {
@@ -75,7 +74,6 @@ final class StaleDeviceServiceTests: XCTestCase {
         XCTAssertEqual(StaleDeviceService.Tier.tier(for: 91, staleDays: 30), .inactive)
         XCTAssertEqual(StaleDeviceService.Tier.tier(for: 180, staleDays: 30), .inactive)
         XCTAssertEqual(StaleDeviceService.Tier.tier(for: 181, staleDays: 30), .dormant)
-        XCTAssertEqual(StaleDeviceService.Tier.tier(for: nil, staleDays: 30), .recent)
 
         // contains() at staleDays 30 == the old hardcoded predicate
         XCTAssertTrue(StaleDeviceService.Tier.recent.contains(30, staleDays: 30))
