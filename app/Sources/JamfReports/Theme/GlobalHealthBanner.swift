@@ -378,11 +378,15 @@ struct GlobalHealthBanner: View {
     }
 
     /// The cause when every failing kind recorded the same one (spec §10.1), with the
-    /// permission names for a missing permission; otherwise the general wording.
+    /// permission names for a missing permission; otherwise the general wording. `.other` is a
+    /// shared cause only for a snapshot that could not be written; a plain "exit N" stays out.
     nonisolated static func failingReason(_ failing: [DataFreshnessIssue]) -> String {
         let causes = failing.compactMap(\.cause)
-        guard causes.count == failing.count, let first = causes.first, first.kind != .other,
-              causes.allSatisfy({ $0.kind == first.kind }) else {
+        guard causes.count == failing.count, let first = causes.first,
+              first.kind != .other || first.isSnapshotNotWritten,
+              causes.allSatisfy({
+                  $0.kind == first.kind && $0.isSnapshotNotWritten == first.isSnapshotNotWritten
+              }) else {
             return failing.count == 1
                 ? L("data on screens using it is out of date")
                 : L("data on screens using them is out of date")

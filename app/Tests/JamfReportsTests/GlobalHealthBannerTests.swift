@@ -212,6 +212,26 @@ final class GlobalHealthBannerTests: XCTestCase {
                        "security, computers — the gateway does not recognise the environment ID")
     }
 
+    func testASharedSnapshotWriteFailureIsNamed() throws {
+        let cause = FailureCause.snapshotNotWritten(exitCode: 0)
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [failing("security", cause), failing("computers", cause)],
+            automation: []))
+        XCTAssertEqual(headline.detail, "security, computers — the snapshot could not be written")
+    }
+
+    func testAPlainExitCodeAndAMixedSnapshotWriteKeepTheGeneralWording() throws {
+        let plain = FailureCause(kind: .other, names: [], hint: nil, exitCode: 1)
+        let written = FailureCause.snapshotNotWritten(exitCode: 0)
+        for causes in [[plain, plain], [written, plain], [written, permission([])]] {
+            let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+                freshness: [failing("security", causes[0]), failing("computers", causes[1])],
+                automation: []))
+            XCTAssertEqual(headline.detail,
+                           "security, computers — data on screens using them is out of date")
+        }
+    }
+
     func testMixedOrMissingCausesKeepTheGeneralWording() throws {
         let headline = try XCTUnwrap(GlobalHealthBanner.headline(
             freshness: [failing("security", permission([])), failing("computers", nil)],
