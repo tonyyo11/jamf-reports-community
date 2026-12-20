@@ -89,8 +89,8 @@ final class FleetScopeScreensTests: XCTestCase {
     }
 
     /// A config.yaml that is a link out of the workspace, a dangling link or a hard link is
-    /// refused by the scope's reader, so the card's snapshot decodes nothing from what it leads
-    /// to, the agents included.
+    /// refused by the loader, so the card's snapshot decodes nothing from what it leads to, the
+    /// agents included.
     func testTheScoreFactorsCardDecodesNothingThroughALinkOutOfTheWorkspace() throws {
         let outside = workspace.deletingLastPathComponent()
             .appendingPathComponent("outside-config.yaml")
@@ -114,6 +114,18 @@ final class FleetScopeScreensTests: XCTestCase {
             .write(to: outside, atomically: true, encoding: .utf8)
         try FileManager.default.linkItem(at: outside, to: file)
         assertNothingDecoded("a hard link")
+    }
+
+    /// A config.yaml that does not decode, switch on or off, is one the card could not read: it
+    /// says so and lists nothing. The scope and the rows come from the one decode, so there is no
+    /// state in which the scope read and the rows did not.
+    func testTheScoreFactorsCardSaysSoWhenConfigYamlDoesNotDecodeWithTheSwitchOff() throws {
+        try "devices:\n  exclude_unmanaged: false\nthresholds: not-a-mapping\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let snapshot = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertEqual(
+            snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
+        XCTAssertTrue(snapshot.agents.isEmpty)
     }
 
     /// A config.yaml that reads, with the switch on, but whose data folder is refused: the card

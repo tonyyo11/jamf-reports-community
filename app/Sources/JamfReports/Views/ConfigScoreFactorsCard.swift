@@ -26,23 +26,30 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
 
     /// Off the main actor: it reads config.yaml and the snapshots.
     static func load(profile: String) -> ScoreFactorsSnapshot {
-        // Read first, so a config.yaml that cannot be read still says so on the card. A file
-        // that reads but whose shares cannot (a refused data folder) leaves no share to show,
-        // and says that instead.
-        let scope = FleetScope.load(profile: profile)
-        let unreadScope = scope.unreadableNote
-            ?? (scope.excludesUnmanaged ? FleetScopeNote(macsLeftOut: nil) : nil)
+        // One read and one decode: the fleet scope and the rows come from the same bytes, so a
+        // config.yaml swapped between two reads cannot give the card a scope from one file and
+        // agents from another. A file that is there and does not load (a link included) says so
+        // on the card and decodes nothing; one that reads but whose shares cannot (a refused
+        // data folder) leaves no share to show, and says that instead.
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
-            return ScoreFactorsSnapshot(scopeNote: unreadScope)
+            return ScoreFactorsSnapshot()
         }
-        let file = workspace.appendingPathComponent("config.yaml")
-        // The scope's reader stays inside the workspace and the decode below does not: a file
-        // it refused (a link out of the workspace, a dangling or hard-linked one) is not decoded
-        // into this snapshot. The rows the card lists come from the store's own reads.
-        guard !scope.unreadable, let config = try? ConfigLoader.load(from: file) else {
-            return ScoreFactorsSnapshot(
-                scopeNote: unreadScope,
-                unread: FileManager.default.fileExists(atPath: file.path) ? .config : nil)
+        let config: ReportConfig?
+        do {
+            config = try ConfigLoader.loadIfPresent(
+                from: workspace.appendingPathComponent("config.yaml"))
+        } catch {
+            // The detail names the key or the link, never the path.
+            AppLogger.event(
+                .platform, .error,
+                "devices.exclude_unmanaged: config.yaml could not be read, so the fleet scope is "
+                    + "unknown: \(ConfigLoader.displayDetail(of: error) ?? "the file may be corrupt")")
+            return ScoreFactorsSnapshot(scopeNote: FleetScopeNote(macsLeftOut: nil), unread: .config)
+        }
+        let scope = FleetScope(config: config)
+        let unreadScope = scope.excludesUnmanaged ? FleetScopeNote(macsLeftOut: nil) : nil
+        guard let config else {
+            return ScoreFactorsSnapshot(scopeNote: unreadScope)
         }
         var snapshot = ScoreFactorsSnapshot()
         snapshot.agents = SecurityScoreInputs.namedAgents(in: config).map(\.name)
