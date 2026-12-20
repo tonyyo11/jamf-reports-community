@@ -47,6 +47,19 @@ final class CollectStatusLineTests: XCTestCase {
         XCTAssertEqual(store.completedCollects[profile], 2)
     }
 
+    /// The Overview's reload is raised as the Health Audit's is: once per completed collect, so
+    /// a split collect's parts do not each restart the live read.
+    func testASplitCollectRaisesTheOverviewReloadOnceWhenItCompletes() throws {
+        let store = try makeStore()
+        let before = store.overviewReloadCount
+        store.beginCollect(for: profile)
+        store.beginCollect(for: profile)
+        store.endCollect(for: profile)
+        XCTAssertEqual(store.overviewReloadCount, before, "a part is still running")
+        store.endCollect(for: profile)
+        XCTAssertEqual(store.overviewReloadCount, before + 1)
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !condition() {
