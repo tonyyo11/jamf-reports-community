@@ -602,9 +602,13 @@ enum WorkspacePaths {
     /// `mkdirat` and an `openat` with O_NOFOLLOW from the folder before it, so a link or file
     /// that took a name after `confinedFolder` looked is refused (ENOTDIR with O_DIRECTORY,
     /// ELOOP without), and nothing is made or re-moded through it. The workspace itself is
-    /// followed (it may be a synced folder). A mode a share cannot take, or a folder this account
-    /// cannot open, is logged and the folder kept.
+    /// followed (it may be a synced folder) and made when it is not there yet. A mode a share
+    /// cannot take, or a folder this account cannot open, is logged and the folder kept.
     static func makeOwnerOnlySubfolder(_ components: [String], under workspace: URL) throws {
+        // A first run asks for its log folder before its workspace exists (the run recorder).
+        try FileManager.default.createDirectory(
+            at: workspace, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: NSNumber(value: Int16(0o700))])
         var dir = open(workspace.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard dir >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { close(dir) }

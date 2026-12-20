@@ -147,6 +147,14 @@ final class WorkspaceFolderCreationTests: XCTestCase {
     }
 
     /// A workspace refused as a link names its folder in the run log, not its path.
+    /// A first run asks for its log folder before its workspace exists, and the `createDirectory`
+    /// that made it used to make the workspace too.
+    func testAWorkspaceThatDoesNotExistYetIsMadeWithItsLogFolder() throws {
+        let workspace = root.appendingPathComponent("not-yet", isDirectory: true)
+        try WorkspacePaths.makeOwnerOnlySubfolder(["automation", "logs"], under: workspace)
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("automation/logs")), 0o700)
+    }
+
     func testTheRunLogNamesARefusedWorkspaceLinkByItsFolder() async throws {
         final class Lines: @unchecked Sendable {
             private let lock = NSLock()
