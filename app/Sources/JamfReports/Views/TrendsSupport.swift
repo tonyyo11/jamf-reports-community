@@ -462,8 +462,9 @@ struct ChartExportView: View {
     }
 
     private func formatAxisValue(_ value: Double) -> String {
-        let whole = Int(value.rounded())
-        return isPercentMetric ? "\(whole)%" : DashboardChartExport.count(whole)
+        isPercentMetric
+            ? PercentFormat.whole.text(value.rounded())
+            : DashboardChartExport.count(Int(value.rounded()))
     }
 }
 
