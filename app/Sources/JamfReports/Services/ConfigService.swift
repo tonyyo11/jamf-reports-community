@@ -832,7 +832,7 @@ enum ConfigService {
     /// local folder. A chain of links on a local disk keeps working.
     static func rejectLinkedWorkspacesFolder(
         for operation: String, under root: URL? = nil,
-        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+        isSharedStorage: (URL) -> Bool = { sharedForLinkRefusal($0) }
     ) throws {
         let stored = (root ?? ProfileService.workspacesRoot()).standardizedFileURL
         guard FileManager.isLink(stored) else { return }
@@ -851,6 +851,16 @@ enum ConfigService {
         AppLogger.event(.collect, .error,
             "\(operation) refused: the workspaces folder is a link into shared storage")
         throw ConfigError.linkedWorkspacesFolder(link: stored, target: target)
+    }
+
+    /// Whether the workspaces-folder refusal counts `url` as shared or synced storage: the same
+    /// answer as `CloudStorage.isSharedStorage`, except that a path under the mounted-volumes
+    /// folder is shared only when its volume is not local, so a link to a folder on an external
+    /// disk is a link on a local disk. A share, or a volume that does not answer, still counts.
+    static func sharedForLinkRefusal(
+        _ url: URL, volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume
+    ) -> Bool {
+        CloudStorage.isSharedStorage(url, volumeIsLocal: volumeIsLocal, probesMountedVolumes: true)
     }
 
     /// A path for a message: `~` for home, control characters out (a link's destination is text

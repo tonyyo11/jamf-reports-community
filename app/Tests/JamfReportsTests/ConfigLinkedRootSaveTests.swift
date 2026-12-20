@@ -169,6 +169,19 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         assertRefused { try save(dotted) }
     }
 
+    func testAMountedVolumeIsSharedForTheRefusalOnlyWhenItsVolumeIsNotLocal() {
+        // Nothing is mounted here: the judgement reads the path and the injected volume answer.
+        let disk = URL(fileURLWithPath: "/Volumes/JRCTestDisk/Jamf-Reports", isDirectory: true)
+        XCTAssertFalse(
+            ConfigService.sharedForLinkRefusal(disk, volumeIsLocal: { _ in true }),
+            "a folder on an external disk is on a local disk")
+        XCTAssertTrue(
+            ConfigService.sharedForLinkRefusal(disk, volumeIsLocal: { _ in false }), "a share")
+        XCTAssertTrue(
+            ConfigService.sharedForLinkRefusal(disk, volumeIsLocal: { _ in nil }),
+            "a volume that does not answer")
+    }
+
     func testTheSeamJudgesTheRootsParentAndWhereTheLinkLeads() throws {
         let root = home.appendingPathComponent("a-link", isDirectory: true)
         let target = try folder("a-target")

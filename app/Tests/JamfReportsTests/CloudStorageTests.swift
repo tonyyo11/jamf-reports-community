@@ -32,6 +32,34 @@ final class CloudStorageTests: XCTestCase {
             .networkVolume)
     }
 
+    func testAMountedVolumeIsSharedByItsNameUnlessTheVolumeIsProbed() {
+        let disk = URL(fileURLWithPath: "/Volumes/TeamShare/Jamf Reports")
+        XCTAssertEqual(
+            CloudStorage.sharedStorage(for: disk, volumeIsLocal: { _ in true }),
+            .provider(.detachedVolume), "by name, whatever the volume says")
+        XCTAssertNil(CloudStorage.sharedStorage(
+            for: disk, volumeIsLocal: { _ in true }, probesMountedVolumes: true))
+        XCTAssertEqual(
+            CloudStorage.sharedStorage(
+                for: disk, volumeIsLocal: { _ in false }, probesMountedVolumes: true),
+            .provider(.detachedVolume))
+        XCTAssertEqual(
+            CloudStorage.sharedStorage(
+                for: disk, volumeIsLocal: { _ in nil }, probesMountedVolumes: true),
+            .provider(.detachedVolume))
+    }
+
+    func testAProbedLocalMountedVolumeStillFallsThroughToTheSyncSignals() {
+        let disk = URL(fileURLWithPath: "/Volumes/TeamShare/Jamf Reports")
+        let probe = CloudStorage.SyncProbe(
+            fileProviderDomain: { _ in "com.apple.CloudDocs" }, isUbiquitous: { _ in false })
+        XCTAssertEqual(
+            CloudStorage.sharedStorage(
+                for: disk, volumeIsLocal: { _ in true }, syncProbe: probe,
+                probesMountedVolumes: true),
+            .provider(.iCloudDesktopAndDocuments))
+    }
+
     func testAProviderPathBeatsTheVolumeProbe() {
         let url = URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Library/CloudStorage/OneDrive-Org/jr")
