@@ -69,6 +69,11 @@ struct FleetRollup: Sendable, Equatable {
         "The security score was recorded under different definitions across the workspaces or "
         + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
+    /// The group's score itself is absent: the workspaces that scored it recorded different
+    /// bases, and a mean of them is a level no workspace was scored on (`groupScore`).
+    static let scoreGroupNote =
+        "The security score is not shown for the group: its workspaces are scored on different "
+        + "factors or weights."
     /// The same factors at the same weights, counted two ways
     /// (`SecurityScoreFactor.differOnlyByMark`).
     static let scoreMarkNote =
@@ -129,9 +134,14 @@ struct FleetRollup: Sendable, Equatable {
             weightedMetric("osCurrent", "OS Current %", current, previousOf(.osCurrent),
                            \.osCurrentPct, metric: .osCurrent),
             // A changed `score_factors` list moves the score without the fleet changing.
-            weightedMetric("securityScore", "Security Score", current,
-                           sameScoreBasis(current + previous) ? previousOf(.securityScore) : [],
-                           \.securityScore, metric: .securityScore),
+            // Absent where the workspaces that scored it recorded different bases: the mean of
+            // them is no score (`groupScore`).
+            Metric(
+                key: "securityScore", label: "Security Score", unit: .percent,
+                value: groupScore(current),
+                previous: deviceWeighted(
+                    sameScoreBasis(current + previous) ? previousOf(.securityScore) : [],
+                    \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)),
         ]
         return FleetRollup(
             groupName: groupName,
@@ -174,8 +184,10 @@ struct FleetRollup: Sendable, Equatable {
         if previous.contains(where: { $0.patchPct != nil }), !samePatchBasis(current + previous) {
             notes.append(patchBasisNote)
         }
-        if previous.contains(where: { $0.securityScore != nil }),
-           !sameScoreBasis(current + previous) {
+        if !sameScoreBasis(scoreContributors(current)) {
+            notes.append(scoreGroupNote)
+        } else if previous.contains(where: { $0.securityScore != nil }),
+                  !sameScoreBasis(current + previous) {
             let scored = (current + previous).filter { $0.securityScore != nil }
             notes.append(SecurityScoreFactor.differOnlyByMark(scored.map(\.securityScoreBasis))
                 ? scoreMarkNote : scoreBasisNote)
@@ -280,6 +292,28 @@ struct FleetRollup: Sendable, Equatable {
     /// Whether every summary with a security score recorded it on one `securityScoreBasis`.
     static func sameScoreBasis(_ summaries: [DailySummary]) -> Bool {
         Set(summaries.filter { $0.securityScore != nil }.map(\.securityScoreBasis)).count <= 1
+    }
+
+    /// The summaries that put a point on the group's Security Score: a score, and a Mac count it
+    /// weighs by. A workspace that counts no devices in the score adds nothing to the mean and so
+    /// no definition to it.
+    private static func scoreContributors(_ summaries: [DailySummary]) -> [DailySummary] {
+        summaries.filter {
+            $0.securityScore != nil
+                && $0.rollupWeight(TrendSeries.Metric.securityScore.scopeReach) > 0
+        }
+    }
+
+    /// The group's Security Score from one day's summaries, one per workspace: none where the
+    /// workspaces that scored it recorded different bases (factors, weights or a Checked in
+    /// mark), as a weighted mean of them is a level no workspace was scored on. The roll-up's
+    /// current figure and each day of the Fleet Trend line are this one rule.
+    static func groupScore(_ summaries: [DailySummary]) -> Double? {
+        let scored = scoreContributors(summaries)
+        return sameScoreBasis(scored)
+            ? deviceWeighted(
+                scored, \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)
+            : nil
     }
 
     /// Device-weighted average of a percent KPI: Σ(pct × devices) / Σ(devices)

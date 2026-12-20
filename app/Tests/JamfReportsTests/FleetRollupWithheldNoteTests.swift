@@ -43,6 +43,11 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
 
+    /// The group's current score is absent where today's workspaces were scored differently.
+    private static let scoreGroup =
+        "The security score is not shown for the group: its workspaces are scored on different "
+        + "factors or weights."
+
     private static let scoreMark =
         "The security score counted \"Checked in\" two ways across the workspaces or days "
         + "compared (Macs with no usable date, a date in the future or no Jamf binary were "
@@ -231,14 +236,30 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         XCTAssertEqual(notes(out.sheet), [Self.patch])
     }
 
+    /// Today's workspaces agree and the definition moved between the two days: the score is
+    /// shown, with no Previous.
     func testASecurityScoreOnTwoDefinitionsSaysSo() throws {
+        let both = members { _ in
+            [day("2026-12-01", scoreBasis: "fileVault"),
+             day("2026-12-02", scoreBasis: "fileVault,sip")]
+        }
+        let out = try outputs(both)
+        XCTAssertEqual(notes(out.csv), [Self.score])
+        XCTAssertEqual(notes(out.sheet), [Self.score])
+        XCTAssertFalse(out.csv.contains("Security Score,—,—,—"), "\(out.csv)")
+    }
+
+    /// Today's workspaces were scored differently: there is no group score to show, and the
+    /// note says so once, in place of the Previous sentence.
+    func testAScoreOnTwoDefinitionsTodayIsNoGroupScoreAndSaysSo() throws {
         let out = try outputs([
             ("a", [day("2026-12-01", scoreBasis: "fileVault"),
                    day("2026-12-02", scoreBasis: "fileVault,sip")]),
             ("b", [day("2026-12-01"), day("2026-12-02")]),
         ])
-        XCTAssertEqual(notes(out.csv), [Self.score])
-        XCTAssertEqual(notes(out.sheet), [Self.score])
+        XCTAssertEqual(notes(out.csv), [Self.scoreGroup])
+        XCTAssertEqual(notes(out.sheet), [Self.scoreGroup])
+        XCTAssertTrue(out.csv.contains("Security Score,—,—,—"), "\(out.csv)")
     }
 
     /// Only the checked-in count changed: the factors and weights are the same, so the note says
@@ -268,7 +289,7 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
     }
 
     /// The mark beside a changed weight is a change of factors; so is one workspace's weight
-    /// change beside another's mark: the note that says the most says it.
+    /// change beside another's mark on the days compared: the note that says the most says it.
     func testAWeightChangeBesideTheMarkSaysTheFactorsChanged() throws {
         var heavier = SecurityScoreFactor.nativeDefaults
         heavier[0].weight = 20
@@ -278,11 +299,13 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
                    day("2026-12-02", scoreBasis: heavierBasis)]),
         ])
         XCTAssertEqual(notes(alone.csv), [Self.score])
+        // Both workspaces end on one definition, so the score shows; the days compared mix a mark
+        // with a changed weight.
         let beside = try outputs([
             ("a", [day("2026-12-01", scoreBasis: Self.olderBasis),
                    day("2026-12-02", scoreBasis: Self.upgradedBasis)]),
-            ("b", [day("2026-12-01", scoreBasis: Self.olderBasis),
-                   day("2026-12-02", scoreBasis: heavierBasis)]),
+            ("b", [day("2026-12-01", scoreBasis: heavierBasis),
+                   day("2026-12-02", scoreBasis: Self.upgradedBasis)]),
         ])
         XCTAssertEqual(notes(beside.csv), [Self.score])
         XCTAssertEqual(notes(beside.sheet), [Self.score])

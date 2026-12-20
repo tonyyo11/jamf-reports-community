@@ -231,13 +231,15 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 return memberBreaks(members[index].summaries, metric, otherDays: others)
             }
             // A break belongs on a day the group line has a point, which the trend itself says
-            // (`groupPatch` and `groupScore` are nil on a day whose workspaces mix definitions).
+            // (`groupPatch` and `FleetRollup.groupScore` are nil on a day whose workspaces mix
+            // definitions).
             let drawn: Set<String>
             switch metric {
             case .patch:
                 drawn = Set(daysByDate(members).filter { groupPatch($0.value) != nil }.keys)
             case .securityScore:
-                drawn = Set(daysByDate(members).filter { groupScore($0.value) != nil }.keys)
+                drawn = Set(daysByDate(members)
+                    .filter { FleetRollup.groupScore($0.value) != nil }.keys)
             default:
                 drawn = Set(membersPlotting.filter { $0.value > 0 }.keys)
             }
@@ -306,7 +308,8 @@ struct FleetWorkbookModel: Sendable, Equatable {
             }
         case .securityScore:
             drawn = daysByDate(members).sorted { $0.key < $1.key }.compactMap { _, onDate in
-                groupScore(onDate) == nil ? nil : onDate.first { plots($0, .securityScore) }
+                FleetRollup.groupScore(onDate) == nil
+                    ? nil : onDate.first { plots($0, .securityScore) }
             }
         default:
             return []
@@ -364,26 +367,14 @@ struct FleetWorkbookModel: Sendable, Equatable {
             : nil
     }
 
-    /// The group's Security Score for one day: none where the workspaces that scored it used
-    /// different definitions (factors, weights or a Checked in mark), which a weighted mean would
-    /// blend into a level that is no score on either. A workspace that counts no devices in the
-    /// score adds nothing to the mean and so no definition to it.
-    private static func groupScore(_ onDate: [DailySummary]) -> Double? {
-        let scored = onDate.filter { plots($0, .securityScore) }
-        return FleetRollup.sameScoreBasis(scored)
-            ? FleetRollup.deviceWeighted(
-                scored, \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)
-            : nil
-    }
-
-    /// The days `groupScore` leaves out, from the days that have a score at all.
+    /// The days `FleetRollup.groupScore` leaves out, from the days that have a score at all.
     private static func scoreGap(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> ScoreGap? {
         let scoredDays = daysByDate(members).filter {
             $0.value.contains { plots($0, .securityScore) }
         }
-        let left = scoredDays.filter { groupScore($0.value) == nil }.keys.sorted()
+        let left = scoredDays.filter { FleetRollup.groupScore($0.value) == nil }.keys.sorted()
         guard !left.isEmpty else { return nil }
         return ScoreGap(days: left, drawsNothing: left.count == scoredDays.count)
     }
@@ -408,7 +399,7 @@ struct FleetWorkbookModel: Sendable, Equatable {
                 patchPct: groupPatch(onDate),
                 osCurrentPct: FleetRollup.deviceWeighted(
                     onDate, \.osCurrentPct, reach: TrendSeries.Metric.osCurrent.scopeReach),
-                securityScore: groupScore(onDate)
+                securityScore: FleetRollup.groupScore(onDate)
             )
         }
     }

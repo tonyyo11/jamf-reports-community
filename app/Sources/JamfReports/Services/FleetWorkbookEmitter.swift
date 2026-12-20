@@ -133,6 +133,12 @@ enum FleetWorkbookEmitter {
             ws.write(m.label, row: i + 1, col: 0, format: .cell)
             ws.write(FleetReportEmitter.format(m.value, unit: m.unit), row: i + 1, col: 1, format: .cell)
         }
+        // The Security Score reads "—" when the group's workspaces are scored differently: say why
+        // in the free row under the table, as the Fleet Summary does. No figure or chart moves.
+        if model.withheld.contains(FleetRollup.scoreGroupNote) {
+            ws.write("Note: " + FleetRollup.scoreGroupNote,
+                     row: controls.count + 1, col: 0, format: .yellow)
+        }
         let present = controls.filter { $0.value != nil }
         guard !present.isEmpty else { return }
         let bar = BarChartData(
@@ -289,7 +295,7 @@ enum FleetWorkbookEmitter {
     }
 
     /// Why the group Security Score has no figure on some days, or on any: its workspaces are
-    /// scored under different definitions (`FleetWorkbookModel.groupScore`). Said under the
+    /// scored under different definitions (`FleetRollup.groupScore`). Said under the
     /// chart and under the table alike, so the cells that read "—" and the line that stops
     /// are explained where they show.
     static func scoreGapNote(_ model: FleetWorkbookModel) -> String? {
