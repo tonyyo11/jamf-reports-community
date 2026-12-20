@@ -210,6 +210,26 @@ final class SharedConfigPinTests: XCTestCase {
         XCTAssertTrue(check().drifts.isEmpty)
     }
 
+    /// A config.yaml the full decode rejects still says `enabled: true` as the pin reads it, so the
+    /// opt-in keeps pinning the workspace rather than reading it as local.
+    func testAConfigTheFullDecodeRejectsStillPinsAWorkspaceThatOptedIn() throws {
+        let url = workspace.appendingPathComponent("config.yaml")
+        try """
+        shared_workspace:
+          enabled: true
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/a"
+        output: "not a mapping"
+        """.write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ConfigLoader.load(from: url), "the full decode must reject it")
+
+        let result = check()
+
+        XCTAssertFalse(result.isLocal)
+        XCTAssertNotNil(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+    }
+
     func testASyncMarkerAboveTheWorkspacePinsIt() throws {
         try writeConfig(shared: false)
         XCTAssertNil(SharedConfigPin.load(profile: profile, appSupport: appSupport))

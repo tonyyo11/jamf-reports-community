@@ -22,17 +22,24 @@ What it already does differently:
   `maxSummaryNumber` and fails the file.
 - **Dates:** the timeline trusts the `date` inside the file. The parser drops a file whose body
   date is not the day its name says, and one dated past tomorrow.
-- **Links and size:** it reads with `BoundedFile.readLogged` and the default limit; the parser
-  reads with `maxSummaryFileBytes` and does not follow a link.
+- **Size:** it reads with `BoundedFile.readLogged` and the default limit; the parser reads with
+  `maxSummaryFileBytes`. Both refuse a linked file, and the timeline read stays inside the data
+  folder (`inside:`) and refuses a linked `summaries` folder
+  (`FileSystemHelpers.snapshotFolderEntries`).
 - **Spellings:** it accepts snake_case keys. `DailySummary` decodes camelCase only, so a summary
   in snake_case shows in the timeline and nowhere else.
 
 ## Decision
 
 Replace the body of `loadSummarySnapshots` with `SummaryJSONParser.parseDirectory`-style reads of
-`DailySummary` (one file at a time, so one bad file is still a `skipped` count and not a failed
-section), and build each `SummarySnapshot` from `DailySummary` fields. Keep the section's output
-as it is: same columns, same order, same `skipped` wording.
+`DailySummary` (one file at a time with `SummaryJSONParser.parse`, counting the failures in the
+section, since `parseDirectory` returns no skipped count; one bad file is still a `skipped` count
+and not a failed section), and build each `SummarySnapshot` from `DailySummary` fields. Keep the
+section's output as it is: same columns, same order, same `skipped` wording.
+
+- The read stays confined to the data folder and refuses a linked `summaries` folder, as the
+  timeline read does today and as the Trends read does. Moving onto the parser must not loosen
+  either; the tests below cover each refusal.
 
 - The snake_case spellings: its own comment says both writers emit camelCase, so they are
   defensive. Drop them, and say so in the CHANGELOG, rather than teach `DailySummary` a second
@@ -48,10 +55,30 @@ as it is: same columns, same order, same `skipped` wording.
 - A body dated another day than its file name, or past tomorrow, is skipped.
 - A summary with an unreadable recorded scope shows no left-out figure.
 - A file past `maxSummaryFileBytes` is skipped and counted.
-- The section's HTML for the committed fixtures is byte-identical before and after (run
-  `format-diff`).
+- A linked file and a file outside the data folder are skipped and counted; a linked `summaries`
+  folder gives no snapshots.
+- The section's HTML for the committed fixtures is byte-identical before and after: generate the
+  report at both refs and compare the timeline section's text directly. `format-diff` compares
+  headings, not the section's body, so it cannot show this.
 
 ## Class sweep
 
-`rg -n 'JSONSerialization.jsonObject' app/Sources | rg -i summar` lists the other readers that
-parse a summary by hand; each is a sibling to move in the same change or to name here.
+The one-line grep `rg -n 'JSONSerialization.jsonObject' app/Sources | rg -i summar` misses a
+reader whose line does not say "summary" (the variable is `data` or `existingData`), so it lists
+none of the siblings below. Search with context instead:
+`rg -n -B8 'JSONSerialization\.jsonObject' app/Sources | rg -i 'summary_|summaries'`.
+
+Readers of a `summary_*.json` that parse it by hand, each to move onto the parser in the same
+change or to leave with a reason:
+
+- `HtmlReport+Sections.swift` `loadSummarySnapshots`: the site this spec moves.
+- `ReportEngine.swift`, the same-day check before a rebuild and the "already collected today"
+  check in the collect path: each tests only that `date`, `totalDevices` and `source` exist, so a
+  file the parser would refuse still counts as a valid same-day summary. Move onto the parser's
+  own validity.
+- `ReportLibrary.deviceCount(forReportURL:…)`: reads `totalDevices` from the file named by a
+  report's date. Move.
+- `ReportEngine+StaleBackfill.swift` `patchSummary`: patches two keys in place and writes the file
+  back, so it must keep the file's other keys as they are. Leave, and say so in the code comment.
+
+Not in the class: `ReportLibrary.scheduledFiles` reads a status file, not a summary.

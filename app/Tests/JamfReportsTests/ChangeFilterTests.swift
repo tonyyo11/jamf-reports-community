@@ -409,6 +409,82 @@ final class ChangeFilterTests: XCTestCase {
         XCTAssertFalse(ChangeFilterResult(outcome: .cancelled).isStable)
     }
 
+    // MARK: - A day keyed by its computers rows alone
+
+    private func day(_ offset: Int) -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format.string(from: at(offset))
+    }
+
+    private func scopedChanges(_ scope: FleetScope, in dir: URL) throws -> ComputerChanges {
+        let url = dir.appendingPathComponent("computers/computers_\(stamp(0)).json")
+        // The landed read of a collect, which carries the keys the scope counts under.
+        let snapshot = try XCTUnwrap(SnapshotFleetDrift.decode(
+            Data(contentsOf: url), at: at(0), dataDir: dir, scope: scope))
+        return try XCTUnwrap(ReportEngine.computerChanges(
+            landed: .init(stamp: stamp(0), date: at(0), snapshot: snapshot), dataDir: dir,
+            rule: rule, policy: policy, scope: scope))
+    }
+
+    /// With the switch on and no device-compliance file for either day, both days are keyed by
+    /// the `computers` rows alone: the count, the digest and the drill-down all say so.
+    func testADayWithNoComplianceFileIsNamedWhereItsCountsAppear() throws {
+        let dir = dataDir()
+        try seedComputers(in: dir)
+        let on = FleetScope(excludesUnmanaged: true)
+
+        let changes = try scopedChanges(on, in: dir)
+        XCTAssertEqual(changes.unkeyedDays, [day(0), day(-10)])
+        XCTAssertTrue(changes.isValid)
+        let digest = try XCTUnwrap(ScheduledRunSignals.changesText(FleetChangeSummary(computers: changes)))
+        XCTAssertTrue(
+            digest.contains("scope placement on \(day(0)) and \(day(-10)) used the computers list alone"),
+            digest)
+        XCTAssertNil(try scopedChanges(.whole, in: dir).unkeyedDays, "no scope, no placement")
+
+        let filter = ChangeFilter(
+            kind: .joined, currentStamp: stamp(0), baselineStamp: stamp(-10),
+            scope: RecordedFleetScope.unmanagedOut)
+        let all = ChangeFilterResolver.resolveAll(filter, dataDir: dir, rule: rule, policy: policy)
+        XCTAssertEqual(all[.joined]?.unkeyedDays, [day(0), day(-10)])
+        XCTAssertEqual(all[.left]?.unkeyedDays, [day(0), day(-10)])
+        let plain = ChangeFilter(kind: .joined, currentStamp: stamp(0), baselineStamp: stamp(-10))
+        XCTAssertEqual(
+            ChangeFilterResolver.resolveAll(plain, dataDir: dir, rule: rule, policy: policy)[.joined]?
+                .unkeyedDays, [])
+        let banner = DevicesChangeFilterBanner.lines(
+            result: all[.joined], notInList: nil, kind: .joined)
+        XCTAssertTrue(banner.contains {
+            $0 == "Left-out Macs on \(day(0)), \(day(-10)) were placed by the computers list alone: "
+                + "no readable device-compliance file for that day"
+        }, "\(banner)")
+    }
+
+    /// The days come from a summary a peer can write: only `yyyy-MM-dd`, at most two, reach the
+    /// digest and the banner.
+    func testAnUnkeyedDayThatIsNotADayDropsThePart() throws {
+        var part = ComputerChanges(
+            currentStamp: "20261102T060000", baselineStamp: "20261101T060000",
+            currentCount: 3, priorCount: 2, joined: 1, left: 0)
+        part.unkeyedDays = ["2026-11-02"]
+        XCTAssertTrue(part.isValid)
+        part.unkeyedDays = ["2026-11-02", "<b>x</b>"]
+        XCTAssertFalse(part.isValid)
+        part.unkeyedDays = ["2026-11-02", "2026-11-01", "2026-10-31"]
+        XCTAssertFalse(part.isValid)
+        part.unkeyedDays = ["2026-13-45"]
+        XCTAssertFalse(part.isValid)
+        // The formatter alone reads these as days; each would reach the digest's webhook card.
+        for text in ["\u{202E}026-12-19", "\n026-12-19", "\r\n026-12-19", "\u{2028}026-12-19",
+                     "2026-02-30", "2026-1-019", "20261-1-19", "\u{FF12}\u{FF10}\u{FF12}\u{FF16}-12-19",
+                     "2026/12/19", "2026-12-19\n"] {
+            part.unkeyedDays = [text]
+            XCTAssertFalse(part.isValid, "\(text.unicodeScalars.map(\.value))")
+        }
+    }
+
     // MARK: - Banner
 
     func testBannerLines() {

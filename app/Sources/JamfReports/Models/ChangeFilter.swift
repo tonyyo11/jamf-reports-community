@@ -182,6 +182,9 @@ struct ChangeFilterResult: Sendable, Equatable {
     var failures: Int?
     /// Set when the folder is on shared storage and a file was missing: not cached.
     var mayChange = false
+    /// Days (`yyyy-MM-dd`) whose Macs the scope placed by the `computers` rows alone, as the
+    /// count was taken. Empty with the switch off.
+    var unkeyedDays: [String] = []
 
     /// An outcome a retry cannot change. An undecodable read also covers a read error or a
     /// refused link, which can clear, so it is not.

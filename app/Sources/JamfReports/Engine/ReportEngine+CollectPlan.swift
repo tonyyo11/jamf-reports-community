@@ -228,7 +228,11 @@ extension ReportEngine {
         profile: String, _ body: @Sendable () async throws -> T
     ) async rethrows -> T {
         let budget = ProfileService.workspaceURL(for: profile)
-            .flatMap { try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml")) }?
+            .flatMap {
+                ConfigLoader.loadBestEffort(
+                    from: $0.appendingPathComponent("config.yaml"),
+                    defaultsEffect: "the default run budget applies")
+            }?
             .jamfCli?.resolvedRunBudgetMinutes ?? JamfCLIConfig.defaultRunBudgetMinutes
         let started = Date()
         return try await $runStop.withValue({

@@ -90,6 +90,45 @@ final class WorkspaceMigrationTests: XCTestCase {
         ))
     }
 
+    /// `lstat` failing with EACCES is no proof of a config.yaml: the folder is left at its mode
+    /// and its contents alone, where the sweep would make it 0700 and tighten what is inside.
+    func test_run_doesNotSweepAFolderItCannotSearch() throws {
+        let unrelated = tempRoot.appendingPathComponent("Unrelated", isDirectory: true)
+        try FileManager.default.createDirectory(at: unrelated, withIntermediateDirectories: true)
+        let kept = unrelated.appendingPathComponent("notes.txt")
+        try Data("n".utf8).write(to: kept)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: Int16(0o644))], ofItemAtPath: kept.path)
+        chmod(unrelated.path, 0o600)
+        defer { chmod(unrelated.path, 0o700) }
+        guard access(kept.path, F_OK) != 0 else { throw XCTSkip("runs as a user that can search it") }
+
+        let result = WorkspaceMigration.run(defaults: defaults)
+
+        XCTAssertEqual(result.profiles, [])
+        XCTAssertEqual(try mode(of: unrelated), 0o600)
+        chmod(unrelated.path, 0o700)
+        XCTAssertEqual(try mode(of: kept), 0o644)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: unrelated.appendingPathComponent(".metadata_never_index").path))
+    }
+
+    /// A dangling link at config.yaml is still an entry: that workspace is swept like any other.
+    func test_run_sweepsAWorkspaceWhoseConfigIsADanglingLink() throws {
+        let workspace = tempRoot.appendingPathComponent("Linked-Ws", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: workspace, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: NSNumber(value: Int16(0o755))])
+        try FileManager.default.createSymbolicLink(
+            atPath: workspace.appendingPathComponent("config.yaml").path,
+            withDestinationPath: tempRoot.appendingPathComponent("gone.yaml").path)
+
+        let result = WorkspaceMigration.run(defaults: defaults)
+
+        XCTAssertEqual(result.profiles.map(\.profile), ["Linked-Ws"])
+        XCTAssertEqual(try mode(of: workspace), 0o700)
+    }
+
     /// From 2.8.3 a folder's name encodes its profile. A folder no profile encodes to
     /// (`100%`) is not a workspace even with a config.yaml; `a%2Fb` is profile `a/b`'s.
     func test_run_sweepsEncodedWorkspaceFoldersOnly() throws {

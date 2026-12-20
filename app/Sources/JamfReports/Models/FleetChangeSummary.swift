@@ -99,6 +99,9 @@ struct ComputerChanges: Codable, Sendable, Equatable {
     /// `RecordedFleetScope.unmanagedOut` when the counts left out the Macs marked unmanaged;
     /// nil for the whole fleet. The list behind a count is rebuilt under the same scope.
     var scope: String?
+    /// Days (`yyyy-MM-dd`) whose Macs the scope placed by the `computers` rows alone, for want of
+    /// a readable device-compliance file; nil when none. At most the two days compared.
+    var unkeyedDays: [String]?
 
     private enum CodingKeys: String, CodingKey {
         case scope
@@ -113,6 +116,20 @@ struct ComputerChanges: Codable, Sendable, Equatable {
         case noLongerStale = "no_longer_stale", fileVaultOff = "filevault_off"
         case fileVaultStoppedReporting = "filevault_stopped_reporting"
         case unidentified, ambiguous
+        case unkeyedDays = "unkeyed_days"
+    }
+
+    /// A day as the summary writes it: ASCII `yyyy-MM-dd` that is a real date. The digest prints
+    /// these into a webhook card and a summary can come from a peer, so the formatter alone
+    /// (which reads line breaks, bidi controls and other scripts' digits as a day) is not enough.
+    static func isDay(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        let shaped = bytes.count == 10 && bytes.enumerated().allSatisfy { index, byte in
+            index == 4 || index == 7 ? byte == UInt8(ascii: "-") : (48...57).contains(byte)
+        }
+        let format = SummaryJSONParser.dateFormatter
+        guard shaped, let date = format.date(from: text) else { return false }
+        return format.string(from: date) == text
     }
 
     private var changeCounts: [Int?] {
@@ -125,6 +142,9 @@ struct ComputerChanges: Codable, Sendable, Equatable {
     var isValid: Bool {
         let all = changeCounts + [currentCount, priorCount, staleDays, largeChangePercent]
         guard FleetChangeSummary.inRange(all) else { return false }
+        if let unkeyedDays, unkeyedDays.count > 2 || !unkeyedDays.allSatisfy(Self.isDay) {
+            return false
+        }
         if baselineUnreadable == true { return changeCounts.allSatisfy { $0 == nil } }
         guard joined != nil || left != nil else { return true }
         guard let currentCount, let priorCount else { return false }

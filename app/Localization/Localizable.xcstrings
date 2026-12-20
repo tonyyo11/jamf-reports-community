@@ -94861,6 +94861,46 @@
         }
       }
     },
+    "Left-out Macs on %@ were placed by the computers list alone: no readable device-compliance file for that day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeschlossene Macs am %@ wurden allein anhand der Computerliste zugeordnet: keine lesbare device-compliance-Datei für diesen Tag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los Macs excluidos el %@ se asignaron solo con la lista de ordenadores: no hay ningún archivo device-compliance legible para ese día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Mac exclus le %@ ont été placés d’après la seule liste d’ordinateurs : aucun fichier device-compliance lisible pour ce jour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I Mac esclusi il %@ sono stati assegnati usando solo l’elenco dei computer: nessun file device-compliance leggibile per quel giorno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に対象外となった Mac は、コンピュータ一覧のみで判定されました。その日は読み取れる device-compliance ファイルがありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Macs excluídos em %@ foram atribuídos apenas pela lista de computadores: nenhum arquivo device-compliance legível para esse dia"
+          }
+        }
+      }
+    },
     "Legacy Test EA" : {
       "localizations" : {
         "de" : {
@@ -159565,6 +159605,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta do espaço de trabalho não foi encontrada."
+          }
+        }
+      }
+    },
+    "The workspace location %@ is a symbolic link to %@. It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so nothing was saved. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then save again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Speicherort des Arbeitsbereichs %@ ist ein symbolischer Link auf %@. Er liegt in einem geteilten oder synchronisierten Ordner oder führt zu einem solchen, in dem ein anderer Mac das Ziel ändern könnte. Es wurde daher nichts gesichert. Wenn das der gewünschte Ordner ist, wählen Sie ihn in den Einstellungen unter „Speicherort des Arbeitsbereichs“ erneut aus. Andernfalls wählen Sie den gewünschten Ordner. Wenn Ihr Administrator den Speicherort festlegt, bitten Sie ihn, ihn direkt auf den richtigen Ordner zu richten. Sichern Sie danach erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The workspace location %1$@ is a symbolic link to %2$@. It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so nothing was saved. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then save again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación del espacio de trabajo %@ es un enlace simbólico a %@. Está en una carpeta compartida o sincronizada, o lleva a una, donde otro Mac podría cambiar su destino, por lo que no se ha guardado nada. Si esa es la carpeta que quiere, elíjala de nuevo en Ajustes, en Ubicación del espacio de trabajo. Si no, elija la carpeta que desee. Si su administrador define la ubicación, pídale que la apunte directamente a la carpeta correcta. Después, guarde de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’emplacement de l’espace de travail %@ est un lien symbolique vers %@. Il se trouve dans un dossier partagé ou synchronisé, ou mène vers un tel dossier, où un autre Mac pourrait modifier sa destination ; rien n’a donc été enregistré. S’il s’agit bien du dossier voulu, choisissez-le à nouveau dans Réglages, sous Emplacement de l’espace de travail. Sinon, choisissez le dossier souhaité. Si votre administrateur définit l’emplacement, demandez-lui de l’orienter directement vers le bon dossier. Enregistrez ensuite à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La posizione dello spazio di lavoro %@ è un collegamento simbolico a %@. Si trova in una cartella condivisa o sincronizzata, oppure conduce a una, dove un altro Mac potrebbe cambiarne la destinazione, quindi non è stato salvato nulla. Se è la cartella che intende, la scelga di nuovo in Impostazioni, in Posizione dello spazio di lavoro. In caso contrario, scelga la cartella desiderata. Se il suo amministratore imposta la posizione, gli chieda di puntarla direttamente alla cartella giusta. Poi salvi di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの場所%@は、%@へのシンボリックリンクです。このリンクは共有または同期されたフォルダ内にあるか、そのようなフォルダを指しており、別のMacがリンク先を変更できるため、何も保存されませんでした。意図したフォルダであれば、「設定」の「ワークスペースの場所」でもう一度選択してください。そうでない場合は、使用したいフォルダを選択してください。管理者が場所を設定している場合は、正しいフォルダを直接指定するよう管理者に依頼してください。その後、もう一度保存してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O local do espaço de trabalho %@ é um link simbólico para %@. Ele está em uma pasta compartilhada ou sincronizada, ou leva a uma, na qual outro Mac poderia alterar o destino, então nada foi salvo. Se essa é a pasta que você quer, escolha-a novamente em Ajustes, em Local do espaço de trabalho. Se não, escolha a pasta desejada. Se o administrador define o local, peça que o aponte diretamente para a pasta correta. Depois, salve novamente."
           }
         }
       }

@@ -385,6 +385,34 @@ final class UndecodableConfigGUITests: XCTestCase {
                        "ENOTDIR or ENOENT under a searchable parent is absent")
     }
 
+    /// A caller that changes something on the answer (the permissions sweep) must not take a
+    /// folder this user cannot search for a workspace; any other failure stays present so the
+    /// caller fails on it and tries again.
+    func testAnUnsearchableFolderIsNotPresentToTheSweepButOtherFailuresAre() throws {
+        let folder = ProfileService.workspaceURL(for: profile)!
+        try write("jamf_cli:\n  data_dir: jamf-cli-data\n")
+        XCTAssertTrue(ConfigLoader.isPresentUnlessUnsearchable(configURL))
+        XCTAssertFalse(
+            ConfigLoader.isPresentUnlessUnsearchable(folder.appendingPathComponent("gone.yaml")))
+        let loop = folder.appendingPathComponent("loop")
+        try FileManager.default.createSymbolicLink(atPath: loop.path, withDestinationPath: "loop")
+        XCTAssertTrue(
+            ConfigLoader.isPresentUnlessUnsearchable(loop.appendingPathComponent("config.yaml")),
+            "ELOOP is a failure that may pass, so the folder stays in the sweep's list")
+        chmod(folder.path, 0o000)
+        defer { chmod(folder.path, 0o700) }
+        guard access(configURL.path, F_OK) != 0 else {
+            throw XCTSkip("runs as a user that can search it")
+        }
+        XCTAssertTrue(ConfigLoader.isPresent(configURL))
+        XCTAssertFalse(ConfigLoader.isPresentUnlessUnsearchable(configURL))
+        chmod(folder.path, 0o700)
+        try FileManager.default.removeItem(at: configURL)
+        try linkDangling()
+        XCTAssertTrue(ConfigLoader.isPresentUnlessUnsearchable(configURL),
+                      "a dangling link is an entry")
+    }
+
     func testTheProfileReaderAndWorkspaceListSeeADanglingLink() throws {
         try linkDangling()
         XCTAssertTrue(ConfigLoader.read(profile: profile).unreadable)

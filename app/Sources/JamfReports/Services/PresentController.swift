@@ -181,7 +181,10 @@ final class PresentController {
             session.state = .unreadable
             return
         }
-        if let scope = load?.scope { session.settings.scope = scope }
+        if let scope = load?.scope {
+            session.settings.scope = scope
+            session.settings.scopeIsSaved = true
+        }
         let store = TrendStore()
         if let load {
             let generation = store.beginLoading()

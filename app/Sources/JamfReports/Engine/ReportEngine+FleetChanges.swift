@@ -115,6 +115,9 @@ extension ReportEngine {
         changes.fileVaultStoppedReporting = drift.fileVaultStoppedReporting?.count
         changes.unidentified = drift.unidentified
         changes.ambiguous = drift.ambiguous
+        let unkeyed = SnapshotFleetDrift.daysPlacedByRowsAlone(
+            [(landed.date, landed.snapshot), (baseline.date, prior)], scope: scope)
+        changes.unkeyedDays = unkeyed.isEmpty ? nil : unkeyed
         return changes
     }
 
