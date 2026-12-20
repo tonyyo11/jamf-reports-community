@@ -40,6 +40,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "RecordedFleetScope.macsLeftOut", "RecordedFleetScope.mobileLeftOut",
         "RecordedFleetScope.macsUnknown", "RecordedFleetScope.mobileUnknown",
         "RecordedFleetScope.macsLeftOutNoBinary", "RecordedFleetScope.unreadableSources",
+        "RecordedFleetScope.macsWholeFleet",
         "MSCPBandCounts.pass", "MSCPBandCounts.low", "MSCPBandCounts.medLow",
         "MSCPBandCounts.medium", "MSCPBandCounts.high", "MSCPBandCounts.noData",
         "Share.met", "Share.of",
@@ -229,7 +230,7 @@ final class DailySummaryPresentingTests: XCTestCase {
                 key: plant("key"), macsKey: plant("key"), mobileKey: plant("key"),
                 macsBase: plant("base"), securityWholeFleet: true, macsLeftOut: 2,
                 mobileLeftOut: 1, macsUnknown: 3, mobileUnknown: 2,
-                unreadableSources: [plant("source")], macsLeftOutNoBinary: 1))
+                unreadableSources: [plant("source")], macsLeftOutNoBinary: 1, macsWholeFleet: 40))
     }
 
     // MARK: Walk
