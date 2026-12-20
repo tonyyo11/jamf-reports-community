@@ -119,10 +119,17 @@ struct ComputerChanges: Codable, Sendable, Equatable {
         case unkeyedDays = "unkeyed_days"
     }
 
-    /// A day as the summary writes it; the digest and the banner print these, and a summary
-    /// can come from a peer.
+    /// A day as the summary writes it: ASCII `yyyy-MM-dd` that is a real date. The digest prints
+    /// these into a webhook card and a summary can come from a peer, so the formatter alone
+    /// (which reads line breaks, bidi controls and other scripts' digits as a day) is not enough.
     static func isDay(_ text: String) -> Bool {
-        text.count == 10 && SummaryJSONParser.dateFormatter.date(from: text) != nil
+        let bytes = Array(text.utf8)
+        let shaped = bytes.count == 10 && bytes.enumerated().allSatisfy { index, byte in
+            index == 4 || index == 7 ? byte == UInt8(ascii: "-") : (48...57).contains(byte)
+        }
+        let format = SummaryJSONParser.dateFormatter
+        guard shaped, let date = format.date(from: text) else { return false }
+        return format.string(from: date) == text
     }
 
     private var changeCounts: [Int?] {

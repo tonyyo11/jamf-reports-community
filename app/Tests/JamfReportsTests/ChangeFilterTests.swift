@@ -476,6 +476,13 @@ final class ChangeFilterTests: XCTestCase {
         XCTAssertFalse(part.isValid)
         part.unkeyedDays = ["2026-13-45"]
         XCTAssertFalse(part.isValid)
+        // The formatter alone reads these as days; each would reach the digest's webhook card.
+        for text in ["\u{202E}026-12-19", "\n026-12-19", "\r\n026-12-19", "\u{2028}026-12-19",
+                     "2026-02-30", "2026-1-019", "20261-1-19", "\u{FF12}\u{FF10}\u{FF12}\u{FF16}-12-19",
+                     "2026/12/19", "2026-12-19\n"] {
+            part.unkeyedDays = [text]
+            XCTAssertFalse(part.isValid, "\(text.unicodeScalars.map(\.value))")
+        }
     }
 
     // MARK: - Banner
