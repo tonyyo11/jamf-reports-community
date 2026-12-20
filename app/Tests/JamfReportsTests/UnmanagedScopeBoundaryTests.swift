@@ -374,8 +374,8 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             .init(met: 1, of: 2),
             "the newer file leaves out another Mac than the day did, so the day's share stands")
         XCTAssertEqual(
-            lines.leftOut, ["[info] Security Cloud match left out: the files now leave out other "
-                + "Macs than the day"],
+            lines.leftOut, ["[info] Security Cloud match left out: the files now count a different "
+                + "number of Macs than the day"],
             "withheld by the marker, not by the age of a file")
         guard case .read(_, _, let derived?) = DeviceInventoryService.readComputerRecordsSplit(
             profile: fixture.profile, scope: FleetScopeWorkspace.on)
