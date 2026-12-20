@@ -23,9 +23,9 @@ extension SourceTimingParser {
     /// anything else. The host, the scheme, the fragment and every other query value are dropped.
     /// The longest of `basePaths` that leads the path is taken off before templating, at a whole
     /// segment, so a context named like a selector word (`/group`) does not mask the root after
-    /// it.
+    /// it. `start` cuts what is still in front of the API's own path (`PathStart`).
     static func target(
-        of url: Substring, basePaths: [[String]] = []
+        of url: Substring, basePaths: [[String]] = [], start: PathStart? = nil
     ) -> (path: String, page: Int?, pageSize: Int?)? {
         guard let scheme = url.range(of: "://"),
               ["http", "https"].contains(url[..<scheme.lowerBound]) else { return nil }
@@ -51,7 +51,28 @@ extension SourceTimingParser {
             if keyValue[0] == "page" { page = value }
             if keyValue[0] == "page-size" || keyValue[0] == "pageSize" { pageSize = value }
         }
-        return (templated(segments), page, pageSize)
+        return (templated(segments, start: start), page, pageSize)
+    }
+
+    /// Where the API's own path begins in a request path, by the product of the row that made
+    /// the call: at the last of `roots`, else, for a product whose calls can have none
+    /// (`versionFallback`), at the last version, else nowhere, and the whole path is `{id}`.
+    /// What is in front is the server's own path whatever its words read like, so a root word
+    /// there is not the API's root: the last one is. It runs on the templated path, so a value
+    /// after a selector word is `{id}` and never taken for a root, and before the depth cap, so
+    /// a long server path cannot push the root out of it.
+    struct PathStart: Sendable {
+        let roots: Set<String>
+        let versionFallback: Bool
+
+        func cut(_ parts: [String]) -> [String] {
+            guard !parts.isEmpty else { return parts }
+            let version = versionFallback
+                ? parts.lastIndex { SourceTimingParser.isVersion(Substring($0)) } : nil
+            guard let start = parts.lastIndex(where: { roots.contains($0) }) ?? version
+            else { return ["{id}"] }
+            return Array(parts[start...])
+        }
     }
 
     /// Default-deny: a segment survives only as a lowercase word (hyphens between letters), a
@@ -59,11 +80,11 @@ extension SourceTimingParser {
     /// `{id}`. After the Classic root and its resource, every second segment is a value
     /// (`/JSSResource/policies/category/<name>`), so the position decides there, whatever the
     /// selector word is.
-    static func templated(_ segments: [Substring]) -> String {
+    static func templated(_ segments: [Substring], start: PathStart? = nil) -> String {
         var parts: [String] = []
         var previous = ""
-        let root = segments.firstIndex { $0 == classicRoot }
-        for (index, segment) in segments.prefix(maxSegments).enumerated() {
+        let root = segments.lastIndex { $0 == classicRoot }
+        for (index, segment) in segments.enumerated() {
             let classicValue = root.map { index - $0 >= 3 && (index - $0) % 2 == 1 } ?? false
             let keep = !classicValue && !selectorSegments.contains(previous)
                 && segment.count <= maxWordLength
@@ -71,7 +92,8 @@ extension SourceTimingParser {
             parts.append(keep ? String(segment) : "{id}")
             previous = segment.lowercased()
         }
-        if segments.count > maxSegments { parts.append("{id}") }
+        if let start { parts = start.cut(parts) }
+        if parts.count > maxSegments { parts = Array(parts.prefix(maxSegments)) + ["{id}"] }
         return "/" + parts.joined(separator: "/")
     }
 
@@ -116,15 +138,19 @@ extension SourceTimingParser {
         private var bodiesOwed = 0
         /// The configured server URL's own path segments, taken off every request path.
         private let basePaths: [[String]]
+        private let start: PathStart?
 
-        init(basePaths: [[String]] = []) { self.basePaths = basePaths }
+        init(basePaths: [[String]] = [], start: PathStart? = nil) {
+            self.basePaths = basePaths
+            self.start = start
+        }
 
         mutating func consume(_ raw: String) {
             let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)[...]
             guard !line.isEmpty, !line.hasPrefix(CLIBridge.timedOutLinePrefix) else { return }
             let understood: Bool
             if line.hasPrefix("--> ") {
-                understood = parseRequest(line.dropFirst(4), basePaths: basePaths)
+                understood = parseRequest(line.dropFirst(4), basePaths: basePaths, start: start)
                     .map { request($0) } != nil
             } else if line.hasPrefix("<-- ") {
                 understood = parseResponse(line.dropFirst(4)).map { response($0) } != nil

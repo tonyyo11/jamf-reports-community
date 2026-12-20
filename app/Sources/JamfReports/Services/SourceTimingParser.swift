@@ -22,9 +22,12 @@ enum SourceTimingParser {
 
     /// Pure: the lines in arrival order, as the bridge delivered them. `basePaths` are the
     /// segments of the configured server URL's own path (a self-hosted `/acmecorp`), which
-    /// jamf-cli puts in front of every request path and which name the server.
-    static func parse(lines: [String], basePaths: [[String]] = []) -> Result {
-        var state = State(basePaths: basePaths)
+    /// jamf-cli puts in front of every request path and which name the server. `start` cuts what
+    /// is left in front of the API's own path, by the product of the command that ran.
+    static func parse(
+        lines: [String], basePaths: [[String]] = [], start: PathStart? = nil
+    ) -> Result {
+        var state = State(basePaths: basePaths, start: start)
         for line in lines { state.consume(line) }
         return state.finish()
     }
@@ -72,13 +75,15 @@ enum SourceTimingParser {
 
     /// `METHOD URL` plus any of the notes jamf-cli appends: `(req SIZE)`, `(retry N, waited D)`,
     /// `(N bytes|chunked[, attempt N/M])`. A note of another shape drops the line.
-    static func parseRequest(_ text: Substring, basePaths: [[String]] = []) -> Request? {
+    static func parseRequest(
+        _ text: Substring, basePaths: [[String]] = [], start: PathStart? = nil
+    ) -> Request? {
         guard let space = text.firstIndex(of: " ") else { return nil }
         let method = text[..<space]
         guard methods.contains(method) else { return nil }
         let afterMethod = text[text.index(after: space)...]
         let urlEnd = afterMethod.firstIndex(of: " ") ?? afterMethod.endIndex
-        guard let target = target(of: afterMethod[..<urlEnd], basePaths: basePaths)
+        guard let target = target(of: afterMethod[..<urlEnd], basePaths: basePaths, start: start)
         else { return nil }
         guard let notes = parseRequestNotes(afterMethod[urlEnd...]) else { return nil }
         return Request(method: String(method), path: target.path, page: target.page,
