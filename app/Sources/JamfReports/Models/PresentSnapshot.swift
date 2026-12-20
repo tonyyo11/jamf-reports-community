@@ -138,8 +138,8 @@ struct PresentLoad: Sendable {
     var inventoryDate: Date?
     var sofaRows: [SOFAFeedService.OSFamilyRow]
     var school: SchoolFleetService.Snapshot?
-    /// The saved fleet scope, read in the same off-main step just after the summaries, so the
-    /// note that compares the two reads files from the same moment. Nil where a caller has none.
+    /// The saved fleet scope, read in the same off-main step just after the summaries (a later
+    /// read of another file, not the same moment). Nil where a caller has none.
     var scope: FleetScope?
 }
 
@@ -165,6 +165,9 @@ struct PresentSettings {
     /// The fleet scope the device counts follow: the in-memory one in demo, else `.whole` until
     /// `PresentController.start` sets the saved one that `PresentLoad.scope` read off the main actor.
     var scope: FleetScope = .whole
+    /// `scope` is the saved one `PresentLoad.scope` read, not the opening default. Until it is,
+    /// no note compares the scope with a day's run: an unread file says nothing about the switch.
+    var scopeIsSaved = false
 }
 
 @MainActor

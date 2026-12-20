@@ -20,7 +20,8 @@ final class PresentSnapshotTests: XCTestCase {
 
     private func summary(
         _ day: String, macs: Int = 100, mobile: Int? = nil, protect: Bool = false,
-        changes: FleetChangeSummary? = nil, ages: StaleAgeCounts? = nil
+        changes: FleetChangeSummary? = nil, ages: StaleAgeCounts? = nil,
+        fleetScope: RecordedFleetScope? = nil
     ) -> DailySummary {
         DailySummary(
             date: day, totalDevices: macs, fileVaultPct: 90, compliancePct: 80,
@@ -36,7 +37,8 @@ final class PresentSnapshotTests: XCTestCase {
             serverCredentialExpiries: ["ade:token-private-id": CredentialExpiryEntry(
                 expires: "2027-01-01", asOf: day)],
             changes: changes,
-            staleRule: ages.map { _ in RecordedStaleRule(StaleRule(days: 30)) }, staleAges: ages)
+            staleRule: ages.map { _ in RecordedStaleRule(StaleRule(days: 30)) }, staleAges: ages,
+            fleetScope: fleetScope)
     }
 
     private func settings(
@@ -63,7 +65,8 @@ final class PresentSnapshotTests: XCTestCase {
         candidates: [TrendSeries.Metric] = TrendSeries.Metric.allCases
             + TrendSeries.Metric.mobileMetrics,
         school: SchoolFleetService.Snapshot? = nil,
-        selected: [TrendSeries.Metric] = [.fileVault, .patch, .mobileManaged]
+        selected: [TrendSeries.Metric] = [.fileVault, .patch, .mobileManaged],
+        scope: FleetScope? = nil
     ) -> PresentSnapshot {
         let presented = summaries.map { $0.forPresenting() }
         let load = PresentLoad(
@@ -71,14 +74,19 @@ final class PresentSnapshotTests: XCTestCase {
                 summaries: presented, latestSnapshotDate: nil, hasEverFetchedLive: true,
                 bandSeries: [:], baselineNames: []),
             inventoryRows: [InventorySummaryRow(osVersion: "15.4", count: 80)],
-            inventoryDate: Date(timeIntervalSince1970: 1_700_000_000), sofaRows: [], school: school)
+            inventoryDate: Date(timeIntervalSince1970: 1_700_000_000), sofaRows: [], school: school,
+            scope: scope)
         // The controller's path: a new store, loaded at the opening range.
         let store = TrendStore()
         store.apply(
             load.trendSnapshot, profile: "any", range: .w4, generation: store.beginLoading())
-        return PresentSnapshot.make(
-            load: load, store: store,
-            settings: settings(products: products, candidates: candidates, selected: selected))
+        // The controller sets the load's scope on the settings before it makes the snapshot.
+        var opened = settings(products: products, candidates: candidates, selected: selected)
+        if let scope {
+            opened.scope = scope
+            opened.scopeIsSaved = true
+        }
+        return PresentSnapshot.make(load: load, store: store, settings: opened)
     }
 
     private func pro(_ composition: EnvironmentComposition) -> EnvironmentProducts {
@@ -90,6 +98,18 @@ final class PresentSnapshotTests: XCTestCase {
     private let changed = FleetChangeSummary(computers: ComputerChanges(
         currentStamp: "20261203T060000", baselineStamp: "20261202T060000", currentCount: 100,
         priorCount: 99, joined: 2, left: 1))
+
+    /// A scope that was not read says nothing about the switch; only a read one is compared with
+    /// the day's run.
+    func testAScopeThatWasNotReadMakesNoTurnedOffNote() throws {
+        let left = RecordedFleetScope(macsKey: "unmanaged-out", macsLeftOut: 4)
+        let recorded = days.map { summary($0, fleetScope: left) }
+        let notRead = make(recorded, products: pro(.macsOnly))
+        XCTAssertEqual(notRead.scopeNotes.map(\.switchedSinceRun), [nil])
+
+        let compared = make(recorded, products: pro(.macsOnly), scope: .whole)
+        XCTAssertEqual(compared.scopeNotes.map(\.switchedSinceRun), [false])
+    }
 
     // MARK: Kinds
 
