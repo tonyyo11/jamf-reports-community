@@ -540,7 +540,7 @@ struct ReportEngine: Sendable {
             // the existing file. The rebuild keeps every value the existing summary had that
             // this run cannot measure, so nothing goes from known to nil. A population this
             // run measured as empty has no figures to keep, and a match share is kept only from
-            // a day that left out the same devices (`filling`).
+            // a day that left out as many devices (`filling`).
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
