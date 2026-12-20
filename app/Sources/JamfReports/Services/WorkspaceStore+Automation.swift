@@ -1318,7 +1318,7 @@ extension WorkspaceStore {
         let status = "catching up daily data · \(targets.joined(separator: ", "))"
         targets.forEach { beginCollect(for: $0, status: status) }
         defer { targets.forEach { endCollect(for: $0) } }
-        if await Self.runCatchUp(profiles: targets, collect: collect) {
+        if await Self.runCatchUp(profiles: targets, openProfile: profile, collect: collect) {
             // A collect or tick got in after the check above: leave the day unclaimed so the
             // next pass retries; profiles already collected no-op on their cadence filter.
             Self.lastCatchUpDay = nil
@@ -1359,10 +1359,10 @@ extension WorkspaceStore {
     /// Sequential per-profile catch-up collect, off the main actor. True when a profile's
     /// collect was refused (another collect or the tick holds the lock); the rest are skipped.
     nonisolated private static func runCatchUp(
-        profiles: [String], collect: CatchUpCollector
+        profiles: [String], openProfile: String, collect: CatchUpCollector
     ) async -> Bool {
         for profile in profiles {
-            if await catchUpOne(profile, collect: collect) { return true }
+            if await catchUpOne(profile, openProfile: openProfile, collect: collect) { return true }
         }
         return false
     }
@@ -1370,10 +1370,12 @@ extension WorkspaceStore {
     /// True when the collect was refused, which is standing down rather than a failure.
     /// Internal for tests.
     nonisolated static func catchUpOne(
-        _ profile: String, collect: CatchUpCollector
+        _ profile: String, openProfile: String? = nil, collect: CatchUpCollector
     ) async -> Bool {
-        // The app picked this workspace, not a person: a first pin it writes is unattended.
-        SharedConfigPin.pinForAutomaticRun(profile: profile)
+        // The app picked this workspace, not a person: a first pin it writes is unattended. The
+        // one the person has open keeps their own first sight, which the screen's check or this
+        // collect writes, whichever comes first.
+        if profile != openProfile { SharedConfigPin.pinForAutomaticRun(profile: profile) }
         // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
         let config: ReportConfig?
         do { config = try routingConfig(profile: profile) } catch {

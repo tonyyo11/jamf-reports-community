@@ -177,6 +177,41 @@ final class GroupCAutomaticCollectOverlapTests: XCTestCase {
         XCTAssertFalse(repeated, "an attempted catch-up claims its day")
     }
 
+    /// The catch-up pins a shared workspace nobody opened as an unattended first sight, but the
+    /// workspace the person has open keeps the person's own first sight, whether the catch-up or
+    /// the screen's own check comes first: the same Mac must not hold its webhook on one launch
+    /// and not on the next.
+    func testCatchUpLeavesTheOpenWorkspacesFirstPinToThePerson() async throws {
+        let (store, workspace) = try makeStore()
+        let shared = """
+            shared_workspace:
+              enabled: true
+            notify:
+              enabled: true
+              url: "https://hooks.example.com/a"
+            """
+        try shared.write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let other = workspace.deletingLastPathComponent().appendingPathComponent("beta")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try shared.write(
+            to: other.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let seen = PinsSeen()
+
+        let attempted = await store.catchUpCollectIfNeeded(
+            policy: managedFreshness, now: day(3),
+            collect: { name, _ in
+                seen.record(name, SharedConfigPin.load(
+                    profile: name, appSupport: AppSupport.directory()))
+            })
+
+        XCTAssertTrue(attempted)
+        XCTAssertEqual(Set(seen.names), [profile, "beta"], "both workspaces are collected")
+        XCTAssertNil(seen.pin(profile), "the open workspace has no pin yet")
+        XCTAssertEqual(try XCTUnwrap(seen.pin("beta")).heldAtUnattendedFirstSight,
+                       [SharedConfigPin.Key.notifyURL.rawValue])
+    }
+
     func testACatchUpRefusalKeepsTheDay() async throws {
         let (store, _) = try makeStore()
         let spy = CollectSpy()
@@ -233,6 +268,18 @@ final class GroupCAutomaticCollectOverlapTests: XCTestCase {
 
 /// Records which profiles an automatic collect was asked for. Adapts to both
 /// collector shapes so one spy serves remediation and catch-up.
+/// What each catch-up collect found in the pin store the moment it started.
+private final class PinsSeen: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ran: [String] = []
+    private var pins: [String: SharedConfigPin] = [:]
+    var names: [String] { lock.withLock { ran } }
+    func record(_ name: String, _ pin: SharedConfigPin?) {
+        lock.withLock { ran.append(name); pins[name] = pin }
+    }
+    func pin(_ name: String) -> SharedConfigPin? { lock.withLock { pins[name] } }
+}
+
 private final class CollectSpy: @unchecked Sendable {
     private let lock = NSLock()
     private var _profiles: [String] = []
