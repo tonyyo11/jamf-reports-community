@@ -77,7 +77,7 @@ struct FleetCountRowButton: View {
     }
 
     private func content(chevron: Bool) -> some View {
-        let share = total > 0 ? Double(row.count) / Double(total) * 100 : 0
+        let share = PercentFormat.share(row.count, of: total)
         return HStack(spacing: 10) {
                 if let swatch {
                     RoundedRectangle(cornerRadius: 3).fill(swatch).frame(width: 12, height: 12)

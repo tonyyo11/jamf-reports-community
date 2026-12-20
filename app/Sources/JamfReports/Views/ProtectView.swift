@@ -352,9 +352,27 @@ struct ProtectView: View {
         }
     }
 
+    /// The spoken line of a distribution bar; the percent is left out when there is no total.
+    nonisolated static func distributionSpoken(
+        _ stage: String, count: Int, total: Int, share: Double?, _ format: PercentFormat
+    ) -> String {
+        guard let share else { return L("\(stage): \(count) of \(total)") }
+        let percent = format.numberText(share)
+        return L("\(stage): \(count) of \(total), \(percent) percent")
+    }
+
+    /// The spoken line of an alert severity bar; the percent is left out when there is no total.
+    nonisolated static func severitySpoken(
+        _ label: String, count: Int, total: Int, share: Double?, _ format: PercentFormat
+    ) -> String {
+        guard let share else { return L("\(label) severity alerts: \(count) of \(total) total") }
+        let percent = format.numberText(share)
+        return L("\(label) severity alerts: \(count) of \(total) total, \(percent) percent")
+    }
+
     @ViewBuilder
     private func distributionBar(stage: String, count: Int, total: Int) -> some View {
-        let pct = total > 0 ? Double(count) / Double(total) * 100 : 0
+        let pct = PercentFormat.share(count, of: total)
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(ManagementDetail.eventTypeValue(stage))
@@ -378,13 +396,14 @@ struct ProtectView: View {
                         .frame(height: 6)
                     RoundedRectangle(cornerRadius: 2)
                         .fill(Theme.Colors.goldBright)
-                        .frame(width: max(2, geometry.size.width * pct / 100), height: 6)
+                        .frame(width: max(2, geometry.size.width * (pct ?? 0) / 100), height: 6)
                 }
             }
             .frame(height: 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(stage): \(count) of \(total), \(percentFormat.numberText(pct)) percent")
+        .accessibilityLabel(
+            Self.distributionSpoken(stage, count: count, total: total, share: pct, percentFormat))
     }
 
     /// The card was the deep dive's; any workspace with Jamf Protect computers shows it.
@@ -605,7 +624,7 @@ struct ProtectView: View {
         let count = row.count
         let label = row.label
         let color = row.severity.inApp
-        let pct = total > 0 ? Double(count) / Double(total) * 100 : 0
+        let pct = PercentFormat.share(count, of: total)
 
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -637,13 +656,14 @@ struct ProtectView: View {
 
                     RoundedRectangle(cornerRadius: 2)
                         .fill(color)
-                        .frame(width: max(2, geometry.size.width * pct / 100), height: 6)
+                        .frame(width: max(2, geometry.size.width * (pct ?? 0) / 100), height: 6)
                 }
             }
             .frame(height: 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label) severity alerts: \(count) of \(total) total, \(percentFormat.numberText(pct)) percent")
+        .accessibilityLabel(
+            Self.severitySpoken(label, count: count, total: total, share: pct, percentFormat))
     }
 
     private var recentAlertsCard: some View {
@@ -1433,7 +1453,7 @@ private struct ProtectAlertsSeverityExport: View {
     var body: some View {
         VStack(spacing: 10) {
             ForEach(rows) { row in
-                let pct = total > 0 ? Double(row.count) / Double(total) * 100 : 0
+                let pct = PercentFormat.share(row.count, of: total)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(row.label)
@@ -1456,7 +1476,7 @@ private struct ProtectAlertsSeverityExport: View {
                                 .fill(Theme.Chart.borders)
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(row.severity.export)
-                                .frame(width: max(2, geo.size.width * pct / 100))
+                                .frame(width: max(2, geo.size.width * (pct ?? 0) / 100))
                         }
                     }
                     .frame(height: 10)
