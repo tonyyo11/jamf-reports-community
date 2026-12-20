@@ -3985,7 +3985,8 @@ struct CoreDashboard: Sendable {
         snapshotData.attempts.withLock { $0 += 1 }
         #endif
         // An unreadable newest file is "no snapshot" (logged by name), not a thrown I/O error.
-        guard let data = BoundedFile.readLogged(url, inside: dataDir) else {
+        guard let data = BoundedFile.readNewestSnapshotLogged(url, kind: names, inside: dataDir)
+        else {
             snapshotData.failed.withLock { $0.insert(url) }
             throw CoreDashboardError.noCachedData(names: names)
         }
@@ -4333,8 +4334,8 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
         case .noServerHealthData:
             return "No server-health source has been collected for this server"
         case .noCachedData(let names):
-            if let refusal = BoundedFile.sizeRefusal(forAnyOf: names) {
-                return "\(refusal.sentence); left out"
+            if let refusal = BoundedFile.refusalSentence(forAnyOf: names) {
+                return "\(refusal); left out"
             }
             return "No cached jamf-cli snapshot found for: \(names.joined(separator: ", "))"
         }

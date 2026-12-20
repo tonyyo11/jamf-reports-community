@@ -18,9 +18,11 @@ final class BoundedReadsTests: XCTestCase {
             .appendingPathComponent("jrc-bounded-\(UUID().uuidString)", isDirectory: true)
         try fm.createDirectory(at: root, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        BoundedFile.resetSizeRefusals()
     }
 
     override func tearDownWithError() throws {
+        BoundedFile.resetSizeRefusals()
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         if let root { try? fm.removeItem(at: root) }
         root = nil

@@ -23,6 +23,21 @@ enum BoundedFile {
             case .unreadable(let code): "could not be read: \(String(cString: strerror(code)))"
             }
         }
+
+        /// Why a report or log line says a snapshot was left out: fixed English words, never a
+        /// path, a link's destination or the system's own message.
+        var refusalReason: String {
+            switch self {
+            case .notRegular: "not a regular file"
+            case .tooLarge: "larger than the read limit"
+            case .unreadable(let code):
+                switch code {
+                case ELOOP: "a link, which is not followed"
+                case EMLINK: "a file with more than one link"
+                default: "could not be read (error \(code))"
+                }
+            }
+        }
     }
 
     /// At most `limit` bytes of the regular file at `url`. With `followSymlinks` false a link at
@@ -169,6 +184,24 @@ enum BoundedFile {
 
     private static let sizeRefusals = Mutex<[String: SizeRefusal]>([:])
 
+    /// A snapshot a tab loader refused for a reason other than size (a folder where the file
+    /// should be, a link, a read error). A file that is not there is no refusal. `kind` is a name
+    /// the loader passed, never a folder name a peer wrote; `reason` is `Failure.refusalReason`.
+    /// Both are safe to put in a report or a log line.
+    struct OtherRefusal: Sendable, Equatable {
+        let kind: String
+        let reason: String
+
+        var sentence: String { "the \(kind) snapshot was not read: \(reason)" }
+    }
+
+    private static let otherRefusals = Mutex<[String: OtherRefusal]>([:])
+
+    /// Every kind refused for another reason since `resetSizeRefusals`, by kind name.
+    static var allOtherRefusals: [OtherRefusal] {
+        otherRefusals.withLock { $0.values.sorted { $0.kind < $1.kind } }
+    }
+
     /// Every kind refused for size since `resetSizeRefusals`, by kind name.
     static var allSizeRefusals: [SizeRefusal] {
         sizeRefusals.withLock { $0.values.sorted { $0.kind < $1.kind } }
@@ -180,8 +213,41 @@ enum BoundedFile {
         return allSizeRefusals.first { wanted.contains($0.kind) }
     }
 
+    /// Why a snapshot of any of `names` was left out, for a skip line: the size refusal's
+    /// sentence, else the other refusal recorded for it. nil when none was refused, so the
+    /// caller says no snapshot was found.
+    static func refusalSentence(forAnyOf names: [String]) -> String? {
+        if let size = sizeRefusal(forAnyOf: names) { return size.sentence }
+        let wanted = Set(names.map { $0.replacingOccurrences(of: "_", with: "-") })
+        return allOtherRefusals.first { wanted.contains($0.kind) }?.sentence
+    }
+
     /// A report calls this when it starts, so it answers for its own reads only.
-    static func resetSizeRefusals() { sizeRefusals.withLock { $0.removeAll() } }
+    static func resetSizeRefusals() {
+        sizeRefusals.withLock { $0.removeAll() }
+        otherRefusals.withLock { $0.removeAll() }
+    }
+
+    /// `readLogged` for the newest snapshot of the kind `names` that a tab loader picked. A
+    /// refusal other than size or a missing file is recorded under the kind's name (the first of
+    /// `names`), so the tab's skip line and the run log can say why it was left out. Only the
+    /// loaders call this: a read of any other file, or of an older snapshot, records nothing.
+    static func readNewestSnapshotLogged(
+        _ url: URL, kind names: [String], inside root: URL
+    ) -> Data? {
+        switch readLoggedResult(url, inside: root) {
+        case .success(let data):
+            return data
+        case .failure(let failure):
+            if failure != .tooLarge, failure != .unreadable(ENOENT), let first = names.first {
+                let kind = first.replacingOccurrences(of: "_", with: "-")
+                otherRefusals.withLock {
+                    $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
+                }
+            }
+            return nil
+        }
+    }
 
     private static func noteSizeRefusal(_ url: URL, limit: Int) {
         let kind = url.deletingLastPathComponent().lastPathComponent
