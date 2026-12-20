@@ -244,7 +244,8 @@ struct SecurityPostureService: Sendable {
             throw LoadError.decodeFailed(
                 L("could not read \(ConfigSchema.displayText(url.lastPathComponent))"))
         }
-        guard let items = try? JSONDecoder().decode([SecurityReportItem].self, from: data) else {
+        guard let items = try? JSONDecoder().decode(
+            [SecurityReportItem].self, from: data.nullAsEmptyList) else {
             AppLogger.platform.warning(
                 "SecurityPostureService: failed to decode security file \(url.lastPathComponent, privacy: .private)"
             )

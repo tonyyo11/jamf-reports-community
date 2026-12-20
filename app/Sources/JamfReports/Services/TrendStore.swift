@@ -1179,7 +1179,7 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         guard let data = BoundedFile.readLogged(url, inside: root, category: .report) else {
             return nil
         }
-        return try? JSONDecoder().decode([PatchStatusRow].self, from: data)
+        return try? JSONDecoder().decode([PatchStatusRow].self, from: data.nullAsEmptyList)
     }
 }
 

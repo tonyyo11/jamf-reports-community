@@ -146,7 +146,7 @@ enum CollectedEACandidates {
             return decoded.rows
         } ?? []
         let definitions = read(definitionsKind) {
-            try? JSONDecoder().decode([ExtensionAttribute].self, from: $0)
+            try? JSONDecoder().decode([ExtensionAttribute].self, from: $0.nullAsEmptyList)
         } ?? []
         return CollectedEARead(
             candidates: build(rows: rows, definitions: definitions, tracked: tracked),

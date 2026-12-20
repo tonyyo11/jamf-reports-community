@@ -125,7 +125,7 @@ struct PolicyHealthService: Sendable {
         if let policyURL, FileManager.default.fileExists(atPath: policyURL.path) {
             if let policyData = BoundedFile.readSnapshotLogged(policyURL) {
                 if let policyReports = try? JSONDecoder().decode(
-                    [PolicyStatusReport].self, from: policyData
+                    [PolicyStatusReport].self, from: policyData.nullAsEmptyList
                 ), let firstReport = policyReports.first {
                     summary = firstReport.summary
                     findings = firstReport.configFindings
@@ -145,7 +145,7 @@ struct PolicyHealthService: Sendable {
         if let profileURL, FileManager.default.fileExists(atPath: profileURL.path) {
             if let profileData = BoundedFile.readSnapshotLogged(profileURL) {
                 if let envelopes = try? JSONDecoder().decode(
-                    [ProfileStatusEnvelope].self, from: profileData
+                    [ProfileStatusEnvelope].self, from: profileData.nullAsEmptyList
                 ) {
                     if let envelope = envelopes.first {
                         profileSummary = envelope.summary

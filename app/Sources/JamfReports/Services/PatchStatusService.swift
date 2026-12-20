@@ -131,7 +131,8 @@ struct PatchStatusService: Sendable {
 
         guard let titlesData = BoundedFile.readSnapshotLogged(titlesURL) else { return nil }
 
-        guard let titles = (try? JSONDecoder().decode([PatchStatusRow].self, from: titlesData)) else {
+        guard let titles = (try? JSONDecoder().decode(
+            [PatchStatusRow].self, from: titlesData.nullAsEmptyList)) else {
             AppLogger.collect.info(
                 "PatchStatusService: failed to decode patch-status file \(titlesURL.lastPathComponent, privacy: .private)"
             )
@@ -143,7 +144,7 @@ struct PatchStatusService: Sendable {
         if let failuresURL, FileManager.default.fileExists(atPath: failuresURL.path) {
             if let failuresData = BoundedFile.readSnapshotLogged(failuresURL) {
                 if let decodedFailures = try? JSONDecoder().decode(
-                    [PatchFailureRow].self, from: failuresData
+                    [PatchFailureRow].self, from: failuresData.nullAsEmptyList
                 ) {
                     failures = decodedFailures
                     failuresScanned = true

@@ -214,7 +214,8 @@ struct GroupInventoryService: Sendable {
     ) -> [ClassicGroupRow] {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else { return [] }
-        if let groups = try? JSONDecoder().decode([ClassicGroupRow].self, from: data) {
+        if let groups = try? JSONDecoder().decode(
+            [ClassicGroupRow].self, from: data.nullAsEmptyList) {
             success = true
             return groups
         }

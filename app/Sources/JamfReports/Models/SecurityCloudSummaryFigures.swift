@@ -136,7 +136,7 @@ struct SecurityRiskRow: Decodable, Equatable, Sendable {
 
     /// The rows in a `security-risk` snapshot; nil when `data` is not a list of objects.
     static func rows(from data: Data) -> [SecurityRiskRow]? {
-        try? JSONDecoder().decode([SecurityRiskRow].self, from: data)
+        try? JSONDecoder().decode([SecurityRiskRow].self, from: data.nullAsEmptyList)
     }
 
     /// The newest `security-risk` snapshot in `dataDir`, or why there is none: never collected,

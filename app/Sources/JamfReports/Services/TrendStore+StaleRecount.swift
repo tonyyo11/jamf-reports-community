@@ -286,7 +286,8 @@ extension TrendStore {
     ) -> StaleAgeCounts?? {
         let read = BoundedFile.readLoggedResult(snapshot.url, inside: dataDir, category: .report)
         guard case .success(let data) = read else { return refusedForGood(read) }
-        guard let rows = try? JSONDecoder().decode([DeviceComplianceRow].self, from: data)
+        guard let rows = try? JSONDecoder().decode(
+            [DeviceComplianceRow].self, from: data.nullAsEmptyList)
         else { return .some(nil) }
         var index: ComputerDateIndex?
         if let computers {

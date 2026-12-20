@@ -243,7 +243,7 @@ final class PresentController {
                 try? ReportEngine.loadLatestSnapshot(kind: "inventory-summary", dataDir: $0)
             }
             let rows = inventory.flatMap {
-                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.data)
+                try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.data.nullAsEmptyList)
             }
             return PresentLoad(
                 trendSnapshot: trend, inventoryRows: rows, inventoryDate: inventory?.date,

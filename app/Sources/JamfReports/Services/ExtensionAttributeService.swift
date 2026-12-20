@@ -137,7 +137,8 @@ struct ExtensionAttributeService: Sendable {
            FileManager.default.fileExists(atPath: definitionsURL.path) {
             if let data = BoundedFile.readSnapshotLogged(definitionsURL) {
                 do {
-                    definitions = try JSONDecoder().decode([ExtensionAttribute].self, from: data)
+                    definitions = try JSONDecoder().decode(
+                        [ExtensionAttribute].self, from: data.nullAsEmptyList)
                     sourceFile = definitionsURL
                     snapshotDate = (try? definitionsURL.resourceValues(forKeys: [.contentModificationDateKey]))?
                         .contentModificationDate

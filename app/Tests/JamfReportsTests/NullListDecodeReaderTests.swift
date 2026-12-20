@@ -253,3 +253,73 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
             .appendingPathComponent("\(kind)_\(stamp).json")
     }
 }
+
+/// The screens' own service readers (patch, security, compliance, groups, extension attributes,
+/// policy health, update status, the score inputs). Each reads a list file holding `null` as it
+/// reads `[]`; a case saves both and compares what the reader hands back.
+final class NullListServiceReaderTests: NullListSnapshotCase {
+
+    private func file(_ kind: String, _ text: String) throws -> URL {
+        let url = dataDir.appendingPathComponent("\(kind)-\(text.count)", isDirectory: true)
+            .appendingPathComponent("\(kind)_20261201T060000.json")
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    /// `read` over a `null` file and over a `[]` file of `kind`: what the reader answered.
+    private func pair<T>(_ kind: String, _ read: (URL) throws -> T) throws -> (null: T, empty: T) {
+        (try read(try file(kind, "null")), try read(try file(kind, "[]")))
+    }
+
+    func testThePatchStatusReaderTakesANullListAsAnEmptyOne() throws {
+        let (null, empty) = try pair("patch-status") { PatchStatusService.load(from: $0) }
+        XCTAssertEqual(null == nil, empty == nil)
+        XCTAssertEqual(null?.titles.count, empty?.titles.count)
+    }
+
+    func testTheSecurityReadersTakeANullListAsAnEmptyOne() throws {
+        let policy = SecurityControlPolicy()
+        let posture = try pair("security") {
+            (try? SecurityPostureService.load(from: $0, policy: policy, hardware: [:])) == nil
+        }
+        XCTAssertEqual(posture.null, posture.empty)
+        let compliance = try pair("security") {
+            CompliancePostureService.load(from: $0, policy: policy, hardware: [:]) == nil
+        }
+        XCTAssertEqual(compliance.null, compliance.empty)
+    }
+
+    func testTheGroupReaderTakesANullGroupListAsCollectedWithNoGroups() throws {
+        let (null, empty) = try pair("classic-computer-groups") {
+            GroupInventoryService.load(searchesURL: nil, computerGroupsURL: $0, mobileGroupsURL: nil)
+                .isDetected
+        }
+        XCTAssertEqual(null, empty)
+        XCTAssertTrue(null, "an empty group list is a collected one")
+    }
+
+    func testTheExtensionAttributeReaderTakesANullDefinitionListAsAnEmptyOne() throws {
+        let (null, empty) = try pair("computer-extension-attributes") {
+            ExtensionAttributeService.load(resultsURL: nil, definitionsURL: $0) == nil
+        }
+        XCTAssertEqual(null, empty)
+    }
+
+    func testThePolicyAndUpdateReadersTakeANullListAsAnEmptyOne() throws {
+        let policy = try pair("policy-status") { PolicyHealthService.load(policyURL: $0, profileURL: nil) == nil }
+        XCTAssertEqual(policy.null, policy.empty)
+        let profile = try pair("profile-status") { PolicyHealthService.load(policyURL: nil, profileURL: $0) == nil }
+        XCTAssertEqual(profile.null, profile.empty)
+        let update = try pair("update-status") { UpdateStatusService.load(from: $0) == nil }
+        XCTAssertEqual(update.null, update.empty)
+    }
+
+    func testTheRowDecodersOfTheScoreAndSecurityCloudInputsTakeNullAsNoRows() {
+        let null = Data("null".utf8)
+        XCTAssertEqual(ComputerScoreFacts.decodeSnapshot(null)?.count, 0)
+        XCTAssertEqual(SecurityRiskRow.rows(from: null)?.count, 0)
+        XCTAssertNil(SecurityRiskRow.rows(from: Data("nul".utf8)))
+    }
+}

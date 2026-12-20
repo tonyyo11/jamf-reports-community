@@ -107,7 +107,8 @@ struct CompliancePostureService: Sendable {
         at url: URL, policy: SecurityControlPolicy, hardware: [String: Bool]
     ) -> Snapshot? {
         guard let data = BoundedFile.readSnapshotLogged(url) else { return nil }
-        guard let items = try? JSONDecoder().decode([SecurityReportItem].self, from: data) else {
+        guard let items = try? JSONDecoder().decode(
+            [SecurityReportItem].self, from: data.nullAsEmptyList) else {
             AppLogger.platform.warning(
                 "CompliancePostureService: failed to decode security file \(url.lastPathComponent, privacy: .private)"
             )

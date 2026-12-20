@@ -132,13 +132,13 @@ struct UpdateStatusService: Sendable {
 
         // Try UpdateFailuresReport first (has more fields)
         if let failuresReport = try? JSONDecoder()
-            .decode([UpdateFailuresReport].self, from: data).first {
+            .decode([UpdateFailuresReport].self, from: data.nullAsEmptyList).first {
             return decode(failures: failuresReport, url: url)
         }
 
         // Fall back to UpdateStatusReport
         if let statusReport = try? JSONDecoder()
-            .decode([UpdateStatusReport].self, from: data).first {
+            .decode([UpdateStatusReport].self, from: data.nullAsEmptyList).first {
             return decode(status: statusReport, url: url)
         }
 

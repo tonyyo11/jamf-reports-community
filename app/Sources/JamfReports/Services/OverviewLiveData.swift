@@ -172,7 +172,8 @@ enum OverviewLiveDataLoader {
     private static func loadOSDistribution(into data: inout OverviewLiveData, dataDir: URL) {
         guard let raw = try? ReportEngine.loadLatestSnapshotData(
                   kind: "inventory-summary", dataDir: dataDir),
-              let rows = try? JSONDecoder().decode([InventorySummaryRow].self, from: raw),
+              let rows = try? JSONDecoder().decode(
+                  [InventorySummaryRow].self, from: raw.nullAsEmptyList),
               !rows.isEmpty else {
             data.unavailable[.osDistribution] = OverviewUnavailable(
                 reason: L("No inventory summary yet. Every collect writes one."),
