@@ -28,6 +28,7 @@ config.yaml and every config key, command, flag, path and file name, anything in
 | background item | élément en arrière-plan | elemento en segundo plano | Hintergrundobjekt | item em segundo plano | elemento in background | バックグラウンド項目 |
 | backup | sauvegarde | copia de seguridad | Backup | backup | backup | バックアップ |
 | hard link | lien physique | enlace físico | Hardlink | link físico | collegamento fisico | ハードリンク |
+| symbolic link (a bare "link" in a sentence takes the short form in brackets) | lien symbolique (lien) | enlace simbólico (enlace) | symbolischer Link (Link) | link simbólico (link) | collegamento simbolico (link) | シンボリックリンク (リンク) |
 | fleet | parc | flota | Flotte | frota | parco dispositivi | フリート |
 | device | appareil | dispositivo | Gerät | dispositivo | dispositivo | デバイス |
 | computer | ordinateur | ordenador | Computer | computador | computer | コンピュータ |
