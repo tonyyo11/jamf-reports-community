@@ -709,8 +709,8 @@ def load_baseline(path):
 def audit_transcript(path, run_dir):
     """The ways one seat transcript (a subagent's .jsonl) left the seat's reach: a tool outside
     OPEN_TOOLS, FILE_TOOLS and the browser tools, a file tool on anything but a seat file in the run
-    folder, a call that names the answer key, or no Write of a findings file at all (then it is not
-    this run's transcript). Empty means none found, not that the seat was honest."""
+    folder, a path or browser call that names the answer key, or no Write of a findings file (then
+    it is not this run's transcript). Empty means none found, not that the seat was honest."""
     bad, run, wrote = [], Path(run_dir).resolve(), False
     for n, line in enumerate(slurp(path, "transcript").splitlines(), 1):
         try:
@@ -733,7 +733,11 @@ def audit_transcript(path, run_dir):
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
                     bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
                 wrote = wrote or (name == "Write" and target.name.startswith("findings-"))
-            if hit := KEY_NAMES.search(json.dumps(inp)):
+            # A file tool's reach is its path; what a permitted write puts in the file is the seat's
+            # own findings, which may quote anything it saw. Every other call is read whole (a
+            # browser call's script or address is what it ran).
+            reached = str(inp.get("file_path", "")) if name in FILE_TOOLS else json.dumps(inp)
+            if hit := KEY_NAMES.search(reached):
                 bad.append(f"line {n}: {clean(name)} names {hit.group(0)}")
     if not wrote:
         bad.append("it never wrote a findings-*.json in the run folder, so it is not this run's")
@@ -1127,9 +1131,9 @@ def selftest_score(d, run, man):
     own = str(run / "findings-fleet-owner.json")
     reach = [  # what the four scored seats really did: browse, write and re-read their own file
         seat("mcp__Claude_Browser__navigate", url="x"),
-        seat("Write", file_path=own),
+        seat("Write", file_path=own, content="a finding that quotes baseline.json and SEEDS"),
         seat("Read", file_path=own),
-        seat("Edit", file_path=own),
+        seat("Edit", file_path=own, new_string="a note on persona_review.py and manifest.json"),
         seat("SubagentHandback", text="done"),
     ]
     (d / "ok.jsonl").write_text("\n".join(reach), encoding="utf-8")
@@ -1139,6 +1143,7 @@ def selftest_score(d, run, man):
         "shell": seat("Bash", command="ls"),
         "write": seat("Write", file_path=str(d / "o.json")),
         "key": seat("mcp__Claude_Browser__javascript_tool", text="persona_review.py"),
+        "key path": seat("Write", file_path=str(run / "findings-scorecard.json")),
     }
     pair = ("--page", "copy-1.html")
     code, out, _ = cli(*score, *pair, "--transcript", str(d / "ok.jsonl"), str(run))
