@@ -53,6 +53,35 @@ final class ExportNamingTests: XCTestCase {
         let later = ExportNaming.timestamp(Date(timeIntervalSince1970: 1_790_086_400))
         XCTAssertLessThan(earlier, later, "lexicographic order must match chronological order")
     }
+
+    /// A config.yaml that is a link, dangling or not, is there and cannot be read: the name takes
+    /// the default prefix, where a readable file beside it sets its own.
+    func testAConfigThatIsALinkGivesTheDefaultPrefix() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("jrc-prefix-\(UUID().uuidString)")
+        let prefix = "output:\n  file_prefix: acmecorp\n"
+        for name in ["Dangling", "Linked", "Plain"] {
+            try fm.createDirectory(
+                at: root.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        try prefix.write(
+            to: root.appendingPathComponent("target.yaml"), atomically: true, encoding: .utf8)
+        try prefix.write(
+            to: root.appendingPathComponent("Plain/config.yaml"), atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(
+            at: root.appendingPathComponent("Dangling/config.yaml"),
+            withDestinationURL: root.appendingPathComponent("gone.yaml"))
+        try fm.createSymbolicLink(
+            at: root.appendingPathComponent("Linked/config.yaml"),
+            withDestinationURL: root.appendingPathComponent("target.yaml"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT"); try? fm.removeItem(at: root) }
+
+        XCTAssertEqual(ExportNaming.filePrefix(profile: "Plain"), "acmecorp")
+        XCTAssertEqual(ExportNaming.filePrefix(profile: "Dangling"), ExportNaming.defaultFilePrefix)
+        XCTAssertEqual(ExportNaming.filePrefix(profile: "Linked"), ExportNaming.defaultFilePrefix)
+        XCTAssertEqual(ExportNaming.filePrefix(profile: "Absent"), ExportNaming.defaultFilePrefix)
+    }
 }
 
 /// Engine report naming: profile must appear in the generated filename.
