@@ -71,7 +71,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "ComputerChanges.osChanged", "ComputerChanges.becameStale",
         "ComputerChanges.noLongerStale", "ComputerChanges.fileVaultOff",
         "ComputerChanges.fileVaultStoppedReporting", "ComputerChanges.unidentified",
-        "ComputerChanges.ambiguous", "ComputerChanges.scope",
+        "ComputerChanges.ambiguous", "ComputerChanges.scope", "ComputerChanges.unkeyedDays",
         "BenchmarkChanges.currentStamp", "BenchmarkChanges.baselineStamp",
         "BenchmarkChanges.newlyFailing", "BenchmarkChanges.notCompared",
         "BenchmarkChanges.baselineUnreadable", "BenchmarkChanges.baselineUnreadableReason",
@@ -113,10 +113,11 @@ final class DailySummaryPresentingTests: XCTestCase {
         "PatchChanges.currentStamp", "PatchChanges.baselineStamp", "PatchChanges.computersStamp",
         "CredentialExpiryEntry.expires", "CredentialExpiryEntry.asOf",
     ]
-    /// Text the fixture cannot plant: the summary's own date is parsed, and stale-age keys are
-    /// made from day counts.
+    /// Text the fixture cannot plant: the summary's own date is parsed, stale-age keys are
+    /// made from day counts, and the unkeyed scope days are calendar days the parser checks.
     static let unplanted: Set<String> = [
         "DailySummary.date", "StaleAgeCounts.days", "StaleAgeCounts.binaryMissing",
+        "ComputerChanges.unkeyedDays",
     ]
 
     private static let mark = "PLANTED"
@@ -155,6 +156,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         computers.staleBasis = [plant("basis")]
         computers.fileVaultRule = plant("rule")
         computers.scope = plant("key")
+        computers.unkeyedDays = ["2026-11-02"]
         computers.baselineUnreadable = false
         computers.baselineUnreadableReason = .readError
         computers.largeChangePercent = 20
