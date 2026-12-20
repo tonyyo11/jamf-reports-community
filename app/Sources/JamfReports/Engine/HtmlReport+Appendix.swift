@@ -66,7 +66,8 @@ extension HtmlReport {
         // The rule the snapshots allow today, which only the `computers` snapshot decides
         // (`StaleRule.applied`): what the lists count under. The summary's figures and the
         // score were counted under the rule their day recorded.
-        let scored = SecurityScoreInputs.checkedInRule(config: config, dataDir: dataDir)
+        let scored = config.staleRule.applied(
+            computers: SecurityScoreInputs.computerDates(for: config.staleRule, dataDir: dataDir))
         let recorded = Self.staleFigureRule(inputs, configured: scored)
         let factorText = config.resolvedScoreFactors.map {
             "\($0.label(staleDays: recorded.days, staleBasis: recorded.basis)) "

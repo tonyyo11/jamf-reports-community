@@ -37,7 +37,8 @@ extension SecurityPostureService.Snapshot {
         scored.scoreFactors = factors
         scored.scoreMeasures = SecurityScoreInputs.measures(
             for: factors, fleet: fleetCounts,
-            sources: SecurityScoreInputs.load(dataDir: dataDir, factors: factors),
+            sources: SecurityScoreInputs.load(
+                dataDir: dataDir, factors: factors, computerDates: nil),
             config: config)
         scored.staleDays = config.thresholds?.resolvedStaleDays ?? 30
         return scored

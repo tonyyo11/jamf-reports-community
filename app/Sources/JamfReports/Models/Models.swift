@@ -1665,7 +1665,7 @@ extension DailySummary {
     /// under (`staleRule`, the check-in alone when the configured basis needed a `computers`
     /// snapshot the run lacked), else `configured` for a day that records none. A label that
     /// names the configured rule beside a count read from a day states dates the count did not
-    /// use (`SecurityScoreInputs.checkedInRule` is the same seam for the score's factor).
+    /// use (`StaleRule.applied` is the same seam for the score's factor).
     func countedRule(orElse configured: StaleRule) -> StaleRule {
         staleRule?.rule ?? configured
     }

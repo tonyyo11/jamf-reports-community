@@ -315,7 +315,7 @@ final class ScoreFactorsCardTests: XCTestCase {
 
     /// The Checked-in row names the dates its share counted: the configured basis reads
     /// inventory dates only `computers` has, so with no snapshot the card names the check-in
-    /// alone (`SecurityScoreInputs.checkedInRule`), and the configured pair once one landed.
+    /// alone (`StaleRule.applied`), and the configured pair once one landed.
     func testTheCardNamesTheDatesTheCheckedInShareCounted() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-factors-card-\(UUID().uuidString)", isDirectory: true)
