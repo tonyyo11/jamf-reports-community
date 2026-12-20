@@ -16,7 +16,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         "App/HeadlessRun.swift": 1,
         // Not routed: the file is held by unmerged branches.
         "Engine/ReportEngine.swift": 2,
-        "Intelligence/ReportNarrativeGenerator.swift": 1,
         "Services/FleetDeviceStore.swift": 2,
         "Services/MetricAlertEvaluator.swift": 1,
         "Services/OverviewLiveData.swift": 1,

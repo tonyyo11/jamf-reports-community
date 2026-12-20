@@ -136,22 +136,35 @@ enum ReportNarrative {
               let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
         let configURL = workspace.appendingPathComponent("config.yaml")
 
-        // Aggregate build reads cached snapshots — keep the file I/O off-main.
-        let input = await Task.detached(priority: .userInitiated) {
-            Self.input(configURL: configURL, dataDir: dataDir)
-        }.value
-        guard let input else { return nil }
+        guard let input = await detachedInput(configURL: configURL, dataDir: dataDir) else {
+            return nil
+        }
 
         let generator = makeReportNarrativeGenerator(config: ai, availability: availability)
         return await generate(generator: generator, input: input, timeout: timeout)
     }
 
+    /// The build hop of `makeForGUIGenerate`: the aggregate build reads cached snapshots, so it
+    /// runs detached and off the main actor. `build` is a test seam for the hop itself, which
+    /// drops the caller's task-locals (its `Localization` scope); `input` sets its own.
+    nonisolated static func detachedInput(
+        configURL: URL, dataDir: URL,
+        build: @escaping @Sendable (URL, URL) -> ReportNarrativeInput? = {
+            ReportNarrative.input(configURL: $0, dataDir: $1)
+        }
+    ) async -> ReportNarrativeInput? {
+        await Task.detached(priority: .userInitiated) { build(configURL, dataDir) }.value
+    }
+
     /// The aggregates the paragraph is written from, in English: the prompt is model input, not
     /// screen text. A detached task does not inherit the caller's `Localization.english` scope,
-    /// so this sets its own (the scope note names its whole-fleet figures with `L`).
+    /// so this sets its own (the scope note names its whole-fleet figures with `L`). A config.yaml
+    /// that is there and does not load gives the default thresholds, with one warning.
     nonisolated static func input(configURL: URL, dataDir: URL) -> ReportNarrativeInput? {
         Localization.english {
-            let config = (try? ConfigLoader.load(from: configURL)) ?? ReportConfig()
+            let config = ConfigLoader.loadBestEffort(
+                from: configURL, defaultsEffect: "the narrative uses the default thresholds")
+                ?? ReportConfig()
             let metrics = CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
             guard ReportNarrativeInput.hasAnyData(metrics) else { return nil }
             return ReportNarrativeInput(metrics: metrics, percentFormat: config.percentFormat)

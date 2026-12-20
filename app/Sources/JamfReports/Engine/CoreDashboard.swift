@@ -46,8 +46,14 @@ struct CoreDashboard: Sendable {
     private let scopeNoteCache = OnceCache<FleetScopeNote?>()
     /// What the scope left out, for the cells and prompts that say so; nil with the switch off.
     var scopeNote: FleetScopeNote? { scopeNoteCache.value { makeScopeNote() } }
-    /// The same in English, written under a sheet's title; nil with the switch off.
-    var scopeNoteText: String? { scopeNote?.englishText }
+    private let scopeNoteEnglishCache = OnceCache<String?>()
+    /// The same in English, written under a sheet's title; nil with the switch off. Built under
+    /// the English scope here, not Englished from `scopeNote`: its whole-fleet figure names are
+    /// made with `L` when the note is built, so a build in the app's language keeps them.
+    var scopeNoteText: String? {
+        if Localization.isEnglishOnly { return scopeNote?.text }
+        return scopeNoteEnglishCache.value { Localization.english { makeScopeNote()?.text } }
+    }
 
     init(
         config: ReportConfig,
