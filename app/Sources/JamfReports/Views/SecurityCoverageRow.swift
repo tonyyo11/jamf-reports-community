@@ -44,7 +44,9 @@ struct SecurityCoverageRow: View {
                 note: line.managedNotReported > 0
                     ? SecurityCoverageText.notReportedText(line.managedNotReported) : nil,
                 leftOut: line.leftOut)
-            if let leftOut = line.leftOut, let text = SecurityCoverageText.leftOutCaption(leftOut) {
+            if let leftOut = line.leftOut,
+               let text = SecurityCoverageText.leftOutCaption(
+                leftOut, linked: workspace.opensDeviceList) {
                 caption(text)
             }
             // A line the scope left no kept device has nothing to count layers over.

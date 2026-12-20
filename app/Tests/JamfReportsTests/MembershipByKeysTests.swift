@@ -519,6 +519,8 @@ final class MembershipByKeysTests: XCTestCase {
             SecurityCoverageText.leftOutCaption(left),
             "The link opens the devices whose own flag says unmanaged: 1. "
                 + "They are not the devices counted here.")
+        XCTAssertNil(SecurityCoverageText.leftOutCaption(left, linked: false),
+                     "a workspace with no device list draws no link, so no sentence names one")
         XCTAssertEqual(try XCTUnwrap(coverage.macs).devices.count, 2, "m1 and m2 are counted")
     }
 
