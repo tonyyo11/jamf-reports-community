@@ -138,7 +138,7 @@ extension HtmlReport {
             let size = String(format: "%.1f MB", Double(bytes) / 1_000_000)
             return .notEmbedded(Self.dashboardNoteSection(
                 "The dashboard collected \(collected) is \(size), too large to embed. Open "
-                    + "\(ConfigSchema.displayText(url.lastPathComponent)) from the "
+                    + "\(ConfigSchema.fullDisplayText(url.lastPathComponent).text) from the "
                     + "jamf-cli-data/dashboard folder."))
         } catch {
             return Self.unreadable(url.lastPathComponent, Self.readFailureText(error))
