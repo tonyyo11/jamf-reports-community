@@ -76,7 +76,12 @@ final class FleetScopeHistoryTests: XCTestCase {
             appInstallersHealth: group, patchPolicyHealth: group,
             staleRule: RecordedStaleRule(StaleRule(days: 30)),
             staleAges: StaleAgeCounts([(age: .days(40), flag: false)]),
-            fleetScope: scope)
+            fleetScope: scope
+        ).withEnvironment(
+            products: nil, protect: nil,
+            management: ManagementSummaryFigures(management: ManagementSummary(
+                basis: ManagementSummary.definition, mdmProfileNotExpired: share,
+                userApprovedMdm: share, automatedEnrollment: share, attested: share)))
     }
 
     /// Every figure `TrendSeries.Metric` names, the per-agent and per-platform lines included.

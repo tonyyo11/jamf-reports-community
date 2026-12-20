@@ -733,15 +733,27 @@ final class MetricAlertEvaluatorTests: XCTestCase {
 
     /// Each mapped Trends series reads the same figure the rule does.
     func testEveryMappedTrendMetricReadsTheAlertsFigure() {
+        let share = MobileSummary.Share(met: 3, of: 4)
         let summary = DailySummary(
             date: "2026-11-01", totalDevices: 120, fileVaultPct: 91.5, compliancePct: 80,
             staleCount: 7, osCurrentPct: 64, crowdstrikePct: nil, patchPct: 77,
-            source: "jamf-cli", securityScore: 83)
+            source: "jamf-cli", securityScore: 83
+        ).withEnvironment(
+            products: nil, protect: nil,
+            management: ManagementSummaryFigures(management: ManagementSummary(
+                basis: ManagementSummary.definition, mdmProfileNotExpired: share,
+                userApprovedMdm: share, automatedEnrollment: share, attested: share)))
+        var read = Set<AlertMetric>()
         for metric in AlertMetric.allCases {
             guard let trend = metric.trendMetric, metric.value(in: summary) != nil else { continue }
             XCTAssertEqual(TrendStore.trendValue(trend, in: summary), metric.value(in: summary),
                            "\(metric.rawValue) and \(trend.rawValue) read different figures")
+            read.insert(metric)
         }
+        // The loop skips a key whose figure the day lacks, so name the four it must not skip.
+        XCTAssertTrue(
+            [.mdmProfileNotExpiredPct, .userApprovedMdmPct, .automatedEnrollmentPct, .attestedPct]
+                .allSatisfy(read.contains), "\(read)")
     }
     // MARK: - Shared level comparison
 

@@ -155,7 +155,9 @@ enum ChartPalette {
         case .gatekeeper:                         return hex(slot: 10, scheme: scheme)
         case .firewall, .mobileSupervised:        return hex(slot: 11, scheme: scheme)
         case .activeDevices:                      return neutralHex
-        // Reused hues, never a status colour; a screen draws one of these at a time.
+        // Reused hues (EDR, SIP, Gatekeeper, Firewall), never a status colour. The Macs picker
+        // draws a dot for every pill, so each pair shares a hue there and the pill's text names
+        // the metric; `ChartPaletteTests` pins the pairs.
         case .mdmProfileNotExpired:               return hex(slot: 8, scheme: scheme)
         case .userApprovedMdm:                    return hex(slot: 9, scheme: scheme)
         case .automatedEnrollment:                return hex(slot: 10, scheme: scheme)

@@ -7,7 +7,8 @@ import XCTest
 /// `PENDING` and `MDA_UNSUPPORTED_DUE_TO_HARDWARE` are the attestation words the 2.12 notes name.
 @MainActor
 final class ManagementSummaryTests: XCTestCase {
-    private let now = Date()
+    /// Fixed: the fixture profile of Mac-31 expires in 2028, so a clock past that would move a share.
+    private let now = Date(timeIntervalSince1970: 1_797_681_600)  // 2026-12-19 12:00 UTC
     private typealias Share = MobileSummary.Share
 
     private func iso(daysAhead: Int) -> String {
@@ -136,7 +137,11 @@ final class ManagementSummaryTests: XCTestCase {
         let raw = try XCTUnwrap(ManagementReport.health(
             computers: rows, rule: StaleRule(days: 30), warningDays: 90, now: now, sections: .empty,
             diskLevels: .defaults))
-        // The card reads the merged records of the Devices load.
+        // The in-app card reads the merged records of the Devices load; the workbook, the HTML
+        // report and the summary writer read the raw rows through `ManagementReport.health`. They
+        // agree on one row per Mac, as here. Two rows with one Jamf ID count twice in the raw
+        // reader and once in the merged one; the summary follows the raw reader, the Health
+        // Audit's.
         let merged = DeviceInventoryService.records(
             computerRows: rows, complianceRows: [], snapshotDate: now).records
         let fromCard = ManagementSummary(health: health(merged))
@@ -229,6 +234,45 @@ final class ManagementSummaryTests: XCTestCase {
             approved: Share(met: 3, of: 2))).numbersAreInRange)
         XCTAssertFalse(day("2026-12-18", management: figures(
             attested: Share(met: -1, of: 2))).numbersAreInRange)
+        // The upper bound is `maxSummaryNumber`, whatever `met <= of` says.
+        let limit = SummaryJSONParser.maxSummaryNumber
+        XCTAssertTrue(day("2026-12-18", management: figures(
+            approved: Share(met: limit, of: limit))).numbersAreInRange)
+        XCTAssertFalse(day("2026-12-18", management: figures(
+            approved: Share(met: 1, of: limit + 1))).numbersAreInRange)
+    }
+
+    /// A Jamf Pro workspace offers the four lines (never as an Overview score card); a School
+    /// workspace, a Protect-only one and a School demo workspace do not.
+    func testOnlyAJamfProWorkspaceWithMacsOffersTheFourLines() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-mgmt-gate-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent("acme", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let config = workspace.appendingPathComponent("config.yaml")
+        try Data("jamf_cli:\n  profile: acme\n".utf8).write(to: config)
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = "acme"
+        store.refreshEnvironmentProducts()
+        let lines = TrendSeries.Metric.managementMetrics
+        XCTAssertTrue(lines.allSatisfy { store.availableMetrics.contains($0) }, "Jamf Pro")
+        XCTAssertTrue(lines.allSatisfy { !store.isOffered($0) }, "never a score card")
+        XCTAssertTrue(Set(store.scoreCardExtraMetrics).isDisjoint(with: lines))
+        try Data("school_cli:\n  enabled: true\n".utf8).write(to: config)
+        store.refreshEnvironmentProducts()
+        XCTAssertTrue(Set(store.availableMetrics).isDisjoint(with: lines), "School")
+        try Data("profiles:\n  protect: acme\n".utf8).write(to: config)
+        store.refreshEnvironmentProducts()
+        XCTAssertTrue(Set(store.availableMetrics).isDisjoint(with: lines), "Protect only")
+        let demo = WorkspaceStore(demoMode: true)
+        XCTAssertTrue(lines.allSatisfy { demo.availableMetrics.contains($0) }, "the Jamf Pro demo")
+        demo.setProfile("meridianedu")
+        XCTAssertTrue(Set(demo.availableMetrics).isDisjoint(with: lines), "the School demo")
     }
 
     func testALaterRunReplacesTheObjectWholeAndAnUnmeasuredRunKeepsIt() {

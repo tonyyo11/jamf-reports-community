@@ -311,6 +311,23 @@ final class ChartPaletteTests: XCTestCase {
         }
     }
 
+    /// The four management lines reuse four Mac hues and sit in the same picker group, so two
+    /// pills there share a dot colour (the dots are decorative and the pills name their metric).
+    /// Pinned so moving one is a decision, as the mobile table above pins its pairs.
+    func testTheManagementLinesTakeTheHuesOfFourMacMetrics() {
+        let shared: [TrendSeries.Metric: TrendSeries.Metric] = [
+            .mdmProfileNotExpired: .edrAgent, .userApprovedMdm: .sip,
+            .automatedEnrollment: .gatekeeper, .attested: .firewall,
+        ]
+        XCTAssertEqual(Set(shared.keys), Set(TrendSeries.Metric.managementMetrics))
+        for (management, mac) in shared {
+            for scheme in [ChartPalette.Scheme.dark, .light] {
+                XCTAssertEqual(ChartPalette.hex(forMetric: management, scheme: scheme),
+                               ChartPalette.hex(forMetric: mac, scheme: scheme), "\(management)")
+            }
+        }
+    }
+
     func testPlatformLineTakesTheInnerFiguresColour() {
         for figure in TrendSeries.MobileFigure.allCases {
             for scheme in [ChartPalette.Scheme.dark, .light] {

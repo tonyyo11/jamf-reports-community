@@ -19,8 +19,9 @@ struct ManagementSummaryFigures: Equatable, Sendable {
 /// reported is absent, never 0 of 0, and a day written before this object has none (a gap on
 /// Trends, never 0).
 struct ManagementSummary: Codable, Equatable, Sendable {
-    /// What `basis` pins: the managed-Macs population (`ManagementHealth.init`'s filter), the
-    /// four source fields (`mdmProfileExpiration`, `userApprovedMDM`, `enrolledViaADE`,
+    /// What `basis` pins: the managed-Macs population (`ManagementHealth.init`'s filter, which
+    /// reads `BinaryMissing.isMissing` and `isUnmanaged`, so a Mac that never checked in or is
+    /// never inventoried is out of it), the four source fields (`mdmProfileExpiration`, `userApprovedMDM`, `enrolledViaADE`,
     /// `attestationStatus`) and the hardware-that-cannot-attest exclusion. A change to
     /// `addProfile`, `addFlags`, `addAttestation` or that filter bumps it, so Trends and alerts
     /// never compare two definitions. No config value moves these shares.
