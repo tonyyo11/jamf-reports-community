@@ -483,6 +483,15 @@ final class SourceTimingParserTests: XCTestCase {
         XCTAssertEqual(result.droppedLines, 1)
     }
 
+    /// The position rule starts at the last Classic root, as the cut does: a root word in the
+    /// server's own path must not move which segment is a value.
+    func testTheClassicPositionRuleStartsAtTheLastRoot() {
+        XCTAssertEqual(
+            SourceTimingParser.target(
+                of: "https://h.example/JSSResource/JSSResource/policies/category/finance"[...])?.path,
+            "/JSSResource/JSSResource/policies/category/{id}")
+    }
+
     func testAKeptWordIsCappedAndSoIsThePathDepth() {
         let word64 = String(repeating: "a", count: 64)
         XCTAssertEqual(

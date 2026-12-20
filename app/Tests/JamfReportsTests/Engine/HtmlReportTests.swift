@@ -738,14 +738,16 @@ final class HtmlReportTests: XCTestCase {
             XCTAssertEqual(tiles.map(\.label),
                            ["Computers", "FileVault", "SIP", "Firewall", "Gatekeeper"])
             XCTAssertEqual(tiles.map(\.value), ["101", "99.0%", "1.0%", "0.0%", "99.0%"])
-            // SIP is NOT_COLLECTED on 100 of the 101 rows: the one Mac that reported it is on.
-            XCTAssertEqual(tiles.map(\.cssClass), ["", "ok", "ok", "bad", "ok"],
+            // SIP is NOT_COLLECTED on 100 of the 101 rows: the one Mac that reported it is on,
+            // which is no ground for "on track" for the fleet, so the tile has no colour.
+            XCTAssertEqual(tiles.map(\.cssClass), ["", "ok", "", "bad", "ok"],
                            "templated: \(templated)")
         }
     }
 
     /// An ignored control gets no colour and says so. SIP at warning has no Mac to warn about on
-    /// this fixture: the 100 that did not report it are neither. The tile values stay the facts.
+    /// this fixture: the 100 that did not report it are neither, so it has no colour either. The
+    /// tile values stay the facts.
     func testSummaryTilesFollowThePolicy() async throws {
         let dir = try securityDataDir()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -760,7 +762,7 @@ final class HtmlReportTests: XCTestCase {
                 "Computers", "FileVault", "SIP", "Firewall (not counted)", "Gatekeeper",
             ])
             XCTAssertEqual(tiles.map(\.value), ["101", "99.0%", "1.0%", "0.0%", "99.0%"])
-            XCTAssertEqual(tiles.map(\.cssClass), ["", "ok", "ok", "", "ok"],
+            XCTAssertEqual(tiles.map(\.cssClass), ["", "ok", "", "", "ok"],
                            "templated: \(templated)")
         }
     }

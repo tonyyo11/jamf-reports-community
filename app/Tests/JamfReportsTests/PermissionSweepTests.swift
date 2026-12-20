@@ -28,6 +28,27 @@ final class PermissionSweepTests: XCTestCase {
         XCTAssertEqual(after.st_ctimespec.tv_nsec, before.st_ctimespec.tv_nsec)
     }
 
+    /// A folder that is not a workspace is never followed: a link at the root leaves the folder
+    /// behind it at its mode, while the default still follows one (a workspace may be a synced
+    /// folder) and sets it.
+    func testALinkAtANonWorkspaceRootIsRefusedAndItsTargetKeepsItsMode() throws {
+        let base = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-sweep-\(UUID().uuidString)", isDirectory: true)
+        let target = base.appendingPathComponent("target", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        chmod(target.path, 0o755)
+        let link = base.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let refused = WorkspacePermissionHardener.tighten(directory: link, followingRootLink: false)
+        XCTAssertFalse(refused.enumerated)
+        XCTAssertEqual(try status(of: target).st_mode & 0o777, 0o755)
+
+        WorkspacePermissionHardener.tighten(directory: link)
+        XCTAssertEqual(try status(of: target).st_mode & 0o777, 0o700)
+    }
+
     /// An entry swapped for a link after the walk saw it: its chmod does not reach the target.
     func testAnEntrySwappedForALinkLeavesItsTargetAlone() throws {
         let root = FileManager.default.temporaryDirectory

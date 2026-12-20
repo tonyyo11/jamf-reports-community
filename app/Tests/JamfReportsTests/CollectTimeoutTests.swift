@@ -359,6 +359,21 @@ final class CollectTimeoutTests: XCTestCase {
         XCTAssertEqual(try newestVersionDates()?.data, before.data)
     }
 
+    func testAReleaseDatesSnapshotThatCannotBeWrittenIsRecordedWithItsCause() async throws {
+        let blocker = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent("patch-release-dates")
+        try FileManager.default.createDirectory(
+            at: blocker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("not a folder".utf8).write(to: blocker)
+        let walk = try await runDefinitionWalk(Self.oneDefinition)
+        XCTAssertTrue(walk.texts.contains {
+            $0.contains("[warn] patch-release-dates: could not write snapshot") }, "\(walk.texts)")
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(
+            store.cause(for: "patch-release-dates")?.hint,
+            FailureCause.snapshotNotWritten(exitCode: 0).hint)
+    }
+
     func testASidecarThatCannotBeWrittenIsAWarningAndTheWalkStillLands() async throws {
         let blocker = try WorkspacePaths.dataDir(for: profile)
             .appendingPathComponent(PatchReleaseDateService.versionDatesKind)

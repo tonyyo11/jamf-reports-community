@@ -35,9 +35,10 @@ final class ProfilesConfigWriterTests: XCTestCase {
         EnvironmentProfiles.resolve(
             config: try ConfigLoader.load(from: configURL), workspace: ws)
     }
+    /// `auth` is what jamf-cli says about the workspace's own login; `nil` is "could not ask".
     private func save(
         _ slot: ProfilesConfigWriter.Slot, _ name: String?,
-        auth: ProfileAuthMethod.Resolved? = nil
+        auth: ProfileAuthMethod.Resolved? = .init(authMethod: "oauth2", isTenantLevel: false)
     ) throws {
         try ProfilesConfigWriter.save(
             slot, to: name, workspace: ws, appSupport: support, workspaceAuth: { _ in auth })
@@ -206,10 +207,29 @@ final class ProfilesConfigWriterTests: XCTestCase {
         XCTAssertNil(after.refusal(workspace: ws))
     }
 
-    func testSeedingWithUnknownAuthFailsTowardCollecting() throws {
+    /// Not knowing what the login is, the writer does not guess a `platform` slot into a block
+    /// it would be the first to write: it refuses and the file stays as it was.
+    func testSeedingWithUnknownAuthIsRefusedAndTheFileIsUnchanged() throws {
         try write(protectOff)
-        try save(.protect, nil, auth: nil)
-        XCTAssertEqual(try environment().platform, ws)
+        XCTAssertThrowsError(try save(.protect, nil, auth: nil)) { error in
+            XCTAssertEqual(error as? ProfilesConfigWriter.WriteError, .workspaceAuthUnknown(ws))
+            XCTAssertTrue(error.localizedDescription.contains(ws))
+        }
+        XCTAssertEqual(try readBack(), protectOff)
+    }
+
+    /// A Platform write sets the slot itself, so it needs no answer about the workspace's login.
+    func testAPlatformWriteOnAnOldKeyFileNeedsNoAnswerFromJamfCLI() throws {
+        try write(protectOff)
+        try save(.platform, "\(ws)-API", auth: nil)
+        XCTAssertEqual(try environment().platform, "\(ws)-API")
+    }
+
+    /// A block that exists is not seeded, so a write under it asks nothing of jamf-cli.
+    func testAWriteUnderAnExistingBlockNeedsNoAnswerFromJamfCLI() throws {
+        try write("profiles:\n  jamf_pro: \(ws)\n")
+        try save(.platform, "\(ws)-API", auth: nil)
+        XCTAssertEqual(try environment().platform, "\(ws)-API")
     }
 
     func testTheFirstWriteLeavesNothingRefusingAndAnExplicitPlatformSlotWins() throws {

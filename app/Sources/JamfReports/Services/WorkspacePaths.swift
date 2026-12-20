@@ -529,13 +529,18 @@ enum WorkspacePaths {
         }
         for url in missing {
             if mkdir(url.path, 0o700) == 0 {
-                chmod(url.path, 0o700)
+                // The folder just made, not a link that took its name since.
+                fchmodat(AT_FDCWD, url.path, 0o700, AT_SYMLINK_NOFOLLOW)
             } else if errno != EEXIST {
-                let cause = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-                throw CocoaError(.fileWriteUnknown, userInfo: [
-                    NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: cause])
+                throw mkdirFailure(url.path, errno)
             }
         }
+    }
+
+    private static func mkdirFailure(_ path: String, _ code: Int32) -> CocoaError {
+        let cause = POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        return CocoaError(.fileWriteUnknown, userInfo: [
+            NSFilePathErrorKey: path, NSUnderlyingErrorKey: cause])
     }
 
     /// `folder` as a real owner-only (0700) folder, for per-user output such as
@@ -588,21 +593,43 @@ enum WorkspacePaths {
             }
         }
         for components in workspaceSubfolders {
-            let folder = try confinedFolder(components, under: workspace)
-            try createFolder(folder, inside: workspace)
-            try tightenOrWarn(folder)
+            _ = try confinedFolder(components, under: workspace)
+            try makeOwnerOnlySubfolder(components, under: workspace)
         }
     }
 
-    /// `makeOwnerOnlyFolder` for a subfolder: a mode a share cannot take is logged and the folder
-    /// kept, but a link or file that took the name after `confinedFolder` looked is refused
-    /// (`open` gives ENOTDIR for a link with O_DIRECTORY, ELOOP without it).
-    static func tightenOrWarn(_ folder: URL) throws {
-        do { try makeOwnerOnlyFolder(folder) } catch {
-            if let code = (error as? POSIXError)?.code, code == .ELOOP || code == .ENOTDIR {
-                throw error
+    /// `components` under `workspace` as owner-only folders, walked by descriptor: each step is a
+    /// `mkdirat` and an `openat` with O_NOFOLLOW from the folder before it, so a link or file
+    /// that took a name after `confinedFolder` looked is refused (ENOTDIR with O_DIRECTORY,
+    /// ELOOP without), and nothing is made or re-moded through it. The workspace itself is
+    /// followed (it may be a synced folder) and made when it is not there yet. A mode a share
+    /// cannot take, or a folder this account cannot open, is logged and the folder kept.
+    static func makeOwnerOnlySubfolder(_ components: [String], under workspace: URL) throws {
+        // A first run asks for its log folder before its workspace exists (the run recorder).
+        try FileManager.default.createDirectory(
+            at: workspace, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: NSNumber(value: Int16(0o700))])
+        var dir = open(workspace.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard dir >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(dir) }
+        var folder = workspace
+        for name in components {
+            folder.appendPathComponent(name, isDirectory: true)
+            if mkdirat(dir, name, 0o700) != 0, errno != EEXIST { throw mkdirFailure(folder.path, errno) }
+            let next = openat(dir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard next >= 0 else {
+                let cause = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                // A link or a file at the name is refused; a folder this account cannot open
+                // (its mode, another owner) is as it was before: logged, and the walk ends.
+                if cause.code == .ELOOP || cause.code == .ENOTDIR { throw cause }
+                warnNotTightened(folder, cause)
+                return
             }
-            warnNotTightened(folder, error)
+            close(dir)
+            dir = next
+            if fchmod(dir, 0o700) != 0 {
+                warnNotTightened(folder, POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO))
+            }
         }
     }
 

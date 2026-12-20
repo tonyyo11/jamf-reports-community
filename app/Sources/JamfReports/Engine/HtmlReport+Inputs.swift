@@ -65,6 +65,11 @@ extension HtmlReport {
         var totalDevices: Int = 0
         /// The report `totalDevices` comes from, named where another source counts differently.
         var totalDevicesSource = "security report"
+        /// Sources whose newest snapshot is older than `jamf_cli.max_cache_age_hours`, the limit
+        /// server health, deployments and the safety net already judge by (a slower tier's kinds
+        /// by their own cadence), oldest first. The report shows them as of their own date,
+        /// never as collected with the rest. Empty at a limit of 0.
+        var staleSources: [DataSource] = []
         /// Macs in `computers` that are stale under the stale rule, over the kept Macs.
         var staleMacCount: Int = 0
         /// Macs in `computers` that are unmanaged and have never checked in (`BinaryMissing`),
@@ -166,6 +171,24 @@ extension HtmlReport {
             if case .health(let health) = self { return health }
             return nil
         }
+    }
+
+    /// The sources older than the cache limit, oldest first. A kind collected on a slower tier
+    /// (the weekly scan kinds) is judged by three of its own intervals when that is longer, as
+    /// every other freshness chip is, so a healthy weekly run is never "older". A limit of 0 or
+    /// less is the keep-forever setting.
+    func staleSources(in sources: [DataSource]) -> [DataSource] {
+        let limit = ReportConfig.cacheAgeHours(config)
+        guard limit > 0 else { return [] }
+        return sources.compactMap { source -> (DataSource, Date)? in
+            guard source.kind != "snapshots/summaries", let date = source.date else { return nil }
+            let tierHours = DataFreshnessHealth.tier(forKind: source.kind)
+                .map { Int($0.staleAfter / 3600) } ?? 0
+            let cutoff = now.addingTimeInterval(-Double(max(limit, tierHours)) * 3600)
+            return date < cutoff ? (source, date) : nil
+        }
+        .sorted { $0.1 < $1.1 }
+        .map(\.0)
     }
 
     /// Loads what the sections in `sections` and the figures at the top need.
@@ -330,6 +353,7 @@ extension HtmlReport {
             }
         }
         inputs.sources = sources
+        inputs.staleSources = staleSources(in: sources)
         return inputs
     }
 

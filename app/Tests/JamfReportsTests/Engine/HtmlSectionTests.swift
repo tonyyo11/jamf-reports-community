@@ -432,6 +432,14 @@ final class HtmlSectionTests: XCTestCase {
         XCTAssertTrue(html.contains("for more than 30 days (150)"))
     }
 
+    /// One row over the cap reads as a singular, a whole string of its own.
+    func testOneRowOverTheCapReadsInTheSingular() {
+        let rows = (0..<(HtmlSectionFormatters.maxTableRows + 1)).map { ["row \($0)"] }
+        let html = HtmlSectionFormatters.renderCappedTable(headers: ["Name"], rows: rows)
+        XCTAssertTrue(html.contains("1 more row is in the workbook."), html)
+        XCTAssertFalse(html.contains("1 more rows"), html)
+    }
+
     private static func staleMacs(count: Int) -> [[String: Any]] {
         (0..<count).map {
             ["name": "Stale-\($0)", "serial_number": "S\($0)", "last_check_in": "2020-01-01"]

@@ -132,16 +132,54 @@ final class SourceTimingRedactionTests: XCTestCase {
         let lines = timingCall("/api/acme-keyed-tenant/api/v1/computers-inventory")
             + timingCall("/uapi/acme-keyed-tenant/JSSResource/policies")
             + timingCall("/v1/acme-keyed-tenant/v2/login")
+            + timingCall("/api/acme-keyed-tenant/group/api/v1/computers-inventory")
         let (text, paths) = try await runComputers(lines) { folder in
             timingDependencies(directory: folder, basePaths: { _ in [] })
         }
+        // A Jamf Pro call always has a root, so one with none is the server's own path; a
+        // selector word in the server's path does not hide the root.
         XCTAssertEqual(
-            paths, ["/api/v1/computers-inventory", "/JSSResource/policies", "/v2/login"])
+            paths, ["/api/v1/computers-inventory", "/JSSResource/policies", "/{id}",
+                    "/api/v1/computers-inventory"])
         XCTAssertFalse(text.contains("acme-keyed-tenant"))
     }
 
-    /// One redactor serves every row of a run, and the same raw path reads differently by
-    /// product: the cache key carries it.
+    /// The depth cap used to run before the cut: with 16 words of the server's own path in front
+    /// of the API, the root was lost and the words after the first root word stayed.
+    func testALongServerPathIsCutBeforeTheDepthCap() async throws {
+        let server = (["api"] + Array(repeating: "acme-keyed-tenant", count: 15))
+            .joined(separator: "/")
+        let (text, paths) = try await runComputers(
+            timingCall("/\(server)/api/v1/computers-inventory")
+                + timingCall("/\(server)/JSSResource/policies/category/finance")
+        ) { folder in timingDependencies(directory: folder, basePaths: { _ in [] }) }
+        XCTAssertEqual(paths, ["/api/v1/computers-inventory", "/JSSResource/policies/category/{id}"])
+        XCTAssertFalse(text.contains("acme-keyed-tenant"))
+    }
+
+    /// Security Cloud has a call with no root (`/v1/login`) and a root of its own (`risk`); a
+    /// word in front that reads like another product's root is the server's, not a start.
+    func testASecurityCloudCallWithNoRootStartsAtItsVersionWhateverLeadsIt() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let kind = ReportEngine.securityRiskKind
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: [kind],
+            executor: StubTimingExecutor(captures: [kind: timingCapture(
+                timingCall("/api/acme-keyed-tenant/v1/login")
+                    + timingCall("/app/acme-keyed-tenant/v1/login")
+                    + timingCall("/v1/acme-keyed-tenant/risk/v2/devices")
+                    + timingCall("/risk/acme-keyed-tenant/v1/login"))]),
+            dependencies: timingDependencies(
+                plan: timingPlan(securityCloud: "lab-security"), securityCloud: "lab-security",
+                directory: folder))
+        XCTAssertEqual(
+            result.record.commands[0].calls.map(\.path),
+            ["/v1/login", "/v1/login", "/risk/v2/devices", "/v1/login"])
+    }
+
+    /// One run serves every row, and the same raw path reads differently by product: the parser
+    /// cuts it by the product of the row that printed it.
     func testOneRawPathIsCutByTheProductOfTheRowThatPrintedIt() async throws {
         _ = useTemporaryTickLock()
         let folder = try timingTempFolder()
@@ -156,17 +194,7 @@ final class SourceTimingRedactionTests: XCTestCase {
                 directory: folder))
         XCTAssertEqual(
             result.record.commands.map { $0.calls.map(\.path) },
-            [["/v1/alerts"], ["/app/v1/alerts"]])
-    }
-
-    /// Only Protect and Security Cloud may start at a cloud root; every other product drops it.
-    func testOnlyTheCloudProductsStartAtACloudRoot() {
-        for product in CollectSourcesPlan.Product.allCases {
-            let cut = SourceTimingService.PathRedactor.fromKnownRoot(
-                "/app/acme/risk/v2/devices", product: product)
-            let cloud = product == .protect || product == .securityCloud
-            XCTAssertEqual(cut, cloud ? "/risk/v2/devices" : "/v2/devices", "\(product)")
-        }
+            [["/{id}"], ["/app/v1/alerts"]])
     }
 
     /// The Protect and Security Cloud roots stay a start on their own rows, with or without
@@ -199,7 +227,7 @@ final class SourceTimingRedactionTests: XCTestCase {
         let folder = try timingTempFolder()
         let plan = timingPlan(protect: "lab-protect", securityCloud: "lab-security")
         let executor = StubTimingExecutor(captures: [
-            "protect-overview": timingCapture(timingCall("/api/v1/protect-keyed-tenant/alerts")),
+            "protect-overview": timingCapture(timingCall("/app/v1/protect-keyed-tenant/alerts")),
             ReportEngine.securityRiskKind: timingCapture(
                 timingCall("/risk/v2/security-keyed-tenant/devices")),
         ])

@@ -282,7 +282,9 @@ extension ReportEngine {
             encoder.outputFormatting = [.sortedKeys]
             try saveSnapshot(data: encoder.encode(rows), kind: kind, dataDir: dataDir, onLine: onLine)
         } catch {
-            stateStore.record(.failed(exitCode: nil), report: kind, at: now)
+            stateStore.record(
+                .failed(exitCode: nil), report: kind, at: now,
+                cause: .snapshotNotWritten(exitCode: 0))
             say(.warn, "[warn] \(kind) not written: \(error.englishDescription)")
             return
         }

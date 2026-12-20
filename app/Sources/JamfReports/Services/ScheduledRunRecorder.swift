@@ -140,12 +140,9 @@ final class ScheduledRunRecorder: Sendable {
                   ["automation", "logs"], under: workspace) else { return nil }
         let fm = FileManager.default
         do {
-            // 0o700: run logs contain device serials, hostnames, and usernames.
-            try fm.createDirectory(
-                at: logsDir,
-                withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700]
-            )
+            // 0o700: run logs contain device serials, hostnames, and usernames. Walked by
+            // descriptor, so a link that takes a name after the look above is refused.
+            try WorkspacePaths.makeOwnerOnlySubfolder(["automation", "logs"], under: workspace)
         } catch {
             Self.warnUnrecorded("the logs folder could not be created: \(error)")
             return nil

@@ -15,6 +15,9 @@ enum ProfilesConfigWriter {
         case mdmIsTheWorkspace
         case configDoesNotLoad(String)
         case protectHasNoProfile
+        /// jamf-cli could not say what the workspace's own login is, so a first write would have
+        /// to guess the block's Platform slot.
+        case workspaceAuthUnknown(String)
 
         var errorDescription: String? {
             switch self {
@@ -26,15 +29,23 @@ enum ProfilesConfigWriter {
                 L("config.yaml does not load, so the profiles block was not written: \(reason)")
             case .protectHasNoProfile:
                 L("Protect is on but has no profile; set protect.profile or disconnect Protect first")
+            case .workspaceAuthUnknown(let name):
+                L("""
+                    jamf-cli could not read the profile \(name), so the profiles block was not \
+                    written. Check the profile in jamf-cli, then try again.
+                    """)
             }
         }
     }
 
     /// Sets (`name`) or clears (nil) one slot. On a file without `profiles:`, first writes the
     /// slots `EnvironmentProfiles` derives from the old keys, plus `platform: <workspace>` when
-    /// the workspace's own profile is a Platform one or its auth is unknown (an old-shape file
-    /// routes the Platform kinds to the workspace's profile; the block must keep that), so the
-    /// run that follows collects the same kinds; the old keys are left in place (D14). `save`
+    /// the workspace's own profile is a Platform one (an old-shape file routes the Platform
+    /// kinds to the workspace's profile; the block must keep that), so the run that follows
+    /// collects the same kinds; the old keys are left in place (D14). When jamf-cli cannot say
+    /// what that profile is, the write is refused (`workspaceAuthUnknown`) and the file stays:
+    /// a block is never written from a guess about the login. A Platform write sets that slot
+    /// itself, so it asks nothing. `save`
     /// never writes the MDM slots (D17): only this seed does. On a file with
     /// `protect.enabled: false` and a `protect.profile`, the seed moves the `protect.profile`
     /// pin token to "" (the block has no protect slot); this Mac confirms that, so only a peer
@@ -169,10 +180,12 @@ enum ProfilesConfigWriter {
         var derived = EnvironmentProfiles.resolve(config: config, workspace: profile)
         let seeding = config?.profiles == nil
         if seeding, derived.protectWithoutProfile { throw WriteError.protectHasNoProfile }
-        // Unknown auth fails toward collecting: a slot equal to the workspace reads its own auth.
-        if seeding, derived.jamfPro != nil,
-           workspaceAuth(profile).map({ $0.method?.isPlatform == true }) ?? true {
-            derived.platform = profile
+        // A Platform write sets the slot itself, so what the workspace's own login is cannot change it.
+        if seeding, derived.jamfPro != nil, slot != .platform {
+            guard let auth = workspaceAuth(profile) else {
+                throw WriteError.workspaceAuthUnknown(profile)
+            }
+            if auth.method?.isPlatform == true { derived.platform = profile }
         }
         let report = try ConfigService.saveBlock(key: "profiles", profile: profile) {
             apply(slot, to: name, derived: derived, root: &$0)

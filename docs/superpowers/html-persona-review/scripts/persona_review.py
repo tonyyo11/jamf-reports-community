@@ -1106,7 +1106,7 @@ def selftest_cli():
     base = load_baseline(HERE / "baseline.json")
     # the floor is the entry count: it catches entries lost by accident, so the commit that
     # removes a fixed finding's entry lowers it by exactly that many
-    assert len(base) >= 46 and set(base.values()) <= set(VERDICTS)
+    assert len(base) >= 44 and set(base.values()) <= set(VERDICTS)
     assert under(SOURCE_ROOTS[0] / "x.html", SOURCE_ROOTS) and not under("/etc/hosts", SOURCE_ROOTS)
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)

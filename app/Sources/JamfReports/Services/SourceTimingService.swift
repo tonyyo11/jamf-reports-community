@@ -155,7 +155,7 @@ enum SourceTimingService {
                 var timed = await time(
                     source, login: login, staleDays: current.staleDays, executor: executor,
                     basePaths: dependencies.basePaths(login),
-                    redact: { redactor.redact($0, product: source.product) })
+                    start: .of(source.product), redact: { redactor.redact($0) })
                 timed.login = SourceTiming.storable(login: login)
                 results[source.kind] = timed
             }
@@ -203,7 +203,8 @@ enum SourceTimingService {
     /// outcome, not a throw: the run goes on to the next command.
     private static func time(
         _ source: CollectSourcesPlan.Source, login: String, staleDays: Int,
-        executor: any CLIExecutor, basePaths: [[String]], redact: @Sendable (String) -> String
+        executor: any CLIExecutor, basePaths: [[String]], start: SourceTimingParser.PathStart,
+        redact: @Sendable (String) -> String
     ) async -> SourceTiming.Command {
         let command = CLICommand.timing(kind: source.kind, profile: login, staleDays: staleDays)
         let limit = ReportEngine.callTimeout(
@@ -219,7 +220,8 @@ enum SourceTimingService {
             return empty(source, outcome: .launchFailed)
         }
         let wall = started.duration(to: .now)
-        let parsed = SourceTimingParser.parse(lines: capture.stderr, basePaths: basePaths)
+        let parsed = SourceTimingParser.parse(
+            lines: capture.stderr, basePaths: basePaths, start: start)
         let timedOut = capture.exitCode == CLIBridge.exitCodeTimedOut
         var entry = empty(source, outcome: Task.isCancelled ? .cancelled
                           : timedOut ? .stoppedAtLimit : .finished)
@@ -255,10 +257,10 @@ enum SourceTimingService {
 
     // MARK: - Redaction
 
-    /// The second layer after the parser's templating (which has already taken the configured
-    /// server URL's own path off the front when it could read it): the segments before the
-    /// last API root of the row's product, then `redactedForSharing` over each stored path,
-    /// seeded once with every login the run used, since one call builds a redactor.
+    /// The second layer after the parser's templating and cut (which have already taken the
+    /// configured server URL's own path and everything before the API's root off the front):
+    /// `redactedForSharing` over each stored path, seeded once with every login the run used,
+    /// since one call builds a redactor.
     final class PathRedactor: @unchecked Sendable {
         private let profiles: [String]
         private let scopeIDs: [String: [String]]
@@ -284,39 +286,14 @@ enum SourceTimingService {
             localWorkspaces = dependencies.localWorkspaces()
         }
 
-        func redact(_ text: String, product: CollectSourcesPlan.Product) -> String {
-            let key = "\(product.rawValue)|\(text)"
-            if let known = cache.withLock({ seen[key] }) { return known }
+        func redact(_ text: String) -> String {
+            if let known = cache.withLock({ seen[text] }) { return known }
             let value = LogRedactor.redactedForSharing(
-                Self.fromKnownRoot(text, product: product),
-                profiles: profiles,
+                text, profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
                 localWorkspaces: { localWorkspaces })
-            cache.withLock { seen[key] = value }
+            cache.withLock { seen[text] = value }
             return value
-        }
-
-        /// The roots every product's requests can start with: the API, the Classic root and the
-        /// Jamf Pro `uapi`.
-        private static let commonRoots: Set<String> = ["api", "uapi", "JSSResource"]
-
-        /// Roots only the Protect and Security Cloud servers use. On any other row a path in
-        /// front of the API can read the same, so there they are not a place to start from.
-        private static let cloudRoots: Set<String> = ["app", "risk", "graphql"]
-
-        /// `path` from its last API root for `product`, else from its last version, or `/{id}`
-        /// when it has neither: the segments in front are the server's own, whatever they read
-        /// like, and a root word can be one of them, so the last one is the API's. A version
-        /// counts only when no root is present, since a server's own path can carry one.
-        static func fromKnownRoot(_ path: String, product: CollectSourcesPlan.Product) -> String {
-            let segments = path.split(separator: "/", omittingEmptySubsequences: true)
-            guard !segments.isEmpty else { return path }
-            let roots = product == .protect || product == .securityCloud
-                ? commonRoots.union(cloudRoots) : commonRoots
-            guard let start = segments.lastIndex(where: { roots.contains(String($0)) })
-                ?? segments.lastIndex(where: { SourceTimingParser.isVersion($0) })
-            else { return "/{id}" }
-            return "/" + segments[start...].joined(separator: "/")
         }
     }
 
@@ -431,5 +408,22 @@ enum SourceTimingService {
             plan: assembled.plan, protectLogin: assembled.environment.protect,
             securityCloudLogin: assembled.environment.securityCloud,
             staleDays: config?.thresholds?.resolvedStaleDays ?? 30))
+    }
+}
+
+extension SourceTimingParser.PathStart {
+    /// The roots a product's own API uses. A word that is another product's root, in front of
+    /// the API, is the server's, so no table borrows another's. Security Cloud also has a call
+    /// with no root (`/v1/login`) and starts that one at its version; every other product's
+    /// calls all have a root, so one with none is the server's own path and stores as `/{id}`.
+    static func of(_ product: CollectSourcesPlan.Product) -> Self {
+        switch product {
+        case .jamfPro, .other: Self(roots: ["api", "uapi", "JSSResource"], versionFallback: false)
+        // No Platform row is timed (`timeableSources` leaves them out), so `.platformAPI` is not
+        // reached; it shares School's table.
+        case .platformAPI, .school: Self(roots: ["api"], versionFallback: false)
+        case .protect: Self(roots: ["app", "graphql"], versionFallback: false)
+        case .securityCloud: Self(roots: ["risk"], versionFallback: true)
+        }
     }
 }

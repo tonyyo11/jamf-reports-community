@@ -34,8 +34,8 @@ run. No collect starts while it runs. The result stays on this Mac and the next 
 last result that was saved, as `source-timing.json` (if the card says a run was not kept, the bundle
 holds the one before it, or none): per call the method, a path with ids replaced by `{id}`, the integer
 `page` and `page-size` values, the status, times and sizes, never the server name or any other query
-value. A path keeps only what follows the server's last API root (`/api`, `/JSSResource`, a version),
-and a lowercase word there that is not an id stays as it is. Each command also names the jamf-cli
+value. A path keeps only what follows the server's last API root (`/api`, `/JSSResource`; a Security
+Cloud call with no root, a version), and a lowercase word there that is not an id stays as it is. Each command also names the jamf-cli
 profile it ran as, shown as a `login-` placeholder when the bundle redacts and as written when it does not.
 
 The headless equivalent is `jamf-reports diagnostic-bundle --profile <profile>` (see

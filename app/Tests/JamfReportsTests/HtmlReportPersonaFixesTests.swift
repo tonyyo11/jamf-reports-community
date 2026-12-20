@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class HtmlReportPersonaFixesTests: XCTestCase {
     /// The nine fixture kinds `verify` stages, as a report's data folder.
-    private func fixtureReport() throws -> HtmlReport {
+    private func fixtureReport(config: String = "") throws -> HtmlReport {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("HtmlPersonaFixes-\(UUID().uuidString)", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
@@ -20,8 +20,10 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
             try TestFixtures.copyDir(
                 "jamf-cli-data/\(kind)", to: dataDir.appendingPathComponent(folder))
         }
-        return HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        return HtmlReport(config: try ConfigLoader.loadFromString(config), dataDir: dataDir)
     }
+
+    private func date(_ iso: String) -> Date { ISO8601DateFormatter().date(from: iso)! }
 
     // MARK: - A share names its base
 
@@ -60,6 +62,52 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         XCTAssertTrue(firewall.contains("not reported: 1"), firewall)
     }
 
+    /// A control most Macs did not report is not "on track" however clean the few that did
+    /// are; failures and warnings that were measured still show, and exactly half is not most.
+    func testATileMostMacsLeftUnreportedIsNeverOnTrack() throws {
+        let report = HtmlReport(
+            config: ReportConfig().withDefaults(),
+            dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        let fleet = SecurityFleetCounts(
+            totalDevices: 100,
+            controls: [
+                .sip: .init(level: .fail, on: 1, fail: 0, warning: 0, notReported: 99),
+                .firewall: .init(level: .fail, on: 50, fail: 0, warning: 0, notReported: 50),
+                .gatekeeper: .init(level: .fail, on: 1, fail: 0, warning: 1, notReported: 98),
+                .fileVault: .init(level: .fail, on: 0, fail: 40, warning: 0, notReported: 60),
+            ],
+            fileVaultOffHardwareEncrypted: 0)
+        let html = report.buildSummaryTiles(
+            total: 100, fileVaultPct: 0, sipPct: 1, firewallPct: 50, gatekeeperPct: 1,
+            fleet: fleet)
+        let tiles = html.components(separatedBy: "<div class=\"tile ").dropFirst()
+        func tile(_ label: String) throws -> String {
+            try XCTUnwrap(tiles.first { $0.contains(">\(label)<") })
+        }
+        let sip = try tile("SIP")
+        XCTAssertTrue(sip.hasPrefix("\">"), "no colour class: \(sip)")
+        XCTAssertFalse(sip.contains("On track"), sip)
+        XCTAssertTrue(sip.contains("tile-value\">1.0%<"), sip)
+        XCTAssertTrue(sip.contains("not reported: 99"), sip)
+        XCTAssertTrue(try tile("Firewall").hasPrefix("ok\""), "half is not most")
+        XCTAssertTrue(try tile("Firewall").contains("On track"))
+        XCTAssertTrue(try tile("Gatekeeper").hasPrefix("warn\""), "a measured warning stays")
+        let fileVault = try tile("FileVault")
+        XCTAssertTrue(fileVault.hasPrefix("bad\""), "a measured failure stays: \(fileVault)")
+        XCTAssertTrue(fileVault.contains("Needs action"), fileVault)
+    }
+
+    func testTheFixtureSIPTileMostlyUnreportedHasNoStatus() throws {
+        let report = try fixtureReport()
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        let html = report.buildSecurityControls(inputs).html
+        let tiles = html.components(separatedBy: "<div class=\"tile ").dropFirst()
+        let sip = try XCTUnwrap(tiles.first { $0.contains(">SIP<") })
+        XCTAssertTrue(sip.hasPrefix("\">"), "no colour class: \(sip)")
+        XCTAssertFalse(sip.contains("On track"), sip)
+        XCTAssertTrue(sip.contains("not reported: 100"), sip)
+    }
+
     func testATileStatesItsStatusInWordsAsWellAsColour() {
         let report = HtmlReport(
             config: ReportConfig().withDefaults(),
@@ -87,11 +135,92 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
 
     func testTheP0SentenceNamesTheMacsBehindTheGaps() throws {
         let report = try fixtureReport()
-        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        var inputs = report.loadInputs(for: Set(SectionID.allCases))
         let text = report.attentionItems(inputs, shown: Set(SectionID.allCases))
             .map(\.text).first { $0.contains("P0 security gap") }
         XCTAssertNotNil(text)
-        XCTAssertTrue(text?.hasPrefix("102 P0 security gaps on 101 Macs") == true, text ?? "")
+        XCTAssertTrue(text?.hasPrefix("102 P0 security gaps on 101 Macs in the security report")
+                        == true, text ?? "")
+        // With one Mac count in the report there is nothing to tell apart.
+        inputs.totalDevices = inputs.macRows.count
+        XCTAssertFalse(inputs.macCountsDiffer)
+        let same = report.attentionItems(inputs, shown: Set(SectionID.allCases))
+            .map(\.text).first { $0.contains("P0 security gap") }
+        XCTAssertTrue(same?.contains(" Macs need action") == true, same ?? "")
+        XCTAssertFalse(same?.contains("security report") == true, same ?? "")
+    }
+
+    // MARK: - A source older than the cache limit is not shown as collected with the rest
+
+    func testASecuritySnapshotOlderThanTheCacheLimitIsNamedInTheHeaderAndTheSection() throws {
+        var report = try fixtureReport()
+        report.now = date("2026-12-20T12:00:00Z")
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(inputs.staleSources.map(\.kind), ["security"])
+        let older = try XCTUnwrap(
+            report.headerFacts(inputs, profile: "").first { $0.label == "Older data" })
+        XCTAssertTrue(older.value.hasPrefix("Security report, Apr 13, 2026"), older.value)
+        let html = report.buildSecurityControls(inputs).html
+        XCTAssertTrue(html.contains("The security report is from Apr 13, 2026"), html)
+        XCTAssertTrue(html.contains("more than 7 days before this report"), html)
+    }
+
+    func testASnapshotInsideTheCacheLimitOrWithNoLimitIsNotFlagged() throws {
+        var fresh = try fixtureReport()
+        fresh.now = date("2026-04-14T12:00:00Z")
+        var inputs = fresh.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.staleSources.isEmpty)
+        XCTAssertNil(fresh.headerFacts(inputs, profile: "").first { $0.label == "Older data" })
+        XCTAssertFalse(fresh.buildSecurityControls(inputs).html.contains("is from"))
+
+        var unlimited = try fixtureReport(config: "jamf_cli:\n  max_cache_age_hours: 0\n")
+        unlimited.now = date("2026-12-20T12:00:00Z")
+        inputs = unlimited.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.staleSources.isEmpty, "0 is the keep-forever setting")
+    }
+
+    /// A weekly scan-tier file is as old as the limit on a healthy schedule, so it is judged by
+    /// three of its own intervals, like every freshness chip: 8 days old is current, 30 is not.
+    func testASourceOnTheWeeklyScanTierIsJudgedByItsOwnCadence() throws {
+        for (daysOld, flagged) in [(8.0, false), (30.0, true)] {
+            var report = try fixtureReport()
+            report.now = date("2026-12-20T12:00:00Z")
+            let folder = report.dataDir.appendingPathComponent("patch-device-failures")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let stamp = GoldenFleetClock.stamp(report.now.addingTimeInterval(-86_400 * daysOld))
+            try Data(#"[{"device":"a"}]"#.utf8)
+                .write(to: folder.appendingPathComponent("patch-device-failures_\(stamp).json"))
+            let kinds = report.loadInputs(for: Set(SectionID.allCases)).staleSources.map(\.kind)
+            XCTAssertEqual(kinds.contains("patch-device-failures"), flagged, "\(daysOld) days")
+            XCTAssertTrue(kinds.contains("security"), "the refresh-tier source is still judged by the limit")
+        }
+    }
+
+    func testStaleSourcesAreListedOldestFirstAndTheHeaderCountsTheRest() throws {
+        var report = try fixtureReport()
+        report.now = date("2026-12-20T12:00:00Z")
+        let all = (1...5).map {
+            HtmlReport.DataSource(
+                label: "Source \($0)", kind: "overview",
+                date: date("2026-0\($0)-01T12:00:00Z"))
+        }
+        XCTAssertEqual(report.staleSources(in: all.reversed()).map(\.label),
+                       ["Source 1", "Source 2", "Source 3", "Source 4", "Source 5"])
+        var inputs = report.loadInputs(for: [])
+        inputs.staleSources = all
+        let older = try XCTUnwrap(
+            report.headerFacts(inputs, profile: "").first { $0.label == "Older data" })
+        XCTAssertTrue(older.value.hasPrefix("Source 1, "), older.value)
+        XCTAssertTrue(older.value.contains("; Source 2, ") && older.value.contains("; Source 3, "))
+        XCTAssertTrue(older.value.hasSuffix(" and 2 more sources"), older.value)
+        XCTAssertFalse(older.value.contains("Source 4"), older.value)
+    }
+
+    func testTheCacheLimitReadsInTheLargestWholeUnit() {
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 168), "7 days")
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 24), "1 day")
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 36), "36 hours")
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 1), "1 hour")
     }
 
     // MARK: - Not measured is not zero

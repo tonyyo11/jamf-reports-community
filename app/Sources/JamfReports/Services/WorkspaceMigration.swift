@@ -148,7 +148,7 @@ enum WorkspaceMigration {
             var info = stat()
             guard lstat(folder.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { continue }
             counts.add(ownerOnly(folder))
-            counts.add(WorkspacePermissionHardener.tighten(directory: folder))
+            counts.add(WorkspacePermissionHardener.tighten(directory: folder, followingRootLink: false))
         }
         let result = RunResult(
             profiles: results, chmodFailures: counts.chmodFailures, tightened: counts.tightened)

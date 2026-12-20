@@ -102,23 +102,76 @@ final class WorkspaceFolderCreationTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
     }
 
-    /// `confinedFolder` refuses a link it sees; one that takes the name between its look and the
-    /// chmod reaches `tightenOrWarn`, which refuses it too instead of logging it as a mode the
-    /// share cannot take, and leaves the target's mode alone.
-    func testALinkThatTakesTheNameAfterTheLookIsRefusedNotWarned() throws {
+    /// `confinedFolder` refuses a link it sees; one that takes a name between its look and the
+    /// folder's creation or re-mode, at any depth, is refused too instead of logged as a mode the
+    /// share cannot take, and nothing is made or re-moded through it.
+    func testALinkThatTakesANameAfterTheLookIsRefusedNotWarned() throws {
         let workspace = try workspace("race")
         let outside = try outsideFolder()
-        let name = workspace.appendingPathComponent("jamf-cli-data")
-        try FileManager.default.createSymbolicLink(at: name, withDestinationURL: outside)
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("jamf-cli-data"), withDestinationURL: outside)
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("automation"), withDestinationURL: outside)
 
-        XCTAssertThrowsError(try WorkspacePaths.tightenOrWarn(name)) {
-            XCTAssertTrue([.ELOOP, .ENOTDIR].contains(($0 as? POSIXError)?.code), "\($0)")
+        for components in [["jamf-cli-data"], ["automation", "logs"]] {
+            XCTAssertThrowsError(
+                try WorkspacePaths.makeOwnerOnlySubfolder(components, under: workspace)
+            ) {
+                XCTAssertTrue([.ELOOP, .ENOTDIR].contains(($0 as? POSIXError)?.code), "\($0)")
+            }
         }
         XCTAssertEqual(try mode(outside), 0o755)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
 
-        let plain = workspace.appendingPathComponent("snapshots")
-        XCTAssertNoThrow(try WorkspacePaths.tightenOrWarn(plain))
-        XCTAssertEqual(try mode(plain), 0o700)
+        XCTAssertNoThrow(
+            try WorkspacePaths.makeOwnerOnlySubfolder(["snapshots", "deeper"], under: workspace))
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("snapshots/deeper")), 0o700)
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("snapshots")), 0o700)
+    }
+
+    /// A folder this account cannot open is logged and kept, as a mode the share cannot take is:
+    /// it does not stop the workspace being set up.
+    func testAFolderThatCannotBeOpenedIsWarnedAndTheRestIsMade() throws {
+        let workspace = try workspace("locked")
+        let locked = workspace.appendingPathComponent("snapshots", isDirectory: true)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: Int16(0))], ofItemAtPath: locked.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: locked.path)
+        }
+        XCTAssertNoThrow(try WorkspacePaths.makeOwnerOnlySubfolder(["snapshots", "deeper"], under: workspace))
+        XCTAssertNoThrow(try WorkspacePaths.createWorkspaceFolders(at: workspace))
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("automation/logs")), 0o700)
+    }
+
+    /// A workspace refused as a link names its folder in the run log, not its path.
+    /// A first run asks for its log folder before its workspace exists, and the `createDirectory`
+    /// that made it used to make the workspace too.
+    func testAWorkspaceThatDoesNotExistYetIsMadeWithItsLogFolder() throws {
+        let workspace = root.appendingPathComponent("not-yet", isDirectory: true)
+        try WorkspacePaths.makeOwnerOnlySubfolder(["automation", "logs"], under: workspace)
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("automation/logs")), 0o700)
+    }
+
+    func testTheRunLogNamesARefusedWorkspaceLinkByItsFolder() async throws {
+        final class Lines: @unchecked Sendable {
+            private let lock = NSLock()
+            private var stored: [String] = []
+            func add(_ text: String) { lock.withLock { stored.append(text) } }
+            var all: [String] { lock.withLock { stored } }
+        }
+        let lines = Lines()
+        let link = URL(fileURLWithPath: "/shared/team/Jamf-Reports/linked", isDirectory: true)
+        do {
+            try await CLIBridge().ensureWorkspace(
+                profile: "linked", kind: .of("linked") { _ in nil }, onLine: { lines.add($0.text) },
+                initialize: { _, _, _ in throw ConfigService.ConfigError.symlinkDestination(link) })
+            XCTFail("the refusal is not swallowed")
+        } catch CLIBridgeError.directoryOperationFailed {}
+        let line = try XCTUnwrap(lines.all.first { $0.hasPrefix("[error] workspace init failed") })
+        XCTAssertEqual(line, "[error] workspace init failed for linked: Refusing to write symlink: linked")
     }
 
     /// The workspace folder itself may be a link (a synced folder); on shared storage it is
@@ -140,6 +193,33 @@ final class WorkspaceFolderCreationTests: XCTestCase {
             at: linked, isSharedStorage: { _ in false }))
         XCTAssertTrue(FileManager.default.fileExists(
             atPath: target.appendingPathComponent("snapshots").path))
+    }
+
+    /// `ensureWorkspace` stops when the initializer says it did not write the file: a config.yaml
+    /// that took the name meanwhile keeps its bytes, and the profile in it is not rewritten.
+    func testAConfigThatAppearsWhileTheWorkspaceIsSetUpIsLeftAsItIs() async throws {
+        final class Lines: @unchecked Sendable {
+            private let lock = NSLock()
+            private var stored: [String] = []
+            func add(_ text: String) { lock.withLock { stored.append(text) } }
+            var all: [String] { lock.withLock { stored } }
+        }
+        let name = "raced"
+        let config = root.appendingPathComponent("\(name)/config.yaml")
+        let peers = "jamf_cli:\n  profile: other\n"
+        let lines = Lines()
+        try await CLIBridge().ensureWorkspace(
+            profile: name, kind: .of(name) { _ in nil }, onLine: { lines.add($0.text) },
+            initialize: { _, _, _ in
+                try FileManager.default.createDirectory(
+                    at: config.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(peers.utf8).write(to: config)
+                return false
+            })
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), peers)
+        XCTAssertTrue(
+            lines.all.contains { $0.contains("config.yaml appeared while the workspace was set up") },
+            "\(lines.all)")
     }
 
     func testAWorkspaceIsNewUntilItsConfigYamlIsThere() throws {

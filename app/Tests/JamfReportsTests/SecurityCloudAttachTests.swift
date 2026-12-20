@@ -89,7 +89,8 @@ final class SecurityCloudAttachTests: XCTestCase {
         try write("shared_workspace:\n  enabled: true\n")
         SharedConfigPin.checkpoint(profile: ws, appSupport: support, onLine: nil)
         try UnassignedProfilesCardText.attachSecurityCloud(
-            "sc-a", workspace: ws, appSupport: support)
+            "sc-a", workspace: ws, appSupport: support,
+            workspaceAuth: { _ in .init(authMethod: "oauth2", isTenantLevel: false) })
         let environment = EnvironmentProfiles.resolve(
             config: try ConfigLoader.load(from: configURL), workspace: ws)
         XCTAssertEqual(environment.securityCloud, "sc-a")
@@ -111,7 +112,8 @@ final class SecurityCloudAttachTests: XCTestCase {
         try write("shared_workspace:\n  enabled: true\n")
         SharedConfigPin.checkpoint(profile: ws, appSupport: support, onLine: nil)
         try UnassignedProfilesCardText.attachSecurityCloud(
-            "sc-a", workspace: ws, appSupport: support)
+            "sc-a", workspace: ws, appSupport: support,
+            workspaceAuth: { _ in .init(authMethod: "oauth2", isTenantLevel: false) })
         try ProfilesConfigWriter.save(.securityCloud, to: nil, workspace: ws, appSupport: support)
         let environment = EnvironmentProfiles.resolve(
             config: try ConfigLoader.load(from: configURL), workspace: ws)

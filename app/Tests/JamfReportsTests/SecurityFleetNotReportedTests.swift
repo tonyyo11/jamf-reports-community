@@ -382,7 +382,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
 
         try dashboard.writeCompliancePosture()
         XCTAssertEqual(rowCells(dashboard.workbook, "Compliance Posture", "SIP Enabled")?[2],
-                       "GREEN")
+                       "Not counted", "the one Mac that reported it is no call on the fleet")
         XCTAssertNotNil(rowCells(dashboard.workbook, "Compliance Posture", "Not reported: SIP 100. "
             + "Macs whose value Jamf did not report are not counted as failing and are left out "
             + "of the shares above."))
@@ -399,8 +399,11 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         let withNote = blocks.filter { $0.contains(note) }
         XCTAssertEqual(withNote.count, 1, "only the SIP tile")
         XCTAssertTrue(withNote.first?.contains(">SIP<") == true)
-        XCTAssertTrue(withNote.first?.hasPrefix("ok") == true,
-                      "graded on the one Mac that reported")
+        // The Mac that reported has it on, but 100 of 101 did not report: no "On track", and the
+        // Compliance Posture row above is Not counted.
+        XCTAssertTrue(withNote.first?.hasPrefix("\">") == true,
+                      "no colour class when most Macs did not report")
+        XCTAssertFalse(withNote.first?.contains("On track") == true)
     }
 
     /// A fully measured fleet adds no line anywhere.

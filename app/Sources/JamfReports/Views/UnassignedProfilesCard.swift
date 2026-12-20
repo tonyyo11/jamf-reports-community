@@ -33,10 +33,14 @@ enum UnassignedProfilesCardText {
     /// Writes `profiles.security_cloud` (the writer confirms the pin on this Mac).
     @discardableResult
     static func attachSecurityCloud(
-        _ profile: String, workspace: String, appSupport: URL = AppSupport.directory()
+        _ profile: String, workspace: String, appSupport: URL = AppSupport.directory(),
+        workspaceAuth: (String) -> ProfileAuthMethod.Resolved? = {
+            ProfileAuthMethod.resolve(profile: $0)
+        }
     ) throws -> ConfigSaveReport {
         try ProfilesConfigWriter.save(
-            .securityCloud, to: profile, workspace: workspace, appSupport: appSupport)
+            .securityCloud, to: profile, workspace: workspace, appSupport: appSupport,
+            workspaceAuth: workspaceAuth)
     }
 }
 

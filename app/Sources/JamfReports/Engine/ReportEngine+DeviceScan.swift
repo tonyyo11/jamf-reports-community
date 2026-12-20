@@ -847,7 +847,9 @@ extension ReportEngine {
             )
             return true
         } catch {
-            stateStore?.record(.failed(exitCode: nil), report: kind, at: collectStart)
+            stateStore?.record(
+                .failed(exitCode: nil), report: kind, at: collectStart,
+                cause: .snapshotNotWritten(exitCode: 0))
             onLine(.init(
                 timestamp: Date(), level: .warn,
                 text: "[warn] \(kind): could not write snapshot — \(error.englishDescription)"
