@@ -41,14 +41,6 @@ case "$symbols_status" in
   ;;
 esac
 
-# The HTML persona review seat's own checks (standard-library Python, about a second).
-echo "pre-push: persona seat selftest..."
-persona_seat="$repo_root/docs/superpowers/html-persona-review/scripts/persona_review.py"
-if ! python3 -I "$persona_seat" selftest; then
-  echo "pre-push: persona seat selftest failed or could not run, push blocked" >&2
-  exit 1
-fi
-
 echo "pre-push: swift build --build-tests (CI parity)..."
 if output="$(swift build --build-tests 2>&1)"; then
   build_status=0

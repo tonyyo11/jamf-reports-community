@@ -89,7 +89,7 @@
   const P = {};
 
   P.contrast = function (th) {
-    const out = []; let checked = 0, skipped = 0;
+    const out = []; let checked = 0, skipped = 0, passedUnverified = 0;
     const seen = new Set(), tw = D().createTreeWalker(D().body, 4);
     for (let t = tw.nextNode(); t; t = tw.nextNode()) {
       const el = t.parentElement;
@@ -110,7 +110,8 @@
       const px = svg && el.getScreenCTM ? Math.round(scaled(px0, el.getScreenCTM()) * 10) / 10 : px0;
       const large = px >= 24 || (px >= 18.66 && parseInt(s.fontWeight) >= 700);
       const need = large ? th.contrastLarge : th.contrast;
-      if (r >= need) continue;
+      // a pass over SVG, a gradient or an image is a pass against the nearest solid colour only
+      if (r >= need) { if (svg || bg.indeterminate) passedUnverified++; continue; }
       const sev = r < 3 ? 'M' : (!large && r < 4.5 ? 'S' : 'C');
       out.push([r, mk('contrast', sev, 'Text is hard to read against its background', 'at least ' + need + ':1', el,
         r.toFixed(2) + ':1 (' + hex(fg) + ' on ' + hex(bg.c) + ', ' + px + 'px' + (large ? ' large' : '') + ')',
@@ -124,7 +125,7 @@
           'a @media (' + m + ') rule', null, 'none of ' + mediaRules().length + ' media rules'));
       }
     });
-    return { probe: 'contrast', checked, findings, info: { skipped } };
+    return { probe: 'contrast', checked, findings, info: { skipped, passedUnverified } };
   };
 
   const TARGETS = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=tab],[tabindex]:not([tabindex="-1"])';
@@ -349,7 +350,7 @@
     // It is an array, not a string, so the browser tool prints it as plain JSON.
     digest() {
       const slim = (p) => ({ probe: p.probe, checked: p.checked, raw: p.raw, truncated: p.truncated,
-        info: Object.fromEntries(['skipped', 'unmeasurable', 'notKeyboardFocus'].filter((k) => p.info && k in p.info).map((k) => [k, p.info[k]])) });
+        info: Object.fromEntries(['skipped', 'passedUnverified', 'unmeasurable', 'notKeyboardFocus'].filter((k) => p.info && k in p.info).map((k) => [k, p.info[k]])) });
       return seen.splice(0).map((r) => {
         const o = JSON.parse(r);
         if (o.views) return { views: o.views.map((v) => ({ state: v.state, probes: (v.probes || []).map(slim) })) };
