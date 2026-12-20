@@ -128,15 +128,19 @@ struct AuditView: View {
     /// "AVERTISSEMENT", German "Schweregrad"); Category and Affected hold their titles; and
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
     /// "Recomman…"). Severity, Category and Affected also keep room for the sort chevron their
-    /// bold title draws once sorted. Finding gives up width first, down to 94 or its own bold
-    /// title and chevron where that is wider (Italian "Rilevamento"; English at the narrowest
-    /// window, where the five columns fill the page exactly; at 110 they were 16 pt over it and
-    /// a scroller showed in the 2026-12-19 render); Recommendation takes what is then left
-    /// of the page's table width, and where that is not enough the table scrolls sideways instead
-    /// of cutting a header: the longest languages. The table's `.width(min:)` reads
-    /// `findingMinWidth` too: a column's minimum above its ideal puts the table back over the page.
+    /// bold title draws once sorted. Finding gives up width first, down to 110 or its own bold
+    /// title and chevron where that is wider (Italian "Rilevamento"); Recommendation takes what
+    /// is then left of the page's table width. Where that is not enough the table scrolls
+    /// sideways instead of cutting a header or a name: the longest languages, and English at
+    /// the narrowest window with scroll bars set to always show, where the five columns are
+    /// 16 pt over the width `pageTableWidth` models (it holds back the page's own scroller;
+    /// with overlay scrollers the card is 17 pt wider and they fit, 2026-12-19 renders). At 94
+    /// a finding's name broke inside a word ("Comput-ers with…", read as the opposite of
+    /// "without"); at 110 "Gatekeeper" and "Computers" stay whole. The table's `.width(min:)`
+    /// reads `findingMinWidth` too: a column's minimum above its ideal puts the table back
+    /// over the page.
     nonisolated static func findingMinWidth(title: String = L("Finding")) -> CGFloat {
-        PageTableMetrics.headerFit(title, min: 94, ideal: 94, sortable: true).min
+        PageTableMetrics.headerFit(title, min: 110, ideal: 110, sortable: true).min
     }
 
     nonisolated static func findingWidths(
