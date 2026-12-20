@@ -54,13 +54,26 @@ struct SecurityPostureView: View {
         snapshot.loadError == nil ? ["security"] : []
     }
 
+    /// The same for the "never collected" banner above the chips.
+    static func showsCollectNowBanner(_ snapshot: SecurityPostureService.Snapshot) -> Bool {
+        snapshot.loadError == nil
+    }
+
+    /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
+    static func errorCommands(_ reason: String) -> [String] {
+        reason == SecurityPostureService.unreadableReason
+            ? [] : [L("Re-run collection from Data Sources, then Refresh.")]
+    }
+
     @ViewBuilder
     private var content: some View {
         // Shared StaleDataBanner surfaces snapshot freshness above the main content.
         // Suppressed in demo mode (the demo dataset is intentionally static and
         // not user-perceivably "stale"). Renders nothing when source is .fresh.
         if !workspace.demoMode {
-            CollectNowBanner(source: snapshot.cacheSource, tiers: [.refresh])
+            if Self.showsCollectNowBanner(snapshot) {
+                CollectNowBanner(source: snapshot.cacheSource, tiers: [.refresh])
+            }
             // Per-kind file dates are the honest per-screen signal here;
             // digest-level collectionSources belongs on summary screens only.
             FreshnessChipRow(
@@ -74,7 +87,7 @@ struct SecurityPostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read security data"),
                     message: reason,
-                    commands: [L("Re-run collection from Data Sources, then Refresh.")],
+                    commands: Self.errorCommands(reason),
                     retry: { reloads += 1 }
                 )
             }

@@ -33,6 +33,18 @@ final class CompliancePostureControlToneTests: XCTestCase {
                        Theme.Colors.danger)
     }
 
+    /// A share of the few that reported reads as a pass unless the row says how many did not.
+    func testARowMostMacsDidNotReportCarriesTheTotal() {
+        let mostly = gap(total: 40, notReported: 30)
+        XCTAssertTrue(CompliancePostureView.controlBarCountText(mostly)
+            .contains("not reported: 30 of 40"))
+        XCTAssertTrue(CompliancePostureView.controlBarAccessibilityLabel(mostly, format: .standard)
+            .contains("not reported: 30 of 40"))
+        let few = gap(total: 40, notReported: 3)
+        XCTAssertTrue(CompliancePostureView.controlBarCountText(few).contains("not reported: 3"))
+        XCTAssertFalse(CompliancePostureView.controlBarCountText(few).contains(" of 40"))
+    }
+
     func testMostlyUnreportedIsMoreThanHalfOfAllMacs() {
         XCTAssertTrue(gap(total: 10, notReported: 6).mostlyUnreported)
         XCTAssertFalse(gap(total: 10, notReported: 5).mostlyUnreported)

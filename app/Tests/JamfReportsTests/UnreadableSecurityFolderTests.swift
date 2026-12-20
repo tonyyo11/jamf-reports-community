@@ -153,4 +153,33 @@ final class UnreadableSecurityFolderTests: XCTestCase {
             SecurityPostureView.expectedFreshnessKinds(.failed("could not read")), [])
         XCTAssertEqual(SecurityPostureView.expectedFreshnessKinds(.empty), ["security"])
     }
+
+    func testNoNeverCollectedBannerOrProxyNoteBesideAFailedRead() {
+        let failedSecurity = SecurityPostureService.Snapshot.failed("could not read")
+        XCTAssertFalse(SecurityPostureView.showsCollectNowBanner(failedSecurity))
+        XCTAssertTrue(SecurityPostureView.showsCollectNowBanner(.empty))
+        let failed = CompliancePostureService.Snapshot.failed("could not read")
+        XCTAssertFalse(CompliancePostureView.showsCollectNowBanner(failed))
+        XCTAssertFalse(CompliancePostureView.showsProxyNote(snapshot: failed, baselinesEmpty: true))
+        XCTAssertTrue(CompliancePostureView.showsProxyNote(
+            snapshot: .empty, baselinesEmpty: true))
+        XCTAssertFalse(CompliancePostureView.showsProxyNote(
+            snapshot: .empty, baselinesEmpty: false))
+    }
+
+    /// Re-running collection cannot make the app use a folder it refuses.
+    func testTheRerunHintIsNotOfferedForAFolderTheAppRefuses() {
+        XCTAssertEqual(
+            SecurityPostureView.errorCommands(SecurityPostureService.unreadableReason), [])
+        XCTAssertEqual(
+            CompliancePostureView.errorCommands(CompliancePostureService.unreadableReason), [])
+        XCTAssertEqual(SecurityPostureView.errorCommands("a.json may be corrupt").count, 1)
+        XCTAssertEqual(CompliancePostureView.errorCommands("a.json may be corrupt").count, 1)
+    }
+
+    func testTheScoringHeaderMakesNoClaimAboutAListItCouldNotRead() {
+        XCTAssertFalse(ScoreFactorsCard.listIsKnown(ScoreFactorsSnapshot(unread: .config)))
+        XCTAssertTrue(ScoreFactorsCard.listIsKnown(ScoreFactorsSnapshot(unread: .data)))
+        XCTAssertTrue(ScoreFactorsCard.listIsKnown(ScoreFactorsSnapshot()))
+    }
 }

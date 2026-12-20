@@ -82,12 +82,16 @@ struct CompliancePostureService: Sendable {
         }
     }
 
+    static var unreadableReason: String {
+        L("Couldn't read the latest compliance snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+    }
+
     /// Load the newest security report and derive a compliance snapshot.
     /// Returns `.empty` when no data is available.
     static func load(profile: String) -> Snapshot {
         // As `SecurityPostureService.load`: a read that did not happen is not "no snapshot yet".
         guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
-        let unreadable = Snapshot.failed(L("Couldn't read the latest compliance snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)."))
+        let unreadable = Snapshot.failed(unreadableReason)
         guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
             return unreadable
         }

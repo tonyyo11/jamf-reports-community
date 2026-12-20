@@ -136,6 +136,7 @@ struct ScoreFactorsCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 ScoreFactorsHeader(
                     count: factors.count, isDefault: workspace.securityPolicy.scoreFactors == nil,
+                    listKnown: Self.listIsKnown(snapshot),
                     demo: workspace.demoMode, onDefaults: { save(nil) })
                 Text(Self.intro)
                     .font(.caption)
@@ -244,6 +245,12 @@ struct ScoreFactorsCard: View {
     /// could not be read (the agents, baselines and saved list are unknown), it would be built
     /// without them. `WorkspaceStore.saveScoreFactors` refuses the second case too, for a file
     /// that stopped loading after this read.
+    /// With config.yaml unread the list the workspace saved is not known, so the header does not
+    /// say it is the defaults or how many factors it holds.
+    static func listIsKnown(_ snapshot: ScoreFactorsSnapshot) -> Bool {
+        snapshot.unread != .config
+    }
+
     static func editsEnabled(snapshot: ScoreFactorsSnapshot, demo: Bool, loaded: Bool) -> Bool {
         !demo && loaded && snapshot.unread != .config
     }
@@ -360,6 +367,7 @@ struct ScoreFactorsCard: View {
 private struct ScoreFactorsHeader: View {
     let count: Int
     let isDefault: Bool
+    let listKnown: Bool
     let demo: Bool
     let onDefaults: () -> Void
 
@@ -367,9 +375,11 @@ private struct ScoreFactorsHeader: View {
         HStack {
             SectionHeader(title: L("Security Score Factors"))
             Spacer()
-            Pill(text: isDefault ? L("Defaults")
-                    : count == 1 ? L("\(count) factor") : L("\(count) factors"), tone: .teal,
-                 icon: isDefault ? "checkmark" : "slider.horizontal.3")
+            if listKnown {
+                Pill(text: isDefault ? L("Defaults")
+                        : count == 1 ? L("\(count) factor") : L("\(count) factors"), tone: .teal,
+                     icon: isDefault ? "checkmark" : "slider.horizontal.3")
+            }
             PNPButton(title: L("Use defaults"), size: .sm, action: onDefaults)
                 .disabled(demo || isDefault)
                 .help(demo ? DemoData.liveOnlyHelp

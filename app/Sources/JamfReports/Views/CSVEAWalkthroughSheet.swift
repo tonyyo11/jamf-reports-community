@@ -655,7 +655,7 @@ private func previewCandidate(
         preloaded: CollectedEARead(
             candidates: [
                 previewCandidate("Falcon State", values: 41, type: "boolean", sample: "connected"),
-                previewCandidate("Last Backup"),
+                previewCandidate("Last Backup", values: 12, sample: "2026-11-30"),
             ],
             unreadable: [CollectedEACandidates.definitionsKind], valuesSalvaged: true)
     )
@@ -670,13 +670,13 @@ private func previewCandidate(
         preloaded: CollectedEARead(
             candidates: [
                 previewCandidate("Falcon State", values: 41, type: "boolean", sample: "connected"),
-                previewCandidate("Last Backup"),
+                previewCandidate("Last Backup", values: 12, sample: "2026-11-30"),
             ],
             unreadable: [CollectedEACandidates.definitionsKind], valuesSalvaged: true),
         previewConfirmation: CSVEAWalkthroughSheet.adoptionMessage(
             eas: 1, agents: 0, notes: [], profile: "preview")
     )
-    .frame(width: 460, height: 600)
+    .frame(width: 460, height: 860)
     .preferredColorScheme(.dark)
 }
 #endif

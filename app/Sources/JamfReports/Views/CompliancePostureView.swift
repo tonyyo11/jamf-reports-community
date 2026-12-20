@@ -21,6 +21,29 @@ struct CompliancePostureView: View {
     /// The bands count every device, so under the scope the screen says so; and when
     /// config.yaml could not be read, that the Macs could not be counted.
     @State private var scopeNote: FleetScopeNote?
+    /// A snapshot to draw instead of reading one, for a state the demo data does not reach.
+    private let pinned: CompliancePostureService.Snapshot?
+
+    init(pinned: CompliancePostureService.Snapshot? = nil) { self.pinned = pinned }
+
+    /// A failed read has no dates, so "never collected" would sit beside the card that says the
+    /// read failed.
+    static func showsCollectNowBanner(_ snapshot: CompliancePostureService.Snapshot) -> Bool {
+        snapshot.loadError == nil
+    }
+
+    /// The proxy note explains the bands below it, which a failed read does not draw.
+    static func showsProxyNote(
+        snapshot: CompliancePostureService.Snapshot, baselinesEmpty: Bool
+    ) -> Bool {
+        baselinesEmpty && snapshot.loadError == nil
+    }
+
+    /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
+    static func errorCommands(_ reason: String) -> [String] {
+        reason == CompliancePostureService.unreadableReason
+            ? [] : [L("Re-run collection from Data Sources, then Refresh.")]
+    }
 
     var body: some View {
         PageScaffold {
@@ -52,7 +75,7 @@ struct CompliancePostureView: View {
         // Shared StaleDataBanner surfaces snapshot freshness above the main content.
         // Suppressed in demo mode (the demo dataset is intentionally static and
         // not user-perceivably "stale"). Renders nothing when source is .fresh.
-        if !workspace.demoMode {
+        if !workspace.demoMode && Self.showsCollectNowBanner(snapshot) {
             CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
         }
 
@@ -73,7 +96,7 @@ struct CompliancePostureView: View {
         }
 
         // Show proxy note only when using proxy compliance (no mSCP baselines)
-        if mscpResults.isEmpty {
+        if Self.showsProxyNote(snapshot: snapshot, baselinesEmpty: mscpResults.isEmpty) {
             proxyNoteCard
         }
 
@@ -82,7 +105,7 @@ struct CompliancePostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read compliance data"),
                     message: reason,
-                    commands: [L("Re-run collection from Data Sources, then Refresh.")],
+                    commands: Self.errorCommands(reason),
                     retry: { reloads += 1 }
                 )
             }
@@ -119,6 +142,13 @@ struct CompliancePostureView: View {
     /// Decodes off the main thread; the task is cancelled when `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
+        if let pinned {
+            snapshot = pinned
+            mscpResults = []
+            mscpUnreadable = false
+            loadedSource = source
+            return
+        }
         if loadedSource != source {
             loadedSource = nil
             snapshot = .empty
@@ -513,7 +543,7 @@ struct CompliancePostureView: View {
         guard gap.reportedDevices > 0 else { return L("Not reported") }
         var parts = [L("\(gap.failingDevices) failing")]
         if gap.warningDevices > 0 { parts.append(warningCount(gap.warningDevices)) }
-        if gap.notReportedDevices > 0 { parts.append(L("not reported: \(gap.notReportedDevices)")) }
+        if gap.notReportedDevices > 0 { parts.append(notReportedText(gap)) }
         return parts.joined(separator: " · ")
     }
 
@@ -524,8 +554,18 @@ struct CompliancePostureView: View {
         guard let pct = gap.pct else { return L("\(gap.control) control coverage, not reported") }
         var label = L("\(gap.control) control coverage, \(format.numberText(pct)) percent failing, \(gap.failingDevices) of \(gap.reportedDevices) devices")
         if gap.warningDevices > 0 { label += ", " + warningCount(gap.warningDevices) }
-        if gap.notReportedDevices > 0 { label += ", " + L("not reported: \(gap.notReportedDevices)") }
+        if gap.notReportedDevices > 0 { label += ", " + notReportedText(gap) }
         return label
+    }
+
+    /// With most Macs not reporting the control, the share alone reads as a pass, so the count
+    /// carries its total.
+    private static func notReportedText(
+        _ gap: CompliancePostureService.Snapshot.ControlGap
+    ) -> String {
+        gap.mostlyUnreported
+            ? L("not reported: \(gap.notReportedDevices) of \(gap.totalDevices)")
+            : L("not reported: \(gap.notReportedDevices)")
     }
 
     private static func warningCount(_ count: Int) -> String {
@@ -813,14 +853,12 @@ struct ControlGapRow: View {
               notReportedDevices: notReported)
     }
     return VStack(alignment: .leading, spacing: 6) {
-        ControlGapRow(gap: gap("FileVault: 3 of 40 did not report", failing: 0, notReported: 3),
+        // The names a live row carries: the row says why itself.
+        ControlGapRow(gap: gap("FileVault", failing: 0, notReported: 3), percentFormat: .standard)
+        ControlGapRow(gap: gap("Firewall", failing: 0, notReported: 30), percentFormat: .standard)
+        ControlGapRow(gap: gap("Gatekeeper", failing: 2, notReported: 30),
                       percentFormat: .standard)
-        ControlGapRow(gap: gap("Firewall: 30 of 40 did not report, 0 failing", failing: 0,
-                               notReported: 30), percentFormat: .standard)
-        ControlGapRow(gap: gap("Gatekeeper: 30 of 40 did not report, 2 failing", failing: 2,
-                               notReported: 30), percentFormat: .standard)
-        ControlGapRow(gap: gap("SIP: none reported", failing: 0, notReported: 40),
-                      percentFormat: .standard)
+        ControlGapRow(gap: gap("SIP", failing: 0, notReported: 40), percentFormat: .standard)
     }
     .padding(16)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
@@ -828,6 +866,11 @@ struct ControlGapRow: View {
     .preferredColorScheme(.dark)
 }
 #Preview("Compliance Posture") { pagePreview(CompliancePostureView()) }
+/// A folder the app cannot read: the error card alone, with no proxy note above it.
+#Preview("Compliance Posture: folder not readable") {
+    pagePreview(CompliancePostureView(
+        pinned: .failed(CompliancePostureService.unreadableReason)))
+}
 #Preview("Compliance Posture: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true
