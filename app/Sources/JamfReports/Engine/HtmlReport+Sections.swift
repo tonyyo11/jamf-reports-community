@@ -104,7 +104,7 @@ extension HtmlReport {
     func buildRecentFailures(
         patchFailures: [[String: Any]],
         updateFailures: [[String: Any]],
-        unreadableScans: [String] = []
+        unreadableScans: [String]
     ) -> HtmlBlock {
         struct FailureRow {
             let device: String
@@ -140,7 +140,9 @@ extension HtmlReport {
 
         // A scan that could not be read is said in the section, not read as no failures.
         let notes = unreadableScans.map {
-            "<p>The \($0) failure scan could not be read, so its failures are not listed.</p>"
+            "<p class=\"block-note\">" + HtmlSectionFormatters.escapeHTML(
+                "The \($0) failure scan could not be read, so its failures are not listed.")
+                + "</p>"
         }.joined()
         guard !rows.isEmpty else {
             guard !notes.isEmpty else {

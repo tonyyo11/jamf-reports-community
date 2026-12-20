@@ -159,6 +159,15 @@ final class WorkbookCapturedShapeTests: XCTestCase {
         }
     }
 
+    func testAnUpdateScanOfTheWrongShapeIsSaid() throws {
+        try snapshot("update-device-failures", [1, 2])
+        let workbook = Workbook()
+        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            .writeUpdateFailures()
+        XCTAssertTrue(
+            try texts("Update Failures", workbook).contains(CoreDashboard.scanUnreadableText))
+    }
+
     func testAScanOfTheWrongShapeIsSaidAndAnEmptyOneIsNot() throws {
         try snapshot("patch-device-failures", ["policy": "x"])
         let wrong = Workbook()

@@ -4092,9 +4092,10 @@ struct CoreDashboard: Sendable {
     /// The newest file of `names` is there but a read refused it. A sheet fed by a scan says so
     /// rather than leaving the tab out, which reads as a scan nobody collected.
     func newestSnapshotUnreadable(names: [String]) -> Bool {
-        guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
-        else { return false }
-        return snapshotData.failed.withLock { $0.contains(newest) }
+        // The file this run picked, not a fresh listing: a newer file landing since would hide
+        // the one that failed.
+        guard let url = snapshotData.urls.withLock({ $0[names] }) else { return false }
+        return snapshotData.failed.withLock { $0.contains(url) }
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the

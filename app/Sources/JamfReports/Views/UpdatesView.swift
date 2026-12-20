@@ -285,7 +285,7 @@ struct UpdatesView: View {
         .accessibilityChartDescriptor(
             SectorChartDescriptor(
                 title: L("Update Plan State Distribution"),
-                unit: L(" plans"),
+                unit: "",
                 slices: snapshot.planStateBreakdown.filter { $0.count > 0 }.map { slice in
                     SectorChartDescriptor.Slice(
                         label: UpdateStatusService.planStateDisplayName(slice.label),

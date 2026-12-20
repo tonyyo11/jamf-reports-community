@@ -252,9 +252,11 @@ extension HtmlReport {
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
         inputs.deviceCompliance = complianceRows()
         /// A failure scan's rows. An empty list is no failures; a file there that cannot be
-        /// read, or is not a list of rows, is named in `unreadableFailureScans` instead.
+        /// read, or is not a list of rows, is named in `unreadableFailureScans` instead, beside
+        /// the rows another file of the same scan holds.
         func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
             var unreadable = false
+            defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
             for kind in kinds {
                 guard let url = newestSnapshotURL(kind: kind) else { continue }
                 guard let data = BoundedFile.readLogged(url, inside: dataDir),
@@ -269,7 +271,6 @@ extension HtmlReport {
                     .init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
                 return parsed
             }
-            if unreadable { inputs.unreadableFailureScans.append(scan) }
             return []
         }
         inputs.patchFailures = scanRows(

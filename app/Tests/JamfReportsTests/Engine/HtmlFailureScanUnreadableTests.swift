@@ -61,6 +61,31 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
         XCTAssertTrue(html.contains("Mac-9"), html)
     }
 
+    /// A file a read refuses (a link is) is unreadable too, not an absent scan.
+    func testAScanFileThatARefusedReadCannotOpenIsSaid() throws {
+        let report = try report([:])
+        let dir = report.dataDir.appendingPathComponent("update-device-failures", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let target = report.dataDir.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent("update-device-failures_20261220T060000.json"),
+            withDestinationURL: target)
+        let inputs = report.loadInputs(for: [.recentFailures])
+        XCTAssertEqual(inputs.unreadableFailureScans, ["update"])
+    }
+
+    /// An unreadable file is named even when another file of the same scan holds rows.
+    func testAnUnreadableFileIsNamedBesideRowsFromAnotherOfTheSameScan() throws {
+        let report = try report([
+            "patch-device-failures": "not json",
+            "patch-failures": #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#,
+        ])
+        let inputs = report.loadInputs(for: [.recentFailures])
+        XCTAssertEqual(inputs.unreadableFailureScans, ["patch"])
+        XCTAssertEqual(inputs.patchFailures.count, 1)
+    }
+
     /// The section's headline and the needs-attention list say it too, so nothing reads "0".
     func testTheHeadlineAndTheAttentionListSayTheScanCouldNotBeRead() throws {
         let report = try report(["patch-device-failures": "not json"])
