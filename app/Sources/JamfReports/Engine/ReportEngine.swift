@@ -626,15 +626,15 @@ struct ReportEngine: Sendable {
         // population it could not name. Before the early returns below. A day that was itself
         // uncounted has nothing to protect: refusing there would freeze it, and every other
         // figure of the day, at the first run.
-        let existingCountedMacs = existing.fleetScope == nil
-            ? existing.totalDevices > 0 : existing.fleetScope?.macsKey != nil
-        if let scope = fresh.fleetScope, scope.macsKey == nil, existingCountedMacs { return false }
+        let existingCountedMacs = existing.fleetScope.map(\.scopesMacs)
+            ?? (existing.totalDevices > 0)
+        if let scope = fresh.fleetScope, !scope.scopesMacs, existingCountedMacs { return false }
         // The setting changed since the morning's run: that day's figures count other devices
         // than the setting now asks for, and a rewrite is the only way they agree with it.
         // The mobile side is gated on the recorded mobile key: when every mobile device is left
         // out the run has a key and a count of 0 but no figure, and still replaces the old count.
         let differs = fresh.scopeDiffers(from: existing)
-        let freshMeasuredMobile = fresh.mobile != nil || fresh.fleetScope?.mobileKey != nil
+        let freshMeasuredMobile = fresh.mobile != nil || fresh.fleetScope?.scopesMobile == true
         if (differs.macs && freshMeasuredMacs) || (differs.mobile && freshMeasuredMobile) {
             return true
         }

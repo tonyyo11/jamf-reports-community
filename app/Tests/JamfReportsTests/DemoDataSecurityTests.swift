@@ -50,6 +50,7 @@ final class DemoDataSecurityTests: XCTestCase {
     func testOutreachTiersSplitTheFleet() {
         let snapshot = StaleDeviceService.snapshot(from: DemoData.outreachRecords, staleDays: 30)
         XCTAssertEqual(snapshot.totalDevices, DemoData.totalDevices)
+        XCTAssertEqual(snapshot.undatedCount, 0, "every demo Mac has a check-in date")
         XCTAssertEqual(snapshot.tierCounts[.recent], 498)
         XCTAssertEqual(snapshot.tierCounts[.offline], 13)
         XCTAssertEqual(snapshot.tierCounts[.inactive], 9)

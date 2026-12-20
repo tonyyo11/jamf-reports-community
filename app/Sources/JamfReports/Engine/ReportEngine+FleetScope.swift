@@ -346,6 +346,7 @@ extension DailySummary {
     /// configured one when the day counted its Macs, the whole fleet when it could not tell
     /// which are unmanaged (its drift could not either).
     mutating func attach(_ changes: ScopedChanges?, under config: ReportConfig) {
-        self.changes = changes?.make(fleetScope?.macsKey != nil ? FleetScope(config: config) : .whole)
+        self.changes = changes?.make(
+            fleetScope?.scopesMacs == true ? FleetScope(config: config) : .whole)
     }
 }

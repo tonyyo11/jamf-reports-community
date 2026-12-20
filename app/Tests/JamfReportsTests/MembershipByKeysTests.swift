@@ -254,7 +254,9 @@ final class MembershipByKeysTests: XCTestCase {
 
             let tiers = StaleDeviceService.snapshot(
                 profile: profile, demoMode: false, staleDays: 30, scope: on)
-            XCTAssertEqual(tiers.totalDevices, kept, "Outreach tiers: \(title)")
+            // A kept Mac with no usable date is in no tier, so it is counted apart from the tiles.
+            XCTAssertEqual(
+                tiers.totalDevices + tiers.undatedCount, kept, "Outreach tiers: \(title)")
             XCTAssertEqual(tiers.macsLeftOut, total - kept, "Outreach left out: \(title)")
 
             let overview = try await OverviewLiveDataLoader.load(

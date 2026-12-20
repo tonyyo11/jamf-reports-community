@@ -15,6 +15,14 @@ struct OutreachView: View {
     @State private var selectedTier: StaleDeviceService.Tier = .offline
     @State private var copyConfirmation: String?
     @State private var isCollecting = false
+#if DEBUG
+    /// A preview's snapshot, shown in place of the one the workspace would load.
+    private var previewSnapshot: StaleDeviceService.Snapshot?
+
+    init(previewSnapshot: StaleDeviceService.Snapshot? = nil) {
+        self.previewSnapshot = previewSnapshot
+    }
+#endif
 
     var body: some View {
         PageScaffold {
@@ -64,15 +72,27 @@ struct OutreachView: View {
         !demoMode && loadedSource == dataSource
     }
 
-    private var subtitle: String? {
-        guard snapshot.totalDevices > 0 || snapshot.binaryMissingCount > 0 else { return nil }
+    private var subtitle: String? { Self.subtitle(snapshot, staleRule: staleRule) }
+
+    /// What the header says: how many Macs the tiles bucket, then the Macs that are in no tier
+    /// and why (no Jamf binary; no usable date), so the tiles' sum is never a surprise.
+    nonisolated static func subtitle(
+        _ snapshot: StaleDeviceService.Snapshot, staleRule: StaleRule
+    ) -> String? {
+        guard snapshot.totalDevices > 0 || snapshot.binaryMissingCount > 0
+                || snapshot.undatedCount > 0 else { return nil }
         let count = snapshot.totalDevices
         let bucketed = (count == 1 ? L("\(count) computer bucketed by days since \(staleRule.basisPhrase).") : L("\(count) computers bucketed by days since \(staleRule.basisPhrase)."))
         let missing = snapshot.binaryMissingCount
-        guard missing > 0 else { return bucketed }
-        return missing == 1
+        let withMissing = missing == 0 ? bucketed : missing == 1
             ? L("\(bucketed) \(missing) more has no Jamf binary and is listed on Devices under Binary missing.")
             : L("\(bucketed) \(missing) more have no Jamf binary and are listed on Devices under Binary missing.")
+        let undated = snapshot.undatedCount
+        guard undated > 0 else { return withMissing }
+        let inNoTier = undated == 1
+            ? L("\(undated) more has no usable date and is in no tier.")
+            : L("\(undated) more have no usable date and are in no tier.")
+        return "\(withMissing) \(inNoTier)"
     }
 
     /// The stale rule the tiers follow: the configured window over the dates `stale_basis` lists.
@@ -104,6 +124,13 @@ struct OutreachView: View {
     /// `dataSource` or `reloads` changes.
     private func load() async {
         let source = dataSource
+#if DEBUG
+        if let previewSnapshot {
+            snapshot = previewSnapshot
+            loadedSource = source
+            return
+        }
+#endif
         if ScreenLoad.mustClear(loadedSource: loadedSource, current: source) {
             loadedSource = nil
             snapshot = .empty
@@ -153,7 +180,8 @@ struct OutreachView: View {
     enum EmptyKind: Equatable { case noInventory, everyMacLeftOut }
 
     static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
-        guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0 else { return nil }
+        guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0,
+              snapshot.undatedCount == 0 else { return nil }
         return EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut)
             ? .everyMacLeftOut : .noInventory
     }
@@ -342,7 +370,9 @@ struct OutreachView: View {
                             let age = ageText(device)
                             Text(age)
                                 .font(Theme.Fonts.mono(11, weight: .semibold))
-                                .foregroundStyle(daysSinceColor(for: Int(age) ?? .max))
+                                .foregroundStyle(Self.daysSinceColor(
+                                    device.staleAge(staleRule, now: screenNow),
+                                    rule: staleRule, contrast: contrast))
                                 .monospacedDigit()
                                 // The relative date had a column of its own, which made the
                                 // table about 110 pt wider than the page at the default window.
@@ -439,7 +469,7 @@ struct OutreachView: View {
             )
             let csv = Localization.english { StaleDeviceService.outreachCSV(snapshot) }
             try csv.write(to: fileURL, atomically: true, encoding: .utf8)
-            let n = snapshot.totalDevices
+            let n = snapshot.totalDevices + snapshot.undatedCount
             let exported = (n == 1 ? L("Exported \(n) computer to \(filename)") : L("Exported \(n) computers to \(filename)"))
             if let note = SharedConfigPin.outputFolderNote(
                 profile: workspace.profile, folder: outputDir) {
@@ -470,12 +500,18 @@ struct OutreachView: View {
 
     // MARK: - Helpers
 
-    private func daysSinceColor(for days: Int) -> Color {
-        switch days {
-        case ..<30:  return Theme.Colors.ok
-        case 30..<91: return Theme.Colors.goldBright
-        case 91..<181: return Theme.Colors.warn
-        default:     return Theme.Colors.danger
+    /// The colour of a Mac's age is its band under the stale rule, the band the tiers and the
+    /// Devices list use, so it scales with `stale_device_days`. A Mac with no usable date has
+    /// no band, so no status colour.
+    static func daysSinceColor(
+        _ age: StaleAge?, rule: StaleRule, contrast: ColorSchemeContrast
+    ) -> Color {
+        switch rule.band(for: age) {
+        case .recent?: Theme.Colors.ok
+        case .stale?: Theme.Colors.goldBright
+        case .older?: Theme.Colors.warn
+        case .oldest?: Theme.Colors.danger
+        case nil: Theme.Text.tertiary(contrast)
         }
     }
 
@@ -534,6 +570,32 @@ struct OutreachEmptyState: View {
 
 #if DEBUG
 #Preview("Outreach") { pagePreview(OutreachView()) }
+
+#Preview("Outreach: one Mac with no usable date") {
+    // The demo fleet plus one Mac the source never dated: it sits in no tier, so the tiles add up
+    // to the header's count and the header names the extra Mac.
+    var undated = DeviceInventoryRecord.empty(id: "demo-undated", source: "demo")
+    undated.name = "Demo-Undated"
+    undated.serial = "DEMOUNDATED"
+    return pagePreview(OutreachView(previewSnapshot: StaleDeviceService.snapshot(
+        from: DemoData.outreachRecords + [undated], staleDays: 30,
+        dataCollectedDate: DemoData.referenceDate)))
+}
+
+#Preview("Outreach: a 14-day stale rule") {
+    // At 14 days the Offline tier is 15 to 42 days: its Days Since values are the stale colour,
+    // none of them the recent green. Wider than the minimum page width, where the table scrolls
+    // and the Days Since column is past its visible part.
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.configState.staleDeviceDays = "14"
+    return OutreachView(previewSnapshot: StaleDeviceService.snapshot(
+        from: DemoData.outreachRecords, staleDays: 14,
+        dataCollectedDate: DemoData.referenceDate))
+        .environment(workspace)
+        .frame(width: 1000, height: 900)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
 
 #Preview("Outreach: every Mac left out") {
     pagePreview(OutreachEmptyState(

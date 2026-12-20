@@ -58,7 +58,9 @@ struct StaleDeviceService: Sendable {
         /// the most stale there is. A Mac with no counted date, or a date in the future, is in
         /// no tier unless the source flags it stale: it is neither recent nor stale, the
         /// verdict `StaleRule.isActive` gives, so no consumer reads it as recent. A flagged Mac
-        /// has no age to place, so it takes the first stale tier, which it is at least.
+        /// has no age to place, so it takes the first stale tier, which it is at least. The
+        /// Outreach tiles and the Executive Summary both place a Mac by this, and a caller that
+        /// gets nil counts the Mac apart rather than under `.recent`.
         static func tier(
             forAge age: StaleAge?, staleDays: Int = 30, flagged: Bool = false
         ) -> Tier? {
@@ -88,12 +90,19 @@ struct StaleDeviceService: Sendable {
         /// Macs enrolled but without the Jamf binary (`BinaryMissing`). They are in no tier
         /// and not in `totalDevices`: nothing here, a wait or an email, gets the binary on.
         var binaryMissingCount = 0
+        /// Macs in no tier because the rule counts no usable date for them (none, or one in the
+        /// future) and the source does not flag them stale. Like `binaryMissingCount` they are
+        /// not in `totalDevices`, so the tiles add up to it; the Devices list and the CSV hold
+        /// them.
+        var undatedDevices: [DeviceInventoryRecord] = []
         /// Macs the fleet scope left out of the tiers and `totalDevices`; they stay in the
         /// Devices list. Counted over the Macs with their binary, so a left-out Mac with no
         /// binary is in `binaryMissingCount` alone.
         var macsLeftOut = 0
         /// What the screen says about them; nil with the switch off.
         var scopeNote: FleetScopeNote?
+
+        var undatedCount: Int { undatedDevices.count }
 
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
@@ -189,13 +198,12 @@ struct StaleDeviceService: Sendable {
         // would otherwise repeat it.
         let rule = StaleRule(days: staleDays, basis: staleBasis)
         var ages: [String: StaleAge] = [:]
+        var undated: [DeviceInventoryRecord] = []
         for record in records {
             let age = record.staleAge(rule, now: now)
             ages[record.id] = age
-            // A Mac in no tier stays under Recent here: this screen's subtitle says every Mac
-            // is bucketed, so it needs its own line for them before they can leave the tile.
-            let tier = Tier.tier(forAge: age, staleDays: staleDays, flagged: record.stale)
-                ?? .recent
+            guard let tier = Tier.tier(forAge: age, staleDays: staleDays, flagged: record.stale)
+            else { undated.append(record); continue }
             tierCounts[tier, default: 0] += 1
             devicesByTier[tier, default: []].append(record)
         }
@@ -215,7 +223,7 @@ struct StaleDeviceService: Sendable {
         let mostRecentContact = contactDates.max()
 
         return Snapshot(
-            totalDevices: records.count,
+            totalDevices: records.count - undated.count,
             tierCounts: tierCounts,
             devicesByTier: devicesByTier,
             sourceFile: nil,
@@ -223,6 +231,7 @@ struct StaleDeviceService: Sendable {
             dataCollectedDate: dataCollectedDate,
             staleBasis: staleBasis,
             binaryMissingCount: binaryMissing,
+            undatedDevices: undated,
             macsLeftOut: split.leftOut,
             scopeNote: scopeNote(scope, split.leftOut, split.unknown)
         )
@@ -239,28 +248,30 @@ struct StaleDeviceService: Sendable {
     /// Column header for the standalone outreach CSV.
     static let outreachCSVHeader = "Device Name,Serial,Username,Email,Last Check-in,Stale Tier"
 
+    /// The Stale Tier of a Mac that is in no tier (`Snapshot.undatedDevices`). A value in a file a
+    /// reader may filter on, so it is never translated.
+    static let outreachCSVNotCounted = "Not counted"
+
     /// Render all stale-tier records as a standalone CSV across every tier.
     /// Rows are ordered by tier (offline → inactive → dormant → recent) then by
-    /// most-stale first within each tier — matching the on-screen table order.
+    /// most-stale first within each tier — matching the on-screen table order. The Macs in no
+    /// tier follow, with the Stale Tier `outreachCSVNotCounted`.
     ///
     /// Every cell is formula-injection-neutralized (leading `=`, `+`, `-`, `@`
     /// get a tab prefix) and RFC 4180–quoted when needed, matching the contract
     /// of `PatchStatusService.complianceCSV`.
     static func outreachCSV(_ snapshot: Snapshot) -> String {
         var lines = [outreachCSVHeader]
-        for tier in [Tier.offline, .inactive, .dormant, .recent] {
-            for device in snapshot.devicesByTier[tier] ?? [] {
-                let cells = [
-                    device.name,
-                    device.serial,
-                    device.user,
-                    device.email,
-                    device.lastContact,
-                    tier.label,
-                ]
-                lines.append(cells.map(csvField).joined(separator: ","))
-            }
+        func append(_ device: DeviceInventoryRecord, tier: String) {
+            let cells = [
+                device.name, device.serial, device.user, device.email, device.lastContact, tier,
+            ]
+            lines.append(cells.map(csvField).joined(separator: ","))
         }
+        for tier in [Tier.offline, .inactive, .dormant, .recent] {
+            for device in snapshot.devicesByTier[tier] ?? [] { append(device, tier: tier.label) }
+        }
+        for device in snapshot.undatedDevices { append(device, tier: outreachCSVNotCounted) }
         return lines.joined(separator: "\n") + "\n"
     }
 

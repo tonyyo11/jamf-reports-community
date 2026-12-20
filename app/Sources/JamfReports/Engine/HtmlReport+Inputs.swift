@@ -126,7 +126,7 @@ extension HtmlReport {
         /// so its scope decides: a whole-fleet day holds every one, a scoped day only the kept
         /// Macs', which this run can name only when it is scoped too (else none is claimed).
         var staleIncludedBinaryMissing: Int {
-            guard summaries.last?.fleetScope?.macsKey != nil else { return binaryMissingCount }
+            guard summaries.last?.fleetScope?.scopesMacs == true else { return binaryMissingCount }
             return scopeRun?.macsScoped == true ? keptBinaryMissingCount ?? 0 : 0
         }
         /// The `computers` rows through `ManagementHealth`; nil with no snapshot.

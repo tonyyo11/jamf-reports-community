@@ -19939,6 +19939,46 @@
         }
       }
     },
+    "%lld more has no usable date and is in no tier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weiterer Mac hat kein verwendbares Datum und gehört zu keiner Stufe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tiene una fecha utilizable y no está en ningún nivel."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de plus n’a aucune date exploitable et ne figure dans aucun niveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altro %lld non ha una data utilizzabile e non rientra in nessuna fascia."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さらに%lld台は利用できる日付がなく、どの区分にも含まれません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não tem data utilizável e não está em nenhuma faixa."
+          }
+        }
+      }
+    },
     "%lld more have no Jamf binary and are listed under that reason." : {
       "localizations" : {
         "de" : {
@@ -19975,6 +20015,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais %lld não têm o binário do Jamf e aparecem sob esse motivo."
+          }
+        }
+      }
+    },
+    "%lld more have no usable date and are in no tier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weitere Macs haben kein verwendbares Datum und gehören zu keiner Stufe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tienen una fecha utilizable y no están en ningún nivel."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld autres n’ont aucune date exploitable et ne figurent dans aucun niveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri %lld non hanno una data utilizzabile e non rientrano in nessuna fascia."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さらに%lld台は利用できる日付がなく、どの区分にも含まれません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não têm data utilizável e não estão em nenhuma faixa."
           }
         }
       }
@@ -108011,6 +108091,46 @@
         }
       }
     },
+    "No match figure: the mobile device snapshot could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Zuordnungswert: Der Snapshot der Mobilgeräte konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin cifra de coincidencias: no se pudo leer la instantánea de dispositivos móviles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de chiffre de correspondance : l’instantané des appareils mobiles n’a pas pu être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun valore di corrispondenza: impossibile leggere lo snapshot dei dispositivi mobili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致数なし。モバイルデバイスのスナップショットを読み取れませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem número de correspondências: não foi possível ler o snapshot de dispositivos móveis."
+          }
+        }
+      }
+    },
     "No members" : {
       "localizations" : {
         "de" : {
@@ -111310,6 +111430,46 @@
         }
       }
     },
+    "Not combined: Jamf Protect could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Jamf Protect konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: no se pudo leer Jamf Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : Jamf Protect n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: impossibile leggere Jamf Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: Jamf Protect を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: não foi possível ler o Jamf Protect"
+          }
+        }
+      }
+    },
     "Not combined: Jamf Protect is not collected" : {
       "localizations" : {
         "de" : {
@@ -111386,6 +111546,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não combinado: a correspondência do Jamf Protect é baixa"
+          }
+        }
+      }
+    },
+    "Not combined: Security Cloud could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Security Cloud konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: no se pudo leer Security Cloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : Security Cloud n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: impossibile leggere Security Cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: Security Cloud を読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: não foi possível ler o Security Cloud"
           }
         }
       }
@@ -111546,6 +111746,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não combinado: o inventário é mais antigo que a lista do Security Cloud"
+          }
+        }
+      }
+    },
+    "Not combined: the mobile device list carries no UDID" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Die Liste der Mobilgeräte enthält keine UDID"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: la lista de dispositivos móviles no incluye el UDID"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : la liste des appareils mobiles ne contient pas d’UDID"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: l’elenco dei dispositivi mobili non contiene l’UDID"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: モバイルデバイスの一覧に UDID が含まれていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: a lista de dispositivos móveis não contém UDID"
+          }
+        }
+      }
+    },
+    "Not combined: the mobile device snapshot could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht kombiniert: Der Snapshot der Mobilgeräte konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No combinado: no se pudo leer la instantánea de dispositivos móviles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combiné : l’instantané des appareils mobiles n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non combinato: impossibile leggere lo snapshot dei dispositivi mobili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合算なし: モバイルデバイスのスナップショットを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não combinado: não foi possível ler o snapshot de dispositivos móveis"
           }
         }
       }
@@ -186909,6 +187189,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "não associado: o inventário é mais de %lld horas mais antigo que esta lista"
+          }
+        }
+      }
+    },
+    "not matched: the mobile device snapshot could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht zugeordnet: der Snapshot der Mobilgeräte konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin asociar: no se pudo leer la instantánea de dispositivos móviles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associé : l’instantané des appareils mobiles n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non associato: impossibile leggere lo snapshot dei dispositivi mobili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照合なし: モバイルデバイスのスナップショットを読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não associado: não foi possível ler o snapshot de dispositivos móveis"
           }
         }
       }

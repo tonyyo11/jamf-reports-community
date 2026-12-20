@@ -198,20 +198,33 @@ struct ProtectProCorrelation: Sendable {
     }
 
     /// nil when there is no Jamf Pro `computers` snapshot (or, for Jamf School, no
-    /// `school-devices` snapshot) to match against.
+    /// `school-devices` snapshot) to match against. `computers` is a read of that snapshot the
+    /// caller already made under the same scope and keys, so a run that also matches Security
+    /// Cloud parses a large file once; without one this reads it. `schoolSnapshot` is the same
+    /// for the School device list.
     static func load(
         protect: [ProtectComputerRow], profile: String, demoMode: Bool, school: Bool = false,
-        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
+        computers: DeviceInventoryService.ComputerRecordsRead? = nil,
+        schoolSnapshot: SchoolFleetService.Snapshot? = nil
     ) -> ProtectProCorrelation? {
         if school, !demoMode {
-            let snapshot = SchoolFleetService.load(profile: profile)
+            let snapshot = schoolSnapshot ?? SchoolFleetService.load(profile: profile)
             guard snapshot.devicesDate != nil else { return nil }
             return build(protect: protect, school: snapshot.devices, scope: scope)
         }
         if demoMode { return build(protect: protect, pro: DemoData.outreachRecords) }
-        return DeviceInventoryService.cachedComputerRecordsSplit(
-            profile: profile, scope: scope, keys: keys
-        ).map { build(protect: protect, pro: $0.kept, leftOut: $0.leftOut) }
+        let split = computers != nil ? computers?.split : DeviceInventoryService
+            .cachedComputerRecordsSplit(profile: profile, scope: scope, keys: keys)
+        return split.map { build(protect: protect, pro: $0.kept, leftOut: $0.leftOut) }
+    }
+}
+
+extension DeviceInventoryService.ComputerRecordsRead {
+    /// The Macs of a read that gave some; nil for no snapshot and for one that cannot be read.
+    var split: (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])? {
+        guard case .read(let kept, let leftOut, _) = self else { return nil }
+        return (kept, leftOut)
     }
 }
 
@@ -351,15 +364,22 @@ struct SecurityCloudCorrelation: Sendable {
     }
 
     /// Against Jamf Pro: the `computers` snapshot plus the mobile devices' `general.udid`; nil
-    /// when neither snapshot exists. Protect's match stays computers only.
+    /// when neither snapshot exists, and when either is on disk and unreadable (the match
+    /// would read the devices it cannot see as unmatched). Protect's match stays computers
+    /// only. `read` is a read of
+    /// the `computers` snapshot the caller already made under the same scope and keys (see
+    /// `ProtectProCorrelation.load`); without one this reads it.
     static func load(
         rows: [SecurityRiskRow], profile: String, mobile: MobileFleetService.Snapshot,
-        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
+        computers read: DeviceInventoryService.ComputerRecordsRead? = nil
     ) -> SecurityCloudCorrelation? {
         // An unreadable `computers` file is not "no Macs": a match over the mobile devices alone
-        // would replace one that counts both, so the caller keeps the one it holds.
+        // would replace one that counts both, so the caller keeps the one it holds. An unreadable
+        // mobile list is not "no mobile devices" either.
+        guard !mobile.inventoryUnreadable else { return nil }
         let computers: (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])?
-        switch DeviceInventoryService.readComputerRecordsSplit(
+        switch read ?? DeviceInventoryService.readComputerRecordsSplit(
             profile: profile, scope: scope, keys: keys) {
         case .unreadable: return nil
         case .absent: computers = nil

@@ -15,18 +15,30 @@ struct SecurityCloudPartView: View {
     /// device, which a render must not.
     @State private var model: SecurityCloudPartModel?
     @State private var reloads = 0
+    #if DEBUG
+    /// A finished part drawn as it is, for a preview of a state the demo cannot reach.
+    private let previewModel: SecurityCloudPartModel?
+
+    init(previewModel: SecurityCloudPartModel? = nil) { self.previewModel = previewModel }
+    #endif
+
+    /// The part to draw: nil while the gate or the model is still loading.
+    private var shown: SecurityCloudPartModel? {
+        #if DEBUG
+        if let previewModel { return previewModel }
+        #endif
+        return loadedSource == dataSource ? model : nil
+    }
 
     var body: some View {
         PageScaffold {
             PageHeader(
                 kicker: L("Security"), title: L("Jamf Security Cloud"),
-                subtitle: model?.coversLine,
+                subtitle: shown?.coversLine,
                 // The demo dataset is fixed; an age measured from today would grow.
                 lastModified: workspace.demoMode ? nil : collected)
-            if loadedSource != dataSource {
-                ScreenLoadingCard(what: L("Jamf Security Cloud data"))
-            } else if let model {
-                content(model)
+            if let shown {
+                content(shown)
             } else {
                 ScreenLoadingCard(what: L("Jamf Security Cloud data"))
             }
@@ -232,7 +244,8 @@ struct SecurityCloudPartView: View {
             skip: gate?.skipReason, confirmed: gate?.confirmed ?? true, collected: collected,
             // Only a Jamf Pro inventory matches: a School inventory exists and cannot.
             matchable: workspace.environmentProducts.has(.jamfPro),
-            opens: workspace.opensDeviceList, scope: store.fleetScope)
+            opens: workspace.opensDeviceList, scope: store.fleetScope,
+            mobileUnreadable: store.unreadable[.jamfProMobile] != nil)
         let key = modelKey
         guard let made = await ScreenLoad.paint(
             stillCurrent: { key == modelKey },
@@ -247,7 +260,7 @@ struct SecurityCloudPartView: View {
                     skipReason: inputs.skip, confirmed: inputs.confirmed,
                     collected: inputs.collected, matchable: inputs.matchable,
                     opensDeviceList: inputs.opens, scope: inputs.scope,
-                    matchIsScoped: scoped != nil)
+                    matchIsScoped: scoped != nil, mobileUnreadable: inputs.mobileUnreadable)
             }
         ) else { return }
         model = made
@@ -307,10 +320,18 @@ extension SecurityCloudPartModel.FieldRow: Identifiable {
 #if DEBUG
 /// The demo part, dark, at the minimum page width.
 @MainActor
-func securityCloudPartPreview(unmanagedLeftOut: Bool = false) -> some View {
+func securityCloudPartPreview(
+    unmanagedLeftOut: Bool = false, model: SecurityCloudPartModel? = nil
+) -> some View {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = unmanagedLeftOut
-    return PartHostView(selection: .constant(.securityCloud))
+    return Group {
+        if let model {
+            SecurityCloudPartView(previewModel: model)
+        } else {
+            PartHostView(selection: .constant(.securityCloud))
+        }
+    }
         .environment(workspace)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1000)
         .background(Theme.Colors.winBG)
@@ -320,5 +341,11 @@ func securityCloudPartPreview(unmanagedLeftOut: Bool = false) -> some View {
 #Preview("Jamf Security Cloud") { securityCloudPartPreview() }
 #Preview("Jamf Security Cloud: unmanaged left out") {
     securityCloudPartPreview(unmanagedLeftOut: true)
+}
+#Preview("Jamf Security Cloud: mobile list unreadable") {
+    securityCloudPartPreview(model: SecurityCloudPartModel.make(
+        read: .rows(DemoData.securityRiskRows), correlation: nil, devices: [],
+        withheldHours: nil, skipReason: nil, confirmed: true, collected: DemoData.referenceDate,
+        matchable: true, opensDeviceList: true, mobileUnreadable: true))
 }
 #endif

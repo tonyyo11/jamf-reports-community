@@ -28,12 +28,13 @@ final class SecurityCloudPartTests: XCTestCase {
     private func make(
         read: SecurityRiskRead? = nil, correlation: SecurityCloudCorrelation? = nil,
         devices: [FleetDevice] = [], withheld: Int? = nil, skip: String? = nil,
-        confirmed: Bool = true, matchable: Bool = true, opens: Bool = true
+        confirmed: Bool = true, matchable: Bool = true, opens: Bool = true,
+        mobileUnreadable: Bool = false
     ) -> SecurityCloudPartModel {
         SecurityCloudPartModel.make(
             read: read, correlation: correlation, devices: devices, withheldHours: withheld,
             skipReason: skip, confirmed: confirmed, collected: day, matchable: matchable,
-            opensDeviceList: opens)
+            opensDeviceList: opens, mobileUnreadable: mobileUnreadable)
     }
 
     private func rows(_ categories: [String?]) -> SecurityRiskRead {
@@ -200,6 +201,27 @@ final class SecurityCloudPartTests: XCTestCase {
         XCTAssertEqual(model.categories.map(\.rows), [2])
         XCTAssertNil(model.categories.first?.matchedDevices)
         XCTAssertNil(model.categories.first?.query)
+    }
+
+    func testAnUnreadableMobileListGivesNoMatchFigureAndNoDeviceCounts() {
+        let model = make(
+            read: rows(["HIGH", "HIGH"]), devices: [device("a", category: "HIGH")],
+            mobileUnreadable: true)
+        XCTAssertEqual(model.state, .data)
+        XCTAssertEqual(model.match, .mobileListUnreadable)
+        XCTAssertEqual(model.categories.map(\.rows), [2])
+        XCTAssertNil(model.categories.first?.matchedDevices)
+        XCTAssertNil(model.categories.first?.query)
+        XCTAssertEqual(
+            SecurityCloudPartModel.matchLines(.mobileListUnreadable),
+            ["No match figure: the mobile device snapshot could not be read."])
+        let readable = make(read: rows(["HIGH"]), devices: [device("a", category: "HIGH")])
+        XCTAssertEqual(readable.categories.first?.matchedDevices, 1, "set up: counts without it")
+    }
+
+    func testAnOlderInventoryReasonOutranksAnUnreadableMobileList() {
+        let model = make(read: rows(["HIGH"]), withheld: 168, mobileUnreadable: true)
+        XCTAssertEqual(model.match, .withheld(hours: 168))
     }
 
     func testOpensDeviceListFalseKeepsCountsAndDropsQueries() {

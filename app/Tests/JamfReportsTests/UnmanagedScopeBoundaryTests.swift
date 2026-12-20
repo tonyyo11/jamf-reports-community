@@ -287,6 +287,16 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         ])
     }
 
+    /// Overwrites the kind's snapshot with text that is not JSON.
+    private func damage(_ kind: String) throws {
+        try Data("not json".utf8).write(
+            to: try XCTUnwrap(
+                FileManager.default.enumerator(
+                    at: fixture.dataDir.appendingPathComponent(kind),
+                    includingPropertiesForKeys: nil)?.allObjects.compactMap { $0 as? URL }
+                    .first { $0.pathExtension == "json" }))
+    }
+
     private func finalize(
         _ day: Date, keys: UnmanagedKeys?, protect: Bool = false, onLine: LineLog? = nil
     ) throws -> DailySummary {
@@ -557,12 +567,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             FleetScopeWorkspace.day, keys: try XCTUnwrap(landed.scopeKeys), protect: true)
         XCTAssertNotNil(first.protectMatched, "set up: the day has a Protect share")
         XCTAssertNotNil(first.securityCloudMatched, "set up: the day has a Security Cloud share")
-        try Data("not json".utf8).write(
-            to: try XCTUnwrap(
-                FileManager.default.enumerator(
-                    at: fixture.dataDir.appendingPathComponent("computers"),
-                    includingPropertiesForKeys: nil)?.allObjects.compactMap { $0 as? URL }
-                    .first { $0.pathExtension == "json" }))
+        try damage("computers")
         try fixture.write("protect-computers", rows: [
             ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
         ])
@@ -572,6 +577,75 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
         XCTAssertEqual(
             lines.all.filter { $0.contains("the computers file could not be read") }.count, 2)
+    }
+
+    /// The same file damaged after the run that built the day: that run holds the keys, so it never
+    /// derives them, and the match still has to see that there is no inventory to count.
+    func testAnUnreadableComputersFileLeavesTheDaysSharesWhenTheRunHoldsTheKeys() throws {
+        try fixture.install()
+        try writeRiskRows()
+        try fixture.write("protect-computers", rows: [
+            ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
+            ["uuid": "00008101-FIXTURE0001", "hostname": "left-out-mac"],
+        ])
+        let landed = LandedSources()
+        try ReportEngine.$landedSources.withValue(landed) {
+            try fixture.writeSummary(config: FleetScopeWorkspace.configText)
+        }
+        let keys = try XCTUnwrap(landed.scopeKeys)
+        let first = try finalize(FleetScopeWorkspace.day, keys: keys, protect: true)
+        XCTAssertNotNil(first.protectMatched, "set up: the day has a Protect share")
+        XCTAssertNotNil(first.securityCloudMatched, "set up: the day has a Security Cloud share")
+        try damage("computers")
+        try fixture.write("protect-computers", rows: [
+            ["uuid": "00008101-FIXTURE0010", "hostname": "kept-mac"],
+        ])
+        let lines = LineLog()
+        let later = try finalize(
+            FleetScopeWorkspace.day, keys: keys, protect: true, onLine: lines)
+        XCTAssertEqual(later.protectMatched, first.protectMatched)
+        XCTAssertEqual(later.protectComputerCount, 1, "the count is this run's own")
+        XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(
+            lines.all.filter { $0.contains("the computers file could not be read") }.count, 2,
+            "one line for each match")
+    }
+
+    /// The mobile list damaged after the day was built: not "no mobile devices", so the day keeps
+    /// the share that counted the iPhone, with one line saying why.
+    func testAnUnreadableMobileListLeavesTheDaysSecurityCloudShare() throws {
+        try fixture.install()
+        try fixture.write("security-risk", rows: [
+            ["externalId": "00008101-FIXTURE0010", "hardwareSpec": ["osType": "macOS"]],
+            ["externalId": "FIXTUREMOBILE0000", "hardwareSpec": ["osType": "iOS"]],
+        ])
+        try fixture.writeSummary(config: "devices:\n  exclude_unmanaged: false\n")
+        let first = try finalize(FleetScopeWorkspace.day, keys: nil)
+        XCTAssertNotNil(first.securityCloudMatched, "set up: the day has a Security Cloud share")
+        try damage("mobile-devices-list")
+        let lines = LineLog()
+        let later = try finalize(FleetScopeWorkspace.day, keys: nil, onLine: lines)
+        XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        let said = "[info] Security Cloud match left out: "
+            + "the mobile device snapshot could not be read"
+        XCTAssertEqual(lines.all.filter { $0 == said }.count, 1)
+    }
+
+    /// With the switch on, the screen rebuilds the match itself: no figure over the Macs alone.
+    func testTheScreensRebuiltMatchHoldsNothingForAnUnreadableMobileList() throws {
+        try fixture.install()
+        try fixture.write("security-risk", rows: [
+            ["externalId": "FIXTUREMOBILE0000", "hardwareSpec": ["osType": "iOS"]],
+        ])
+        let scope = FleetScope(excludesUnmanaged: true)
+        func rebuilt() -> SecurityCloudCorrelation? {
+            SecurityCloudPartModel.correlationUnderScope(
+                read: SecurityRiskRow.read(dataDir: fixture.dataDir), profile: fixture.profile,
+                demoMode: false, scope: scope)
+        }
+        XCTAssertNotNil(rebuilt(), "set up: a readable mobile list is matched")
+        try damage("mobile-devices-list")
+        XCTAssertNil(rebuilt())
     }
 
     /// The marker describes keys that left out as many Macs, with as many unflagged, and read the

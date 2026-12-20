@@ -136,6 +136,9 @@ enum NotCollectedReason: Sendable, Equatable, Hashable {
     /// The layer's list is newer than the inventory by more than `max_cache_age_hours`, so the
     /// match is left out (the summary's rule).
     case inventoryOlderThanSource(hours: Int)
+    /// The layer's match is left out because the mobile device snapshot could not be read, so
+    /// the share would count every mobile row as unmatched (the summary's rule).
+    case mobileSnapshotUnreadable
 }
 
 /// Why a device cannot be joined to Security Cloud. A type, not prose: the reason is compared

@@ -183,16 +183,17 @@ final class StaleDeviceServiceTests: XCTestCase {
         // Create test records with known daysSinceContact values
         var records: [DeviceInventoryRecord] = []
 
-        // 2 recent (0-30 days)
+        // 1 recent (0-30 days)
         var recent1 = DeviceInventoryRecord.empty(id: "recent-1", source: "test")
         recent1.name = "Recent-1"
         recent1.daysSinceContact = 15
         records.append(recent1)
 
-        var recent2 = DeviceInventoryRecord.empty(id: "recent-2", source: "test")
-        recent2.name = "Recent-2"
-        recent2.daysSinceContact = nil  // nil should go to recent
-        records.append(recent2)
+        // 1 with no date at all: in no tier, counted apart
+        var undated = DeviceInventoryRecord.empty(id: "undated-1", source: "test")
+        undated.name = "Undated-1"
+        undated.daysSinceContact = nil
+        records.append(undated)
 
         // 2 offline (31-90 days)
         var offline1 = DeviceInventoryRecord.empty(id: "offline-1", source: "test")
@@ -219,8 +220,9 @@ final class StaleDeviceServiceTests: XCTestCase {
 
         let snapshot = StaleDeviceService.snapshot(from: records)
 
-        XCTAssertEqual(snapshot.totalDevices, 6)
-        XCTAssertEqual(snapshot.tierCounts[.recent], 2, "Should have 2 recent devices")
+        XCTAssertEqual(snapshot.totalDevices, 5, "the Mac with no date is in no tier")
+        XCTAssertEqual(snapshot.undatedCount, 1)
+        XCTAssertEqual(snapshot.tierCounts[.recent], 1, "Should have 1 recent device")
         XCTAssertEqual(snapshot.tierCounts[.offline], 2, "Should have 2 offline devices")
         XCTAssertEqual(snapshot.tierCounts[.inactive], 1, "Should have 1 inactive device")
         XCTAssertEqual(snapshot.tierCounts[.dormant], 1, "Should have 1 dormant device")
@@ -231,11 +233,10 @@ final class StaleDeviceServiceTests: XCTestCase {
         XCTAssertEqual(offlineDevices[0].name, "Offline-2", "Should be sorted by daysSinceContact descending")
         XCTAssertEqual(offlineDevices[1].name, "Offline-1")
 
-        // Verify recent tier includes the nil case
+        // The recent tier holds only the Mac in contact
         let recentDevices = snapshot.devicesByTier[.recent] ?? []
-        XCTAssertEqual(recentDevices.count, 2)
-        XCTAssertTrue(recentDevices.contains { $0.name == "Recent-1" })
-        XCTAssertTrue(recentDevices.contains { $0.name == "Recent-2" })
+        XCTAssertEqual(recentDevices.map(\.name), ["Recent-1"])
+        XCTAssertEqual(snapshot.undatedDevices.map(\.name), ["Undated-1"])
     }
 
     func testEmptyInputReturnsEmptySnapshot() throws {

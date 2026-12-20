@@ -39,6 +39,9 @@ struct SecurityCloudPartModel: Sendable, Equatable {
     enum Match: Sendable, Equatable {
         case share(MobileSummary.Share?, otherPlatformRows: Int, unrecognisedPlatformRows: Int)
         case withheld(hours: Int)
+        /// The mobile device snapshot is on disk and could not be read: a share over the Macs
+        /// alone would read every iPhone and iPad row as unmatched.
+        case mobileListUnreadable
         /// Jamf School, or no inventory: nothing to match against.
         case notMatchable
     }
@@ -104,7 +107,7 @@ struct SecurityCloudPartModel: Sendable, Equatable {
         read: SecurityRiskRead?, correlation: SecurityCloudCorrelation?, devices: [FleetDevice],
         withheldHours: Int?, skipReason: String?, confirmed: Bool, collected: Date?,
         matchable: Bool, opensDeviceList: Bool, scope: FleetScope = .whole,
-        matchIsScoped: Bool = false
+        matchIsScoped: Bool = false, mobileUnreadable: Bool = false
     ) -> SecurityCloudPartModel {
         let state = state(
             read: read, skipReason: skipReason, confirmed: confirmed, collected: collected)
@@ -118,12 +121,14 @@ struct SecurityCloudPartModel: Sendable, Equatable {
         let joined = devices.contains {
             [.record, .noRecord].contains($0.layers[.securityCloud]?.kind)
         }
-        let carriesDevices = matchable && withheldHours == nil && joined
+        let carriesDevices = matchable && withheldHours == nil && !mobileUnreadable && joined
         let match: Match
         if !matchable {
             match = .notMatchable
         } else if let withheldHours {
             match = .withheld(hours: withheldHours)
+        } else if mobileUnreadable {
+            match = .mobileListUnreadable
         } else {
             match = .share(
                 correlation?.appleShare, otherPlatformRows: correlation?.otherPlatformRows ?? 0,
@@ -261,6 +266,8 @@ struct SecurityCloudPartModel: Sendable, Equatable {
             return []
         case .withheld(let hours):
             return [SecurityCoverageText.withheldLine(hours: hours)]
+        case .mobileListUnreadable:
+            return [L("No match figure: the mobile device snapshot could not be read.")]
         case .share(let share, let other, let unrecognised):
             var lines = [share.map {
                 $0.of == 1

@@ -1001,7 +1001,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         let correlations = FleetDeviceConverters.layerCorrelations(
             protect: store.protectCorrelation, securityRead: store.securityCloudRead,
             macRecords: store.macRecords, mobileUDIDs: [], school: false,
-            withheld: store.layerWithheld)
+            withheld: store.layerWithheld, mobileUnreadable: false)
         var macs = store.macRecords.map {
             FleetDeviceConverters.device(
                 mac: $0, collected: .distantPast, policy: .default, patchCollected: true)
@@ -1016,6 +1016,55 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.devices.first?.layers[.securityCloud], .record)
         XCTAssertEqual(store.devices.first?.securityCloud?.riskCategory, "HIGH")
         XCTAssertEqual(store.devices.last?.layers[.securityCloud], .noRecord)
+    }
+
+    // MARK: - An unreadable mobile list
+
+    private func loadWithDamagedMobileFile(
+        _ profile: String, kind: String
+    ) async throws -> FleetDeviceStore {
+        let write = try layerWorkspace(profile)
+        try write("not json", kind, "20261101T060000")
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        return store
+    }
+
+    /// A mobile file on disk that cannot be read is not "no mobile devices": the Devices list
+    /// says so and the Security Cloud match is not built over the Macs alone, which would read
+    /// every iPhone and iPad row as unmatched. Either kind: the list, or the legacy inventory.
+    func testAnUnreadableMobileListIsFlaggedAndHoldsNoSecurityCloudMatch() async throws {
+        for (profile, kind) in [
+            ("fleetmobilebadlist", MobileFleetService.deviceKind),
+            ("fleetmobilebadlegacy", MobileFleetService.legacyInventoryKind),
+        ] {
+            let store = try await loadWithDamagedMobileFile(profile, kind: kind)
+            let why = "The mobile device snapshot could not be read"
+            XCTAssertEqual(store.unreadable[.jamfProMobile], why, kind)
+            XCTAssertNil(store.securityCloudCorrelation, kind)
+            XCTAssertEqual(
+                store.devices.first?.layers[.securityCloud],
+                .notCollected(.mobileSnapshotUnreadable), kind)
+            let coverage = SecurityCoverage.compute(
+                devices: store.devices, counted: [.securityCloud], inventory: .jamfPro,
+                protect: nil, securityCloud: store.securityCloudCorrelation,
+                withheld: store.layerWithheld, dates: SecurityCoverage.Dates(), layerHistory: [])
+            XCTAssertEqual(
+                SecurityCoverageText.leadText(try XCTUnwrap(coverage.macs)),
+                "Not combined: the mobile device snapshot could not be read", kind)
+        }
+    }
+
+    func testAReadableEmptyMobileFileKeepsTheSecurityCloudMatch() async throws {
+        let profile = "fleetmobileempty"
+        let write = try layerWorkspace(profile)
+        try write("[]", MobileFleetService.legacyInventoryKind, "20261101T060000")
+        let store = FleetDeviceStore()
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: layerProducts)
+        XCTAssertNil(store.unreadable[.jamfProMobile])
+        XCTAssertNotNil(store.securityCloudCorrelation)
     }
 
     /// The demo's largest workspace has the risk list and both layers' dates, so the demo

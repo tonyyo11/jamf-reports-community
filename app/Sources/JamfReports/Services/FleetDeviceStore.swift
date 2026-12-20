@@ -516,9 +516,7 @@ final class FleetDeviceStore {
         if let why = inventory.unreadable["patch-device-failures"] {
             facts.notCollected[.patchFailures] = .unreadable(why)
         }
-        let mobileOnDisk = mobile.sourceDates[MobileFleetService.deviceKind] != nil
-            || mobile.sourceDates[MobileFleetService.legacyInventoryKind] != nil
-        if mobileOnDisk && !mobile.inventoryCollected {
+        if mobile.inventoryUnreadable {
             facts.unreadable[.jamfProMobile] = L("The mobile device snapshot could not be read")
         }
         if let date = inventory.generatedDate { facts.collected[.jamfProComputer] = date }
@@ -540,7 +538,8 @@ final class FleetDeviceStore {
         // After attachProtectFacts, the one setter of `facts.protect`, which it passes through.
         facts.securityCloud = FleetDeviceConverters.layerCorrelations(
             protect: facts.protect, securityRead: facts.securityCloudRead, macRecords: records,
-            mobileUDIDs: facts.mobileUDIDs, school: false, withheld: facts.layerWithheld
+            mobileUDIDs: facts.mobileUDIDs, school: false, withheld: facts.layerWithheld,
+            mobileUnreadable: mobile.inventoryUnreadable
         ).securityCloud
     }
 
@@ -710,6 +709,7 @@ final class FleetDeviceStore {
                 inputs.securityRows = rows
                 inputs.unavailable[.securityCloud] = facts.layerWithheld[.securityCloud]
                     .map { .inventoryOlderThanSource(hours: $0) }
+                    ?? facts.unreadable[.jamfProMobile].map { _ in .mobileSnapshotUnreadable }
             case .notCollected(let reason)?: inputs.unavailable[.securityCloud] = reason
             case nil: inputs.unavailable[.securityCloud] = .neverCollected
             }

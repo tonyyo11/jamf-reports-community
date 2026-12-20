@@ -202,14 +202,16 @@ enum FleetDeviceConverters {
     /// The two matches a device's layer state reads. `protect` is the caller's own, passed
     /// through: `FleetDeviceStore.attachProtectFacts` is the one place that builds it and
     /// guards it. `securityCloud` is built here, over the Jamf Pro inventory only, and is nil
-    /// when the layer is withheld, the workspace is Jamf School or has no inventory, or the risk
-    /// list was not read.
+    /// when the layer is withheld, the workspace is Jamf School or has no inventory, the risk
+    /// list was not read, or the mobile list could not be read (a match over the Macs alone
+    /// would read the iPhones and iPads as unmatched).
     static func layerCorrelations(
         protect: ProtectProCorrelation?, securityRead: SecurityRiskRead?,
         macRecords: [DeviceInventoryRecord], mobileUDIDs: [String?], school: Bool,
-        withheld: [SecurityLayer: Int]
+        withheld: [SecurityLayer: Int], mobileUnreadable: Bool
     ) -> LayerCorrelations {
-        guard !school, withheld[.securityCloud] == nil, case .rows(let rows)? = securityRead,
+        guard !school, withheld[.securityCloud] == nil, !mobileUnreadable,
+              case .rows(let rows)? = securityRead,
               !macRecords.isEmpty || !mobileUDIDs.isEmpty
         else { return LayerCorrelations(protect: protect, securityCloud: nil) }
         // One record per mobile device, a blank UDID included, so a position is a device.
