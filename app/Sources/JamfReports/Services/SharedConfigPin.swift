@@ -273,7 +273,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// other than the workspace's own are held as well, and the pin records that in
     /// `heldAtUnattendedFirstSight`. The remaining keys are pinned as found.
     static func firstPin(
-        current: SharedConfigPin, workspace: URL, profile: String
+        current: SharedConfigPin, workspace: URL, profile: String,
+        origin: FirstSightOrigin? = nil
     ) -> SharedConfigPin {
         var pin = current
         // Nothing is opted in until a Confirm, whatever the shared file already lists.
@@ -283,7 +284,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             current: current, workspace: workspace, profile: profile, among: Set(Key.allCases))
         // The one read of the origin: an unattended first sight also holds what nobody on this
         // Mac chose to take.
-        let unattended = firstSightOrigin == .unattended
+        let unattended = (origin ?? firstSightOrigin) == .unattended
             ? unattendedHeldKeys(current: current, profile: profile).filter { !held.contains($0) }
             : []
         pin.unconfirmed = (held + unattended).map(\.rawValue)
@@ -564,6 +565,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// `confirm` overloads) gets the same answer, and `adoptingMissingKeys` never reads it.
     static var firstSightOrigin: FirstSightOrigin { originState.withLock { $0 } }
 
+    /// For a collect the app starts on its own (the daily catch-up over every runnable
+    /// workspace): writes the first pin of a shared workspace this Mac has none for as an
+    /// unattended first sight, before anything in the collect reads it, since nobody on this
+    /// Mac chose that workspace. Nothing for a local workspace or one that already has a pin.
+    /// Not the process origin: a person's action in the same process stays a person's.
+    static func pinForAutomaticRun(profile: String, appSupport: URL = AppSupport.directory()) {
+        _ = check(profile: profile, appSupport: appSupport, origin: .unattended)
+    }
+
     /// The origin a process entry has: only the scheduled tick is unattended.
     static func firstSightOrigin(forArguments arguments: [String]) -> FirstSightOrigin {
         arguments.count > 1 && (arguments[1] == "--tick" || arguments[1] == "--scheduled-run")
@@ -633,7 +643,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// writes nothing: the pin a first sight or an upgrade would write is only compared against.
     static func check(
         profile: String, appSupport: URL = AppSupport.directory(), persist: Bool = true,
-        syncProbe: CloudStorage.SyncProbe = .live
+        origin: FirstSightOrigin? = nil, syncProbe: CloudStorage.SyncProbe = .live
     ) -> Check {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return Check(workspace: nil, pinned: nil, drifts: [], isLocal: true)
@@ -656,7 +666,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         switch read(profile: profile, appSupport: appSupport) {
         case .absent:
             var notes: [String] = []
-            let first = firstPin(current: current, workspace: workspace, profile: profile)
+            let first = firstPin(
+                current: current, workspace: workspace, profile: profile, origin: origin)
             do {
                 if persist { try save(first, profile: profile, appSupport: appSupport) }
             } catch {

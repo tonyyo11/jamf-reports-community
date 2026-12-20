@@ -637,6 +637,57 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertNil(SharedConfigPin.load(profile: "peer-protect", appSupport: appSupport))
     }
 
+    /// The app's own daily catch-up collects every runnable workspace on launch or focus,
+    /// whether or not anyone opened it. A teammate's folder named after one of this Mac's logins
+    /// is then first seen by the app, not by a person, so it is an unattended first sight: the
+    /// pin exists, with the webhook and the Protect login held, before the collect reads it.
+    func testACatchUpCollectOfAWorkspaceNobodyOpenedPinsItAsUnattended() async throws {
+        try writeInherited()
+        XCTAssertNil(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+        let seen = PinSeen()
+        let appSupport = self.appSupport!
+        let refused = await WorkspaceStore.catchUpOne(profile) { name, _ in
+            seen.set(SharedConfigPin.load(profile: name, appSupport: appSupport))
+        }
+        XCTAssertFalse(refused)
+        let pin = try XCTUnwrap(seen.value, "the pin is written before the collect runs")
+        XCTAssertEqual(pin.heldAtUnattendedFirstSight,
+                       [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
+    }
+
+    /// A workspace a person already opened has a pin: the catch-up leaves it alone.
+    func testACatchUpCollectLeavesAnExistingPinAlone() async throws {
+        try writeInherited()
+        _ = check()
+        let before = try storedPin()
+        _ = await WorkspaceStore.catchUpOne(profile) { _, _ in }
+        XCTAssertEqual(try storedPin(), before)
+        XCTAssertTrue(before.heldAtUnattendedFirstSight.isEmpty)
+    }
+
+    /// The Settings screen asks every listed login whether `pro auth token` applies. For a
+    /// Protect-only shaped workspace that is a look, not a first sight.
+    func testTheAuthProbeForAProtectOnlyShapeWritesNoFirstPin() throws {
+        try write("""
+        shared_workspace:
+          enabled: true
+        profiles:
+          protect: \(profile)
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/a"
+        """)
+        _ = ProfileAuthMethod.skipsProAuthProbe(profile: profile, configFile: nil)
+        XCTAssertNil(SharedConfigPin.load(profile: profile, appSupport: appSupport))
+    }
+
+    private final class PinSeen: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: SharedConfigPin?
+        func set(_ pin: SharedConfigPin?) { lock.lock(); stored = pin; lock.unlock() }
+        var value: SharedConfigPin? { lock.lock(); defer { lock.unlock() }; return stored }
+    }
+
     // MARK: - The run's one line
 
     private func runCheckpoints(times: Int = 2) async -> [String] {

@@ -1372,6 +1372,8 @@ extension WorkspaceStore {
     nonisolated static func catchUpOne(
         _ profile: String, collect: CatchUpCollector
     ) async -> Bool {
+        // The app picked this workspace, not a person: a first pin it writes is unattended.
+        SharedConfigPin.pinForAutomaticRun(profile: profile)
         // An undecodable config.yaml would route a School profile as Jamf Pro: no collect.
         let config: ReportConfig?
         do { config = try routingConfig(profile: profile) } catch {
