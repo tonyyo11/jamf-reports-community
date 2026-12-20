@@ -315,8 +315,10 @@ enum ProfileService {
     ) -> Bool {
         let root = root ?? workspacesRoot()
         guard hasWorkspace(name, under: root) else { return false }
+        // Listing without a confirmation reads the file's own shape: a Mac has to be able to open
+        // a workspace whose product it has not confirmed, to confirm it.
         let environment = EnvironmentProfiles.read(
-            workspace: name, under: root, appSupport: appSupport)
+            workspace: name, under: root, appSupport: appSupport, pinned: confirmedOnly)
         guard environment.protect == name, environment.isProtectOnly else { return false }
         return !confirmedOnly
             || environment.isConfirmedProtectOnly(

@@ -251,9 +251,8 @@ final class SharedConfigProductPinTests: XCTestCase {
         XCTAssertFalse(SharedConfigPin.hasPin(profile: profile, appSupport: appSupport))
     }
 
-    /// `check` shows every key changed for a pin it cannot read; `resolve` has no product to
-    /// hold and follows the file. Failing closed here would stop the MDM collect, which the
-    /// spec keeps out of this item (the unreadable pin is not extended).
+    /// `check` shows every key changed for a pin it cannot read; the pin holds no product, so
+    /// `resolve` reads the file.
     func testAPinThatCannotBeReadHoldsNoProduct() throws {
         try write(shapes[0].pro)
         _ = check()
@@ -263,6 +262,19 @@ final class SharedConfigProductPinTests: XCTestCase {
         XCTAssertNil(SharedConfigPin.pinnedProduct(profile: profile, appSupport: appSupport))
         XCTAssertTrue(try resolve().isSchool)
         XCTAssertTrue(check().drifts.contains { $0.key == .product })
+    }
+
+    /// A first sight or an adoption while the file names no product pins "none". A peer who then
+    /// names one is drift, and `resolve` has no pinned product to hold, so it follows the file.
+    func testAPinTakenWhileTheFileNamesNoProductHoldsNoProduct() throws {
+        try write(shared + "profiles:\n  platform: \(profile)\n")
+        _ = check()
+        XCTAssertEqual(try storedPin().product, "")
+        XCTAssertTrue(try storedPin().pinnedKeys.contains(Key.product.rawValue))
+        try write(shapes[0].school)
+        XCTAssertNil(SharedConfigPin.pinnedProduct(profile: profile, appSupport: appSupport))
+        XCTAssertTrue(try resolve().isSchool)
+        XCTAssertTrue(check().isDrifted(.product))
     }
 
     // MARK: - Where the pin is read
