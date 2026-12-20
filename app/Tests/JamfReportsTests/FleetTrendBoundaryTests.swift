@@ -625,6 +625,10 @@ final class FleetTrendBoundaryTests: XCTestCase {
             FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Patch %" })
         XCTAssertEqual(patch.points.map(\.date), [try date("2026-12-01")])
         XCTAssertEqual(patch.definitionChanges, [])
-        XCTAssertNil(FleetWorkbookEmitter.trendBreakNote(model))
+        // The day with no point is named as a gap; no break sentence marks it.
+        let note = try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+        XCTAssertEqual(note, FleetWorkbookEmitter.patchGapNote(model))
+        XCTAssertTrue(note.hasPrefix("Patch compliance is not drawn on Dec 2:"), note)
+        XCTAssertFalse(note.contains("measured differently from"), note)
     }
 }

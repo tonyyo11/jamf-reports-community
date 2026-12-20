@@ -200,12 +200,21 @@ final class FleetScoreGapTests: XCTestCase {
 
     // MARK: The chart
 
+    /// A and B differ only in how "Checked in" counts, on every day.
+    private func checkedInFleet() -> [(profile: String, summaries: [DailySummary])] {
+        let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+        let older = SecurityScoreFactor.withoutDefinitionMarks(upgraded)
+        return [("a", (1...8).map { day($0, score: 70, basis: older) }),
+                ("b", (1...8).map { day($0, score: 80, basis: upgraded) })]
+    }
+
     /// The workbook's own chart for each case; `JRC_PREVIEW_OUT=<folder>` saves the PNGs.
     func testTheChartDrawsEachCase() throws {
         let cases: [(String, [(profile: String, summaries: [DailySummary])])] = [
             ("fleet-trend-score-roll-out", fleet(aSwitch: 4, bSwitch: 6)),
             ("fleet-trend-score-different-for-good", fleet(aSwitch: nil, bSwitch: 1)),
             ("fleet-trend-score-one-definition", fleet(aSwitch: 5, bSwitch: 5)),
+            ("fleet-trend-score-checked-in", checkedInFleet()),
         ]
         for (name, members) in cases {
             let built = try model(members)

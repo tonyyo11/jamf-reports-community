@@ -69,6 +69,9 @@ struct FleetRollup: Sendable, Equatable {
     static let patchGroupNote =
         "Patch compliance is not shown for the group: its workspaces recorded it on different "
         + "definitions (device-weighted from 2.9)."
+    /// Why the Fleet Trend's patch line has no point on a day: the figure's two definitions.
+    static let patchGroupCause = "its workspaces measured it differently (per device since 2.9, "
+        + "a mean across patch titles before)"
     static let scoreBasisNote =
         "The security score was recorded under different definitions across the workspaces or "
         + "days compared (its factors or their weights changed), so it shows no previous value "
