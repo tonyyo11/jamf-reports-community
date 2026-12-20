@@ -18,6 +18,8 @@ to 1.29.0 for environment-scope Platform profiles (1.28), the spec-derived resou
 and `pro report security`, which 1.24–1.27 sent to the Security Cloud gate. 2.11 moved the runnable floor to 1.29.0 and deleted the 1.28 and 1.29 gates (epic #226); the version gates that remain are the
 `ReportEngine.minimumJamfCLI` table (2.13).
 
+**An empty list.** jamf-cli prints `null` for an empty list: captured for Jamf School's devices list, and inferred for Jamf Pro from the same Go slice, not captured. A typed decode of a list a collect saved passes its bytes through `Data.nullAsEmptyList` (`Engine/ServerHealthReduction.swift`, beside `ReportEngine.listRows(of:)`): exactly `null`, JSON whitespace aside, becomes `[]`. It checks bytes and parses nothing, so a truncated file stays unreadable. `NullListDecodeScanTests` fails on a decode of a list type that neither takes the helper nor is listed there as strict with its reason: files the app writes itself (the device scan's kinds, `patch-release-dates`), objects, fields and `LenientElement.rows`, whose callers include an app-written sidecar.
+
 **`pro report security --output json`**
 ```json
 [
