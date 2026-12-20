@@ -531,6 +531,8 @@ versions in this repository map to git tags.
 - The note under a page header draws the open eye, not the crossed one, when it says no unmanaged devices were left out.
 - Security Posture's note about figures that count every device now names the Actively Exploited Vulnerabilities card, and with every Mac left out it names only the Action Items it still shows. The exposure headline and the version chart's footnote count the Macs the version rows hold, not the fleet's total.
 - Config > Scoring says when config.yaml or the collected data could not be read, instead of an empty list that looked normal, and leaves the factors read-only while config.yaml cannot be read, so a first edit cannot drop the baseline factor.
+- The Extension Attribute walkthrough no longer says nothing was collected when a collected file could not be read: the empty list and each attribute's note say its values could not be read, a values file cut short is named, and the notice stays on screen after you adopt attributes.
+- The Overview's agent coverage ignores a whole-fleet count in a day's record that does not match that day's Macs, and shows no share where the number of Macs left out cannot be read.
 
 ## [2.12.0] - 2026-11-23
 
