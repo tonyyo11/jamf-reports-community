@@ -137,6 +137,22 @@ final class HtmlReportFollowupsTests: XCTestCase {
             "3 Macs idle over 30 days (includes 2 without the Jamf binary, listed apart)")
     }
 
+    /// The Devices headline's days are the day's own: a count taken under 14 days is not
+    /// "idle over 30 days" because the setting now says 30.
+    func testTheDevicesHeadlineNamesTheDaysTheDayWasCountedUnder() throws {
+        let report = try workspace(
+            staleCount: 3, countedRule: RecordedStaleRule(StaleRule(days: 14)))
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(
+            report.groupSummary(.devices, shown: [], inputs: inputs), "3 Macs idle over 14 days")
+        let unrecorded = try workspace(staleCount: 3)
+        XCTAssertEqual(
+            unrecorded.groupSummary(
+                .devices, shown: [],
+                inputs: unrecorded.loadInputs(for: Set(SectionID.allCases))),
+            "3 Macs idle over 30 days", "a day that records no rule takes the configured one")
+    }
+
     func testThePatchShareIsComputedFromTheCountsNotTheRoundedText() throws {
         let report = try workspace()
         // 99 of 200 is 49.5%; the row's rounded text says 50%.
