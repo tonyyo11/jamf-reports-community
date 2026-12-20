@@ -258,9 +258,9 @@ extension ReportEngine {
     /// One Mac of a `security` list: its serial and name together (two Macs can share a serial,
     /// one Mac listed twice is one Mac), or its row when it has neither.
     private static func identity(of device: SecurityDevice, at index: Int) -> String {
-        let serial = device.serial?.trimmingCharacters(in: .whitespaces).uppercased() ?? ""
-        let name = device.name?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
-        return serial.isEmpty && name.isEmpty ? "row:\(index)" : "\(serial)|\(name)"
+        // The join's own key, so a serial the join reads as one Mac is one Mac here.
+        let serial = UnmanagedKeys.key(device.serial), name = UnmanagedKeys.key(device.name)
+        return serial == nil && name == nil ? "row:\(index)" : "\(serial ?? "")|\(name ?? "")"
     }
 
     /// The Macs the `security` rows name that the join cannot tie to a flag, each once: a serial

@@ -445,7 +445,7 @@ final class UnmanagedMacTotalTests: XCTestCase {
         var rows = try installedSecurityRows()
         var data = try XCTUnwrap(rows[0]["data"] as? [String: Any])
         data["total_devices"] = (data["total_devices"] as? Int ?? 0) + Set(
-            extra.compactMap { $0["serial"] as? String }).count
+            extra.compactMap { UnmanagedKeys.key($0["serial"] as? String) }).count
         rows[0]["data"] = data
         try fixture.write("security", rows: rows + extra)
     }
@@ -465,6 +465,15 @@ final class UnmanagedMacTotalTests: XCTestCase {
         XCTAssertNotNil(before.wholeFleetCounts, "set up: the rows recount the kept Macs")
         XCTAssertEqual(before.scopeNote?.unmatched, 3, "Macs 7, 8 share a serial; Mac 9 has none")
         try writeSecurity(adding: [orphan("ONLY-A"), orphan("ONLY-A"), orphan("ONLY-B")])
+        let after = SecurityPostureService.load(profile: fixture.profile, scope: Self.on)
+        XCTAssertNotNil(after.wholeFleetCounts, "set up: the rows still recount")
+        XCTAssertEqual(after.scopeNote?.unmatched, 5, "two more Macs, ONLY-A once")
+    }
+
+    /// A serial the join reads as one Mac (case and surrounding whitespace, a newline included)
+    /// is one unmatched Mac, however the rows spell it.
+    func testASerialTheJoinReadsAsOneMacIsCountedOnce() throws {
+        try writeSecurity(adding: [orphan("ONLY-A"), orphan("only-a\n"), orphan("ONLY-B")])
         let after = SecurityPostureService.load(profile: fixture.profile, scope: Self.on)
         XCTAssertNotNil(after.wholeFleetCounts, "set up: the rows still recount")
         XCTAssertEqual(after.scopeNote?.unmatched, 5, "two more Macs, ONLY-A once")
