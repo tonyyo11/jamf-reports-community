@@ -85,8 +85,13 @@ extension SchoolFleetService.Snapshot {
     /// The note for a district whose config.yaml could not be read: the scope is unknown, so each
     /// population the district has says its unmanaged devices could not be counted, and one it
     /// has none of says nothing. Every surface that gets here with an unreadable scope builds
-    /// its note from this, so a Mac-less district is never told about its Macs.
+    /// its note from this, so a Mac-less district is never told about its Macs. With no devices
+    /// snapshot read (none collected, or one that could not be read) the district's populations
+    /// are not known, so both are uncounted: an empty list there is not "no Macs".
     var unreadableScopeNote: FleetScopeNote {
+        guard devicesDate != nil, !unreadable.contains(SchoolFleetService.devicesKind) else {
+            return FleetScopeNote(macsLeftOut: nil, mobileUncounted: true)
+        }
         let platforms = Set(devices.map(\.platform))
         return FleetScopeNote(
             macsLeftOut: nil, macsAbsent: !platforms.contains("macOS"),

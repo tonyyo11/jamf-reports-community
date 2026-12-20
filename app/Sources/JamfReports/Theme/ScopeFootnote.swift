@@ -19,10 +19,11 @@ struct ScopeFootnote: View {
             .filter { seen.insert($0).inserted }.joined(separator: " ")
     }
 
-    /// The eye is crossed out where something was left out, and open where the note says only
-    /// that every device is counted.
+    /// The eye is crossed out where something was left out or could not be counted, and open
+    /// where the note says only that every device is counted or that a measured 0 were left out.
     static func symbol(_ notes: [FleetScopeNote?]) -> String {
-        notes.compactMap { $0 }.allSatisfy(\.countsEveryDevice) ? "eye" : "eye.slash"
+        notes.compactMap { $0 }.allSatisfy { $0.countsEveryDevice || $0.leftNothingOut }
+            ? "eye" : "eye.slash"
     }
 
     var body: some View {
@@ -77,6 +78,15 @@ struct ScopeFootnote: View {
     ScopeFootnote(note: nil)
         .padding()
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 40)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Nothing left out") {
+    ScopeFootnote(note: FleetScopeNote(
+        macsLeftOut: 0, mobileLeftOut: 0, wholeFleetFigures: ["Compliance posture"]))
+        .padding()
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }

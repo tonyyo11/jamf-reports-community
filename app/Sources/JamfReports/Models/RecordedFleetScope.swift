@@ -91,7 +91,11 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         mobileLeftOut = count(.mobileLeftOut)
         macsUnknown = count(.macsUnknown)
         macsLeftOutNoBinary = count(.macsLeftOutNoBinary)
-        macsWholeFleet = count(.macsWholeFleet)
+        // The one count that can pass the range check as a sum (kept plus left out): past
+        // `maxSummaryNumber` it costs this optional field, never the day it sits in.
+        macsWholeFleet = count(.macsWholeFleet).flatMap {
+            $0 <= SummaryJSONParser.maxSummaryNumber ? $0 : nil
+        }
         mobileUnknown = count(.mobileUnknown)
         // Only the two names the writer makes, once each: the list is shown, so it is bounded.
         let named = ((try? container?.decodeIfPresent([String].self, forKey: .unreadableSources))
@@ -116,13 +120,16 @@ struct RecordedFleetScope: Codable, Sendable, Equatable {
         try container.encodeIfPresent(unreadableSources, forKey: .unreadableSources)
     }
 
-    /// Whether the marker confirms that unmanaged devices were left out: it names a key, its own
-    /// or a population's (a peer-written `key` that does not read drops to nil while the
-    /// population keys survive). One with none is an unknown scope (a run that could not read the
+    /// Whether the marker confirms that unmanaged devices were left out: it names the key the
+    /// writer makes (`unmanagedOut`), its own or a population's (a peer-written `key` that does
+    /// not read drops to nil while the population keys survive). Any other text is no more than
+    /// a key that did not read. One with none is an unknown scope (a run that could not read the
     /// setting, or scope no population): never evidence of exclusion, so wording that says devices
     /// were left out, or that the setting changed since, needs this. A comparison does not: such
     /// a day is a basis of its own.
-    var confirmsExclusion: Bool { key != nil || macsKey != nil || mobileKey != nil }
+    var confirmsExclusion: Bool {
+        [key, macsKey, mobileKey].contains(Self.unmanagedOut)
+    }
 
     /// Every count, for the summary's range check.
     var counts: [Int] {

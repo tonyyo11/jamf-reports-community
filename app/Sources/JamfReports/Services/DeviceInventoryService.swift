@@ -741,6 +741,13 @@ private extension DeviceInventoryService {
         warnings.count > count ? warnings[warnings.count - 1] : L("The snapshot could not be read")
     }
 
+    /// A file's name for a warning or log line. The name is peer-written text (a synced data
+    /// folder), shown on screen and kept in the log, so control characters and line breaks are
+    /// dropped: a name with one must not split or forge a line.
+    private static func shownName(_ url: URL) -> String {
+        ConfigSchema.displayText(url.lastPathComponent)
+    }
+
     /// The rows in `url`; nil when the file could not be read or parsed, so a caller can tell
     /// an unreadable snapshot from an empty one.
     static func jsonRows(
@@ -753,7 +760,7 @@ private extension DeviceInventoryService {
             return nil
         }
         guard let rows = rows(decoding: data) else {
-            warnings.append("Could not parse \(url.lastPathComponent)")
+            warnings.append("Could not parse \(shownName(url))")
             return nil
         }
         return rows
@@ -771,7 +778,7 @@ private extension DeviceInventoryService {
         // UTF-8 only, as `ConfigLoader.readText` reads a config.yaml: a file the loader refuses
         // must not give the screens and the report a scope.
         guard let text = String(data: data, encoding: .utf8) else {
-            warnings.append("Skipped \(url.lastPathComponent); it is not UTF-8 text")
+            warnings.append("Skipped \(shownName(url)); it is not UTF-8 text")
             return nil
         }
         return text
@@ -789,11 +796,11 @@ private extension DeviceInventoryService {
         do {
             return try BoundedFile.read(file, limit: maxBytes, followSymlinks: false, inside: root)
         } catch BoundedFile.Failure.tooLarge {
-            warnings.append("Skipped \(file.lastPathComponent); file is larger than \(maxBytes / 1_048_576) MB")
+            warnings.append("Skipped \(shownName(file)); file is larger than \(maxBytes / 1_048_576) MB")
         } catch BoundedFile.Failure.notRegular {
-            warnings.append("Skipped \(file.lastPathComponent); it is not a regular file")
+            warnings.append("Skipped \(shownName(file)); it is not a regular file")
         } catch {
-            warnings.append("Could not read \(file.lastPathComponent)")
+            warnings.append("Could not read \(shownName(file))")
         }
         return nil
     }
@@ -1072,14 +1079,22 @@ extension DeviceInventoryService {
             names: ["computers-list", "computers_list", "computers"],
             root: root
         ) else { return .absent }
+        var nameWarnings: [String] = []
         let locations = LocationNames.load(
-            dataDir: config.jamfCLIDataDir, root: root, warnings: &warnings)
+            dataDir: config.jamfCLIDataDir, root: root, warnings: &nameWarnings)
         let before = warnings.count
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else {
             AppLogger.event(.collect, .error,
-                "device inventory: could not read \(url.lastPathComponent) for the match "
+                "device inventory: could not read \(shownName(url)) for the match "
                     + "(\(refusal(warnings, since: before))); no inventory to match against")
             return .unreadable
+        }
+        // Said once the records exist: with no computers file there are none to be blank.
+        // A names file that does not read leaves its names blank on them; the match has no other
+        // place to say so.
+        for warning in nameWarnings {
+            AppLogger.event(.collect, .error,
+                "device inventory: \(warning); its names are blank on the records for the match")
         }
         let records = rows.map {
             recordFromComputer($0, source: url.lastPathComponent, locations: locations)
@@ -1097,7 +1112,7 @@ extension DeviceInventoryService {
                     // There, but not readable: the Macs are placed by the `computers` rows alone.
                     let why = warnings.dropFirst(before).last ?? "it could not be read"
                     AppLogger.event(.collect, .error,
-                        "device inventory: could not read \(file.lastPathComponent) for the "
+                        "device inventory: could not read \(shownName(file)) for the "
                             + "left-out Macs (\(why)); placed by the computers rows alone")
                 }
                 return rows

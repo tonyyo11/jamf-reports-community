@@ -1690,8 +1690,12 @@ final class WorkspaceStore {
     func endCollect(for profile: String) {
         collectsInFlight[profile] = max(0, (collectsInFlight[profile] ?? 0) - 1)
         if !collectsInFlight.values.contains(where: { $0 > 0 }) { collectStatus = nil }
-        if collectsInFlight[profile] == 0 { completedCollects[profile, default: 0] += 1 }
-        overviewReloadCount += 1
+        // Once per completed collect, as the Health Audit counts: each part of a split collect
+        // ending would restart the Overview's live read beside the one the next part starts.
+        if collectsInFlight[profile] == 0 {
+            completedCollects[profile, default: 0] += 1
+            overviewReloadCount += 1
+        }
     }
 }
 

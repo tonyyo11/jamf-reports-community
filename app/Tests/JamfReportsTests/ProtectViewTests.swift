@@ -140,6 +140,18 @@ final class ProtectViewTests: XCTestCase {
         XCTAssertEqual(
             ProtectView.emptyInventoryText(never),
             "Collect Jamf Pro inventory to match Protect computers to Jamf Pro.")
+        // A kept Mac with no serial or UDID is not inventory, and it was not left out: the line
+        // names the Macs the setting took, not every Mac.
+        var unplaced = DeviceInventoryRecord.empty(id: "u", source: "test")
+        unplaced.name = "kept, no identifiers"
+        let mixed = try ProtectProCorrelation.build(
+            protect: protectRows(2), pro: [unplaced], leftOut: [proMac("L1")])
+        XCTAssertEqual(mixed.inventorySize, 0)
+        XCTAssertEqual(mixed.leftOutSize, 1)
+        XCTAssertEqual(
+            ProtectView.emptyInventoryText(mixed),
+            "Every Jamf Pro Mac with a serial number or UDID was left out because unmanaged "
+                + "devices are left out, so there is nothing to match Protect computers to.")
         // A left-out record with no UDID or serial could never have matched, so it is no reason.
         var blank = DeviceInventoryRecord.empty(id: "x", source: "test")
         blank.name = "no identifiers"

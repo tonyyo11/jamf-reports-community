@@ -103,6 +103,66 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
         XCTAssertEqual(offenders, [], "read the scope through ScreenLoad.scope(of:stillCurrent:)")
     }
 
+    /// Every screen that paints the saved scope restarts its read when a save or a collect may
+    /// have moved it: its task key names the store's reload key. A screen keyed on its profile
+    /// alone shows the old setting until a tab switch.
+    func testEveryScreenThatReadsTheSavedScopeReloadsItOnASaveOrACollect() throws {
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views")
+        let reloading = ["savedScopeLoadKey(", "overviewHealthLoadKey", "overviewReloadCount"]
+        var readers: [String] = []
+        var unkeyed: [String] = []
+        for case let url as URL in try XCTUnwrap(FileManager.default.enumerator(
+            at: views, includingPropertiesForKeys: nil)) where url.pathExtension == "swift" {
+            // Code only, so a comment naming the key cannot satisfy it, and not the line that
+            // loads the Mac list (`loadFleetDevices`), which keys on the same store key for a read
+            // that is not the scope's. A screen may build its key in a helper, so the name only
+            // has to appear in the code that is left.
+            let lines = try String(contentsOf: url, encoding: .utf8)
+                .split(separator: "\n", omittingEmptySubsequences: false)
+                .filter {
+                    !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//")
+                        && !$0.contains("loadFleetDevices")
+                }
+            let text = lines.joined(separator: "\n")
+            guard text.contains("FleetScope.load(") || text.contains("ScreenLoad.scope(") else {
+                continue
+            }
+            readers.append(url.lastPathComponent)
+            if !reloading.contains(where: text.contains) { unkeyed.append(url.lastPathComponent) }
+        }
+        XCTAssertGreaterThanOrEqual(readers.count, 9, "the scan found its readers: \(readers)")
+        XCTAssertEqual(unkeyed, [], "key the read on workspace.savedScopeLoadKey(reloads:)")
+    }
+
+    /// The Security Posture fixes live at their call sites in the view: the empty state asks the
+    /// service's rule before it draws Action Items, and the exposure headline and the chart's
+    /// export footnote both count against `versionRowsTotal`.
+    func testSecurityPostureCallsTheHelpersThatCarryItsScopeFixes() throws {
+        let view = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/SecurityPostureView.swift")
+        let source = try String(contentsOf: view, encoding: .utf8)
+        for call in [
+            #"if Self\.showsActionItemsWithNoKeptMac\(snapshot\) \{ actionItemsCard \}"#,
+            #"Self\.exposureHeadline\(exposure, total: Self\.versionRowsTotal\(snapshot\)\)"#,
+            #"let total = Self\.versionRowsTotal\(snapshot\)"#,
+            #"total: total, demo: workspace\.demoMode"#,
+        ] {
+            XCTAssertNotNil(
+                source.range(of: call, options: .regularExpression), "no call site: \(call)")
+        }
+    }
+
+    func testTheSavedScopeKeyMovesWithASaveACollectAndARefresh() throws {
+        let store = liveStore()
+        let first = store.savedScopeLoadKey()
+        XCTAssertNotEqual(first, store.savedScopeLoadKey(reloads: 1), "Refresh")
+        store.noteBackgroundRunEnded(for: profile)
+        XCTAssertNotEqual(first, store.savedScopeLoadKey(), "a run or collect ending")
+    }
+
     /// Overview reads the saved scope inside its live-sections read, so the end of a config save
     /// or a collect (each raises `overviewReloadCount`) has to restart that read, as it does for
     /// Trends, Fleet and the School overview. `saveConfig` raising the count is the store's own
@@ -266,6 +326,28 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
             ["Unmanaged Macs could not be counted this run."])
         XCTAssertEqual(mobileOnly.unreadableScopeNote, SchoolOverviewView.scopeNote(
             snapshot: mobileOnly, scope: unreadable), "one note for both surfaces")
+    }
+
+    func testAnUnreadableConfigWithNoDevicesReadCountsBothPopulationsAsUncounted() {
+        var unreadable = FleetScope.whole
+        unreadable.unreadable = true
+        let both = ["Unmanaged Macs could not be counted this run.",
+                    "Unmanaged mobile devices could not be counted this run."]
+        let none = SchoolFleetService.Snapshot.empty
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: none, scope: unreadable)?.sentences, both,
+            "no devices snapshot is unknown inventory, not a district with no Macs")
+        var cutOff = DemoData.schoolSnapshot
+        cutOff.devices = []
+        cutOff.unreadable = [SchoolFleetService.devicesKind]
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: cutOff, scope: unreadable)?.sentences, both,
+            "a devices snapshot that could not be read is the same")
+        var readEmpty = DemoData.schoolSnapshot
+        readEmpty.devices = []
+        XCTAssertEqual(
+            SchoolOverviewView.scopeNote(snapshot: readEmpty, scope: unreadable)?.sentences, [],
+            "a snapshot read with no device is a district with none")
     }
 
     func testTheDemoReadsTheLiveSettingNotAFile() async {

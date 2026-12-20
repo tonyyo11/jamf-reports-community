@@ -81,12 +81,26 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(
             snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
         XCTAssertTrue(snapshot.agents.isEmpty, "nothing else was read from the file")
+        XCTAssertEqual(snapshot.unread, .config, "the card keeps its edits off")
+        XCTAssertEqual(
+            ScoreFactorsCard.unreadSentence(.config),
+            "config.yaml could not be read, so the shares and the Unmanaged devices setting are "
+            + "not shown and the factors cannot be edited until it can.")
     }
 
     /// A config.yaml that reads, with the switch on, but whose data folder is refused: the card
     /// has no share to show, and says the Macs could not be counted instead of nothing.
     func testTheScoreFactorsCardSaysSoWhenTheSharesCannotBeReadWithTheSwitchOn() throws {
-        try (Self.configText + "jamf_cli:\n  data_dir: /private/etc\n").write(
+        try (Self.configText + "jamf_cli:\n  data_dir: /private/etc\n" + """
+            thresholds:
+              stale_basis: [inventory]
+            compliance:
+              enabled: true
+              baselines:
+                - name: cis_lvl1
+                  failures_count_column: Failures
+
+            """).write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         let scope = FleetScope.load(profile: profile)
         XCTAssertFalse(scope.unreadable, "set up: the file reads")
@@ -95,10 +109,27 @@ final class FleetScopeScreensTests: XCTestCase {
         let snapshot = ScoreFactorsSnapshot.load(profile: profile)
         XCTAssertEqual(
             snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
-        // With the switch off there is nothing to say about it.
+        XCTAssertEqual(snapshot.unread, .data, "the card says so, with its own sentence")
+        // The file read, so the list is built from it: a first edit keeps the baseline factor.
+        XCTAssertEqual(snapshot.baselines, ["cis_lvl1"], "the config's baselines are kept")
+        // No share was counted, so no rule was applied: the saved setting is not copied over.
+        XCTAssertEqual(snapshot.staleBasis, StaleBasis.default)
+        let checkedIn = SecurityScoreFactor(.checkedIn, weight: 1)
+        XCTAssertEqual(
+            ScoreFactorsCard.label(of: checkedIn, snapshot: snapshot),
+            "Checked in recently", "the row names no rule")
+        // With the switch off there is no note, and the card still says the shares are missing.
         try "jamf_cli:\n  data_dir: /private/etc\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        XCTAssertNil(ScoreFactorsSnapshot.load(profile: profile).scopeNote)
+        let off = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertNil(off.scopeNote)
+        XCTAssertEqual(off.unread, .data)
+    }
+
+    /// A workspace with no config.yaml yet has nothing unread: its card stays editable.
+    func testTheScoreFactorsCardHasNothingUnreadWithoutAConfigFile() throws {
+        try FileManager.default.removeItem(at: workspace.appendingPathComponent("config.yaml"))
+        XCTAssertNil(ScoreFactorsSnapshot.load(profile: profile).unread)
     }
 
     func testSecurityPostureCountsTheKeptMacsAndScoresAsTheSummaryDoes() throws {
@@ -117,19 +148,32 @@ final class FleetScopeScreensTests: XCTestCase {
     }
 
     /// The exposure count and the version chart come from the `os_version` rows, an aggregate
-    /// over every Mac, so the headline and the export footnote count against every Mac too:
-    /// "28 of 26 Macs" is what the kept total says.
+    /// over every Mac, so the headline and the export footnote count against the rows' own sum:
+    /// "28 of 26 Macs" is what the kept total says, and a managed-only report holds fewer Macs
+    /// than the run's whole fleet.
     func testTheVersionRowsAreCountedAgainstTheMacsTheyCover() throws {
+        var managedOnly = SecurityPostureService.Snapshot(
+            totalDevices: 20, fileVaultEncrypted: nil, sipEnabled: nil, firewallEnabled: nil,
+            gatekeeperEnabled: nil,
+            osVersions: [
+                .init(osVersion: "26.1", count: 18, pct: 69.2),
+                .init(osVersion: "15.7", count: 8, pct: 30.8),
+            ], sourceFile: nil, snapshotDate: nil)
+        managedOnly.wholeFleetMacs = 66
+        XCTAssertEqual(
+            SecurityPostureView.versionRowsTotal(managedOnly), 26,
+            "the rows' own sum, not the run's whole fleet of 66 or the kept 20")
+
         let scoped = SecurityPostureService.load(profile: profile, scope: Self.on)
         XCTAssertEqual(scoped.totalDevices, 26, "set up: the shares count the kept Macs")
-        XCTAssertEqual(SecurityPostureView.versionRowsTotal(scoped), 30)
+        XCTAssertEqual(SecurityPostureView.versionRowsTotal(scoped), 29, "the rows' own sum")
         XCTAssertEqual(
             SecurityPostureView.osFootnote(
                 hasTotal: scoped.hasTotal, total: SecurityPostureView.versionRowsTotal(scoped),
                 demo: false),
-            "Source: pro report security · 30 devices")
+            "Source: pro report security · 29 devices")
         let off = SecurityPostureService.load(profile: profile, scope: .whole)
-        XCTAssertEqual(SecurityPostureView.versionRowsTotal(off), 30)
+        XCTAssertEqual(SecurityPostureView.versionRowsTotal(off), 29)
         XCTAssertEqual(SecurityPostureView.versionRowsTotal(.empty), 0)
     }
 

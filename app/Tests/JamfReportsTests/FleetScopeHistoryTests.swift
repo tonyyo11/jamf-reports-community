@@ -375,6 +375,40 @@ final class FleetScopeHistoryTests: XCTestCase {
         XCTAssertThrowsError(try SummaryJSONParser.decode(data))
     }
 
+    private func encodedDay(whole: Any?) throws -> Data {
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(day("2026-12-02", scope: Self.out))) as? [String: Any])
+        var scope = try XCTUnwrap(object["fleetScope"] as? [String: Any])
+        scope["macsWholeFleet"] = whole
+        object["fleetScope"] = scope
+        return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    /// The whole-fleet count a marker stores goes through the same decoder and range check as
+    /// every other count: kept up to the limit and a damaged value read as none. A value past the
+    /// limit is read as none too, where a left-out count past it fails the day: a whole-fleet count
+    /// is a sum the writer makes, so past the limit it costs its own field and not the day.
+    func testTheStoredWholeFleetCountPassesTheSummaryParser() throws {
+        XCTAssertEqual(
+            try SummaryJSONParser.decode(encodedDay(whole: 66)).fleetScope?.macsWholeFleet, 66)
+        XCTAssertEqual(
+            try SummaryJSONParser.decode(encodedDay(whole: 0)).fleetScope?.macsWholeFleet, 0,
+            "kept as read: the reader's floor rejects it, the decoder does not judge it")
+        let limit = SummaryJSONParser.maxSummaryNumber
+        XCTAssertEqual(
+            try SummaryJSONParser.decode(encodedDay(whole: limit)).fleetScope?.macsWholeFleet, limit)
+        let past = try SummaryJSONParser.decode(encodedDay(whole: limit + 1))
+        XCTAssertNil(past.fleetScope?.macsWholeFleet)
+        XCTAssertEqual(past.fleetScope?.macsLeftOut, 4, "the day and the rest of the marker read")
+        XCTAssertEqual(past.totalDevices, 100)
+        for damaged: Any in [-3, 66.5, "many", NSNull()] {
+            let read = try SummaryJSONParser.decode(encodedDay(whole: damaged))
+            XCTAssertNil(read.fleetScope?.macsWholeFleet, "\(damaged)")
+            XCTAssertEqual(read.fleetScope?.macsLeftOut, 4, "the rest of the marker reads")
+        }
+    }
+
     // MARK: Same-day rebuild
 
     private func fresh(

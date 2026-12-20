@@ -527,6 +527,16 @@ versions in this repository map to git tags.
 - The Overview's "Since last collect" counts, the digest's changes line and the Devices banner behind a count now say when "Leave unmanaged devices out" placed a day's Macs by the computers list alone because that day has no readable device-compliance file, as the Fleet Drift tab already did.
 - A `config.yaml` that does not decode is now read as far as it goes in three more places: Present's saved fleet scope, the shared-workspace setting and the file-name prefix.
 - Config settings read for a run budget, notification organization name, period reports and the mobile and agent backfills now fall back to their defaults with a log line naming what the default changes, instead of silently.
+- Security Posture, Compliance Posture, Outreach, the Health Audit's mobile findings and the Scoring card now read the Unmanaged devices setting again when it is saved or a collect ends, where they kept the old note until you changed tabs.
+- The note under a page header draws the open eye, not the crossed one, when it says no unmanaged devices were left out.
+- Security Posture's note about figures that count every device now names the Actively Exploited Vulnerabilities card, and with every Mac left out it names only the Action Items it still shows. The exposure headline and the version chart's footnote count the Macs the version rows hold, not the fleet's total.
+- Config > Scoring says when config.yaml or the collected data could not be read, instead of an empty list that looked normal, and leaves the factors read-only while config.yaml cannot be read, so a first edit cannot drop the baseline factor. The checked-in row reads "Checked in recently" then, not a rule nothing applied.
+- The Extension Attribute walkthrough no longer says nothing was collected when a collected file could not be read: the empty list and each attribute's note say its values could not be read, a values file cut short is named, and the notice stays on screen after you adopt attributes.
+- The Overview's agent coverage ignores a recorded whole-fleet count that does not add up on a day that counted every Mac, and where the number of Macs left out cannot be read it shows the share of the Macs that reported, with no fleet size.
+- The Extension Attribute walkthrough shows the notice about a file it could not read as a warning above the list, reads a folder it was refused as unreadable instead of empty, and treats a file holding only an empty list as nothing collected. Config > Scoring factor rows say "Could not be read", not "No data yet", when config.yaml or the collected data could not be read.
+- The Jamf School Overview says both Macs and mobile devices could not be counted when no School devices were read. The Protect match card no longer says every Mac was left out when a kept Mac had no serial number or UDID. Setting up a workspace whose config.yaml cannot be read says the file was left as it is, since the folders around it are still created.
+- File names shown in Devices warnings and in the log no longer carry line breaks or other control characters.
+- A day whose record holds a whole-fleet Mac count past the allowed range is no longer skipped by history, a same-day rebuild or a workspace merge; the count is ignored instead.
 
 ## [2.12.0] - 2026-11-23
 

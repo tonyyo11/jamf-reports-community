@@ -30,33 +30,127 @@ struct CollectedEACandidate: Identifiable, Sendable, Equatable {
 struct CollectedEARead: Sendable {
     var candidates: [CollectedEACandidate]
     var unreadable: [String]
+    /// The newest `ea-results` file was cut short: its rows are the part that could be salvaged.
+    var valuesSalvaged = false
+
+    /// A candidate with no value may have one in the part of the file that is missing.
+    var valuesIncomplete: Bool {
+        unreadable.contains(CollectedEACandidates.valuesKind) || valuesSalvaged
+    }
+
+    /// What the walkthrough says about the files it could not read whole; nil when all read.
+    var warning: String? {
+        let values = unreadable.contains(CollectedEACandidates.valuesKind)
+        let definitions = unreadable.contains(CollectedEACandidates.definitionsKind)
+        if values && definitions {
+            return L("The collected values and the Extension Attribute definitions could not be read.")
+        }
+        var sentences: [String] = []
+        if values {
+            sentences.append(L("The collected values file could not be read, so no values are shown."))
+        } else if valuesSalvaged {
+            sentences.append(L("The newest collected values file was cut short, so the list may be missing Extension Attributes and values."))
+        }
+        if definitions {
+            sentences.append(L("The Extension Attribute definitions could not be read, so types are guessed from the values and any Extension Attribute with no values is left out."))
+        }
+        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+    }
+
+    /// The caption of an Extension Attribute that has no value in the list. "Defined in Jamf
+    /// Pro" is only said when the definitions were read: without them the row came from the
+    /// values file alone.
+    var noValuesNote: String {
+        switch (unreadable.contains(CollectedEACandidates.definitionsKind), valuesIncomplete) {
+        case (false, true): L("Defined in Jamf Pro; no values could be read")
+        case (false, false): L("Defined in Jamf Pro; no values collected yet")
+        case (true, true): L("No values could be read")
+        case (true, false): L("No values collected yet")
+        }
+    }
+}
+
+/// What the collected-EA walkthrough shows for a read: the candidates still to adopt, the note
+/// under each one with no value, the rows preselected, and the notice for a file not read whole.
+struct CollectedEASheetState {
+    var proposals: [ProposedEA]
+    /// Proposal id → values for the dry-run parse check.
+    var valueSamples: [String: [String]]
+    /// Proposal id → caption for a collected EA that has no values.
+    var rowNotes: [String: String]
+    var selected: Set<String>
+    var alreadyTracked: Int
+    var warning: String?
+}
+
+extension CollectedEARead {
+    /// Both kinds named unreadable: the workspace's data folder was refused, so nothing could be
+    /// read, which is not a fleet that collected none.
+    static var noDataFolder: CollectedEARead {
+        CollectedEARead(
+            candidates: [],
+            unreadable: [CollectedEACandidates.valuesKind, CollectedEACandidates.definitionsKind])
+    }
+
+    var sheetState: CollectedEASheetState {
+        let open = candidates.filter { !$0.alreadyTracked }
+        return CollectedEASheetState(
+            proposals: open.map(\.proposal),
+            valueSamples: Dictionary(uniqueKeysWithValues: open.map { ($0.id, $0.sampleValues) }),
+            rowNotes: Dictionary(uniqueKeysWithValues: open.filter(\.hasNoValues).map {
+                ($0.id, noValuesNote)
+            }),
+            // A value-less one has nothing to parse, and free text has no type to adopt.
+            selected: Set(open.filter { !$0.hasNoValues && $0.type != "text" }.map(\.id)),
+            alreadyTracked: candidates.count - open.count,
+            warning: warning)
+    }
 }
 
 enum CollectedEACandidates {
     static let sampleCap = 50
+    static let valuesKind = "ea-results"
+    static let definitionsKind = "computer-extension-attributes"
 
     /// Candidates from the newest `ea-results` and `computer-extension-attributes` snapshots of
     /// `dataDir`, flagged against the columns `config.yaml` already tracks. A kind with no file
-    /// is absent; a kind whose file cannot be read or decoded is named in `unreadable`.
+    /// is absent; a kind whose file cannot be read or decoded is named in `unreadable`, and an
+    /// `ea-results` file read only in part (`EAResultRow.isSalvageReason`) is `valuesSalvaged`.
     static func load(dataDir: URL, tracked: Set<String>) -> CollectedEARead {
         var unreadable: [String] = []
+        var salvaged = false
         func read<T>(_ kind: String, decode: (Data) -> T?) -> T? {
-            guard let file = FileManager.newestJSONFile(
-                in: dataDir.appendingPathComponent(kind, isDirectory: true)) else { return nil }
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            // A linked folder, or a newest entry that is not a regular file, is there and
+            // cannot be read: the seam every reader that claims "none collected" asks first.
+            if FileManager.isLink(folder)
+                || FileManager.plantedNewestSnapshot(in: folder, fileExtension: "json") != nil {
+                unreadable.append(kind)
+                return nil
+            }
+            guard let file = FileManager.newestJSONFile(in: folder) else { return nil }
             if let data = BoundedFile.readLogged(file, inside: dataDir) {
+                // jamf-cli writes `null` for an empty list (as `ChangeLogFacts.lookup` reads it):
+                // a tenant with none defined has nothing collected, which is not unreadable.
+                if String(data: data, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) == "null" { return nil }
                 if let value = decode(data) { return value }
                 AppLogger.event(.collect, .error, "\(kind): newest snapshot could not be decoded")
             }
             unreadable.append(kind)
             return nil
         }
-        let rows = read("ea-results") { EAResultRow.decodeSnapshot($0).rows } ?? []
-        let definitions = read("computer-extension-attributes") {
+        let rows = read(valuesKind) { data -> [EAResultRow]? in
+            let decoded = EAResultRow.decodeSnapshot(data)
+            salvaged = EAResultRow.isSalvageReason(decoded.reason)
+            return decoded.rows
+        } ?? []
+        let definitions = read(definitionsKind) {
             try? JSONDecoder().decode([ExtensionAttribute].self, from: $0)
         } ?? []
         return CollectedEARead(
             candidates: build(rows: rows, definitions: definitions, tracked: tracked),
-            unreadable: unreadable)
+            unreadable: unreadable, valuesSalvaged: salvaged)
     }
 
     static func build(

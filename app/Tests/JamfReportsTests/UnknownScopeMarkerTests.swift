@@ -43,6 +43,38 @@ final class UnknownScopeMarkerTests: XCTestCase {
         }
     }
 
+    // MARK: Only the writer's key says devices were left out
+
+    /// A key the writer never makes (text a person put in config-shared state, or a newer app's)
+    /// is a key that did not read: it confirms nothing and no comparison is made against it.
+    func testATextThatIsNotTheWritersKeyConfirmsNothing() throws {
+        func decoded(_ json: String) throws -> RecordedFleetScope {
+            try JSONDecoder().decode(RecordedFleetScope.self, from: Data(json.utf8))
+        }
+        for json in [#"{"macsKey":"banana"}"#, #"{"key":"x","mobileKey":"y"}"#,
+                     #"{"macsKey":"unmanaged-out+uncounted"}"#] {
+            XCTAssertFalse(try decoded(json).confirmsExclusion, json)
+        }
+        XCTAssertTrue(try decoded(#"{"key":"x","mobileKey":"unmanaged-out"}"#).confirmsExclusion)
+    }
+
+    func testADayWithAnotherKeyIsNotReadAsLeftOutAgainstTheSavedSetting() {
+        let odd = day(RecordedFleetScope(key: nil, macsKey: "banana", macsLeftOut: 3))
+        for note in FleetScopeNote.forSummary(odd, saved: .whole, reach: .macs) {
+            XCTAssertNil(note.switchedSinceRun, "could not say, so not 'turned off since'")
+        }
+    }
+
+    /// A Mac key the writer made beside a mobile key it did not: the Macs were left out.
+    func testAJoinedBasisWithTheWritersKeyStillSaysTheMacsWereLeftOut() {
+        let mixed = day(RecordedFleetScope(
+            macsKey: RecordedFleetScope.unmanagedOut, mobileKey: "banana", macsLeftOut: 3))
+        XCTAssertEqual(mixed.scopeBasis(.macsAndMobile), "unmanaged-out+banana")
+        XCTAssertEqual(
+            FleetScopeNote.forSummary(mixed, saved: .whole, reach: .macsAndMobile)
+                .compactMap(\.switchedSinceRun), [false])
+    }
+
     // MARK: The rollup note
 
     /// The finding: a School workspace that could not read config.yaml kept every device, and the

@@ -125,12 +125,12 @@ final class OnboardingFlow {
             case .missingWorkspace:
                 L("Create the workspace before running this step.")
             case .workspaceHasConfig(let name):
-                L("\(name) already has a config.yaml, so it was not made a Jamf Protect environment. Nothing was changed.")
+                L("\(name) already has a config.yaml, so it was not made a Jamf Protect environment. That config.yaml was left as it is.")
             case .configUnreadable(let name, let detail):
                 if let detail {
-                    L("\(name) already has a config.yaml that cannot be read (\(detail)), so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed.")
+                    L("\(name) already has a config.yaml that cannot be read (\(detail)), so the workspace is not ready. Choose another name, or restore that file first. That config.yaml was left as it is.")
                 } else {
-                    L("\(name) already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed.")
+                    L("\(name) already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. That config.yaml was left as it is.")
                 }
             case .processFailed(let message):
                 message

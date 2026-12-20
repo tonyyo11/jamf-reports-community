@@ -42,7 +42,7 @@ struct SecurityPostureView: View {
             }
         }
         .tint(Theme.Colors.goldBright)
-        .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: workspace.savedScopeLoadKey(reloads: reloads)) { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
@@ -496,17 +496,18 @@ struct SecurityPostureView: View {
         return more > 0 ? L("\(head) and \(more) more") : head
     }
 
-    /// Whether the empty state also draws Action Items. With every Mac left out nothing is kept,
-    /// but P0 and P1 are a product's own counts over every Mac, so they still stand.
+    /// Whether the empty state also draws Action Items (see the service's rule, which the note's
+    /// names follow).
     static func showsActionItemsWithNoKeptMac(_ snapshot: SecurityPostureService.Snapshot) -> Bool {
-        SecurityPostureService.allMacsLeftOutLine(snapshot.scopeNote) != nil
-            && snapshot.wholeFleetCounts != nil
+        SecurityPostureService.keepsActionItemsWithNoKeptMac(snapshot)
     }
 
-    /// The Macs the `os_version` rows cover, an aggregate over every Mac whatever the scope says:
-    /// what the exposure headline and the version chart's export footnote count against.
+    /// The Macs the `os_version` rows cover: their own sum, which the chart's shares divide by.
+    /// It is an aggregate over every Mac whatever the scope says, and a managed-only report holds
+    /// fewer Macs than the run's whole fleet, so neither the kept total nor `wholeFleetMacs` is
+    /// the population. The exposure headline and the chart's export footnote count against it.
     static func versionRowsTotal(_ snapshot: SecurityPostureService.Snapshot) -> Int {
-        snapshot.wholeFleetMacs ?? snapshot.totalDevices
+        snapshot.osVersions.reduce(0) { $0 + $1.count }
     }
 
     nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {
@@ -870,7 +871,7 @@ struct ScoreBreakdownList: View {
 
 /// The empty state with every Mac left out: the line that says so and the Action Items card
 /// under it, P0 and P1 being counts over every Mac. The demo snapshot never reaches it. The
-/// note names the two figures the real load always adds, so the whole-fleet sentence shows.
+/// note names the one card the real load names in this state, so the whole-fleet sentence shows.
 #Preview("Security Posture: every Mac left out") {
     let demo = DemoData.securityPostureSnapshot
     let snapshot = SecurityPostureService.Snapshot(
@@ -879,7 +880,7 @@ struct ScoreBreakdownList: View {
         wholeFleetCounts: demo.fleetCounts,
         scopeNote: FleetScopeNote(
             macsLeftOut: demo.totalDevices,
-            wholeFleetFigures: [L("Action Items"), L("Agent coverage")]))
+            wholeFleetFigures: [L("Action Items")]))
     return SecurityPostureView(pinned: snapshot)
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)

@@ -12,26 +12,45 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
     /// What the saved fleet scope left out of the shares, or that config.yaml could not be read
     /// for it; nil with the switch off.
     var scopeNote: FleetScopeNote?
+    /// Why there is no share to show, when a file was there and could not be read; nil when
+    /// nothing failed (a workspace with no config.yaml yet is not a failure).
+    var unread: Unread?
+
+    enum Unread: Sendable, Equatable {
+        /// config.yaml: the agents, baselines and saved setting are unknown, so a first edit
+        /// would write a list built without them.
+        case config
+        /// The collected data: the file reads, so the list is right and only the shares are not.
+        case data
+    }
 
     /// Off the main actor: it reads config.yaml and the snapshots.
     static func load(profile: String) -> ScoreFactorsSnapshot {
         // Read first, so a config.yaml that cannot be read still says so on the card. A file
-        // that reads but whose shares cannot (a refused data folder, a failed decode) leaves no
-        // share to show, so a saved switch is said to have counted nothing.
+        // that reads but whose shares cannot (a refused data folder) leaves no share to show,
+        // and says that instead.
         let scope = FleetScope.load(profile: profile)
-        guard let workspace = ProfileService.workspaceURL(for: profile),
-              let config = try? ConfigLoader.load(
-                  from: workspace.appendingPathComponent("config.yaml")),
-              let dataDir = try? WorkspacePaths.dataDir(for: profile)
-        else {
+        let unreadScope = scope.unreadableNote
+            ?? (scope.excludesUnmanaged ? FleetScopeNote(macsLeftOut: nil) : nil)
+        guard let workspace = ProfileService.workspaceURL(for: profile) else {
+            return ScoreFactorsSnapshot(scopeNote: unreadScope)
+        }
+        let file = workspace.appendingPathComponent("config.yaml")
+        guard let config = try? ConfigLoader.load(from: file) else {
             return ScoreFactorsSnapshot(
-                scopeNote: scope.unreadableNote
-                    ?? (scope.excludesUnmanaged ? FleetScopeNote(macsLeftOut: nil) : nil))
+                scopeNote: unreadScope,
+                unread: FileManager.default.fileExists(atPath: file.path) ? .config : nil)
         }
         var snapshot = ScoreFactorsSnapshot()
         snapshot.agents = SecurityScoreInputs.namedAgents(in: config).map(\.name)
         snapshot.baselines = (config.compliance?.resolvedBaselines ?? []).map(\.name)
         snapshot.staleDays = config.thresholds?.resolvedStaleDays ?? 30
+        // No data folder, no applied rule: `staleBasis` stays the default and `label` names none.
+        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
+            snapshot.scopeNote = unreadScope
+            snapshot.unread = .data
+            return snapshot
+        }
         // A row beside its measured share names the dates that share counted (`applied`), not
         // the saved setting, which a missing `computers` snapshot cannot honour.
         snapshot.staleBasis = SecurityScoreInputs
@@ -62,6 +81,9 @@ struct ScoreFactorsCard: View {
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
+    /// A snapshot drawn in place of the one read from disk, so a preview can reach the states a
+    /// failed read leaves (`SecurityPostureView(pinned:)` does the same).
+    private let pinned: ScoreFactorsSnapshot?
     @State private var read = ScoreFactorsSnapshot()
     /// The profile `read` was read for.
     @State private var loadedProfile: String?
@@ -72,8 +94,10 @@ struct ScoreFactorsCard: View {
     /// What was read, only while it is this profile's: the default list below is built from
     /// it, and an edit writes that whole list.
     private var snapshot: ScoreFactorsSnapshot {
-        Self.visible(read, loadedProfile: loadedProfile, for: workspace.profile)
+        pinned ?? Self.visible(read, loadedProfile: loadedProfile, for: workspace.profile)
     }
+
+    init(pinned: ScoreFactorsSnapshot? = nil) { self.pinned = pinned }
 
     static func visible(
         _ read: ScoreFactorsSnapshot, loadedProfile: String?, for profile: String
@@ -110,7 +134,8 @@ struct ScoreFactorsCard: View {
                                   onSaved: noting)
             }
             // An edit before this profile's read lands would write a list built without it.
-            .disabled(workspace.demoMode || loadedProfile != workspace.profile)
+            .disabled(workspace.demoMode || loadedProfile != workspace.profile
+                || snapshot.unread == .config)
             .help(workspace.demoMode ? DemoData.liveOnlyHelp : "")
         }
         .accessibilityElement(children: .contain)
@@ -124,8 +149,7 @@ struct ScoreFactorsCard: View {
         return VStack(spacing: 6) {
             ForEach(factors, id: \.key) { factor in
                 ScoreFactorRow(
-                    label: factor.label(
-                        staleDays: snapshot.staleDays, staleBasis: snapshot.staleBasis),
+                    label: Self.label(of: factor, snapshot: snapshot),
                     status: Self.status(of: factor, snapshot: snapshot,
                                         policy: workspace.securityPolicy,
                                         format: percentFormat),
@@ -140,7 +164,15 @@ struct ScoreFactorsCard: View {
 
     @ViewBuilder
     private var statusLines: some View {
-        ScopeFootnote(note: snapshot.scopeNote)
+        if let unread = snapshot.unread {
+            // The note's "this run" wording is for a page of a run; this card has none.
+            Text(Self.unreadSentence(unread))
+                .font(.caption)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            ScopeFootnote(note: snapshot.scopeNote)
+        }
         if let saveFailure {
             Text(saveFailure)
                 .font(.caption)
@@ -173,7 +205,7 @@ struct ScoreFactorsCard: View {
     }
 
     private func reload() async {
-        guard !workspace.demoMode else { return }
+        guard !workspace.demoMode, pinned == nil else { return }
         let profile = workspace.profile
         if loadedProfile != profile { loadedProfile = nil; read = ScoreFactorsSnapshot() }
         guard let loaded = await ScreenLoad.paint(
@@ -184,12 +216,22 @@ struct ScoreFactorsCard: View {
         loadedProfile = profile
     }
 
-    /// Shares do not depend on weights, so only a changed list or profile reloads them.
+    /// Shares do not depend on weights, so only a changed list or profile reloads them, or a save
+    /// or collect that may have moved the saved scope (`savedScopeLoadKey`).
     private func reloadKey(_ factors: [SecurityScoreFactor]) -> String {
-        ([workspace.profile] + factors.map(\.key)).joined(separator: "\u{1F}")
+        ([workspace.savedScopeLoadKey()] + factors.map(\.key)).joined(separator: "\u{1F}")
     }
 
     // MARK: Pure helpers
+
+    static func unreadSentence(_ unread: ScoreFactorsSnapshot.Unread) -> String {
+        switch unread {
+        case .config:
+            L("config.yaml could not be read, so the shares and the Unmanaged devices setting are not shown and the factors cannot be edited until it can.")
+        case .data:
+            L("The collected data could not be read, so the shares are not shown.")
+        }
+    }
 
     static var intro: String {
         L("The Security Score is the weighted share of Macs that pass each factor, on Security Posture, the Overview, Trends, alerts and reports. Weights need not add up to 100: a factor with no data drops out and the rest are rescaled. The list is saved to this workspace's config.yaml (security_policy.score_factors).")
@@ -217,6 +259,14 @@ struct ScoreFactorsCard: View {
         return weight / total * 100
     }
 
+    /// The factor's name. With config.yaml or the data folder unread no stale rule was applied,
+    /// so the checked-in row names none ("Checked in recently") rather than the default's.
+    static func label(of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot) -> String {
+        factor.label(
+            staleDays: snapshot.unread == nil ? snapshot.staleDays : nil,
+            staleBasis: snapshot.staleBasis)
+    }
+
     /// Today's share, or why the factor does not score.
     static func status(
         of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot,
@@ -237,7 +287,10 @@ struct ScoreFactorsCard: View {
         default:
             break
         }
-        guard let share = snapshot.measures[factor.key]?.share else { return L("No data yet") }
+        // Data that is there and could not be read is not "no data yet".
+        guard let share = snapshot.measures[factor.key]?.share else {
+            return snapshot.unread == nil ? L("No data yet") : L("Could not be read")
+        }
         return L("\(format.text(share)) of Macs pass")
     }
 
@@ -404,3 +457,24 @@ private struct EDRAgentPickerRow: View {
             })
     }
 }
+
+#if DEBUG
+/// The card with a snapshot a failed read leaves, dark, at the minimum page width.
+@MainActor
+func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
+    ScoreFactorsCard(pinned: pin)
+        .environment(WorkspaceStore(demoMode: false))
+        .padding(20)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Scoring: config.yaml unread") {
+    scoreFactorsPreview(ScoreFactorsSnapshot(unread: .config))
+}
+#Preview("Scoring: collected data unread") {
+    scoreFactorsPreview(ScoreFactorsSnapshot(
+        baselines: ["cis_lvl1"], scopeNote: FleetScopeNote(macsLeftOut: nil), unread: .data))
+}
+#endif

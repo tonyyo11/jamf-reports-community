@@ -92,6 +92,29 @@ final class FleetScopeNoteTests: XCTestCase {
                        "config.yaml could not be read")
     }
 
+    /// A measured 0 left out is not a loss: the eye is open. A count above 0, one that could not
+    /// be read and a flip since the run keep it crossed out.
+    func testAMeasuredZeroLeftOutDrawsTheOpenEye() {
+        XCTAssertEqual(ScopeFootnote.symbol([note(macs: 0, mobile: nil)]), "eye")
+        XCTAssertEqual(ScopeFootnote.symbol([note(macs: 0, mobile: 0)]), "eye")
+        XCTAssertEqual(ScopeFootnote.symbol([FleetScopeNote(mobileLeftOut: 0, macsAbsent: true)]),
+                       "eye", "a mobile-only workspace")
+        XCTAssertEqual(ScopeFootnote.symbol([note(macs: 0, mobile: 2)]), "eye.slash")
+        XCTAssertEqual(ScopeFootnote.symbol([note(macs: 1, mobile: nil)]), "eye.slash")
+        let mobileUncounted = FleetScopeNote(macsLeftOut: 0, mobileUncounted: true)
+        XCTAssertEqual(ScopeFootnote.symbol([mobileUncounted]), "eye.slash",
+                       "the mobile devices could not be counted")
+        XCTAssertEqual(
+            ScopeFootnote.symbol([FleetScopeNote(macsLeftOut: 0, unreadableSources: [.computers])]),
+            "eye.slash", "the count may be short")
+        var flipped = note(macs: 0, mobile: nil)
+        flipped.switchedSinceRun = true
+        XCTAssertEqual(ScopeFootnote.symbol([flipped]), "eye.slash")
+        let none = note(macs: 0, mobile: nil), some = note(macs: 4, mobile: nil)
+        XCTAssertEqual(ScopeFootnote.symbol([none, some]), "eye.slash",
+                       "one note that left devices out crosses the line")
+    }
+
     /// A day whose Macs are all left out has a kept count of 0 and still has Macs: the day's note
     /// says how many were left out, not that none could be counted.
     func testADayWithEveryMacLeftOutStillSaysHowManyWereLeftOut() throws {
@@ -408,14 +431,15 @@ final class FleetScopeNoteTests: XCTestCase {
     }
 
     func testTheTrendsSavedScopeIsReadAgainAfterARefresh() throws {
+        let store = WorkspaceStore(demoMode: true)
         XCTAssertNotEqual(
-            TrendsView.savedScopeKey("k", reloads: 0), TrendsView.savedScopeKey("k", reloads: 1))
+            store.savedScopeLoadKey(reloads: 0), store.savedScopeLoadKey(reloads: 1))
         let source = try String(
             contentsOf: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Sources/JamfReports/Views/TrendsView.swift"),
             encoding: .utf8)
-        XCTAssertTrue(source.contains(".task(id: Self.savedScopeKey("))
+        XCTAssertTrue(source.contains(".task(id: workspaceStore.savedScopeLoadKey("))
     }
 
     func testTheMarkerKeepsTheNewFieldsThroughACodingRoundTrip() throws {

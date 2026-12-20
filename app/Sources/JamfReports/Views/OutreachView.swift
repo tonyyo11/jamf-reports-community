@@ -43,7 +43,7 @@ struct OutreachView: View {
             }
         }
         .tint(Theme.Colors.goldBright)
-        .task(id: "\(dataSource)|\(reloads)") { await load() }
+        .task(id: workspace.savedScopeLoadKey(reloads: reloads)) { await load() }
         .task(id: workspace.overviewHealthLoadKey) { await workspace.loadFleetDevices() }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1

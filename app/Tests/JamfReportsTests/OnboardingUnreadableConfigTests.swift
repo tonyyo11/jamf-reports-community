@@ -20,13 +20,14 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        // A test below makes a folder read-only.
+        // A test below makes a folder read-only. `workspace` resolves under the test root only
+        // while the variable is set, so the variable goes last.
         for url in [workspace, root].compactMap({ $0 }) {
             try? FileManager.default.setAttributes(
                 [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: url.path)
         }
         try? FileManager.default.removeItem(at: root)
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
         try super.tearDownWithError()
     }
 
@@ -122,6 +123,26 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
         }
         let linked = OnboardingFlow.FlowError.configUnreadable(workspace: "w", detail: nil)
         XCTAssertTrue(linked.localizedDescription.hasPrefix("w already has a config.yaml"))
+    }
+
+    /// The step has made the folders and tightened their permissions before it reads the kept
+    /// file, so "nothing was changed" would be false; what it can promise is the file.
+    func testTheRefusalsPromiseTheFileNotThatNothingChanged() throws {
+        try makeWorkspace(config: broken)
+        let flow = flow()
+        XCTAssertThrowsError(try flow.createWorkspace())
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: workspace.appendingPathComponent("snapshots").path),
+            "the folders were made before the file was read")
+        let refusals: [OnboardingFlow.FlowError] = [
+            .configUnreadable(workspace: "w", detail: "thresholds"),
+            .configUnreadable(workspace: "w", detail: nil), .workspaceHasConfig("w"),
+        ]
+        for refusal in refusals {
+            let text = refusal.localizedDescription
+            XCTAssertFalse(text.contains("Nothing was changed"), text)
+            XCTAssertTrue(text.hasSuffix("That config.yaml was left as it is."), text)
+        }
     }
 
     // MARK: - The scaffold's order

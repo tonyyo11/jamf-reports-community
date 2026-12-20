@@ -391,6 +391,10 @@ struct AuditView: View {
         .task(id: doctorTaskKey) {
             loadDoctorReport()
         }
+        .onChange(of: workspace.savedScopeLoadKey()) {
+            guard !workspace.demoMode, !isLoading else { return }
+            Task { await loadMobileFindings(profile: workspace.profile) }
+        }
         .onChange(of: AutomationHealthModel.shared.openConfigDoctorRequested, initial: true) {
             // The health banner's "Review" button asks for the Config Doctor segment.
             guard AutomationHealthModel.shared.openConfigDoctorRequested else { return }
@@ -1338,6 +1342,23 @@ struct AuditView: View {
     }
     private var isLoading: Bool { loadedKey != loadKey }
 
+    /// The mobile findings and their scope note, which read the saved scope: also read again
+    /// when a save or a collect may have moved it (`savedScopeLoadKey`), without the loading
+    /// card the reload of every other part brings.
+    private func loadMobileFindings(profile: String) async {
+        let staleDays = workspace.configState.staleRule.days
+        guard let mobile = await ScreenLoad.paint(
+            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
+            read: {
+                mobileDevicesFindings(
+                    profile: profile, staleDays: staleDays, now: Date(),
+                    scope: FleetScope.load(profile: profile))
+            }
+        ) else { return }
+        mobileFindingList = mobile.findings
+        mobileScopeNote = mobile.scopeNote
+    }
+
     private func loadCached() async {
         let key = loadKey
         if workspace.demoMode {
@@ -1529,19 +1550,7 @@ struct AuditView: View {
                 return ManagementSettings.load(dataDir: dataDir, maxCacheAgeHours: maxAge)
             }
         ) { managementSettings = settings }
-        let staleDays = workspace.configState.staleRule.days
-        if let mobile = await ScreenLoad.paint(
-            stillCurrent: { profile == workspace.profile && !workspace.demoMode },
-            read: {
-                mobileDevicesFindings(
-                    profile: profile, staleDays: staleDays, now: Date(),
-                    scope: FleetScope.load(profile: profile))
-            }
-        ) {
-            mobileFindingList = mobile.findings
-            mobileScopeNote = mobile.scopeNote
-        }
-
+        await loadMobileFindings(profile: profile)
         let hygieneSnapshots = await bridge.cachedJSONSnapshots(
             profile: loadProfile,
             type: "group-tools-analyze",

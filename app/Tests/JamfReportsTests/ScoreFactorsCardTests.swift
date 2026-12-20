@@ -101,6 +101,33 @@ final class ScoreFactorsCardTests: XCTestCase {
         XCTAssertEqual(status(sip, judgedNone), "No data yet")
     }
 
+    func testStatusSaysCouldNotBeReadWhenTheDataOrConfigWasUnreadable() {
+        let sip = Factor(.sip, weight: 10)
+        for unread in [ScoreFactorsSnapshot.Unread.config, .data] {
+            XCTAssertEqual(
+                status(sip, ScoreFactorsSnapshot(unread: unread)), "Could not be read",
+                "unread data is not \"no data yet\" (\(unread))")
+        }
+    }
+
+    /// A rule is named only when one was applied: the default's would name a rule the saved
+    /// setting may not be, and the days of a config.yaml that did not read are a guess.
+    func testTheCheckedInRowNamesNoRuleWhenConfigOrDataWasUnread() {
+        let checkedIn = Factor(.checkedIn, weight: 10)
+        var read = ScoreFactorsSnapshot()
+        read.staleDays = 45
+        read.staleBasis = [.inventory]
+        XCTAssertEqual(
+            Card.label(of: checkedIn, snapshot: read), "Inventoried within 45 days",
+            "set up: a snapshot that read names its rule")
+        for unread in [ScoreFactorsSnapshot.Unread.config, .data] {
+            var snap = read
+            snap.unread = unread
+            XCTAssertEqual(
+                Card.label(of: checkedIn, snapshot: snap), "Checked in recently", "\(unread)")
+        }
+    }
+
     func testStatusNamesAControlSetToIgnore() {
         let policy = SecurityControlPolicy(sip: .ignore, gatekeeper: .warning)
         XCTAssertEqual(status(Factor(.sip, weight: 10), policy: policy),

@@ -8,6 +8,18 @@ struct ProtectView: View {
     /// True on the Overview of a Jamf Protect-only workspace: the issues block draws above the
     /// content. The Jamf Protect sidebar row's page has none.
     var asOverview = false
+    /// A match and its note drawn in place of the ones the load works out, so a preview can
+    /// reach the cards the page's own task sets (`SecurityPostureView(pinned:)` does the same).
+    var pinnedMatch: PinnedMatch?
+
+    struct PinnedMatch {
+        var match: ProtectProCorrelation?
+        var note: FleetScopeNote?
+        /// Keeps only this many of the demo's computers, so the card below the grid is within a
+        /// preview's reach (the demo grid is 524 rows).
+        var computerRows: Int?
+    }
+
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
@@ -787,7 +799,9 @@ struct ProtectView: View {
                 SectionHeader(title: L("Computers"))
 
                 // Every computer, lazily: a large Protect tenant lists thousands.
-                let computers = snapshot.computers
+                let computers = pinnedMatch?.computerRows.map {
+                    Array(snapshot.computers.prefix($0))
+                } ?? snapshot.computers
                 if !computers.isEmpty {
                     // Measured once for the grid: each pill column builds symbol images and
                     // measures fonts, which a row cannot repeat on every redraw.
@@ -1017,11 +1031,15 @@ struct ProtectView: View {
         case .withheld:
             fixedMatchCard(title: L("\(inventory.product) match"), text: card.text)
         case .fromStore:
-            if store.state == .loaded, let match = scopedMatch ?? store.protectCorrelation {
+            if store.state == .loaded,
+               let match = pinnedMatch?.match ?? scopedMatch ?? store.protectCorrelation {
                 storeMatchCard(match)
             }
         }
     }
+
+    /// The pinned note when a preview pins one, else the one the load worked out.
+    private var shownMatchNote: FleetScopeNote? { pinnedMatch.map(\.note) ?? matchScopeNote }
 
     private func fixedMatchCard(
         title: String, text: String?, note: FleetScopeNote? = nil
@@ -1047,7 +1065,7 @@ struct ProtectView: View {
         if match.inventorySize == 0 {
             fixedMatchCard(
                 title: L("\(product) match"), text: Self.emptyInventoryText(match),
-                note: matchScopeNote)
+                note: shownMatchNote)
         } else {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
@@ -1068,7 +1086,7 @@ struct ProtectView: View {
                     Text(SecurityCoverageText.differsLine)
                         .font(.caption)
                         .foregroundStyle(Theme.Text.tertiary(contrast))
-                    ScopeFootnote(note: matchScopeNote)
+                    ScopeFootnote(note: shownMatchNote)
                     if !match.notInPro.isEmpty {
                         unmatchedList(
                             title: L("Not in \(product)"), total: match.notInPro.count,
@@ -1158,11 +1176,14 @@ struct ProtectView: View {
         L("Collect \(inventory.product) inventory to match Protect computers to \(inventory.product).")
     }
     /// The line for a match with nothing to match against: the inventory was never collected,
-    /// or the Unmanaged setting left every Mac out of it, which collecting does not change.
+    /// or the Unmanaged setting left out every Mac that could have matched, which collecting
+    /// does not change. A kept Mac with no serial or UDID is not inventory either, and it is
+    /// not left out, so the sentence then says which Macs the setting took.
     nonisolated static func emptyInventoryText(_ match: ProtectProCorrelation) -> String {
-        match.leftOutSize > 0
+        guard match.leftOutSize > 0 else { return noInventoryText(match.inventory) }
+        return match.noIdentifierRecords.isEmpty
             ? L("Every \(match.inventory.product) Mac was left out because unmanaged devices are left out, so there is nothing to match Protect computers to.")
-            : noInventoryText(match.inventory)
+            : L("Every \(match.inventory.product) Mac with a serial number or UDID was left out because unmanaged devices are left out, so there is nothing to match Protect computers to.")
     }
     nonisolated static var matchFootnote: String {
         L("Matched by hardware UUID or serial number, never by name.")
@@ -1473,6 +1494,37 @@ func protectPartPreview(
 
 #Preview("Jamf Protect") { protectPartPreview() }
 #Preview("Jamf Protect: unmanaged left out") { protectPartPreview(unmanagedLeftOut: true) }
+/// The match card in a state the page's own task sets, drawn from `pinnedMatch`: the page tall,
+/// the store loaded as `PartHostView` loads it, shown from `top`.
+@MainActor
+func protectMatchPreview(
+    _ pin: ProtectView.PinnedMatch, height: CGFloat = 3_400, from top: CGFloat = 1_700
+) -> some View {
+    let workspace = WorkspaceStore(demoMode: true)
+    return ProtectView(pinnedMatch: pin)
+        .environment(workspace)
+        .task { await workspace.loadFleetDevices() }
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)
+        .offset(y: -top)
+        .frame(
+            width: PageScaffold<EmptyView>.minSupportedWidth, height: height - top,
+            alignment: .top)
+        .clipped()
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Jamf Protect: every Mac left out") {
+    protectMatchPreview(.init(
+        match: ProtectProCorrelation(protectCount: 12, inventorySize: 0, leftOutSize: 31),
+        note: FleetScopeNote(macsLeftOut: 31), computerRows: 3))
+}
+#Preview("Jamf Protect: match from the newest files") {
+    protectMatchPreview(.init(
+        match: ProtectProCorrelation(
+            protectCount: 12, inventorySize: 40, leftOutSize: 3, matched: 10),
+        note: FleetScopeNote(macsLeftOut: 3, readsNewestFiles: true), computerRows: 3))
+}
 /// The Computers grid, whose second line indents past the agent columns: the page drawn tall
 /// and shown from the grid's top, so the render is not scaled down to fit.
 #Preview("Jamf Protect: computers grid") {

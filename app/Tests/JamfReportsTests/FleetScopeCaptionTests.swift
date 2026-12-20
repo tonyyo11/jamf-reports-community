@@ -101,6 +101,20 @@ final class FleetScopeCaptionTests: XCTestCase {
         XCTAssertEqual(without, [])
     }
 
+    /// The exposure card counts the `os_version` rows against every Mac, so the note names it
+    /// beside the version card, and only where it has a figure to draw.
+    func testThePostureNoteNamesTheExposureCardOnlyWhenItHasAFigure() {
+        let none: [SecurityScoreFactor] = []
+        XCTAssertEqual(
+            SecurityPostureService.wholeFleetFigures(
+                [], factors: none, hasVersions: true, hasExposure: true),
+            ["macOS Version Distribution", "Actively Exploited Vulnerabilities"])
+        XCTAssertEqual(
+            SecurityPostureService.wholeFleetFigures(
+                [], factors: none, hasVersions: true, hasExposure: false),
+            ["macOS Version Distribution"], "no cached feed, no figure")
+    }
+
     func testTheHtmlNoteNamesTheVersionDistributionItsChartDraws() throws {
         try fixture.install()
         let (report, inputs) = try fixture.inputs()

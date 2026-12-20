@@ -123,10 +123,13 @@ struct SecurityPostureService: Sendable {
             let factors = config?.resolvedScoreFactors
                 ?? policy.resolvedScoreFactors(agents: [], baselines: [])
             snapshot.scoreFactors = factors
+            snapshot.exposure = SOFAScoreFeed.load(dataDir: dir).map { feed in
+                ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
+                                          feed: feed, now: Date())
+            }
             if var note = snapshot.scopeNote {
-                note.wholeFleetFigures = wholeFleetFigures(
-                    note.wholeFleetFigures, factors: factors,
-                    hasVersions: !snapshot.osVersions.isEmpty)
+                note.wholeFleetFigures = namedWholeFleetFigures(
+                    note.wholeFleetFigures, snapshot: snapshot, factors: factors)
                 snapshot.scopeNote = note
             }
             snapshot.scoreMeasures = measures(
@@ -134,10 +137,6 @@ struct SecurityPostureService: Sendable {
             snapshot.staleDays = config?.thresholds?.resolvedStaleDays ?? 30
             snapshot.staleBasis = SecurityScoreInputs.checkedInRule(
                 config: config, dataDir: dir).basis
-            snapshot.exposure = SOFAScoreFeed.load(dataDir: dir).map { feed in
-                ExploitedExposure.compute(snapshot.osVersions.map { ($0.osVersion, $0.count) },
-                                          feed: feed, now: Date())
-            }
             return snapshot
         } catch let LoadError.decodeFailed(reason) {
             return .failed(L("Couldn't read the latest security snapshot — \(reason)."))
@@ -146,14 +145,37 @@ struct SecurityPostureService: Sendable {
         }
     }
 
+    /// The whole-fleet figures the note names for what the screen draws. With no kept Mac the
+    /// empty state draws the Action Items card alone (`keepsActionItemsWithNoKeptMac`), so it
+    /// names that card and nothing hidden; any other state names `wholeFleetFigures`.
+    private static func namedWholeFleetFigures(
+        _ named: [String], snapshot: Snapshot, factors: [SecurityScoreFactor]
+    ) -> [String] {
+        if snapshot.hasTotal, snapshot.totalDevices == 0 {
+            return keepsActionItemsWithNoKeptMac(snapshot) ? [L("Action Items")] : []
+        }
+        return wholeFleetFigures(
+            named, factors: factors, hasVersions: !snapshot.osVersions.isEmpty,
+            hasExposure: snapshot.exposure != nil)
+    }
+
+    /// Whether the empty state also draws Action Items. With every Mac left out nothing is kept,
+    /// but P0 and P1 are a product's own counts over every Mac, so they still stand.
+    static func keepsActionItemsWithNoKeptMac(_ snapshot: Snapshot) -> Bool {
+        allMacsLeftOutLine(snapshot.scopeNote) != nil && snapshot.wholeFleetCounts != nil
+    }
+
     /// The figures the screen shows that count every Mac whatever the switch says: the note's own
-    /// (Action Items, Agent coverage), the version distribution card (its `os_version` rows are an
-    /// aggregate) and the score's patch and benchmark factors. Each once, in that order.
+    /// (Action Items, Agent coverage), the version distribution and exploited-vulnerability cards
+    /// (the `os_version` rows are an aggregate) and the score's patch and benchmark factors.
+    /// Each once, in that order.
     static func wholeFleetFigures(
-        _ named: [String], factors: [SecurityScoreFactor], hasVersions: Bool
+        _ named: [String], factors: [SecurityScoreFactor], hasVersions: Bool,
+        hasExposure: Bool = false
     ) -> [String] {
         let kinds = Set(factors.map(\.kind))
         let more = (hasVersions ? [L("macOS Version Distribution")] : [])
+            + (hasExposure ? [L("Actively Exploited Vulnerabilities")] : [])
             + (kinds.contains(.patchCompliance) ? [L("Patch compliance")] : [])
             + (kinds.contains(.mscp) ? [L("Compliance benchmark")] : [])
         return named + more.filter { !named.contains($0) }

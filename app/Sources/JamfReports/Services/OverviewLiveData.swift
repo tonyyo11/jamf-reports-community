@@ -300,21 +300,26 @@ enum OverviewLiveDataLoader {
 
     /// The Macs an agent share divides by. An agent's installed count counts every Mac that
     /// reports (its `ea-results` rows cannot be joined to the managed flag), so with the scope on
-    /// it divides by the whole fleet the summary's EDR figure divides by (`wholeMacs`): the count
-    /// the day's marker stored, else (a day written before it) the kept Macs plus the ones the
-    /// marker says it left out, or on a day whose total was already managed-only the day's total
-    /// plus the overview's own unmanaged count, since the marker holds only the rows this login
-    /// reads. `overviewUnmanaged` is `OverviewLiveData`'s, today's, so only that fallback is
-    /// approximate. A stored count below the kept Macs is damaged and falls back.
+    /// it divides by the whole fleet the summary's EDR figure divides by (`wholeMacs`).
+    /// A day whose aggregate counted every Mac holds the kept Macs plus the ones the marker says it
+    /// left out, exactly what the writer stored, so the stored count is not read there: a value
+    /// that differs is damaged. A day whose total was already managed-only holds only the rows this
+    /// login reads in `macsLeftOut`, so it reads the count the marker stored (not below the day's
+    /// kept Macs), else the day's total plus the overview's own unmanaged count.
+    /// `overviewUnmanaged` is `OverviewLiveData`'s, today's, so only that fallback is approximate.
+    /// A scoped day whose left-out count cannot be read has no whole fleet: 0, as with no summary,
+    /// which every agent card reads as an unknown fleet (`fleetCount <= 0`), never as no Macs:
+    /// it drops "of N" and keeps the loader's share, over the Macs `ea-results` lists.
     static func wholeFleetMacs(of summary: DailySummary?, overviewUnmanaged: Int? = nil) -> Int {
         guard let summary else { return 0 }
         guard let marker = summary.fleetScope, marker.macsKey != nil else {
             return summary.totalDevices
         }
+        guard marker.macsBase?.hasSuffix(DailySummary.managedOnlyBaseSuffix) == true else {
+            return marker.macsLeftOut.map { summary.totalDevices + $0 } ?? 0
+        }
         if let whole = marker.macsWholeFleet, whole >= summary.totalDevices { return whole }
-        let managedOnly = marker.macsBase?.hasSuffix(DailySummary.managedOnlyBaseSuffix) == true
-        return summary.totalDevices + ((managedOnly ? overviewUnmanaged : nil)
-            ?? marker.macsLeftOut ?? 0)
+        return (overviewUnmanaged ?? marker.macsLeftOut).map { summary.totalDevices + $0 } ?? 0
     }
 
     /// Agent cards as a share of `fleet`, the latest summary's device count —

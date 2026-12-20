@@ -21,4 +21,15 @@ final class ManagementHealthSectionTests: XCTestCase {
             PageTableMetrics.pillColumn(french, floor: 86, glyph: false) + 10, 96,
             "set up: French pills push the title past the old fixed indent")
     }
+
+    /// The literals the page had before the indent followed the gutter: a fixed 96 pt. The
+    /// test above restates the formula, so it cannot tell a return to that fixed value from the
+    /// fix; these can.
+    func testTheEnglishIndentIsTheOldFixedOneAndFrenchPastIt() {
+        XCTAssertEqual(
+            ManagementHealthSection.breakdownIndent(pills: ["GAP", "WARNING"], glyph: false), 96)
+        XCTAssertGreaterThan(
+            ManagementHealthSection.breakdownIndent(
+                pills: ["ÉCART", "AVERTISSEMENT"], glyph: false), 96)
+    }
 }

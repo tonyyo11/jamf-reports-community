@@ -29,6 +29,14 @@ extension WorkspaceStore {
         "\(fleetOverviewLoadKey)|\(percentFormat.decimals)|\(overviewReloadCount)"
     }
 
+    /// The task id of a screen that paints the saved scope (`FleetScope.load`):
+    /// `overviewHealthLoadKey`, which a profile switch, a config save and the end of a collect or
+    /// a background run raise, plus the screen's own Refresh count. A screen keyed on its source
+    /// alone shows the old setting after a save made in another window until a tab switch.
+    func savedScopeLoadKey(reloads: Int = 0) -> String {
+        "\(overviewHealthLoadKey)|\(reloads)"
+    }
+
     /// The active workspace's `alerts.rules`; unreadable when config.yaml exists and does not
     /// decode, so the block can say it fell back to the built-in levels. Same reader as
     /// `AlertLevel.load`.
