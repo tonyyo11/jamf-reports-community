@@ -3,7 +3,9 @@ import XCTest
 @testable import JamfReports
 
 /// Opening, covering and ending Present (spec §3, §4), with a fake window registry and stubbed
-/// summary check and load, so no test reads a workspace on disk.
+/// summary check and load, so no test reads a real workspace: the saved-scope test writes a
+/// config.yaml into a temporary one (`workspaceWithScope`) and the School test loads one that
+/// does not exist.
 @MainActor
 final class PresentControllerTests: XCTestCase {
     final class FakeRegistry: MainWindowRegistry {

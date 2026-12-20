@@ -438,8 +438,12 @@ Each decision gives the options, the recommendation first, and where the recomme
     no such file is keyed by its `computers` rows alone. Limits: a second collect on one day or a
     pruned file can move a Mac with no flag of its own between Left Scope and Back in Scope, and a
     day whose compliance collect failed is keyed by `computers` alone where the summary may have
-    used an older compliance file within the cache age. The drift says nothing when a day's
-    compliance file will not read; the keys carry it as `unreadable` and no surface shows it yet.
+    used an older compliance file within the cache age. A collect that crosses midnight saves
+    its `computers` and `device-compliance` files on two local days, so the day short of its
+    compliance file is keyed by `computers` alone: the drift pairs the files by day, not by
+    collect. A day whose compliance file will not read is keyed the same way, the keys carry
+    it as `unreadable`, and the Fleet Drift tab's drill-down says which days were placed by
+    the `computers` rows alone.
 *   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
     identifier several of its records share is counted as ambiguous, not as moved by the scope,
     as the counted list already treats it.
