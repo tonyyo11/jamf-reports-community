@@ -612,6 +612,21 @@ final class MembershipByKeysTests: XCTestCase {
                        "two left out and nothing in the list: no link")
     }
 
+    /// A row carrying `id` and `general.id` of different values: the keys, the dates and the
+    /// Devices record read the one the top level holds, which is where Jamf Pro's list puts it.
+    func testTheKeysTheDatesAndTheDeviceRecordReadOneIDFromARowCarryingTwo() {
+        let row: [String: Any] = [
+            "id": 7, "general": ["id": "9", "name": "a"], "hardware": ["serialNumber": "S1"],
+        ]
+        XCTAssertEqual(ComputerDates(identifiersOf: row).jamfID, "7")
+        XCTAssertEqual(ComputerDates(item: row).jamfID, "7")
+        XCTAssertEqual(DeviceInventoryService.recordFromComputer(row, source: "computers").jamfID,
+                       "7")
+        let older: [String: Any] = ["general": ["id": "9", "name": "a"]]
+        XCTAssertEqual(DeviceInventoryService.recordFromComputer(older, source: "computers").jamfID,
+                       "9", "a row with no top-level id still reads the older shape")
+    }
+
     /// The keys join on identifiers and a flag only: the identifier-only decode must read them
     /// exactly as the full decode does, whatever shape the row has.
     func testTheKeysDecodeReadsIdentifiersAndFlagAsTheFullDecodeDoes() {

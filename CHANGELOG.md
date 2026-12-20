@@ -588,6 +588,7 @@ versions in this repository map to git tags.
 - Changing the automation setting no longer sends the "Automation is off" card while the background item is still being registered, when it read as off before Login Items had answered and used up that day's card. The setting is applied with one check instead of two, so the banner and the schedule rows are dated when the change finishes.
 - The Security coverage row no longer says a link opens the devices whose own flag says unmanaged when that list is empty and no link is drawn.
 - The Security coverage row's Unmanaged left out figure links to Devices whenever its list holds Macs, including when nothing is left out and a kept Mac's own flag says unmanaged.
+- A Mac row that carries both a top-level ID and a general ID is placed by the same ID in the Unmanaged keys and in Devices; the top-level one is read first, as the dates already did.
 
 ## [2.12.0] - 2026-11-23
 

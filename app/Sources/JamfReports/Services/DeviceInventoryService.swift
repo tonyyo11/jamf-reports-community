@@ -582,10 +582,9 @@ extension DeviceInventoryService {
         let flat = flattened(item)
         let name = first(flat, ["general.name", "name", "general.displayName"])
         let serial = first(flat, ["hardware.serialNumber", "serialNumber", "general.serialNumber"])
-        let jamfID = firstNumericID(
-            flat,
-            ["general.id", "id", "computerId", "computer_id", "general.computerId"]
-        )
+        // `ComputerDates.jamfID` first: the keys and the dates read the same two keys the same way.
+        let jamfID = ComputerDates.jamfID(of: item)
+            ?? firstNumericID(flat, ["computerId", "computer_id", "general.computerId"])
         var record = DeviceInventoryRecord.empty(id: recordID(name: name, serial: serial, jamfID: jamfID), source: source)
         record.jamfID = jamfID
         record.managementID = nilIfEmpty(first(flat, ["general.managementId", "managementId"]))
