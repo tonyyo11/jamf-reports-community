@@ -231,10 +231,11 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     static let configUnreadableNote = "(config.yaml unreadable)"
 
     /// The pin for a workspace seen for the first time. What is already in the shared file may
-    /// have been written by a peer, so a folder outside the workspace, a `delete` retention,
-    /// Protect backups on synced storage turned on, a timestamp authority and a Platform profile
-    /// other than the workspace's own are pinned as unconfirmed: every run uses the safe value
-    /// for them until one Confirm. The webhook host and the other keys are trust-on-first-use.
+    /// have been written by a peer, so a folder or file outside the workspace (the logo
+    /// included), a `delete` retention, Protect backups on synced storage turned on, a timestamp
+    /// authority and a Platform profile other than the workspace's own are pinned as
+    /// unconfirmed: every run uses the safe value for them until one Confirm. The webhook host
+    /// and the other keys are trust-on-first-use.
     static func firstPin(
         current: SharedConfigPin, workspace: URL, profile: String
     ) -> SharedConfigPin {
@@ -264,6 +265,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             (.dataDir, current.dataDir), (.historicalDir, current.historicalDir),
             (.retentionArchiveDir, current.retentionArchiveDir),
             (.htmlHistoryFile, current.htmlHistoryFile),
+            (.brandingLogoPath, current.brandingLogoPath),
         ]
         var waiting = folders.filter { outside($0.1) }.map(\.0)
         if current.retentionMode == RetentionConfig.Mode.delete.rawValue {
