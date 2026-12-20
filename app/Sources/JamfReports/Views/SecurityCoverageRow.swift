@@ -198,7 +198,7 @@ func securityCoverageAllLeftOutPreview() -> some View {
 /// The row when the keys leave a Mac out under a blank flag and keep another under one that says
 /// unmanaged, so the left-out figure and the list it opens differ and the caption shows.
 @MainActor
-func securityCoverageLeftOutCaptionPreview() -> some View {
+func securityCoverageLeftOutCaptionPreview(blankFlagMacs: Int = 2) -> some View {
     func mac(_ key: String, flag: Bool?, kept: Bool) -> FleetDevice {
         var device = FleetDevice(
             key: key, source: .jamfProComputer, platform: .macOS, name: key, sourceID: key,
@@ -212,7 +212,7 @@ func securityCoverageLeftOutCaptionPreview() -> some View {
         devices: [
             mac("m1", flag: true, kept: true), mac("m2", flag: false, kept: true),
             mac("m3", flag: nil, kept: false), mac("m4", flag: nil, kept: false),
-        ],
+        ].prefix(2 + blankFlagMacs).map { $0 },
         counted: [.securityCloud], inventory: .jamfPro, protect: nil, securityCloud: nil,
         withheld: [:], dates: .init(), layerHistory: [], scope: FleetScope(excludesUnmanaged: true))
     return SecurityCoverageRow(coverage: coverage, notice: nil)
@@ -227,6 +227,9 @@ func securityCoverageLeftOutCaptionPreview() -> some View {
 #Preview("Security coverage, every device left out") { securityCoverageAllLeftOutPreview() }
 #Preview("Security coverage, left-out figure and list differ") {
     securityCoverageLeftOutCaptionPreview()
+}
+#Preview("Security coverage, equal counts of different devices") {
+    securityCoverageLeftOutCaptionPreview(blankFlagMacs: 1)
 }
 #Preview("Security coverage") { securityCoveragePreview() }
 #endif

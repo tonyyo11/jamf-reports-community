@@ -44,11 +44,15 @@ enum SecurityCoverage {
     /// answer, the one every figure of the line is made from; the list is the Unmanaged devices,
     /// which is by the device's own flag and so can hold other devices (a Mac the keys keep under
     /// a flag that says unmanaged, or one they leave out under a blank flag). The row says so
-    /// when the two differ.
+    /// when the devices left out are not the devices the list holds.
     struct LeftOut: Sendable, Equatable {
         let count: Int
         /// The Unmanaged list and its own count.
         let listed: Figure
+        /// The devices left out are not the devices the list holds. Compared by device, not by
+        /// count: one Mac left out under a blank flag and one kept Mac whose flag says unmanaged
+        /// are two different devices and two counts of one.
+        let differs: Bool
 
         /// What the row shows: the keys' count, linking the Unmanaged list unchanged (it carries
         /// its own count, so the list states no difference; the row's caption does).
@@ -56,8 +60,6 @@ enum SecurityCoverage {
 
         /// The link opens a list with devices in it.
         var opensDevices: Bool { listed.count > 0 }
-
-        var differs: Bool { count != listed.count }
     }
 
     struct Line: Sendable, Equatable {
@@ -347,9 +349,13 @@ enum SecurityCoverage {
 
         /// The devices of the line's platforms the scope leaves out, with the Unmanaged list.
         func leftOut() -> LeftOut {
-            LeftOut(
-                count: devices.filter { platforms.contains($0.platform) && !scope.keeps($0) }.count,
-                listed: figure([.reading(.managed, .off)]))
+            let out = devices.filter { platforms.contains($0.platform) && !scope.keeps($0) }
+            let list = figure([.reading(.managed, .off)])
+            // The rows the link's list shows, by the key the list itself identifies a device by.
+            let listed = list.query.apply(to: devices, resolved: .none).rows
+            return LeftOut(
+                count: out.count, listed: list,
+                differs: Set(out.map(\.key)) != Set(listed.map(\.key)))
         }
 
         /// The reason the layer's list is unusable for this line's devices: every device that has
@@ -438,11 +444,11 @@ enum SecurityCoverageText {
     /// Where Managed would read every kept device as managed (`Line.leftOut`).
     static var leftOutLabel: String { L("Unmanaged left out") }
 
-    /// The line under the left-out figure when the list it opens holds another number of devices:
-    /// the figure is the keys' answer, the list is by each device's own flag. Nil when they agree.
+    /// The line under the left-out figure when the list it opens holds other devices: the figure
+    /// is the keys' answer, the list is by each device's own flag. Nil when they are the same.
     static func leftOutCaption(_ leftOut: SecurityCoverage.LeftOut) -> String? {
         guard leftOut.differs else { return nil }
-        return L("The link opens the devices whose own flag says unmanaged: \(leftOut.listed.count).")
+        return L("The link opens the devices whose own flag says unmanaged: \(leftOut.listed.count). They are not the devices counted here.")
     }
     static var noIdentifierLabel: String { L("No identifier or ambiguous") }
 

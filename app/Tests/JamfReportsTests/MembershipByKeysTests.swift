@@ -515,8 +515,34 @@ final class MembershipByKeysTests: XCTestCase {
         XCTAssertTrue(left.opensDevices)
         XCTAssertEqual(
             SecurityCoverageText.leftOutCaption(left),
-            "The link opens the devices whose own flag says unmanaged: 1.")
+            "The link opens the devices whose own flag says unmanaged: 1. "
+                + "They are not the devices counted here.")
         XCTAssertEqual(try XCTUnwrap(coverage.macs).devices.count, 2, "m1 and m2 are counted")
+    }
+
+    /// One Mac left out under a blank flag and one kept Mac whose flag says unmanaged: the two
+    /// counts are 1 and 1 and the devices are not the same, so the caption still shows.
+    func testTheCaptionShowsWhenTheCountsAreEqualButTheDevicesAreNot() throws {
+        func mac(_ key: String, reads: Bool?, kept: Bool) -> FleetDevice {
+            var mac = device(scopeKept: kept, managed: reads)
+            mac.key = key
+            mac.layers[.securityCloud] = .record
+            return mac
+        }
+        let coverage = SecurityCoverage.compute(
+            devices: [
+                mac("m1", reads: true, kept: true), mac("m2", reads: false, kept: true),
+                mac("m3", reads: nil, kept: false),
+            ],
+            counted: [.securityCloud], inventory: .jamfPro, protect: nil, securityCloud: nil,
+            withheld: [:], dates: .init(), layerHistory: [], scope: on)
+        let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
+        XCTAssertEqual([left.count, left.listed.count], [1, 1])
+        XCTAssertTrue(left.differs, "m3 is left out, m2 is listed")
+        XCTAssertEqual(
+            SecurityCoverageText.leftOutCaption(left),
+            "The link opens the devices whose own flag says unmanaged: 1. "
+                + "They are not the devices counted here.")
     }
 
     func testTheCaptionIsAbsentWhenTheCountAndTheListAgree() throws {
@@ -528,6 +554,7 @@ final class MembershipByKeysTests: XCTestCase {
             securityCloud: nil, withheld: [:], dates: .init(), layerHistory: [], scope: on)
         let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
         XCTAssertEqual([left.count, left.listed.count], [1, 1])
+        XCTAssertFalse(left.differs, "the one left out is the one listed")
         XCTAssertNil(SecurityCoverageText.leftOutCaption(left))
     }
 
@@ -549,8 +576,54 @@ final class MembershipByKeysTests: XCTestCase {
         let left = try XCTUnwrap(try XCTUnwrap(coverage.macs).leftOut)
         XCTAssertEqual([left.count, left.listed.count], [2, 0])
         XCTAssertFalse(left.opensDevices, "the Unmanaged list holds none of them")
-        XCTAssertEqual(SecurityCoverageText.leftOutCaption(left),
-                       "The link opens the devices whose own flag says unmanaged: 0.")
+        XCTAssertEqual(
+            SecurityCoverageText.leftOutCaption(left),
+            "The link opens the devices whose own flag says unmanaged: 0. "
+                + "They are not the devices counted here.")
+    }
+
+    /// The keys join on identifiers and a flag only: the identifier-only decode must read them
+    /// exactly as the full decode does, whatever shape the row has.
+    func testTheKeysDecodeReadsIdentifiersAndFlagAsTheFullDecodeDoes() {
+        let rows: [[String: Any]] = [
+            ["id": "12", "general": ["name": "a"], "hardware": ["serialNumber": " ab1 "],
+             "managed": false],
+            ["id": 13, "general": ["serialNumber": "S2", "managed": "true"]],
+            ["general": ["id": "14", "remoteManagement": ["managed": false]],
+             "hardware": ["serialNumber": ""]],
+            ["id": true, "isManaged": "No", "hardware": ["serialNumber": "S4"]],
+            ["id": "x1", "general": [:]],
+            [:],
+        ]
+        for row in rows {
+            let light = ComputerDates(identifiersOf: row)
+            let full = ComputerDates(item: row)
+            XCTAssertEqual(light.jamfID, full.jamfID, "\(row)")
+            XCTAssertEqual(light.serial, full.serial, "\(row)")
+            XCTAssertEqual(light.managedFlag.text, full.managedFlag.text, "\(row)")
+        }
+    }
+
+    /// Dates handed in for the rows are used when there is one per row, and ignored when the
+    /// count does not match: the keys answer the same either way.
+    func testKeysBuiltOnTheLoadersDecodedRowsAnswerAsKeysBuiltOnTheRows() {
+        let computers = [
+            mac("a", id: "1", serial: "SA", managed: false), mac("b", id: "2", serial: "SB"),
+            mac("c", id: "3", serial: "SC", managed: true),
+        ]
+        let compliance = [comp("b", serial: "SB", managed: false)]
+        let plain = UnmanagedKeys.make(computers: computers, compliance: compliance)
+        let shared = UnmanagedKeys.make(
+            computers: computers, compliance: compliance,
+            computerDates: computers.map { ComputerDates(item: $0) })
+        let wrongCount = UnmanagedKeys.make(
+            computers: computers, compliance: compliance, computerDates: [])
+        for other in [shared, wrongCount] {
+            XCTAssertEqual(
+                [other?.macCount, other?.placedCount, other?.unmanagedCount],
+                [plain?.macCount, plain?.placedCount, plain?.unmanagedCount])
+            XCTAssertEqual(plain?.unmanagedCount, 2, "a by flag, b by its compliance row")
+        }
     }
 
     // MARK: - Cost

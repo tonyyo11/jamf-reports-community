@@ -257,7 +257,8 @@ struct UnmanagedKeys: Sendable {
     let unreadable: Set<Source>
 
     fileprivate init(
-        computers: [[String: Any]], compliance: [[String: Any]], unreadable: Set<Source> = []
+        computers: [[String: Any]], compliance: [[String: Any]], unreadable: Set<Source> = [],
+        computerDates: [ComputerDates]? = nil
     ) {
         self.unreadable = unreadable
         var byComplianceSerial: [String: String] = [:]
@@ -270,8 +271,10 @@ struct UnmanagedKeys: Sendable {
         for serial in sharedSerials { byComplianceSerial[serial] = nil }
         var macs: [ComputerDates] = []
         var seenSerials: Set<String> = []
-        for row in computers {
-            var mac = ComputerDates(item: row)
+        // The rows decoded already (the loader's), else the identifiers and flag of each row.
+        let decoded = computerDates?.count == computers.count
+            ? computerDates ?? [] : computers.map { ComputerDates(identifiersOf: $0) }
+        for var mac in decoded {
             var text = mac.managedFlag.text
             if let serial = Self.key(mac.serial) {
                 seenSerials.insert(serial)
@@ -289,11 +292,13 @@ struct UnmanagedKeys: Sendable {
                 serial: serial, managedState: byComplianceSerial[serial] ?? ""))
         }
         let index = ComputerDateIndex(macs)
-        let placed = macs.filter { Self.isPlaced($0, in: index) }
+        // One lookup per Mac: the join normalises the identifiers each time it is asked.
+        let isPlaced = macs.map { Self.isPlaced($0, in: index) }
+        let placed = zip(macs, isPlaced).filter(\.1).map(\.0)
         self.index = index
-        unplacedBySerial = macs.filter { !Self.isPlaced($0, in: index) }
-            .reduce(into: [:]) { counts, mac in
-                if let serial = Self.key(mac.serial) { counts[serial, default: 0] += 1 }
+        unplacedBySerial = zip(macs, isPlaced).filter { !$0.1 }
+            .reduce(into: [:]) { counts, pair in
+                if let serial = Self.key(pair.0.serial) { counts[serial, default: 0] += 1 }
             }
         macCount = macs.count
         placedCount = placed.count
@@ -303,10 +308,11 @@ struct UnmanagedKeys: Sendable {
         // Counted by Outreach's own rule on the row, not the merged flag: a compliance-only
         // "unmanaged" on a flag-less row leaves the Mac out of the figures, but Outreach does
         // not list it as binary missing.
-        unmanagedNoBinaryCount = zip(macs.prefix(computers.count), computers).filter { mac, row in
-            Self.isPlaced(mac, in: index) && BinaryMissing.managed(mac.managedFlag.text) == false
-                && BinaryMissing.isMissing(computer: row)
-        }.count
+        unmanagedNoBinaryCount = zip(zip(macs, isPlaced).prefix(computers.count), computers)
+            .filter { pair, row in
+                pair.1 && BinaryMissing.managed(pair.0.managedFlag.text) == false
+                    && BinaryMissing.isMissing(computer: row)
+            }.count
     }
 
     /// A row carrying all of the Mac's own identifiers finds it. This is the lookup `result`
@@ -337,16 +343,19 @@ struct UnmanagedKeys: Sendable {
 
     /// The keys over the rows of the two sources, built whatever the switch says
     /// (`FleetScope.unmanagedKeys` is the switch-guarded entry). A source the caller could not
-    /// read is nil; nil when neither could be read.
+    /// read is nil; nil when neither could be read. `computerDates` are the `computers` rows
+    /// already decoded (`DeviceRecordMerger.computerDates`), used when there is one per row.
     static func make(
-        computers: [[String: Any]]?, compliance: [[String: Any]]?
+        computers: [[String: Any]]?, compliance: [[String: Any]]?,
+        computerDates: [ComputerDates]? = nil
     ) -> UnmanagedKeys? {
         guard computers != nil || compliance != nil else { return nil }
         var unreadable: Set<Source> = []
         if computers == nil { unreadable.insert(.computers) }
         if compliance == nil { unreadable.insert(.compliance) }
         return UnmanagedKeys(
-            computers: computers ?? [], compliance: compliance ?? [], unreadable: unreadable)
+            computers: computers ?? [], compliance: compliance ?? [], unreadable: unreadable,
+            computerDates: computerDates)
     }
 
     static func key(_ value: String?) -> String? {
