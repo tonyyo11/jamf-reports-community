@@ -85,7 +85,7 @@ final class OnboardingFlowJamfCLIProbeTests: XCTestCase {
         let found = installation(version: "1.31.1")
         let flow = OnboardingFlow(installationProbe: {
             log.record()
-            release.wait()
+            _ = release.wait(timeout: .now() + 30)  // bounded, as the loop below is
             return found
         })
         let refresh = Task { await flow.refreshJamfCLIStatus() }

@@ -43,18 +43,67 @@ final class SourceTimingServiceTests: XCTestCase {
         _ = useTemporaryTickLock()
         let plan = timingPlan(protect: "lab-protect", securityCloud: "lab-security")
         let executor = StubTimingExecutor()
-        _ = try await run(
+        let result = try await run(
             kinds: ["computers", "protect-overview", ReportEngine.securityRiskKind],
             executor: executor,
             dependencies: timingDependencies(
                 plan: plan, protect: "lab-protect", securityCloud: "lab-security",
                 directory: try timingTempFolder()))
         XCTAssertEqual(executor.asks.map(\.profile), ["lab", "lab-protect", "lab-security"])
+        XCTAssertEqual(
+            result.record.commands.map(\.login), ["lab", "lab-protect", "lab-security"],
+            "the record names the profile each command was started as")
+    }
+
+    /// The field is the `--profile` value and nothing else; a command nothing started has none,
+    /// which reads as unknown and never as the workspace's login.
+    func testOnlyAStartedCommandNamesALogin() async throws {
+        _ = useTemporaryTickLock()
+        let plan = timingPlan(protect: "lab-protect", skip: ["scripts"])
+        let protectKind = try XCTUnwrap(plan.sources.first { $0.product == .protect }).kind
+        let executor = StubTimingExecutor(failing: ["computers"])
+        let result = try await run(
+            kinds: ["computers", "scripts", protectKind], executor: executor,
+            dependencies: timingDependencies(
+                plan: plan, protect: "lab-protect", directory: try timingTempFolder(),
+                loginAllowed: { _, product, _ in product != .protect }))
+        XCTAssertEqual(
+            result.record.commands.map(\.outcome), [.launchFailed, .skipped, .skipped])
+        XCTAssertEqual(
+            result.record.commands.map(\.login), ["lab", nil, nil],
+            "a failed start was still a start as that login; a plan skip and a held login were not")
+    }
+
+    /// The stub executor accepts any name, so this is the store's own rule: a name the launcher
+    /// would refuse is never kept, whole or cut.
+    func testALoginThatIsNotAUsableProfileNameIsNeverStored() async throws {
+        _ = useTemporaryTickLock()
+        for name in [String(repeating: "p", count: 200), "lab\u{7}x", " lab"] {
+            let executor = StubTimingExecutor()
+            let result = try await SourceTimingService.run(
+                profile: name, kinds: ["computers"], executor: executor,
+                dependencies: timingDependencies(directory: try timingTempFolder()))
+            XCTAssertEqual(executor.asks.map(\.profile), [name])
+            XCTAssertNil(result.record.commands[0].login, name)
+            XCTAssertTrue(result.record.isWithinBounds)
+        }
+    }
+
+    /// The same run through the real executor, which refuses the name before it starts anything:
+    /// a launch failure that names no login, since nothing was started as it.
+    func testARefusedLoginIsALaunchFailureAndNamesNoLogin() async throws {
+        _ = useTemporaryTickLock()
+        let result = try await SourceTimingService.run(
+            profile: "lab\u{7}x", kinds: ["computers"],
+            executor: DefaultCLIExecutor(bridge: CLIBridge()),
+            dependencies: timingDependencies(directory: try timingTempFolder()))
+        XCTAssertEqual(result.record.commands.map(\.outcome), [.launchFailed])
+        XCTAssertNil(result.record.commands[0].login)
     }
 
     func testAHeldLockRefusesTheRunAndRunsNothing() async throws {
         _ = useTemporaryTickLock()
-        let started = SourceTimingFlag(), finish = SourceTimingFlag()
+        let started = TestFlag(), finish = TestFlag()
         defer { finish.set() }
         let collect = Task { @MainActor in
             try await CLIBridge.holdingTickLock {
@@ -250,7 +299,7 @@ final class SourceTimingServiceTests: XCTestCase {
 
     func testCancellingStopsTheRunningCommandAndRecordsTheRestCancelled() async throws {
         _ = useTemporaryTickLock()
-        let entered = SourceTimingFlag(), release = SourceTimingFlag()
+        let entered = TestFlag(), release = TestFlag()
         let executor = StubTimingExecutor(
             captures: ["computers": timingCapture(timingCall("/api/v4/computers-inventory"))],
             beforeAnswer: { _ in
@@ -513,25 +562,6 @@ final class SourceTimingServiceTests: XCTestCase {
 
     private func permissions(_ url: URL) throws -> Int {
         (try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int ?? 0) & 0o777
-    }
-}
-
-final class SourceTimingFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
-
-    struct TimedOut: Error {}
-
-    /// Waits for the flag, and throws at `limit` instead of polling for ever: a child that ended
-    /// before it raised the flag fails the test rather than hanging it.
-    func wait(limit: Duration = .seconds(60)) async throws {
-        let end = ContinuousClock.now + limit
-        while !isSet {
-            guard ContinuousClock.now < end else { throw TimedOut() }
-            try await Task.sleep(for: .milliseconds(10))
-        }
     }
 }
 

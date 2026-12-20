@@ -17,12 +17,8 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
             ("policy-status", "policy-status"), ("computers-list", "computers"),
             ("mobile-devices-list", "mobile-devices-list"),
         ] {
-            try FileManager.default.createDirectory(
-                at: dataDir.appendingPathComponent(folder).deletingLastPathComponent(),
-                withIntermediateDirectories: true)
-            try FileManager.default.copyItem(
-                at: TestFixtures.dir("jamf-cli-data/\(kind)"),
-                to: dataDir.appendingPathComponent(folder))
+            try TestFixtures.copyDir(
+                "jamf-cli-data/\(kind)", to: dataDir.appendingPathComponent(folder))
         }
         return HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
     }
@@ -35,6 +31,33 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         let html = report.buildSecurityControls(inputs).html
         XCTAssertTrue(html.contains("on for 1 of 101 Macs"), html)
         XCTAssertTrue(html.contains("not reported: 100"), html)
+    }
+
+    /// With no Mac reporting a control there is no share to name a base for: no figure, no
+    /// colour and no "on for 0 of N" line, only how many did not report.
+    func testATileNoMacReportedHasNoFigureColourOrBaseLine() throws {
+        let report = HtmlReport(
+            config: ReportConfig().withDefaults(),
+            dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        let fleet = SecurityFleetCounts(
+            totalDevices: 10,
+            controls: [
+                .sip: .init(level: .fail, on: 0, fail: 0, warning: 0, notReported: 10),
+                .firewall: .init(level: .fail, on: 4, fail: 5, warning: 0, notReported: 1),
+            ],
+            fileVaultOffHardwareEncrypted: 0)
+        let html = report.buildSummaryTiles(
+            total: 10, fileVaultPct: nil, sipPct: nil, firewallPct: 40, gatekeeperPct: nil,
+            fleet: fleet)
+        let tiles = html.components(separatedBy: "<div class=\"tile ").dropFirst()
+        let sip = try XCTUnwrap(tiles.first { $0.contains(">SIP<") })
+        XCTAssertTrue(sip.hasPrefix("\">"), "no colour class: \(sip)")
+        XCTAssertTrue(sip.contains("tile-value\">\u{2014}<"), sip)
+        XCTAssertTrue(sip.contains("not reported: 10"), sip)
+        XCTAssertFalse(sip.contains("on for"), sip)
+        let firewall = try XCTUnwrap(tiles.first { $0.contains(">Firewall<") })
+        XCTAssertTrue(firewall.contains("on for 4 of 10 Macs"), firewall)
+        XCTAssertTrue(firewall.contains("not reported: 1"), firewall)
     }
 
     func testATileStatesItsStatusInWordsAsWellAsColour() {
@@ -179,6 +202,18 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
             "@media (prefers-contrast: more) {\n  :root[data-theme=\"light\"] { --accent-text:"))
         XCTAssertTrue(css.contains("--accent-text: #2D5EA2 !important"),
                       "print is the light page, so it takes the light accent text")
+    }
+
+    /// At 320 px the page must not scroll sideways (header buttons, the footer's 64-character
+    /// hash) and a link in the attention list is a 24 px target (WCAG 2.5.8). Measured in the
+    /// in-app browser on the fixture report; this pins the rules that did it.
+    func testTheHeaderWrapsTheFooterHashBreaksAndAttentionLinksReach24Px() {
+        let css = reportCSS
+        XCTAssertTrue(css.contains("flex-wrap: wrap; gap: 1rem; }"), "the header row wraps")
+        XCTAssertTrue(css.contains(".header-content > :first-child { flex: 1 1 18rem; min-width: 0; }"))
+        XCTAssertTrue(css.contains(".header-actions { display: flex; flex-wrap: wrap;"))
+        XCTAssertTrue(css.contains("footer code { overflow-wrap: anywhere; }"))
+        XCTAssertTrue(css.contains("align-items: center; min-height: 24px; }"))
     }
 
     /// Dark `--red` is drawn as text on the cards and page backgrounds.

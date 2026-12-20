@@ -28,7 +28,7 @@ final class SourceTimingReviewTests: XCTestCase {
     func testTheResultIsWrittenWhileTheHoldIsStillOn() async throws {
         _ = useTemporaryTickLock()
         let folder = try timingTempFolder()
-        let holds = SourceTimingFlag()
+        let holds = TestFlag()
         let base = timingDependencies(directory: folder)
         var dependencies = base
         dependencies.directory = { profile in
@@ -73,6 +73,38 @@ final class SourceTimingReviewTests: XCTestCase {
         XCTAssertEqual(result.record.commands.map(\.outcome), [.finished, .skipped])
         XCTAssertEqual(
             result.skipReasons[protectKind]?.contains("changed in the shared config.yaml"), true)
+    }
+
+    /// A file saved before the field existed has no login: unknown, and saved back without one.
+    func testAFileWithoutALoginReadsAsUnknownAndIsNotGivenOne() throws {
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: SourceTiming.encoder().encode(record(wallSeconds: 1))) as? [String: Any])
+        var commands = try XCTUnwrap(object["commands"] as? [[String: Any]])
+        XCTAssertNil(commands[0]["login"], "nil is left out, not written as null")
+        commands[0]["login"] = nil
+        object["commands"] = commands
+        let back = try SourceTiming.decoder().decode(
+            SourceTiming.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(back.commands[0].login)
+    }
+
+    /// A hand-made file naming a login no run could have started is unreadable, at the edges of
+    /// what `ProfileService.isValid` accepts: 120 encoded bytes, no control character.
+    func testASavedLoginNoRunCouldHaveStartedIsUnreadable() throws {
+        let folder = try timingTempFolder()
+        let dependencies = timingDependencies(directory: folder)
+        var named = record(wallSeconds: 1)
+        for refused in [String(repeating: "p", count: 121), "lab\u{7}x", " lab"] {
+            named.commands[0].login = refused
+            try saved(named, in: folder)
+            XCTAssertEqual(
+                SourceTimingService.load(profile: "lab", dependencies: dependencies), .unreadable,
+                refused)
+        }
+        named.commands[0].login = String(repeating: "p", count: 120)
+        try saved(named, in: folder)
+        XCTAssertEqual(
+            SourceTimingService.load(profile: "lab", dependencies: dependencies), .result(named))
     }
 
     /// A damaged or hand-made file is "could not read", never a trap on the screen that opens it.

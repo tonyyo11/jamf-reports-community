@@ -131,7 +131,7 @@ final class ManualCollectTickLockTests: XCTestCase {
 
     func testTheLockAndItsBeatEndWhenTheCollectIsCancelled() async throws {
         let (_, lock) = try makeStore()
-        let started = Flag()
+        let started = TestFlag()
         let collect = Task { @MainActor in
             try await CLIBridge.holdingTickLock(beatEvery: .milliseconds(20)) { () -> Int32 in
                 started.set()
@@ -153,18 +153,18 @@ final class ManualCollectTickLockTests: XCTestCase {
     /// its lock and its beat.
     func testASecondHoldWhileOneRunsIsRefusedAndLeavesTheFirstAlone() async throws {
         let (_, lock) = try makeStore()
-        let started = Flag()
-        let finish = Flag()
+        let started = TestFlag()
+        let finish = TestFlag()
         defer { finish.set() }
         let first = Task { @MainActor in
             try await CLIBridge.holdingTickLock { () -> Int32 in
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
                 return 0
             }
         }
         try await waitUntil { started.isSet }
-        let secondRan = Flag()
+        let secondRan = TestFlag()
         do {
             _ = try await CLIBridge.holdingTickLock { () -> Int32 in
                 secondRan.set()
@@ -478,11 +478,4 @@ private final class Recorder: @unchecked Sendable {
     private var recorded: [String] = []
     var values: [String] { lock.withLock { recorded } }
     func record(_ value: String) { lock.withLock { recorded.append(value) } }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }

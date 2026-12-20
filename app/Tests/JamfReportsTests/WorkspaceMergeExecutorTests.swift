@@ -421,15 +421,15 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
     func testMergeHoldRefusesACollect() async throws {
         XCTAssertTrue(CLIBridgeError.mergeInProgress.isCollectRefusal)
         _ = useTemporaryTickLock()
-        let started = Flag(), finish = Flag()
+        let started = TestFlag(), finish = TestFlag()
         defer { finish.set() }
         let merge = Task { @MainActor in
             try await CLIBridge.holdingTickLock(purpose: .merge) {
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
             }
         }
-        while !started.isSet { try await Task.sleep(for: .milliseconds(10)) }
+        try await started.wait()
         do {
             try await CLIBridge.holdingTickLock { }
             XCTFail("a collect must be refused")
@@ -439,13 +439,6 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         finish.set()
         try await merge.value
     }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }
 
 extension WorkspaceMergeExecutorTests {

@@ -71,13 +71,13 @@ final class CollectStatusLineTests: XCTestCase {
     func testTheStatusBarNamesARunningCollectUntilItEnds() async throws {
         let store = try makeStore()
         XCTAssertNil(store.statusLine, "Ready")
-        let started = Flag()
-        let finish = Flag()
+        let started = TestFlag()
+        let finish = TestFlag()
         defer { finish.set() }
         let refresh = Task { @MainActor in
             await store.runTierRefresh(Set(CollectionTier.allCases)) { _, _, _ in
                 started.set()
-                while !finish.isSet { try await Task.sleep(for: .milliseconds(10)) }
+                try await finish.wait()
                 return 0
             }
         }
@@ -151,11 +151,4 @@ private final class Recorder: @unchecked Sendable {
     private var recorded: [String] = []
     var values: [String] { lock.withLock { recorded } }
     func record(_ value: String?) { lock.withLock { recorded.append(value ?? "nil") } }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var raised = false
-    var isSet: Bool { lock.withLock { raised } }
-    func set() { lock.withLock { raised = true } }
 }

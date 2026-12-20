@@ -17,6 +17,14 @@ struct SourceTiming: Codable, Equatable, Sendable {
     /// so a damaged or hand-made value must not reach the card's arithmetic.
     static let maxSeconds = 86_400.0
 
+    /// `login` as a command stores it: only a name the launcher accepts (`ProfileService.isValid`,
+    /// which also bounds its bytes), else nil. A name it refuses started nothing, and the name
+    /// comes from a config.yaml a peer can write, so it must not reach the file, or push it past
+    /// the read cap where the card and the bundle would refuse the result the run just saved.
+    static func storable(login: String) -> String? {
+        ProfileService.isValid(login) ? login : nil
+    }
+
     var schema = SourceTiming.schema
     var startedAt: Date
     var jamfCLIVersion: String?
@@ -37,6 +45,11 @@ struct SourceTiming: Codable, Equatable, Sendable {
         var product: String
         /// The command as Data Sources shows it (`CollectSourcesPlan.Source.command`).
         var command: String
+        /// The jamf-cli profile the command was started as: the name config.yaml holds for the
+        /// row's product (`--profile`), never an account, a URL or a token. Nil for a command
+        /// that was not started and for a file saved before the field existed: unknown, not a
+        /// default login.
+        var login: String?
         var outcome: Outcome
         var exitCode: Int?
         var wallSeconds: Double?
@@ -83,13 +96,14 @@ struct SourceTiming: Codable, Equatable, Sendable {
         fileprivate var slowRank: Int { status == nil ? Int.max : elapsedMs ?? -1 }
     }
 
-    /// False for a record whose times could not come from a run: not finite, negative or over a
-    /// day. `load` refuses such a file as unreadable, as it refuses any other damaged one.
+    /// False for a record whose times could not come from a run (not finite, negative or over a
+    /// day) or that names a login no run could have started. `load` refuses such a file as
+    /// unreadable, as it refuses any other damaged one.
     var isWithinBounds: Bool {
         commands.allSatisfy { command in
             [command.wallSeconds, command.throttleWaitSeconds].allSatisfy {
                 $0.map { $0.isFinite && (0...Self.maxSeconds).contains($0) } ?? true
-            }
+            } && (command.login.map(ProfileService.isValid) ?? true)
         }
     }
 
