@@ -249,11 +249,16 @@ private let previewPlan = WorkspaceMergePlan(
         .preferredColorScheme(.dark)
 }
 
+/// The sample text is what a run prints: the executor's own wording for a file that gained a
+/// second hard link, named by its path from the workspaces folder.
 #Preview("Merge sheet, failed") {
+    let file = ProfileService.workspacesRoot().appendingPathComponent(
+        "Acme-Platform/jamf-cli-data/computers/c_2026-01-01_000000.json")
+    let reason = WorkspaceMergeExecutor.reason(
+        of: BoundedFile.Failure.unreadable(EMLINK), reading: file)
     WorkspaceMergeSheet(
         model: previewModel(.failed(
-            "Merge step 3 did not finish: Acme-Platform/jamf-cli-data/computers/"
-                + "c_2026-01-01_000000.json has another hard link")),
+            WorkspaceMergeExecutor.RunError.step(index: 2, reason: reason).localizedDescription)),
         candidates: ["Acme-Platform"], onFinished: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 440)
         .preferredColorScheme(.dark)
