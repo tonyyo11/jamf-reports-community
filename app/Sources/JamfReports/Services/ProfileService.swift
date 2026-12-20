@@ -315,7 +315,8 @@ enum ProfileService {
     ) -> Bool {
         let root = root ?? workspacesRoot()
         guard hasWorkspace(name, under: root) else { return false }
-        let environment = EnvironmentProfiles.read(workspace: name, under: root)
+        let environment = EnvironmentProfiles.read(
+            workspace: name, under: root, appSupport: appSupport)
         guard environment.protect == name, environment.isProtectOnly else { return false }
         return !confirmedOnly
             || environment.isConfirmedProtectOnly(

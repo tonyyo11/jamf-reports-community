@@ -215,8 +215,10 @@ enum ProtectBackup {
     static func syncedStorageChoice(
         profile: String, config: ReportConfig?, appSupport: URL = AppSupport.directory()
     ) -> SyncedStorageChoice? {
-        let detected = ProfileProductType.detect(from: config, profile: profile)
-        let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
+        let detected = ProfileProductType.detect(
+            from: config, profile: profile, appSupport: appSupport)
+        let environment = EnvironmentProfiles.resolve(
+            config: config, workspace: profile, appSupport: appSupport)
         guard (detected.type == .jamfPro && detected.runsProtect)
                 || environment.isSchoolWithProtect,
               !environment.isConfirmedProtectOnly(workspace: profile, appSupport: appSupport),

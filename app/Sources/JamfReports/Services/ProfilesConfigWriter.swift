@@ -177,7 +177,9 @@ enum ProfilesConfigWriter {
                 throw WriteError.configDoesNotLoad(ConfigLoader.screenText(for: error))
             }
         }
-        var derived = EnvironmentProfiles.resolve(config: config, workspace: profile)
+        // The file's own shape: the block it seeds says what config.yaml says, not what this
+        // Mac's pin holds in its place.
+        var derived = EnvironmentProfiles.resolve(config: config, workspace: profile, pinned: false)
         let seeding = config?.profiles == nil
         if seeding, derived.protectWithoutProfile { throw WriteError.protectHasNoProfile }
         // A Platform write sets the slot itself, so what the workspace's own login is cannot change it.

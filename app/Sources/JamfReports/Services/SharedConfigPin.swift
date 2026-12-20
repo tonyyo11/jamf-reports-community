@@ -81,6 +81,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// `output.file_prefix` as `ExportNaming.validFilePrefix` reads it; "" when absent or unusable.
     /// The log redactor keeps hiding it while config.yaml holds another value.
     var filePrefix: String = ""
+    /// The workspace's product as `EnvironmentProfiles.Product` codes it (`jamf_pro`,
+    /// `jamf_school`, `protect_only`), "" when config.yaml names none. Not a config key: the
+    /// product is derived from the `profiles:` block or `school_cli` (`Key.product`).
+    var product: String = ""
 
     /// One pinned key, named as it is written in config.yaml.
     enum Key: String, CaseIterable, Sendable {
@@ -108,6 +112,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         case collectSkip = "jamf_cli.collect_skip"
         case collectOptIn = "jamf_cli.collect_opt_in"
         case filePrefix = "output.file_prefix"
+        /// Named for what Config Doctor and the banner show; the config keys it comes from are
+        /// the `profiles:` block and `school_cli`, never a key of this name.
+        case product = "product"
 
         /// `text(of:)` with everything a comparison needs: a URL's full hash.
         fileprivate func token(of pin: SharedConfigPin) -> String {
@@ -115,6 +122,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .notifyURL: "\(pin.notifyURLHost) \(pin.notifyURLHash)"
             case .timestampAuthority:
                 "\(pin.timestampAuthorityHost) \(pin.timestampAuthorityHash)"
+            case .product: pin.product
             default: text(of: pin)
             }
         }
@@ -155,6 +163,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .collectSkip: pin.collectSkip
             case .collectOptIn: pin.collectOptIn
             case .filePrefix: pin.filePrefix
+            case .product:
+                EnvironmentProfiles.Product(rawValue: pin.product)?.displayName ?? pin.product
             case .notifyURL: Self.urlText(pin.notifyURLHost, pin.notifyURLHash)
             case .timestampAuthority:
                 Self.urlText(pin.timestampAuthorityHost, pin.timestampAuthorityHash)
@@ -192,6 +202,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .collectSkip: pin.collectSkip = source.collectSkip
             case .collectOptIn: pin.collectOptIn = source.collectOptIn
             case .filePrefix: pin.filePrefix = source.filePrefix
+            case .product: pin.product = source.product
             case .notifyURL:
                 pin.notifyURLHost = source.notifyURLHost
                 pin.notifyURLHash = source.notifyURLHash
@@ -399,14 +410,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// The pinned values as config.yaml holds them now, read the way `WorkspacePaths`,
     /// `RetentionConfig` and `NotifyConfig` read them. Nil when the file is missing or unreadable.
-    static func current(workspace: URL) -> SharedConfigPin? {
+    /// `profile` is the workspace's name, which the product depends on (`school_cli.profile` is
+    /// the workspace's own or another login); without it the product is not read.
+    static func current(workspace: URL, profile: String? = nil) -> SharedConfigPin? {
         let url = workspace.appendingPathComponent("config.yaml")
         guard let text = try? ConfigLoader.readText(at: url) else { return nil }
-        return current(fromYAML: text)
+        return current(fromYAML: text, profile: profile)
     }
 
     /// The pinned values `text` holds, read as `current(workspace:)` reads the file.
-    static func current(fromYAML text: String) -> SharedConfigPin? {
+    static func current(fromYAML text: String, profile: String? = nil) -> SharedConfigPin? {
         guard let root = try? ConfigLoader.rawMapping(fromYAML: text) else { return nil }
         func raw(_ section: String, _ key: String) -> Any? {
             ConfigLoader.rawValue(at: [section, key], in: root)
@@ -466,7 +479,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             collectSkip: collectSkipText(raw("jamf_cli", "collect_skip")),
             collectOptIn: collectOptInText(raw("jamf_cli", "collect_opt_in")),
             filePrefix: ExportNaming.validFilePrefix(
-                ConfigLoader.textValue(raw("output", "file_prefix"))) ?? ""
+                ConfigLoader.textValue(raw("output", "file_prefix"))) ?? "",
+            product: profile.flatMap {
+                EnvironmentProfiles.product(fromRaw: root, workspace: $0)?.rawValue
+            } ?? ""
         )
     }
 
@@ -483,6 +499,35 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     static func collectOptInText(_ raw: Any?) -> String {
         collectSkipNames(collectSkipText(raw))
             .filter(ReportEngine.serverHealthOptInKinds.contains).joined(separator: ", ")
+    }
+
+    private struct CachedProduct: Sendable {
+        let stamp: FileStamp?
+        let product: EnvironmentProfiles.Product?
+    }
+
+    /// By pin file path: `EnvironmentProfiles.resolve` asks on every read, from dozens of
+    /// places, so a call stats the pin and reads it only when it changed.
+    private static let productCache = OSAllocatedUnfairLock(
+        initialState: [String: CachedProduct]())
+
+    /// The product this Mac pinned for `profile`, or nil when it holds none to apply: no pin
+    /// yet (`check` writes the first one, a look never does), a pin from before the key
+    /// existed (the next `check` adopts it), a pin that names no product, or a pin that cannot
+    /// be read, where the file's own product stands as before. A pin file that exists makes the
+    /// shared-config rules apply to the workspace (`appliesTo`), so no sharing switch is read.
+    static func pinnedProduct(profile: String, appSupport: URL) -> EnvironmentProfiles.Product? {
+        guard let url = storeURL(workspace: profile, appSupport: appSupport) else { return nil }
+        let stamp = FileStamp(of: url)
+        if let cached = productCache.withLock({ $0[url.path] }), cached.stamp == stamp {
+            return cached.product
+        }
+        let product = read(profile: profile, appSupport: appSupport).pin.flatMap { pin in
+            pin.pinnedKeys.contains(Key.product.rawValue)
+                ? EnvironmentProfiles.Product(rawValue: pin.product) : nil
+        }
+        productCache.withLock { $0[url.path] = CachedProduct(stamp: stamp, product: product) }
+        return product
     }
 
     static func collectSkipNames(_ text: String) -> [String] {
@@ -551,6 +596,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(pin).write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        productCache.withLock { _ = $0.removeValue(forKey: url.path) }
     }
 
     // MARK: - Who caused a first sight
@@ -806,7 +852,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             onSharedStorage: CloudStorage.isSharedStorage(workspace, syncProbe: syncProbe),
             pinExists: hasPin(profile: profile, appSupport: appSupport))
         else { return .local }
-        return current(workspace: workspace).map(SharedRead.readable) ?? .unreadable
+        return current(workspace: workspace, profile: profile).map(SharedRead.readable)
+            ?? .unreadable
     }
 
     enum ConfirmError: Error, LocalizedError, Equatable {
@@ -1044,7 +1091,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         appSupport: URL = AppSupport.directory()
     ) {
         guard let profile = profile ?? Self.profile(forConfigAt: url),
-              let values = current(fromYAML: written) else { return }
+              let values = current(fromYAML: written, profile: profile) else { return }
         // Every key, the ones the file leaves unset too: a pin left by an earlier workspace of
         // this name would otherwise read a key the old file had as changed (beta 2690). Each is
         // confirmed only while config.yaml still holds what was written.
@@ -1559,5 +1606,7 @@ extension SharedConfigPin {
         collectSkip = try c.decodeIfPresent(String.self, forKey: .collectSkip) ?? ""
         collectOptIn = try c.decodeIfPresent(String.self, forKey: .collectOptIn) ?? ""
         filePrefix = try c.decodeIfPresent(String.self, forKey: .filePrefix) ?? ""
+        // Not in the earlier-pin fallback above, so a pin from before the key adopts it.
+        product = try c.decodeIfPresent(String.self, forKey: .product) ?? ""
     }
 }

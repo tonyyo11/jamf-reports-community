@@ -313,7 +313,10 @@ final class ProtectOnlyCollectTests: XCTestCase {
     // MARK: - Unconfirmed Protect-only on a pinned workspace
 
     /// A shared workspace whose pin holds one `profiles.protect` and whose file now says the
-    /// workspace's own name: a peer's edit, not yet confirmed on this Mac.
+    /// workspace's own name: a peer's edit, not yet confirmed on this Mac. The pin is one from
+    /// before the product was pinned, so these tests judge the file's shape through the Protect
+    /// login's own Confirm; a pin that holds the product keeps Jamf Pro and is covered in
+    /// `SharedConfigProductPinTests`.
     private func unconfirmedProtectOnly(_ root: URL) throws -> String {
         let name = "unconf\(Int.random(in: 1000...9999))"
         let folder = root.appendingPathComponent(name, isDirectory: true)
@@ -322,6 +325,11 @@ final class ProtectOnlyCollectTests: XCTestCase {
         try "shared_workspace:\n  enabled: true\nprofiles:\n  jamf_pro: \(name)\n"
             .write(to: file, atomically: true, encoding: .utf8)
         _ = SharedConfigPin.check(profile: name)
+        let support = AppSupport.directory()
+        var pin = try XCTUnwrap(SharedConfigPin.load(profile: name, appSupport: support))
+        pin.pinnedKeys.removeAll { $0 == SharedConfigPin.Key.product.rawValue }
+        pin.product = ""
+        try SharedConfigPin.save(pin, profile: name, appSupport: support)
         try "shared_workspace:\n  enabled: true\nprofiles:\n  protect: \(name)\n"
             .write(to: file, atomically: true, encoding: .utf8)
         return name

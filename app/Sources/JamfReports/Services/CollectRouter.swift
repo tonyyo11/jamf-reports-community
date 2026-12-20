@@ -31,8 +31,11 @@ extension ProfileProductType {
     ///     defaults to `.jamfPro` with `runsProtect: false` — same behaviour as before
     ///     the router existed, and loud: callers log the nil case before calling this.
     ///   - profile: The workspace's own profile (`EnvironmentProfiles.resolve`).
-    static func detect(from config: ReportConfig?, profile: String) -> DetectedProduct {
-        let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
+    static func detect(
+        from config: ReportConfig?, profile: String, appSupport: URL? = nil
+    ) -> DetectedProduct {
+        let environment = EnvironmentProfiles.resolve(
+            config: config, workspace: profile, appSupport: appSupport)
         return DetectedProduct(
             type: environment.isSchool ? .jamfSchool : .jamfPro,
             runsProtect: environment.runsProtect)
@@ -758,7 +761,8 @@ enum CollectRouter {
     ) -> String? {
         // First: a merged-away or connected login has no folder, and nothing may create one.
         if let refusal = ProfileService.connectedProfileRefusal(of: profile) { return refusal }
-        let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
+        let environment = EnvironmentProfiles.resolve(
+            config: config, workspace: profile, appSupport: appSupport)
         if let refusal = environment.refusal(workspace: profile) { return refusal }
         if environment.isProtectOnly {
             let name = environment.protect ?? ""
@@ -788,7 +792,8 @@ enum CollectRouter {
     ) -> Bool {
         guard config == nil, let workspace = ProfileService.workspaceURL(for: profile),
               !ConfigLoader.isPresent(workspace.appendingPathComponent("config.yaml")),
-              let jamfPro = EnvironmentProfiles.resolve(config: nil, workspace: profile).jamfPro
+              let jamfPro = EnvironmentProfiles.resolve(
+                config: nil, workspace: profile, pinned: false).jamfPro
         else { return false }
         return resolved(jamfPro)?.product == .school
     }

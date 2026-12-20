@@ -30,7 +30,8 @@ enum CollectSourcesPlanAssembly {
         fleetState: () -> FleetState,
         appSupport: URL = AppSupport.directory()
     ) -> Result {
-        let detected = ProfileProductType.detect(from: config, profile: profile)
+        let detected = ProfileProductType.detect(
+            from: config, profile: profile, appSupport: appSupport)
         let workspaceAuth = authResolver(profile)
         // The Platform kinds follow the route `collect` takes (no network probe here).
         let route = WorkspaceID(profile).map {
@@ -39,7 +40,8 @@ enum CollectSourcesPlanAssembly {
         let routed = CollectSourcesPlan.routedAuth(
             product: detected.type, route: route, workspace: profile,
             workspaceAuth: workspaceAuth, resolve: authResolver)
-        let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
+        let environment = EnvironmentProfiles.resolve(
+            config: config, workspace: profile, appSupport: appSupport)
         let typedSkip = config?.jamfCli?.collectSkip
         let skipList = SharedConfigPin.collectSkipList(
             configured: typedSkip, profile: profile, appSupport: appSupport)

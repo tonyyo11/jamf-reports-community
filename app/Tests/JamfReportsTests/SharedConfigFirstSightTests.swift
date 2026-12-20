@@ -327,8 +327,8 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertEqual(try storedPin().firstSightReview, [Key.notifyURL.rawValue])
     }
 
-    func testTheKeyCountStaysAtTwentyFour() {
-        XCTAssertEqual(Key.allCases.count, 24)
+    func testTheKeyCountStaysAtTwentyFive() {
+        XCTAssertEqual(Key.allCases.count, 25)
     }
 
     // MARK: - One test per product where the config shape differs
