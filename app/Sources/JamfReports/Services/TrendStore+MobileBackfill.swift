@@ -21,7 +21,9 @@ extension TrendStore {
               let workspace = ProfileService.workspaceURL(for: profile),
               let dataDir = WorkspacePaths.dataDirOrLog(for: profile, category: .report)
         else { return summaries }
-        let config = try? ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        let config = ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "mobile devices are judged stale at the default 30 days")
         return resolvingMobile(
             summaries, dataDir: dataDir, staleDays: config?.thresholds?.resolvedStaleDays ?? 30)
     }

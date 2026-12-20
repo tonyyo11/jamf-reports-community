@@ -28,8 +28,9 @@ extension TrendStore {
         _ summaries: [DailySummary], profile: String
     ) -> [DailySummary] {
         guard let workspace = ProfileService.workspaceURL(for: profile),
-              let config = try? ConfigLoader.load(
-                  from: workspace.appendingPathComponent("config.yaml"))
+              let config = ConfigLoader.loadBestEffort(
+                  from: workspace.appendingPathComponent("config.yaml"),
+                  defaultsEffect: "days without recorded agent coverage stay without it")
         else { return summaries }
         let agents = SecurityScoreInputs.namedAgents(in: config)
         let days = summaries.filter { $0.securityAgentCoverage == nil && $0.fleetScope == nil }

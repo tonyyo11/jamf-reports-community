@@ -281,7 +281,9 @@ enum WebhookNotifier {
     /// or nil when unset or unreadable.
     static func organization(profile: String) -> String? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
-        let config = try? ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        let config = ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "the notification names no organization")
         return organization(from: config)
     }
 

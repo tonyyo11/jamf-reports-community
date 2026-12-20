@@ -177,7 +177,9 @@ enum PeriodReportService {
 
     private static func loadConfig(profile: String) -> ReportConfig? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
-        return try? ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        return ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "extension attributes are offered without their configured counts")
     }
 
     private static func eaNames(profile: String) -> [String] {
