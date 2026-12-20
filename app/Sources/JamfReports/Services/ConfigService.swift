@@ -324,8 +324,26 @@ enum ConfigService {
         /// would not read; the slot to edit instead.
         case profilesBlock(slot: String)
 
-        var errorDescription: String? {
+        /// What a log line, a run record or a webhook card says in place of the screen's sentence
+        /// where that sentence names a local path (`Localization.isEnglishOnly`). The screen keeps
+        /// the whole path; a shared log names a folder or none.
+        private var logText: String? {
             switch self {
+            case .symlinkDestination(let url):
+                "Refusing to write symlink: \(url.lastPathComponent)"
+            case .linkedWorkspacesFolder:
+                "The workspaces folder is a symbolic link that sits in or leads to a shared or "
+                    + "synced folder, so nothing was saved."
+            case .missingConfig(let url):
+                "No config.yaml in the workspace folder "
+                    + url.deletingLastPathComponent().lastPathComponent
+            default: nil
+            }
+        }
+
+        var errorDescription: String? {
+            if Localization.isEnglishOnly, let text = logText { return text }
+            return switch self {
             case .invalidProfile(let profile): ProfileName.invalidMessage(profile)
             case .pathTraversal: L("Refusing config path with a '..' component.")
             case .symlinkDestination(let url): L("Refusing to write symlink: \(url.path)")

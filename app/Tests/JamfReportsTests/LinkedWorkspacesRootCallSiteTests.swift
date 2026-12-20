@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import JamfReports
 
@@ -152,4 +153,49 @@ final class LinkedWorkspacesRootCallSiteTests: XCTestCase {
         try await Scaffold.parse(["--out", out.path]).run()
         XCTAssertTrue(FileManager.default.fileExists(atPath: out.path))
     }
+
+    // MARK: - The profile record the unattended path writes
+
+    /// The first config.yaml write of a workspace that exists: `ensureWorkspace` records the
+    /// profile in it through `saveBlock`, which the linked folder refuses.
+    private func ensureThroughTheLink() async -> (error: Error?, lines: [String]) {
+        let lines = LineLog()
+        do {
+            try await CLIBridge().ensureWorkspace(profile: profile, onLine: { lines.add($0.text) })
+            return (nil, lines.all)
+        } catch { return (error, lines.all) }
+    }
+
+    func testTheProfileRecordNamesTheLinkedFolderAsTheReason() async throws {
+        let outcome = await ensureThroughTheLink()
+
+        guard case CLIBridgeError.configWriteRefused(let key, let fix)? = outcome.error else {
+            return XCTFail("expected configWriteRefused, got \(String(describing: outcome.error))")
+        }
+        XCTAssertEqual(key, "jamf_cli.profile")
+        XCTAssertTrue(fix.contains("workspaces folder is a symbolic link"), fix)
+        XCTAssertFalse(fix.contains("top-level settings"), "not a settings-shape refusal: \(fix)")
+        try assertTargetUntouched()
+    }
+
+    /// The run log is shared: the refusal's reason in it names neither folder. The line's own
+    /// `config.yaml` path is a separate sink.
+    func testTheRunLogLineForARefusedProfileRecordCarriesNoPathOfTheRefusal() async throws {
+        let outcome = await ensureThroughTheLink()
+        let config = root.appendingPathComponent("\(profile)/config.yaml").path
+
+        let line = try XCTUnwrap(
+            outcome.lines.first { $0.hasPrefix("[error] could not update jamf_cli.profile") },
+            "\(outcome.lines)")
+        let reason = line.replacingOccurrences(of: config, with: "<config.yaml>")
+        XCTAssertFalse(reason.contains(home.lastPathComponent), reason)
+        XCTAssertFalse(reason.contains("~"), reason)
+        XCTAssertTrue(reason.contains("symbolic link"), reason)
+    }
+}
+
+private final class LineLog: Sendable {
+    private let lines = Mutex<[String]>([])
+    func add(_ line: String) { lines.withLock { $0.append(line) } }
+    var all: [String] { lines.withLock { $0 } }
 }

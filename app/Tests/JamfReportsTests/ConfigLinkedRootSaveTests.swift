@@ -360,6 +360,30 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         XCTAssertFalse(text.contains("…"), text)
     }
 
+    /// A line that leaves the app (a run log, a record, a card) names no local path; the
+    /// screen's own text keeps both.
+    func testTheRefusalsTextForALogNamesNoPath() throws {
+        let target = try folder("real-target")
+        let link = try sharedFolder("Jamf-Reports")
+        let errors: [ConfigService.ConfigError] = [
+            .linkedWorkspacesFolder(link: link, target: target),
+            .symlinkDestination(link.appendingPathComponent("acme")),
+            .missingConfig(target.appendingPathComponent("acme/config.yaml")),
+        ]
+        for error in errors {
+            let log = error.englishDescription
+            XCTAssertFalse(log.contains("/"), "\(error): \(log)")
+            XCTAssertFalse(log.contains("~"), "\(error): \(log)")
+            XCTAssertFalse(log.contains(home.lastPathComponent), "\(error): \(log)")
+            XCTAssertTrue(
+                error.localizedDescription.contains(home.lastPathComponent),
+                "the screen's text names the folder: \(error.localizedDescription)")
+        }
+        XCTAssertTrue(errors[0].englishDescription.contains("symbolic link"))
+        XCTAssertTrue(errors[1].englishDescription.hasSuffix("acme"))
+        XCTAssertTrue(errors[2].englishDescription.hasSuffix("acme"))
+    }
+
     func testTheRefusalShowsNoControlCharacterOfALinkTarget() throws {
         let target = try folder("planted\u{1B}[2J\u{202E}name")
         let root = try mountPath()
