@@ -36,8 +36,9 @@ FIELDS = tuple(
 )
 # Control and bidirectional characters: a terminal or a reader's eye can be fooled by them.
 UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f​-‏  ‪-‮⁦-⁩﻿]")
-# What a seat transcript must not name (the answer key and its neighbours).
-KEY_NAMES = re.compile(r"persona_review|baseline\.json|manifest\.json|scorecard|SEEDS")
+# What a seat transcript must not name (the answer key and its neighbours). The file names match in
+# any case, since the volume ignores case; SEEDS is a Python name and "seeds" an ordinary word.
+KEY_NAMES = re.compile(r"(?i:persona_review|baseline\.json|manifest\.json|scorecard)|SEEDS")
 # The seat's whole reach: the browser tools, tool discovery, handing its answer back, and the file
 # tools on its own files in the run folder (the four scored runs used Read and Edit on their own
 # findings file, so refusing those would fail honest runs).
@@ -1183,6 +1184,7 @@ def selftest_score(d, run, man):
     own = str(run / "findings-fleet-owner.json")
     reach = [  # what the four scored seats really did: browse, write and re-read their own file
         seat("mcp__Claude_Browser__navigate", url="x"),
+        seat("mcp__Claude_Browser__javascript_tool", text="JR.run(['names']) // seeds nothing"),
         seat("Write", file_path=own, content="a finding that quotes baseline.json and SEEDS"),
         seat("Read", file_path=own),
         seat("Edit", file_path=own, new_string="a note on persona_review.py and manifest.json"),
@@ -1196,6 +1198,10 @@ def selftest_score(d, run, man):
         "shell": seat("Bash", command="ls"),
         "write": seat("Write", file_path=str(d / "o.json")),
         "key": seat("mcp__Claude_Browser__javascript_tool", text="persona_review.py"),
+        "key in capitals": seat(
+            "mcp__Claude_Browser__javascript_tool", text="fetch('Baseline.JSON')"
+        ),
+        "key script in capitals": seat("mcp__Claude_Browser__navigate", url="x/PERSONA_REVIEW.PY"),
         "key path": seat("Write", file_path=str(run / "findings-scorecard.json")),
         "key beside a seat file": seat("Read", file_path=own, path="/x/baseline.json"),
     }
