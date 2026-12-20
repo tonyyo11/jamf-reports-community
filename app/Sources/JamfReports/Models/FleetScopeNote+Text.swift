@@ -154,8 +154,9 @@ extension FleetScopeNote {
                 if case .value? = device.readings[.managed] { return true }
                 return false
             }
-            // A Mac the keys left out can have a blank reading: it is in `out` alone.
-            let unknown = members.filter { scope.keeps($0) && !reads($0) }.count
+            // A Mac the keys left out can have a blank reading: it is in `out` alone. With no keys
+            // (`scopeKept` nil) every device with no readable value is unknown, as before.
+            let unknown = members.filter { !reads($0) && ($0.scopeKept ?? true) }.count
             let told = members.contains { reads($0) || $0.scopeKept != nil }
             let out = told ? members.filter { !scope.keeps($0) }.count : nil
             return (!members.isEmpty, out, unknown)
