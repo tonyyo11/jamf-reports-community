@@ -3408,9 +3408,10 @@ struct ReportEngine: Sendable {
                 switch result {
                 case .landed:
                     stateStore?.record(.landed, report: "patch-release-dates", at: day)
-                case .failed(let exitCode):
+                case .failed(let exitCode, let cause):
                     stateStore?.record(
-                        .failed(exitCode: exitCode), report: "patch-release-dates", at: day)
+                        .failed(exitCode: exitCode), report: "patch-release-dates", at: day,
+                        cause: cause)
                     onLine(.init(timestamp: Date(), level: .warn, text: Self.unlandedSourcesLine(
                         [Self.patchReleaseDatesKind], attempted: 1)))
                 }
@@ -4528,7 +4529,7 @@ struct ReportEngine: Sendable {
             onLine(.init(timestamp: Date(), level: .warn,
                          text: "[warn] patch-release-dates: could not write snapshot — " +
                                error.englishDescription))
-            return .failed(exitCode: nil)
+            return .failed(exitCode: nil, cause: .snapshotNotWritten(exitCode: 0))
         }
     }
 
@@ -4614,7 +4615,7 @@ struct ReportEngine: Sendable {
     /// How `collectPatchReleaseDates` ended when it attempted the walk.
     private enum PatchReleaseResult {
         case landed
-        case failed(exitCode: Int32?)
+        case failed(exitCode: Int32?, cause: FailureCause? = nil)
     }
 
     // MARK: - Public API: inventoryCSV

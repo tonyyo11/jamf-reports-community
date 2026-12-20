@@ -171,6 +171,22 @@ final class SchoolDeviceScanTests: XCTestCase {
             .contains(ReportEngine.schoolDeviceDetailKind))
     }
 
+    /// A scan whose snapshot cannot be written records why, as every other kind's save does.
+    func testASnapshotThatCannotBeWrittenIsRecordedWithItsCause() async throws {
+        let kind = ReportEngine.schoolDeviceDetailKind
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: try dataDir, withIntermediateDirectories: true)
+        // A linked kind folder is refused, so the save throws.
+        try FileManager.default.createSymbolicLink(
+            at: try dataDir.appendingPathComponent(kind), withDestinationURL: elsewhere)
+        let lines = try await runStep(deviceList(["u1"]))
+        XCTAssertTrue(has(lines, "[warn] \(kind) not written:"), "\(lines)")
+        XCTAssertEqual(
+            try stateStore.cause(for: kind)?.hint, FailureCause.snapshotNotWritten(exitCode: 0).hint)
+    }
+
     /// Row: school-devices did not land.
     func testNoLandedDeviceListSkipsAndRecordsNothing() async throws {
         let lines = try await runStep(nil)

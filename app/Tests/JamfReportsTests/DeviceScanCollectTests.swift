@@ -224,6 +224,25 @@ final class DeviceScanCollectTests: XCTestCase {
         )
     }
 
+    func testASnapshotThatCannotBeWrittenIsRecordedWithItsCause() async throws {
+        try writeComputers([("1", "A", "m1", false)])
+        try answer("hist-1", cleanHistory)
+        let dataDir = try WorkspacePaths.dataDir(for: profile)
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        // A linked kind folder is refused, so the save throws.
+        try FileManager.default.createSymbolicLink(
+            at: dataDir.appendingPathComponent("mdm-command-health"), withDestinationURL: elsewhere)
+        let lines = try await runScan()
+        XCTAssertTrue(
+            lines.contains { $0.hasPrefix("[warn] mdm-command-health: could not write snapshot") },
+            "\(lines)")
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        XCTAssertEqual(
+            store.cause(for: "mdm-command-health")?.hint,
+            FailureCause.snapshotNotWritten(exitCode: 0).hint)
+    }
+
     func testBelowBudgetWritesAndMarksPartial() async throws {
         try writeComputers([
             ("1", "A", "m1", false), ("2", "B", "m2", false),

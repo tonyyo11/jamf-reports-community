@@ -96,9 +96,22 @@ extension ReportEngine {
                     ?? "\(ids.count - rows.count) of \(ids.count) titles did not answer")
         }
         let data = try JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys])
-        try saveSnapshot(
-            data: data, kind: kind, dataDir: dataDir, recordManifest: recordManifest,
-            onLine: onLine)
+        do {
+            try saveSnapshot(
+                data: data, kind: kind, dataDir: dataDir, recordManifest: recordManifest,
+                onLine: onLine)
+        } catch {
+            // The throw aborts the collect: record why first, unless the report's own timeout
+            // is the record that stands (see `failed` above).
+            if !afterReportTimeout {
+                stateStore?.record(
+                    .failed(exitCode: 0), report: kind, at: collectStart,
+                    cause: .snapshotNotWritten(exitCode: 0))
+            }
+            say(.fail, "[fail] \(kind): snapshot could not be written — "
+                + error.englishDescription)
+            throw error
+        }
         stateStore?.record(.landed, report: kind, at: collectStart)
         // Only a walk after the report timed out starts the period; a walk inside it must not
         // renew it, or the report and the failures scan are never tried again.
