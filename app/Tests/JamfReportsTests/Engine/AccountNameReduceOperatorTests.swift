@@ -530,7 +530,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         var deps = try deps()
         deps.acquireClaim = { _ in
             entered.add("in")
-            proceed.wait()
+            _ = proceed.wait(timeout: .now() + 30)  // bounded: a failed test must not hang here
             return .acquire
         }
         let profile = profile

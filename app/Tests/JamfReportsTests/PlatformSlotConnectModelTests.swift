@@ -153,7 +153,8 @@ final class PlatformSlotConnectModelTests: XCTestCase {
         spy.gate = { for await _ in stream { break } }
         let model = model(spy)
         let first = Task { await model.connect() }
-        while !model.isRunning { await Task.yield() }
+        let end = ContinuousClock.now + .seconds(30)
+        while !model.isRunning, ContinuousClock.now < end { await Task.yield() }
         await model.connect()
         release.yield()
         await first.value

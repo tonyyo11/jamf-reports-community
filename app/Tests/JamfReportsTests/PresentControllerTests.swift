@@ -129,7 +129,8 @@ final class PresentControllerTests: XCTestCase {
         func wait(isSchool: Bool) async {
             loads += 1
             schoolFlags.append(isSchool)
-            while !released { await Task.yield() }
+            let end = ContinuousClock.now + .seconds(30)  // bounded: a failed test must not spin
+            while !released, ContinuousClock.now < end { await Task.yield() }
         }
         func release() { released = true }
     }

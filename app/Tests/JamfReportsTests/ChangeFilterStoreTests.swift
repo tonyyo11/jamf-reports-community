@@ -30,7 +30,9 @@ final class ChangeFilterStoreTests: XCTestCase {
         func wait() {
             condition.lock()
             started += 1
-            while !isOpen { condition.wait() }
+            // Bounded: a test that failed before opening the gate must not leave this thread here.
+            let end = Date().addingTimeInterval(30)
+            while !isOpen, condition.wait(until: end) {}
             condition.unlock()
         }
         func open() {
