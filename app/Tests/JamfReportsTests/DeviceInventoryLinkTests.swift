@@ -3,8 +3,8 @@ import XCTest
 @testable import JamfReports
 
 /// #207 M4: Devices judged a link only after resolving it, so a link to a file or folder inside
-/// the workspace passed every check. A link at the entry itself is now refused; config.yaml is
-/// still read through one, as `ConfigLoader` reads it.
+/// the workspace passed every check. A link at the entry itself is now refused, config.yaml
+/// included, as `ConfigLoader` refuses it.
 final class DeviceInventoryLinkTests: XCTestCase {
 
     private var root: URL!
@@ -92,9 +92,12 @@ final class DeviceInventoryLinkTests: XCTestCase {
         XCTAssertTrue(snapshot.warnings.isEmpty, "\(snapshot.warnings)")
     }
 
-    func testALinkedConfigYAMLIsStillRead() throws {
+    func testALinkedConfigYAMLIsNotReadAndTheScreenSaysSo() throws {
         try write("thresholds:\n  stale_device_days: 7\n", to: "shared/config.yaml")
         try link("config.yaml", to: "shared/config.yaml")
-        XCTAssertEqual(DeviceInventoryService.load(profile: profile, demoMode: false).staleDays, 7)
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(snapshot.staleDays, 30, "the target's 7 is not read: the default applies")
+        XCTAssertTrue(snapshot.warnings.contains { $0.hasPrefix("config.yaml") },
+                      "the default is not silent: \(snapshot.warnings)")
     }
 }

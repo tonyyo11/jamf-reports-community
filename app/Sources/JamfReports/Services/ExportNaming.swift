@@ -46,7 +46,8 @@ enum ExportNaming {
             return defaultFilePrefix
         }
         let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path) else { return defaultFilePrefix }
+        // `isPresent`, not `fileExists`: a link is a config.yaml that cannot be read, not no file.
+        guard ConfigLoader.isPresent(url) else { return defaultFilePrefix }
         if let config = try? ConfigLoader.load(from: url) { return config.filePrefix }
         let typed = (try? ConfigLoader.readText(at: url))
             .flatMap { try? ConfigLoader.rawMapping(fromYAML: $0) }
