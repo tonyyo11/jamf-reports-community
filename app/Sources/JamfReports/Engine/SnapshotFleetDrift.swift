@@ -229,6 +229,20 @@ struct SnapshotFleetDrift {
         return (before == .pass || before == .warning) && now == .fail ? .turnedOff : nil
     }
 
+    /// The days (`yyyy-MM-dd`, in the order given) whose Macs the unmanaged scope placed by the
+    /// `computers` rows alone: the setting is on and the day has no readable device-compliance
+    /// file. Every surface that shows a count taken under the scope names these days.
+    static func daysPlacedByRowsAlone(
+        _ days: [(date: Date, snapshot: ComputerSnapshot)], scope: FleetScope
+    ) -> [String] {
+        guard scope.excludesUnmanaged else { return [] }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return days.filter { $0.snapshot.keys?.unreadable.contains(.compliance) == true }
+            .map { format.string(from: $0.date) }
+    }
+
     /// The newest `computers` snapshot stamped on a local day before `stamp`'s. Same-day
     /// collects are one day of history, and a future-stamped file is never a baseline.
     static func baseline(dataDir: URL, before stamp: Date) -> (url: URL, date: Date)? {
@@ -335,11 +349,8 @@ extension CoreDashboard {
         // A day keyed by its `computers` rows alone can place a Mac with no flag of its own
         // differently from the summary, so a Mac may show under Left Scope or Back in Scope
         // for that reason only.
-        let unkeyed = [(pair.current.date, current), (pair.prior.date, prior)]
-            .filter {
-                fleetScope.excludesUnmanaged && $0.1.keys?.unreadable.contains(.compliance) == true
-            }
-            .map { day.string(from: $0.0) }
+        let unkeyed = SnapshotFleetDrift.daysPlacedByRowsAlone(
+            [(pair.current.date, current), (pair.prior.date, prior)], scope: fleetScope)
         let notes = [
             unkeyed.isEmpty ? nil
                 : "Left-out Macs on \(unkeyed.joined(separator: " and ")) were placed by the "

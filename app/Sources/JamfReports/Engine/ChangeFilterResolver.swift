@@ -63,12 +63,16 @@ enum ChangeFilterResolver {
                 prior: prior.snapshot, priorAt: prior.date, rule: rule, policy: policy,
                 scope: scope)
             try checkCancelled()
+            let unkeyed = SnapshotFleetDrift.daysPlacedByRowsAlone(
+                [(current.date, current.snapshot), (prior.date, prior.snapshot)], scope: scope)
             func keys(_ macs: [ComputerDates]) -> ChangeFilterResult {
-                ChangeFilterResult(outcome: .macs(macs.map { MacKey(jamfID: $0.jamfID, serial: $0.serial) }))
+                ChangeFilterResult(
+                    outcome: .macs(macs.map { MacKey(jamfID: $0.jamfID, serial: $0.serial) }),
+                    unkeyedDays: unkeyed)
             }
             return .success([
                 .joined: keys(drift.joined),
-                .left: ChangeFilterResult(outcome: .left(drift.left)),
+                .left: ChangeFilterResult(outcome: .left(drift.left), unkeyedDays: unkeyed),
                 .osChanged: keys(drift.osChanged.map(\.current)),
                 .becameStale: keys(drift.becameStale.map(\.current)),
                 .noLongerStale: keys(drift.noLongerStale.map(\.current)),

@@ -94861,6 +94861,46 @@
         }
       }
     },
+    "Left-out Macs on %@ were placed by the computers list alone: no readable device-compliance file for that day" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgeschlossene Macs am %@ wurden allein anhand der Computerliste zugeordnet: keine lesbare device-compliance-Datei für diesen Tag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los Macs excluidos el %@ se asignaron solo con la lista de ordenadores: no hay ningún archivo device-compliance legible para ese día"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les Mac exclus le %@ ont été placés d’après la seule liste d’ordinateurs : aucun fichier device-compliance lisible pour ce jour"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I Mac esclusi il %@ sono stati assegnati usando solo l’elenco dei computer: nessun file device-compliance leggibile per quel giorno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に対象外となった Mac は、コンピュータ一覧のみで判定されました。その日は読み取れる device-compliance ファイルがありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Macs excluídos em %@ foram atribuídos apenas pela lista de computadores: nenhum arquivo device-compliance legível para esse dia"
+          }
+        }
+      }
+    },
     "Legacy Test EA" : {
       "localizations" : {
         "de" : {

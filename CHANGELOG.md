@@ -523,6 +523,9 @@ versions in this repository map to git tags.
 - The HTML report's Patching summary counts only the patch titles with a measured share, and says "no title measured" where none has one, instead of "0 titles behind · 0 under 50%". The patch queue's omitted reason says which titles it could judge.
 - The HTML report's Mobile devices section counts devices no family names (an iPod touch, a model it does not know) as Other, in the headline and as a card, so the cards add up to the total.
 - The HTML report's tables use tighter cell padding on a window under 700 px wide, so a six-column table fits its box.
+- The Overview's "Since last collect" counts, the digest's changes line and the Devices banner behind a count now say when "Leave unmanaged devices out" placed a day's Macs by the computers list alone because that day has no readable device-compliance file, as the Fleet Drift tab already did.
+- A `config.yaml` that does not decode is now read as far as it goes in three more places: Present's saved fleet scope, the shared-workspace setting and the file-name prefix.
+- Config settings read for a run budget, notification organization name, period reports and the mobile and agent backfills now fall back to their defaults with a log line naming what the default changes, instead of silently.
 
 ## [2.12.0] - 2026-11-23
 

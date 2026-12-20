@@ -214,6 +214,10 @@ enum ScheduledRunSignals {
         var clause = shown
         if shown.isEmpty && missing.isEmpty { clause = [alone ? "No changes" : "No Mac changes"] }
         if !missing.isEmpty { clause.append("Mac counts not measured: " + missing.joined(separator: ", ")) }
+        if let days = computers.unkeyedDays, !days.isEmpty {
+            clause.append(
+                "scope placement on \(days.joined(separator: " and ")) used the computers list alone")
+        }
         return clause.joined(separator: ", ")
     }
 
