@@ -317,7 +317,7 @@ absolute `html.history_file` or `branding.logo_path` included), `retention.mode:
 `profiles.platform` other than the workspace's own profile, any `profiles.security_cloud`, a
 `protect.profile` naming the workspace itself, an `output.timestamp_authority` address, and a
 `true` for either backup-on-synced-storage key. Background runs use the safe values for them
-until you confirm once. The webhook, `notify.detail`, `notify.heartbeat`, a `protect.profile`
+until you confirm once. The webhook (with `notify.detail` when it is `full` and `notify.heartbeat` when it is on), a `protect.profile`
 other than the workspace's own and a `branding.logo_path` inside the workspace are used from the
 first run and listed in Config Doctor as "First-sight values to review on this Mac" until you
 confirm them once; the Confirm checks each value against the one shown. If the first time a Mac
