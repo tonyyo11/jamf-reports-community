@@ -936,6 +936,8 @@ final class WorkspaceStore {
         let priorSummary = clearedConfigSummary()
         var movedAside = false
         do {
+            // Before the file is moved: a workspaces folder that is a link is judged first.
+            try ConfigService.rejectLinkedWorkspacesFolder(for: "restore default config")
             // Present, so a dangling link is moved aside too, and the reseed has a clear name.
             if ConfigLoader.isPresent(config) {
                 try FileManager.default.moveItem(

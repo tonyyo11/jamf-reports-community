@@ -582,6 +582,8 @@ enum WorkspacePaths {
         at workspace: URL, root: URL? = nil,
         isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
     ) throws {
+        try ConfigService.rejectLinkedWorkspacesFolder(
+            for: "workspace folder setup", under: root ?? workspace.deletingLastPathComponent())
         try ConfigService.rejectLinkedWorkspaceFolder(
             workspace.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)
         let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
