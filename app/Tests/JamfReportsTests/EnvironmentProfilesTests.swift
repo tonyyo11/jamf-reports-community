@@ -305,13 +305,13 @@ final class EnvironmentProfilesTests: XCTestCase {
 
         try "protect:\n  enabled: true\n  profile: old-protect\n"
             .write(to: config, atomically: true, encoding: .utf8)
-        XCTAssertEqual(SharedConfigPin.current(workspace: workspace)?.protectProfile, "old-protect")
+        XCTAssertEqual(SharedConfigPin.current(workspace: workspace, profile: nil)?.protectProfile, "old-protect")
 
         try "protect:\n  enabled: true\n  profile: old-protect\n"
             .appending("profiles:\n  protect: peer-protect\n")
             .write(to: config, atomically: true, encoding: .utf8)
         XCTAssertEqual(
-            SharedConfigPin.current(workspace: workspace)?.protectProfile, "peer-protect",
+            SharedConfigPin.current(workspace: workspace, profile: nil)?.protectProfile, "peer-protect",
             "a peer that adds the block changes the pinned value, which reads as drift")
     }
 }

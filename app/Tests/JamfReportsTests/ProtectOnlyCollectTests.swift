@@ -312,9 +312,13 @@ final class ProtectOnlyCollectTests: XCTestCase {
 
     // MARK: - Unconfirmed Protect-only on a pinned workspace
 
-    /// A shared workspace whose pin holds one `profiles.protect` and whose file now says the
-    /// workspace's own name: a peer's edit, not yet confirmed on this Mac.
-    private func unconfirmedProtectOnly(_ root: URL) throws -> String {
+    /// A shared workspace pinned as Jamf Pro whose file now says the workspace's own name is its
+    /// Protect login: a peer's edit, not yet confirmed on this Mac. With `pinsProduct: false`
+    /// the pin is one from before the product was pinned, so the file's shape is all there is
+    /// to judge and only the Protect login's own Confirm stands between it and a run; the older
+    /// tests below use that. With `true` the pin holds Jamf Pro and keeps it until `product` is
+    /// confirmed too.
+    private func unconfirmedProtectOnly(_ root: URL, pinsProduct: Bool = false) throws -> String {
         let name = "unconf\(Int.random(in: 1000...9999))"
         let folder = root.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -322,6 +326,13 @@ final class ProtectOnlyCollectTests: XCTestCase {
         try "shared_workspace:\n  enabled: true\nprofiles:\n  jamf_pro: \(name)\n"
             .write(to: file, atomically: true, encoding: .utf8)
         _ = SharedConfigPin.check(profile: name)
+        if !pinsProduct {
+            let support = AppSupport.directory()
+            var pin = try XCTUnwrap(SharedConfigPin.load(profile: name, appSupport: support))
+            pin.pinnedKeys.removeAll { $0 == SharedConfigPin.Key.product.rawValue }
+            pin.product = ""
+            try SharedConfigPin.save(pin, profile: name, appSupport: support)
+        }
         try "shared_workspace:\n  enabled: true\nprofiles:\n  protect: \(name)\n"
             .write(to: file, atomically: true, encoding: .utf8)
         return name
@@ -384,6 +395,105 @@ final class ProtectOnlyCollectTests: XCTestCase {
         try SharedConfigPin.confirm(profile: name, keys: [.protectProfile])
         XCTAssertEqual(
             ProfileService.runnableWorkspaces([login], excluding: [], under: root).map(\.name), [name])
+    }
+
+    // MARK: - The same edit against a pin that holds the product
+
+    /// A peer turning a pinned Jamf Pro workspace into a Protect-only one changes nothing here
+    /// until this Mac confirms `product`: the workspace keeps running as Jamf Pro and the Protect
+    /// login waits for its own Confirm, so a Mac needs both for the Protect-only shape.
+    func testAPinnedJamfProWorkspaceIsNotProtectOnlyUntilTheProductIsConfirmed() throws {
+        let root = try makeRoot()
+        let name = try unconfirmedProtectOnly(root, pinsProduct: true)
+        let held = EnvironmentProfiles.read(workspace: name)
+        XCTAssertFalse(held.isProtectOnly)
+        XCTAssertEqual(held.jamfPro, name)
+        XCTAssertFalse(held.isConfirmedProtectOnly(workspace: name))
+        XCTAssertFalse(ProfileAuthMethod.skipsProAuthProbe(profile: name))
+        XCTAssertTrue(EnvironmentProfiles.read(workspace: name, pinned: false).isProtectOnly)
+        try SharedConfigPin.confirm(profile: name, keys: [.protectProfile])
+        let half = EnvironmentProfiles.read(workspace: name)
+        XCTAssertFalse(half.isProtectOnly, "the Protect login alone does not change the product")
+        XCTAssertEqual([half.jamfPro, half.protect], [name, name])
+        try SharedConfigPin.confirm(profile: name, keys: [.product])
+        let confirmed = EnvironmentProfiles.read(workspace: name)
+        XCTAssertTrue(confirmed.isProtectOnly)
+        XCTAssertTrue(confirmed.isConfirmedProtectOnly(workspace: name))
+    }
+
+    /// Not refused: the workspace is Jamf Pro on this Mac, so a scheduled backup runs as one.
+    func testAPinnedJamfProWorkspaceIsNotARefusedScheduledBackup() throws {
+        let root = try makeRoot()
+        let name = try unconfirmedProtectOnly(root, pinsProduct: true)
+        XCTAssertNil(CollectRouter.scheduleRunRefusal(backupSchedule(name)))
+        let input = try XCTUnwrap(LaunchAgentService.healthInputs(
+            schedules: [backupSchedule(name)], statusProfile: name).first)
+        XCTAssertNil(input.refusal)
+    }
+
+    /// The gate is asked, as for any Jamf Pro run, and the unconfirmed Protect login collects
+    /// nothing.
+    func testAPinnedJamfProWorkspaceAsksTheGateAndCollectsNoProtect() async throws {
+        let root = try makeRoot()
+        let name = try unconfirmedProtectOnly(root, pinsProduct: true)
+        let asked = Box(), calls = Box()
+        try await CollectRouter.run(
+            workspace: WorkspaceID(validating: name), config: try configAt(root, name),
+            now: .testNoon,
+            protectCollect: { profile, _, _, _ in calls.add(profile); return ["protect-alerts"] },
+            resolved: { _ in nil },
+            gate: { _, _, _, _, _, _ in asked.add("gate"); return .stop(.alreadyCollected) },
+            onLine: { _ in })
+        XCTAssertEqual(asked.all, ["gate"])
+        XCTAssertTrue(calls.all.isEmpty)
+    }
+
+    /// A Mac must be able to list the folder to confirm it, a pinned Jamf Pro one included;
+    /// runs follow the pinned product until both keys are confirmed.
+    func testAPinnedJamfProWorkspaceIsListedButNotRunnableUntilBothAreConfirmed() throws {
+        let root = try makeRoot()
+        let name = try unconfirmedProtectOnly(root, pinsProduct: true)
+        var login = JamfCLIProfile(name: name, url: "", schedules: 0, status: .idle)
+        login.product = .protect
+        func listed() -> [String] {
+            ProfileService.droppingPairedProductProfiles([login], under: root).map(\.name)
+        }
+        func runnable() -> [String] {
+            ProfileService.runnableWorkspaces([login], excluding: [], under: root).map(\.name)
+        }
+        XCTAssertEqual(listed(), [name])
+        XCTAssertEqual(runnable(), [])
+        try SharedConfigPin.confirm(profile: name, keys: [.protectProfile])
+        XCTAssertEqual(runnable(), [])
+        try SharedConfigPin.confirm(profile: name, keys: [.product])
+        XCTAssertEqual(runnable(), [name])
+    }
+
+    func testAPinnedJamfProWorkspaceIsNotRefusedAndAutomaticCollectsKeepRunning() throws {
+        let root = try makeRoot()
+        let name = try unconfirmedProtectOnly(root, pinsProduct: true)
+        let config = try configAt(root, name)
+        XCTAssertNil(CollectRouter.runRefusal(
+            profile: name, operation: "Collect", config: config, resolved: { _ in nil }))
+        XCTAssertNil(CollectRouter.scheduleRunRefusal(snapshotSchedule(name)))
+    }
+
+    @MainActor
+    func testAPinnedJamfProWorkspaceKeepsTheJamfProTabsUntilTheProductIsConfirmed() throws {
+        let root = try makeRoot()
+        let name = try unconfirmedProtectOnly(root, pinsProduct: true)
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = name
+        store.refreshEnvironmentProducts()
+        XCTAssertTrue(store.environmentProducts.has(.jamfPro))
+        try SharedConfigPin.confirm(profile: name, keys: [.protectProfile])
+        store.refreshEnvironmentProducts()
+        XCTAssertFalse(store.environmentProducts.isProtectOnly)
+        try SharedConfigPin.confirm(profile: name, keys: [.product])
+        store.refreshEnvironmentProducts()
+        XCTAssertTrue(store.environmentProducts.isProtectOnly)
+        XCTAssertEqual(store.availableMetrics, TrendSeries.Metric.protectMetrics)
+        XCTAssertEqual(RefreshCoordinator.probeKind(for: .refresh, profile: name), "protect-overview")
     }
 
     // MARK: - Product gates (S1, S3, S5, S7, S8)

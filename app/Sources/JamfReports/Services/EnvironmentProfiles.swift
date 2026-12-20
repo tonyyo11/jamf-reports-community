@@ -41,6 +41,50 @@ struct EnvironmentProfiles: Equatable, Sendable {
 
     static let none = EnvironmentProfiles()
 
+    /// What the workspace is: the one fact a shared workspace pins per Mac
+    /// (`SharedConfigPin.Key.product`), so a peer's edit of the `profiles:` block or `school_cli`
+    /// does not switch what this Mac runs against. The raw values are what the pin stores.
+    enum Product: String, Equatable, Sendable {
+        case jamfPro = "jamf_pro"
+        case jamfSchool = "jamf_school"
+        case protectOnly = "protect_only"
+
+        /// English, for the Config Doctor row and the log.
+        var displayName: String {
+            switch self {
+            case .jamfPro: "Jamf Pro"
+            case .jamfSchool: "Jamf School"
+            case .protectOnly: "Jamf Protect only"
+            }
+        }
+    }
+
+    /// The product these slots give, nil when they give none (a block with neither MDM nor
+    /// Protect slot, or with both MDM slots: `refusal` says why nothing runs).
+    var product: Product? {
+        switch (jamfPro != nil, jamfSchool != nil) {
+        case (true, false): .jamfPro
+        case (false, true): .jamfSchool
+        case (false, false): isProtectOnly ? .protectOnly : nil
+        case (true, true): nil
+        }
+    }
+
+    /// This environment as `pinned` says it is: the workspace's own login in the slot that
+    /// product uses and none in the other. Every other slot stays as the file has it, each one
+    /// held by its own pin key. Only a `profiles:` block can say there is no MDM, so a file
+    /// without one is read as a block for Protect-only.
+    func holding(_ pinned: Product, workspace: String) -> EnvironmentProfiles {
+        guard product != pinned else { return self }
+        var held = self
+        let own = Self.named(workspace)
+        held.jamfPro = pinned == .jamfPro ? own : nil
+        held.jamfSchool = pinned == .jamfSchool ? own : nil
+        if pinned == .protectOnly { held.source = .profilesBlock }
+        if held.source == .profilesBlock { held.namedOwner = held.mdm }
+        return held
+    }
+
     /// The MDM's profile: Jamf Pro, else Jamf School.
     var mdm: String? { jamfPro ?? jamfSchool }
     /// Jamf School is this environment's MDM.
@@ -62,7 +106,7 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// is the one that must hide them. A workspace with no pin and no readable text adds none.
     func seedLogins(workspace: String) -> [String] {
         guard unreadable != nil, let folder = ProfileService.workspaceURL(for: workspace),
-              let pin = SharedConfigPin.current(workspace: folder)
+              let pin = SharedConfigPin.current(workspace: folder, profile: nil)
                 ?? SharedConfigPin.load(
                     profile: workspace,
                     appSupport: AppSupport.resolved(
@@ -74,8 +118,56 @@ struct EnvironmentProfiles: Equatable, Sendable {
 
     /// `workspace` is the profile whose config.yaml this is. An old-shape file derives no
     /// `platform` slot (D19): see `platformRoute`.
-    static func resolve(config: ReportConfig?, workspace: String) -> EnvironmentProfiles {
-        if let block = config?.profiles {
+    ///
+    /// On a shared workspace this Mac pins the product (`SharedConfigPin.pinnedProduct`), and the
+    /// pinned product wins over what the file says now: a peer's edit that turns Jamf Pro into
+    /// Jamf School, or either into Protect-only, shows as drift and changes nothing here until it
+    /// is confirmed. It never hides a refusal, which is judged on the file's own slots, and it
+    /// only reads the pin (`check` writes it), so a look at another workspace pins nothing.
+    /// What jamf-cli says about the login is asked later, at command time
+    /// (`CLIBridge.refusesProCommand`), and still refuses a Jamf Pro command on a School login.
+    /// `pinned: false` is what config.yaml alone says, for a caller that rewrites or describes
+    /// the file. `appSupport` is where this Mac's pins live (tests).
+    static func resolve(
+        config: ReportConfig?, workspace: String, appSupport: URL? = nil, pinned: Bool = true
+    ) -> EnvironmentProfiles {
+        let file = resolveFile(
+            profiles: config?.profiles, school: config?.schoolCli, protect: config?.protect,
+            jamfCLIProfile: config?.jamfCli?.profile, workspace: workspace)
+        guard pinned, file.refusal(workspace: workspace) == nil,
+              let held = SharedConfigPin.pinnedProduct(
+                profile: workspace,
+                appSupport: appSupport
+                    ?? AppSupport.resolved(home: FileManager.default.homeDirectoryForCurrentUser))
+        else { return file }
+        return file.holding(held, workspace: workspace)
+    }
+
+    /// The product config.yaml's parsed text gives `workspace`, derived by the same rules as
+    /// `resolve` from the raw mapping, so a file the full decode rejects still has one. This is
+    /// what the pin records; nil when the file names none.
+    static func product(fromRaw root: [String: Any], workspace: String) -> Product? {
+        func text(_ section: String, _ key: String) -> String? {
+            ConfigLoader.textValue(ConfigLoader.rawValue(at: [section, key], in: root))
+        }
+        let block = ConfigLoader.rawValue(at: ["profiles"], in: root) is [String: Any]
+            ? ProfilesConfig(
+                jamfPro: text("profiles", "jamf_pro"), jamfSchool: text("profiles", "jamf_school"),
+                protect: text("profiles", "protect"))
+            : nil
+        let school = SchoolCLIConfig(
+            enabled: ConfigLoader.rawValue(at: ["school_cli", "enabled"], in: root) as? Bool,
+            profile: text("school_cli", "profile"))
+        return resolveFile(
+            profiles: block, school: school, protect: nil, jamfCLIProfile: nil,
+            workspace: workspace).product
+    }
+
+    private static func resolveFile(
+        profiles block: ProfilesConfig?, school: SchoolCLIConfig?, protect: ProtectConfig?,
+        jamfCLIProfile: String?, workspace: String
+    ) -> EnvironmentProfiles {
+        if let block {
             var environment = EnvironmentProfiles(
                 jamfPro: named(block.jamfPro), platform: named(block.platform),
                 jamfSchool: named(block.jamfSchool), protect: named(block.protect),
@@ -84,9 +176,8 @@ struct EnvironmentProfiles: Equatable, Sendable {
             return environment
         }
         var environment = EnvironmentProfiles()
-        environment.namedOwner = named(config?.jamfCli?.profile)
+        environment.namedOwner = named(jamfCLIProfile)
         let recorded = named(workspace)
-        let school = config?.schoolCli
         if school?.isPrimary(forWorkspace: workspace) == true {
             environment.jamfSchool = recorded
         } else {
@@ -95,8 +186,8 @@ struct EnvironmentProfiles: Equatable, Sendable {
                 environment.foreignSchool = named(school?.profile)
             }
         }
-        if config?.protect?.isEnabled == true {
-            environment.protect = named(config?.protect?.profile)
+        if protect?.isEnabled == true {
+            environment.protect = named(protect?.profile)
             environment.protectWithoutProfile = environment.protect == nil
         }
         return environment
@@ -105,7 +196,7 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// Whether Protect is part of this environment (its workbook tabs and report sections), with
     /// or without a usable login.
     static func runsProtect(_ config: ReportConfig?) -> Bool {
-        resolve(config: config, workspace: "").runsProtect
+        resolve(config: config, workspace: "", pinned: false).runsProtect
     }
 
     /// Why nothing may run for `workspace` under a `profiles:` block, or nil. Until the slots are
@@ -170,27 +261,33 @@ struct EnvironmentProfiles: Equatable, Sendable {
     /// A config.yaml that is missing reads as the old shape with no keys: Jamf Pro on the
     /// workspace's own profile, nothing else. One that is there and does not load (a dangling
     /// link included) reads the same but is marked `unreadable`.
-    static func read(configURL: URL, workspace: String) -> EnvironmentProfiles {
+    static func read(
+        configURL: URL, workspace: String, appSupport: URL? = nil, pinned: Bool = true
+    ) -> EnvironmentProfiles {
         do {
             return resolve(
-                config: try ConfigLoader.loadIfPresent(from: configURL), workspace: workspace)
+                config: try ConfigLoader.loadIfPresent(from: configURL), workspace: workspace,
+                appSupport: appSupport, pinned: pinned)
         } catch {
-            var environment = resolve(config: nil, workspace: workspace)
+            var environment = resolve(
+                config: nil, workspace: workspace, appSupport: appSupport, pinned: pinned)
             environment.unreadable = UnreadableConfig(detail: ConfigLoader.displayDetail(of: error))
             return environment
         }
     }
 
     static func read(
-        workspace: String, under root: URL = ProfileService.workspacesRoot()
+        workspace: String, under root: URL = ProfileService.workspacesRoot(),
+        appSupport: URL? = nil, pinned: Bool = true
     ) -> EnvironmentProfiles {
         guard let id = WorkspaceID(workspace) else {
-            return resolve(config: nil, workspace: workspace)
+            return resolve(
+                config: nil, workspace: workspace, appSupport: appSupport, pinned: pinned)
         }
         return read(
             configURL: WorkspacePaths.workspaceURL(for: id, under: root)
                 .appendingPathComponent("config.yaml"),
-            workspace: workspace)
+            workspace: workspace, appSupport: appSupport, pinned: pinned)
     }
 
     private static func named(_ value: String?) -> String? {

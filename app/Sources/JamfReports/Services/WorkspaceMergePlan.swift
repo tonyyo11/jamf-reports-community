@@ -226,8 +226,8 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
     private static func droppedConnections(
         source: String, target: String, root: URL
     ) -> [Connection] {
-        let from = EnvironmentProfiles.read(workspace: source, under: root)
-        let to = EnvironmentProfiles.read(workspace: target, under: root)
+        let from = EnvironmentProfiles.read(workspace: source, under: root, pinned: false)
+        let to = EnvironmentProfiles.read(workspace: target, under: root, pinned: false)
         let slots: [(String, String?, String?)] = [
             ("Jamf Protect", from.protect, to.protect),
             ("Security Cloud", from.securityCloud, to.securityCloud),

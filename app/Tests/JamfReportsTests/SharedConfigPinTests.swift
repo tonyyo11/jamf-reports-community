@@ -141,14 +141,14 @@ final class SharedConfigPinTests: XCTestCase {
     func testAQuotedBooleanPlatformSlotIsHeldAtFirstSight() throws {
         try writeSlots("  platform: \"True\"\n")
         XCTAssertEqual(check().drifts.map(\.key), [.platformProfile])
-        XCTAssertEqual(SharedConfigPin.current(workspace: workspace)?.platformProfile, "True")
+        XCTAssertEqual(SharedConfigPin.current(workspace: workspace, profile: nil)?.platformProfile, "True")
     }
 
     func testAQuotedBooleanProtectSlotDriftsAfterAConfirmedValue() throws {
         try writeSlots("  protect: \"Protect-Login\"\n")
         try confirmAll()
         try writeSlots("  protect: \"false\"\n")
-        XCTAssertEqual(SharedConfigPin.current(workspace: workspace)?.protectProfile, "false")
+        XCTAssertEqual(SharedConfigPin.current(workspace: workspace, profile: nil)?.protectProfile, "false")
         XCTAssertFalse(SharedConfigPin.protectAllowed(profile: profile, name: "false", appSupport: appSupport))
     }
 
@@ -386,7 +386,7 @@ final class SharedConfigPinTests: XCTestCase {
 
     func testAPrefixIsPinnedAsTheReportNamesReadIt() {
         func pinned(_ yaml: String) -> String? {
-            SharedConfigPin.current(fromYAML: yaml)?.filePrefix
+            SharedConfigPin.current(fromYAML: yaml, profile: nil)?.filePrefix
         }
         XCTAssertEqual(pinned("output:\n  file_prefix: \"acmecorp\"\n"), "acmecorp")
         XCTAssertEqual(pinned("output:\n  file_prefix:   acme-corp  \n"), "acme-corp")

@@ -588,6 +588,8 @@ struct AuditView: View {
                     message: L("Could not confirm · \(error.localizedDescription)"),
                     style: .danger)
             }
+            // A confirmed product or Protect login changes what the tabs and cards show.
+            workspace.refreshEnvironmentProducts()
             loadDoctorReport()
             await workspace.refreshDataFreshness()
         }

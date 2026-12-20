@@ -134,9 +134,11 @@ enum ProBackup {
         profile: String, config: ReportConfig?, decodeFailure: String? = nil,
         appSupport: URL = AppSupport.directory()
     ) -> SyncedStorageChoice? {
-        let detected = ProfileProductType.detect(from: config, profile: profile)
+        let detected = ProfileProductType.detect(
+            from: config, profile: profile, appSupport: appSupport)
         guard detected.type == .jamfPro,
-              !EnvironmentProfiles.resolve(config: config, workspace: profile)
+              !EnvironmentProfiles.resolve(
+                config: config, workspace: profile, appSupport: appSupport)
                 .isConfirmedProtectOnly(workspace: profile, appSupport: appSupport),
               let workspace = ProfileService.workspaceURL(for: profile),
               let place = BackupMaintenance.sharedStorageDescription(

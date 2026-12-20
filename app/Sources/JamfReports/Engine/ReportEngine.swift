@@ -4337,7 +4337,7 @@ struct ReportEngine: Sendable {
         var shared = config?.sharedWorkspace ?? SharedWorkspaceConfig()
         // A file with a typo elsewhere still says it is shared, as the pin reads it; a raw false
         // falls back to the storage, so a broken file never coordinates less than it says.
-        if config == nil, SharedConfigPin.current(workspace: workspace)?.sharedEnabled == "true" {
+        if config == nil, SharedConfigPin.current(workspace: workspace, profile: nil)?.sharedEnabled == "true" {
             shared.enabled = true
         }
         guard SharedWorkspace.isEffectivelyShared(workspace: workspace, config: shared) else {
