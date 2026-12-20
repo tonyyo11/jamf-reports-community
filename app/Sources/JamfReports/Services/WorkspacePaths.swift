@@ -533,7 +533,7 @@ enum WorkspacePaths {
 
     /// `folder` as a real owner-only (0700) folder, for per-user output such as
     /// `~/Library/Logs/JamfReports`: missing folders are made 0700 and an existing wider one is
-    /// tightened. A link at `folder` is refused (ELOOP), never followed or chmodded.
+    /// tightened. A link at `folder` is refused (ENOTDIR), never followed or chmodded.
     static func makeOwnerOnlyFolder(_ folder: URL) throws {
         try createFolder(folder, inside: folder)
         let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -583,7 +583,19 @@ enum WorkspacePaths {
         for components in workspaceSubfolders {
             let folder = try confinedFolder(components, under: workspace)
             try createFolder(folder, inside: workspace)
-            do { try makeOwnerOnlyFolder(folder) } catch { warnNotTightened(folder, error) }
+            try tightenOrWarn(folder)
+        }
+    }
+
+    /// `makeOwnerOnlyFolder` for a subfolder: a mode a share cannot take is logged and the folder
+    /// kept, but a link or file that took the name after `confinedFolder` looked is refused
+    /// (`open` gives ENOTDIR for a link with O_DIRECTORY, ELOOP without it).
+    static func tightenOrWarn(_ folder: URL) throws {
+        do { try makeOwnerOnlyFolder(folder) } catch {
+            if let code = (error as? POSIXError)?.code, code == .ELOOP || code == .ENOTDIR {
+                throw error
+            }
+            warnNotTightened(folder, error)
         }
     }
 

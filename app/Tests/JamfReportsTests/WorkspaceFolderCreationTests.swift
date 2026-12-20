@@ -102,6 +102,25 @@ final class WorkspaceFolderCreationTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
     }
 
+    /// `confinedFolder` refuses a link it sees; one that takes the name between its look and the
+    /// chmod reaches `tightenOrWarn`, which refuses it too instead of logging it as a mode the
+    /// share cannot take, and leaves the target's mode alone.
+    func testALinkThatTakesTheNameAfterTheLookIsRefusedNotWarned() throws {
+        let workspace = try workspace("race")
+        let outside = try outsideFolder()
+        let name = workspace.appendingPathComponent("jamf-cli-data")
+        try FileManager.default.createSymbolicLink(at: name, withDestinationURL: outside)
+
+        XCTAssertThrowsError(try WorkspacePaths.tightenOrWarn(name)) {
+            XCTAssertTrue([.ELOOP, .ENOTDIR].contains(($0 as? POSIXError)?.code), "\($0)")
+        }
+        XCTAssertEqual(try mode(outside), 0o755)
+
+        let plain = workspace.appendingPathComponent("snapshots")
+        XCTAssertNoThrow(try WorkspacePaths.tightenOrWarn(plain))
+        XCTAssertEqual(try mode(plain), 0o700)
+    }
+
     /// The workspace folder itself may be a link (a synced folder); on shared storage it is
     /// refused, as for a config write.
     func testAWorkspaceFolderThatIsALinkIsRefusedOnSharedStorageOnly() throws {
