@@ -181,6 +181,18 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
                       "print is the light page, so it takes the light accent text")
     }
 
+    /// At 320 px the page must not scroll sideways (header buttons, the footer's 64-character
+    /// hash) and a link in the attention list is a 24 px target (WCAG 2.5.8). Measured in the
+    /// in-app browser on the fixture report; this pins the rules that did it.
+    func testTheHeaderWrapsTheFooterHashBreaksAndAttentionLinksReach24Px() {
+        let css = reportCSS
+        XCTAssertTrue(css.contains("flex-wrap: wrap; gap: 1rem; }"), "the header row wraps")
+        XCTAssertTrue(css.contains(".header-content > :first-child { flex: 1 1 18rem; min-width: 0; }"))
+        XCTAssertTrue(css.contains(".header-actions { display: flex; flex-wrap: wrap;"))
+        XCTAssertTrue(css.contains("footer code { overflow-wrap: anywhere; }"))
+        XCTAssertTrue(css.contains("align-items: center; min-height: 24px; }"))
+    }
+
     /// Dark `--red` is drawn as text on the cards and page backgrounds.
     func testTheDarkRedClearsAAAsTextOnItsBackgrounds() throws {
         let start = try XCTUnwrap(reportCSS.range(of: "[data-theme=\"dark\"] {"))

@@ -12,7 +12,6 @@
     {"key": "*|targets|body > header > div.header-content > div.header-actions:nth-of-type(*) > div.controls > button.ctl:nth-of-type(*)", "verdict": "real", "note": "77 x 24 and 83 x 24 px; 44 px bar only"},
     {"key": "*|targets|div#policy-health > details.show-all > summary", "verdict": "real", "note": "27 px high; 44 px bar only"},
     {"key": "*|targets|div#security-controls > details.show-all > summary", "verdict": "real", "note": "27 px high; 44 px bar only"},
-    {"key": "*|targets|section#needs-attention > ul.attention-list > li:nth-of-type(*) > a", "verdict": "real", "note": "links 17 px high, under the 24 px minimum; the list rows are close together"},
     {"key": "*light|contrast|div#policy-health > table.data-table > tbody > tr.row-warn:nth-of-type(*) > td:nth-of-type(*)", "verdict": "real", "note": "warning rows in orange on white, 3.79:1 at 14.4 px"},
     {"key": "1280px dark|contrast|body > header > div.header-content > div:nth-of-type(*) > h1", "verdict": "real", "note": "title in the accent colour on the dark header, 2.45:1"},
     {"key": "1280px dark|contrast|body > header > div.header-content > div:nth-of-type(*) > p.header-facts:nth-of-type(*) > span.fact:nth-of-type(*)", "verdict": "real", "note": "6.17:1, 7:1 bar only"},
@@ -47,9 +46,6 @@
     {"key": "1280px dark|contrast|div#security-controls > p.block-note:nth-of-type(*)", "verdict": "real", "note": "4.85:1, 7:1 bar only"},
     {"key": "1280px dark|contrast|div#security-controls > section.tiles-row > div.tile:nth-of-type(*) > div.tile-label:nth-of-type(*)", "verdict": "real", "note": "4.85:1, 7:1 bar only"},
     {"key": "1280px dark|contrast|div#security-controls > section.tiles-row > div.tile.bad:nth-of-type(*) > div.tile-label:nth-of-type(*)", "verdict": "real", "note": "4.85:1, 7:1 bar only"},
-    {"key": "1280px dark|contrast|div#security-controls > section.tiles-row > div.tile.ok:nth-of-type(*) > div.tile-label:nth-of-type(*)", "verdict": "real", "note": "4.85:1, 7:1 bar only"},
-    {"key": "320px light|reflow|body", "verdict": "real", "note": "page scrolls sideways at 320 px (scrollWidth 456 over 305)"},
-    {"key": "320px light|reflow|body > footer > p.verify-footer:nth-of-type(*) > code:nth-of-type(*)", "verdict": "real", "note": "hash text reaches 456 px"},
-    {"key": "320px light|reflow|body > header > div.header-content > div.header-actions:nth-of-type(*)", "verdict": "real", "note": "header buttons reach 379 px"}
+    {"key": "1280px dark|contrast|div#security-controls > section.tiles-row > div.tile.ok:nth-of-type(*) > div.tile-label:nth-of-type(*)", "verdict": "real", "note": "4.85:1, 7:1 bar only"}
   ]
 }

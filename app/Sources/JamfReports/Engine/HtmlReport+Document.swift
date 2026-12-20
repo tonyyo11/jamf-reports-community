@@ -215,8 +215,9 @@ extension HtmlReport {
         header { background: var(--bg2); border-bottom: 1px solid var(--border);
                  padding: 1.2rem 2rem; }
         .header-content { display: flex; justify-content: space-between; align-items: flex-start;
-                          gap: 1rem; }
-        .header-actions { display: flex; align-items: center; gap: 0.6rem; flex-shrink: 0; }
+                          flex-wrap: wrap; gap: 1rem; }
+        .header-content > :first-child { flex: 1 1 18rem; min-width: 0; }
+        .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
         .controls { display: flex; gap: 0.4rem; }
         h1 { font-size: 1.6rem; color: var(--accent-text); }
         .subtitle { color: var(--subtext); font-size: 0.85rem; margin-top: 0.2rem; }
@@ -247,7 +248,8 @@ extension HtmlReport {
         .attention-list li { background: var(--card); border: 1px solid var(--border);
                              border-left: 4px solid var(--yellow); border-radius: 6px;
                              padding: 0.5rem 0.8rem; margin-bottom: 0.4rem; font-size: 0.92rem; }
-        .attention-list a { color: var(--text); text-decoration: none; }
+        .attention-list a { color: var(--text); text-decoration: none; display: inline-flex;
+                            align-items: center; min-height: 24px; }
         .attention-list a:hover { text-decoration: underline; }
         .attention-clear { color: var(--green); font-size: 0.95rem; }
         .group-section { margin-bottom: 0.8rem; }
@@ -301,6 +303,7 @@ extension HtmlReport {
         .ctl { font-size: 0.75rem; padding: 0.25rem 0.6rem; }
         footer { text-align: center; padding: 2rem; font-size: 0.8rem; color: var(--subtext); }
         footer a { color: var(--accent-text); }
+        footer code { overflow-wrap: anywhere; }
         .history-svg { display: block; width: 100%; max-width: 620px; height: auto;
                        overflow: visible; }
         .compliance-hero {
