@@ -418,31 +418,30 @@ final class UndecodableConfigGUITests: XCTestCase {
     }
 
     /// A caller that changes something on the answer (the permissions sweep) must not take a
-    /// folder this user cannot search for a workspace; any other failure stays present so the
-    /// caller fails on it and tries again.
-    func testAnUnsearchableFolderIsNotPresentToTheSweepButOtherFailuresAre() throws {
+    /// folder this user cannot search for a workspace; any other failure is neither absent nor
+    /// present, so the caller fails on it and tries again.
+    func testTheLookupSeparatesPresentAbsentUnsearchableAndFailed() throws {
         let folder = ProfileService.workspaceURL(for: profile)!
         try write("jamf_cli:\n  data_dir: jamf-cli-data\n")
-        XCTAssertTrue(ConfigLoader.isPresentUnlessUnsearchable(configURL))
-        XCTAssertFalse(
-            ConfigLoader.isPresentUnlessUnsearchable(folder.appendingPathComponent("gone.yaml")))
+        XCTAssertEqual(ConfigLoader.lookup(configURL), .present)
+        XCTAssertEqual(ConfigLoader.lookup(folder.appendingPathComponent("gone.yaml")), .absent)
         let loop = folder.appendingPathComponent("loop")
         try FileManager.default.createSymbolicLink(atPath: loop.path, withDestinationPath: "loop")
-        XCTAssertTrue(
-            ConfigLoader.isPresentUnlessUnsearchable(loop.appendingPathComponent("config.yaml")),
-            "ELOOP is a failure that may pass, so the folder stays in the sweep's list")
+        XCTAssertEqual(
+            ConfigLoader.lookup(loop.appendingPathComponent("config.yaml")), .failed(ELOOP),
+            "ELOOP is a failure that may pass, so the sweep fails on it and tries again")
+        XCTAssertTrue(ConfigLoader.isPresent(loop.appendingPathComponent("config.yaml")))
         chmod(folder.path, 0o000)
         defer { chmod(folder.path, 0o700) }
         guard access(configURL.path, F_OK) != 0 else {
             throw XCTSkip("runs as a user that can search it")
         }
         XCTAssertTrue(ConfigLoader.isPresent(configURL))
-        XCTAssertFalse(ConfigLoader.isPresentUnlessUnsearchable(configURL))
+        XCTAssertEqual(ConfigLoader.lookup(configURL), .unsearchable)
         chmod(folder.path, 0o700)
         try FileManager.default.removeItem(at: configURL)
         try linkDangling()
-        XCTAssertTrue(ConfigLoader.isPresentUnlessUnsearchable(configURL),
-                      "a dangling link is an entry")
+        XCTAssertEqual(ConfigLoader.lookup(configURL), .present, "a dangling link is an entry")
     }
 
     func testTheProfileReaderAndWorkspaceListSeeADanglingLink() throws {
