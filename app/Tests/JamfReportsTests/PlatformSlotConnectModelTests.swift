@@ -160,6 +160,11 @@ final class PlatformSlotConnectModelTests: XCTestCase {
         let first = Task { await model.connect() }
         let end = ContinuousClock.now + .seconds(30)
         while !model.isRunning, ContinuousClock.now < end { await Task.yield() }
+        guard model.isRunning else {
+            release.set()
+            await first.value
+            return XCTFail("the first connect did not start within 30 s")
+        }
         await model.connect()
         release.set()
         await first.value
