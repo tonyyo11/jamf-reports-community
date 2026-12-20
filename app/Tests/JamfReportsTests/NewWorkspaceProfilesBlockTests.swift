@@ -74,6 +74,47 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
                        "\(lines.value)")
     }
 
+    /// A run log is read by every account that can open the workspace, so its lines name a folder
+    /// or a file by its own name, as the report-written lines do, never by a path with the
+    /// account's folders in it.
+    func testTheRunLogNamesTheWorkspaceAndItsConfigNotTheirPaths() async throws {
+        let engine = LineBox()
+        try ReportEngine.initializeWorkspace(profile: "named", workspacesRoot: root) {
+            engine.value.append($0.text)
+        }
+        let initialized = try XCTUnwrap(
+            engine.value.first { $0.hasPrefix("[ok] workspace initialized") }, "\(engine.value)")
+        XCTAssertTrue(initialized.hasSuffix("named"), initialized)
+        XCTAssertFalse(initialized.contains("/"), initialized)
+
+        let folder = root.appendingPathComponent("bound", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "jamf_cli:\n  profile: someone-else\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let bound = LineBox()
+        try await CLIBridge().ensureWorkspace(profile: "bound") { bound.value.append($0.text) }
+        let set = try XCTUnwrap(
+            bound.value.first { $0.contains("set jamf_cli.profile") }, "\(bound.value)")
+        XCTAssertEqual(set, "[info] set jamf_cli.profile to bound in config.yaml")
+
+        let broken = root.appendingPathComponent("broken", isDirectory: true)
+        try FileManager.default.createDirectory(at: broken, withIntermediateDirectories: true)
+        try "jamf_cli:\n  - not\n  - settings\n".write(
+            to: broken.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let failed = LineBox()
+        do {
+            try await CLIBridge().ensureWorkspace(profile: "broken") { failed.value.append($0.text) }
+        } catch {
+            // What the caller does with the refusal is not under test here, only the log line.
+        }
+        let refusal = try XCTUnwrap(
+            failed.value.first { $0.contains("could not update jamf_cli.profile") },
+            "\(failed.value)")
+        XCTAssertTrue(refusal.hasPrefix("[error] could not update jamf_cli.profile in config.yaml"),
+                      refusal)
+        XCTAssertFalse(refusal.contains(root.lastPathComponent), refusal)
+    }
+
     /// The same for every other path that writes the new workspace's file from that read.
     func testNoWriterPathWritesABlockForAProfileItCannotRead() async throws {
         try useHomeRoot()
