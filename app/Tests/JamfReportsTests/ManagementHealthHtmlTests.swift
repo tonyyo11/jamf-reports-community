@@ -178,6 +178,19 @@ final class ManagementHealthHtmlTests: XCTestCase {
         XCTAssertFalse(html.contains("<b>Mac</b>"))
     }
 
+    /// The rendered report hands the management findings to the follow-up list, not only the
+    /// builder when a test calls it with them.
+    func testTheRenderedReportCarriesTheFindingsOnTheList() async throws {
+        let pair = try report([mac(1, profile: -5)])
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let out = folder.appendingPathComponent("report.html")
+        try await pair.0.generate(outputURL: out, sections: [.interventionList])
+        let html = try String(contentsOf: out, encoding: .utf8)
+        XCTAssertTrue(html.contains("1 with a management finding"), html)
+    }
+
     func testWithoutManagementTheListIsUnchanged() throws {
         let pair = try report([mac(1, profile: -5)])
         XCTAssertEqual(
