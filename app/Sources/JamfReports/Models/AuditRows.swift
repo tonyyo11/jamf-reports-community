@@ -12,15 +12,17 @@ enum AuditRows {
         case turnedOff
         /// The `audit-platform` snapshot holds them.
         case snapshot
-        /// config.yaml is there and did not load, so where they run is unknown.
-        case unread
+        /// Where they run is unknown: config.yaml is there and did not load, or it names a
+        /// Platform API profile this Mac cannot use (an invalid name, or one a peer changed in
+        /// the shared config.yaml and this Mac has not confirmed).
+        case unknown
     }
 
     /// For a screen's display read: a config.yaml that did not load is unknown, not absent.
     static func platformSource(
         read: (config: ReportConfig?, unreadable: Bool), workspace: String
     ) -> PlatformSource {
-        read.unreadable ? .unread : platformSource(config: read.config, workspace: workspace)
+        read.unreadable ? .unknown : platformSource(config: read.config, workspace: workspace)
     }
 
     static func platformSource(config: ReportConfig?, workspace: String) -> PlatformSource {
@@ -35,19 +37,24 @@ enum AuditRows {
     static func platformSource(
         route: PlatformRoute, workspace: String, collectSkip: Set<String>
     ) -> PlatformSource {
+        // No Platform profile at all leaves nothing to run; one that is named and unusable is
+        // not "no findings".
+        if case .unavailable(let why) = route, why != EnvironmentProfiles.noPlatformReason {
+            return .unknown
+        }
         guard route.runsSeparately(from: workspace) else { return .inAudit }
         return collectSkip.contains(ReportEngine.platformAuditKind) ? .turnedOff : .snapshot
     }
 
     /// The Platform checks' findings for `drift`: none to add when the audit holds them, nil
-    /// (unknown) when turned off, when config.yaml could not be read or when `read` cannot read
-    /// the snapshot.
+    /// (unknown) when turned off, when the source is unknown or when `read` cannot read the
+    /// snapshot.
     static func platformFindings(
         _ source: PlatformSource, read: () -> [AuditFinding]?
     ) -> [AuditFinding]? {
         switch source {
         case .inAudit: []
-        case .turnedOff, .unread: nil
+        case .turnedOff, .unknown: nil
         case .snapshot: read()
         }
     }

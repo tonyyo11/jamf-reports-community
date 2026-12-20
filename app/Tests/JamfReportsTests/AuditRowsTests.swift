@@ -137,14 +137,31 @@ final class AuditRowsTests: XCTestCase {
     func testAnUnreadConfigMakesThePlatformChecksUnknown() {
         let scope = finding("platform", "Empty platform scope")
         XCTAssertEqual(
-            AuditRows.platformSource(read: (nil, true), workspace: "example"), .unread)
+            AuditRows.platformSource(read: (nil, true), workspace: "example"), .unknown)
         XCTAssertEqual(
             AuditRows.platformSource(read: (nil, false), workspace: "example"), .inAudit)
-        let now = AuditRows.platformFindings(.unread) { [scope] }
+        let now = AuditRows.platformFindings(.unknown) { [scope] }
         XCTAssertNil(now)
         let drift = AuditRows.drift(
             audit: [], before: [scope], platform: now, platformBefore: nil)
         XCTAssertTrue(drift.resolved.isEmpty)
+    }
+
+    /// A Platform profile that is named and unusable here (invalid, or changed by a peer and not
+    /// confirmed) is not "no findings"; only no Platform profile at all leaves nothing to run.
+    func testAnUnusablePlatformProfileMakesThePlatformChecksUnknown() {
+        for reason in [EnvironmentProfiles.invalidPlatformReason,
+                       EnvironmentProfiles.heldPlatformReason] {
+            XCTAssertEqual(
+                AuditRows.platformSource(
+                    route: .unavailable(reason), workspace: "example", collectSkip: []),
+                .unknown, reason)
+        }
+        XCTAssertEqual(
+            AuditRows.platformSource(
+                route: .unavailable(EnvironmentProfiles.noPlatformReason),
+                workspace: "example", collectSkip: []),
+            .inAudit)
     }
 
     func testTurningTheSourceOffLeavesThePlatformChecksOut() {

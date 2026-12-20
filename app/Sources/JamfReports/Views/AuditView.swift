@@ -1473,7 +1473,7 @@ struct AuditView: View {
             let decoded = split.shown
             failedCommandTotal = split.failedCommandTotal
             findings = AuditRows.merged(decoded, platform: platformNow ?? [])
-            platformChecksNotRead = [.snapshot, .unread].contains(platformSource)
+            platformChecksNotRead = [.snapshot, .unknown].contains(platformSource)
                 && platformNow == nil
             platformStamp = stamp
             lastAuditDate = current.modified
