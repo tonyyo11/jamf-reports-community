@@ -574,6 +574,12 @@ versions in this repository map to git tags.
 - Opening Config, switching workspaces and reloading read the settings the app keeps from `config.yaml` (scoring, display, charts, products) without holding the window while a slow or synced folder answers; a switch during the read drops it, and a save during it is not undone by it. The Config tab's own file checks still run on the window.
 - A diagnostic bundle refused because the workspace folder is a link on shared storage now says so in the app's language, without the advice about disk space and permissions that does not apply to it.
 - Present's check for a daily summary and the Trends last-run time no longer count a summaries folder that is a link.
+- Source timing keeps a saved path from the API's own root, by product: a word in front of it that belongs to the server's path (another product's root, or a path long enough to push the API out of view) is dropped with the rest, and a Jamf Pro or School call with no root of its own is stored as `{id}`.
+- A Mac or School device scan, the patch release dates and the patch title-by-title snapshot that cannot be written now record why (the snapshot could not be written on this Mac), as other sources do; a title-by-title snapshot that cannot be written shows as a failed run instead of nothing.
+- Connecting Protect or a Platform profile to an older workspace file whose jamf-cli profile cannot be read no longer guesses the Platform slot into the new profiles block: the app says jamf-cli could not read the profile and leaves config.yaml as it was.
+- A config.yaml that appears while a workspace is set up is left alone, and the run log now says so in words that fit every case. A refused workspace link is named by its folder in the run log, not its path.
+- A link planted at a workspace, change-log or merged-workspaces folder name after the app checked it is refused instead of followed when the folder is made owner-only.
+- The Source timing documentation now matches what is stored: the limits on a saved file, when a result is forgotten, and how much of a long jamf-cli log is read.
 
 ## [2.12.0] - 2026-11-23
 
