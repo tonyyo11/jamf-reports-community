@@ -12,8 +12,6 @@ final class ConfigReadClassScanTests: XCTestCase {
 
     /// Sites left on `try?`, each audited 2026-12-19 (a site not listed has none).
     private static let baseline: [String: Int] = [
-        // The notify block has its own scoped reader as the fallback.
-        "App/HeadlessRun.swift": 1,
         // Not routed: the file is held by unmerged branches.
         "Engine/ReportEngine.swift": 2,
         "Services/FleetDeviceStore.swift": 2,
@@ -21,7 +19,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Services/OverviewLiveData.swift": 1,
         "Services/SecurityPostureService.swift": 1,
         "Services/TrendStore.swift": 1,
-        "Services/WorkspaceStore+Automation.swift": 1,
         // A failed read keeps nothing, the private direction (`keep_account_names`).
         "Services/CLIBridge.swift": 1,
         // A peer workspace is skipped; its own config check reports its file.
@@ -30,8 +27,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Services/ExportNaming.swift": 1,
         // The site's comment: a display read, the refresh that acts on it stands down first.
         "Services/RefreshCoordinator.swift": 1,
-        // `begin` never throws; `fallbackNotify` covers the webhook.
-        "Services/ScheduledRunSignals.swift": 1,
         // A file the full decode rejects falls to the pin's own reader for the opt-in switch.
         "Services/SharedConfigPin.swift": 1,
         // Reports `unreadable: true` to its caller.

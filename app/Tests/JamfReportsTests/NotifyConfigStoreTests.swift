@@ -35,6 +35,41 @@ final class NotifyConfigStoreTests: XCTestCase {
         XCTAssertEqual(config.resolvedDetail, .full)
     }
 
+    /// `effective(at:)`: the full decode's block, else the block read alone, so a typo elsewhere in
+    /// config.yaml leaves the webhook a card or the overdue digest goes to.
+    func testEffectiveReadsTheBlockOfAConfigTheFullDecodeRejects() throws {
+        let workspace = try makeWorkspace(profile: profileName())
+        let url = workspace.appendingPathComponent("config.yaml")
+        let block = "notify:\n  enabled: true\n  provider: slack\n  url: https://hooks.example.com/x\n"
+
+        XCTAssertNil(NotifyConfigLoader.effective(at: url), "no file, no block")
+
+        try block.write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertEqual(NotifyConfigLoader.effective(at: url)?.resolvedProvider, .slack)
+
+        try (block + "output: \"not a mapping\"\n").write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ConfigLoader.load(from: url), "the file is one the full decode rejects")
+        let rescued = try XCTUnwrap(NotifyConfigLoader.effective(at: url))
+        XCTAssertTrue(rescued.isUsable)
+        XCTAssertEqual(rescued.resolvedURL, "https://hooks.example.com/x")
+
+        try "notify: [unclosed\n".write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertNil(NotifyConfigLoader.effective(at: url), "a block that cannot be read gives none")
+    }
+
+    /// The overdue digest's webhook comes from the same reader, so a typo elsewhere in
+    /// config.yaml does not make the digest go silent.
+    func testTheOverdueDigestReadsTheBlockOfAConfigTheFullDecodeRejects() throws {
+        let profile = profileName()
+        let workspace = try makeWorkspace(profile: profile)
+        let url = workspace.appendingPathComponent("config.yaml")
+        try ("notify:\n  enabled: true\n  provider: teams\n  url: https://hooks.example.com/y\n"
+            + "output: \"not a mapping\"\n").write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ConfigLoader.load(from: url))
+        let notify = try XCTUnwrap(WorkspaceStore.loadNotifyConfig(profile: profile))
+        XCTAssertTrue(notify.isUsable)
+    }
+
     func testSaveThenLoadRoundTripsAllFields() throws {
         let profile = profileName()
         _ = try makeWorkspace(profile: profile)

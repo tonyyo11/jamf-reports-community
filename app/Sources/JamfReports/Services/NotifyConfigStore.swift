@@ -18,6 +18,16 @@ enum NotifyConfigLoader {
             defaultsEffect: "notifications read as off")?.notify ?? NotifyConfig()
     }
 
+    /// The `notify:` block of the config.yaml at `url`: the full decode's, and for a file the
+    /// full decode rejects the block read alone (`scoped`), so a typo elsewhere does not silence
+    /// the failure card or the overdue digest. Nil when nothing is there or the block cannot be
+    /// read. Every reader that picks a webhook from a file that may not decode goes through here.
+    static func effective(at url: URL) -> NotifyConfig? {
+        if let config = ConfigLoader.loadBestEffort(
+            from: url, defaultsEffect: "the notify block is read alone") { return config.notify }
+        return scoped(at: url)
+    }
+
     /// Only the `notify:` block of the config.yaml at `url`, for a config.yaml the full decode
     /// rejects (a mistyped threshold must not silence the failure card or the overdue digest it
     /// would have raised). Nil when the file, the block or the block's values cannot be read.

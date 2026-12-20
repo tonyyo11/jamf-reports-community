@@ -947,7 +947,10 @@ struct CLIRunSignals: Sendable {
         let id = WorkspaceID(profile)
         let workspace = id.map { WorkspacePaths.workspaceURL(for: $0) }
         let configURL = workspace?.appendingPathComponent("config.yaml")
-        let resolvedConfig = config ?? configURL.flatMap { try? ConfigLoader.load(from: $0) }
+        let resolvedConfig = config ?? configURL.flatMap {
+            ConfigLoader.loadBestEffort(
+                from: $0, defaultsEffect: "the run's webhook is read from the notify block alone")
+        }
         let recorder = id.flatMap {
             ScheduledRunRecorder(
                 workspace: WorkspacePaths.workspaceURL(for: $0),

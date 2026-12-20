@@ -215,7 +215,7 @@ func notifyTargets(
         let url = workspace.appendingPathComponent("config.yaml")
         guard FileManager.default.fileExists(atPath: url.path),
               let notify = SharedConfigPin.effectiveNotify(
-                  (try? ConfigLoader.load(from: url))?.notify ?? NotifyConfigLoader.scoped(at: url),
+                  NotifyConfigLoader.effective(at: url),
                   profile: profile),
               notify.isUsable else { return nil }
         return OverdueDigestRouting.Target(
