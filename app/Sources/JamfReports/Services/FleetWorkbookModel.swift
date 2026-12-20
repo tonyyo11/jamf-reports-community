@@ -39,6 +39,9 @@ struct FleetWorkbookModel: Sendable, Equatable {
     struct ScoreGap: Sendable, Equatable {
         let days: [String]
         let drawsNothing: Bool
+        /// Whether on every one of those days the workspaces differ only in how "Checked in"
+        /// counts, so the note names that and not a changed factor.
+        let markOnly: Bool
     }
 
     struct ProfileRow: Sendable, Equatable {
@@ -386,7 +389,11 @@ struct FleetWorkbookModel: Sendable, Equatable {
         }
         let left = scoredDays.filter { FleetRollup.groupScore($0.value) == nil }.keys.sorted()
         guard !left.isEmpty else { return nil }
-        return ScoreGap(days: left, drawsNothing: left.count == scoredDays.count)
+        return ScoreGap(
+            days: left, drawsNothing: left.count == scoredDays.count,
+            markOnly: left.allSatisfy {
+                FleetRollup.scoreGroupDiffersByMarkOnly(scoredDays[$0] ?? [])
+            })
     }
 
     private static func trend(

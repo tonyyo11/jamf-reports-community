@@ -65,7 +65,9 @@ final class FleetScoreGapTests: XCTestCase {
             XCTAssertNil(byDay[String(format: "2026-12-%02d", n)] ?? nil, "Dec \(n)")
         }
         for n in [6, 7, 8] { XCTAssertEqual(byDay[String(format: "2026-12-%02d", n)] ?? nil, 81) }
-        XCTAssertEqual(m.scoreGap, .init(days: ["2026-12-04", "2026-12-05"], drawsNothing: false))
+        XCTAssertEqual(
+            m.scoreGap,
+            .init(days: ["2026-12-04", "2026-12-05"], drawsNothing: false, markOnly: false))
     }
 
     func testTheLineBreaksOnTheFirstDayItDrawsTheNewDefinitionAndSaysWhatChanged() throws {
@@ -97,6 +99,7 @@ final class FleetScoreGapTests: XCTestCase {
 
     func testTheFootnoteNamesTheDaysAndTheCauseUnderTheChartAndTheTable() throws {
         let m = try model(fleet(aSwitch: 4, bSwitch: 6))
+        XCTAssertEqual(m.scoreGap?.markOnly, false)
         let note = "Security Score is not drawn on Dec 4 and Dec 5: its workspaces are scored on "
             + "different factors or weights."
         XCTAssertEqual(FleetWorkbookEmitter.scoreGapNote(m), note)
@@ -134,6 +137,22 @@ final class FleetScoreGapTests: XCTestCase {
                        "the score column is a dash on every row and nothing else is")
         XCTAssertNotNil(FleetWorkbookEmitter.trendSeries(m).first { $0.label == "Patch %" },
                         "the other lines are still drawn")
+    }
+
+    /// Two workspaces that differ only in how "Checked in" counts: the footnote names the upgrade
+    /// rolling out, not a changed factor, as the roll-up's note does.
+    func testWorkspacesThatDifferOnlyByTheCheckedInMarkSaySo() throws {
+        let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+        let older = SecurityScoreFactor.withoutDefinitionMarks(upgraded)
+        let m = try model([
+            ("a", (1...3).map { day($0, score: 70, basis: older) }),
+            ("b", (1...3).map { day($0, score: 80, basis: upgraded) }),
+        ])
+        XCTAssertEqual(m.scoreGap?.markOnly, true)
+        XCTAssertEqual(
+            FleetWorkbookEmitter.scoreGapNote(m),
+            "Security Score is not drawn for the group: its workspaces count \"Checked in\" two "
+                + "ways. Each workspace's own Trends shows its score.")
     }
 
     // MARK: A clean fleet
@@ -174,8 +193,14 @@ final class FleetScoreGapTests: XCTestCase {
             ("fleet-trend-score-one-definition", fleet(aSwitch: 5, bSwitch: 5)),
         ]
         for (name, members) in cases {
-            let png = try XCTUnwrap(FleetWorkbookEmitter.trendLine(try model(members)), name)
+            let built = try model(members)
+            let png = try XCTUnwrap(FleetWorkbookEmitter.trendLine(built), name)
             XCTAssertGreaterThan(png.count, 1_000, name)
+            // The footnote is drawn exactly where the model says a day is left out.
+            let plain = ChartRenderer.lineChart(
+                series: FleetWorkbookEmitter.trendSeries(built), yAxis: .percent,
+                title: "Fleet Trend", yLabel: "Percent, or score out of 100", footnote: nil)
+            XCTAssertEqual(png != plain, built.scoreGap != nil, name)
             let out = ProcessInfo.processInfo.environment["JRC_PREVIEW_OUT"]
             if let folder = out, !folder.isEmpty {
                 let dir = URL(fileURLWithPath: folder, isDirectory: true)

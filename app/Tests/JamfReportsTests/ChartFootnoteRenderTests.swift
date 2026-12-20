@@ -128,7 +128,8 @@ final class ChartFootnoteRenderTests: XCTestCase {
             note.contains("Patch % and Security Score measured differently from Dec 4, 2026"), note)
         XCTAssertTrue(note.contains("\"Checked in\" now leaves out Macs"), note)
         let gap = try XCTUnwrap(FleetWorkbookEmitter.scoreGapNote(model))
-        XCTAssertTrue(gap.hasPrefix("Security Score is not drawn on Dec 2:"), gap)
+        XCTAssertEqual(gap, "Security Score is not drawn on Dec 2: its workspaces count "
+                       + "\"Checked in\" two ways.")
         XCTAssertFalse(note.contains(".;"), note)
         try save(
             ChartRenderer.lineChart(

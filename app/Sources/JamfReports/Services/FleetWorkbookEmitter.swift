@@ -135,9 +135,10 @@ enum FleetWorkbookEmitter {
         }
         // The Security Score reads "—" when the group's workspaces are scored differently: say why
         // in the free row under the table, as the Fleet Summary does. No figure or chart moves.
-        if model.withheld.contains(FleetRollup.scoreGroupNote) {
-            ws.write("Note: " + FleetRollup.scoreGroupNote,
-                     row: controls.count + 1, col: 0, format: .yellow)
+        if let note = model.withheld.first(where: {
+            $0 == FleetRollup.scoreGroupNote || $0 == FleetRollup.scoreGroupMarkNote
+        }) {
+            ws.write("Note: " + note, row: controls.count + 1, col: 0, format: .yellow)
         }
         let present = controls.filter { $0.value != nil }
         guard !present.isEmpty else { return }
@@ -300,7 +301,7 @@ enum FleetWorkbookEmitter {
     /// are explained where they show.
     static func scoreGapNote(_ model: FleetWorkbookModel) -> String? {
         guard let gap = model.scoreGap else { return nil }
-        let cause = "its workspaces are scored on different factors or weights"
+        let cause = gap.markOnly ? FleetRollup.scoreGroupMarkCause : FleetRollup.scoreGroupCause
         if gap.drawsNothing {
             return "Security Score is not drawn for the group: \(cause). "
                 + "Each workspace's own Trends shows its score."

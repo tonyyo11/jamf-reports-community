@@ -74,10 +74,12 @@ final class FleetRollupScoreGroupTests: XCTestCase {
         XCTAssertNil(try score(rollup(twoWorkspaces(a: Self.lighter, b: nil))).value)
     }
 
-    func testADifferenceOfTheCheckedInMarkAloneIsNoGroupScoreEither() throws {
+    /// Still no group score, but the note names the upgrade rolling out, not a changed factor.
+    func testADifferenceOfTheCheckedInMarkAloneIsNoGroupScoreEitherAndSaysSo() throws {
         let out = try rollup(twoWorkspaces(a: Self.older, b: Self.upgraded))
         XCTAssertNil(try score(out).value)
-        XCTAssertEqual(out.withheld, [FleetRollup.scoreGroupNote])
+        XCTAssertEqual(out.withheld, [FleetRollup.scoreGroupMarkNote])
+        XCTAssertTrue(FleetRollup.scoreGroupMarkNote.contains("\"Checked in\" two ways"))
     }
 
     func testOneDefinitionKeepsTheDeviceWeightedScore() throws {
@@ -96,6 +98,22 @@ final class FleetRollupScoreGroupTests: XCTestCase {
         let out = try rollup(members)
         XCTAssertEqual(try XCTUnwrap(score(out).value), 90, accuracy: 0.001)
         XCTAssertFalse(out.withheld.contains(FleetRollup.scoreGroupNote))
+    }
+
+    /// The Previous is judged on the workspaces that count devices in the score on both days, as
+    /// the current figure is: one with no devices adds no definition to either.
+    func testAWorkspaceWithNoDevicesKeepsThePreviousToo() throws {
+        let members: [Member] = [
+            ("a", [day("2026-12-01", score: 90, basis: Self.lighter),
+                   day("2026-12-02", score: 90, basis: Self.lighter)]),
+            ("b", [day("2026-12-01", score: 50, basis: Self.heavier, devices: 0),
+                   day("2026-12-02", score: 50, basis: Self.heavier, devices: 0)]),
+        ]
+        let out = try rollup(members)
+        let metric = try score(out)
+        XCTAssertEqual(try XCTUnwrap(metric.value), 90, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(metric.previous), 90, accuracy: 0.001)
+        XCTAssertTrue(out.withheld.isEmpty, "\(out.withheld)")
     }
 
     /// A definition that changed between the two days leaves the current figure alone: it is one
@@ -169,18 +187,33 @@ final class FleetRollupScoreGroupTests: XCTestCase {
     /// The Security Posture chart sits where it did whichever way the score reads, with one bar
     /// fewer when it is absent. `JRC_PREVIEW_OUT=<folder>` saves both pictures.
     func testThePostureChartKeepsItsPlaceAndDropsOnlyTheScoreBar() throws {
+        // Where no workspace recorded a score at all the chart has no score bar either, with no
+        // note: it is the picture the absent case must equal, so only that bar went.
+        let unscored: [Member] = [
+            ("a", [day("2026-12-01", score: nil), day("2026-12-02", score: nil)]),
+            ("b", [day("2026-12-01", score: nil, devices: 30),
+                   day("2026-12-02", score: nil, devices: 30)]),
+        ]
         var pictures: [String: Data] = [:]
         var rows: [Int] = []
-        for (name, other) in [("fleet-posture-score-absent", Self.heavier),
-                              ("fleet-posture-score-shown", Self.lighter)] {
+        for (name, members) in [
+            ("fleet-posture-score-absent", twoWorkspaces(a: Self.lighter, b: Self.heavier)),
+            ("fleet-posture-score-shown", twoWorkspaces(a: Self.lighter, b: Self.lighter)),
+            ("fleet-posture-no-score-recorded", unscored)] {
             let model = try XCTUnwrap(FleetWorkbookModel.build(
-                groupName: "g", summariesByProfile: twoWorkspaces(a: Self.lighter, b: other),
-                lookbackDays: 1, timestamp: "t"))
+                groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
             let sheet = try XCTUnwrap(
                 FleetWorkbookEmitter.workbook(for: model).sheet(named: "Security Posture"))
             let image = try XCTUnwrap(sheet.imageEmbeds.first, name)
             pictures[name] = image.data
             rows.append(image.row)
+            if name == "fleet-posture-score-absent" {
+                let note = try XCTUnwrap(sheet.cells.first {
+                    if case .string(let text) = $0.value { return text.hasPrefix("Note: ") }
+                    return false
+                })
+                XCTAssertGreaterThan(image.row, note.row, "the picture sits below the note")
+            }
             let out = ProcessInfo.processInfo.environment["JRC_PREVIEW_OUT"]
             if let folder = out, !folder.isEmpty {
                 let dir = URL(fileURLWithPath: folder, isDirectory: true)
@@ -191,5 +224,8 @@ final class FleetRollupScoreGroupTests: XCTestCase {
         XCTAssertEqual(Set(rows).count, 1, "the picture is anchored on the same row either way")
         XCTAssertNotEqual(pictures["fleet-posture-score-absent"],
                           pictures["fleet-posture-score-shown"], "the score bar is the difference")
+        XCTAssertEqual(pictures["fleet-posture-score-absent"],
+                       pictures["fleet-posture-no-score-recorded"],
+                       "nothing but the score bar is missing")
     }
 }

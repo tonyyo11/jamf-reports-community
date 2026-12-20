@@ -70,10 +70,17 @@ struct FleetRollup: Sendable, Equatable {
         + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
     /// The group's score itself is absent: the workspaces that scored it recorded different
-    /// bases, and a mean of them is a level no workspace was scored on (`groupScore`).
+    /// bases, and a mean of them is a level no workspace was scored on (`groupScore`). Each note
+    /// and the Fleet Trend footnote end on one cause, the same factors counted two ways being
+    /// said apart from a changed factor or weight (`scoreGroupDiffersByMarkOnly`).
+    static let scoreGroupCause = "its workspaces are scored on different factors or weights"
+    static let scoreGroupMarkCause = "its workspaces count \"Checked in\" two ways"
     static let scoreGroupNote =
-        "The security score is not shown for the group: its workspaces are scored on different "
-        + "factors or weights."
+        "The security score is not shown for the group: " + FleetRollup.scoreGroupCause + "."
+    static let scoreGroupMarkNote =
+        "The security score is not shown for the group: " + FleetRollup.scoreGroupMarkCause
+        + " (Macs with no usable date, a date in the future or no Jamf binary are counted at "
+        + "one end and left out at the other)."
     /// The same factors at the same weights, counted two ways
     /// (`SecurityScoreFactor.differOnlyByMark`).
     static let scoreMarkNote =
@@ -140,7 +147,8 @@ struct FleetRollup: Sendable, Equatable {
                 key: "securityScore", label: "Security Score", unit: .percent,
                 value: groupScore(current),
                 previous: deviceWeighted(
-                    sameScoreBasis(current + previous) ? previousOf(.securityScore) : [],
+                    sameScoreBasis(scoreContributors(current + previous))
+                        ? previousOf(.securityScore) : [],
                     \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)),
         ]
         return FleetRollup(
@@ -185,11 +193,11 @@ struct FleetRollup: Sendable, Equatable {
             notes.append(patchBasisNote)
         }
         if !sameScoreBasis(scoreContributors(current)) {
-            notes.append(scoreGroupNote)
+            notes.append(
+                scoreGroupDiffersByMarkOnly(current) ? scoreGroupMarkNote : scoreGroupNote)
         } else if previous.contains(where: { $0.securityScore != nil }),
-                  !sameScoreBasis(current + previous) {
-            let scored = (current + previous).filter { $0.securityScore != nil }
-            notes.append(SecurityScoreFactor.differOnlyByMark(scored.map(\.securityScoreBasis))
+                  !sameScoreBasis(scoreContributors(current + previous)) {
+            notes.append(scoreGroupDiffersByMarkOnly(current + previous)
                 ? scoreMarkNote : scoreBasisNote)
         }
         return notes
@@ -297,11 +305,18 @@ struct FleetRollup: Sendable, Equatable {
     /// The summaries that put a point on the group's Security Score: a score, and a Mac count it
     /// weighs by. A workspace that counts no devices in the score adds nothing to the mean and so
     /// no definition to it.
-    private static func scoreContributors(_ summaries: [DailySummary]) -> [DailySummary] {
+    static func scoreContributors(_ summaries: [DailySummary]) -> [DailySummary] {
         summaries.filter {
             $0.securityScore != nil
                 && $0.rollupWeight(TrendSeries.Metric.securityScore.scopeReach) > 0
         }
+    }
+
+    /// Whether the contributors' bases differ only in how "Checked in" counts
+    /// (`SecurityScoreFactor.differOnlyByMark`): the upgrade rolling out, not a changed factor.
+    static func scoreGroupDiffersByMarkOnly(_ summaries: [DailySummary]) -> Bool {
+        SecurityScoreFactor.differOnlyByMark(
+            scoreContributors(summaries).map(\.securityScoreBasis))
     }
 
     /// The group's Security Score from one day's summaries, one per workspace: none where the
