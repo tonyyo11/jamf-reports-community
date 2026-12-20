@@ -340,11 +340,30 @@ enum SecurityPolicyConfigWriter {
 
     enum WriteError: Error, LocalizedError {
         case invalidProfile(String)
+        /// config.yaml no longer loads (`screenText` of the load error).
+        case configUnreadable(String)
 
         var errorDescription: String? {
             switch self {
             case .invalidProfile(let profile): ProfileName.invalidMessage(profile)
+            case .configUnreadable(let detail):
+                L("config.yaml does not load, so nothing was saved: \(detail)")
             }
+        }
+    }
+
+    /// Throws `configUnreadable` when config.yaml is there and does not load (a link included).
+    /// The Scoring card builds the list it saves from what it read of the file and turns its
+    /// edits off when that read failed; a file that stopped loading after the card's read is
+    /// not what the list was built from, so the write asks the same question. An absent file
+    /// loads as no settings.
+    static func requireLoadableConfig(profile: String) throws {
+        guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }
+        let url = try ConfigService.configURL(for: profile)
+        do {
+            _ = try ConfigLoader.loadIfPresent(from: url)
+        } catch {
+            throw WriteError.configUnreadable(ConfigLoader.screenText(for: error))
         }
     }
 

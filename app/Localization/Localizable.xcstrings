@@ -180217,6 +180217,46 @@
         }
       }
     },
+    "config.yaml does not load, so nothing was saved: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml lässt sich nicht laden, daher wurde nichts gespeichert: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no se carga, así que no se ha guardado nada: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ne se charge pas, donc rien n’a été enregistré : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non si carica, quindi non è stato salvato nulla: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めないため、何も保存されませんでした: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não carrega, então nada foi salvo: %@"
+          }
+        }
+      }
+    },
     "config.yaml does not load, so the profiles block was not written: %@" : {
       "localizations" : {
         "de" : {

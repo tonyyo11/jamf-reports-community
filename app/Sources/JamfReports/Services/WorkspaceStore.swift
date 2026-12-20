@@ -1311,7 +1311,8 @@ final class WorkspaceStore {
     /// Nil removes the list, so the default factors apply.
     @discardableResult
     func saveScoreFactors(_ factors: [SecurityScoreFactor]?) throws -> ConfigSaveReport {
-        try saveSecuritySetting(.scoreFactors(factors)) { $0.scoreFactors = factors }
+        try requireScoringConfigLoads()
+        return try saveSecuritySetting(.scoreFactors(factors)) { $0.scoreFactors = factors }
     }
 
     /// The agent the EDR card describes; nil removes the key, so the first agent counts.
@@ -1319,7 +1320,16 @@ final class WorkspaceStore {
     func saveEDRAgent(_ name: String?) throws -> ConfigSaveReport {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let chosen = trimmed?.isEmpty == false ? trimmed : nil
+        try requireScoringConfigLoads()
         return try saveSecuritySetting(.edrAgent(chosen)) { $0.edrAgent = chosen }
+    }
+
+    /// The two Scoring card writes (the list and the EDR agent) refuse a config.yaml that does
+    /// not load, as the card's own controls are off for one; the level pickers write one key
+    /// and are not built from a read, so they are not asked.
+    private func requireScoringConfigLoads() throws {
+        guard !demoMode else { return }
+        try SecurityPolicyConfigWriter.requireLoadableConfig(profile: profile)
     }
 
     private func saveSecuritySetting(

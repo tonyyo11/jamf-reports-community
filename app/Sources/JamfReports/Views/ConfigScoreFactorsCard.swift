@@ -148,9 +148,9 @@ struct ScoreFactorsCard: View {
                 EDRAgentPickerRow(names: agentNames, onFailure: { saveFailure = $0 },
                                   onSaved: noting)
             }
-            // An edit before this profile's read lands would write a list built without it.
-            .disabled(workspace.demoMode || loadedProfile != workspace.profile
-                || snapshot.unread == .config)
+            .disabled(!Self.editsEnabled(
+                snapshot: snapshot, demo: workspace.demoMode,
+                loaded: pinned != nil || loadedProfile == workspace.profile))
             .help(workspace.demoMode ? DemoData.liveOnlyHelp : "")
         }
         .accessibilityElement(children: .contain)
@@ -238,6 +238,15 @@ struct ScoreFactorsCard: View {
     }
 
     // MARK: Pure helpers
+
+    /// Whether the factor list and the EDR picker take edits. An edit writes the whole list,
+    /// built from what the card read: before this profile's read lands, or when config.yaml
+    /// could not be read (the agents, baselines and saved list are unknown), it would be built
+    /// without them. `WorkspaceStore.saveScoreFactors` refuses the second case too, for a file
+    /// that stopped loading after this read.
+    static func editsEnabled(snapshot: ScoreFactorsSnapshot, demo: Bool, loaded: Bool) -> Bool {
+        !demo && loaded && snapshot.unread != .config
+    }
 
     static func unreadSentence(_ unread: ScoreFactorsSnapshot.Unread) -> String {
         switch unread {
