@@ -289,14 +289,21 @@ final class UnmanagedMacTotalTests: XCTestCase {
         XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: day), 66, "no overview now")
     }
 
-    /// `day` as an older app wrote it, or with `whole` stored: the marker it has, the count aside.
-    private func day(_ day: DailySummary, whole: Int?) throws -> DailySummary {
+    /// `day` with its marker edited: the marker it has, the field under test aside.
+    private func day(
+        _ day: DailySummary, editing edit: (inout RecordedFleetScope) -> Void
+    ) throws -> DailySummary {
         var marker = try XCTUnwrap(day.fleetScope)
-        marker.macsWholeFleet = whole
+        edit(&marker)
         return DailySummary(
             date: day.date, totalDevices: day.totalDevices, fileVaultPct: nil, compliancePct: nil,
             staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
             fleetScope: marker)
+    }
+
+    /// `day` as an older app wrote it, or with `whole` stored.
+    private func day(_ day: DailySummary, whole: Int?) throws -> DailySummary {
+        try self.day(day) { $0.macsWholeFleet = whole }
     }
 
     /// The same day with its stored count removed is an older day: the fallback it always had.
@@ -320,6 +327,40 @@ final class UnmanagedMacTotalTests: XCTestCase {
         let damaged = try day(fixture.writeSummary(config: Self.agentsYAML), whole: 3)
         XCTAssertEqual(
             OverviewLiveDataLoader.wholeFleetMacs(of: damaged), 30, "26 kept, 4 left out")
+    }
+
+    /// A day whose aggregate counted every Mac holds exactly the kept Macs plus the ones left
+    /// out (26 and 4 here), which is what the writer stored. A count that differs, above or below
+    /// the sum, is damaged: 27 passed the old floor of the kept Macs and read 27 where 30 is right.
+    func testAStoredCountThatIsNotKeptPlusLeftOutIsNotUsedOnADayThatCountedEveryMac() throws {
+        let written = try fixture.writeSummary(config: Self.agentsYAML)
+        XCTAssertEqual(written.totalDevices, 26)
+        XCTAssertEqual(written.fleetScope?.macsLeftOut, 4)
+        for stored in [27, 29, 30, 31, 33, 1_000_000_000] {
+            XCTAssertEqual(
+                OverviewLiveDataLoader.wholeFleetMacs(of: try day(written, whole: stored)), 30,
+                "stored \(stored)")
+        }
+    }
+
+    /// A scoped day whose left-out count cannot be read has no whole fleet to divide by: the
+    /// kept Macs alone would be a smaller figure that reads as a number. 0, as with no summary.
+    func testAScopedDayWhoseLeftOutCountCannotBeReadHasNoWholeFleet() throws {
+        let written = try fixture.writeSummary(config: Self.agentsYAML)
+        let damaged = try day(written) { $0.macsLeftOut = nil }
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: damaged), 0)
+        try setSecurityTotal(26)
+        try setOverview(managed: 26, unmanaged: 40)
+        let managedOnly = try day(fixture.writeSummary(config: Self.agentsYAML)) {
+            $0.macsLeftOut = nil
+        }
+        XCTAssertEqual(
+            OverviewLiveDataLoader.wholeFleetMacs(of: managedOnly), 66, "the day's own count")
+        let noCount = try day(managedOnly, whole: nil)
+        XCTAssertEqual(
+            OverviewLiveDataLoader.wholeFleetMacs(of: noCount, overviewUnmanaged: 40), 66,
+            "no stored count, the overview's own unmanaged count")
+        XCTAssertEqual(OverviewLiveDataLoader.wholeFleetMacs(of: noCount), 0)
     }
 
     func testADayWithTheSwitchOffReadsItsTotal() throws {
