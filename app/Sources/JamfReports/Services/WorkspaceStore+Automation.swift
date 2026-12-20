@@ -473,7 +473,7 @@ extension WorkspaceStore {
     ) -> [String: Date?] {
         var fires: [String: Date?] = [:]
         for input in inputs {
-            guard input.enabled, input.refusal == nil else {
+            guard input.runs else {
                 if fires[input.label] == nil { fires[input.label] = .some(nil) }
                 continue
             }
@@ -488,7 +488,7 @@ extension WorkspaceStore {
     nonisolated static func nextScheduledRun(
         _ inputs: [LaunchAgentService.ScheduleHealthInput]
     ) -> Date? {
-        inputs.filter { $0.enabled && $0.refusal == nil }.compactMap(\.nextFire).min()
+        inputs.filter(\.runs).compactMap(\.nextFire).min()
     }
 
     /// Another Mac's live claim on a shared workspace, phrased for the operator; nil with none.

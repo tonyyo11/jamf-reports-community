@@ -49,7 +49,7 @@ struct AuditFinding: Identifiable, Codable {
     /// The count, or nil where "0" means "not reported" (the rule above); the Affected column
     /// sorts such a finding last, never as 0.
     var reportedAffected: Int? {
-        affected == 0 && severity.uppercased() != "OK" ? nil : affected
+        affected == 0 && level != .passing ? nil : affected
     }
 
     enum CodingKeys: String, CodingKey {
@@ -128,16 +128,24 @@ struct AuditView: View {
     /// "AVERTISSEMENT", German "Schweregrad"); Category and Affected hold their titles; and
     /// Recommendation never goes below its own title (French "Recommandation" was cut to
     /// "Recomman…"). Severity, Category and Affected also keep room for the sort chevron their
-    /// bold title draws once sorted. Finding gives up width first, down to 94 (English at the
-    /// narrowest window, where the five columns fill the page exactly; at 110 they were 16 pt over
-    /// it and a scroller showed in the 2026-12-19 render); Recommendation takes what is then left
-    /// of the page's table width, and where that is not enough the table scrolls sideways instead
-    /// of cutting a header: the longest languages. The table's `.width(min:)` reads
-    /// `findingMinWidth` too: a column's minimum above its ideal puts the table back over the page.
-    nonisolated static let findingMinWidth: CGFloat = 94
+    /// bold title draws once sorted. Finding gives up width first, down to 110 or its own bold
+    /// title and chevron where that is wider (Italian "Rilevamento"); Recommendation takes what
+    /// is then left of the page's table width. Where that is not enough the table scrolls
+    /// sideways instead of cutting a header or a name: the longest languages, and English at
+    /// the narrowest window with scroll bars set to always show, where the five columns are
+    /// 16 pt over the width `pageTableWidth` models (it holds back the page's own scroller;
+    /// with overlay scrollers the card is 17 pt wider and they fit, 2026-12-19 renders). At 94
+    /// a finding's name broke inside a word ("Comput-ers with…", read as the opposite of
+    /// "without"); at 110 "Gatekeeper" and "Computers" stay whole. The table's `.width(min:)`
+    /// reads `findingMinWidth` too: a column's minimum above its ideal puts the table back
+    /// over the page.
+    nonisolated static func findingMinWidth(title: String = L("Finding")) -> CGFloat {
+        PageTableMetrics.headerFit(title, min: 110, ideal: 110, sortable: true).min
+    }
 
     nonisolated static func findingWidths(
         severities: [String] = ManagementDetail.findingSeverityLabels,
+        findingTitle: String = L("Finding"),
         title: String = L("Severity"), categoryTitle: String = L("Category"),
         affectedTitle: String = L("Affected"), recommendationTitle: String = L("Recommendation"),
         differentiate: Bool
@@ -150,7 +158,8 @@ struct AuditView: View {
         let affected = PageTableMetrics.headerFit(
             affectedTitle, min: 64, ideal: 64, sortable: true).ideal
         let title = PageTableMetrics.headerFit(recommendationTitle, min: 0, ideal: 0).ideal
-        let finding = min(130, max(findingMinWidth, PageTableMetrics.pageTableWidth
+        let floor = findingMinWidth(title: findingTitle)
+        let finding = min(130, max(floor, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([0, severity, category, affected, 28, title])))
         let recommendation = max(title, PageTableMetrics.pageTableWidth
             - PageTableMetrics.columnsWidth([finding, severity, category, affected, 28, 0]))
@@ -278,11 +287,11 @@ struct AuditView: View {
     }
 
     private var criticalCount: Int {
-        findings.filter { $0.severity.uppercased() == "CRITICAL" }.count
+        findings.filter { $0.level == .critical }.count
     }
 
     private var warningCount: Int {
-        findings.filter { $0.severity.uppercased() == "WARNING" }.count
+        findings.filter { $0.level == .warning }.count
     }
 
     private var openFindingCount: Int { findings.openCount }
@@ -717,13 +726,14 @@ struct AuditView: View {
                         TableColumn("Finding", sortUsing: findingToken(.finding)) { f in
                             HStack(spacing: 8) {
                                 Rectangle()
-                                    .fill(f.severity.uppercased() == "CRITICAL"
+                                    .fill(f.level == .critical
                                           ? Theme.Colors.danger
                                           : Color.clear)
                                     .frame(width: 3)
                                     .frame(maxHeight: .infinity)
-                                severityIcon(f.severity)
-                                Text(f.label).font(.callout.weight(.semibold)).lineLimit(2).help(f.label)
+                                severityIcon(f.level)
+                                Text(f.label).font(.callout.weight(.semibold)).lineLimit(2)
+                                    .tableCellText(f.label)
                                 if newFindingKeys.contains(f.driftKey) {
                                     Pill(text: L("New"), tone: .gold, icon: "sparkle")
                                         .transition(.scale.combined(with: .opacity))
@@ -738,14 +748,15 @@ struct AuditView: View {
                         // are capped and the two text columns take what is left. Recommendation's
                         // ideal is what the others leave of the page's table width, so the ideals
                         // and their spacing (`columnsWidth`) fit the card.
-                        .width(min: Self.findingMinWidth, ideal: widths.finding, max: 220)
+                        .width(min: Self.findingMinWidth(), ideal: widths.finding, max: 220)
                         TableColumn("Severity", sortUsing: findingToken(.severity)) { f in
-                            Pill(text: ManagementDetail.severityValue(f.severity), tone: pillTone(f.severity))
+                            Pill(text: ManagementDetail.severityValue(f.severity), tone: f.pillTone)
                         }
                         .width(min: widths.severity, ideal: widths.severity,
                                max: max(90, widths.severity))
                         TableColumn("Category", sortUsing: findingToken(.category)) { f in
-                            Text(LShown(f.category).capitalized).font(.footnote)
+                            let category = LShown(f.category).capitalized
+                            Text(category).font(.footnote).tableCellText(category)
                         }
                         .width(min: widths.category, ideal: widths.category,
                                max: max(100, widths.category))
@@ -755,10 +766,10 @@ struct AuditView: View {
                             AffectedBar(
                                 value: f.affected,
                                 maxValue: maxAffected,
-                                tone: pillTone(f.severity),
+                                tone: f.pillTone,
                                 displayText: f.affectedDisplay
                             )
-                            .countHelp(.auditAffected(f))
+                            .countHelp(.auditAffected(f), shown: f.affectedDisplay)
                             .spokenDash(f.affectedDisplay)
                         }
                         .width(min: widths.affected, ideal: widths.affected,
@@ -768,7 +779,7 @@ struct AuditView: View {
                                 .font(.footnote)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                                 .lineLimit(2)
-                                .help(f.recommendation)
+                                .tableCellText(f.recommendation)
                         }
                         .width(min: PageTableMetrics.headerFit(
                             L("Recommendation"), min: 0, ideal: 0).ideal,
@@ -788,7 +799,7 @@ struct AuditView: View {
                         columns: [widths.finding, widths.severity, widths.category,
                                   widths.affected, 28, widths.recommendation])
                     .popover(item: $selectedFinding) { finding in
-                        FindingDetailPopover(finding: finding, tone: pillTone(finding.severity))
+                        FindingDetailPopover(finding: finding, tone: finding.pillTone)
                     }
                 }
                 resolvedSection
@@ -917,7 +928,7 @@ struct AuditView: View {
                     ForEach(commandFindings) { finding in
                         HStack(spacing: 10) {
                             Pill(text: ManagementDetail.severityValue(finding.severity),
-                                 tone: pillTone(finding.severity))
+                                 tone: finding.pillTone)
                                 .frame(width: PageTableMetrics.pillColumn(
                                     ManagementDetail.findingSeverityLabels, floor: 86,
                                     glyph: differentiate), alignment: .leading)
@@ -938,7 +949,7 @@ struct AuditView: View {
                             )) {
                                 FindingDetailPopover(
                                     finding: finding,
-                                    tone: pillTone(finding.severity)
+                                    tone: finding.pillTone
                                 )
                             }
                         }
@@ -1172,7 +1183,7 @@ struct AuditView: View {
                         let counts = Self.hygieneCountWidths()
                         Table(sortedHygiene, sortOrder: hygieneSort) {
                             TableColumn("Group Name", sortUsing: hygieneToken(.name)) { g in
-                                Text(g.name).font(.footnote.weight(.semibold)).help(g.name)
+                                Text(g.name).font(.footnote.weight(.semibold)).tableCellText(g.name)
                             }
                             .width(min: 160, ideal: 260)
                             TableColumn("Type", sortUsing: hygieneToken(.type)) { g in
@@ -1195,7 +1206,7 @@ struct AuditView: View {
                                     .font(.footnote)
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                                     .lineLimit(2)
-                                    .help(g.reasonLabel)
+                                    .tableCellText(g.reasonLabel)
                             }
                             .width(min: 140, ideal: 170)
                             TableColumn("Actions") { g in
@@ -1239,15 +1250,14 @@ struct AuditView: View {
         SystemActions.open(url)
     }
 
-    private func severityIcon(_ severity: String) -> some View {
-        let s = severity.uppercased()
+    private func severityIcon(_ level: AuditSeverity?) -> some View {
         let (symbolName, color, label) = {
-            switch s {
-            case "CRITICAL":
+            switch level {
+            case .critical:
                 return ("octagon.fill", Theme.Colors.danger, L("Critical severity"))
-            case "WARNING":
+            case .warning:
                 return ("exclamationmark.triangle.fill", Theme.Colors.warn, L("Warning severity"))
-            case "INFO":
+            case .informational:
                 return ("info.circle.fill", Theme.Colors.info, L("Info severity"))
             default:
                 return ("questionmark.circle.fill", Theme.Colors.fgMuted, L("Unknown severity"))
@@ -1257,13 +1267,6 @@ struct AuditView: View {
             .foregroundStyle(color)
             .font(.system(size: 12))
             .accessibilityLabel(label)
-    }
-
-    private func pillTone(_ severity: String) -> Pill.Tone {
-        let s = severity.uppercased()
-        if s == "CRITICAL" { return .danger }
-        if s == "WARNING" { return .warn }
-        return .teal
     }
 
     private func groupTypePill(_ type: String) -> Pill {
@@ -1852,7 +1855,7 @@ struct FindingDetailPopover: View {
 extension Array where Element == AuditFinding {
     /// Findings that need a look (anything not OK): one unit. The summary tile used to add up
     /// each finding's `affected`, which counts commands, policies, groups and devices alike.
-    var openCount: Int { filter { $0.severity.uppercased() != "OK" }.count }
+    var openCount: Int { filter { $0.level != .passing }.count }
 }
 
 /// `pro audit`'s "Failed MDM commands" check counts every command in Jamf Pro's history with
@@ -2080,6 +2083,24 @@ enum AuditSeverity: Int, Comparable {
     }
 
     static func < (left: Self, right: Self) -> Bool { left.rawValue < right.rawValue }
+
+    /// The pill's tone: danger and warning for those two, teal for the rest.
+    var pillTone: Pill.Tone {
+        switch self {
+        case .critical: .danger
+        case .warning: .warn
+        case .informational, .passing: .teal
+        }
+    }
+}
+
+extension AuditFinding {
+    /// The severity as one of the words `pro audit` prints, read from trimmed text in any case;
+    /// nil for anything else. The cap, the counts, the pill, the icon and the sort all read it
+    /// here, so no two of them disagree about one finding.
+    var level: AuditSeverity? { AuditSeverity(known: severity) }
+
+    var pillTone: Pill.Tone { level?.pillTone ?? .teal }
 }
 
 private extension AuditFinding {
@@ -2302,6 +2323,15 @@ struct AccountNameReduceProgress: View {
 
 #Preview("Findings, sorted by Affected") {
     sortedAuditPreview(key: "tableSort.audit.findings", stored: "affected:desc", tab: 0)
+}
+
+/// The two text columns whose headers a sort arrow sits beside at the narrowest window.
+#Preview("Findings, sorted by Severity") {
+    sortedAuditPreview(key: "tableSort.audit.findings", stored: "severity:asc", tab: 0)
+}
+
+#Preview("Findings, sorted by Category") {
+    sortedAuditPreview(key: "tableSort.audit.findings", stored: "category:asc", tab: 0)
 }
 
 /// The Audit page opened on a stored sort.

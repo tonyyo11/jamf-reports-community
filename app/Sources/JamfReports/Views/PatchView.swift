@@ -611,7 +611,8 @@ struct PatchView: View {
             if let end = ends[index] {
                 PointMark(x: .value("Date", end.date), y: .value("Adoption %", placed[index]))
                     .symbolSize(0)
-                    .annotation(position: .trailing, alignment: .leading, spacing: 6) {
+                    .annotation(position: .trailing, alignment: .leading, spacing: 6,
+                                overflowResolution: TrendLineEndLabel.overflow) {
                         Text(title.title)
                             .font(.caption2)
                             .foregroundStyle(colors[safe: index] ?? Theme.Colors.fg2)

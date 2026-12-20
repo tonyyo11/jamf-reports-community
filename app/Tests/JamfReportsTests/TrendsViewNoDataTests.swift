@@ -25,6 +25,13 @@ final class TrendsViewNoDataTests: XCTestCase {
         XCTAssertEqual(TrendsView.metricValueText(1.5, unit: "d"), "1.5d")
     }
 
+    /// The count names what it counts, and says "1 snapshot", not "1 snapshots".
+    func testSnapshotCountNamesTheSnapshots() {
+        XCTAssertEqual(TrendsView.summariesInRange(10), "10 snapshots in this range")
+        XCTAssertEqual(TrendsView.summariesInRange(1), "1 snapshot in this range")
+        XCTAssertEqual(TrendsView.summariesInRange(0), "0 snapshots in this range")
+    }
+
     func testNoFiguresCaptionNamesOnlyTheMissing() {
         XCTAssertNil(TrendsView.noFiguresCaption([]))
         XCTAssertEqual(TrendsView.noFiguresCaption(["FileVault"]), "No figures in this range: FileVault")

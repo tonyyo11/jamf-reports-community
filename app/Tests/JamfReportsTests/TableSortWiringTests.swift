@@ -477,7 +477,8 @@ final class TableSortWiringTests: XCTestCase {
         let later = schedule("later", nextDate: base.addingTimeInterval(86_400))
         let undated = schedule("undated")
         let now = base.addingTimeInterval(-60)
-        XCTAssertEqual(SchedulesView.nextUp(in: [later, off, soon, undated], after: now)?.name, "soon")
+        XCTAssertEqual(
+            SchedulesView.nextUp(in: [later, off, soon, undated], after: now)?.name, "soon")
         XCTAssertEqual(SchedulesView.nextUp(in: [off, undated, later], after: now)?.name, "later")
         XCTAssertEqual(SchedulesView.nextUp(in: [off, undated], after: now)?.name, "undated")
         XCTAssertEqual(SchedulesView.nextUp(in: [off], after: now)?.name, "off",
@@ -486,7 +487,8 @@ final class TableSortWiringTests: XCTestCase {
         // The health pass dates are frozen while the clock runs: one already past is not next.
         let afterSoon = base.addingTimeInterval(7_200)
         XCTAssertEqual(SchedulesView.nextUp(in: [soon, later], after: afterSoon)?.name, "later")
-        XCTAssertEqual(SchedulesView.nextUp(in: [soon, later], after: base.addingTimeInterval(172_800))?.name,
+        let everyDatePast = base.addingTimeInterval(172_800)
+        XCTAssertEqual(SchedulesView.nextUp(in: [soon, later], after: everyDatePast)?.name,
                        "soon", "every date past: the earliest, shown as a dash by the countdown")
     }
 

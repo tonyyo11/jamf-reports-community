@@ -68,6 +68,27 @@ final class ScheduleHealthInputsTests: XCTestCase {
             next)
     }
 
+    /// The per-row dates and the Overview's one date read the same `runs` rule, so a row that
+    /// stops qualifying loses its date where the Overview stops counting it.
+    func testTheRowDatesAndTheNextRunAgreeOnWhichSchedulesRun() {
+        let next = date(2026, 9, 8, 6, 20)
+        func input(
+            _ label: String, enabled: Bool = true, refusal: String? = nil
+        ) -> LaunchAgentService.ScheduleHealthInput {
+            LaunchAgentService.ScheduleHealthInput(
+                label: label, displayName: label, enabled: enabled, expectedFire: nil,
+                lastRunFinishedAt: nil, lastRunSuccess: nil, refusal: refusal, nextFire: next)
+        }
+        let inputs = [input("on"), input("off", enabled: false), input("refused", refusal: "no")]
+        XCTAssertEqual(inputs.map(\.runs), [true, false, false])
+        let fires = WorkspaceStore.nextFires(inputs)
+        XCTAssertEqual(fires["on"], .some(next))
+        XCTAssertEqual(fires["off"], .some(nil), "a disabled row loses its date")
+        XCTAssertEqual(fires["refused"], .some(nil), "a refused row loses its date")
+        XCTAssertEqual(WorkspaceStore.nextScheduledRun(inputs), next)
+        XCTAssertNil(WorkspaceStore.nextScheduledRun(inputs.filter { !$0.runs }))
+    }
+
     func testUnreadableCadenceYieldsNoExpectedFire() {
         let s = schedule("com.github.tonyyo11.jamf-reports-community.alpha.x",
                          profile: "alpha", multi: false, cadence: "whenever")

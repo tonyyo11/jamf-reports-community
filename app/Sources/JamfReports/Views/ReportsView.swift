@@ -211,13 +211,13 @@ struct ReportsView: View {
                                 Mono(text: r.name, color: Theme.Colors.fg)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
-                                    .help(r.name)
+                                    .tableCellText(r.name)
                             }
                             .accessibilityLabel(r.accessibilityLabel)
                         }
                         .width(min: Self.filenameFloor, ideal: lead.filename)
                         TableColumn("Type", sortUsing: token(.type)) { r in
-                            Text(r.source).font(.footnote).lineLimit(1).help(r.source)
+                            Text(r.source).font(.footnote).lineLimit(1).tableCellText(r.source)
                         }
                         // "HTML report - Managed Report" was cut at 110 pt.
                         .width(min: 110, ideal: lead.type)
@@ -231,7 +231,7 @@ struct ReportsView: View {
                         }
                             .width(min: devices.min, ideal: devices.ideal, max: devices.max)
                         TableColumn("Generated", sortUsing: token(.generated, order: .reverse)) { r in
-                            Mono(text: r.date).spokenDash(r.date)
+                            Mono(text: r.date).tableCellText(r.date)
                         }
                             .width(min: generated.min, ideal: generated.ideal, max: generated.max)
                         TableColumn("Size", sortUsing: token(.size, order: .reverse)) { r in

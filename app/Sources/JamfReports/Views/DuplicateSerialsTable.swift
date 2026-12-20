@@ -27,37 +27,48 @@ struct DuplicateSerialsTable: View {
     }
 
     var body: some View {
+        // Each header keeps its title whole beside the sort chevron in every language (German
+        // "Letzter Kontakt" is wider than the 120 pt the column was assumed to need).
+        let serial = PageTableMetrics.headerFit(L("Serial"), min: 110, ideal: 140, sortable: true)
+        let recordIDs = PageTableMetrics.headerFit(L("Record IDs"), min: 90, ideal: 120)
+        let names = PageTableMetrics.headerFit(L("Names"), min: 0, ideal: 160, sortable: true)
+        let lastContact = PageTableMetrics.headerFit(
+            L("Last Contact"), min: 120, ideal: 120, sortable: true)
         Table(sortedGroups, sortOrder: sort) {
             TableColumn("Serial", sortUsing: token(.serial)) { group in
                 Mono(text: group.serial)
             }
-            .width(min: 110, ideal: 140)
+            .width(min: serial.min, ideal: serial.ideal)
             TableColumn("Record IDs") { group in
-                Text(group.records.map(\.recordId).joined(separator: ", "))
+                let ids = group.records.map(\.recordId).joined(separator: ", ")
+                Text(ids)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg)
+                    .tableCellText(ids)
             }
-            .width(min: 90, ideal: 120)
+            .width(min: recordIDs.min, ideal: recordIDs.ideal)
             TableColumn("Names", sortUsing: token(.names)) { group in
-                let names = group.records.map(\.name).joined(separator: ", ")
-                Text(names)
+                let joined = group.records.map(\.name).joined(separator: ", ")
+                Text(joined)
                     .font(.footnote)
                     .foregroundStyle(Theme.Colors.fg)
                     .lineLimit(1)
-                    .help(names)
+                    .tableCellText(joined)
             }
+            .width(min: names.min, ideal: names.ideal)
             TableColumn("Last Contact", sortUsing: token(.lastContact, order: .reverse)) { group in
                 Text(Self.newestContactDisplay(group))
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .lineLimit(1)
-                    .help(Self.lastContactDisplay(group))
-                    .spokenDash(Self.newestContactDisplay(group))
+                    .tableCellText(
+                        Self.newestContactDisplay(group), whole: Self.lastContactDisplay(group))
             }
+            .width(min: lastContact.min, ideal: lastContact.ideal)
         }
         .pageTableHeight(
             rows: groups.count, rowHeight: PageTableMetrics.textRowHeight,
-            columns: [140, 120, 160, 120])
+            columns: [serial.ideal, recordIDs.ideal, names.ideal, lastContact.ideal])
     }
 
     /// The newest record's contact day, which the column sorts by; "—" when none parses.

@@ -187,11 +187,16 @@ final class TrendAxisTests: XCTestCase {
         XCTAssertEqual(labels.last, "Oct 2026")
     }
 
-    /// A domain that starts on a month's last day cannot repeat its start's month either.
+    /// A domain that starts on a month's last day cannot repeat its start's month either: May 1
+    /// is a day from the start, so the clearance drops it, and no interior step can name the
+    /// start's own month. The list is exact, so an empty result or a stray "May 2026" fails.
+    /// (The end-label rule is pinned by the Oct 31 test above; a start cannot reach it.)
     func testW26StartingOnAMonthsLastDayDoesNotLabelThatMonthTwice() {
         let (a, b) = (date(2026, 4, 30), date(2026, 10, 28))
         let labels = names(labelled(.w26, a, b), .w26, a, b)
-        XCTAssertEqual(Set(labels).count, labels.count, "\(labels)")
+        // Oct 1 is 27 days from the end, just inside 15% of the 181-day domain (27.15 days).
+        XCTAssertEqual(
+            labels, ["Apr 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026"])
     }
 
     func testOneSnapshotIsOneLabel() {
@@ -204,5 +209,33 @@ final class TrendAxisTests: XCTestCase {
         let (a, b) = (date(2026, 4, 24), date(2026, 4, 25))
         XCTAssertEqual(labelled(.w4, a, b), [a, b])
         XCTAssertEqual(labelled(.all, a, b), [a, b])
+    }
+
+    /// A line's name at its last point is a zero-size point with a trailing annotation, and a
+    /// value of 0 or 100 sits on the plot's edge, which clips. The Trends labels share one
+    /// overflow rule (`TrendLineEndLabel.overflow`); this reads the Views sources so a new line-end
+    /// label without it fails, the way Patch velocity's did until it was routed through it.
+    func testEveryLineEndLabelFitsThePlot() throws {
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
+        let marker = ".annotation(position: .trailing, alignment: .leading"
+        var checked = 0
+        for name in try FileManager.default.contentsOfDirectory(atPath: views.path)
+        where name.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: views.appendingPathComponent(name), encoding: .utf8)
+            var from = text.startIndex
+            while let found = text.range(of: marker, range: from..<text.endIndex) {
+                from = found.upperBound
+                let before = text[..<found.lowerBound].suffix(160)
+                guard before.contains(".symbolSize(0)") else { continue }
+                checked += 1
+                XCTAssertTrue(
+                    text[found.lowerBound...].prefix(200).contains("overflowResolution:"),
+                    "\(name): a line-end label with no overflow rule is cut at the plot's edge")
+            }
+        }
+        XCTAssertEqual(checked, 2, "TrendLineEndLabel and Patch velocity's end labels")
     }
 }

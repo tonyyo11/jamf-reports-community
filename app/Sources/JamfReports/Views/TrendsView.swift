@@ -152,8 +152,8 @@ struct TrendsView: View {
 
     /// The snapshots the hero range holds, not the files in the folder (retention and the
     /// range both keep the two apart).
-    static func summariesInRange(_ count: Int) -> String {
-        L("\(count) in this range")
+    nonisolated static func summariesInRange(_ count: Int) -> String {
+        count == 1 ? L("\(count) snapshot in this range") : L("\(count) snapshots in this range")
     }
 
     /// `charts.story` guided and annotated: a percentage's axis fitted to its values so a

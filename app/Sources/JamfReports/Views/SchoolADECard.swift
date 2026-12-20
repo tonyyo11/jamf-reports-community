@@ -66,13 +66,16 @@ struct SchoolADECard: View {
                     L("Serial"), min: 110, ideal: 110, sortable: true)
                 Table(sortedDevices.shown(for: devices, sort: sortStored), sortOrder: sort) {
                     TableColumn("Serial", sortUsing: token(.serial)) {
-                        Text($0.serial).font(Theme.Fonts.mono(11))
+                        let serial = Self.cell($0.serial)
+                        Text(serial).font(Theme.Fonts.mono(11)).tableCellText(serial)
                     }
                     .width(min: serial.min, ideal: serial.ideal)
                     TableColumn("Name", sortUsing: token(.name)) { dashedText(Self.cell($0.name)) }
                         .width(min: 120, ideal: 120)
-                    TableColumn("Model", sortUsing: token(.model)) { dashedText(Self.cell($0.model)) }
-                        .width(min: 90, ideal: 90)
+                    TableColumn("Model", sortUsing: token(.model)) {
+                        dashedText(Self.cell($0.model))
+                    }
+                    .width(min: 90, ideal: 90)
                     TableColumn("Status", sortUsing: token(.status)) {
                         dashedText(Self.statusText($0.status))
                     }
@@ -103,7 +106,7 @@ struct SchoolADECard: View {
     /// A cell's text with its dash spoken, and the whole value on hover where the narrowest
     /// window cuts it ("Profile assig…", "iPad (10th ge…").
     private func dashedText(_ shown: String) -> some View {
-        Text(shown).help(shown == "—" ? "" : shown).spokenDash(shown)
+        Text(shown).tableCellText(shown)
     }
 
     /// Apple's ADE profile status as Jamf School passes it through (lowercase); any other

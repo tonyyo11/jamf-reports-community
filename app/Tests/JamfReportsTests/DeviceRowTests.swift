@@ -123,6 +123,10 @@ final class DeviceRowTests: XCTestCase {
                     levels: levels, title: value("Risk", language), differentiate: differentiate)
                 XCTAssertGreaterThanOrEqual(
                     risk, PageTableMetrics.pillWidth(levels, glyph: differentiate), language)
+                // The Risk header is sortable: its bold title and the chevron fit as well.
+                XCTAssertGreaterThanOrEqual(
+                    risk, PageTableMetrics.headerFit(
+                        value("Risk", language), min: 0, ideal: 0, sortable: true).ideal, language)
                 for set in [worst, typical, school] {
                     let ideals = set.map {
                         DeviceColumns.screenWidth(

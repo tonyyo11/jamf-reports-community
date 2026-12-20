@@ -449,6 +449,10 @@ struct BackupsView: View {
                             }
                         }
                         .lineLimit(1)
+                        .tableCellText(
+                            backup.displayName,
+                            whole: [backup.displayName, backup.label.isEmpty ? "" : backup.name]
+                                .filter { !$0.isEmpty }.joined(separator: "\n"))
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(backup.accessibilityLabel)
                     }
