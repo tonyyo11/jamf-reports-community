@@ -584,6 +584,29 @@ final class FleetScopeHistoryTests: XCTestCase {
         }
     }
 
+    /// The period report keys its table by its own ids, so a reach moved in `AlertMetric`'s
+    /// table has to move here: each id says what the alert metric for the same figure says.
+    func testThePeriodTableAgreesWithTheAlertMetricTable() {
+        let alerts: [String: AlertMetric] = [
+            "totalDevices": .totalDevices, "osCurrentPct": .osCurrentPct,
+            "staleCount": .staleCount, "fileVaultPct": .fileVaultPct, "sipPct": .sipPct,
+            "firewallPct": .firewallPct, "gatekeeperPct": .gatekeeperPct,
+            "secureBootPct": .secureBootPct, "bootstrapPct": .bootstrapPct,
+            "xprotectPct": .xprotectPct, "cvePct": .cvePct, "securityScore": .securityScore,
+            "compliancePct": .compliancePct, "patchPct": .patchPct,
+            "mscpScorePct": .mscpScorePct]
+        for (id, reach) in PeriodReportModel.scopeReaches {
+            guard let alert = alerts[id] else {
+                XCTAssertEqual(reach, ScopeReach.none, "\(id) has no alert metric and counts all")
+                continue
+            }
+            XCTAssertEqual(reach, alert.scopeReach, id)
+        }
+        // Both lists name the same ids, so a figure added to one cannot go unchecked.
+        XCTAssertEqual(Set(alerts.keys).union(["crowdstrikePct"]),
+                       Set(PeriodReportModel.scopeReaches.keys))
+    }
+
     func testTheGlanceTilesSayNotComparableAcrossAFlipForScopedFiguresOnly() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-scope-glance-\(UUID().uuidString)", isDirectory: true)

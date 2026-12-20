@@ -93,7 +93,7 @@ extension FleetScopeNote {
         guard metric.countsDevices else { return [] }
         let reach = metric.scopeReach
         let dayCountedWhole = reach == .security
-            && summary?.fleetScope != nil && summary?.scopeBasis(.security) == ""
+            && summary?.fleetScope != nil && summary?.scopeBasis(reach) == ""
         if reach == .none || dayCountedWhole {
             let on = summary.flatMap { leftUnmanagedOut($0, reach: nil) } == true
                 || saved?.excludesUnmanaged == true

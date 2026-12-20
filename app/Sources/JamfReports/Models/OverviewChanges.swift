@@ -241,7 +241,8 @@ struct MobileChanges: Equatable, Sendable {
               let older = sorted.last(where: { $0.date < newer.date && $0.mobile != nil }),
               let was = older.mobile else { return nil }
         // Two days that counted other devices (unmanaged left out on one) are not compared.
-        let sameDevices = DailySummary.scopeComparable(.mobile, newer, older)
+        let sameDevices = DailySummary.scopeComparable(
+            TrendSeries.Metric.mobileManaged.scopeReach, newer, older)
         // A figure neither day carries is one this workspace does not collect (Jamf School has
         // no jailbreak or OS-currency figure): no row. Absent on one day is checked before
         // comparability, because both comparable rules pass a day with no figure.
