@@ -10,7 +10,7 @@ import TipKit
 @MainActor
 struct CSVEAWalkthroughSheet: View {
     let profile: String
-    /// A read to show instead of reading the workspace: a preview and a test hand it in.
+    /// A read to show instead of reading the workspace: a preview hands it in.
     var preloaded: CollectedEARead?
 
     @Environment(\.dismiss) private var dismiss
@@ -455,7 +455,10 @@ struct CSVEAWalkthroughSheet: View {
             apply(preloaded)
             return
         }
-        guard let dir = try? WorkspacePaths.dataDir(for: profile) else { return }
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .collect) else {
+            apply(.noDataFolder)
+            return
+        }
         let tracked = trackedColumns()
         let read = await Task.detached(priority: .utility) {
             CollectedEACandidates.load(dataDir: dir, tracked: tracked)
@@ -464,17 +467,14 @@ struct CSVEAWalkthroughSheet: View {
     }
 
     private func apply(_ read: CollectedEARead) {
-        let found = read.candidates
-        let open = found.filter { !$0.alreadyTracked }
+        let state = read.sheetState
         collected = read
-        loadWarning = read.warning
-        alreadyTrackedCount = found.count - open.count
-        proposals = open.map(\.proposal)
-        valueSamples = Dictionary(uniqueKeysWithValues: open.map { ($0.id, $0.sampleValues) })
-        rowNotes = Dictionary(uniqueKeysWithValues: open.filter(\.hasNoValues).map {
-            ($0.id, read.noValuesNote)
-        })
-        selected = Set(open.filter { !$0.hasNoValues && $0.type != "text" }.map(\.id))
+        loadWarning = state.warning
+        alreadyTrackedCount = state.alreadyTracked
+        proposals = state.proposals
+        valueSamples = state.valueSamples
+        rowNotes = state.rowNotes
+        selected = state.selected
     }
 
     /// One-time import: the operator picks a CSV export; it proposes columns and is not kept.

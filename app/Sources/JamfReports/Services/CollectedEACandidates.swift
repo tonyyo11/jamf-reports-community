@@ -70,6 +70,43 @@ struct CollectedEARead: Sendable {
     }
 }
 
+/// What the collected-EA walkthrough shows for a read: the candidates still to adopt, the note
+/// under each one with no value, the rows preselected, and the notice for a file not read whole.
+struct CollectedEASheetState {
+    var proposals: [ProposedEA]
+    /// Proposal id → values for the dry-run parse check.
+    var valueSamples: [String: [String]]
+    /// Proposal id → caption for a collected EA that has no values.
+    var rowNotes: [String: String]
+    var selected: Set<String>
+    var alreadyTracked: Int
+    var warning: String?
+}
+
+extension CollectedEARead {
+    /// Both kinds named unreadable: the workspace's data folder was refused, so nothing could be
+    /// read, which is not a fleet that collected none.
+    static var noDataFolder: CollectedEARead {
+        CollectedEARead(
+            candidates: [],
+            unreadable: [CollectedEACandidates.valuesKind, CollectedEACandidates.definitionsKind])
+    }
+
+    var sheetState: CollectedEASheetState {
+        let open = candidates.filter { !$0.alreadyTracked }
+        return CollectedEASheetState(
+            proposals: open.map(\.proposal),
+            valueSamples: Dictionary(uniqueKeysWithValues: open.map { ($0.id, $0.sampleValues) }),
+            rowNotes: Dictionary(uniqueKeysWithValues: open.filter(\.hasNoValues).map {
+                ($0.id, noValuesNote)
+            }),
+            // A value-less one has nothing to parse, and free text has no type to adopt.
+            selected: Set(open.filter { !$0.hasNoValues && $0.type != "text" }.map(\.id)),
+            alreadyTracked: candidates.count - open.count,
+            warning: warning)
+    }
+}
+
 enum CollectedEACandidates {
     static let sampleCap = 50
     static let valuesKind = "ea-results"
@@ -93,6 +130,10 @@ enum CollectedEACandidates {
             }
             guard let file = FileManager.newestJSONFile(in: folder) else { return nil }
             if let data = BoundedFile.readLogged(file, inside: dataDir) {
+                // jamf-cli writes `null` for an empty list (as `ChangeLogFacts.lookup` reads it):
+                // a tenant with none defined has nothing collected, which is not unreadable.
+                if String(data: data, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) == "null" { return nil }
                 if let value = decode(data) { return value }
                 AppLogger.event(.collect, .error, "\(kind): newest snapshot could not be decoded")
             }

@@ -240,6 +240,51 @@ final class CollectedEACandidatesTests: XCTestCase {
             ).noValuesNote, "No values could be read")
     }
 
+    /// What the sheet shows for a read: tracked ones counted not listed, a value-less one noted and
+    /// not preselected, one with a value preselected, and the warning carried through.
+    func test_theSheetStateOffersOpenCandidatesAndNotesTheOnesWithNoValue() throws {
+        let dir = try dataFolder(values: Self.oneValue, definitions: Self.definedOnce)
+        let open = CollectedEACandidates.load(dataDir: dir, tracked: []).sheetState
+        XCTAssertEqual(open.proposals.map(\.name), ["Declared", "Falcon"])
+        XCTAssertEqual(open.rowNotes, ["Declared": "Defined in Jamf Pro; no values collected yet"])
+        XCTAssertEqual(open.selected, ["Falcon"])
+        XCTAssertEqual(open.alreadyTracked, 0)
+        XCTAssertNil(open.warning)
+        let tracked = CollectedEACandidates.load(dataDir: dir, tracked: ["falcon"]).sheetState
+        XCTAssertEqual(tracked.proposals.map(\.name), ["Declared"])
+        XCTAssertEqual(tracked.alreadyTracked, 1)
+        XCTAssertEqual(tracked.valueSamples.keys.sorted(), ["Declared"])
+        let cut = try dataFolder(values: "{", definitions: Self.definedOnce)
+        XCTAssertEqual(
+            CollectedEACandidates.load(dataDir: cut, tracked: []).sheetState.warning,
+            "The collected values file could not be read, so no values are shown.")
+    }
+
+    /// A refused data folder reads nothing: the empty state and the notice say so, not "collected
+    /// yet".
+    @MainActor
+    func test_aRefusedDataFolderIsNotNothingCollectedYet() {
+        let read = CollectedEARead.noDataFolder
+        XCTAssertEqual(
+            read.warning,
+            "The collected values and the Extension Attribute definitions could not be read.")
+        XCTAssertEqual(
+            CSVEAWalkthroughSheet.emptyState(read: read, alreadyTracked: 0).title,
+            "Collected Extension Attributes could not be read.")
+    }
+
+    /// jamf-cli writes `null` for a list with nothing in it: nothing collected, not unreadable.
+    func test_aNullFileIsAnEmptyListNotAnUnreadableOne() throws {
+        let read = CollectedEACandidates.load(
+            dataDir: try dataFolder(values: "null\n", definitions: " null "), tracked: [])
+        XCTAssertEqual(read.unreadable, [])
+        XCTAssertTrue(read.candidates.isEmpty)
+        XCTAssertNil(read.warning)
+        let other = try dataFolder(values: Self.oneValue, definitions: "null")
+        XCTAssertEqual(
+            CollectedEACandidates.load(dataDir: other, tracked: []).candidates.map(\.name), ["Falcon"])
+    }
+
     /// A cut-short file whose rows give no candidate is still not "collected yet".
     @MainActor
     func test_aSalvagedFileWithNoCandidateDoesNotSayNothingWasCollected() {
