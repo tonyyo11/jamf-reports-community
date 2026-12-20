@@ -242,8 +242,9 @@ extension TrendSeries.Metric {
         case .mobileManaged, .mobileOSCurrent, .mobilePasscode, .mobileSupervised,
              .mobileDataProtection, .mobileStale, .mobileJailbroken, .mobilePlatform:
             .mobile
-        case .compliance, .edrAgent, .agent, .patch, .mscpBandTrend, .protectComputers, .protectOpenAlerts,
-             .protectSignaturesBehind, .protectAgentBehind, .protectDisconnected,
+        case .compliance, .edrAgent, .agent, .patch, .mscpBandTrend, .protectComputers,
+             .protectOpenAlerts, .protectSignaturesBehind, .protectAgentBehind,
+             .protectDisconnected,
              .securityCloudDevices, .securityCloudHighRisk, .securityCloudMediumRisk,
              .serverCredentialSoonestDays, .jamfProNotifications, .lapsPending, .adeSyncFailing,
              .appInstallersAtLevel, .patchPoliciesAtLevel:

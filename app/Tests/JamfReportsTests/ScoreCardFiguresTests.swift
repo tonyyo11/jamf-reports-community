@@ -195,7 +195,8 @@ final class ScoreCardFiguresTests: XCTestCase {
         let plain = "\(rule.checkedInLabel(shortUnit: true)) · vs \(IssuesBlockText.day(date))"
         XCTAssertEqual(activeCard(unaged: 0).subText, plain)
         XCTAssertEqual(activeCard(unaged: nil).subText, plain, "a legacy day cannot say")
-        XCTAssertEqual(activeCard(unaged: 3, metric: .stale).subText?.contains("not counted"), false)
+        XCTAssertEqual(
+            activeCard(unaged: 3, metric: .stale).subText?.contains("not counted"), false)
         XCTAssertEqual(activeCard(unaged: 3, withValue: false).subText,
                        "Not reported by this profile")
     }

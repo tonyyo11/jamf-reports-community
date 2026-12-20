@@ -11,17 +11,26 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        // Under home, not /var: `scaffold --out` refuses a system folder.
-        root = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("jrc-new-block-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        try useRoot(under: FileManager.default.temporaryDirectory)
     }
 
     override func tearDownWithError() throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        try? FileManager.default.removeItem(at: root)
         try super.tearDownWithError()
+    }
+
+    private nonisolated func useRoot(under parent: URL) throws {
+        let folder = parent.appendingPathComponent("jrc-new-block-\(UUID().uuidString)",
+                                                   isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        root = folder
+        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+    }
+
+    /// `scaffold --out` refuses a system folder, so the tests that run it root under home.
+    private nonisolated func useHomeRoot() throws {
+        try useRoot(under: FileManager.default.homeDirectoryForCurrentUser)
     }
 
     private func config(_ name: String) throws -> String {
@@ -49,7 +58,7 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
     /// jamf-cli's record of the profile cannot be read (under test it never is), so no path that
     /// makes a config.yaml guesses a product: the file starts on the old key with no block, and
     /// the binding that follows finds the profile already named.
-    func testInitializeWritesNoBlockForAProfileItCannotReadAndTheBindingLeavesItAlone() async throws {
+    func testInitializeWritesNoBlockForAnUnreadableProfileAndBindingLeavesItAlone() async throws {
         let lines = LineBox()
         _ = try await CLIBridge().initializeWorkspace(profile: "acme") {
             lines.value.append($0.text)
@@ -67,6 +76,7 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
 
     /// The same for every other path that writes the new workspace's file from that read.
     func testNoWriterPathWritesABlockForAProfileItCannotRead() async throws {
+        try useHomeRoot()
         try ReportEngine.initializeWorkspace(profile: "engine", workspacesRoot: root) { _ in }
         try assertNoBlock(try config("engine"), workspace: "engine")
 
@@ -120,7 +130,7 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         }
     }
 
-    /// A run's log folder can exist before its workspace is initialized; the workspace is still new.
+    /// A run's log folder can exist before its workspace is initialized; the workspace is new.
     func testAWorkspaceWhoseLogFolderWasMadeFirstStillGetsTheMarker() throws {
         let logs = root.appendingPathComponent("early/automation/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -227,6 +237,7 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
     /// A workspace's own config names the workspace (here on the old key, since the profile
     /// cannot be read under test); one anywhere else names none.
     func testScaffoldNamesTheWorkspaceOnlyInAWorkspacesOwnConfig() async throws {
+        try useHomeRoot()
         try FileManager.default.createDirectory(
             at: root.appendingPathComponent("ws"), withIntermediateDirectories: true)
         try await Scaffold.parse(["--out", root.appendingPathComponent("ws/config.yaml").path])
