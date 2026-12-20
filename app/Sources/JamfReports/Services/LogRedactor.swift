@@ -246,6 +246,10 @@ enum LogRedactor {
     static let commonLogWords: Set<String> = [
         "test", "demo", "dummy", "prod", "partial", "warn", "error", "info", "skip", "plan",
         "fail", "ok",
+        // The words most `[info]`, `[warn]` and `[partial]` lines are made of.
+        "report", "reports", "failed", "failure", "collect", "collecting", "backup", "snapshot",
+        "snapshots", "skipped", "skipping", "profile", "workspace", "config", "output",
+        "complete", "saved", "written",
     ]
 
     /// Every workspace folder under the workspaces root, as typed and in its path and label forms.
@@ -282,12 +286,20 @@ enum LogRedactor {
         }
         // `output.file_prefix` is usually the organisation's name and starts every report name.
         let prefix = ExportNaming.filePrefix(profile: profile)
-        let prefixSeed = prefix.count >= 4 && !commonLogWords.contains(prefix.lowercased())
-            && prefix != ExportNaming.defaultFilePrefix ? [prefix] : []
+        let prefixSeed = isSeedablePrefix(prefix) ? [prefix] : []
         return ([profile] + logins)
             .flatMap { name in
                 [name, ProfileName.pathComponent(name), ProfileName.labelComponent(name)]
             } + prefixSeed
+    }
+
+    /// The seed matches whole words in any case, so a prefix is kept out when it would mask
+    /// ordinary text: under 4 characters, the default in any case (`JAMF` and "Jamf Pro"), one
+    /// with no letter (a year or a date) or a word the logs are made of.
+    private static func isSeedablePrefix(_ prefix: String) -> Bool {
+        prefix.count >= 4 && prefix.contains(where: \.isLetter)
+            && !commonLogWords.contains(prefix.lowercased())
+            && prefix.lowercased() != ExportNaming.defaultFilePrefix
     }
 
     /// Apply all credential patterns to a single line of text. Returns the
