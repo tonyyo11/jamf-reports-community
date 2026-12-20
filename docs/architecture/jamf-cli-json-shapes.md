@@ -147,14 +147,17 @@ bare array of `{description, id, locationId, modified, name, userCount}`: `id`, 
 `userCount` are integers, the rest strings. `description` is free text an admin typed; the app
 reads `name`, `userCount` and `locationId` and shows no description.
 The app reads a School list through `ReportEngine.recordRows` (a list of records, `null`, or a
-`{results: [...]}` envelope), the reader the workbook loader and the server-health reductions
-use; no captured School list was an envelope, so that acceptance rests on the shared reader and
-not on a School capture. The change log's day reads a saved devices file through
-`DeviceInventoryService.rows(decoding:)`, which takes `null` as no rows by the same rule; a day it
-reads as empty after a day with devices (or the reverse) is flagged `large` at any fleet size
-(`SnapshotFleetDrift.largeChangePercent`), so the return is not read as new devices. The
-workbook loader also takes `items`, `nodes` and `data` envelopes, which no capture shows either;
-for any other answer (an object with none of these, a list of non-records) it throws `SchoolListUnreadable`, a failed tab, where the Overview reader marks the source unreadable.
+`{results: [...]}` envelope), the one reader: the workbook loader, the Overview reader
+(`SchoolFleetService.listRows(from:)`), the change log's School day and its two lookups, the
+blueprint count and the server-health reductions all use it. No captured School list was an
+envelope, so that acceptance rests on the shared reader and not on a School capture. A School
+file of any other shape (`{items: [...]}`, `{nodes: [...]}`, `{data: [...]}`, a list with an entry
+that is no record) is unreadable everywhere: the workbook loader throws `SchoolListUnreadable`,
+a failed tab, where the Overview reader marks the source unreadable and the change log's day is
+not compared. A Pro saved file is read separately, through `DeviceInventoryService.rows(decoding:)`,
+which also takes `null` as no rows; a day it reads as empty after a day with devices (or the
+reverse) is flagged `large` at any fleet size (`SnapshotFleetDrift.largeChangePercent`), so the
+return is not read as new devices.
 `protect overview` and `school overview` print `{section, resource, value}` rows. The keys are the
 same at 1.18.0 and 1.29.0, except a plan's `unifiedLoggingFilterSets`, which 1.18.0 lacks.
 

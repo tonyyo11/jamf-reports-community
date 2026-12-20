@@ -43,10 +43,11 @@ final class ChartRendererEndLabelsTests: XCTestCase {
                 data: bars, yAxis: .percent, title: "T", asOf: asOf, facts: nil)))
     }
 
-    /// What the report, PDF and workbook charts rely on: with no facts line and no inset the
-    /// layout is the one drawn before they existed (footnote 10 pt above the bottom pad, plot
-    /// right edge at the right margin). The same chart's image before and after the change was
-    /// compared byte for byte by hand; this pins the geometry that decides it.
+    /// What the report, PDF and workbook charts rely on: with no facts line and no inset, and a
+    /// note that fits one row, the layout is the one drawn before they existed (footnote 10 pt
+    /// above the bottom pad, plot right edge at the right margin). The same chart's image
+    /// before and after the change was compared byte for byte by hand; this pins the geometry
+    /// that decides it.
     func testWithoutFactsOrAnInsetTheLayoutIsTheOldOne() throws {
         let size = ChartRenderer.defaultSize
         let lay = ChartRenderer.layout(

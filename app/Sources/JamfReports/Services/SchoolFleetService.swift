@@ -364,8 +364,8 @@ enum SchoolFleetService {
     /// prints for an empty Go slice, or a `results` envelope (`jamf-cli-json-shapes.md`). The
     /// lists captured so far were bare arrays, so an empty tenant's real answer is unseen. An
     /// empty list is an answer, an undecodable one is not: nil for anything else. The reading
-    /// is `ReportEngine.recordRows`, the one the workbook's loader (which tries it first) and
-    /// the server-health reductions use.
+    /// is `ReportEngine.recordRows`, the one the workbook's loader, the change log's School day
+    /// and the server-health reductions use.
     static func listRows(from data: Data) -> [[String: Any]]? {
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: .fragmentsAllowed) else { return nil }

@@ -103,10 +103,8 @@ final class ChartFootnoteRenderTests: XCTestCase {
 
     /// Workspace A counts patch per device and scores with the new Checked in rule from Dec 2; B
     /// stays on the old figures through Dec 3, so Dec 2 mixes the two (no patch or score point),
-    /// Dec 3 is B alone on the old ones and Dec 4 is A alone on the new ones. Both lines break on
-    /// Dec 4, where each first draws the new definition, the score's reason is the Checked in
-    /// rule, and the footnote says which day the score is not drawn.
-    func testTheFleetTrendBreaksPatchWhereTheNewFigureFirstDrawsAndExplainsTheScore() throws {
+    /// Dec 3 is B alone on the old ones and Dec 4 is A alone on the new ones.
+    private func patchAndScoreModel() throws -> FleetWorkbookModel {
         let device = DailySummary.deviceWeightedPatchBasis
         let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
         let older = SecurityScoreFactor.withoutDefinitionMarks(upgraded)
@@ -118,8 +116,14 @@ final class ChartFootnoteRenderTests: XCTestCase {
                    summary("2026-12-02", patch: 72, scoreBasis: older),
                    summary("2026-12-03", patch: 73, scoreBasis: older)]),
         ]
-        let model = try XCTUnwrap(FleetWorkbookModel.build(
+        return try XCTUnwrap(FleetWorkbookModel.build(
             groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+    }
+
+    /// Both lines break on Dec 4, where each first draws the new definition, the score's reason
+    /// is the Checked in rule, and the footnote says which day the score is not drawn.
+    func testTheFleetTrendBreaksPatchWhereTheNewFigureFirstDrawsAndExplainsTheScore() throws {
+        let model = try patchAndScoreModel()
         let lines = FleetWorkbookEmitter.trendSeries(model)
         let patch = try XCTUnwrap(lines.first { $0.label == "Patch %" })
         XCTAssertEqual(patch.definitionChanges, [day("2026-12-04")])
@@ -136,5 +140,59 @@ final class ChartFootnoteRenderTests: XCTestCase {
                 series: lines, yAxis: .percent, title: "Fleet Trend", footnote: gap,
                 asOf: day("2026-12-04")),
             as: "fleet-trend-patch-and-score")
+    }
+
+    /// The notes the workbook's Fleet Trend (`trendLine`: no as-of date, no facts line) lays out,
+    /// as the chart's own layout rows them, and what each row is when it is drawn.
+    private func drawnNoteRows(_ model: FleetWorkbookModel) -> [(text: String, drawn: String)] {
+        let size = ChartRenderer.defaultSize
+        let lines = FleetWorkbookEmitter.trendSeries(model)
+        let byDay = lines.map { ChartRenderer.dailyValues($0, calendar: cal) }
+        let days = byDay.flatMap(\.keys)
+        let note = ChartRenderer.lineNotes(
+            series: lines, footnote: FleetWorkbookEmitter.gapNote(model), asOf: nil,
+            calendar: cal, first: days.min()!, last: days.max()!)
+        let scale = ChartRenderer.axisScale(
+            maxValue: byDay.flatMap(\.values).max() ?? 0, kind: .percent)
+        let layout = ChartRenderer.layout(
+            size: size, title: "Fleet Trend", legend: lines.map(\.label),
+            yLabel: "Percent, or score out of 100",
+            yTickLabels: scale.ticks.map { ChartRenderer.tickLabel($0, kind: .percent) },
+            xLabelRowCount: 1, footnote: note, facts: nil,
+            trailingInset: ChartRenderer.endLabelInset([], size: size))
+        return zip(layout.noteLines, layout.notes).map { text, rect in
+            (text, ChartRenderer.fitted(
+                text, fontSize: ChartRenderer.Style.noteFont, maxWidth: rect.width + 1))
+        }
+    }
+
+    /// A chart with no facts line lays out a note that fits one row as that row, byte for byte,
+    /// as it did before notes wrapped there: only a note past the row changes.
+    func testANoteThatFitsOneRowIsOneRowWithNoFactsLine() {
+        func rows(_ note: String?) -> [String] {
+            ChartRenderer.layout(
+                size: ChartRenderer.defaultSize, title: "Patch %", legend: ["Patch %"],
+                yLabel: nil, yTickLabels: ["0%", "100%"], xLabelRowCount: 1, footnote: note
+            ).noteLines
+        }
+        let note = ["As of 2026-12-04", "Patch % measured differently from Dec 4, 2026: Now "
+                    + "weighted by device."].joined(separator: ChartRenderer.noteSeparator)
+        XCTAssertEqual(rows(note), [note])
+        XCTAssertEqual(rows(nil), [])
+        XCTAssertEqual(rows(""), [])
+    }
+
+    /// With a patch break and a score break on one day, and a gap note for each line, the notes
+    /// run past one row. The picture is drawn through `trendLine`, as the workbook draws it.
+    func testTheWorkbooksFleetTrendDrawsEveryReasonAndGapNote() throws {
+        let model = try patchAndScoreModel()
+        try save(FleetWorkbookEmitter.trendLine(model), as: "fleet-trend-workbook-notes")
+        let rows = drawnNoteRows(model)
+        for row in rows {
+            XCTAssertEqual(row.drawn, row.text, "this row is cut where it is drawn")
+        }
+        let shown = rows.map(\.drawn).joined(separator: " ")
+        XCTAssertTrue(shown.contains("\"Checked in\" now leaves out Macs"), shown)
+        XCTAssertTrue(shown.contains("Security Score is not drawn on Dec 2"), shown)
     }
 }

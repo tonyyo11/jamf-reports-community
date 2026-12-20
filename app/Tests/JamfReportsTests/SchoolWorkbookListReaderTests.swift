@@ -34,6 +34,22 @@ final class SchoolWorkbookListReaderTests: XCTestCase {
         }
     }
 
+    /// The rows inside an object other than `results` are not read, by the loader or any other
+    /// School reader: the tab is reported, not drawn from them or left empty.
+    func testRowsInAnEnvelopeOtherThanResultsAreReportedNotRead() throws {
+        let row = #"{"id":1,"name":"Room"}"#
+        for key in ["items", "nodes", "data", "devices"] {
+            let text = #"{"\#(key)":[\#(row)]}"#
+            let dash = try dashboard(raw: text, kind: SchoolFleetService.userGroupsKind)
+            XCTAssertThrowsError(try dash.writeSchoolUserGroups(), text) {
+                XCTAssertFalse($0 is SheetSkippable, "\(text): a failure, not an absent source")
+            }
+        }
+        let results = try dashboard(
+            raw: #"{"results":[\#(row)]}"#, kind: SchoolFleetService.userGroupsKind)
+        XCTAssertNoThrow(try results.writeSchoolUserGroups(), "set up: results is read")
+    }
+
     /// Every list tab reads through the same loader, so none of them draws an empty tab for it.
     func testEveryListTabReportsAnObjectWithNoRows() throws {
         let tabs: [(kind: String, write: (SchoolDashboard) throws -> Void)] = [

@@ -72,6 +72,23 @@ final class WriterKeyScopeTests: XCTestCase {
         XCTAssertEqual(note(Self.junk)?.mobileUncounted, true)
     }
 
+    /// The same note, read from a stored day (`DailySummary.scopeNote`), which is where the
+    /// Overview, Trends and the daily changes take it: the day's own Mac and mobile counts decide
+    /// whether a population is there, and only the writer's key says it was scoped.
+    func testADaysScopeNoteReadsTheWritersKeysFromTheSummary() {
+        func note(_ key: String) -> FleetScopeNote? {
+            DailySummary(
+                date: "2026-12-17", totalDevices: 0, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli", mobileDeviceCount: 3,
+                fleetScope: RecordedFleetScope(macsKey: key, mobileKey: key)).scopeNote
+        }
+        XCTAssertEqual(note(Self.out)?.macsAbsent, false, "set up")
+        XCTAssertEqual(note(Self.out)?.mobileUncounted, false, "set up")
+        XCTAssertEqual(note(Self.junk)?.macsAbsent, true)
+        XCTAssertEqual(note(Self.junk)?.mobileUncounted, true)
+    }
+
     /// A mobile list is described by a marker with the writer's mobile key and the same counts.
     func testAMobileListIsDescribedOnlyByTheWritersKey() {
         let scope = FleetScope(excludesUnmanaged: true)

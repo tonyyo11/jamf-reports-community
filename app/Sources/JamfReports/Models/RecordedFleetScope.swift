@@ -175,6 +175,9 @@ extension DailySummary {
         case .mobile: return scope.mobileKey ?? Self.uncountedScope
         case .security: return scope.securityWholeFleet ? "" : macs
         case .macsAndMobile:
+            // The key's existence, not `scopesMobile`: a key that is not the writer's must read
+            // as a different basis ("macs+x"), so the compare is withheld; `scopesMobile` would
+            // read it as no mobile population and match a day that left the mobile devices out.
             guard mobileDeviceCount != nil || scope.mobileKey != nil else { return macs }
             let mobile = scope.mobileKey ?? Self.uncountedScope
             return macs == mobile ? macs : macs + "+" + mobile

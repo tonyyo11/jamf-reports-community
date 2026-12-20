@@ -74,3 +74,29 @@ final class SchoolStaleTileTests: XCTestCase {
         XCTAssertNil(stale)
     }
 }
+
+/// The Stale tile's sub-line, the text under the figure, read from the view: the values tests
+/// cover the counts, and nothing else reads the words a reader sees. `SchoolDeviceTiles` is a
+/// View, so the class is `@MainActor` as a whole (Swift 6.1).
+@MainActor
+final class SchoolStaleTileSubLineTests: XCTestCase {
+    private func sub(stale: Int?, undated: Int = 0) -> String {
+        SchoolDeviceTiles(values: SchoolTileValues(
+            total: 3, platformCounts: [], managed: nil, supervised: nil, stale: stale,
+            undated: undated, staleDays: 30)).staleSub
+    }
+
+    func testNoStaleFigureSaysNoCheckInDatesWereReported() {
+        XCTAssertEqual(sub(stale: nil, undated: 3), "No check-in dates reported")
+    }
+
+    func testAFigureNamesTheRuleAndNoUndatedCountWhereEveryDeviceIsDated() {
+        XCTAssertEqual(sub(stale: 0), "All platforms · no check-in for more than 30 days")
+    }
+
+    func testDevicesWithNoCheckInDateAreSaidApartAfterTheRule() {
+        XCTAssertEqual(
+            sub(stale: 1, undated: 2),
+            "All platforms · no check-in for more than 30 days · 2 with no check-in date")
+    }
+}

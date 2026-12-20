@@ -181,7 +181,7 @@ final class SchoolDeviceHealthTests: XCTestCase {
 
     /// The record reader is `ReportEngine.recordRows`, so a School list reads as the lists the
     /// loader and the server-health reductions read do: a `results` envelope is its rows, and
-    /// the loader-only envelopes are not.
+    /// no other envelope is.
     func test_theSchoolRecordReaderIsRecordRows() throws {
         let row = #"{"id":1}"#
         // The answer each payload has, pinned here and not read back from the reader.
@@ -274,10 +274,10 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
         XCTAssertNil(book.sheet(named: "Device Health"))
     }
 
-    /// The workbook's loader reads a `results` envelope as it reads a bare list and keeps the
-    /// `items`, `nodes` and `data` envelopes it has always taken; a list with an entry that is no
-    /// record has no rows.
-    func test_deviceTabsReadEveryEnvelopeTheLoaderTakes() throws {
+    /// The workbook's loader reads a `results` envelope as it reads a bare list and no other
+    /// (`items`, `nodes` and `data` are not what jamf-cli prints, and the other School readers
+    /// do not take them); a list with an entry that is no record has no rows.
+    func test_deviceTabsReadTheEnvelopeTheOneReaderTakes() throws {
         let rows = SchoolRows.json([SchoolRows.device(1)])
         /// Whether the Device Inventory tab lists the serial when the device list is `text`.
         func listsTheSerial(_ text: String) throws -> Bool {
@@ -293,9 +293,12 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             }
             return cells.contains("SCHOOL-SERIAL-001")
         }
-        for text in [rows, #"{"results":\#(rows)}"#, #"{"items":\#(rows)}"#,
-                     #"{"nodes":\#(rows)}"#, #"{"data":\#(rows)}"#] {
+        for text in [rows, #"{"results":\#(rows)}"#] {
             XCTAssertTrue(try listsTheSerial(text), text)
+        }
+        for key in ["items", "nodes", "data", "devices"] {
+            let text = #"{"\#(key)":\#(rows)}"#
+            XCTAssertFalse(try listsTheSerial(text), text)
         }
         // The device is in the list, beside an entry that is no record: the list was not read
         // whole, so no device is listed.

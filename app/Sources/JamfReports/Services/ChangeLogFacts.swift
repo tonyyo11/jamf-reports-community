@@ -177,26 +177,35 @@ enum ChangeLogFacts {
                               dataDir: dataDir)
         }
 
-        /// A device file's rows: a top-level list, or a known envelope around one.
-        func rows(_ url: URL) -> Result<[[String: Any]], SnapshotReadFailure> {
+        /// A device file's rows through `decode`: for Pro, a top-level list or a known envelope
+        /// around one; for School, the one School list reader (`SchoolFleetService.listRows`).
+        func rows(
+            _ url: URL, decode: (Data) -> [[String: Any]]?
+        ) -> Result<[[String: Any]], SnapshotReadFailure> {
             switch bytes(url) {
             case .failure(let failure): return .failure(failure)
             case .success(let data):
-                guard let rows = DeviceInventoryService.rows(decoding: data, strict: true) else {
+                guard let rows = decode(data) else {
                     return .failure(SnapshotReadFailure(.undecodable, file: url))
                 }
                 return .success(rows)
             }
         }
 
+        static func proRows(_ data: Data) -> [[String: Any]]? {
+            DeviceInventoryService.rows(decoding: data, strict: true)
+        }
+
         /// A lookup file's rows and whether it could not be read. No file is no rows and not
-        /// unread; `null`, which jamf-cli writes for an empty list, is no rows
-        /// (`DeviceInventoryService.rows`).
-        func lookup(_ url: URL?) -> (rows: [[String: Any]], unread: Int) {
+        /// unread; `null`, which jamf-cli writes for an empty list, is no rows, in either
+        /// decoder. The decoder is the caller's choice: Pro's six-key reader or the School one.
+        func lookup(
+            _ url: URL?, decode: (Data) -> [[String: Any]]?
+        ) -> (rows: [[String: Any]], unread: Int) {
             guard let url else { return ([], 0) }
             guard case .success(let data) = SnapshotPair.read(
                 url, limit: BoundedFile.limit(for: url), dataDir: dataDir),
-                  let rows = DeviceInventoryService.rows(decoding: data, strict: true)
+                  let rows = decode(data)
             else { return ([], 1) }
             return (rows, 0)
         }
@@ -208,16 +217,16 @@ enum ChangeLogFacts {
         guard let complianceFile = day.files.complianceFile else { return .failure(.noCompliance) }
         let computers: [[String: Any]]
         let compliance: [[String: Any]]
-        switch reader.rows(day.files.file) {
+        switch reader.rows(day.files.file, decode: DayReader.proRows) {
         case .failure(let failure): return .failure(.unreadable(failure))
         case .success(let rows): computers = rows
         }
-        switch reader.rows(complianceFile) {
+        switch reader.rows(complianceFile, decode: DayReader.proRows) {
         case .failure(let failure): return .failure(.unreadable(failure))
         case .success(let rows): compliance = rows
         }
-        let departments = reader.lookup(inputs.departments)
-        let buildings = reader.lookup(inputs.buildings)
+        let departments = reader.lookup(inputs.departments, decode: DayReader.proRows)
+        let buildings = reader.lookup(inputs.buildings, decode: DayReader.proRows)
         let merger = DeviceInventoryService.records(
             computerRows: computers, complianceRows: compliance, snapshotDate: day.snapshotDate,
             locations: LocationNames.Maps(
@@ -259,7 +268,7 @@ enum ChangeLogFacts {
             else { return .failure(.unreadable(SnapshotReadFailure(.undecodable, file: url))) }
         }
         guard let choice, !choice.devices.isEmpty else { return .failure(.lightList) }
-        let sites = reader.lookup(inputs.sites)
+        let sites = reader.lookup(inputs.sites, decode: DayReader.proRows)
         let snapshot = MobileFleetService.Snapshot(
             isDetected: true, lightDevices: [], richDevices: choice.devices, profiles: [],
             sourceFile: nil, snapshotDate: nil, inventoryCollected: true)
@@ -276,12 +285,14 @@ enum ChangeLogFacts {
         _ day: Day, reader: DayReader, inputs: DayInputs
     ) -> Result<DayFacts, NotComparedWhy> {
         let rows: [[String: Any]]
-        switch reader.rows(day.files.file) {
+        switch reader.rows(day.files.file, decode: SchoolFleetService.listRows(from:)) {
         case .failure(let failure): return .failure(.unreadable(failure))
         case .success(let value): rows = value
         }
-        let locations = reader.lookup(inputs.schoolLocations)
-        let dep = reader.lookup(inputs.schoolDepDevices)
+        let locations = reader.lookup(
+            inputs.schoolLocations, decode: SchoolFleetService.listRows(from:))
+        let dep = reader.lookup(
+            inputs.schoolDepDevices, decode: SchoolFleetService.listRows(from:))
         var snapshot = SchoolFleetService.devicesSnapshot(rows: rows, date: day.snapshotDate)
         snapshot.depDevices = dep.rows.enumerated().map {
             SchoolFleetService.depDevice(from: $1, index: $0)

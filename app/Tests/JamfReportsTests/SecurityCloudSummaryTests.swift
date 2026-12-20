@@ -35,13 +35,13 @@ final class SecurityCloudSummaryTests: XCTestCase {
         return try SummaryJSONParser.decode(Data(contentsOf: file))
     }
 
-    private func writeMDMSummary() throws {
+    private func writeMDMSummary(scope: RecordedFleetScope? = nil) throws {
         let dir = try summariesDir()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let base = DailySummary(
             date: Self.day, totalDevices: 5, fileVaultPct: nil, compliancePct: nil,
             staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
-            source: "jamf-cli")
+            source: "jamf-cli", fleetScope: scope)
         ReportEngine.writeSummaryFile(
             base, to: dir.appendingPathComponent("summary_\(Self.day).json"), onLine: nil)
     }
@@ -198,6 +198,24 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertEqual(s.securityCloudDeviceCount, 3)
         XCTAssertEqual(s.securityCloudMatched, .init(met: 1, of: 3))
         XCTAssertEqual(s.securityCloudRiskCounts, ["high": 1, "medium": 1, "secure": 1])
+    }
+
+    /// The mobile list is held to a day's scope only when the day's marker holds the writer's
+    /// mobile key; a marker with another text is a day that left no mobile device out, so the
+    /// list is matched whole instead of withheld for not describing a scope the day never had.
+    func testAMobileKeyThatIsNotTheWritersMatchesTheWholeList() throws {
+        func matched(mobileKey: String) throws -> MobileSummary.Share? {
+            try makeRoot()
+            try writeMDMSummary(scope: RecordedFleetScope(mobileKey: mobileKey, mobileLeftOut: 5))
+            try computers()
+            try mobile()
+            try save(String(decoding: reducedFixture(), as: UTF8.self), "security-risk")
+            try finalize(proFile, landed: both)
+            return try summary().securityCloudMatched
+        }
+        XCTAssertNil(try matched(mobileKey: RecordedFleetScope.unmanagedOut),
+                     "set up: the list leaves out no device, not the 5 the day left out")
+        XCTAssertEqual(try matched(mobileKey: "x"), .init(met: 2, of: 3))
     }
 
     func testAnUnmeasuredGroupKeepsTheEarlierValue() throws {

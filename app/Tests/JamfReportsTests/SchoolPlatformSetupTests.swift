@@ -182,6 +182,10 @@ final class SchoolPlatformSetupTests: XCTestCase {
                        .accepted(blueprints: 0), "jamf-cli prints an empty list as null")
         XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data(#"{"results":[{"id":"a"}]}"#.utf8))),
                        .accepted(blueprints: 1), "a results envelope counts like a bare list")
+        XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data(#"{"data":[{"id":"a"}]}"#.utf8))),
+                       .accepted(blueprints: nil), "an envelope the School readers do not take")
+        XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data(#"[{"id":"a"},7]"#.utf8))),
+                       .accepted(blueprints: nil), "a list with an entry that is no record")
         XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data("not json".utf8))),
                        .accepted(blueprints: nil))
         XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data("7".utf8))),

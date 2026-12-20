@@ -688,8 +688,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// What changed in the score at `after`, for the chart footnote that names it. English only,
     /// and never on a translated screen: the Trends caption shows `securityScoreDefinitionNote`
     /// for the score, which needs the same two bases this does. Short, since a chart footnote is
-    /// one line and a long reason pushes the other days' clauses out of it. Nil where the day
-    /// recorded no basis, as that note is.
+    /// at most three rows and a long reason pushes the other days' clauses out of them. Nil
+    /// where the day recorded no basis, as that note is.
     private nonisolated static func securityScoreChangeReason(
         before: String?, after: String?
     ) -> String? {

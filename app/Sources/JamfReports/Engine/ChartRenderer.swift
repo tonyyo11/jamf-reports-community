@@ -43,7 +43,8 @@ enum ChartRenderer {
     /// axis. One day of history is drawn as points in the middle with a note saying so.
     ///
     /// `facts` and `lineEndLabels` are for slide images only and default to off, so a report's
-    /// chart is drawn exactly as before. `facts` is a second footer line, above the notes, that
+    /// chart is drawn as before unless its note is longer than one row (it then wraps; see
+    /// `noteRows`). `facts` is a second footer line, above the notes, that
     /// carries the as-of date followed by the text given; `lineEndLabels` names each line at
     /// its end in place of the legend.
     static func lineChart(

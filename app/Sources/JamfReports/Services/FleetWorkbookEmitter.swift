@@ -254,8 +254,8 @@ enum FleetWorkbookEmitter {
             ws.write(pct(t.osCurrentPct), row: r, col: 7, format: .cell)
             ws.write(pct(t.securityScore), row: r, col: 8, format: .cell)
         }
-        // The chart's footnote is one line and cuts a long reason, so the sentence is in the
-        // picture's alt text and in a cell under the table as well.
+        // The chart's footnote is at most three rows and cuts what runs past them, so the whole
+        // sentence is in the picture's alt text and in a cell under the table as well.
         let breakNote = trendBreakNote(model)
         if let breakNote {
             ws.write("Note: " + breakNote, row: model.trend.count + 2, col: 0, format: .yellow)

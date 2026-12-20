@@ -54,7 +54,7 @@ struct SchoolDeviceTiles: View {
     /// Every platform, Macs included (the issues block counts mobile apart). A device with no
     /// check-in date is neither stale nor fresh, so it is said apart; with none dated the tile
     /// says there is nothing to count.
-    private var staleSub: String {
+    var staleSub: String {
         guard values.stale != nil else { return L("No check-in dates reported") }
         let rule = L("All platforms · no check-in for more than \(values.staleDays) days")
         return values.undated > 0
