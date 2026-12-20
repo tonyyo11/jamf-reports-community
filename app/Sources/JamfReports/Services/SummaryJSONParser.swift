@@ -1070,7 +1070,14 @@ struct SummaryJSONParser {
 
     static func parseDirectory(_ dir: URL) -> [DailySummary] { parseDirectory(dir, now: Date()) }
 
+    /// A `dir` that is itself a link reads as empty: the folder is where the run wrote the
+    /// summaries (`WorkspacePaths.summariesDir`), and a link would lead somewhere it did not.
     static func parseDirectory(_ dir: URL, now: Date) -> [DailySummary] {
+        guard !WorkspacePaths.isSymbolicLink(dir) else {
+            AppLogger.collect.warning(
+                "SummaryJSONParser: the summaries folder is a link, so it was not read")
+            return []
+        }
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
             return []
         }
