@@ -362,8 +362,21 @@ extension OverviewView {
     }
 
     private func detailHint(for metric: TrendSeries.Metric) -> some View {
-        let latest = trendStore.filteredSummaries.last
-        let text: String = switch metric {
+        Text(Self.detailHintText(
+            for: metric, rule: workspace.configState.staleRule,
+            in: trendStore.filteredSummaries, demoMode: workspace.demoMode))
+            .font(.footnote)
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+    }
+
+    /// The drill-down's footnote. It reads the latest stored day for the compliance basis and the
+    /// stale measurement, and none in demo mode, whose figures are not read from a day.
+    static func detailHintText(
+        for metric: TrendSeries.Metric, rule: StaleRule, in summaries: [DailySummary],
+        demoMode: Bool
+    ) -> String {
+        let latest = demoMode ? nil : summaries.last
+        return switch metric {
         case .stability:
             // Reflect which components feed the index and whether compliance
             // is proxy-backed (4-control estimate vs. real mSCP EA data).
@@ -374,9 +387,7 @@ extension OverviewView {
                 staleMeasured: latest?.staleCount != nil
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
-            Self.activeDevicesHint(
-                rule: workspace.configState.staleRule, in: trendStore.filteredSummaries,
-                demoMode: workspace.demoMode)
+            activeDevicesHint(rule: rule, in: summaries, demoMode: demoMode)
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")
@@ -415,9 +426,6 @@ extension OverviewView {
         case .sip, .firewall, .gatekeeper:
             L("Open Security Posture for the per-control breakdown.")
         }
-        return Text(text)
-            .font(.footnote)
-            .foregroundStyle(Theme.Text.tertiary(contrast))
     }
 
     /// A metric drill-down's buttons: where it leads, and the device list behind the metric

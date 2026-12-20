@@ -230,6 +230,35 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertNotNil(model().definitionCaption)
     }
 
+    /// The deployment figures' level note is read from the stored days, which demo mode never
+    /// draws: a live day the store kept past a switch to demo does not caption the demo chart.
+    func testTheDeploymentLevelNoteIsNotReadInDemoMode() {
+        func patchDay(_ date: String, levels: (Int, Int)) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+                staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli"
+            ).withEnvironment(products: nil, protect: nil, deployments: [
+                .patchPolicy: DeploymentSummaryGroup(
+                    figures: .init(judged: 20, atWarning: 1, atCritical: 0),
+                    levels: .init(warning: levels.0, critical: levels.1))])
+        }
+        let live = TrendStore(summaries: [
+            patchDay("2026-10-01", levels: (10, 25)), patchDay("2026-10-02", levels: (5, 30)),
+        ], range: .all)
+        func hero(demoProfile: String?) -> TrendsHeroModel {
+            TrendsHeroModel.make(
+                store: live, metric: .patchPoliciesAtLevel, range: .all, story: .guided,
+                labels: labels, alertLevels: [], demoProfile: demoProfile, demoScope: .whole,
+                percentFormat: .standard)
+        }
+        XCTAssertNotNil(live.deploymentLevelsNote(metric: .patchPoliciesAtLevel), "set up")
+        XCTAssertEqual(
+            hero(demoProfile: nil).definitionCaption,
+            live.deploymentLevelsNote(metric: .patchPoliciesAtLevel))
+        XCTAssertNil(hero(demoProfile: "demo").definitionCaption)
+    }
+
     func testNearestPointAndDisplayDate() throws {
         let hero = model()
         let late = try XCTUnwrap(SummaryJSONParser.dateFormatter.date(from: "2026-10-04"))

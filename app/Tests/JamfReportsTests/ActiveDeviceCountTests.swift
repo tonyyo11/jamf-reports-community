@@ -128,6 +128,25 @@ final class ActiveDeviceCountTests: XCTestCase {
             .hasPrefix("Macs with a date within 30d."))
     }
 
+    /// The drill-down hint names the compliance basis and the stale measurement from the latest
+    /// stored day; demo mode draws its own figures, so a live day the store kept never reaches it.
+    func testDemoModeNeverReadsTheDrillDownHintFromTheLiveSummaries() {
+        let rule = StaleRule(days: 30)
+        let proxy = DailySummary(
+            date: "2026-12-01", totalDevices: 10, fileVaultPct: nil, compliancePct: 80,
+            staleCount: 4, osCurrentPct: nil, crowdstrikePct: nil, patchPct: 90,
+            source: "jamf-cli", complianceIsProxy: true)
+        func hint(_ metric: TrendSeries.Metric, demo: Bool) -> String {
+            OverviewView.detailHintText(for: metric, rule: rule, in: [proxy], demoMode: demo)
+        }
+        XCTAssertTrue(hint(.compliance, demo: false).hasPrefix("Control-gap proxy"), "set up")
+        XCTAssertTrue(hint(.compliance, demo: true).hasPrefix("Open Health Audit"))
+        XCTAssertNotEqual(hint(.stability, demo: false), hint(.stability, demo: true), "set up")
+        XCTAssertEqual(
+            hint(.stability, demo: true),
+            OverviewView.detailHintText(for: .stability, rule: rule, in: [], demoMode: false))
+    }
+
     /// The two places the Overview reads the older count (the Active hint and the Devices link)
     /// pass the workspace's demo flag: the helpers are tested above, this is the call sites.
     /// A scan, as the hint and the link are members of a view that needs a workspace to run.
