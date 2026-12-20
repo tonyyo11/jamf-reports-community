@@ -352,8 +352,9 @@ final class ScheduledRunUndecodableConfigTests: XCTestCase {
     }
 
     /// A config.yaml that is a link to nothing is a config.yaml that cannot load, not an absent
-    /// one: the run fails with exit 1 and a record, as an undecodable file does, instead of
-    /// routing as Jamf Pro on no file. (It has no readable notify block, so no card can go.)
+    /// one: the run fails with exit 1 and a record that says it is a link, as an undecodable
+    /// file does, instead of routing as Jamf Pro on no file. (It has no readable notify block,
+    /// so no card can go.)
     func testADanglingConfigLinkFailsTheRunWithARecord() async throws {
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
         try FileManager.default.createSymbolicLink(
@@ -368,7 +369,8 @@ final class ScheduledRunUndecodableConfigTests: XCTestCase {
         let log = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: logs.path)
             .first { $0.hasSuffix(".log") })
         let text = try String(contentsOf: logs.appendingPathComponent(log), encoding: .utf8)
-        XCTAssertTrue(text.contains("config.yaml does not decode"), text)
+        XCTAssertTrue(text.contains("config.yaml is a link"), text)
+        XCTAssertTrue(text.contains("replace the link with a copy of the file"), text)
         XCTAssertFalse(text.contains(root.path), "no path in the record")
     }
 
