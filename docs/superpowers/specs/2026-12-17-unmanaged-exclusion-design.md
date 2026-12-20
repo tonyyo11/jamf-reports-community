@@ -824,10 +824,12 @@ A = unaffected.
     `comparable:` closures; `PeriodReportModel.definitionChanged` and `PeriodReportEmitter`;
     `OverviewChanges`; `TrendsHeroModel`, `TrendsView+Charts`, `TrendsSupport`, `SlideImage`,
     `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`; `FleetWorkbookModel`, which asks
-    `TrendStore.definitionChangeDates` and `definitionChangeReason` per workspace for the scope and
-    the security score, and of the group's own drawn days for patch (a day whose workspaces mix
-    patch definitions has no group point, so the break is on the first drawn day of the new
-    one), and says why in the note under the table; `FleetRollup.withheldNotes`, the Fleet
+    `TrendStore.definitionChangeDates` and `definitionChangeReason` per workspace for the scope
+    (`comparing: .scopeOnly` for the security score), and of the group's own drawn days for the
+    definition of patch and of the security score (`comparing: .metricOnly`: a day whose
+    workspaces mix definitions has no group point, so the break is on the first drawn day of the
+    new one, and the workspace that stands for a day never decides it), and says why in the note
+    under the table; `FleetRollup.withheldNotes`, the Fleet
     Summary's one note per cause that withheld a Previous, each naming only the rows that cause
     took; the Charts sheet
     (`ReportEngine.renderChartSheet`) and the HTML report's trend lines
