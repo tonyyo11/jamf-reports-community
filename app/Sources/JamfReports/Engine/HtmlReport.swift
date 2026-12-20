@@ -168,8 +168,10 @@ struct HtmlReport: Sendable {
             let counts = control.flatMap { fleet?.controls[$0] }
             let unreported = ignored ? 0 : counts?.notReported ?? 0
             // The tile's share is the summary's, so the note names its base; the colour reads
-            // the Macs that reported (`not reported: N`).
-            let baseLine = counts.map { "on for \($0.on) of \(total) Macs" }
+            // the Macs that reported (`not reported: N`). The base comes from the reader the
+            // figure comes from, so a tile with no figure (no Mac reported) names none.
+            let baseLine = control.flatMap { fleet?.onCount($0, reported: nil) }
+                .map { "on for \($0) of \(total) Macs" }
             let notes = [
                 control == nil ? totalSource.map { "from the \($0)" } : nil,
                 hardwareMacs > 0

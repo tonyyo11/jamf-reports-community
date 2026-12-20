@@ -37,6 +37,33 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         XCTAssertTrue(html.contains("not reported: 100"), html)
     }
 
+    /// With no Mac reporting a control there is no share to name a base for: no figure, no
+    /// colour and no "on for 0 of N" line, only how many did not report.
+    func testATileNoMacReportedHasNoFigureColourOrBaseLine() throws {
+        let report = HtmlReport(
+            config: ReportConfig().withDefaults(),
+            dataDir: URL(fileURLWithPath: "/tmp/nonexistent"))
+        let fleet = SecurityFleetCounts(
+            totalDevices: 10,
+            controls: [
+                .sip: .init(level: .fail, on: 0, fail: 0, warning: 0, notReported: 10),
+                .firewall: .init(level: .fail, on: 4, fail: 5, warning: 0, notReported: 1),
+            ],
+            fileVaultOffHardwareEncrypted: 0)
+        let html = report.buildSummaryTiles(
+            total: 10, fileVaultPct: nil, sipPct: nil, firewallPct: 40, gatekeeperPct: nil,
+            fleet: fleet)
+        let tiles = html.components(separatedBy: "<div class=\"tile ").dropFirst()
+        let sip = try XCTUnwrap(tiles.first { $0.contains(">SIP<") })
+        XCTAssertTrue(sip.hasPrefix("\">"), "no colour class: \(sip)")
+        XCTAssertTrue(sip.contains("tile-value\">\u{2014}<"), sip)
+        XCTAssertTrue(sip.contains("not reported: 10"), sip)
+        XCTAssertFalse(sip.contains("on for"), sip)
+        let firewall = try XCTUnwrap(tiles.first { $0.contains(">Firewall<") })
+        XCTAssertTrue(firewall.contains("on for 4 of 10 Macs"), firewall)
+        XCTAssertTrue(firewall.contains("not reported: 1"), firewall)
+    }
+
     func testATileStatesItsStatusInWordsAsWellAsColour() {
         let report = HtmlReport(
             config: ReportConfig().withDefaults(),
