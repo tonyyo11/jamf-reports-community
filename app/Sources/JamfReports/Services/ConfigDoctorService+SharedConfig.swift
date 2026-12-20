@@ -84,14 +84,8 @@ extension ConfigDoctorService {
 
     private static func unanswerableNote(_ entry: SharedConfigPin.ReviewEntry) -> String {
         ConfigSchema.hasHiddenCharacters(entry.current)
-            ? L("""
-
-                  contains hidden characters and cannot be confirmed here; retype it in the app
-                """)
-            : L("""
-
-                  is longer than the part shown and cannot be confirmed here; retype it in the app
-                """)
+            ? L("\n  has hidden characters; retype it in the app to confirm it")
+            : L("\n  is longer than the part shown; retype it in the app to confirm it")
     }
 
     private static func reviewText(

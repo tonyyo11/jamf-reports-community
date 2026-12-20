@@ -4,46 +4,6 @@
     "" : {
       "shouldTranslate" : false
     },
-    "\n  contains hidden characters and cannot be confirmed here; retype it in the app" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n  enthält versteckte Zeichen; hier kann es nicht bestätigt werden; in der App neu eingeben"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n  contiene caracteres ocultos; no se puede confirmar aquí; vuelva a escribirlo en la app"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n  contient des caractères masqués ; impossible de le confirmer ici ; saisissez-le de nouveau dans l’app"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n  contiene caratteri nascosti; qui non può essere confermato; digitarlo di nuovo nell’app"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n  非表示文字が含まれています。ここでは確認できません。アプリで入力し直してください"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "\n  contém caracteres ocultos; não é possível confirmar aqui; digite-o novamente no app"
-          }
-        }
-      }
-    },
     "\n  contains hidden characters: fix it in config.yaml; it cannot be confirmed here" : {
       "localizations" : {
         "de" : {
@@ -84,42 +44,82 @@
         }
       }
     },
-    "\n  is longer than the part shown and cannot be confirmed here; retype it in the app" : {
+    "\n  has hidden characters; retype it in the app to confirm it" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\n  ist länger als der angezeigte Teil; hier kann es nicht bestätigt werden; in der App neu eingeben"
+            "value" : "\n  enthält versteckte Zeichen; zum Bestätigen in der App neu eingeben"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\n  es más largo que la parte mostrada; no se puede confirmar aquí; vuelva a escribirlo en la app"
+            "value" : "\n  tiene caracteres ocultos; vuelva a escribirlo en la app para confirmarlo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\n  est plus long que la partie affichée ; impossible de le confirmer ici ; saisissez-le de nouveau dans l’app"
+            "value" : "\n  contient des caractères masqués ; saisissez-le de nouveau dans l’app pour le confirmer"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\n  è più lungo della parte mostrata; qui non può essere confermato; digitarlo di nuovo nell’app"
+            "value" : "\n  contiene caratteri nascosti; digitarlo di nuovo nell’app per confermarlo"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\n  表示されている部分より長いため、ここでは確認できません。アプリで入力し直してください"
+            "value" : "\n  非表示文字が含まれています。確認するにはアプリで入力し直してください"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\n  é maior que a parte mostrada; não é possível confirmar aqui; digite-o novamente no app"
+            "value" : "\n  tem caracteres ocultos; digite-o novamente no app para confirmá-lo"
+          }
+        }
+      }
+    },
+    "\n  is longer than the part shown; retype it in the app to confirm it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  ist länger als der angezeigte Teil; zum Bestätigen in der App neu eingeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  es más largo que la parte mostrada; vuelva a escribirlo en la app para confirmarlo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  est plus long que la partie affichée ; saisissez-le de nouveau dans l’app pour le confirmer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  è più lungo della parte mostrata; digitarlo di nuovo nell’app per confermarlo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  表示されている部分より長いため、確認するにはアプリで入力し直してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n  é maior que a parte mostrada; digite-o novamente no app para confirmá-lo"
           }
         }
       }

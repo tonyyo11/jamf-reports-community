@@ -2440,8 +2440,7 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
         key: .brandingLogoPath,
         current: "\"branding/a-folder-with-a-long-name/team-logo\u{200B}.png\"",
         currentToken: "long")
-    let note = "\n  contains hidden characters and cannot be confirmed here; "
-        + "retype it in the app"
+    let note = "\n  has hidden characters; retype it in the app to confirm it"
     return Card(padding: 0) {
         DoctorRowView(
             row: firstSightPreviewRow([(url, ""), (logo, note)]), onAction: { _ in })
