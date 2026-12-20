@@ -223,6 +223,18 @@ final class HtmlReportDashboardTests: XCTestCase {
         XCTAssertFalse(html.contains("<iframe"))
     }
 
+    /// The note names the file the way the unreadable note does: as one line, with no
+    /// direction override from the name.
+    func testAnOversizedPagesNameHasNoDirectionOverride() throws {
+        let filler = String(repeating: "a", count: HtmlReport.maxEmbeddedDashboardBytes)
+        try writePage("<!DOCTYPE html><html><body>\(filler)</body></html>",
+                      stamp: "20260925T060000\u{202E}x")
+        let html = section().html
+        XCTAssertTrue(html.contains("too large to embed"), String(html.prefix(400)))
+        XCTAssertFalse(html.contains("\u{202E}"))
+        XCTAssertTrue(html.contains("dashboard_20260925T060000x.html"))
+    }
+
     func testPrintingShowsANoteAndTheFrameTrustsOnlyItself() throws {
         try writePage("<!DOCTYPE html><html><head></head><body></body></html>",
                       stamp: "20260925T060000")
