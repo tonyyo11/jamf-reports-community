@@ -159609,6 +159609,46 @@
         }
       }
     },
+    "The workspace location %@ is a symbolic link into a shared or synced folder, where another Mac could change what it points to, so nothing was saved. In Settings, under Workspace location, choose the folder again to use the folder the link leads to. If your administrator sets the location, ask them to point it at that folder directly. Then save again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Speicherort des Arbeitsbereichs %@ ist ein symbolischer Link auf einen geteilten oder synchronisierten Ordner, in dem ein anderer Mac das Ziel ändern könnte. Es wurde daher nichts gesichert. Wählen Sie in den Einstellungen unter „Speicherort des Arbeitsbereichs“ den Ordner erneut aus, um den Ordner zu verwenden, auf den der Link zeigt. Wenn Ihr Administrator den Speicherort festlegt, bitten Sie ihn, ihn direkt auf diesen Ordner zu richten. Sichern Sie danach erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación del espacio de trabajo %@ es un enlace simbólico a una carpeta compartida o sincronizada, donde otro Mac podría cambiar su destino, por lo que no se ha guardado nada. En Ajustes, en Ubicación del espacio de trabajo, elija de nuevo la carpeta para usar aquella a la que apunta el enlace. Si su administrador define la ubicación, pídale que la apunte directamente a esa carpeta. Después, guarde de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’emplacement de l’espace de travail %@ est un lien symbolique vers un dossier partagé ou synchronisé, où un autre Mac pourrait modifier sa destination ; rien n’a donc été enregistré. Dans Réglages, sous Emplacement de l’espace de travail, choisissez à nouveau le dossier pour utiliser celui vers lequel pointe le lien. Si votre administrateur définit l’emplacement, demandez-lui de l’orienter directement vers ce dossier. Enregistrez ensuite à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La posizione dello spazio di lavoro %@ è un collegamento simbolico a una cartella condivisa o sincronizzata, dove un altro Mac potrebbe cambiarne la destinazione, quindi non è stato salvato nulla. In Impostazioni, in Posizione dello spazio di lavoro, scelga di nuovo la cartella per usare quella a cui punta il collegamento. Se il suo amministratore imposta la posizione, gli chieda di puntarla direttamente a quella cartella. Poi salvi di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの場所%@は、共有または同期されたフォルダへのシンボリックリンクです。別のMacがリンク先を変更できるため、何も保存されませんでした。「設定」の「ワークスペースの場所」で、リンク先のフォルダを選び直してください。管理者が場所を設定している場合は、そのフォルダを直接指定するよう管理者に依頼してください。その後、もう一度保存してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O local do espaço de trabalho %@ é um link simbólico para uma pasta compartilhada ou sincronizada, na qual outro Mac poderia alterar o destino, então nada foi salvo. Em Ajustes, em Local do espaço de trabalho, escolha a pasta novamente para usar a pasta para a qual o link aponta. Se o administrador define o local, peça que o aponte diretamente para essa pasta. Depois, salve novamente."
+          }
+        }
+      }
+    },
     "The workspace location is set by your organization's configuration profile, so it cannot be changed here." : {
       "localizations" : {
         "de" : {

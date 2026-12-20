@@ -309,6 +309,8 @@ enum ConfigService {
         case invalidProfile(String)
         case pathTraversal
         case symlinkDestination(URL)
+        /// The workspaces folder is a symbolic link into shared or synced storage.
+        case linkedWorkspacesFolder(URL)
         case missingConfig(URL)
         case credentialKey(String)
         case invalidTopLevel
@@ -326,6 +328,8 @@ enum ConfigService {
             case .invalidProfile(let profile): ProfileName.invalidMessage(profile)
             case .pathTraversal: L("Refusing config path with a '..' component.")
             case .symlinkDestination(let url): L("Refusing to write symlink: \(url.path)")
+            case .linkedWorkspacesFolder(let url):
+                L("The workspace location \((url.path as NSString).abbreviatingWithTildeInPath) is a symbolic link into a shared or synced folder, where another Mac could change what it points to, so nothing was saved. In Settings, under Workspace location, choose the folder again to use the folder the link leads to. If your administrator sets the location, ask them to point it at that folder directly. Then save again.")
             case .missingConfig(let url): L("No config.yaml at \(url.path)")
             case .credentialKey(let key): L("Refusing to load credential-shaped key: \(key)")
             case .invalidTopLevel: L("config.yaml must contain a top-level mapping.")
@@ -381,6 +385,7 @@ enum ConfigService {
         ifUnchangedSince stamp: ConfigFileStamp? = nil
     ) throws -> SavedConfig {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
+        try rejectLinkedWorkspacesFolder(for: "config save", under: workspaceRoot)
         try rejectSymlinkDestination(url)
         try rejectLinkedWorkspaceFolder(url)
         if let stamp, !stamp.matches(url) {
@@ -458,6 +463,7 @@ enum ConfigService {
         apply: (inout YAMLCodec.YAMLMapping) -> Void
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport) {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
+        try rejectLinkedWorkspacesFolder(for: "config block save", under: workspaceRoot)
         try rejectSymlinkDestination(url)
         try rejectLinkedWorkspaceFolder(url)
         let directory = url.deletingLastPathComponent()
@@ -812,6 +818,26 @@ enum ConfigService {
         guard FileManager.isLink(folder),
               isSharedStorage(folder.deletingLastPathComponent()) else { return }
         throw ConfigError.symlinkDestination(folder)
+    }
+
+    /// A save refuses a workspaces folder that is itself a link into shared or synced storage.
+    /// `configURL` resolves the root before `rejectLinkedWorkspaceFolder` sees the path, so a
+    /// root replaced by a link would read as the plain local folder it leads to. `lstat` on the
+    /// root's own name, as stored (not resolved). The storage is judged by the root's parent
+    /// (`provider(for:)` resolves links, so the root's own path would read as where it leads)
+    /// and by where the link leads; a link made on a local disk keeps working.
+    static func rejectLinkedWorkspacesFolder(
+        for operation: String, under root: URL? = nil,
+        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) throws {
+        let stored = root ?? ProfileService.workspacesRoot()
+        guard FileManager.isLink(stored),
+              isSharedStorage(stored.deletingLastPathComponent())
+                || isSharedStorage(stored.resolvingSymlinksInPath())
+        else { return }
+        AppLogger.event(.collect, .error,
+            "\(operation) refused: the workspaces folder is a link into shared storage")
+        throw ConfigError.linkedWorkspacesFolder(stored)
     }
 
     private static func rejectSymlinkDestination(_ url: URL) throws {
