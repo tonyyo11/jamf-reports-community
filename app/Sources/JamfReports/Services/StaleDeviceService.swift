@@ -108,10 +108,10 @@ struct StaleDeviceService: Sendable {
         /// Macs enrolled but without the Jamf binary (`BinaryMissing`). They are in no tier
         /// and not in `totalDevices`: nothing here, a wait or an email, gets the binary on.
         var binaryMissingCount = 0
-        /// Macs in no tier because the rule counts no usable date for them (none, or one in the
-        /// future) and the source does not flag them stale. Like `binaryMissingCount` they are
-        /// not in `totalDevices`, so the tiles add up to it; the Devices list and the CSV hold
-        /// them.
+        /// Macs in no tier because the rule counts no usable date for them: none and the source
+        /// does not flag them stale (a flagged one is Offline), or one in the future (flagged
+        /// or not). Like `binaryMissingCount` they are not in `totalDevices`, so the tiles add
+        /// up to it; the Devices list and the CSV hold them.
         var undatedDevices: [DeviceInventoryRecord] = []
         /// Macs the fleet scope left out of the tiers and `totalDevices`; they stay in the
         /// Devices list. Counted over the Macs with their binary, so a left-out Mac with no
