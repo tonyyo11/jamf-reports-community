@@ -109,7 +109,37 @@ final class CollectedEACandidatesTests: XCTestCase {
             to: defs.appendingPathComponent("computer-extension-attributes_20260301T000000.json"),
             atomically: true, encoding: .utf8)
 
-        let names = CollectedEACandidates.load(dataDir: dir, tracked: []).map(\.name)
-        XCTAssertEqual(names, ["Declared", "New EA"])
+        let read = CollectedEACandidates.load(dataDir: dir, tracked: [])
+        XCTAssertEqual(read.candidates.map(\.name), ["Declared", "New EA"])
+        XCTAssertEqual(read.unreadable, [], "both files read")
+    }
+
+    func test_anUnreadableSnapshotIsNamedAndTheOtherKindStillOffers() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("collected-ea-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let results = dir.appendingPathComponent("ea-results", isDirectory: true)
+        let defs = dir.appendingPathComponent("computer-extension-attributes", isDirectory: true)
+        for folder in [results, defs] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try "{".write(to: results.appendingPathComponent("ea-results_20260301T000000.json"),
+                      atomically: true, encoding: .utf8)
+        try #"[{"id":"9","name":"Declared","dataType":"STRING","enabled":true}]"#.write(
+            to: defs.appendingPathComponent("computer-extension-attributes_20260301T000000.json"),
+            atomically: true, encoding: .utf8)
+        let read = CollectedEACandidates.load(dataDir: dir, tracked: [])
+        XCTAssertEqual(read.unreadable, ["ea-results"])
+        XCTAssertEqual(read.candidates.map(\.name), ["Declared"])
+    }
+
+    func test_noSnapshotsIsNotUnreadable() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("collected-ea-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let read = CollectedEACandidates.load(dataDir: dir, tracked: [])
+        XCTAssertTrue(read.candidates.isEmpty)
+        XCTAssertEqual(read.unreadable, [])
     }
 }

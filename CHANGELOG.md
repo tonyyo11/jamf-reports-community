@@ -488,6 +488,7 @@ versions in this repository map to git tags.
 - With Leave unmanaged devices out on, the Fleet Drift tab says when a day had no readable device compliance list: the note on New Enrollments names that day and says its left-out Macs were placed by the computers rows alone, so a Mac under Left Scope or Back in Scope for that reason alone is not a surprise.
 - The scope line in the AI report summary names its whole-fleet figures in English in a localized app, as the rest of what the model is given is.
 - A department, building or site names file that cannot be read is now reported with the other read warnings on Devices, instead of leaving those names blank with no explanation.
+- The Extension Attribute walkthrough now says when a collected file could not be read, instead of offering a shorter list as if nothing else had been collected.
 
 ## [2.12.0] - 2026-11-23
 
