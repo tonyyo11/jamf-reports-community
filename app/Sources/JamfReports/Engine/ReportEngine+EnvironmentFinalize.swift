@@ -195,6 +195,15 @@ extension ReportEngine {
         return .init(open: open.count, counts: bySeverity.isEmpty ? nil : bySeverity)
     }
 
+    /// Whether a match of this run reads the `computers` file: Protect's only when
+    /// `protect-computers` landed, Security Cloud's only when `security-risk` did, the sources
+    /// their calculators read. Another landed kind (Protect alerts or plans) makes no match.
+    static func matchesReadComputers(
+        protectKinds: Set<String>, securityCloudKinds: Set<String>
+    ) -> Bool {
+        protectKinds.contains("protect-computers") || securityCloudKinds.contains(securityRiskKind)
+    }
+
     /// The keys the matches count the Macs left out under, why the matches cannot be trusted this
     /// run (nil: they can), and the one read of `computers` every match of the run counts. A run
     /// that built the day's summary holds the keys (`scopeKeys`). One that kept it, or whose
@@ -382,7 +391,8 @@ extension ReportEngine {
         let (keys, withheldReason, computers) = matchInputs(
             scopeKeys, recorded: summary.fleetScope, scope: macScope, workspace: workspace,
             reads: environment.mdm != nil && !environment.isSchool
-                && (!protectKinds.isEmpty || !(landed[.securityCloud] ?? []).isEmpty)
+                && matchesReadComputers(
+                    protectKinds: protectKinds, securityCloudKinds: landed[.securityCloud] ?? [])
                 && staleInventoryKind(
                     dataDir: dataDir, kinds: ["computers"], maxCacheAgeHours: maxCacheAgeHours,
                     now: day) == nil)

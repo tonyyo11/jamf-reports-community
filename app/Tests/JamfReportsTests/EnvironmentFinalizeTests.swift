@@ -399,6 +399,21 @@ final class EnvironmentFinalizeTests: XCTestCase {
         XCTAssertNil(s.protectAlertCounts)
     }
 
+    /// A run reads the `computers` file for a match it can make: Protect's needs
+    /// `protect-computers` and Security Cloud's `security-risk`. Another landed kind makes no
+    /// match, so it is no reason to parse the file or to read it as unreadable.
+    func testOnlyASourceAMatchReadsMakesTheRunReadComputers() {
+        func reads(_ protect: Set<String>, _ cloud: Set<String>) -> Bool {
+            ReportEngine.matchesReadComputers(protectKinds: protect, securityCloudKinds: cloud)
+        }
+        XCTAssertTrue(reads(["protect-computers"], []))
+        XCTAssertTrue(reads(["protect-overview", "protect-computers"], []))
+        XCTAssertTrue(reads([], [ReportEngine.securityRiskKind]))
+        XCTAssertFalse(reads(["protect-overview", "protect-alerts", "protect-plans"], []))
+        XCTAssertFalse(reads([], ["security-other"]))
+        XCTAssertFalse(reads([], []))
+    }
+
     func testALaterRunKeepsTheMorningsAlertsAndReplacesComputers() async throws {
         try makeRoot()
         var morning = Options()
