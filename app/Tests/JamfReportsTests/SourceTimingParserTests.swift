@@ -406,6 +406,28 @@ final class SourceTimingParserTests: XCTestCase {
             result.calls[0].path, "/api/devices", "the one nothing answered keeps its path")
     }
 
+    /// A rate-limit reply is not the answer: it never claims a request given up on, and the
+    /// body line after a late reply adds to the total without being pinned to a call.
+    func testARetryingReplyAndABodyLineDoNotDisturbTheGivenUpAccounting() {
+        var lines = (1...65).map { _ in "--> GET https://h.example/api/devices" }
+        lines += (1...64).map { _ in "<-- HTTP/2.0 200 OK (60ms)" }
+        lines.append("<-- HTTP/2.0 429 Too Many Requests, retrying in 1s (95ms)")
+        var result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.callsSeen, 66, "the retrying reply is a call of its own")
+        XCTAssertNil(result.calls[0].status, "the given-up request is not claimed by it")
+        XCTAssertEqual(result.callsWithoutResponse, 2)
+
+        lines = (1...65).map { _ in "--> GET https://h.example/api/devices" }
+        lines += (1...65).map { _ in "<-- HTTP/2.0 200 OK (60ms)" }
+        lines.append("    [resp body 1.0 KB, 12ms total]")
+        result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.callsSeen, 65)
+        XCTAssertEqual(result.callsWithoutResponse, 0)
+        XCTAssertEqual(result.approxBytesTotal, 1_024, "the body counts in the total")
+        XCTAssertNil(result.calls[0].size, "and is pinned to no call: whose it is was never known")
+        XCTAssertNil(result.calls[0].totalMs)
+    }
+
     func testNoCallsMeansNoCountsRatherThanZeros() {
         let result = parse("Error: something else", "<-- garbage")
         XCTAssertEqual(result.callsSeen, 0)
