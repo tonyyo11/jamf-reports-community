@@ -209,6 +209,37 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertEqual(PatchView.failuresTile(12).value, "12")
     }
 
+    func testAFailureFileThatCannotBeReadIsNotSaidToBeUnrun() throws {
+        let titlesJSON = """
+        [{"title": "Firefox", "id": "1", "on_latest": 5, "on_other": 5, "total": 10,
+          "latest": "132.0", "compliance_pct": "50%"}]
+        """
+        let tmp = FileManager.default.temporaryDirectory
+        let titlesURL = tmp.appendingPathComponent("unreadable-titles-\(UUID().uuidString).json")
+        let failuresURL = tmp.appendingPathComponent("unreadable-fail-\(UUID().uuidString).json")
+        try Data(titlesJSON.utf8).write(to: titlesURL)
+        try Data("[{\"policy\": ".utf8).write(to: failuresURL)
+        defer {
+            try? FileManager.default.removeItem(at: titlesURL)
+            try? FileManager.default.removeItem(at: failuresURL)
+        }
+
+        let snapshot = try XCTUnwrap(
+            PatchStatusService.load(from: titlesURL, failuresURL: failuresURL))
+
+        XCTAssertFalse(snapshot.failuresScanned)
+        XCTAssertTrue(snapshot.failuresUnreadable)
+        XCTAssertNil(snapshot.devicesWithFailures, "an unreadable scan gives no count, not 0")
+        XCTAssertNil(snapshot.sourceDates["patch-device-failures"], "an unread file has no date")
+        XCTAssertEqual(
+            PatchView.failuresTile(nil, unreadable: true).sub, "Failure scan could not be read")
+        XCTAssertEqual(PatchView.failuresTile(nil, unreadable: true).value, "—")
+        XCTAssertEqual(PatchView.failuresTile(nil).sub, "Failure scan not run")
+
+        let none = try XCTUnwrap(PatchStatusService.load(from: titlesURL, failuresURL: nil))
+        XCTAssertFalse(none.failuresUnreadable, "no failure file at all is not unreadable")
+    }
+
     func testDevicesWithFailuresCountsDevicesOnceOnceScanned() {
         func failure(_ policy: String, device: String) -> PatchFailureRow {
             PatchFailureRow(

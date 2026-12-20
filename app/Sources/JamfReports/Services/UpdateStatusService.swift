@@ -26,6 +26,8 @@ struct UpdateStatusService: Sendable {
         /// the data was never fetched — NOT because nothing is failing.
         /// KPIs must not render those empty arrays as "0 failures".
         var scanFailuresAvailable: Bool = false
+        /// A failure scan file is on disk and could not be read or decoded.
+        var scanFailuresUnreadable: Bool = false
 
         static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
             lhs.total == rhs.total
@@ -38,6 +40,7 @@ struct UpdateStatusService: Sendable {
                 && lhs.snapshotDate == rhs.snapshotDate
                 && lhs.sourceDates == rhs.sourceDates
                 && lhs.scanFailuresAvailable == rhs.scanFailuresAvailable
+                && lhs.scanFailuresUnreadable == rhs.scanFailuresUnreadable
         }
 
         /// A snapshot was read and Jamf Pro reported no update statuses and no plans.
@@ -123,6 +126,7 @@ struct UpdateStatusService: Sendable {
             merged.sourceDates["update-device-failures"] =
                 scan.sourceDates["update-device-failures"]
         }
+        merged.scanFailuresUnreadable = failuresURL != nil && scan == nil
         return merged
     }
 

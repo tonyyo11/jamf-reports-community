@@ -135,9 +135,9 @@ struct UpdatesView: View {
     }
 
     private var errorDevicesSubtitle: String {
-        snapshot.scanFailuresAvailable
-            ? L("Device-level failures")
-            : L("Failure scan not run")
+        if snapshot.scanFailuresAvailable { return L("Device-level failures") }
+        return snapshot.scanFailuresUnreadable
+            ? L("Failure scan could not be read") : L("Failure scan not run")
     }
 
     // MARK: - Sections

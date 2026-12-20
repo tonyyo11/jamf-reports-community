@@ -540,6 +540,27 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertNotNil(snapshot.sourceDates["update-device-failures"])
     }
 
+    func testAFailureScanThatCannotBeReadIsNotSaidToBeUnrun() throws {
+        let tmp = FileManager.default.temporaryDirectory
+        let statusURL = tmp.appendingPathComponent("us-ok-\(UUID().uuidString).json")
+        let scanURL = tmp.appendingPathComponent("udf-bad-\(UUID().uuidString).json")
+        try Data("""
+        [{"total": 10, "status_summary": [], "plan_total": 0, "plan_state_summary": []}]
+        """.utf8).write(to: statusURL)
+        try Data("not json".utf8).write(to: scanURL)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: statusURL)
+            try? FileManager.default.removeItem(at: scanURL)
+        }
+
+        let snapshot = UpdateStatusService.load(statusURL: statusURL, failuresURL: scanURL)
+        XCTAssertFalse(snapshot.scanFailuresAvailable)
+        XCTAssertTrue(snapshot.scanFailuresUnreadable)
+
+        let unrun = UpdateStatusService.load(statusURL: statusURL, failuresURL: nil)
+        XCTAssertFalse(unrun.scanFailuresUnreadable, "no failure file at all is not unreadable")
+    }
+
     func testScanWithBothListsNullIsAScanWithNoFailures() throws {
         let json = """
         [{"total": 10, "status_summary": [], "error_devices": null,

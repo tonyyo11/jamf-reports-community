@@ -51,6 +51,10 @@ struct PatchStatusService: Sendable {
         /// True when a failure scan was read, so a title with none shows 0, not a dash.
         var failuresScanned = false
 
+        /// True when a failure scan file is on disk and could not be read or decoded. Its count
+        /// is unknown, which is not "not run": the screens say so and its date is not shown.
+        var failuresUnreadable = false
+
         /// Distinct failing devices per patch title; nil when no failure scan was read. A
         /// failure row names its patch policy, not the title, and no snapshot links the two by
         /// ID, so a policy counts for the title it is named after: exactly, or "<title> …"
@@ -96,7 +100,8 @@ struct PatchStatusService: Sendable {
             lhs.sourceFile == rhs.sourceFile &&
             lhs.snapshotDate == rhs.snapshotDate &&
             lhs.sourceDates == rhs.sourceDates &&
-            lhs.failuresScanned == rhs.failuresScanned
+            lhs.failuresScanned == rhs.failuresScanned &&
+            lhs.failuresUnreadable == rhs.failuresUnreadable
         }
     }
 
@@ -141,6 +146,7 @@ struct PatchStatusService: Sendable {
 
         var failures: [PatchFailureRow] = []
         var failuresScanned = false
+        var failuresUnreadable = false
         if let failuresURL, FileManager.default.fileExists(atPath: failuresURL.path) {
             if let failuresData = BoundedFile.readSnapshotLogged(failuresURL) {
                 // Written by the app, `[]` for a clean scan: a `null` file is damaged, not a scan
@@ -151,10 +157,13 @@ struct PatchStatusService: Sendable {
                     failures = decodedFailures
                     failuresScanned = true
                 } else {
+                    failuresUnreadable = true
                     AppLogger.collect.warning(
                         "PatchStatusService: failed to decode patch-device-failures file \(failuresURL.lastPathComponent, privacy: .private)"
                     )
                 }
+            } else {
+                failuresUnreadable = true
             }
         }
 
@@ -163,8 +172,7 @@ struct PatchStatusService: Sendable {
 
         var sourceDates: [String: Date] = [:]
         if let mtime { sourceDates["patch-status"] = mtime }
-        if let failuresURL,
-           FileManager.default.fileExists(atPath: failuresURL.path),
+        if let failuresURL, failuresScanned,
            let fmtime = (try? failuresURL.resourceValues(
                forKeys: [.contentModificationDateKey]
            ))?.contentModificationDate {
@@ -179,6 +187,7 @@ struct PatchStatusService: Sendable {
             sourceDates: sourceDates
         )
         snapshot.failuresScanned = failuresScanned
+        snapshot.failuresUnreadable = failuresUnreadable
         return snapshot
     }
 
