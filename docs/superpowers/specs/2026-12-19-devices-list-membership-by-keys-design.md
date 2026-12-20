@@ -199,10 +199,12 @@ and the left-out count after this change is not that list in S2 to S10: it count
 the platform that `scope.keeps` rejects, while its link opens the Unmanaged list, which is by flag.
 So `Line.leftOut` stops being a `Figure`. It becomes `LeftOut { count, listed: Figure }`: `count` is
 the keys' answer, `listed` is today's figure (the Unmanaged list and its own count). The row shows
-`count`, links to `listed.query`, and draws one caption line naming the source, only when
-`count != listed.count`: "N left out by the scope; the list shows the M the flag marks
-unmanaged" (both whole strings, singular and plural). With the two equal, which is every case in
-S1, the row is the one it is today. No saved query and no `DevicePredicate` case changes. The row
+`count`, links to `listed.query`, and draws one caption line only when the devices left out are
+not the devices the list holds, compared by device key (the key the list identifies a device by),
+not by count: one Mac left out under a blank flag and one kept Mac whose flag says unmanaged are
+two counts of 1 over different Macs. The caption reads "The link opens the devices whose own flag
+says unmanaged: M. They are not the devices counted here." (one whole string). With the two sets
+the same, which is every case in S1, the row is the one it is today. No saved query and no `DevicePredicate` case changes. The row
 is a layout change: `SecurityCoverageRow` gets a preview with the caption, rendered at
 `PageScaffold.minSupportedWidth`, and the commit carries `DRAFT — needs visual verification`.
 
@@ -266,7 +268,9 @@ and enter through the real callers, so a site that is reverted fails one:
 - `matchShare`: a Mac the keys leave out with a blank reading is in `out` and not in `unknown`.
 - A kept Mac whose own flag reads off (S2): `scopeKept` is true, the Managed reading is `.off`,
   the list holds the row under the kept chip, and the coverage line's `count` and `listed.count`
-  differ with the caption on; with the lists in step (S1) they are equal and no caption shows.
+  differ with the caption on; a kept Mac whose flag is off beside a left-out Mac with a blank flag
+  give `count` and `listed.count` both 1, and the caption is on because the devices differ; with
+  the lists in step (S1) the sets are the same and no caption shows.
 - A class scan in `ChecklistClassScanTests` with a per-file baseline: the pattern
   `BinaryMissing\.(managed|isUnmanaged)\([^)]*managedState|keeps\(managedText` may appear only
   in `SnapshotFleetDrift` (the by-flag fallback), `FleetScope` (its definition), `ManagementHealth`,
