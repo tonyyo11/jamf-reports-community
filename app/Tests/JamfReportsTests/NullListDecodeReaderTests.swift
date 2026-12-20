@@ -100,3 +100,39 @@ final class NullListMobileReaderTests: NullListSnapshotCase {
         XCTAssertNotNil(record?.scope.summary, "0 of 3 devices seen is a site-limited login")
     }
 }
+
+/// Health Audit and the per-device scan: the lists jamf-cli prints (`duplicate-serials`, the
+/// `computers` list the scan reads) take `null` as no rows. The scan's own kinds are written by
+/// the app from an encoder, which prints `[]`, so a `null` there is not jamf-cli's empty list and
+/// stays unreadable.
+final class NullListScanReaderTests: NullListSnapshotCase {
+
+    func testTheDuplicateSerialsTableReadsANullFileAsNoDuplicates() throws {
+        try save("duplicate-serials", "null")
+        let snapshot = DuplicateSerialService.load(dataDir: dataDir)
+        XCTAssertFalse(snapshot.readFailed, "no duplicates is not a failed read")
+        XCTAssertTrue(snapshot.isDetected)
+        XCTAssertEqual(snapshot.groups.count, 0)
+    }
+
+    func testTheDDMCountReadsANullComputersListAsNoComputers() throws {
+        try save("computers", "null")
+        let counts = DDMDeviceStatusService.fleetDDMCounts(dataDir: dataDir)
+        XCTAssertEqual(counts?.enabled, 0)
+        XCTAssertEqual(counts?.total, 0)
+    }
+
+    func testTheScanTargetsOfANullComputersListAreNone() throws {
+        let found = try XCTUnwrap(DeviceScanPasses.scanTargets(from: Data("null".utf8)))
+        XCTAssertEqual(found.targets.count, 0)
+        XCTAssertEqual(found.unsafe, 0)
+        XCTAssertNil(DeviceScanPasses.scanTargets(from: Data("nul".utf8)))
+    }
+
+    func testTheAppWrittenScanKindsStayStrictAboutNull() throws {
+        try save(DDMDeviceStatusService.kind, "null")
+        try save(MDMCommandHealthService.kind, "null")
+        XCTAssertTrue(DDMDeviceStatusService.load(dataDir: dataDir).readFailed)
+        XCTAssertTrue(MDMCommandHealthService.load(dataDir: dataDir).readFailed)
+    }
+}

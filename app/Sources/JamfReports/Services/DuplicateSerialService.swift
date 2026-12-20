@@ -76,7 +76,8 @@ struct DuplicateSerialService: Sendable {
         guard let data = BoundedFile.readSnapshotLogged(url) else {
             return FileManager.default.fileExists(atPath: url.path) ? .unreadable : .empty
         }
-        guard let rows = try? JSONDecoder().decode([DuplicateSerialRow].self, from: data) else {
+        guard let rows = try? JSONDecoder().decode(
+            [DuplicateSerialRow].self, from: data.nullAsEmptyList) else {
             AppLogger.collect.warning(
                 "DuplicateSerialService: failed to decode duplicate-serials at \(url.lastPathComponent, privacy: .private)"
             )
