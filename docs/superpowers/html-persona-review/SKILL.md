@@ -162,13 +162,15 @@ characters and `://` in `findings.md`; `findings.json` keeps the raw values.
   the scale is lost. It is a hand check, not a seeded defect: a ninth seed would change the 7-of-8
   bar above, which was set before the scored runs, so the SVG branch has no seed and no automated
   test.
-- The staged fixtures disagree on the Mac count by design: the `computers` file has 3 rows, the
-  `overview` file says 101 and the `security` file has 101 device rows. The report names each source
+- The staged fixtures disagree on the Mac count by design: the `computers` file has 3 rows, while
+  the `security` file's summary says 101 (`total_devices`, the figure the report prints) and the file
+  has 101 device rows. (The `overview` file's Managed Computers row also says 101, but the report
+  reads the security summary, so it names no overview source.) The report names each source it uses
   ("Macs: 3 (computers list)", "from the security report"). That disagreement between correct
-  counts is the whole exception: a count equal to the number in the source it names (3 for the
-  computers list, 101 for the overview and security files) is the fixture, not a defect. A count that
-  differs from the source it names, a count that names no source, or one source given two different
-  counts is a defect; report it. The `security` file reports SIP for 1 Mac and
+  counts is the whole exception: a Mac count equal to the number in the source it names (3 for the
+  computers list, 101 for the security report) is the fixture, not a defect. A Mac count that
+  differs from the source it names, a Mac count that names no source, or one source given two
+  different counts is a defect; report it. The `security` file reports SIP for 1 Mac and
   `NOT_COLLECTED` for 100, and the `patch-status` file holds two titles with no devices; a share with
   no base or a "0 titles behind" on them is a defect.
 - "Focus unmeasurable" means the page showed no ring on the known-good control, not that focus is fine.

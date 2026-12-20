@@ -955,15 +955,18 @@ def selftest_fixture_counts():
 
     rows = read("overview")
     overview = [r.get("value") for r in rows if r.get("resource") == "Managed Computers"]
-    devices = [r for r in read("security") if r.get("section") == "device"]
-    got = (len(read("computers-list")), overview, len(devices))
-    assert got == (3, ["101"], 101), f"the fixtures' Mac counts changed: {got}; update SKILL.md"
+    security = read("security")
+    summary = [r["data"].get("total_devices") for r in security if r.get("section") == "summary"]
+    devices = [r for r in security if r.get("section") == "device"]
+    got = (len(read("computers-list")), summary, len(devices), overview)
+    assert got == (3, [101], 101, ["101"]), f"the fixtures' Mac counts are {got}; edit SKILL.md"
     skill = " ".join((HERE / "SKILL.md").read_text(encoding="utf-8").split())
     for phrase in (
         "`computers` file has 3 rows",
-        "`overview` file says 101",
+        "summary says 101 (`total_devices`",
         "has 101 device rows",
-        "A count that differs from the source it names",  # the exception is not wider than this
+        "Managed Computers row also says 101",
+        "A Mac count that differs from the source it names",  # the exception is not wider than this
     ):
         assert phrase in skill, f"SKILL.md no longer says: {phrase}"
 
