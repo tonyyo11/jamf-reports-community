@@ -142,6 +142,8 @@ final class ConfigReadClassScanTests: XCTestCase {
             ("let c = try? ConfigDecoder.load(from: url)", 1),
             ("let c = try? ConfigLoader\n    .load(from: url)", 1),
             ("let t = try?   ConfigLoader.readText(\n    at: url)", 1),
+            ("let t = try?\tConfigLoader.readText(at: url)", 1),
+            ("let t = try?\n    ConfigLoader.readText(at: url)", 1),
             ("do { c = try ConfigLoader.loadIfPresent(from: f) } catch {\n    return x(s)\n}", 1),
             ("do { c = try ConfigLoader.load(from: f) } catch { continue }", 1),
             ("do { c = try ConfigLoader.load(from: f) } catch {}", 1),
