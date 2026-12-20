@@ -5367,6 +5367,46 @@
         }
       }
     },
+    "%@ has another hard link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat einen weiteren Hardlink"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene otro enlace físico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a un autre lien physique"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha un altro collegamento fisico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ には別のハードリンクがあります"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tem outro link físico"
+          }
+        }
+      }
+    },
     "%@ has another hard link, so it cannot be merged. Nothing was changed. Make an independent copy of it (duplicate it in Finder, delete the original, then rename the copy) and merge again." : {
       "localizations" : {
         "de" : {
@@ -6227,6 +6267,46 @@
         }
       }
     },
+    "%@ is a link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist ein Link"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es un enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est un lien"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è un link"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はリンクです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é um link"
+          }
+        }
+      }
+    },
     "%@ is a managed automation agent — turn off Manage automation to remove it." : {
       "localizations" : {
         "de" : {
@@ -6547,6 +6627,46 @@
         }
       }
     },
+    "%@ is larger than the merge reads" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist größer, als die Zusammenführung einlesen darf"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es más grande de lo que la fusión puede leer"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est plus volumineux que ce que la fusion peut lire"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è più grande di quanto l’unione possa leggere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は、マージが読み込める大きさを超えています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ é maior do que a mesclagem consegue ler"
+          }
+        }
+      }
+    },
     "%@ is measured differently from %@" : {
       "localizations" : {
         "de" : {
@@ -6835,6 +6955,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não é uma lista, então o app o ignora."
+          }
+        }
+      }
+    },
+    "%@ is not a regular file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist keine reguläre Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no es un archivo normal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est pas un fichier standard"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non è un file regolare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は通常のファイルではありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não é um arquivo comum"
           }
         }
       }
@@ -7173,6 +7333,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não está disponível para este espaço de trabalho"
+          }
+        }
+      }
+    },
+    "%@ is not in the workspaces folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ befindet sich nicht im Ordner der Arbeitsbereiche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no está en la carpeta de espacios de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne se trouve pas dans le dossier des espaces de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ non si trova nella cartella degli spazi di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はワークスペースのフォルダ内にありません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não está na pasta dos espaços de trabalho"
           }
         }
       }
@@ -40796,6 +40996,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qualquer risco do Security Cloud"
+          }
+        }
+      }
+    },
+    "Any backups it held were not copied; they stay in that folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups, die er enthielt, wurden nicht kopiert; sie bleiben in diesem Ordner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las copias de seguridad que contenía no se copiaron; permanecen en esa carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sauvegardes qu’il contenait n’ont pas été copiées ; elles restent dans ce dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I backup che conteneva non sono stati copiati; restano in quella cartella."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "含まれていたバックアップはコピーされておらず、そのフォルダに残っています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os backups que ela continha não foram copiados; eles permanecem nessa pasta."
           }
         }
       }
@@ -177583,6 +177823,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "um Mac é considerado desatualizado assim que passa um dia sem check-in"
+          }
+        }
+      }
+    },
+    "a copy of %@ could not be written: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Kopie von %1$@ konnte nicht geschrieben werden: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a copy of %1$@ could not be written: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo escribir una copia de %1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une copie de %1$@ n’a pas pu être écrite : %2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile scrivere una copia di %1$@: %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ のコピーを書き込めませんでした: %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível gravar uma cópia de %1$@: %2$@"
           }
         }
       }

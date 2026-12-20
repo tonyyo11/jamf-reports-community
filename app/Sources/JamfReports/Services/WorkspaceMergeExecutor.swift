@@ -463,7 +463,7 @@ enum WorkspaceMergeExecutor {
         // changed after a crash and is not replaced unseen.
         guard isRegular(target), let current = hash(target) else {
             let name = ConfigSchema.displayText(target.lastPathComponent)
-            throw StepError("\(name) could not be read")
+            throw StepError(L("\(name) could not be read"))
         }
         guard current == hash(targetArchive)
                 || current == SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined()
@@ -643,12 +643,12 @@ enum WorkspaceMergeExecutor {
     private static func reason(of error: Error, reading url: URL) -> String {
         let name = ConfigSchema.fullDisplayText(url.lastPathComponent).text
         switch error {
-        case BoundedFile.Failure.unreadable(ELOOP): return "\(name) is a link"
-        case BoundedFile.Failure.unreadable(EMLINK): return "\(name) has another hard link"
-        case BoundedFile.Failure.notRegular: return "\(name) is not a regular file"
-        case BoundedFile.Failure.tooLarge: return "\(name) is larger than the merge reads"
+        case BoundedFile.Failure.unreadable(ELOOP): return L("\(name) is a link")
+        case BoundedFile.Failure.unreadable(EMLINK): return L("\(name) has another hard link")
+        case BoundedFile.Failure.notRegular: return L("\(name) is not a regular file")
+        case BoundedFile.Failure.tooLarge: return L("\(name) is larger than the merge reads")
         case BoundedFile.CopyFailure.cannotWrite(let code):
-            return "a copy of \(name) could not be written: \(String(cString: strerror(code)))"
+            return L("a copy of \(name) could not be written: \(String(cString: strerror(code)))")
         default: return "\(name) \(error.englishDescription)"
         }
     }
@@ -657,7 +657,7 @@ enum WorkspaceMergeExecutor {
     private static func root(for url: URL) throws -> URL {
         guard let root = WorkspaceMergePlan.workspacesRoot(containing: url) else {
             let name = ConfigSchema.fullDisplayText(url.lastPathComponent).text
-            throw StepError("\(name) is not in the workspaces folder")
+            throw StepError(L("\(name) is not in the workspaces folder"))
         }
         return root
     }

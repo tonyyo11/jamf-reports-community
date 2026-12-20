@@ -484,9 +484,9 @@ private final class Builder {
         guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
               info.st_nlink > 1 else { return }
         guard let inside = WorkspaceMergePlan.workspacesRoot(containing: url, root: root) else {
+            let name = ConfigSchema.displayText(url.lastPathComponent)
             throw WorkspaceMergePlan.PlanError.unreadable(
-                area: "files", reason: "\(ConfigSchema.displayText(url.lastPathComponent)) "
-                    + "is not in the workspaces folder")
+                area: "files", reason: L("\(name) is not in the workspaces folder"))
         }
         let base = inside.standardizedFileURL.pathComponents.count
         let shown = url.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")

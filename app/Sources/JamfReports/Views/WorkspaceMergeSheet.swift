@@ -79,6 +79,8 @@ struct WorkspaceMergeSheet: View {
             banner(L("The merge finished."), .info)
             Text(L("The source folder moved to \(Self.full(folder)) and was not deleted."))
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
+            Text(L("Any backups it held were not copied; they stay in that folder."))
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
         case .failed(let text):
             banner(text, .danger)
             Text(L("Nothing is lost. Close this sheet, fix what the message names, and choose Resume on the Environment card. If the file is gone or cannot be fixed, choose Start over, then merge again."))
