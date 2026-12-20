@@ -241,8 +241,27 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         try "thresholds:\n  stale_device_days: 30\n".write(
             to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         expect(.notApplicable, asks: 0, "fresh-school", [school], "a config.yaml: nothing to ask")
-        XCTAssertFalse(CollectRouter.isUnpreparedSchoolLogin(
-            profile: "fresh-school", config: nil, resolved: { _ in school }))
+    }
+
+    /// A scheduled first run asks the product once (twice when the first ask is unknown) before it
+    /// sets the workspace up, and hands that verdict to the refusal check, which must not ask
+    /// again: an unknown verdict followed by a School answer on a later ask let the run through
+    /// as Jamf Pro and it failed at that tick.
+    func testTheRefusalCheckUsesTheVerdictItIsGivenAndDoesNotAskAgain() throws {
+        let school = try XCTUnwrap(ProductGuardSeed.seed(
+            profile: "fresh-school", product: "school", in: root))
+        let known = Answers([])
+        XCTAssertNil(CollectRouter.runRefusal(
+            profile: "fresh-school", operation: "Scheduled collect run", config: nil,
+            beforeWorkspaceSetup: true, schoolCheck: .school, resolved: { _ in known.next() }),
+            "a School login the caller already told: the run creates its workspace")
+        XCTAssertEqual(known.asks, 0, "the verdict was not asked for again")
+        let unknown = Answers([school])
+        XCTAssertNotNil(CollectRouter.runRefusal(
+            profile: "fresh-school", operation: "Scheduled collect run", config: nil,
+            beforeWorkspaceSetup: true, schoolCheck: .unknown, resolved: { _ in unknown.next() }),
+            "an unknown verdict is not turned into School by a later ask: the Pro run is refused")
+        XCTAssertEqual(unknown.asks, 1, "only the product gate asked")
     }
 
     /// The flag lets a School login through only when there is no config.yaml: a nil config
