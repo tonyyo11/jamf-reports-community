@@ -48,6 +48,22 @@ final class StateFileCauseTests: XCTestCase {
         XCTAssertNil(store.cause(for: "security"))
     }
 
+    /// The new cause cannot be written (a folder sits at its name, which the install refuses to
+    /// replace with a file, as a full disk would refuse the staged copy): the earlier cause must
+    /// not stay beside the newer failure.
+    func testAFailedCauseWriteDropsTheStaleOne() throws {
+        store.record(.failed(exitCode: 5), report: "security", at: t0, cause: permission)
+        let file = tempDir.appendingPathComponent("security.cause.json")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        store.record(
+            .failed(exitCode: 5), report: "security", at: t0.addingTimeInterval(60),
+            cause: permission)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertNil(store.cause(for: "security"))
+        XCTAssertEqual(store.failures(report: "security")?.count, 2)
+    }
+
     func testCauseFilesStayOutOfTheManifest() throws {
         store.record(.landed, report: "overview", at: t0)
         store.record(.failed(exitCode: 5), report: "security", at: t0, cause: permission)
