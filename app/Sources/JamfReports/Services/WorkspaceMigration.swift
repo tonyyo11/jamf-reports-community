@@ -51,7 +51,8 @@ enum WorkspaceMigration {
             defaults.set(version, forKey: sentinelKey)
         } else {
             let list = result.rootUnlistable
-                ? "workspaces folder not listed" : result.failedProfiles.joined(separator: ", ")
+                ? "workspaces folder not listed"
+                : (result.failedProfiles + result.skippedProfiles).joined(separator: ", ")
             AppLogger.collect.error(
                 "WorkspaceMigration: sentinel NOT stamped — failures: \(list, privacy: .private)"
             )
@@ -103,12 +104,15 @@ enum WorkspaceMigration {
         /// Entries whose mode the run changed.
         var tightened = 0
         /// Folders this user cannot search, left alone: that proves nothing about what is in
-        /// them, and no retry changes it, so they do not fail the run.
+        /// them, so the sweep stays unfinished and runs again, instead of being stamped and
+        /// never reaching them once access returns.
         var skippedProfiles: [String] = []
         /// The workspaces folder is there but could not be listed, so nothing was swept.
         var rootUnlistable = false
 
-        var allSucceeded: Bool { !rootUnlistable && profiles.allSatisfy { $0.succeeded } }
+        var allSucceeded: Bool {
+            !rootUnlistable && skippedProfiles.isEmpty && profiles.allSatisfy { $0.succeeded }
+        }
         var failedProfiles: [String] { profiles.filter { !$0.succeeded }.map { $0.profile } }
     }
 

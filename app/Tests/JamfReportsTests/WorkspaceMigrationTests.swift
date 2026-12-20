@@ -92,8 +92,9 @@ final class WorkspaceMigrationTests: XCTestCase {
 
     /// `lstat` failing with EACCES is no proof of a config.yaml: the folder is left at its mode
     /// and its contents alone, where the sweep would make it 0700 and tighten what is inside.
-    /// The control workspace beside it must be swept, so a run that did nothing cannot pass, and
-    /// the run names the folder it skipped.
+    /// The control workspace beside it must be swept, so a run that did nothing cannot pass, the
+    /// run names the folder it skipped, and the sweep stays unfinished: stamping it would keep
+    /// the folder's own sweep from ever running once access returns.
     func test_run_doesNotSweepAFolderItCannotSearch() throws {
         try makeProfile(name: "Control-Ws", files: ["x.json": 0o644], includeMarker: false)
         let unrelated = tempRoot.appendingPathComponent("Unrelated", isDirectory: true)
@@ -110,10 +111,17 @@ final class WorkspaceMigrationTests: XCTestCase {
 
         XCTAssertEqual(result.profiles, [.init(profile: "Control-Ws", succeeded: true)])
         XCTAssertEqual(result.skippedProfiles, ["Unrelated"])
-        XCTAssertTrue(result.allSucceeded, "a folder no one can search is skipped, not a failure")
+        XCTAssertFalse(result.allSucceeded, "a folder that was not searched leaves the sweep open")
         XCTAssertEqual(try mode(of: profilePath("Control-Ws", "x.json")), 0o600)
         XCTAssertEqual(try mode(of: unrelated), 0o600)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1")
+        XCTAssertNil(defaults.string(forKey: WorkspaceMigration.sentinelKey), "not stamped")
         chmod(unrelated.path, 0o700)
+        WorkspaceMigration.runIfNeeded(defaults: defaults, version: "test-v1")
+        XCTAssertEqual(
+            defaults.string(forKey: WorkspaceMigration.sentinelKey), "test-v1",
+            "stamped once the folder can be searched")
+        XCTAssertEqual(try mode(of: unrelated), 0o700)
         XCTAssertEqual(try mode(of: kept), 0o644)
         XCTAssertFalse(FileManager.default.fileExists(
             atPath: unrelated.appendingPathComponent(".metadata_never_index").path))
