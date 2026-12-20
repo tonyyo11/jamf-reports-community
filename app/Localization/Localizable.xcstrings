@@ -180097,6 +180097,46 @@
         }
       }
     },
+    "config.yaml could not be read: it is missing, too large, not UTF-8 text or not a regular file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden: Die Datei fehlt, ist zu groß, ist kein UTF-8-Text oder ist keine reguläre Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml: falta, es demasiado grande, no es texto UTF-8 o no es un archivo normal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu : le fichier est absent, trop volumineux, n’est pas du texte UTF-8 ou n’est pas un fichier ordinaire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml: manca, è troppo grande, non è testo UTF-8 o non è un file normale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めませんでした。ファイルがない、大きすぎる、UTF-8 テキストではない、または通常のファイルではありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml: ele não existe, é grande demais, não é texto UTF-8 ou não é um arquivo comum."
+          }
+        }
+      }
+    },
     "config.yaml could not be read; Jamf Pro is not backed up here (%@). Fix the file in Config Doctor, then choose." : {
       "localizations" : {
         "de" : {
