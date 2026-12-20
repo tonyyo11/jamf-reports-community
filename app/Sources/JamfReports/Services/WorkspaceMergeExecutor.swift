@@ -463,7 +463,8 @@ enum WorkspaceMergeExecutor {
     // MARK: - Config tail
 
     /// The target's `profiles.platform`, nil when it has none or the file does not read.
-    private static func platformSlot(of workspace: String) -> String? {
+    /// Internal for tests: a linked workspace folder on shared storage reads as no file.
+    static func platformSlot(of workspace: String) -> String? {
         guard let url = ProfileService.workspaceURL(for: workspace)?
             .appendingPathComponent("config.yaml"),
             (try? ConfigService.rejectLinkedWorkspaceFolder(url)) != nil,

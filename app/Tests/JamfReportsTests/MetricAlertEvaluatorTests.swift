@@ -729,6 +729,11 @@ final class MetricAlertEvaluatorTests: XCTestCase {
         let ok = AlertLevel.load(profile: profile)
         XCTAssertFalse(ok.unreadable)
         XCTAssertEqual(ok.levels, [AlertLevel(metric: .fileVault, threshold: 90, isBelow: true)])
+        // A link that leads nowhere is a config that does not load, not an absent one.
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createSymbolicLink(
+            at: url, withDestinationURL: ws.appendingPathComponent("nowhere.yaml"))
+        XCTAssertTrue(AlertLevel.load(profile: profile).unreadable, "a dangling link")
     }
 
     /// Each mapped Trends series reads the same figure the rule does.

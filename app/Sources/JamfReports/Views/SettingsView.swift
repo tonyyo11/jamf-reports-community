@@ -1171,6 +1171,10 @@ struct SettingsView: View {
                 diagnosticBundleMessage = revealed
                     ? L("Bundle written to \(url.lastPathComponent) and revealed in Finder.")
                     : L("Bundle written to \(url.lastPathComponent) in ~/Library/Logs/JamfReports/diagnostics (Finder reveal was blocked).")
+            } catch DiagnosticBundleError.linkedWorkspaceFolder(let name) {
+                // Not a write or space problem, so the usual advice would mislead.
+                diagnosticBundleMessage =
+                    DiagnosticBundleError.linkedWorkspaceFolder(name).localizedDescription
             } catch {
                 diagnosticBundleMessage =
                     L("Diagnostic bundle failed: \(error.localizedDescription). Verify ~/Library/Logs/JamfReports/diagnostics is writable and has free space.")

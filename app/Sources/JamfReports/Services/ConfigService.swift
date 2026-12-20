@@ -769,7 +769,8 @@ enum ConfigService {
         return ["notify.url", "output.timestamp_authority"].filter { name in
             if text.contains("# \(name) removed from this copy") { return true }
             let path = name.split(separator: ".").map(String.init)
-            return root.flatMap { ConfigLoader.rawValue(at: path, in: $0) as? String } == "<removed>"
+            let value = root.flatMap { ConfigLoader.rawValue(at: path, in: $0) as? String }
+            return value?.trimmingCharacters(in: .whitespacesAndNewlines) == "<removed>"
         }
     }
 

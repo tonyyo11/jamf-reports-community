@@ -58,6 +58,37 @@ struct HtmlReport: Sendable {
         var historyFile: String = ""
     }
 
+    /// Where the daily summaries are read from: the folder the run wrote them to
+    /// (`charts.historical_csv_dir`) for a named workspace, else `snapshots/summaries` beside
+    /// the data folder. Nil, with one `[warn]` per call, when the path rules refuse it (a link,
+    /// a folder outside the workspace), as the engine refuses it when it writes them.
+    var summariesDir: URL? { summariesFolder?.dir }
+
+    /// `summariesDir` and the folder above its fixed components. A file read opens from `root`,
+    /// so a link swapped in for `summaries` (or `snapshots`) after the check is refused instead
+    /// of followed: `BoundedFile` follows the links of the root it opens, never of what is below.
+    var summariesFolder: (dir: URL, root: URL)? {
+        let onLine = onLine ?? CLIBridge.noOpOnLine
+        guard let workspace else {
+            return WorkspacePaths.confinedFolderOrWarn(
+                ["snapshots", "summaries"], under: dataDir.deletingLastPathComponent(),
+                onLine: onLine
+            ).map { ($0, $0.deletingLastPathComponent().deletingLastPathComponent()) }
+        }
+        do {
+            let dir = try WorkspacePaths.summariesDir(for: workspace.name)
+            return (dir, dir.deletingLastPathComponent())
+        } catch {
+            // Fixed wording: the raw error carries config.yaml text a peer can write.
+            let why = WorkspacePaths.refusal(
+                of: error, workspace: WorkspacePaths.workspaceURL(for: workspace))
+            let msg = "[warn] the daily summaries folder is not used: \(why)."
+            AppLogger.report.warning("\(msg, privacy: .private)")
+            onLine(.init(timestamp: Date(), level: .warn, text: msg))
+            return nil
+        }
+    }
+
     /// The workspace's folder, which holds its config.yaml and its shared-config pin.
     /// `jamf_cli.data_dir` can name any folder, so the parent of `dataDir` is the workspace only
     /// as a fallback: when the caller named no workspace or it has no config.yaml.

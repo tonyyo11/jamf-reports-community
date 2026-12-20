@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 /// F3 report-narrative seam: the timebox guarantee (a report must NEVER block on
@@ -87,13 +88,12 @@ final class ReportNarrativeTests: XCTestCase {
         }
     }
 
-    /// The prompt is model input, so the scope note's whole-fleet figure names are English
-    /// whatever language the app shows (`⟦` marks translated text under pseudo-localization). The
-    /// first half shows the marker reaches the note when nothing wraps the build.
-    func testThePromptsScopeNoteNamesItsFiguresInEnglishInALocalizedApp() throws {
+    /// A workspace folder with the fleet-scope fixtures staged and a config that leaves unmanaged
+    /// devices out, so the scope note has whole-fleet figures to name.
+    private func scopedWorkspace() throws -> (dataDir: URL, configURL: URL) {
         let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("JRC-NarrativeScope-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let dataDir = root.appendingPathComponent("jamf-cli-data", isDirectory: true)
         let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-3600))
         for kind in ["computers", "device-compliance", "security", "ea-results", "overview",
@@ -107,13 +107,26 @@ final class ReportNarrativeTests: XCTestCase {
         let configURL = root.appendingPathComponent("config.yaml")
         try "devices:\n  exclude_unmanaged: true\n".write(
             to: configURL, atomically: true, encoding: .utf8)
-        let mark = "\u{27E6}"
+        return (dataDir, configURL)
+    }
 
+    /// The prompt is model input, so the scope note's whole-fleet figure names are English
+    /// whatever language the app shows (`\u{27E6}` marks translated text under pseudo-localization).
+    /// The dashboard builds the English note itself, so no caller's scope decides it.
+    func testThePromptsScopeNoteNamesItsFiguresInEnglishInALocalizedApp() throws {
+        let (dataDir, configURL) = try scopedWorkspace()
+        let mark = "\u{27E6}"
         let config = try ConfigLoader.load(from: configURL)
+        let dashboard = CoreDashboard(config: config, dataDir: dataDir, workbook: Workbook())
+        Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(dashboard.scopeNote?.text.contains(mark) == true,
+                          "the screen's note is translated, so the marker reaches it")
+            XCTAssertEqual(dashboard.scopeNoteText?.contains(mark), false)
+        }
         let bare = Localization.$isPseudo.withValue(true) {
             CoreDashboard.executiveMetrics(config: config, dataDir: dataDir)
         }
-        XCTAssertTrue(bare.scopeNote?.contains(mark) == true, "a build with no scope is translated")
+        XCTAssertEqual(bare.scopeNote?.contains(mark), false, "a build with no scope is English")
 
         let input = try XCTUnwrap(Localization.$isPseudo.withValue(true) {
             ReportNarrative.input(configURL: configURL, dataDir: dataDir)
@@ -122,6 +135,55 @@ final class ReportNarrativeTests: XCTestCase {
         XCTAssertFalse(note.contains(mark), note)
         XCTAssertTrue(note.contains("Agent coverage"), note)
         XCTAssertFalse(input.promptContext().contains(mark))
+    }
+
+    /// `makeForGUIGenerate` builds the input in a detached task, which drops the caller's
+    /// `Localization` scope: the hop must not lean on it, and the real build run inside the hop
+    /// gives English whatever the caller set.
+    func testTheBuildHopDropsTheCallersScopeAndStillBuildsEnglish() async throws {
+        let (dataDir, configURL) = try scopedWorkspace()
+        let seen = OSAllocatedUnfairLock<Bool?>(initialState: nil)
+        _ = await Localization.$isEnglishOnly.withValue(true) {
+            await ReportNarrative.detachedInput(configURL: configURL, dataDir: dataDir) { _, _ in
+                seen.withLock { $0 = Localization.isEnglishOnly }
+                return nil
+            }
+        }
+        XCTAssertEqual(seen.withLock { $0 }, false, "the hop is detached: nothing is inherited")
+
+        let mark = "\u{27E6}"
+        let built = await ReportNarrative.detachedInput(
+            configURL: configURL, dataDir: dataDir
+        ) { config, data in
+            Localization.$isPseudo.withValue(true) {
+                ReportNarrative.input(configURL: config, dataDir: data)
+            }
+        }
+        let note = try XCTUnwrap(built?.metrics.scopeNote)
+        XCTAssertFalse(note.contains(mark), note)
+    }
+
+    /// The hop's own default build (the one `makeForGUIGenerate` uses) reads the workspace and
+    /// gives English input, with no closure injected.
+    func testTheDefaultBuildOfTheHopReadsTheWorkspaceInEnglish() async throws {
+        let (dataDir, configURL) = try scopedWorkspace()
+        let mark = "\u{27E6}"
+        let built = await Localization.$isPseudo.withValue(true) {
+            await ReportNarrative.detachedInput(configURL: configURL, dataDir: dataDir)
+        }
+        let note = try XCTUnwrap(built?.metrics.scopeNote)
+        XCTAssertFalse(note.contains(mark), note)
+        XCTAssertTrue(note.contains("Agent coverage"), note)
+    }
+
+    /// A config.yaml that is there and does not decode gives the default thresholds, not no
+    /// input: the section is still written, from the data on disk.
+    func testAnUndecodableConfigStillBuildsTheInputFromDefaults() throws {
+        let (dataDir, configURL) = try scopedWorkspace()
+        try "devices: [unclosed\n".write(to: configURL, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ConfigLoader.load(from: configURL))
+        let input = try XCTUnwrap(ReportNarrative.input(configURL: configURL, dataDir: dataDir))
+        XCTAssertNil(input.metrics.scopeNote, "the unmanaged switch read as off, the default")
     }
 
     /// Model output is untrusted; the HTML narrative section must escape it.

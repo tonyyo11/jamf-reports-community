@@ -1163,9 +1163,7 @@ extension HtmlReport {
     /// Returns entries sorted oldest-first by date string (ISO format sorts correctly).
     /// The `skipped` count reports files that were present but could not be decoded.
     func loadSummarySnapshots() -> (snapshots: [SummarySnapshot], skipped: Int) {
-        let summariesDir = dataDir
-            .deletingLastPathComponent()
-            .appendingPathComponent("snapshots/summaries", isDirectory: true)
+        guard let (summariesDir, summariesRoot) = summariesFolder else { return ([], 0) }
         let fm = FileManager.default
         guard let files = FileManager.snapshotFolderEntries(
             in: summariesDir, includingPropertiesForKeys: nil
@@ -1178,8 +1176,7 @@ extension HtmlReport {
         var undecoded = 0
         var snapshots: [SummarySnapshot] = []
         for url in candidates {
-            guard let data = BoundedFile.readLogged(
-                    url, inside: dataDir.deletingLastPathComponent()),
+            guard let data = BoundedFile.readLogged(url, inside: summariesRoot),
                   let obj = try? JSONSerialization.jsonObject(with: data),
                   let dict = obj as? [String: Any],
                   let date = dict["date"] as? String

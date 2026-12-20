@@ -36,7 +36,10 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
             return ScoreFactorsSnapshot(scopeNote: unreadScope)
         }
         let file = workspace.appendingPathComponent("config.yaml")
-        guard let config = try? ConfigLoader.load(from: file) else {
+        // The scope's reader stays inside the workspace and the decode below does not: a file
+        // it refused (a link out of the workspace, a dangling or hard-linked one) is not decoded
+        // into this snapshot. The rows the card lists come from the store's own reads.
+        guard !scope.unreadable, let config = try? ConfigLoader.load(from: file) else {
             return ScoreFactorsSnapshot(
                 scopeNote: unreadScope,
                 unread: FileManager.default.fileExists(atPath: file.path) ? .config : nil)

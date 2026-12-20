@@ -1153,22 +1153,18 @@ extension WorkspaceStore {
             : displayName
     }
 
-    /// Load just the `notify:` block for a profile's config.yaml. Best-effort —
-    /// returns nil when the workspace has no config or it fails to decode.
-    nonisolated private static func loadNotifyConfig(profile: String) -> NotifyConfig? {
-        loadReportConfig(profile: profile)?.notify
-    }
-
-    /// A profile's decoded config.yaml, for the `notify:` webhook a card goes to. A display read,
-    /// best-effort: nil when the workspace has no config or it fails to decode, and then the card
-    /// goes nowhere. Routing reads use `routingConfig`, which throws.
-    nonisolated static func loadReportConfig(profile: String) -> ReportConfig? {
+    /// The `notify:` block of a profile's config.yaml, for the webhook the overdue digest goes
+    /// to. A display read, best-effort: nil when the workspace has no config or no block; a file
+    /// the full decode rejects still gives its block (`NotifyConfigLoader.effective`), so the
+    /// digest does not go silent on a typo elsewhere. Routing reads use `routingConfig`, which
+    /// throws.
+    nonisolated static func loadNotifyConfig(profile: String) -> NotifyConfig? {
         guard ProfileService.isValid(profile),
               let url = ProfileService.workspaceURL(for: profile)?
                 .appendingPathComponent("config.yaml") else {
             return nil
         }
-        return try? ConfigLoader.loadIfPresent(from: url)
+        return NotifyConfigLoader.effective(at: url)
     }
 
     // MARK: - Catch-up-on-wake

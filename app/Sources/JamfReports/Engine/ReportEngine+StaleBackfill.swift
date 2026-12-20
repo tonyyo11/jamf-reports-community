@@ -112,7 +112,7 @@ extension ReportEngine {
         let file = summariesDir.appendingPathComponent("summary_\(day).json")
         guard let data = try? BoundedFile.read(
                 file, limit: SummaryJSONParser.maxSummaryFileBytes, followSymlinks: false,
-                inside: summariesDir),
+                inside: summariesDir.deletingLastPathComponent()),
               var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         else { return .failed }
         // The file changed since it was read, or another Mac stamped it first.

@@ -309,16 +309,20 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     /// True when the folder `readSummaries` reads lists at least one `summary_*.json`, without
     /// decoding any: Present's check that there is something to show.
     nonisolated static func hasDailySummary(profile: String) -> Bool {
+        // The listing rule `parseDirectory` applies: a folder that is a link lists as nothing.
         guard let dir = (try? WorkspacePaths.summariesDir(for: profile))
             ?? fallbackSummariesDir(for: profile),
-              let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path)
+              let files = FileManager.snapshotFolderEntries(
+                  in: dir, includingPropertiesForKeys: nil, options: [])
         else { return false }
-        return names.contains(where: CloudStorage.isCanonicalSummaryFilename)
+        return files.contains { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) }
     }
 
+    /// The workspace's own `snapshots/summaries`, nil when either folder is a link: the resolver
+    /// above refuses a link too, so the fallback must not read what it refused.
     nonisolated static func fallbackSummariesDir(for profile: String) -> URL? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
-        return workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
+        return try? WorkspacePaths.confinedFolder(["snapshots", "summaries"], under: workspace)
     }
 
     /// Scan the summaries directory for the newest `summary_*.json` mtime.
@@ -331,9 +335,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             ?? fallbackSummariesDir(for: profile) else {
             return nil
         }
-        guard let files = try? FileManager.default.contentsOfDirectory(
-            at: summariesDir,
-            includingPropertiesForKeys: [.contentModificationDateKey]
+        guard let files = FileManager.snapshotFolderEntries(
+            in: summariesDir, includingPropertiesForKeys: [.contentModificationDateKey],
+            options: []
         ) else {
             return nil
         }
@@ -986,8 +990,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let baselines: [ComplianceBaselineConfig]
         if let profile,
            let workspaceURL = ProfileService.workspaceURL(for: profile),
-           let config = try? ConfigLoader.load(
-               from: workspaceURL.appendingPathComponent("config.yaml")),
+           let config = ConfigLoader.loadBestEffort(
+               from: workspaceURL.appendingPathComponent("config.yaml"),
+               defaultsEffect: "Trends lists the baselines its summaries record"),
            let resolved = config.compliance?.resolvedBaselines, !resolved.isEmpty {
             baselines = resolved
         } else {

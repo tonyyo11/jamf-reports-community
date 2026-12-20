@@ -3,8 +3,9 @@ import XCTest
 /// An unreadable config.yaml read as an absent one: `try? ConfigLoader.load(` returns nil for
 /// both, so a sweep, a send or a figure silently takes its defaults. The readers that fall back
 /// by design go through `ConfigLoader.loadBestEffort` (nil, and one warning that names the
-/// effect). A count may fall but not rise; above its baseline fails: route the new site through `loadBestEffort`, or
-/// `try` and refuse; add it here only with the reason it may stay silent.
+/// effect). A count must equal its baseline: above it, route the new site through
+/// `loadBestEffort`, or `try` and refuse, and add it here only with the reason it may stay
+/// silent; below it, lower the baseline in the same change, so a reintroduced site fails.
 final class ConfigReadClassScanTests: XCTestCase {
     private static let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -12,17 +13,8 @@ final class ConfigReadClassScanTests: XCTestCase {
 
     /// Sites left on `try?`, each audited 2026-12-19 (a site not listed has none).
     private static let baseline: [String: Int] = [
-        // The notify block has its own scoped reader as the fallback.
-        "App/HeadlessRun.swift": 1,
-        // Not routed: the file is held by unmerged branches.
-        "Engine/ReportEngine.swift": 2,
-        "Intelligence/ReportNarrativeGenerator.swift": 1,
-        "Services/FleetDeviceStore.swift": 2,
+        // Reports `unreadable: true` to its caller, which says why Trends draws no level.
         "Services/MetricAlertEvaluator.swift": 1,
-        "Services/OverviewLiveData.swift": 1,
-        "Services/SecurityPostureService.swift": 1,
-        "Services/TrendStore.swift": 1,
-        "Services/WorkspaceStore+Automation.swift": 1,
         // A failed read keeps nothing, the private direction (`keep_account_names`).
         "Services/CLIBridge.swift": 1,
         // A peer workspace is skipped; its own config check reports its file.
@@ -31,8 +23,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Services/ExportNaming.swift": 1,
         // The site's comment: a display read, the refresh that acts on it stands down first.
         "Services/RefreshCoordinator.swift": 1,
-        // `begin` never throws; `fallbackNotify` covers the webhook.
-        "Services/ScheduledRunSignals.swift": 1,
         // A file the full decode rejects falls to the pin's own reader for the opt-in switch.
         "Services/SharedConfigPin.swift": 1,
         // Reports `unreadable: true` to its caller.
@@ -42,9 +32,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         // Screens, covered by the screen round.
         "Views/AuditView.swift": 1,
         "Views/CompliancePostureView.swift": 1,
-        "Views/ConfigScoreFactorsCard.swift": 1,
-        "Views/SecurityCloudPartView.swift": 1,
-        "Views/SourcesView.swift": 1,
     ]
 
     private func counts() throws -> [String: Int] {
@@ -65,12 +52,20 @@ final class ConfigReadClassScanTests: XCTestCase {
     }
 
     func testNoSilentConfigReadAppearsOutsideTheBaseline() throws {
-        let grown = try counts().filter { $0.value > Self.baseline[$0.key, default: 0] }
+        let found = try counts()
+        let grown = found.filter { $0.value > Self.baseline[$0.key, default: 0] }
             .map { "\($0.key): \($0.value) (baseline \(Self.baseline[$0.key, default: 0]))" }
             .sorted()
         XCTAssertTrue(
             grown.isEmpty,
             "read config.yaml through ConfigLoader.loadBestEffort, or try and refuse:\n"
                 + grown.joined(separator: "\n"))
+        let fallen = Self.baseline.filter { found[$0.key, default: 0] < $0.value }
+            .map { "\($0.key): \(found[$0.key, default: 0]) (baseline \($0.value))" }
+            .sorted()
+        XCTAssertTrue(
+            fallen.isEmpty,
+            "a site was routed: lower its baseline so it cannot come back:\n"
+                + fallen.joined(separator: "\n"))
     }
 }

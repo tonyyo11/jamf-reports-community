@@ -219,7 +219,9 @@ struct SecurityPostureService: Sendable {
     /// counts the native factors).
     private static func reportConfig(profile: String) -> ReportConfig? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
-        return try? ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        return ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "the security score counts the built-in factors only")
     }
 
     /// Test seam: load directly from an arbitrary file URL.

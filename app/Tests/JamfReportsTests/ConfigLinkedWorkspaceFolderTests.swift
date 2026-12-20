@@ -84,4 +84,15 @@ final class ConfigLinkedWorkspaceFolderTests: XCTestCase {
                        real.appendingPathComponent("config.yaml").resolvingSymlinksInPath())
         XCTAssertFalse(local.refused.contains { $0.path == "config.yaml" })
     }
+
+    /// The refusal is shown in Settings as it is, so it goes through the catalog: under
+    /// pseudo-localization (`\u{27E6}` marks catalog text) it carries the marker, and the
+    /// failure line's advice about space and permissions is not what the screen shows for it.
+    func testTheBundleRefusalIsCatalogText() throws {
+        let text = Localization.$isPseudo.withValue(true) {
+            DiagnosticBundleError.linkedWorkspaceFolder("bundle-test").localizedDescription
+        }
+        XCTAssertTrue(text.contains("\u{27E6}"), text)
+        XCTAssertTrue(text.contains("bundle-test"), text)
+    }
 }

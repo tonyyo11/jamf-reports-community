@@ -230,6 +230,20 @@ final class ConfigSaveTypedTextTests: XCTestCase {
                       "the live file keeps its URL")
     }
 
+    /// A key inside `{…}` or in quotes has its address replaced in place, so the value reads
+    /// `<removed>`; padding in the quotes (spaces, a tab) must not hide it from the restore note.
+    func testAPaddedRemovedValueStillCountsAsOmittedForBothAddressKeys() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-omitted-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let backup = folder.appendingPathComponent("config.yaml.bak-20261220-010203")
+        try "notify: { url: \" <removed> \" }\noutput:\n  timestamp_authority: \"\t<removed>\t\"\n"
+            .write(to: backup, atomically: true, encoding: .utf8)
+        XCTAssertEqual(ConfigService.omittedKeys(in: backup),
+                       ["notify.url", "output.timestamp_authority"])
+    }
+
     func testTheWebhookIsTakenOutOfCommentsAndOtherKeysToo() throws {
         let text = "notify:\n  url: https://h.example.com/x/abc123\n"
             + "# old: https://h.example.com/x/abc123\nalerts:\n"
