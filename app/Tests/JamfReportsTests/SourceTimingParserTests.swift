@@ -381,6 +381,31 @@ final class SourceTimingParserTests: XCTestCase {
         XCTAssertLessThanOrEqual(result.calls.filter { $0.path == nil }.count, 64)
     }
 
+    /// More requests in flight than the open list holds: every one still gets its reply, so none
+    /// is counted unanswered and no reply becomes a call of its own.
+    func testMoreRequestsInFlightThanTheOpenListHoldsAreAllAnswered() {
+        for count in [65, 70, 130] {
+            var lines = (1...count).map { _ in "--> GET https://h.example/api/devices" }
+            lines += (1...count).map { _ in "<-- HTTP/2.0 200 OK (60ms)" }
+            let result = SourceTimingParser.parse(lines: lines)
+            XCTAssertEqual(result.callsSeen, count, "\(count) requests")
+            XCTAssertEqual(result.callsWithoutResponse, 0, "\(count) requests")
+            XCTAssertEqual(result.calls.map(\.status), Array(repeating: 200, count: count))
+            XCTAssertEqual(result.calls.filter { $0.path != nil }.count, 0,
+                           "with several outstanding no path is claimed")
+        }
+    }
+
+    func testARequestGivenUpOnStaysUnansweredWhenFewerRepliesCame() {
+        var lines = (1...65).map { _ in "--> GET https://h.example/api/devices" }
+        lines += (1...64).map { _ in "<-- HTTP/2.0 200 OK (60ms)" }
+        let result = SourceTimingParser.parse(lines: lines)
+        XCTAssertEqual(result.callsSeen, 65)
+        XCTAssertEqual(result.callsWithoutResponse, 1)
+        XCTAssertEqual(
+            result.calls[0].path, "/api/devices", "the one nothing answered keeps its path")
+    }
+
     func testNoCallsMeansNoCountsRatherThanZeros() {
         let result = parse("Error: something else", "<-- garbage")
         XCTAssertEqual(result.callsSeen, 0)

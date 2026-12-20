@@ -102,6 +102,11 @@ extension SourceTimingParser {
         /// Requests waiting for a response at once, at most: a log that never answers cannot make
         /// each reply scan an ever longer list, and the oldest is given up on as unanswered.
         private static let maxOpen = 64
+        /// The requests given up on, oldest first, and how many of them a late reply has since
+        /// claimed. Only replies are paired with them, once nothing is open, so a run with more
+        /// than `maxOpen` in flight still counts every request answered and none twice.
+        private var givenUp: [Int] = []
+        private var givenUpClaimed = 0
         private var dropped = 0
         private var waited: Double?
         private var bytes: Int?
@@ -148,7 +153,7 @@ extension SourceTimingParser {
                 method: request.method, path: request.path, page: request.page,
                 pageSize: request.pageSize, retry: request.retry))
             open.append(calls.count - 1)
-            if open.count > Self.maxOpen { open.removeFirst() }
+            if open.count > Self.maxOpen { givenUp.append(open.removeFirst()) }
         }
 
         /// A response line carries no URL, so it is paired with the oldest request only while
@@ -167,6 +172,17 @@ extension SourceTimingParser {
                 }
             }
             guard let index = open.first else {
+                if !response.retrying, givenUpClaimed < givenUp.count {
+                    // Nothing is open, so this is the reply of a request given up on: several
+                    // were out when it was, so no path is claimed for it either.
+                    let late = givenUp[givenUpClaimed]
+                    givenUpClaimed += 1
+                    calls[late].path = nil
+                    calls[late].page = nil
+                    calls[late].pageSize = nil
+                    finish(late, with: response, alone: false)
+                    return
+                }
                 calls.append(SourceTiming.Call(retry: response.retrying ? 1 : nil))
                 if response.retrying {
                     open.append(calls.count - 1)
