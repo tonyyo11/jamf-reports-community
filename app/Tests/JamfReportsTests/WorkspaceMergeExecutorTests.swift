@@ -722,8 +722,9 @@ extension WorkspaceMergeExecutorTests {
             XCTAssertEqual(filled.totalDevices, 7, item.date)
             XCTAssertEqual(filled.protectMatched, item.protect ? .init(met: 4, of: 5) : nil,
                            "Protect \(item.date)")
-            XCTAssertEqual(filled.securityCloudMatched, item.securityCloud ? .init(met: 2, of: 3) : nil,
-                           "Security Cloud \(item.date)")
+            XCTAssertEqual(
+                filled.securityCloudMatched, item.securityCloud ? .init(met: 2, of: 3) : nil,
+                "Security Cloud \(item.date)")
         }
     }
 

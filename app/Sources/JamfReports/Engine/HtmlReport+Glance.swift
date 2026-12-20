@@ -147,7 +147,9 @@ extension HtmlReport {
     /// The rule `staleFigure` was counted under: the newest day's own when the figure is that
     /// day's count (`DailySummary.countedRule`), else the configured one the per-Mac count uses.
     static func staleFigureRule(_ inputs: Inputs, configured: StaleRule) -> StaleRule {
-        guard let latest = inputs.summaries.last, latest.staleCount != nil else { return configured }
+        guard let latest = inputs.summaries.last, latest.staleCount != nil else {
+            return configured
+        }
         return latest.countedRule(orElse: configured)
     }
 

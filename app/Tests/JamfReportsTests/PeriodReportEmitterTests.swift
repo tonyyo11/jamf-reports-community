@@ -63,7 +63,8 @@ final class PeriodReportEmitterTests: XCTestCase {
 
     /// The About sheet's Definitions section says which kind of score change the period holds:
     /// only the Checked-in count's mark moved, or the inputs themselves did. The emitter passes
-    /// the row's `scoreMarkOnly` to `definitionNote`; leaving it out gives the inputs note for both.
+    /// the row's `scoreMarkOnly` to `definitionNote`; leaving it out gives the inputs note for
+    /// both.
     func testTheAboutSheetNamesAMarkOnlyScoreChangeAsSuch() throws {
         func about(endBasis: String) throws -> [String] {
             func scored(_ date: String, _ score: Double, _ basis: String) -> DailySummary {
@@ -81,7 +82,8 @@ final class PeriodReportEmitterTests: XCTestCase {
                 period: period, metrics: PeriodMetricCatalog.fleetMetrics(in: days),
                 summaries: days, eaSnapshots: [], profile: "acme-prod",
                 generatedAt: d("2026-07-15"))
-            let sheet = try XCTUnwrap(PeriodReportEmitter.workbook(for: model).sheet(named: "About"))
+            let sheet = try XCTUnwrap(
+                PeriodReportEmitter.workbook(for: model).sheet(named: "About"))
             return sheet.cells.compactMap { cell -> String? in
                 if case .string(let text) = cell.value { return text }
                 return nil

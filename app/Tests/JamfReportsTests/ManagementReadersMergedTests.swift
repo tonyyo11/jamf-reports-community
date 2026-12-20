@@ -200,7 +200,8 @@ final class ManagementReadersMergedTests: XCTestCase {
             row["general"] = general
             return row
         }
-        let pair = try inputs(try dataDir([stale(30), stale(30), stale(31)], folder: "jamf-cli-data"))
+        let pair = try inputs(
+            try dataDir([stale(30), stale(30), stale(31)], folder: "jamf-cli-data"))
         let macs = pair.0.interventionMacs(
             pair.1.computers, now: Date(), interventions: pair.1.interventions)
         XCTAssertEqual(macs.map { pair.0.inventoryName($0.item) }.sorted(), ["Mac-30", "Mac-31"])
