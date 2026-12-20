@@ -2457,7 +2457,8 @@ struct CoreDashboard: Sendable {
             guard let file = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
             else { return nil }
             guard let data = try? loadLatestJSONData(names: names),
-                  let rows = try? JSONDecoder().decode([ProtectComputerRow].self, from: data)
+                  let rows = try? JSONDecoder().decode(
+                      [ProtectComputerRow].self, from: data.nullAsEmptyList)
             else {
                 onLine?(.init(timestamp: Date(), level: .warn, text:
                     "[warn] Protect agents left out of the workbook: the newest "
