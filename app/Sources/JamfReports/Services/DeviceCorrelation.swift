@@ -214,9 +214,9 @@ struct ProtectProCorrelation: Sendable {
             return build(protect: protect, school: snapshot.devices, scope: scope)
         }
         if demoMode { return build(protect: protect, pro: DemoData.outreachRecords) }
-        return (computers ?? DeviceInventoryService.readComputerRecordsSplit(
-            profile: profile, scope: scope, keys: keys)
-        ).split.map { build(protect: protect, pro: $0.kept, leftOut: $0.leftOut) }
+        let split = computers != nil ? computers?.split : DeviceInventoryService
+            .cachedComputerRecordsSplit(profile: profile, scope: scope, keys: keys)
+        return split.map { build(protect: protect, pro: $0.kept, leftOut: $0.leftOut) }
     }
 }
 
