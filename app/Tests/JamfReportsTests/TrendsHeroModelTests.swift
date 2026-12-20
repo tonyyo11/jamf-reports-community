@@ -310,6 +310,27 @@ final class TrendsHeroModelTests: XCTestCase {
         XCTAssertEqual(model().bandScale.labels, ["Band"], "no live band history")
     }
 
+    /// A count metric's takeaway is plain digits on the screen and grouped in the exports, which
+    /// read `exportTakeawayText`; a percent metric reads the same in both.
+    func testTheExportTakeawayGroupsCountsAndTheScreenOneDoesNot() {
+        func summary(_ date: String, stale: Int) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 20_000, fileVaultPct: nil, compliancePct: nil,
+                staleCount: stale, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli")
+        }
+        let counts = TrendStore(
+            summaries: [summary("2026-10-01", stale: 1_000), summary("2026-10-05", stale: 12_500)],
+            range: .all)
+        let hero = TrendsHeroModel.make(
+            store: counts, metric: .stale, range: .all, story: .guided, labels: labels,
+            alertLevels: [], demoProfile: nil, demoScope: .whole, percentFormat: .standard)
+        XCTAssertEqual(hero.takeawayText?.contains("1000"), true, hero.takeawayText ?? "nil")
+        XCTAssertEqual(hero.exportTakeawayText?.contains("1,000"), true,
+                       hero.exportTakeawayText ?? "nil")
+        XCTAssertEqual(model().takeawayText, model().exportTakeawayText, "a percent has no digits")
+    }
+
     /// The PNG export builds its model inside its English scope, so the title and subtitle
     /// carry no translated text while the screen keeps the app's language.
     func testExportTitlesBuiltFromTheModelAreEnglish() {

@@ -30,6 +30,34 @@ final class ExportCountTextTests: XCTestCase {
         XCTAssertEqual(ChartRenderer.sliceLabel(1_999, ringWidth: 200), "1,999")
         XCTAssertEqual(ChartRenderer.sliceLabel(1_999, ringWidth: 20), "2k")
         XCTAssertEqual(ChartRenderer.sliceLabel(12_499, ringWidth: 20), "12k")
+        // Rounded to the nearest, and never "1000k": from 999,500 the full number stands.
+        XCTAssertEqual(ChartRenderer.sliceLabel(1_000, ringWidth: 20), "1k")
+        XCTAssertEqual(ChartRenderer.sliceLabel(1_499, ringWidth: 20), "1k")
+        XCTAssertEqual(ChartRenderer.sliceLabel(999_499, ringWidth: 20), "999k")
+        XCTAssertEqual(ChartRenderer.sliceLabel(999_500, ringWidth: 20), "999,500")
+    }
+
+    func testTheDonutLegendRowGroupsItsCount() {
+        let slice = ChartRenderer.DonutSlice(
+            label: "macOS 26", count: 1_234, pct: 81.2, color: CGColor(gray: 0.5, alpha: 1))
+        XCTAssertEqual(ChartRenderer.donutLegendText(slice), "macOS 26: 1,234 (81%)")
+    }
+
+    /// The engine's chart footers group their counts and say one rule or one Mac, as the rest.
+    func testTheChartFootersThatPrintACountGoThroughExportText() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        for (file, needles) in [
+            ("Engine/ReportEngine.swift", ["Total systems: \\(ExportText.count(",
+                                           "ExportText.counted(rc,", "ExportText.counted(noData,"]),
+            ("Services/FleetWorkbookEmitter.swift", ["Total devices: \\(ExportText.count("]),
+        ] {
+            let text = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+            for needle in needles {
+                XCTAssertTrue(text.contains(needle), "\(file) lost its route through \(needle)")
+            }
+        }
     }
 
     /// A count in a chart's footnote groups digits in the export; the same sentence for a screen

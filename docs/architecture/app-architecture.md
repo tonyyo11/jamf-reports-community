@@ -414,7 +414,7 @@ Jamf Protect (a part of Security) and Groups & Searches (Operations): `ProtectVi
 "Jamf Pro match" card reads "Jamf School match" with an "Experimental" note on a School
 workspace), `GroupsView` (Groups & Searches, `GroupInventoryService`).
 
-Utilities: `DashboardChartExport`, `GenerateSheet`, `SecureSecretField`. The count and range texts of an exported image (English, digits grouped, "1 device") are `ExportText`, plain functions the report engine, the slide renderer and the SwiftUI exports share; a screen prints plain digits.
+Utilities: `DashboardChartExport`, `GenerateSheet`, `SecureSecretField`. The count and range texts of an exported image (English, digits grouped, "1 device") are `ExportText`, plain functions the report engine, the slide renderer and the SwiftUI exports share; a count in a sentence built for a screen with `L` stays plain digits (POSIX), since a grouped English number reads as a decimal in German, and a `Text` literal groups per the user's locale.
 
 Sortable tables sit on one seam, `Models/TableSort.swift`. `SortValue` (`text`, `number` or `date`)
 holds the one rule: a missing value sorts last in both directions, and `DeviceSort` calls it too.

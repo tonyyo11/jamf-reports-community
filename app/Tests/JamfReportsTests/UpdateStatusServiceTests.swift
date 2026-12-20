@@ -493,6 +493,15 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertEqual(
             UpdatesView.planLegendSpoken("Completed", count: 4, share: 40, format),
             "Completed, 4 plans, 40 percent")
+        // `L` returns English under test, so the proof is that the line carries the pseudo mark.
+        Localization.$isPseudo.withValue(true) {
+            XCTAssertTrue(
+                UpdatesView.planLegendSpoken("Completed", count: 4, share: nil, format)
+                    .contains("\u{27E6}"))
+            XCTAssertTrue(
+                UpdatesView.planLegendSpoken("Completed", count: 4, share: 40, format)
+                    .contains("\u{27E6}"))
+        }
     }
 
     func testFailuresSnapshotReportsScanAvailable() throws {

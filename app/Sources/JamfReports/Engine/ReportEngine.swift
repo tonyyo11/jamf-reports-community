@@ -1854,8 +1854,11 @@ struct ReportEngine: Sendable {
             guard slices.contains(where: { $0.count > 0 }) else { continue }
 
             let baseline = idx < baselines.count ? baselines[idx] : nil
-            var footer = "Total systems: \(result.totalDevices)"
-            if let rc = baseline?.ruleCount { footer += " · Baseline: \(rc) auditable rules" }
+            var footer = "Total systems: \(ExportText.count(result.totalDevices))"
+            if let rc = baseline?.ruleCount {
+                let rules = ExportText.counted(rc, "auditable rule", "auditable rules")
+                footer += " · Baseline: \(rules)"
+            }
 
             // Per spec: all six legend rows rendered ("No Data: N (P%)", "Pass (0): N (P%)", …).
             let shownName = ConfigSchema.displayText(result.name)
@@ -1889,7 +1892,8 @@ struct ReportEngine: Sendable {
         // is not read against the donut's.
         let noData = points.last?.counts.noData ?? 0
         let note = noData > 0
-            ? "Not shown: \(noData) \(noData == 1 ? "Mac" : "Macs") with no compliance data on the last day."
+            ? "Not shown: \(ExportText.counted(noData, "Mac", "Macs")) with no compliance data"
+                + " on the last day."
             : nil
         if let png = ChartRenderer.stackedAreaChart(
             series: stackSeries, title: trendTitle, yLabel: "Macs", footnote: note,

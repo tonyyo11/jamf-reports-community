@@ -471,13 +471,13 @@ struct ProtectView: View {
         }
     }
 
-    /// Tiles with and without a caption share a row, so the grid evens each row's height.
     /// "3 of 12 (25%)": the share goes through `PercentFormat`, so a total of 0 prints a dash.
     private func countOfComputers(_ count: Int) -> String {
         let share = PercentFormat.share(count, of: snapshot.totalComputers)
         return L("\(count) of \(snapshot.totalComputers) (\(percentFormat.text(share)))")
     }
 
+    /// Tiles with and without a caption share a row, so the grid evens each row's height.
     private var kpiGrid: some View {
         EqualHeightTileGrid(minTileWidth: 220) {
             if snapshot.totalComputers > 0 {

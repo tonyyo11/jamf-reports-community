@@ -545,13 +545,21 @@ enum ChartRenderer {
     }
 
     /// A slice's count inside the ring: the grouped number when it fits the ring, else thousands
-    /// rounded ("2k" for 1,999), so a label is never cut and never rounds down.
+    /// rounded to the nearest ("2k" for 1,999). From 999,500 up the "k" form would read
+    /// "1000k", so the full number stands even where it is wider than the ring.
     static func sliceLabel(_ count: Int, ringWidth: CGFloat) -> String {
         let full = ExportText.count(count)
-        if count < 1000 || textWidth(full, fontSize: 13, bold: true) <= ringWidth - 8 {
+        if count < 1000 || count >= 999_500
+            || textWidth(full, fontSize: 13, bold: true) <= ringWidth - 8 {
             return full
         }
-        return "\(ExportText.count((count + 500) / 1000))k"
+        return "\((count + 500) / 1000)k"
+    }
+
+    /// One legend row: "macOS 26: 1,000 (81%)".
+    static func donutLegendText(_ slice: DonutSlice) -> String {
+        "\(slice.label): \(ExportText.count(slice.count))"
+            + " (\(PercentFormat.whole.text(slice.pct)))"
     }
 
     private static func drawDonutLegend(
@@ -565,9 +573,7 @@ enum ChartRenderer {
             ctx.setFillColor(slice.color)
             ctx.fill(CGRect(x: startX, y: y - Style.swatch / 2,
                             width: Style.swatch, height: Style.swatch))
-            let text = "\(slice.label): \(ExportText.count(slice.count))"
-                + " (\(PercentFormat.whole.text(slice.pct)))"
-            drawText(ctx: ctx, text: fitted(text, fontSize: Style.legendFont,
+            drawText(ctx: ctx, text: fitted(donutLegendText(slice), fontSize: Style.legendFont,
                                             maxWidth: maxWidth - (labelX - startX)),
                      at: CGPoint(x: labelX, y: y), fontSize: Style.legendFont, color: ink,
                      alignment: .left)
