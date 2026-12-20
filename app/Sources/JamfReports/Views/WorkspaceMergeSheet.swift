@@ -267,4 +267,19 @@ private let previewPlan = WorkspaceMergePlan(
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 440)
         .preferredColorScheme(.dark)
 }
+
+/// What a merge into a workspaces folder that is a link into shared storage shows: the config
+/// save's own sentence, which is long, inside the refused banner.
+#Preview("Merge sheet, refused on a linked folder") {
+    let link = URL(fileURLWithPath: "/Library/CloudStorage/OneDrive-Example/Jamf-Reports")
+    let target = URL(fileURLWithPath: "/Library/CloudStorage/OneDrive-Example/Team/Jamf-Reports")
+    let reason = ConfigService.ConfigError.linkedWorkspacesFolder(link: link, target: target)
+        .localizedDescription
+    WorkspaceMergeSheet(
+        model: previewModel(.refused(
+            WorkspaceMergeExecutor.RunError.notStarted(reason: reason).localizedDescription)),
+        candidates: ["Acme-Platform"], onFinished: { _ in })
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 520)
+        .preferredColorScheme(.dark)
+}
 #endif

@@ -410,7 +410,15 @@ files (claim, `hosts/`, day markers, the alert ledger) stay with the source.
 `WorkspaceMergeExecutor` runs inside `CLIBridge.holdingTickLock(purpose: .merge)`
 (`CLIBridgeError.mergeInProgress` for a second one) and also takes the shared-workspace claim on
 both workspaces (operation `merge`, renewed every `claimRenewal`, 5 minutes, while it runs), refusing before any write when
-another Mac holds either. The plan is journaled whole in two files (`WorkspaceMergeJournal`):
+another Mac holds either. It first judges the workspaces folder with `ConfigService.rejectLinkedWorkspacesFolder`
+(`requireSavableRoot`), the function the config save judges it with, since the merge's config steps
+save through it: a folder that is a link into shared storage refuses with the save's own message before
+any claim, journal or file is written. A fresh merge writes nothing and leaves no journal; a Resume
+whose journal has no step done is refused the same way (`RunError.notStarted`, no Resume offered); a
+Resume whose journal has steps done stops before its next step as a failed step (`RunError.step`, so the
+sheet keeps its Resume) with the journal and the files as they are, and goes on once the link is fixed.
+Start over is not gated: it moves the two journal files into `_merged` under the same folder. The plan
+is journaled whole in two files (`WorkspaceMergeJournal`):
 `<target>/automation/.merge-plan.json`, written once when a merge starts, compact and read up to
 `BoundedFile.snapshotLimit` (a large workspace plans thousands of steps), and `.merge-journal.json`,
 the step count, the plan file's SHA-256 and the merged folder, saved after every step. Both sit in a

@@ -92,11 +92,28 @@ enum WorkspaceMergeExecutor {
         }
     }
 
+    /// The merge's last steps save config.yaml through `ConfigService`, which refuses a
+    /// workspaces folder that is a link into shared storage. Judged here, by the same function
+    /// and with its message, before a claim, the journal or a file is written, so such a merge
+    /// changes nothing. Every Resume comes through here too: a journal with steps done stops
+    /// with its files and journal as they are, and goes on once the link is fixed. With no step
+    /// done the run is refused (the sheet offers no Resume); with steps done it is a failed
+    /// step, so the sheet keeps its Resume.
+    private static func requireSavableRoot(_ start: WorkspaceMergeJournal) throws {
+        guard !start.isFinished else { return }
+        do { try ConfigService.rejectLinkedWorkspacesFolder(for: "workspace merge") } catch {
+            throw start.done == 0
+                ? RunError.notStarted(reason: error.localizedDescription)
+                : RunError.step(index: start.done, reason: error.localizedDescription)
+        }
+    }
+
     private static func runHeld(
         _ start: WorkspaceMergeJournal, deps: Dependencies, stopAfter: Int?,
         progress: @Sendable (Int, Int) -> Void
     ) async throws {
         let plan = start.plan
+        try requireSavableRoot(start)
         do { try plan.requireConfined() } catch {
             throw RunError.notStarted(reason: error.localizedDescription)
         }
