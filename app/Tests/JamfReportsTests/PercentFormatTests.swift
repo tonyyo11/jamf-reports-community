@@ -252,7 +252,8 @@ final class PercentFormatTests: XCTestCase {
     }
 
     /// A percentage printed outside `PercentFormat` would ignore `display.percent_decimals`.
-    /// Axis ticks, SVG coordinates and data labels from jamf-cli are not shares on screen.
+    /// SVG coordinates, config thresholds and data labels from jamf-cli are not shares on screen;
+    /// the Trends axis is, and prints through the formatter.
     func testNoPercentageIsPrintedOutsideTheFormatter() throws {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

@@ -585,9 +585,22 @@ final class UpdateStatusServiceTests: XCTestCase {
         let snapshot = UpdateStatusService.load(statusURL: statusURL, failuresURL: scanURL)
         XCTAssertFalse(snapshot.scanFailuresAvailable)
         XCTAssertTrue(snapshot.scanFailuresUnreadable)
+        XCTAssertNotNil(
+            snapshot.sourceDates["update-device-failures"],
+            "the freshness chip shows the newest file on disk, read or not")
+        XCTAssertEqual(
+            UpdatesView.errorDevicesCaption(available: false, unreadable: true),
+            "Failure scan could not be read")
+        XCTAssertEqual(
+            UpdatesView.errorDevicesCaption(available: false, unreadable: false),
+            "Failure scan not run")
+        XCTAssertEqual(
+            UpdatesView.errorDevicesCaption(available: true, unreadable: false),
+            "Device-level failures")
 
         let unrun = UpdateStatusService.load(statusURL: statusURL, failuresURL: nil)
         XCTAssertFalse(unrun.scanFailuresUnreadable, "no failure file at all is not unreadable")
+        XCTAssertNil(unrun.sourceDates["update-device-failures"], "no file, no date")
     }
 
     func testScanWithBothListsNullIsAScanWithNoFailures() throws {

@@ -133,7 +133,13 @@ struct UpdateStatusService: Sendable {
             merged.sourceDates["update-device-failures"] =
                 scan.sourceDates["update-device-failures"]
         }
-        merged.scanFailuresUnreadable = failuresURL != nil && scan == nil
+        if let failuresURL, scan == nil {
+            merged.scanFailuresUnreadable = true
+            // The chip shows the newest file on disk, readable or not.
+            merged.sourceDates["update-device-failures"] =
+                (try? failuresURL.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate
+        }
         return merged
     }
 

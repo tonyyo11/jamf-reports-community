@@ -52,7 +52,8 @@ struct PatchStatusService: Sendable {
         var failuresScanned = false
 
         /// True when a failure scan file is on disk and could not be read or decoded. Its count
-        /// is unknown, which is not "not run": the screens say so and its date is not shown.
+        /// is unknown, which is not "not run": the screens say so. Its date is still the file's,
+        /// as the freshness chip shows the newest file on disk.
         var failuresUnreadable = false
 
         /// Distinct failing devices per patch title; nil when no failure scan was read. A
@@ -172,7 +173,8 @@ struct PatchStatusService: Sendable {
 
         var sourceDates: [String: Date] = [:]
         if let mtime { sourceDates["patch-status"] = mtime }
-        if let failuresURL, failuresScanned,
+        if let failuresURL,
+           FileManager.default.fileExists(atPath: failuresURL.path),
            let fmtime = (try? failuresURL.resourceValues(
                forKeys: [.contentModificationDateKey]
            ))?.contentModificationDate {

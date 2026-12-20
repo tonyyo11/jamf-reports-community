@@ -10,8 +10,8 @@ struct SecurityCloudSummaryFigures: Equatable, Sendable {
     /// By lower-cased `riskCategory`; nil when no row carries one.
     var riskCounts: [String: Int]?
     /// The match was not made because an input was past `max_cache_age_hours`, could not be read
-    /// or leaves out other Macs than the day did, so this run measured no share: the summary
-    /// keeps the earlier `matched` instead of blanking it.
+    /// or leaves out a different number of Macs than the day did, so this run measured no share:
+    /// the summary keeps the earlier `matched` instead of blanking it.
     var matchWithheld = false
 }
 

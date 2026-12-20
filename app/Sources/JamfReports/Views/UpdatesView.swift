@@ -136,9 +136,14 @@ struct UpdatesView: View {
     }
 
     private var errorDevicesSubtitle: String {
-        if snapshot.scanFailuresAvailable { return L("Device-level failures") }
-        return snapshot.scanFailuresUnreadable
-            ? L("Failure scan could not be read") : L("Failure scan not run")
+        Self.errorDevicesCaption(
+            available: snapshot.scanFailuresAvailable, unreadable: snapshot.scanFailuresUnreadable)
+    }
+
+    /// The Error Devices tile's caption: the scan's own, or why there is no count.
+    nonisolated static func errorDevicesCaption(available: Bool, unreadable: Bool) -> String {
+        if available { return L("Device-level failures") }
+        return unreadable ? L("Failure scan could not be read") : L("Failure scan not run")
     }
 
     // MARK: - Sections

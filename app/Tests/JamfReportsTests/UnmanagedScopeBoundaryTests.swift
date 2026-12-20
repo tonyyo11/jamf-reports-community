@@ -29,9 +29,10 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
 
     // MARK: a share kept from an earlier run
 
-    /// A rebuild carries the earlier match shares only from a day that left out the same Macs:
-    /// finalize can withhold the new match, and the share kept must describe the marker's Macs.
-    func testARebuildKeepsAnEarlierMatchShareOnlyFromADayThatLeftOutTheSameDevices() {
+    /// A rebuild carries the earlier match shares only from a day that left out as many Macs:
+    /// finalize can withhold the new match, and the share kept was counted over as many left-out
+    /// Macs as the marker names. The marker lists counts, so this is not proof of the same Macs.
+    func testARebuildKeepsAnEarlierMatchShareOnlyFromADayThatLeftOutAsManyDevices() {
         func scope(macs: Int, mobile: Int = 2) -> RecordedFleetScope {
             RecordedFleetScope(
                 macsKey: Self.out, mobileKey: Self.out, macsLeftOut: macs, mobileLeftOut: mobile)
@@ -512,7 +513,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             "the kept share is named on the day, so a rule on today's figure skips it")
     }
 
-    /// Keys derived from files that leave out the same Macs as the day are the day's own: the
+    /// Keys derived from files that leave out as many Macs as the day are the day's own: the
     /// match counts, so a kept day still takes the newest Security Cloud rows.
     func testKeysDerivedFromFilesThatAgreeWithTheDayCountTheNewMatch() throws {
         try fixture.install()

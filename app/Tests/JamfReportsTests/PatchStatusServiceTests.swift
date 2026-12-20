@@ -202,11 +202,12 @@ final class PatchStatusServiceTests: XCTestCase {
     }
 
     func testTheFailuresTileShowsADashAndTheReasonWithoutAScan() {
-        XCTAssertEqual(PatchView.failuresTile(nil).value, "—")
-        XCTAssertEqual(PatchView.failuresTile(nil).sub, "Failure scan not run")
-        XCTAssertEqual(PatchView.failuresTile(0).value, "0", "a scan that found none: a true 0")
-        XCTAssertEqual(PatchView.failuresTile(0).sub, "Requiring attention")
-        XCTAssertEqual(PatchView.failuresTile(12).value, "12")
+        XCTAssertEqual(PatchView.failuresTile(nil, unreadable: false).value, "—")
+        XCTAssertEqual(PatchView.failuresTile(nil, unreadable: false).sub, "Failure scan not run")
+        XCTAssertEqual(
+            PatchView.failuresTile(0, unreadable: false).value, "0", "a scan that found none: 0")
+        XCTAssertEqual(PatchView.failuresTile(0, unreadable: false).sub, "Requiring attention")
+        XCTAssertEqual(PatchView.failuresTile(12, unreadable: false).value, "12")
     }
 
     func testAFailureFileThatCannotBeReadIsNotSaidToBeUnrun() throws {
@@ -230,11 +231,17 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertFalse(snapshot.failuresScanned)
         XCTAssertTrue(snapshot.failuresUnreadable)
         XCTAssertNil(snapshot.devicesWithFailures, "an unreadable scan gives no count, not 0")
-        XCTAssertNil(snapshot.sourceDates["patch-device-failures"], "an unread file has no date")
+        XCTAssertNotNil(
+            snapshot.sourceDates["patch-device-failures"],
+            "the freshness chip shows the newest file on disk, read or not")
+        XCTAssertEqual(
+            PatchView.failuresColumnFallback(unreadable: true), "Failure scan could not be read")
+        XCTAssertEqual(
+            PatchView.failuresColumnFallback(unreadable: false), "No failure scan collected")
         XCTAssertEqual(
             PatchView.failuresTile(nil, unreadable: true).sub, "Failure scan could not be read")
         XCTAssertEqual(PatchView.failuresTile(nil, unreadable: true).value, "—")
-        XCTAssertEqual(PatchView.failuresTile(nil).sub, "Failure scan not run")
+        XCTAssertEqual(PatchView.failuresTile(nil, unreadable: false).sub, "Failure scan not run")
 
         let none = try XCTUnwrap(PatchStatusService.load(from: titlesURL, failuresURL: nil))
         XCTAssertFalse(none.failuresUnreadable, "no failure file at all is not unreadable")
