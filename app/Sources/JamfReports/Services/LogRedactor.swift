@@ -257,8 +257,10 @@ enum LogRedactor {
         "fail", "ok",
         // The words most `[info]`, `[warn]` and `[partial]` lines are made of.
         "report", "reports", "failed", "failure", "collect", "collecting", "backup", "snapshot",
-        "snapshots", "skipped", "skipping", "profile", "workspace", "config", "output",
-        "complete", "saved", "written",
+        // `config` ends its line: CLIHelpContractTests reads a line with a jamf-cli command word
+        // and another quoted word after it as an argv.
+        "snapshots", "skipped", "skipping", "profile", "workspace", "config",
+        "output", "complete", "saved", "written",
     ]
 
     /// Every workspace folder under the workspaces root, as typed and in its path and label forms.
