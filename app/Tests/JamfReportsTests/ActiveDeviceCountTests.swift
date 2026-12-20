@@ -82,14 +82,16 @@ final class ActiveDeviceCountTests: XCTestCase {
         let older = day(ages: nil)
         XCTAssertEqual(dated.activeDefinition, .dated, "set up")
         XCTAssertEqual(older.activeDefinition, .notStale, "set up")
-        XCTAssertFalse(OverviewView.olderActive(in: [dated]))
-        XCTAssertTrue(OverviewView.olderActive(in: [older]))
-        XCTAssertTrue(OverviewView.olderActive(in: [dated, older]), "the latest day decides")
-        XCTAssertFalse(OverviewView.olderActive(in: [older, dated]), "the latest day decides")
+        XCTAssertFalse(OverviewView.olderActive(in: [dated], demoMode: false))
+        XCTAssertTrue(OverviewView.olderActive(in: [older], demoMode: false))
+        XCTAssertTrue(
+            OverviewView.olderActive(in: [dated, older], demoMode: false), "the latest day decides")
+        XCTAssertFalse(
+            OverviewView.olderActive(in: [older, dated], demoMode: false), "the latest day decides")
         // No day (demo mode, or before the first summary loads) and a day with no stale measure
         // have no old-definition count to describe, so they keep the dated wording.
-        XCTAssertFalse(OverviewView.olderActive(in: []))
-        XCTAssertFalse(OverviewView.olderActive(in: [day(stale: nil, ages: nil)]))
+        XCTAssertFalse(OverviewView.olderActive(in: [], demoMode: false))
+        XCTAssertFalse(OverviewView.olderActive(in: [day(stale: nil, ages: nil)], demoMode: false))
         for rule in [StaleRule(days: 30), StaleRule(days: 30, basis: [.contact])] {
             XCTAssertTrue(
                 OverviewView.activeDevicesHint(rule: rule, dated: true).contains("are not counted"))
@@ -105,7 +107,7 @@ final class ActiveDeviceCountTests: XCTestCase {
         func figure(_ days: [DailySummary]) throws -> ShownFigure.Figure {
             let link = try XCTUnwrap(OverviewView.relatedDestinations(
                 .activeDevices, latest: 3, opensDeviceList: true, staleDays: 30,
-                olderActive: OverviewView.olderActive(in: days)).first?.query)
+                olderActive: OverviewView.olderActive(in: days, demoMode: false)).first?.query)
             return try XCTUnwrap(link.shown).figure
         }
         XCTAssertEqual(try figure([day(ages: ages)]), .activeMacs)
@@ -113,16 +115,53 @@ final class ActiveDeviceCountTests: XCTestCase {
         XCTAssertEqual(try figure([]), .activeMacs)
     }
 
+    /// Demo mode draws its own figure, so a live summary the store kept never makes its Devices
+    /// link or its hint speak of an older count (the same gate as `unagedMacs`).
+    func testDemoModeNeverReadsTheOlderCountFromTheLiveSummaries() {
+        let rule = StaleRule(days: 30)
+        let older = day(ages: nil)
+        XCTAssertTrue(OverviewView.olderActive(in: [older], demoMode: false), "set up")
+        XCTAssertFalse(OverviewView.olderActive(in: [older], demoMode: true))
+        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [older], demoMode: false)
+            .hasPrefix("Every Mac that is not stale at 30d"), "set up")
+        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [older], demoMode: true)
+            .hasPrefix("Macs with a date within 30d."))
+    }
+
+    /// The two places the Overview reads the older count (the Active hint and the Devices link)
+    /// pass the workspace's demo flag: the helpers are tested above, this is the call sites.
+    /// A scan, as the hint and the link are members of a view that needs a workspace to run.
+    func testTheOverviewsTwoSitesPassTheDemoFlag() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/OverviewView+Detail.swift")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        func count(_ pattern: String) throws -> Int {
+            try NSRegularExpression(pattern: pattern).numberOfMatches(
+                in: text, range: NSRange(text.startIndex..., in: text))
+        }
+        let flag = #"demoMode:\s*workspace\.demoMode\)"#
+        XCTAssertEqual(
+            try count(#"olderActive\(\s*in:\s*trendStore\.filteredSummaries,\s*"# + flag), 1,
+            "the Devices link")
+        XCTAssertEqual(try count(#"in:\s*trendStore\.filteredSummaries,\s*"# + flag), 2,
+                       "the hint and the link")
+        XCTAssertEqual(try count(#"filteredSummaries\s*\)"#), 0, "a read that passes no flag")
+    }
+
     /// The Overview's two reads of the latest loaded day: the Active tile's detail and the
     /// Macs its caption says it leaves out. Both go through the helpers the view calls.
     func testTheOverviewReadsTheLatestDayForTheActiveHintAndTheUncountedMacs() {
         let rule = StaleRule(days: 30)
         let dated = day(ages: ages), older = day(ages: nil)
-        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [older, dated])
-            .hasPrefix("Macs with a date within 30d."), "the newest day is dated")
-        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [dated, older])
-            .hasPrefix("Every Mac that is not stale at 30d"), "the newest day is the older count")
-        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [])
+        XCTAssertTrue(
+            OverviewView.activeDevicesHint(rule: rule, in: [older, dated], demoMode: false)
+                .hasPrefix("Macs with a date within 30d."), "the newest day is dated")
+        XCTAssertTrue(
+            OverviewView.activeDevicesHint(rule: rule, in: [dated, older], demoMode: false)
+                .hasPrefix("Every Mac that is not stale at 30d"),
+            "the newest day is the older count")
+        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [], demoMode: false)
             .hasPrefix("Macs with a date within 30d."), "no day yet reads as the dated count")
         XCTAssertEqual(OverviewView.unagedMacs(in: [older, dated], demoMode: false), 3)
         XCTAssertNil(OverviewView.unagedMacs(in: [dated, older], demoMode: false),

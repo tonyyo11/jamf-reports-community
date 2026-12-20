@@ -639,7 +639,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let before = scored[index - 1].securityScoreBasis.map {
             SecurityScoreFactor.labels(inBasis: $0, edrAgentName: edrAgentName).joined(separator: ", ")
         } ?? L("FileVault, SIP and Firewall")
-        return L("The Security Score is measured differently from \(scored[index].date): it now weighs \(counted). Before, it weighed \(before). Its factors or their weights changed in Config › Scoring, so the change can account for the step there.")
+        return L("""
+            The Security Score is measured differently from \(scored[index].date): it now weighs \
+            \(counted). Before, it weighed \(before). Its factors or their weights changed in \
+            Config › Scoring, so the change can account for the step there.
+            """)
     }
 
     /// The note for two bases that differ only by the checked-in mark: the factors and weights are
@@ -649,12 +653,20 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         before: String, basis: String, date: String
     ) -> String? {
         let plain = SecurityScoreFactor.withoutDefinitionMarks
-        guard before != basis, plain(before) == plain(basis) else { return nil }
+        guard SecurityScoreFactor.differOnlyByMark([before, basis]) else { return nil }
         if before == plain(before) {
-            return L("The Security Score is measured differently from \(date): \"Checked in\" now leaves out Macs with no usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so the change can account for the step there.")
+            return L("""
+                The Security Score is measured differently from \(date): "Checked in" now leaves \
+                out Macs with no usable date, a date in the future or no Jamf binary. Before, they \
+                counted as checked in, so the change can account for the step there.
+                """)
         }
         guard basis == plain(basis) else { return nil }
-        return L("The Security Score is measured differently from \(date): \"Checked in\" now counts Macs with no usable date, a date in the future or no Jamf binary as checked in, as an earlier version of the app did. The change can account for the step there.")
+        return L("""
+            The Security Score is measured differently from \(date): "Checked in" now counts Macs \
+            with no usable date, a date in the future or no Jamf binary as checked in, as an \
+            earlier version of the app did. The change can account for the step there.
+            """)
     }
 
     /// A note under a deployment-health chart when the visible days were judged at different
@@ -674,7 +686,12 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             judged[$0].group.basis != judged[$0 - 1].group.basis
         }) else { return nil }
         let (date, group) = judged[index]
-        return L("The levels changed on \(date): rows are now at warning from \(group.warningPercent)% failed and at critical from \(group.criticalPercent)%, with at least \(group.minimumInScope) Macs in scope. Earlier days keep the count they were judged with, so the rule can account for the step there.")
+        return L("""
+            The levels changed on \(date): rows are now at warning from \(group.warningPercent)% \
+            failed and at critical from \(group.criticalPercent)%, with at least \
+            \(group.minimumInScope) Macs in scope. Earlier days keep the count they were judged \
+            with, so the rule can account for the step there.
+            """)
     }
 
     /// The deployment-health group `metric` reads; nil for any other metric.

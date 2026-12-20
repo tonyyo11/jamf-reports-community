@@ -105,12 +105,13 @@ extension ReportEngine {
     /// match goes through `ProtectProCorrelation.load`, the Protect screen's own calculator,
     /// against Jamf School devices only when `school` is set; it is left out of a Protect-only
     /// environment (`hasInventory` false) and against an inventory snapshot past
-    /// `max_cache_age_hours`, the summary builder's own rule.
+    /// `max_cache_age_hours`, the summary builder's own rule; in that case the figures say it
+    /// was withheld, so the day's earlier share stands.
     static func protectSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date,
-        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
+        scope: FleetScope = .whole, keys: UnmanagedKeys?, withheldReason: String? = nil,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> ProtectSummaryFigures? {
         func readable(_ kind: String) -> Bool {
@@ -125,13 +126,17 @@ extension ReportEngine {
                 maxCacheAgeHours: maxCacheAgeHours, now: now) : nil
             if let stale {
                 logMatchLeftOut("Jamf Protect", kind: stale, hours: maxCacheAgeHours, onLine)
+            } else if hasInventory, let withheldReason {
+                logMatchLeftOut("Jamf Protect", reason: withheldReason, onLine)
             }
-            let matched = hasInventory && stale == nil
+            let withheld = stale != nil || (hasInventory && withheldReason != nil)
+            let matched = hasInventory && !withheld
                 ? ProtectProCorrelation.load(
                     protect: snapshot.computers, profile: workspace.name, demoMode: false,
                     school: school, scope: scope, keys: keys)?.matchedShare
                 : nil
-            figures.computers = .init(count: snapshot.computers.count, matched: matched)
+            figures.computers = .init(
+                count: snapshot.computers.count, matched: matched, matchWithheld: withheld)
         }
         if readable("protect-alerts"), !snapshot.unreadableKinds.contains("protect-alerts") {
             figures.alerts = protectAlertFigures(snapshot.alerts)
@@ -177,6 +182,31 @@ extension ReportEngine {
         return .init(open: open.count, counts: bySeverity.isEmpty ? nil : bySeverity)
     }
 
+    /// The keys the matches count the Macs left out under, and why the matches cannot be
+    /// trusted this run (nil: they can). A run that built the day's summary holds the keys
+    /// (`scopeKeys`). One that kept it, or whose rebuild did not land, holds none and derives them
+    /// from the newest `computers` and `device-compliance` files, which the summary builder did
+    /// not read (it applies `max_cache_age_hours` and the sources turned off, and the files may be
+    /// newer). They stand for the day only when they reproduce what its marker recorded
+    /// (`RecordedFleetScope.describes`). A `computers` file that is there and cannot be read is no
+    /// inventory to match. Either way the matches are withheld and the day's earlier shares stand;
+    /// a match with no earlier share stays nil as before. Read only when a match will use it.
+    private static func matchInputs(
+        _ held: UnmanagedKeys?, recorded: RecordedFleetScope?, scope: FleetScope,
+        workspace: WorkspaceID, reads: Bool
+    ) -> (keys: UnmanagedKeys?, withheldReason: String?) {
+        guard held == nil, reads else { return (held, nil) }
+        switch DeviceInventoryService.readComputerRecordsSplit(
+            profile: workspace.name, scope: scope) {
+        case .absent: return (nil, nil)
+        case .unreadable: return (nil, "the computers file could not be read")
+        case .read(_, _, let derived):
+            guard let derived, let recorded else { return (derived, nil) }
+            return recorded.describes(derived)
+                ? (derived, nil) : (nil, "the files now leave out other Macs than the day")
+        }
+    }
+
     /// The first of `kinds` whose newest snapshot exists and is past the age limit; nil when
     /// none is. An absent or unreadable one is left to the match's own loader, which returns
     /// nil for it.
@@ -212,8 +242,14 @@ extension ReportEngine {
         _ product: String, kind: String, hours: Int,
         _ onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
+        logMatchLeftOut(product, reason: "\(kind) is older than \(hours) hours", onLine)
+    }
+
+    private static func logMatchLeftOut(
+        _ product: String, reason: String, _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
         onLine(.init(timestamp: Date(), level: .info, text:
-            "[info] \(product) match left out: \(kind) is older than \(hours) hours"))
+            "[info] \(product) match left out: \(reason)"))
     }
 
     /// The Security Cloud figures (P12), read only when `landed` has `security-risk` and its
@@ -227,12 +263,14 @@ extension ReportEngine {
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date,
-        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
+        scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys?,
+        withheldReason: String? = nil, recordedMobile: RecordedFleetScope? = nil,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> SecurityCloudSummaryFigures? {
         guard landed.contains(securityRiskKind),
               let rows = SecurityRiskRow.load(dataDir: dataDir) else { return nil }
         var correlation: SecurityCloudCorrelation?
+        var withheld = false
         if hasInventory, !school {
             // The mobile rows come from whichever kind the reader picks (it can be the legacy one).
             let mobile = MobileFleetService.load(dataDir: dataDir)
@@ -241,13 +279,23 @@ extension ReportEngine {
                 dataDir: dataDir, kinds: kinds, maxCacheAgeHours: maxCacheAgeHours,
                 now: now) {
                 logMatchLeftOut("Security Cloud", kind: stale, hours: maxCacheAgeHours, onLine)
+                withheld = true
+            } else if let withheldReason {
+                logMatchLeftOut("Security Cloud", reason: withheldReason, onLine)
+                withheld = true
+            } else if let recordedMobile, mobileScope.excludesUnmanaged,
+                      !recordedMobile.describesMobile(mobile.richDevices, under: mobileScope) {
+                logMatchLeftOut(
+                    "Security Cloud",
+                    reason: "the mobile list now leaves out other devices than the day", onLine)
+                withheld = true
             } else {
                 correlation = SecurityCloudCorrelation.load(
                     rows: rows, profile: workspace.name, mobile: mobile, scope: scope,
                     mobileScope: mobileScope, keys: keys)
             }
         }
-        return .init(rows: rows, correlation: correlation)
+        return .init(rows: rows, correlation: correlation, matchWithheld: withheld)
     }
 
     /// Adds `products` and the Protect figures to today's summary (P9-R1, R2, R4). Creates a
@@ -303,17 +351,22 @@ extension ReportEngine {
         // summary, so a day recorded whole fleet stays whole under a later setting.
         let macScope = FleetScope(excludesUnmanaged: summary.fleetScope?.macsKey != nil)
         let mobileScope = FleetScope(excludesUnmanaged: summary.fleetScope?.mobileKey != nil)
+        let (keys, withheldReason) = matchInputs(
+            scopeKeys, recorded: summary.fleetScope, scope: macScope, workspace: workspace,
+            reads: environment.mdm != nil && !environment.isSchool
+                && (!protectKinds.isEmpty || !(landed[.securityCloud] ?? []).isEmpty))
         let figures = protectKinds.isEmpty
             ? nil : protectSummaryFigures(
                 dataDir: dataDir, workspace: workspace, landed: protectKinds,
                 school: environment.isSchool, hasInventory: environment.mdm != nil,
-                maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope, keys: scopeKeys,
-                onLine: onLine)
+                maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope, keys: keys,
+                withheldReason: withheldReason, onLine: onLine)
         let securityFigures = securityCloudSummaryFigures(
             dataDir: dataDir, workspace: workspace, landed: landed[.securityCloud] ?? [],
             school: environment.isSchool, hasInventory: environment.mdm != nil,
             maxCacheAgeHours: maxCacheAgeHours, now: day, scope: macScope,
-            mobileScope: mobileScope, keys: scopeKeys, onLine: onLine)
+            mobileScope: mobileScope, keys: keys, withheldReason: withheldReason,
+            recordedMobile: scopeKeys == nil ? summary.fleetScope : nil, onLine: onLine)
         // Server health is a Jamf Pro matrix source: School and Protect-only environments run none.
         let serverFigures = environment.jamfPro == nil ? nil : serverHealthSummaryFigures(
             dataDir: dataDir, landed: landed[.jamfPro] ?? [],

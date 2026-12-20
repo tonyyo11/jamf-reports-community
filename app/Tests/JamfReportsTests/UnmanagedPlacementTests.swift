@@ -57,7 +57,8 @@ final class UnmanagedPlacementTests: XCTestCase {
         // Counted by hand from the rows, not through the index the code under test uses: an id or
         // a serial that no other row shares places a Mac (rows 1 to 8 and 10); the last
         // serial-only "S" row shares its serial and the last row has neither, so neither is
-        // placed. Of the nine placed, rows 1 and 3 to 8 are flagged false, row 2 true, row 10 unset.
+        // placed. Of the nine placed, rows 1 and 3 to 8 are flagged false, row 2 true, row 10
+        // unset.
         XCTAssertEqual(keys.macCount, 11)
         XCTAssertEqual(keys.placedCount, 9)
         XCTAssertEqual(keys.unplacedCount, 2)

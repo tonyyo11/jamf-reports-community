@@ -413,7 +413,8 @@ final class DeviceListTextTests: XCTestCase {
         XCTAssertTrue(older.contains("The Overview shows 3"), older)
         XCTAssertTrue(older.contains("includes Macs with no usable date"), older)
         let longer = try XCTUnwrap(DeviceListText.difference(shown, listed: 4, noBinary: 0))
-        XCTAssertFalse(longer.contains("older one"), "a list longer than the count has another cause")
+        XCTAssertFalse(longer.contains("older one"),
+                       "a list longer than the count has another cause")
         let dated = try XCTUnwrap(DeviceListText.difference(
             ShownFigure(count: 3, figure: .activeMacs), listed: 2, noBinary: 0))
         XCTAssertFalse(dated.contains("older one"), dated)

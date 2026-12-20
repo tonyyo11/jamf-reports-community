@@ -1041,7 +1041,10 @@ extension DeviceInventoryService {
     enum ComputerRecordsRead {
         case absent
         case unreadable
-        case read(kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])
+        /// `keys` are the ones the split used (the caller's, else those the newest files give);
+        /// nil with the switch off.
+        case read(
+            kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord], keys: UnmanagedKeys?)
     }
 
     /// The Macs in the newest `computers` snapshot alone, unmerged, for the Protect match; nil
@@ -1053,7 +1056,7 @@ extension DeviceInventoryService {
     static func cachedComputerRecordsSplit(
         profile: String, scope: FleetScope = .whole, keys resolved: UnmanagedKeys? = nil
     ) -> (kept: [DeviceInventoryRecord], leftOut: [DeviceInventoryRecord])? {
-        guard case .read(let kept, let leftOut) = readComputerRecordsSplit(
+        guard case .read(let kept, let leftOut, _) = readComputerRecordsSplit(
             profile: profile, scope: scope, keys: resolved) else { return nil }
         return (kept, leftOut)
     }
@@ -1081,7 +1084,9 @@ extension DeviceInventoryService {
         let records = rows.map {
             recordFromComputer($0, source: url.lastPathComponent, locations: locations)
         }
-        guard scope.excludesUnmanaged else { return .read(kept: records, leftOut: []) }
+        guard scope.excludesUnmanaged else {
+            return .read(kept: records, leftOut: [], keys: nil)
+        }
         func complianceRows() -> [[String: Any]]? {
             latestCachedJSON(
                 dataDir: config.jamfCLIDataDir, names: CoreDashboard.complianceKinds, root: root
@@ -1105,7 +1110,8 @@ extension DeviceInventoryService {
         func isKept(_ record: DeviceInventoryRecord) -> Bool {
             scope.keeps(jamfID: record.jamfID, serial: record.serial, keys: keys).isKept
         }
-        return .read(kept: records.filter(isKept), leftOut: records.filter { !isKept($0) })
+        return .read(
+            kept: records.filter(isKept), leftOut: records.filter { !isKept($0) }, keys: keys)
     }
 
     /// The rows of the newest snapshot under any of `names`; empty when there is none, and empty

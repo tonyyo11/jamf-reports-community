@@ -136,6 +136,16 @@ struct SecurityScoreFactor: Sendable, Hashable {
         }.joined(separator: ",")
     }
 
+    /// Whether the recorded bases are more than one and differ only by a definition mark: the
+    /// same factors at the same weights, counted two ways. A day with no recorded basis weighed
+    /// other inputs (an earlier build's), so it is a different definition and never a mark.
+    /// The Trends note, the group roll-up's note and the period report's note all ask this.
+    static func differOnlyByMark(_ bases: [String?]) -> Bool {
+        let recorded = bases.compactMap { $0 }
+        guard recorded.count == bases.count, Set(recorded).count > 1 else { return false }
+        return Set(recorded.map(withoutDefinitionMarks)).count == 1
+    }
+
     /// An id as the basis writes it: the kind word without its `@<digits>` mark, and the name.
     /// Only the checked-in word carries a mark; any other `@` is part of what was written.
     private static func idParts(_ id: String) -> (word: String, target: String?) {

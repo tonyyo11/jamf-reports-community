@@ -327,9 +327,11 @@ Each decision gives the options, the recommendation first, and where the recomme
     numerator and the denominator both come from the kept rows of that one snapshot (bare version
     keys, kept row count), so a share cannot exceed 100 from two snapshots (the parked OS-current item in the
     decision log). Inventory Summary (`CoreDashboard.swift:794`), Hardware Models (`:1247`), the OS
-    adoption chart (`ReportEngine.swift:1577`), the Overview OS distribution
-    (`OverviewLiveData.swift:160`) and Present (`PresentController.swift:237`) stay on
-    `inventory-summary` and are captioned whole fleet; promoting them is a later request.
+    adoption chart (`ReportEngine.swift:1577`) and the Overview OS distribution
+    (`OverviewLiveData.swift:160`) stay on `inventory-summary` and are captioned whole fleet;
+    Present's macOS adoption chart (`PresentController.swift:237`) reads it too, counts every
+    Mac and carries no whole-fleet caption (the slide holds the chart and its date); promoting
+    them is a later request.
     **Step 1 gate result (proven on the NFR snapshot above):** the `security` `device` rows list
     every Mac with a value per control and carry the serial, so the `security` shares stay
     conditional-and-recountable (`securityWholeFleet` applies to those shares only). `ea-results`

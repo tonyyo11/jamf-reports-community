@@ -363,7 +363,7 @@ struct SecurityCloudCorrelation: Sendable {
             profile: profile, scope: scope, keys: keys) {
         case .unreadable: return nil
         case .absent: computers = nil
-        case .read(let kept, let leftOut): computers = (kept, leftOut)
+        case .read(let kept, let leftOut, _): computers = (kept, leftOut)
         }
         guard computers != nil || mobile.isDetected else { return nil }
         let split = mobileScope.partition(

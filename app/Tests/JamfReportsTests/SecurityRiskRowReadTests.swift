@@ -131,7 +131,7 @@ final class SecurityRiskRowReadTests: XCTestCase {
         func figures() -> SecurityCloudSummaryFigures? {
             ReportEngine.securityCloudSummaryFigures(
                 dataDir: dataDir, workspace: workspace, landed: landed, hasInventory: false,
-                now: .testNoon)
+                now: .testNoon, keys: nil)
         }
         let real = try write(String(decoding: reducedFixture(), as: UTF8.self))
         XCTAssertEqual(SecurityRiskRow.load(dataDir: dataDir)?.count, 3)

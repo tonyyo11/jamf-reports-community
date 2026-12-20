@@ -84,6 +84,28 @@ final class PeriodReportModelTests: XCTestCase {
                        PeriodReportModel.securityScoreDefinitionNote)
     }
 
+    /// Only the checked-in count changed across the period: the same factors at the same
+    /// weights, so the note says how the count moved and not that the inputs did.
+    func testScoreChangeAcrossOnlyTheCheckedInMarkSaysSo() throws {
+        let m = model([
+            scoreSummary("2026-04-01", score: 90, basis: "filevault=15,checked_in=5"),
+            scoreSummary("2026-06-30", score: 85, basis: "filevault=15,checked_in@2=5")])
+        let row = try XCTUnwrap(m.rows.first { $0.metricID == "securityScore" })
+        XCTAssertNil(row.change)
+        XCTAssertTrue(row.definitionChanged)
+        XCTAssertTrue(row.scoreMarkOnly)
+        let note = try XCTUnwrap(PeriodReportModel.definitionNote(
+            for: row.metricID, markOnly: row.scoreMarkOnly))
+        XCTAssertEqual(note, PeriodReportModel.securityScoreMarkNote)
+        XCTAssertFalse(note.contains("different set of inputs"), note)
+        // A changed input is still the input note.
+        let other = model([
+            scoreSummary("2026-04-01", score: 90, basis: "filevault=15,checked_in=5"),
+            scoreSummary("2026-06-30", score: 85, basis: "filevault=20,checked_in@2=5")])
+        let changed = try XCTUnwrap(other.rows.first { $0.metricID == "securityScore" })
+        XCTAssertFalse(changed.scoreMarkOnly)
+    }
+
     func testScoreChangeIsKeptWhenBothEndsWeighTheSameInputs() throws {
         for basis in [nil, "fileVault,sip,firewall"] {
             let m = model([scoreSummary("2026-04-01", score: 90, basis: basis),

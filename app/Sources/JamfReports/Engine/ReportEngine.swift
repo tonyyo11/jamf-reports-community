@@ -539,7 +539,8 @@ struct ReportEngine: Sendable {
             // newest snapshots; a run that landed nothing, and had no upgrade to offer, keeps
             // the existing file. The rebuild keeps every value the existing summary had that
             // this run cannot measure, so nothing goes from known to nil. A population this
-            // run measured as empty has no figures to keep (`filling`).
+            // run measured as empty has no figures to keep, and a match share is kept only from
+            // a day that left out the same devices (`filling`).
             if let built = buildSummaryFromCLI(
                 date: today, provenance: provenance, liveKinds: liveKinds, now: day
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
@@ -554,8 +555,10 @@ struct ReportEngine: Sendable {
                 if Self.writeSummaryFile(fresh, to: summaryFile, onLine: onLine) { return .wrote }
                 // The file still holds the earlier run's counts, so the finalize does not take
                 // the keys of a rebuild that did not land: it derives them from the newest
-                // files, as under the kept branch below. Nothing user-visible moves unless
-                // those files changed since the rebuild read them.
+                // files, as under the kept branch below, and withholds a match (the day's
+                // earlier share stands) when they do not leave out the Macs the day's marker
+                // says it left out (`matchInputs`): a newer file, or a source turned off or past
+                // `max_cache_age_hours` that the builder treated as absent.
                 Self.landedSources?.scopeKeys = nil
                 return .writeFailed
             }

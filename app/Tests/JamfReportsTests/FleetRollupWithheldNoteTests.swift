@@ -37,6 +37,11 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
 
+    private static let scoreMark =
+        "The security score counted \"Checked in\" two ways across the workspaces or days "
+        + "compared (Macs with no usable date, a date in the future or no Jamf binary were "
+        + "counted at one end and left out at the other), so it shows no previous value or change."
+
     private func day(
         _ date: String, scope: RecordedFleetScope? = nil, devices: Int = 10,
         patchBasis: String? = nil, scoreBasis: String? = nil, staleDays: Int? = nil
@@ -80,10 +85,13 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         csv.contains { $0.hasPrefix(label + ",") && !$0.hasSuffix(",—,—") }
     }
 
-    /// The text after "Note: " of every note line (a CSV field with a comma is quoted).
+    /// The text after "Note: " of every note line (a CSV field with a comma or a quote is
+    /// quoted, its own quotes doubled).
     private func notes(_ lines: [String]) -> [String] {
         lines.compactMap { line in
-            let text = line.hasPrefix("\"") ? String(line.dropFirst().dropLast()) : line
+            let text = line.hasPrefix("\"")
+                ? String(line.dropFirst().dropLast()).replacingOccurrences(of: "\"\"", with: "\"")
+                : line
             return text.hasPrefix("Note: ") ? String(text.dropFirst(6)) : nil
         }
     }
@@ -178,6 +186,19 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         ])
         XCTAssertEqual(notes(out.csv), [Self.score])
         XCTAssertEqual(notes(out.sheet), [Self.score])
+    }
+
+    /// Only the checked-in count changed: the factors and weights are the same, so the note says
+    /// that, as the Trends note does, and not that the factors changed.
+    func testASecurityScoreThatOnlyCountedCheckedInAnotherWaySaysThat() throws {
+        let out = try outputs([
+            ("a", [day("2026-12-01", scoreBasis: "filevault=15,checked_in=5"),
+                   day("2026-12-02", scoreBasis: "filevault=15,checked_in@2=5")]),
+            ("b", [day("2026-12-01", scoreBasis: "filevault=15,checked_in@2=5"),
+                   day("2026-12-02", scoreBasis: "filevault=15,checked_in@2=5")]),
+        ])
+        XCTAssertEqual(notes(out.csv), [Self.scoreMark])
+        XCTAssertEqual(notes(out.sheet), [Self.scoreMark])
     }
 
     /// The mix note (one workspace marked, one not) comes first, then each reason a previous was

@@ -528,15 +528,17 @@ final class JamfCLIDecoderTests: XCTestCase {
         XCTAssertNil(rows[0].resolvedDaysSinceContact)
     }
 
-    /// The captured jamf-cli output never has a last contact without its day count, so the stale
-    /// rule (which reads the count) and the Devices record (which derives it from the date) see
-    /// one age on every captured row. A producer that sends the date alone is not captured; if
-    /// one turns up, `staleInputs` has to derive the count the way the record does.
-    func testCapturedRowsCarryTheContactDateAndItsDayCountTogether() throws {
+    /// The fixture rows (synthetic, shaped like jamf-cli's output) never have a last contact
+    /// without its day count, so the stale rule (which reads the count) and the Devices record
+    /// (which derives it from the date) see one age on every row. A producer that sends the date
+    /// alone is not covered; if one turns up, `staleInputs` has to derive the count the way the
+    /// record does.
+    func testFixtureRowsCarryTheContactDateAndItsDayCountTogether() throws {
         let url = TestFixtures.dir("jamf-cli-data/device-compliance/device-compliance.json")
         let rows = try JSONDecoder().decode([DeviceComplianceRow].self, from: Data(contentsOf: url))
-        XCTAssertFalse(rows.isEmpty)
-        for row in rows where row.lastContact != nil {
+        let dated = rows.filter { $0.lastContact != nil }
+        XCTAssertFalse(dated.isEmpty, "the check below needs at least one dated row")
+        for row in dated {
             XCTAssertNotNil(row.resolvedDaysSinceContact, row.name ?? "a row with no name")
         }
     }

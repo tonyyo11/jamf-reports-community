@@ -102,7 +102,11 @@ final class WorkspaceConfinementTests: XCTestCase {
         let dir = try WorkspacePaths.diagnosticsDir(for: profile)
         let real = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Logs", isDirectory: true)
+        #if DEBUG
         XCTAssertFalse(dir.path.hasPrefix(real.path), dir.path)
+        #else
+        XCTAssertTrue(dir.path.hasPrefix(real.path), "only a debug build redirects it: \(dir.path)")
+        #endif
         XCTAssertTrue(dir.path.hasSuffix("/Library/Logs/JamfReports/diagnostics/\(profile)"))
     }
 

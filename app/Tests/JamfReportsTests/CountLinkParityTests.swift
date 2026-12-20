@@ -312,13 +312,16 @@ final class CountLinkParityTests: XCTestCase {
         XCTAssertFalse(WorkspaceStore.opensDeviceList(protect))
         // A drill-down keeps its other screens and drops every Devices link.
         let offered = OverviewView.relatedDestinations(
-            .protectDisconnected, latest: 3, opensDeviceList: false, staleDays: 30, olderActive: false)
+            .protectDisconnected, latest: 3, opensDeviceList: false, staleDays: 30,
+            olderActive: false)
         XCTAssertEqual(offered.map(\.tab), [.protectDashboard])
         XCTAssertTrue(OverviewView.relatedDestinations(
-            .protectDisconnected, latest: 3, opensDeviceList: true, staleDays: 30, olderActive: false)
+            .protectDisconnected, latest: 3, opensDeviceList: true, staleDays: 30,
+            olderActive: false)
             .contains { $0.tab == .devices })
         XCTAssertTrue(OverviewView.relatedDestinations(
-            .fileVault, latest: 90, opensDeviceList: false, staleDays: 30, olderActive: false).isEmpty)
+            .fileVault, latest: 90, opensDeviceList: false, staleDays: 30,
+            olderActive: false).isEmpty)
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
             EnvironmentProducts(products: [.jamfPro, .protect], composition: .macsOnly)))
         XCTAssertTrue(WorkspaceStore.opensDeviceList(
@@ -735,7 +738,8 @@ final class CountLinkParityTests: XCTestCase {
     func testAComplianceDayCountBesideABareComputersRowIsOneVerdictOnCardAndList() throws {
         let row = try JSONDecoder().decode(
             DeviceComplianceRow.self,
-            from: Data(#"{"name":"M","serial":"S9","managed":false,"days_since_contact":"20"}"#.utf8))
+            from: Data(
+                #"{"name":"M","serial":"S9","managed":false,"days_since_contact":"20"}"#.utf8))
         let index = ComputerDateIndex([
             ComputerDates(jamfID: "9", serial: "S9", managedState: "false"),
             ComputerDates(jamfID: "8", serial: "S8", managedState: "false")])
@@ -750,8 +754,10 @@ final class CountLinkParityTests: XCTestCase {
         var merged = DeviceInventoryRecord.empty(id: "serial:s9", source: "computers.json")
         (merged.serial, merged.managedState, merged.carriesDates) = ("S9", "false", true)
         XCTAssertTrue(merged.isBinaryMissing, "set up: the computers row alone never checked in")
-        var compliance = DeviceInventoryRecord.empty(id: "serial:s9", source: "device-compliance.json")
-        (compliance.serial, compliance.managedState, compliance.daysSinceContact) = ("S9", "false", 20)
+        var compliance = DeviceInventoryRecord.empty(
+            id: "serial:s9", source: "device-compliance.json")
+        (compliance.serial, compliance.managedState, compliance.daysSinceContact) =
+            ("S9", "false", 20)
         merged.merge(compliance)
         XCTAssertEqual(merged.daysSinceContact, 20)
         XCTAssertFalse(merged.isBinaryMissing, "the list")

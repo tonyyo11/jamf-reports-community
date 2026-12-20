@@ -124,7 +124,8 @@ final class FleetScopeTests: XCTestCase {
     ) throws -> (total: Int, unplaced: Int) {
         let keys = try XCTUnwrap(on.unmanagedKeys(computers: computers, compliance: []))
         let run = SummaryScopeRun(
-            pairedByHand: on, keys: keys, aggregate: computers.count, base: "security", overview: nil)
+            pairedByHand: on, keys: keys, aggregate: computers.count, base: "security",
+            overview: nil)
         let items = try JSONDecoder().decode([SecurityReportItem].self, from: try JSONSerialization
             .data(withJSONObject: rows.map { row -> [String: Any] in
                 var item: [String: Any] = ["section": "device"]

@@ -437,7 +437,10 @@ enum DeviceListText {
             guard shown.figure == .activeMacsNotStale, listed < shown.count else {
                 return counts.joined(separator: " ")
             }
-            let older = L("That day's count is the older one, which includes Macs with no usable date, a date in the future or no Jamf binary; this list leaves them out.")
+            let older = L("""
+                That day's count is the older one, which includes Macs with no usable date, a date \
+                in the future or no Jamf binary; this list leaves them out.
+                """)
             return (counts + [older]).joined(separator: " ")
         case .other:
             // Health Audit, Platform, mobile findings and others link here, not only the Overview.
