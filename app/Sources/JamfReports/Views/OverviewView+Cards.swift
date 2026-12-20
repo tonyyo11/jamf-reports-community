@@ -282,16 +282,25 @@ extension OverviewView {
 
     /// Shared by the card and its drill-down.
     /// Sized to its rows, so a short list draws no empty striped rows.
-    /// Recent Activity's Device and Failed Rules ideals. Failed Rules holds its PASS pill
-    /// (German "BESTANDEN"); Device gives up what the seven then no longer fit of the page's
-    /// table width, and keeps 84 while they do.
+    /// Recent Activity's Device, Failed Rules and Last Seen ideals. Failed Rules holds its PASS
+    /// pill (German "BESTANDEN"); Last Seen holds the mark a stale date wears beside it; Device
+    /// gives up what the seven then no longer fit of the page's table width, and keeps 84 while
+    /// they do.
     nonisolated static func recentWidths(
         pass: String = L("PASS"), differentiate: Bool
-    ) -> (device: CGFloat, failedRules: CGFloat) {
+    ) -> (device: CGFloat, failedRules: CGFloat, lastSeen: CGFloat) {
         let failed = PageTableMetrics.pillColumn([pass], floor: 44, glyph: differentiate)
+        let lastSeen = 68 + StatusMark.width(differentiateWithoutColor: differentiate) + 4
         let left = PageTableMetrics.pageTableWidth
-            - PageTableMetrics.columnsWidth([0, 80, 48, 56, 28, failed, 68])
-        return (min(84, left), failed)
+            - PageTableMetrics.columnsWidth([0, 80, 48, 56, 28, failed, lastSeen])
+        return (min(84, left), failed, lastSeen)
+    }
+
+    /// The date, led by "Stale" for a Mac past the stale rule, so VoiceOver does not depend on
+    /// the colour the date is drawn in.
+    nonisolated static func lastSeenSpoken(_ row: RecentDeviceRow) -> String {
+        let shown = shownOrDash(row.lastSeen)
+        return row.isStale ? L("Stale, \(shown)") : shown
     }
 
     func recentTable() -> some View {
@@ -319,11 +328,8 @@ extension OverviewView {
                 .width(28)
             TableColumn("Failed Rules") { d in failurePill(d.failedRules) }
                 .width(min: widths.failedRules, ideal: widths.failedRules)
-            TableColumn("Last Seen") { d in
-                Mono(text: Self.shownOrDash(d.lastSeen),
-                     color: d.isStale ? Theme.Colors.warn : Theme.Text.tertiary(contrast))
-            }
-            .width(min: 68, ideal: 68)
+            TableColumn("Last Seen") { d in lastSeenCell(d) }
+                .width(min: widths.lastSeen, ideal: widths.lastSeen)
         }
         .pageTableHeight(rows: rows.count, rowHeight: PageTableMetrics.activityRowHeight)
         .scrollContentBackground(.hidden)
@@ -353,6 +359,22 @@ extension OverviewView {
     /// A dash for a value the inventory does not carry, so no cell reads blank.
     private static func shownOrDash(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespaces).isEmpty ? "—" : value
+    }
+
+    /// A stale date wears a warn mark (a triangle under Differentiate Without Color) beside its
+    /// colour, so the state is not carried by the colour alone.
+    @ViewBuilder
+    private func lastSeenCell(_ d: RecentDeviceRow) -> some View {
+        if d.isStale {
+            HStack(spacing: 4) {
+                StatusMark(tone: .warn, word: nil)
+                Mono(text: Self.shownOrDash(d.lastSeen), color: Theme.Colors.warn)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.lastSeenSpoken(d))
+        } else {
+            Mono(text: Self.shownOrDash(d.lastSeen), color: Theme.Text.tertiary(contrast))
+        }
     }
 
     @ViewBuilder

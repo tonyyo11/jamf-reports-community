@@ -62086,6 +62086,47 @@
         }
       }
     },
+    "Coverage below %lld%%" : {
+      "comment" : "Under a security agent card whose coverage is below the at-risk line, when the number of Macs without it is not known. %lld is the line, a percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abdeckung unter %lld %%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobertura inferior al %lld %%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couverture inférieure à %lld %%"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copertura inferiore al %lld%%"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カバレッジが %lld%% 未満"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobertura abaixo de %lld%%"
+          }
+        }
+      }
+    },
     "Coverage of each agent listed under security_agents in Config." : {
       "localizations" : {
         "de" : {

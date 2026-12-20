@@ -86,8 +86,7 @@ struct AgentCardView: View {
         let isAtRisk = agent.isAtRisk
         let barColor: Color = isAtRisk ? Theme.Colors.warn : Theme.Colors.ok
         let trackColor: Color = isAtRisk ? Theme.Colors.warn.opacity(0.15) : Color.white.opacity(0.05)
-        let notInstalled = agentNotInstalledLabel(
-            installed: agent.installed, fleetCount: fleetCount)
+        let riskNote = agentRiskNote(agent: agent, fleetCount: fleetCount)
 
         return VStack(alignment: .leading, spacing: 4) {
             Text(agent.name).font(.footnote.weight(.semibold))
@@ -114,8 +113,8 @@ struct AgentCardView: View {
             }
             .padding(.top, 4)
             .accessibilityHidden(true)
-            if isAtRisk, let notInstalled {
-                Mono(text: notInstalled, size: 10, color: Theme.Text.tertiary(contrast))
+            if let riskNote {
+                Mono(text: riskNote, size: 10, color: Theme.Text.tertiary(contrast))
                     .padding(.top, 2)
             }
         }
@@ -179,11 +178,16 @@ func agentCardAccessibilityLabel(
         parts.append(L("\(agent.installed) installed"))
     }
     if agent.trend == .up { parts.append(L("trending up")) }
-    if let notInstalled = agentNotInstalledLabel(
-        installed: agent.installed, fleetCount: fleetCount) {
-        parts.append(notInstalled)
-    }
+    if let note = agentRiskNote(agent: agent, fleetCount: fleetCount) { parts.append(note) }
     return parts.joined(separator: ", ")
+}
+
+/// The words under an at-risk agent card, so the warn colour is not the only sign: the Macs
+/// without it when the fleet is known, else the line it fell below; nil at or above the line.
+func agentRiskNote(agent: SecurityAgent, fleetCount: Int) -> String? {
+    guard agent.isAtRisk else { return nil }
+    return agentNotInstalledLabel(installed: agent.installed, fleetCount: fleetCount)
+        ?? L("Coverage below \(Int(SecurityAgent.atRiskBelow))%")
 }
 
 /// "<N> not installed" under an at-risk agent card; nil when the denominator is
