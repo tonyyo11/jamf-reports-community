@@ -312,9 +312,17 @@ private func scheduledRunSingleBody(
     }
     // A config the full decode rejects still carries the webhook the failure card goes to.
     let routingNotify = configError == nil ? nil : NotifyConfigLoader.scoped(at: configURL)
+    // A School login nobody has collected has no config.yaml to say so. jamf-cli-only never
+    // calls jamf-cli, so it never asks.
+    let unpreparedSchool = mode != .jamfCLIOnly && configError == nil && caseVariant == nil
+        && ownsFolder
+        && CollectRouter.isUnpreparedSchoolLogin(profile: profile, config: earlyConfig)
     if earlyConfig == nil, configError == nil {
-        AppLogger.schedule.warning(
-            "[routing] no usable config for \(profile, privacy: .private) — treating as Jamf Pro")
+        let verdict = unpreparedSchool ? "a Jamf School login" : "treating as Jamf Pro"
+        AppLogger.schedule.warning("""
+            [routing] no usable config for \(profile, privacy: .private): \
+            \(verdict, privacy: .public)
+            """)
     }
 
     let labelProfile = workspaceID.labelComponent
@@ -415,12 +423,28 @@ private func scheduledRunSingleBody(
             + "ran as jamf-cli-full"))
     }
 
+    // Version-floor preflight (v2.2.0 Phase 3): below the floor a scheduled run stops before
+    // any collect/backup, so it never writes data from a binary the app cannot drive.
+    // jamf-cli-only generates from cache and never calls jamf-cli, so it is exempt; an absent
+    // jamf-cli or an unknown version is also exempt (the collect path handles it).
+    if mode != .jamfCLIOnly, let belowVersion = JamfCLIInstaller.installedVersionBelowFloor() {
+        let line = JamfCLIInstaller.floorLine(installed: belowVersion, profile: profile)
+        fputs(line + "\n", stderr)
+        recorder?.record(line)
+        finish(.failed, exitCode: 1)
+        await ScheduledRunSignals.notifyScheduledRunFailure(
+            config: earlyConfig, profile: profile, mode: mode,
+            errorDescription: line, recorder: nil, fallbackNotify: routingNotify,
+            scheduleKey: cardKey)
+        return 1
+    }
+
     // A School login nobody has collected has no config.yaml to say so, and the product check
     // above let it through on the promise that its workspace is created next, as `collect` does.
-    // Routed from no file it would read as Jamf Pro and fail every tick.
+    // Routed from no file it would read as Jamf Pro and fail every tick. A backup of it is skipped
+    // below as School and makes nothing, and a run below the version floor stopped above.
     var setupFailure: String?
-    if mode != .jamfCLIOnly, configError == nil, caseVariant == nil, ownsFolder,
-       CollectRouter.isUnpreparedSchoolLogin(profile: profile, config: earlyConfig) {
+    if unpreparedSchool, mode != .backup {
         do {
             try await CLIBridge().ensureWorkspace(profile: profile, onLine: onLine)
             do { earlyConfig = try ConfigLoader.loadIfPresent(from: configURL) } catch {
@@ -452,22 +476,6 @@ private func scheduledRunSingleBody(
     // not followed (folders, retention, webhook); the run says which and carries on.
     SharedConfigPin.checkpoint(profile: profile, onLine: onLine)
 
-    // Version-floor preflight (v2.2.0 Phase 3): below the floor a scheduled run stops before
-    // any collect/backup, so it never writes data from a binary the app cannot drive.
-    // jamf-cli-only generates from cache and never calls jamf-cli, so it is exempt; an absent
-    // jamf-cli or an unknown version is also exempt (the collect path handles it).
-    if mode != .jamfCLIOnly, let belowVersion = JamfCLIInstaller.installedVersionBelowFloor() {
-        let line = JamfCLIInstaller.floorLine(installed: belowVersion, profile: profile)
-        fputs(line + "\n", stderr)
-        recorder?.record(line)
-        finish(.failed, exitCode: 1)
-        await ScheduledRunSignals.notifyScheduledRunFailure(
-            config: routingConfig, profile: profile, mode: mode,
-            errorDescription: line, recorder: nil, fallbackNotify: routingNotify,
-            scheduleKey: cardKey)
-        return 1
-    }
-
     // Backup mode (v2.2.0): export configuration objects; no collect, no
     // generate. Retention prunes scheduled backups beyond the newest 10 and
     // sweeps abandoned .tmp-* staging dirs.
@@ -489,12 +497,15 @@ private func scheduledRunSingleBody(
             recorder?.record(warning)
         }
         // A Jamf School workspace with Protect backs up Protect alone (2.12).
-        guard backupDetected.type == .jamfPro || environment.isSchoolWithProtect, !protectOnly
+        guard backupDetected.type == .jamfPro || environment.isSchoolWithProtect, !protectOnly,
+              !unpreparedSchool
         else {
             let reason = protectOnly
                 ? "'\(profile)' holds only a Jamf Protect profile; there is no Jamf Pro in this "
                     + "environment"
-                : CollectRouter.schoolBackupReason(profile: profile)
+                : unpreparedSchool
+                    ? CollectRouter.unpreparedSchoolBackupReason(profile: profile)
+                    : CollectRouter.schoolBackupReason(profile: profile)
             let message = "[skip] scheduled backup skipped for '\(profile)': "
                 + "\(reason). Nothing to back up — "
                 + "not a failure. Exclude this profile from the backup schedule to stop "

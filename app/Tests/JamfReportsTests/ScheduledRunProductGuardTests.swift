@@ -161,6 +161,8 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         let text = try String(contentsOf: config, encoding: .utf8)
         XCTAssertTrue(text.contains("jamf_school"), text)
         let log = try runLog(of: "fresh-school")
+        XCTAssertNotEqual(outcome.exitCode, 0, "no jamf-cli here, so the collect cannot succeed")
+        XCTAssertFalse(outcome.notRetiredReason?.contains("refused") == true, "\(outcome)")
         XCTAssertFalse(log.contains("is a Jamf Pro command"), "\(outcome)\n\(log)")
         XCTAssertFalse(log.contains("[skip]"), "\(outcome)\n\(log)")
         XCTAssertTrue(log.contains("routing fresh-school → Jamf School collect"), log)
@@ -177,6 +179,26 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         XCTAssertEqual(outcome.exitCode, 0, "\(outcome)")
         XCTAssertFalse(outcome.ranToEnd)
         XCTAssertTrue(try runLog(of: "fresh-school").contains("Jamf School"), "\(outcome)")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: schoolConfig("fresh-school").path),
+            "a run that does nothing makes no workspace config")
+    }
+
+    /// Below the version floor a run stops before it touches anything, a workspace included.
+    func testAFirstScheduledRunBelowTheVersionFloorMakesNoWorkspace() async throws {
+        try ProductGuardSeed.seed(profile: "fresh-school", product: "school", in: root)
+        let saved = JamfCLIInstaller.installedVersionProbe
+        defer { JamfCLIInstaller.installedVersionProbe = saved }
+        JamfCLIInstaller.installedVersionProbe = { "1.28.0" }
+        let outcome = await runSchedule(
+            schedule(.jamfCLIFull, profile: "fresh-school"), verbose: false)
+        XCTAssertEqual(outcome.exitCode, 1, "\(outcome)")
+        XCTAssertTrue(try runLog(of: "fresh-school").contains("below 1.29.0"), "\(outcome)")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: schoolConfig("fresh-school").path))
+    }
+
+    private func schoolConfig(_ profile: String) -> URL {
+        root.appendingPathComponent("Jamf-Reports/\(profile)/config.yaml")
     }
 
     /// The flag lets a School login through only when there is no config.yaml: a nil config
