@@ -2650,6 +2650,86 @@
         }
       }
     },
+    "%@ already has a config.yaml that cannot be read (%@), so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat bereits eine config.yaml, die nicht gelesen werden kann (%2$@); der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Es wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ya tiene un config.yaml que no se puede leer (%2$@), así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. No se cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ possède déjà un config.yaml qui ne peut pas être lu (%2$@) ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Rien n’a été modifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ha già un config.yaml che non può essere letto (%2$@), quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Non è stato modificato nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@にはすでに読み取れない config.yaml があります（%2$@）。そのため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。変更はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ já tem um config.yaml que não pode ser lido (%2$@), então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Nada foi alterado."
+          }
+        }
+      }
+    },
+    "%@ already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat bereits eine config.yaml, die nicht gelesen werden kann; der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Es wurde nichts geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya tiene un config.yaml que no se puede leer, así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. No se cambió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ possède déjà un config.yaml qui ne peut pas être lu ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Rien n’a été modifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ha già un config.yaml che non può essere letto, quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Non è stato modificato nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@にはすでに読み取れない config.yaml があるため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。変更はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ já tem um config.yaml que não pode ser lido, então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Nada foi alterado."
+          }
+        }
+      }
+    },
     "%@ already has a config.yaml, so it was not made a Jamf Protect environment. Nothing was changed." : {
       "localizations" : {
         "de" : {
@@ -39936,42 +40016,42 @@
         }
       }
     },
-    "Another workspace that uses this data folder keeps account names, so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
+    "Another workspace that uses this data folder keeps account names, or its config.yaml cannot be read, so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen. Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
+            "value" : "Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder seine config.yaml kann nicht gelesen werden. Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
+            "value" : "Otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o su config.yaml no se puede leer, así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre espace de travail qui utilise ce dossier de données conserve les noms de compte : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
+            "value" : "Un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou son config.yaml ne peut pas être lu : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
+            "value" : "Un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure il suo config.yaml non può essere letto, quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているため、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
+            "value" : "このデータフォルダを使用する別のワークスペースがアカウント名を保持しているか、その config.yaml を読み取れないため、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
+            "value" : "Outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou seu config.yaml não pode ser lido, então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
           }
         }
       }
@@ -87508,7 +87588,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この占有は%@に失効します。その間、このMacでのスケジュール実行は見送られます。更新は引き続き使用できますが、並行して実行中であることが表示されます。"
+            "value" : "この占有の有効期限は%@です。その間、このMacでのスケジュール実行は見送られます。更新は引き続き使用できますが、並行して実行中であることが表示されます。"
           }
         },
         "pt-BR" : {
@@ -114186,42 +114266,42 @@
         }
       }
     },
-    "Nothing was changed: another workspace that uses this data folder keeps account names." : {
+    "Nothing was changed: another workspace that uses this data folder keeps account names, or its config.yaml cannot be read." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen."
+            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der diesen Datenordner verwendet, behält Kontonamen, oder seine config.yaml kann nicht gelesen werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cambió nada: otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta."
+            "value" : "No se cambió nada: otro espacio de trabajo que usa esta carpeta de datos conserva los nombres de cuenta, o su config.yaml no se puede leer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été modifié : un autre espace de travail qui utilise ce dossier de données conserve les noms de compte."
+            "value" : "Rien n'a été modifié : un autre espace de travail qui utilise ce dossier de données conserve les noms de compte, ou son config.yaml ne peut pas être lu."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nulla è stato modificato: un altro spazio di lavoro che usa questa cartella dati conserva i nomi account."
+            "value" : "Nulla è stato modificato: un altro spazio di lavoro che usa questa cartella dati conserva i nomi account, oppure il suo config.yaml non può essere letto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しています。"
+            "value" : "何も変更されませんでした: このデータフォルダを使う別のワークスペースがアカウント名を保持しているか、その config.yaml を読み取れません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi alterado: outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta."
+            "value" : "Nada foi alterado: outro espaço de trabalho que usa esta pasta de dados mantém os nomes de conta, ou seu config.yaml não pode ser lido."
           }
         }
       }
@@ -178341,7 +178421,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 下降、良好"
+            "value" : "%@ 下降、改善"
           }
         },
         "pt-BR" : {
@@ -191270,7 +191350,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 上昇、良好"
+            "value" : "%@ 上昇、改善"
           }
         },
         "pt-BR" : {

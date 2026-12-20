@@ -809,6 +809,22 @@ struct ProtectView: View {
     typealias ComputerPillWidths = (web: CGFloat, fullDiskAccess: CGFloat, connection: CGFloat)
     typealias ComputerTextWidths = (computer: CGFloat, plan: CGFloat)
 
+    /// The agent columns' widths: Last Connection, Signatures and Last Disconnection.
+    nonisolated static let computerAgentWidths: (
+        lastConnection: CGFloat, signatures: CGFloat, lastDisconnection: CGFloat
+    ) = (80, 56, 150)
+
+    /// The space left of the agent line when it sits under the identity line: its columns and the
+    /// 12 pt between them, 310 pt in all, start after the plan and never pass the card. Under
+    /// the plain "after the plan" indent the English line (140 + 80 + 12 + 310) ran 11 pt past
+    /// the card at `PageScaffold.minSupportedWidth`.
+    nonisolated static func computerAgentIndent(text: ComputerTextWidths) -> CGFloat {
+        let widths = computerAgentWidths
+        let agent = widths.lastConnection + widths.signatures + widths.lastDisconnection + 2 * 12
+        let card = PageTableMetrics.pageTableWidth - 2 * Theme.Metrics.cardPad
+        return max(0, min(text.computer + text.plan + 12, card - agent))
+    }
+
     /// The computers grid's three pill columns, each its widest pill with the glyph Differentiate
     /// Without Color adds: 92, 56 and 88 for English, wider for Spanish "SIN CONEXIÓN" or
     /// "DESCONOCIDO". Web Protection and Full Disk Access also show Unknown for a field Protect
@@ -852,8 +868,9 @@ struct ProtectView: View {
             (L("Connection"), pills.connection, .center)
         ]
         let agent: [(String, CGFloat, Alignment)] = [
-            (L("Last Connection"), 80, .trailing), (L("Signatures"), 56, .trailing),
-            (L("Last Disconnection"), 150, .leading)
+            (L("Last Connection"), Self.computerAgentWidths.lastConnection, .trailing),
+            (L("Signatures"), Self.computerAgentWidths.signatures, .trailing),
+            (L("Last Disconnection"), Self.computerAgentWidths.lastDisconnection, .leading)
         ]
         func cells(_ columns: [(String, CGFloat, Alignment)]) -> some View {
             ForEach(columns, id: \.0) { title, width, alignment in
@@ -871,7 +888,7 @@ struct ProtectView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .bottom, spacing: 12) { cells(identity) }
                     HStack(alignment: .bottom, spacing: 12) { cells(agent) }
-                        .padding(.leading, text.computer + text.plan + 12)
+                        .padding(.leading, Self.computerAgentIndent(text: text))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -899,7 +916,7 @@ struct ProtectView: View {
                         computerIdentityColumns(computer, pills: pills, text: text)
                     }
                     HStack(spacing: 12) { computerAgentColumns(computer) }
-                        .padding(.leading, text.computer + text.plan + 12)
+                        .padding(.leading, Self.computerAgentIndent(text: text))
                 }
             }
             // Every column is a fixed width, so on a wide card the row was centred and
@@ -962,12 +979,12 @@ struct ProtectView: View {
         Text(computer.lastConnection.map(formatCreatedDate) ?? "—")
             .font(.caption2.monospaced())
             .foregroundStyle(Theme.Text.tertiary(contrast))
-            .frame(width: 80, alignment: .trailing)
+            .frame(width: Self.computerAgentWidths.lastConnection, alignment: .trailing)
 
         Text(computer.signaturesVersionText ?? "—")
             .font(.caption.monospaced())
             .foregroundStyle(Theme.Text.tertiary(contrast))
-            .frame(width: 56, alignment: .trailing)
+            .frame(width: Self.computerAgentWidths.signatures, alignment: .trailing)
             .accessibilityLabel(L("Signatures version"))
 
         Text(computer.lastDisconnectionReason.map(ManagementDetail.disconnectReasonValue) ?? "—")
@@ -975,7 +992,7 @@ struct ProtectView: View {
             .foregroundStyle(Theme.Text.tertiary(contrast))
             .lineLimit(1)
             .truncationMode(.middle)
-            .frame(width: 150, alignment: .leading)
+            .frame(width: Self.computerAgentWidths.lastDisconnection, alignment: .leading)
             .accessibilityLabel(L("Last disconnection reason"))
     }
 

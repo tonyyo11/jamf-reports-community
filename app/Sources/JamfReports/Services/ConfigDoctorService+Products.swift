@@ -114,7 +114,9 @@ extension ConfigDoctorService {
         /// A Mac below 2.12, or one whose version cannot be read, that collected here since the
         /// newest complete pass started.
         var olderPeer: String?
-        /// Another workspace using the same data folder keeps names, so the pass refuses.
+        /// Another workspace using the same data folder keeps names, or its config.yaml cannot be
+        /// read or names no data folder (the gate cannot tell it from a sharing one), so the pass
+        /// refuses.
         var sharedFolderKeeps = false
     }
 
@@ -163,7 +165,7 @@ extension ConfigDoctorService {
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Earlier snapshots may still hold account names"),
-                detail: L("Another workspace that uses this data folder keeps account names, so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
+                detail: L("Another workspace that uses this data folder keeps account names, or its config.yaml cannot be read, so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
         }
         let complete = pass.record?.complete == true

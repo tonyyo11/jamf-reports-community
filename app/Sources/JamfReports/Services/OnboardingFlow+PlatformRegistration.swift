@@ -54,7 +54,9 @@ extension OnboardingFlow {
 
     /// A workspace for a profile: the folders and the minimal config.yaml with its `profiles:`
     /// block (D3), confirmed on this Mac as onboarding confirms it. A config.yaml already there
-    /// is kept as it is. Returns whether it wrote one.
+    /// is kept as it is, and throws `configUnreadable` when it does not load: a kept file that
+    /// cannot be read leaves no usable workspace, so the caller must not call it ready. Returns
+    /// whether it wrote one.
     @discardableResult
     static func createJamfCLIOnlyWorkspace(
         for profile: String, as kind: ProfilesConfigWriter.NewWorkspace
@@ -67,7 +69,13 @@ extension OnboardingFlow {
         // Exclusive: a config.yaml (or a link) already there, or one a peer's sync lands
         // meanwhile, is kept, never replaced.
         guard let written = try ScaffoldService.createMinimalConfigIfAbsent(
-            at: config, profile: profile, workspace: kind) else { return false }
+            at: config, profile: profile, workspace: kind) else {
+            do { _ = try ConfigLoader.loadIfPresent(from: config) } catch {
+                throw FlowError.configUnreadable(
+                    workspace: profile, detail: ConfigLoader.displayDetail(of: error))
+            }
+            return false
+        }
         SharedConfigPin.confirmWrittenConfig(written, at: config, profile: profile)
         return true
     }

@@ -1005,13 +1005,7 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var errorBanner: some View {
-        if let error = flow.lastError {
-            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.Colors.fg2)
-            }
-        }
+        if let error = flow.lastError { OnboardingErrorBanner(text: error) }
     }
 
     private var navigationButtons: some View {
@@ -1246,6 +1240,34 @@ struct OnboardingView: View {
         )
     }
 }
+
+/// The warning under a step when its action failed.
+struct OnboardingErrorBanner: View {
+    let text: String
+
+    var body: some View {
+        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+            Text(text)
+                .font(.footnote)
+                .foregroundStyle(Theme.Colors.fg2)
+        }
+    }
+}
+
+#if DEBUG
+/// The refusal for a kept config.yaml that cannot be read, at the width the step has on a
+/// `PageScaffold.minSupportedWidth` window (the step's 60 pt side padding on both sides).
+#Preview("Onboarding: config.yaml cannot be read") {
+    OnboardingErrorBanner(
+        text: OnboardingFlow.FlowError.configUnreadable(
+            workspace: "lab-east",
+            detail: "thresholds must be a mapping").localizedDescription)
+        .padding(60)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif
 
 private extension String {
     var trimmedForView: String {

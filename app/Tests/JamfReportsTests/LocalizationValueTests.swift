@@ -107,6 +107,33 @@ final class LocalizationSentenceWordsTests: XCTestCase {
         }
     }
 
+    /// The list and relative-time formatters are shared between threads (a sheet builds its text
+    /// off the main actor while a screen draws), so one instance is never called twice at once.
+    func testTheCachedFormattersAgreeWhenSeveralThreadsFormatAtOnce() {
+        let date = now.addingTimeInterval(-3 * 3_600)
+        let reference = now
+        let (list, ago) = Localization.english {
+            (Localization.joined(["Patch", "Updates", "Groups"]),
+             Localization.relative(date, to: reference, named: false))
+        }
+        XCTAssertEqual(list, "Patch, Updates, and Groups")
+        XCTAssertEqual(ago, "3 hours ago")
+        let mismatches = NSLock()
+        nonisolated(unsafe) var wrong = 0
+        DispatchQueue.concurrentPerform(iterations: 400) { _ in
+            let (gotList, gotAgo) = Localization.english {
+                (Localization.joined(["Patch", "Updates", "Groups"]),
+                 Localization.relative(date, to: reference, named: false))
+            }
+            if gotList != list || gotAgo != ago {
+                mismatches.lock()
+                wrong += 1
+                mismatches.unlock()
+            }
+        }
+        XCTAssertEqual(wrong, 0)
+    }
+
     func testClaimExpiringWithinAMinuteReadsShortly() {
         Localization.english {
             XCTAssertEqual(Localization.approximateAge(until: now.addingTimeInterval(30), now: now), "shortly")

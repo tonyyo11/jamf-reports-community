@@ -97,28 +97,31 @@ enum Localization {
     /// follows the system locale, which can differ from the language the sentence is in. Screen
     /// dates keep `Locale.current` (decision-log); a joined list carries words, so it follows `L`.
     static func joined(_ items: [String]) -> String {
-        let formatter = listFormatters.get(languageLocale.identifier) { id in
+        let joined = listFormatters.use(languageLocale.identifier, make: { id in
             let formatter = ListFormatter()
             formatter.locale = Locale(identifier: id)
             return formatter
-        }
-        return formatter.string(from: items) ?? items.joined(separator: ", ")
+        }, { $0.string(from: items) })
+        return joined ?? items.joined(separator: ", ")
     }
 
     /// One formatter per language and style: a grid asks for one per row on every redraw, and
     /// building a formatter costs far more than formatting with it. The locale follows
     /// `isEnglishOnly`, so the key carries it and no formatter is ever mutated after it is built.
+    /// `use` formats while the lock is held: Foundation documents `DateFormatter` and
+    /// `NumberFormatter` as safe to call from several threads, and says nothing of
+    /// `ListFormatter` or `RelativeDateTimeFormatter`, so one instance is never called twice at once.
     private final class FormatterCache<F: Formatter>: @unchecked Sendable {
         private let lock = NSLock()
         private var formatters: [String: F] = [:]
 
-        func get(_ key: String, make: (String) -> F) -> F {
+        func use<T>(_ key: String, make: (String) -> F, _ body: (F) -> T) -> T {
             lock.lock()
             defer { lock.unlock() }
-            if let hit = formatters[key] { return hit }
+            if let hit = formatters[key] { return body(hit) }
             let formatter = make(key)
             formatters[key] = formatter
-            return formatter
+            return body(formatter)
         }
     }
 
@@ -131,14 +134,13 @@ enum Localization {
         _ date: Date, to now: Date = Date(), named: Bool = true, abbreviated: Bool = false
     ) -> String {
         let key = "\(languageLocale.identifier)|\(named)|\(abbreviated)"
-        let formatter = relativeFormatters.get(key) { _ in
+        return relativeFormatters.use(key, make: { _ in
             let formatter = RelativeDateTimeFormatter()
             formatter.locale = languageLocale
             if named { formatter.dateTimeStyle = .named }
             if abbreviated { formatter.unitsStyle = .abbreviated }
             return formatter
-        }
-        return formatter.localizedString(for: date, relativeTo: now)
+        }, { $0.localizedString(for: date, relativeTo: now) })
     }
 
     /// A claim's age in the sentence's language; `ReportEngine.approximateAge` stays English for

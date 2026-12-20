@@ -276,6 +276,8 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
                 onSharedStorage: { shared })
             XCTAssertEqual(row.map(\.severity), [.suggest], "\(shared)")
             XCTAssertTrue(row.first?.detail.contains("Another workspace") ?? false, "\(shared)")
+            // The gate also refuses for a peer whose config.yaml cannot be read.
+            XCTAssertTrue(row.first?.detail.contains("cannot be read") ?? false, "\(shared)")
             XCTAssertFalse(row.first?.detail.contains("next collect") ?? true, "\(shared)")
             XCTAssertNil(row.first?.action, "\(shared)")
         }

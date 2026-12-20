@@ -1212,7 +1212,7 @@ final class WorkspaceStore {
         case .notBoolean:
             L("Nothing was changed: keep_account_names is set to something other than true or false, or a line with it could not be read.")
         case .sharedFolderKeeps:
-            L("Nothing was changed: another workspace that uses this data folder keeps account names.")
+            L("Nothing was changed: another workspace that uses this data folder keeps account names, or its config.yaml cannot be read.")
         case .storageShared:
             L("Nothing was changed: this workspace is on storage other Macs can reach.")
         }
