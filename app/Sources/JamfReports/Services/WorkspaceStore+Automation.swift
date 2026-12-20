@@ -344,6 +344,8 @@ extension WorkspaceStore {
     /// instead of waiting for the next app launch.
     func applyAutomationPolicy() async {
         guard !demoMode else { return }
+        // Until the registration answers below, a health pass reads Login Items mid-change.
+        policyOperationsInFlight += 1
         // Off the main actor (L50), and awaited: a store read before the import fills it would
         // unregister the background item on the first launch after an upgrade.
         let importLegacy = importLegacySchedules
@@ -376,10 +378,12 @@ extension WorkspaceStore {
             }
             return registrar.status
         }.value
+        policyOperationsInFlight -= 1
         // The policy/store change above can change what schedules exist and
         // what "should have fired" means — recompute on the same chain so
-        // both the schedule list and the dead-man banner reflect it at once.
-        reloadFromDisk()
+        // both the schedule list and the dead-man banner reflect it at once. The reload leaves
+        // the pass to this call, which awaits it: its own would be overtaken by this one.
+        reloadFromDisk(refreshesHealth: false)
         await refreshAutomationHealth()
     }
 
@@ -1047,6 +1051,12 @@ extension WorkspaceStore {
     private func maybeNotifyOverdue(issues: [AutomationHealthIssue], profile: String) async {
         let overdue = issues.filter { $0.kind == .overdue || $0.kind == .tickerDisabled }
         guard !overdue.isEmpty else { return }
+        // The one place the app claims the day's card, so the one place to hold it back: a card
+        // cannot be withdrawn, and its day stamp keeps a later, real one from going out. A
+        // registration under way reads as "not registered"; the pass `applyAutomationPolicy`
+        // ends with reports whatever it leaves. (The tick's own digest, `HeadlessRun`, filters to
+        // `.overdue` and never reads the ticker, so it cannot send this card.)
+        guard policyOperationsInFlight == 0 else { return }
         // A case variant is never active, but its webhook and stamp would be another spelling's.
         guard ProfileService.caseVariantWorkspace(of: profile) == nil,
               let notify = SharedConfigPin.effectiveNotify(

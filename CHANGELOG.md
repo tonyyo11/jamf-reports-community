@@ -585,6 +585,7 @@ versions in this repository map to git tags.
 - Connecting a Protect or Security Cloud profile to an older workspace file whose jamf-cli profile cannot be read no longer guesses the Platform slot into the new profiles block: the app says jamf-cli could not read the profile and leaves config.yaml as it was. Connecting a Platform profile asks nothing of jamf-cli and is never held up by it.
 - A config.yaml that appears while a workspace is set up is left alone, and the run log now says so in words that fit every case. A refused workspace link is named by its folder in the run log, not its path.
 - A link planted at a workspace, run-log, change-log or merged-workspaces folder name after the app checked it is refused instead of followed when the folder is made owner-only. A folder the app cannot open is logged and the workspace is still set up.
+- Changing the automation setting no longer sends the "Automation is off" card while the background item is still being registered, when it read as off before Login Items had answered and used up that day's card. The setting is applied with one check instead of two, so the banner and the schedule rows are dated when the change finishes.
 
 ## [2.12.0] - 2026-11-23
 
