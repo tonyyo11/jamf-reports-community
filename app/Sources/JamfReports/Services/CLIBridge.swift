@@ -1805,7 +1805,7 @@ try await ReportEngine.inventoryCSV(
         do {
             return try ConfigLoader.load(from: url).thresholds?.resolvedStaleDays ?? 30
         } catch {
-            let reason = error.englishDescription
+            let reason = ConfigLoader.logText(for: error)
             AppLogger.cli.warning(
                 """
                 audit: config.yaml unreadable (\(reason, privacy: .private)); \

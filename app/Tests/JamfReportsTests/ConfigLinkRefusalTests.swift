@@ -223,6 +223,30 @@ final class ConfigLinkRefusalTests: XCTestCase {
 
     /// The Overview's alert rules read the file through the loader: a link is a config that did
     /// not load (the block says it fell back to the built-in levels), not no config.yaml.
+    func testTheLogLinesThatReportAConfigThatDidNotLoadNameNoPath() throws {
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        defer {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        }
+        let workspace = folder.appendingPathComponent("log-ws", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let elsewhere = folder.appendingPathComponent("elsewhere.yaml")
+        try good.write(to: elsewhere, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("config.yaml"), withDestinationURL: elsewhere)
+        let warnings = Warnings()
+        XCTAssertEqual(
+            ReportEngine.schoolStaleDays(profile: "log-ws") { warnings.add($0.text) }, 30)
+        let schoolLine = try XCTUnwrap(warnings.all.first)
+        XCTAssertTrue(schoolLine.contains("config.yaml is a link"), schoolLine)
+        XCTAssertFalse(schoolLine.contains(folder.lastPathComponent), schoolLine)
+        let failure = try XCTUnwrap(ProBackup.readConfig(profile: "log-ws").failure)
+        XCTAssertTrue(failure.contains("config.yaml is a link"), failure)
+        XCTAssertFalse(failure.contains(folder.lastPathComponent), failure)
+    }
+
     func testTheOverviewRulesCallALinkedConfigUnreadable() throws {
         let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
         setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
