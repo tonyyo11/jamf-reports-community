@@ -264,6 +264,7 @@ versions in this repository map to git tags.
 - The Management Settings tab gains a Restricted software section: the number of restricted-software records the login can read.
 - Group hygiene shows a dash in Members for a group the app has no member count for, where it showed a red 0, and sorts it last. A group the platform inventory lists with 0 members still shows 0.
 - A workspace's `config.yaml` that is a symbolic link, or a file with a second hard link, is no longer read. Since 2.10.1 the app read through such a link; now it reads the file only from inside the workspace folder. The Config tab, the doctor and the commands say that `config.yaml` is a link and what to do (replace the link with a copy of the file), and a scheduled run stops with the same words and exits 1, with no failure card. A workspace folder that is itself a link still loads, and jamf-cli's own config file is not affected.
+- A workspace merge no longer copies the source's backup folders into the workspace you merge into: they stay in the source folder the merge moves aside, and the finished message says so. A merge now stops and says which file to fix when a file it reads has another hard link, a status file cannot be read, or a file was swapped for a link while the merge ran, where it used to carry on.
 
 ### Removed
 

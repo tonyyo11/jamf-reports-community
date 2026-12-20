@@ -31,7 +31,9 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
         case replaceState
         /// State: the source side is newer and lacks this target file. It moves to `archive`.
         case archiveTarget
-        /// A backup folder the target lacks, copied whole with its `.jrc-host` stamp.
+        /// A backup folder the target lacks. No longer planned: a backup stays in the moved
+        /// source folder. Kept so a journal written by v2.12.0 still decodes; the executor
+        /// leaves the folder.
         case copyFolder
         case tail(Tail)
 
@@ -99,6 +101,20 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
         }
     }
 
+    /// The workspaces root in the form `url` is written in, which is what `BoundedFile`'s
+    /// `inside:` matches component by component: a plan's workspace folders have their links
+    /// resolved and its merged folder and archives do not, so one step can hold both. Nil when
+    /// `url` is below neither form.
+    static func workspacesRoot(
+        containing url: URL, root: URL = ProfileService.workspacesRoot()
+    ) -> URL? {
+        let path = url.standardizedFileURL.pathComponents
+        return [root, root.resolvingSymlinksInPath()].first { candidate in
+            let base = candidate.standardizedFileURL.pathComponents
+            return path.count > base.count && Array(path.prefix(base.count)) == base
+        }
+    }
+
     /// `path` as a URL when it is absolute, has no `..` and lies strictly below `base` (a
     /// component-wise check: `Jamf-Reports-evil` is not below `Jamf-Reports`), else nil.
     static func confined(_ path: String, under base: URL) -> URL? {
@@ -145,9 +161,13 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
         case noWorkspace(String)
         case sameWorkspace
         case unreadable(area: String, reason: String)
+        /// A file a step reads has another hard link; `path` runs from its workspace's folder name.
+        case hardLinked(path: String)
 
         var errorDescription: String? {
             switch self {
+            case .hardLinked(let path):
+                L("\(path) has another hard link, so it cannot be merged. Nothing was changed. Make an independent copy of it (duplicate it in Finder, delete the original, then rename the copy) and merge again.")
             case .noWorkspace(let name): "There is no workspace folder for \(name)."
             case .sameWorkspace: "A workspace cannot be merged into itself."
             case .unreadable(let area, let reason): "Cannot read \(area): \(reason)"
@@ -185,7 +205,7 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
         let sourceWS = WorkspacePaths.workspaceURL(for: sourceID, under: root)
         let targetWS = WorkspacePaths.workspaceURL(for: targetID, under: root)
         let builder = Builder(
-            source: source, target: target, merged: merged.path)
+            source: source, target: target, merged: merged.path, root: root)
         try builder.addAll(sourceWorkspace: sourceWS, targetWorkspace: targetWS)
         let tail = Tail.allCases.map {
             Step(area: .config, action: .tail($0), source: "", target: "")
@@ -233,26 +253,31 @@ private final class Builder {
     let target: String
     let merged: String
     let archive: URL
+    let root: URL
     var steps: [WorkspaceMergePlan.Step] = []
     var outside: [String] = []
 
     typealias Area = WorkspaceMergePlan.Area
 
-    init(source: String, target: String, merged: String) {
+    init(source: String, target: String, merged: String, root: URL) {
         self.source = source
         self.target = target
         self.merged = merged
+        self.root = root
         archive = URL(fileURLWithPath: merged, isDirectory: true).appendingPathComponent("archive")
     }
 
     func addAll(sourceWorkspace: URL, targetWorkspace: URL) throws {
+        // The snapshots area reads each config.yaml for its data folder, and the loader refuses a
+        // hard-linked one with its own English text: check first, so the sheet names the file.
+        try requireSingleLink(sourceWorkspace.appendingPathComponent("config.yaml"))
+        try requireSingleLink(targetWorkspace.appendingPathComponent("config.yaml"))
         try wrap("snapshots") { try addSnapshots() }
         try wrap("state") { try addState() }
         try wrap("summaries") { try addSummaries() }
         try wrap("chart history") { try addChartHistory() }
         try wrap("sofa") { try addSOFA() }
         try wrap("run history") { try addRunHistory() }
-        try wrap("backups") { try addBackups(sourceWorkspace, targetWorkspace) }
         try wrap("reports") { try addReports() }
         try noteOutside(sourceWorkspace)
     }
@@ -285,6 +310,8 @@ private final class Builder {
         let tgtDir = try WorkspacePaths.stateDir(for: target)
         let srcFiles = try Self.children(of: srcDir, directories: false)
         let tgtFiles = try Self.children(of: tgtDir, directories: false)
+        // Before the kinds: a `.last` that cannot be read would otherwise drop its kind unseen.
+        for name in srcFiles { try requireSingleLink(srcDir.appendingPathComponent(name)) }
         let kinds = Set((srcFiles + tgtFiles).filter { $0.hasSuffix(".last") }
             .map { String($0.dropLast(".last".count)) })
         func kind(of name: String) -> String? {
@@ -300,7 +327,7 @@ private final class Builder {
             guard let srcLast, tgtLast.map({ srcLast > $0 }) ?? true else { continue }
             let sourceNames = srcFiles.filter { Self.kindPrefix($0) == kind }
             for name in sourceNames {
-                _ = try Self.requireTargetClear(tgtDir, name, area: .state)
+                _ = try requireTargetClear(tgtDir, name, area: .state)
                 // Archive path named even when the target lacks the file: a collect may write
                 // it before the step runs.
                 steps.append(step(.state, .replaceState, srcDir, tgtDir, name, archived: true))
@@ -318,9 +345,10 @@ private final class Builder {
         _ = try Self.children(of: tgtDir, directories: false)  // refuses a linked folder
         var others: [String] = []
         for name in try Self.children(of: srcDir, directories: false) {
+            try requireSingleLink(srcDir.appendingPathComponent(name))
             let isCanonical = CloudStorage.isCanonicalSummaryFilename(name)
             let inTarget = isCanonical
-                ? try Self.requireTargetClear(tgtDir, name, area: .summaries) : false
+                ? try requireTargetClear(tgtDir, name, area: .summaries) : false
             if isCanonical, inTarget {
                 func archived(_ side: String) -> String {
                     WorkspaceMergePlan.summaryArchive(mergedFolder: merged, side: side, name: name)
@@ -367,32 +395,6 @@ private final class Builder {
                      archiveArea: "runHistory/status")
     }
 
-    private func addBackups(_ srcWS: URL, _ tgtWS: URL) throws {
-        let srcDir = try WorkspacePaths.confinedFolder(["backups"], under: srcWS)
-        let tgtDir = try WorkspacePaths.confinedFolder(["backups"], under: tgtWS)
-        let have = Set(try Self.children(of: tgtDir, directories: true))
-        let copying = try Self.children(of: srcDir, directories: true)
-            .filter { !$0.hasPrefix(".") && !have.contains($0) }
-        // Scheduled backups past the newest `defaultKeepCount` of both folders together would
-        // make the target's next prune delete its own; they stay in the moved source folder.
-        // A name with no parseable stamp is never pruned by order, so it is copied.
-        var pool: [(key: (Date, Int), name: String?)] = []
-        var dropped = Set<String>()
-        for (dir, names, fromSource) in [(tgtDir, Array(have), false), (srcDir, copying, true)] {
-            for name in names where BackupMaintenance.isScheduledBackup(dir.appendingPathComponent(name)) {
-                guard let stamp = CloudStorage.backupDirectoryTimestamp(name: name) else { continue }
-                pool.append(((stamp.date, stamp.sequence), fromSource ? name : nil))
-                if fromSource { dropped.insert(name) }
-            }
-        }
-        dropped.subtract(pool.sorted { $0.key > $1.key }.prefix(BackupMaintenance.defaultKeepCount)
-            .compactMap(\.name))
-        for name in copying where !dropped.contains(name) {
-            try Self.requireNotLink(srcDir.appendingPathComponent(name))
-            steps.append(step(.backups, .copyFolder, srcDir, tgtDir, name))
-        }
-    }
-
     private func addReports() throws {
         guard let srcDir = WorkspacePaths.readableReportsDir(for: source) else {
             throw WorkspaceMergePlan.PlanError.unreadable(
@@ -421,6 +423,7 @@ private final class Builder {
     func differingKeys(source sourceWS: URL, target targetWS: URL) throws -> [String] {
         func mapping(_ ws: URL) throws -> [String: Any] {
             let file = ws.appendingPathComponent("config.yaml")
+            try requireSingleLink(file)
             do {
                 return try ConfigLoader.rawMapping(fromYAML: ConfigLoader.readText(at: file))
             } catch {
@@ -453,13 +456,14 @@ private final class Builder {
         for rel in rels {
             let src = srcRoot.appendingPathComponent(rel)
             let tgt = tgtRoot.appendingPathComponent(rel)
-            let exists = try Self.requireTargetClear(tgtRoot, rel, area: area)
+            try requireSingleLink(src)
+            let exists = try requireTargetClear(tgtRoot, rel, area: area)
             guard exists else {
                 steps.append(step(area, .copy, srcRoot, tgtRoot, rel, archived: true,
                                   archiveArea: archiveArea))
                 continue
             }
-            guard let a = BoundedFile.sha256Hex(src), let b = BoundedFile.sha256Hex(tgt) else {
+            guard let a = hash(src), let b = hash(tgt) else {
                 throw WorkspaceMergePlan.PlanError.unreadable(
                     area: area.rawValue, reason: "could not hash \(ConfigSchema.displayText(rel))")
             }
@@ -468,22 +472,49 @@ private final class Builder {
         }
     }
 
+    /// SHA-256 of the regular file at `url`, read below the workspaces root; nil when refused.
+    private func hash(_ url: URL) -> String? {
+        WorkspaceMergePlan.workspacesRoot(containing: url, root: root)
+            .flatMap { BoundedFile.fingerprint(url, inside: $0)?.sha256 }
+    }
+
+    /// Refuses a source file a step will read when it has another hard link.
+    private func requireSingleLink(_ url: URL) throws {
+        try Self.requireSingleLink(url, root: root)
+    }
+
+    private static func requireSingleLink(_ url: URL, root: URL) throws {
+        var info = stat()
+        guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_nlink > 1 else { return }
+        guard let inside = WorkspaceMergePlan.workspacesRoot(containing: url, root: root) else {
+            let name = ConfigSchema.displayText(url.lastPathComponent)
+            throw WorkspaceMergePlan.PlanError.unreadable(
+                area: "files", reason: L("\(name) is not in the workspaces folder"))
+        }
+        let base = inside.standardizedFileURL.pathComponents.count
+        let shown = url.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")
+        throw WorkspaceMergePlan.PlanError.hardLinked(path: shown)
+    }
+
     /// Refuses a link anywhere on the target path and a non-file at its end; true when a
     /// regular file is there. A copy must never write through a link.
-    private static func requireTargetClear(_ root: URL, _ rel: String, area: Area) throws -> Bool {
+    private func requireTargetClear(_ root: URL, _ rel: String, area: Area) throws -> Bool {
         var current = root
-        try requireNotLink(current)
+        try Self.requireNotLink(current)
         let parts = rel.split(separator: "/").map(String.init)
         for (index, part) in parts.enumerated() {
             current.appendPathComponent(part)
-            try requireNotLink(current)
+            try Self.requireNotLink(current)
             if index == parts.count - 1, FileManager.default.fileExists(atPath: current.path),
-               !isRegular(current) {
+               !Self.isRegular(current) {
                 throw WorkspaceMergePlan.PlanError.unreadable(
                     area: area.rawValue, reason: "\(ConfigSchema.displayText(rel)) in the target is not a regular file")
             }
         }
-        return isRegular(current)
+        // A step reads this file, so a second hard link refuses the merge here, not mid-run.
+        if Self.isRegular(current) { try Self.requireSingleLink(current, root: self.root) }
+        return Self.isRegular(current)
     }
 
     /// `archived` puts the archive path under `<merged>/archive/<area>/<rel>` (R13). The
