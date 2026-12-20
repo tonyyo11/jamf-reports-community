@@ -341,7 +341,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
                 scope: FleetScope(excludesUnmanaged: true), keys: keys)?.computers?.matched
         }
         XCTAssertEqual(try share(try XCTUnwrap(landed.scopeKeys)), .init(met: 1, of: 1))
-        XCTAssertNotEqual(try share(nil), .init(met: 1, of: 1), "set up: a rebuild drops Mac 10")
+        XCTAssertNil(try share(nil), "set up: a rebuild drops Mac 10 and its Protect row")
     }
 
     func testADayKeptAsItWasLeavesNoKeysForTheFinalizeToCountUnder() throws {

@@ -44,8 +44,8 @@ final class FleetChangeCollectTests: XCTestCase {
             "\(kind)_\(GoldenFleetClock.stamp(yesterday)).json"))
     }
 
-    /// The day the collect names and the day the summary is read from are one instant, so a run
-    /// that crosses midnight reads the file it wrote.
+    /// The day the collect names and the day the summary is read from are one instant: it is
+    /// taken once, when the test case is created, and passed to the collect as its clock.
     private let now = Date()
 
     private func todaysSummary() throws -> DailySummary {
