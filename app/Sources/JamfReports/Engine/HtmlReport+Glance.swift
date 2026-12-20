@@ -281,9 +281,11 @@ extension HtmlReport {
         if p0 > 0 {
             // The Macs behind the gaps, when the device rows account for every gap.
             let macs = inputs.p0Gaps.listedGaps == p0 ? inputs.p0Gaps.macs.count : 0
-            // Counted in the security report's rows; the header's count is the computers list's
-            // when the two differ, so the sentence names its source then.
-            let source = inputs.macCountsDiffer ? " in the security report" : ""
+            // Counted in the security report's rows, over every Mac; the header's count is the
+            // computers list's, or the kept Macs' with the scope on, so the sentence names its
+            // source then.
+            let headerDiffers = inputs.macCountsDiffer || inputs.scopeRun?.keptMacs != nil
+            let source = headerDiffers ? " in the security report" : ""
             let onMacs = macs > 0
                 ? " on " + HtmlSectionFormatters.plural(macs, "Mac") + source : ""
             add(.securityTiles, .security, p0 == 1

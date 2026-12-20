@@ -210,6 +210,17 @@ final class FleetScopeHtmlTests: XCTestCase {
         XCTAssertFalse(whole.totalIsWholeFleet)
     }
 
+    /// The P0 Macs are counted over every Mac in the security report; with the switch on the
+    /// header counts the kept Macs, so the sentence names its source. Off, the counts agree.
+    func testTheP0SentenceNamesTheSecurityReportOnlyWhenTheHeaderCountsOtherMacs() throws {
+        for (yaml, named) in [(on, true), (nil, false)] as [(String?, Bool)] {
+            let (report, built) = try inputs(yaml)
+            let text = report.attentionItems(built, shown: Set(SectionID.allCases))
+                .map(\.text).first { $0.contains("P0 security gap") }
+            XCTAssertEqual(text?.contains(" in the security report") == true, named, text ?? "nil")
+        }
+    }
+
     func testTheSwitchOffBuildsNoScopeAndKeepsEveryList() throws {
         let (_, whole) = try inputs()
         XCTAssertNil(whole.scopeRun)
