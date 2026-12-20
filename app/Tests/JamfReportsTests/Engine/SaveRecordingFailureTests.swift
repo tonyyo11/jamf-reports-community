@@ -22,6 +22,12 @@ final class SaveRecordingFailureTests: XCTestCase {
             Data("[]".utf8), kind: "security-risk", dataDir: dataDir, exitCode: 0,
             stateStore: store, at: Date(), onLine: { lines.all.append($0.text) }))
         XCTAssertEqual(store.lastFailureExitCode(for: "security-risk"), 0)
+        let cause = try XCTUnwrap(store.cause(for: "security-risk"))
+        XCTAssertEqual(cause.kind, .other)
+        XCTAssertEqual(cause.hint, FailureCause.snapshotNotWritten(exitCode: 0).hint)
+        XCTAssertTrue(ReportEngine.causeSuffix(cause).contains("could not be written"))
+        XCTAssertEqual(cause.label, "the snapshot could not be written on this Mac")
+        XCTAssertEqual(FailureCause(kind: .other, names: [], hint: nil, exitCode: 0).label, "exit 0")
         XCTAssertTrue(lines.all.contains { $0.hasPrefix("[fail] security-risk:") }, "\(lines.all)")
     }
 }

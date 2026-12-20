@@ -107,10 +107,15 @@ final class SourceTimingHoldWatchTests: XCTestCase {
     private final class Answers: @unchecked Sendable {
         private let lock = NSLock()
         private var remaining: [String?]
+        private var asked = 0
         init(_ remaining: [String?]) { self.remaining = remaining }
         func next() -> String? {
-            lock.withLock { remaining.isEmpty ? nil : remaining.removeFirst() }
+            lock.withLock {
+                asked += 1
+                return remaining.isEmpty ? nil : remaining.removeFirst()
+            }
         }
+        var timesAsked: Int { lock.withLock { asked } }
     }
 
     func testAHoldThatEndsClearsTheNoteWithoutReopeningTheScreen() async {
@@ -118,6 +123,8 @@ final class SourceTimingHoldWatchTests: XCTestCase {
         let model = SourceTimingCardModel(holdReader: { answers.next() })
         await model.watchHold(every: .milliseconds(1))
         XCTAssertNil(model.holdRefusal)
+        // The note starts empty, so nil alone passes for a watch that never asked.
+        XCTAssertEqual(answers.timesAsked, 3, "asked until the answer was nil, no more")
     }
 
     func testWatchingEndsWhenTheTaskIsCancelled() async {
@@ -127,5 +134,74 @@ final class SourceTimingHoldWatchTests: XCTestCase {
         task.cancel()
         await task.value
         XCTAssertEqual(model.holdRefusal, "held for good")
+    }
+}
+
+/// The live login gate answers from the pin for the two logins it holds, and by product: a
+/// swapped case, a dropped case or a gate never run would let a changed login be timed.
+final class SourceTimingLiveLoginGateTests: XCTestCase {
+    nonisolated(unsafe) private var root: URL!
+    private let profile = "timinggate"
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("timing-gate-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(profile, isDirectory: true),
+            withIntermediateDirectories: true)
+        addTeardownBlock { [root] in try? FileManager.default.removeItem(at: root!) }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try super.tearDownWithError()
+    }
+
+    private func writeLogins(protect: String, securityCloud: String) throws {
+        try """
+        shared_workspace:
+          enabled: true
+        profiles:
+          jamf_pro: \(profile)
+          protect: \(protect)
+          security_cloud: \(securityCloud)
+        """.write(
+            to: root.appendingPathComponent("\(profile)/config.yaml"),
+            atomically: true, encoding: .utf8)
+    }
+
+    func testTheLiveGateHoldsEachLoginToItsOwnPinnedName() throws {
+        let support = AppSupport.directory()
+        try writeLogins(protect: "protect-a", securityCloud: "cloud-a")
+        try SharedConfigPin.confirm(
+            profile: profile,
+            drifts: SharedConfigPin.check(profile: profile, appSupport: support).drifts,
+            appSupport: support)
+        let allowed = SourceTimingService.Dependencies.live.loginAllowed
+        XCTAssertTrue(allowed(profile, .protect, "protect-a"))
+        XCTAssertTrue(allowed(profile, .securityCloud, "cloud-a"))
+        XCTAssertFalse(allowed(profile, .protect, "someone-elses"))
+        XCTAssertFalse(allowed(profile, .securityCloud, "someone-elses"))
+        XCTAssertFalse(allowed(profile, .protect, "cloud-a"), "each login keeps its own pin")
+        XCTAssertFalse(allowed(profile, .securityCloud, "protect-a"))
+        for product in [CollectSourcesPlan.Product.jamfPro, .school, .platformAPI, .other] {
+            XCTAssertTrue(allowed(profile, product, "anything"), "\(product) has no pinned login")
+        }
+    }
+
+    func testTheLiveGateRefusesALoginAPeerChangedAfterItWasConfirmed() throws {
+        let support = AppSupport.directory()
+        try writeLogins(protect: "protect-a", securityCloud: "cloud-a")
+        try SharedConfigPin.confirm(
+            profile: profile,
+            drifts: SharedConfigPin.check(profile: profile, appSupport: support).drifts,
+            appSupport: support)
+        try writeLogins(protect: "protect-b", securityCloud: "cloud-a")
+        let allowed = SourceTimingService.Dependencies.live.loginAllowed
+        XCTAssertFalse(allowed(profile, .protect, "protect-b"), "a new name waits for Confirm")
+        XCTAssertFalse(allowed(profile, .protect, "protect-a"), "the key drifted")
+        XCTAssertTrue(allowed(profile, .securityCloud, "cloud-a"), "the other login is unchanged")
     }
 }

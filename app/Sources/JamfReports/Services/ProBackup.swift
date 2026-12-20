@@ -37,7 +37,7 @@ enum ProBackup {
                 failure: nil)
         } catch {
             return ConfigRead(
-                config: nil, failure: LogRedactor.redact(error.localizedDescription))
+                config: nil, failure: LogRedactor.redact(error.englishDescription))
         }
     }
 

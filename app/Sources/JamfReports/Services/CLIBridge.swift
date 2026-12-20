@@ -1420,7 +1420,7 @@ try await ReportEngine.schoolGenerateReport(
                         return DeviceDetailResult(data: data, fromCache: false, cacheURL: nil)
                     }
                 } catch {
-                    let reason = error.localizedDescription
+                    let reason = error.englishDescription
                     AppLogger.cli.warning(
                         "deviceDetail: could not read staged output: \(reason, privacy: .private)"
                     )
@@ -1488,7 +1488,7 @@ try await ReportEngine.schoolGenerateReport(
             try AtomicInstall.write(data, to: cache, mode: 0o600)
             return true
         } catch {
-            let reason = error.localizedDescription
+            let reason = error.englishDescription
             AppLogger.cli.warning(
                 "deviceDetail: cache write failed: \(reason, privacy: .private)"
             )
@@ -1805,7 +1805,7 @@ try await ReportEngine.inventoryCSV(
         do {
             return try ConfigLoader.load(from: url).thresholds?.resolvedStaleDays ?? 30
         } catch {
-            let reason = error.localizedDescription
+            let reason = error.englishDescription
             AppLogger.cli.warning(
                 """
                 audit: config.yaml unreadable (\(reason, privacy: .private)); \
@@ -2510,7 +2510,7 @@ try await ReportEngine.inventoryCSV(
                         "the count of scheduled backups that run before this choice is needed "
                             + "could not be saved on this Mac",
                         .asking, place: place,
-                        detail: LogRedactor.redact(error.localizedDescription))
+                        detail: LogRedactor.redact(error.englishDescription))
                 }
             }
             let message = ProBackup.choiceNeededMessage(place: place, runsLeft: left)
@@ -2835,15 +2835,16 @@ try await ReportEngine.inventoryCSV(
             if let known { kind = known } else {
                 kind = await Task.detached { ProfilesConfigWriter.NewWorkspace.of(profile) }.value
             }
+            let wrote: Bool
             do {
-                try ReportEngine.initializeWorkspace(
+                wrote = try ReportEngine.initializeWorkspace(
                     profile: profile,
                     workspacesRoot: ProfileService.workspacesRoot(),
                     kind: kind,
                     onLine: onLine
                 )
             } catch {
-                let reason = error.localizedDescription
+                let reason = error.englishDescription
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile): \(reason)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
@@ -2852,6 +2853,14 @@ try await ReportEngine.inventoryCSV(
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
+            }
+            // A config.yaml a peer's sync landed first is theirs: this call did not write it, so
+            // it does not edit it; the next collect reconciles it as it does any existing file.
+            if !wrote {
+                onLine(.init(timestamp: Date(), level: .info,
+                             text: "[info] config.yaml came from another Mac while the workspace "
+                                + "was set up; left as it is"))
+                return
             }
         }
         try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)

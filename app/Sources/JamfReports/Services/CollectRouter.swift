@@ -801,6 +801,12 @@ enum CollectRouter {
             + "confirmation on this Mac (Config Doctor)"
     }
 
+    /// The sentence for a backup of a Jamf School login nobody has collected: no config.yaml says
+    /// so yet, and the backup makes none.
+    static func unpreparedSchoolBackupReason(profile: String) -> String {
+        "`pro backup` is a Jamf Pro command and '\(profile)' is a Jamf School login"
+    }
+
     /// Why `pro backup` has nothing to do for a Jamf School workspace; the scheduled skip, the
     /// CLI `backup` and `schedules add --mode backup` all say this.
     static func schoolBackupReason(profile: String) -> String {

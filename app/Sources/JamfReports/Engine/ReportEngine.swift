@@ -4257,7 +4257,8 @@ struct ReportEngine: Sendable {
             // that caused it would be the one kind with no record of having
             // failed — and its cadence boundary would stay wherever the last
             // success left it.
-            stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart)
+            stateStore?.record(.failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                cause: .snapshotNotWritten(exitCode: outcome.exitCode))
             onLine(.init(timestamp: Date(), level: .fail,
                 text: "[fail] \(kind): snapshot could not be written — "
                     + error.englishDescription))
@@ -5454,55 +5455,41 @@ struct ReportEngine: Sendable {
 
     /// Initialize a workspace directory for `profile` under `workspacesRoot`.
     ///
-    /// Creates the standard subdirectory tree and, when none exists, the minimal `config.yaml`
-    /// onboarding writes (`ScaffoldService.writeMinimalConfig`), with the `profiles:` block for
-    /// what jamf-cli says the profile is (D3), so binding the new workspace writes nothing. No
-    /// example agents, EAs or compliance columns: setup and Config Doctor walk people through
-    /// those.
+    /// Creates the standard subdirectory tree (`WorkspacePaths.createWorkspaceFolders`, which
+    /// refuses a link at a subfolder) and, when none exists, the minimal `config.yaml` onboarding
+    /// writes (`ScaffoldService.writeMinimalConfig`), with the `profiles:` block for what
+    /// jamf-cli says the profile is (D3), so binding the new workspace writes nothing. No example
+    /// agents, EAs or compliance columns: setup and Config Doctor walk people through those.
+    /// Returns whether this call wrote the config.yaml: false when one was already there, a peer's
+    /// synced copy that landed meanwhile included.
+    @discardableResult
     static func initializeWorkspace(
         profile: String,
         workspacesRoot: URL,
         kind: ProfilesConfigWriter.NewWorkspace? = nil,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
-    ) throws {
+    ) throws -> Bool {
         let workspace = WorkspacePaths.workspaceURL(
             for: try WorkspaceID(validating: profile), under: workspacesRoot)
-        let fm = FileManager.default
-        // New until its config.yaml is written: a run's log folder can be made first.
-        let isNew = !fm.fileExists(atPath: workspace.appendingPathComponent("config.yaml").path)
-        let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
-        let paths = [
-            workspace,
-            workspace.appendingPathComponent("jamf-cli-data", isDirectory: true),
-            workspace.appendingPathComponent("Generated Reports", isDirectory: true),
-            workspace.appendingPathComponent("automation", isDirectory: true),
-            workspace.appendingPathComponent("automation/logs", isDirectory: true),
-            workspace.appendingPathComponent("snapshots", isDirectory: true),
-        ]
-        for url in paths {
-            try fm.createDirectory(at: url, withIntermediateDirectories: true, attributes: attrs)
-            do {
-                try fm.setAttributes(attrs, ofItemAtPath: url.path)
-            } catch {
-                AppLogger.collect.warning(
-                    "initializeWorkspace: setAttributes failed for \(url.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
-                )
-            }
-        }
+        let isNew = WorkspacePaths.isNewWorkspace(workspace)
+        try WorkspacePaths.createWorkspaceFolders(at: workspace)
 
-        // Kept out of Spotlight from the start, as onboarding's workspaces are; a folder that
-        // was already there keeps whatever its owner chose.
+        // Kept out of Spotlight from the start, as onboarding's workspaces are; a workspace that
+        // has a config.yaml keeps whatever its owner chose.
         if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         let configURL = workspace.appendingPathComponent("config.yaml")
         // Exclusive, so a config.yaml (or a link) already there, or one a peer's sync lands
         // meanwhile, is kept, never replaced.
+        var wrote = false
         if let written = try ScaffoldService.createMinimalConfigIfAbsent(
             at: configURL, profile: profile, workspace: kind ?? .of(profile)) {
             SharedConfigPin.confirmWrittenConfig(written, at: configURL, profile: profile)
+            wrote = true
         }
         onLine(.init(timestamp: Date(), level: .ok,
                      text: "[ok] workspace initialized at \(workspace.path)"))
+        return wrote
     }
 
     // MARK: - Private helpers
@@ -6091,7 +6078,8 @@ struct ReportEngine: Sendable {
         do {
             try saveSnapshot(data: data, kind: kind, dataDir: dataDir)
         } catch {
-            stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart)
+            stateStore?.record(.failed(exitCode: exitCode), report: kind, at: collectStart,
+                cause: .snapshotNotWritten(exitCode: exitCode))
             onLine(.init(timestamp: Date(), level: .fail,
                 text: "[fail] \(kind): snapshot could not be written — "
                     + error.englishDescription))

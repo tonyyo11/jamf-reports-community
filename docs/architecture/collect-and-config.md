@@ -786,14 +786,23 @@ shared-config pin again just before it runs (`Dependencies.loginAllowed`), as co
 stderr is reduced line by line to an allow-list
 (`SourceTimingParser`: method, templated path, integer `page` and `page-size`, status, times,
 sizes); no line is stored, the configured server URL's own path comes off first (`basePaths`), the host and every path
-segment that is not a plain word or a version become `{id}`, and `LogRedactor.redactedForSharing`
-runs over each stored path. A `[resp body …]` line is given to a call only while no earlier body is
+segment that is not a plain lowercase word, a version or the Classic root become `{id}`, as does
+the segment after a selector word (a name, serial, UDID, user, group, `match`) and, in a Classic
+path (`/JSSResource`), every second segment after the resource, by position. A path keeps 16
+segments and starts at the last API root of the row's product (`api`, `uapi`, `JSSResource`, and
+for Protect and Security Cloud `app`, `risk` and `graphql`; a call with no root starts at its last
+version, else becomes `/{id}`), then `LogRedactor.redactedForSharing` runs over each stored path.
+A `[resp body …]` line is given to a call only while no earlier body is
 still owed. The record (`SourceTiming`) is `source-timing.json` under `WorkspacePaths.diagnosticsDir`:
 newest run only, 0600 through `AtomicInstall.write` inside the hold, so a second run cannot write
 between this run's last command and its write; per Mac and outside the workspace; a run that measured
 nothing leaves the last file. A saved file whose times are not finite or are over a day reads as
-unreadable (`SourceTiming.isWithinBounds`). The run writes no snapshot, state file or run log, and the card is cleared by
-`sourceChanged()`.
+unreadable (`SourceTiming.isWithinBounds`); a run whose record is out of bounds keeps the last
+file (`Saved.notKept`). The record is cut to fit the 1 MB `BoundedFile` read cap, the fastest calls
+dropped first (`callsSeen` still counts them all). `SourceTimingService.forget(profile:)` removes
+the file when a workspace or login is removed (`ProfileService`) and when a workspace merge removes
+its source workspace (`WorkspaceMergeExecutor`). The run writes no snapshot, state file or run log,
+and the card is cleared by `sourceChanged()`.
 
 **Jamf Protect in backups (2.11).** A Jamf Pro workspace with `protect.enabled` and a
 `protect.profile` backs up Protect with every `CLIBridge.backup` (the Backups screen, the

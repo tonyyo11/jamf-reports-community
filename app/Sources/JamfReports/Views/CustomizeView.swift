@@ -335,7 +335,7 @@ struct CustomizeView: View {
                 applySaved = false
             } catch {
                 AppLogger.ui.warning(
-                    "CustomizeView: save failed: \(error.localizedDescription, privacy: .private)"
+                    "CustomizeView: save failed: \(error.englishDescription, privacy: .private)"
                 )
                 saveError = error.localizedDescription
             }

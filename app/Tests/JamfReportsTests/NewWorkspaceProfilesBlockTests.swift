@@ -1,3 +1,4 @@
+import ArgumentParser
 import Foundation
 import XCTest
 @testable import JamfReports
@@ -10,17 +11,26 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        // Under home, not /var: `scaffold --out` refuses a system folder.
-        root = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("jrc-new-block-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        try useRoot(under: FileManager.default.temporaryDirectory)
     }
 
     override func tearDownWithError() throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        try? FileManager.default.removeItem(at: root)
         try super.tearDownWithError()
+    }
+
+    private nonisolated func useRoot(under parent: URL) throws {
+        let folder = parent.appendingPathComponent("jrc-new-block-\(UUID().uuidString)",
+                                                   isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        root = folder
+        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+    }
+
+    /// `scaffold --out` refuses a system folder, so the tests that run it root under home.
+    private nonisolated func useHomeRoot() throws {
+        try useRoot(under: FileManager.default.homeDirectoryForCurrentUser)
     }
 
     private func config(_ name: String) throws -> String {
@@ -34,7 +44,7 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
 
     func testTheKindComesFromJamfCLIsRecordOfTheProfile() {
         typealias Kind = ProfilesConfigWriter.NewWorkspace
-        XCTAssertEqual(Kind.of("p") { _ in nil }, Kind(platform: true))
+        XCTAssertEqual(Kind.of("p") { _ in nil }, Kind(unreadable: true))
         XCTAssertEqual(Kind.of("p") { _ in
             .init(authMethod: "oauth2", isTenantLevel: false, product: .pro) }, Kind())
         XCTAssertEqual(Kind.of("p") { _ in
@@ -45,18 +55,16 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
             Kind(school: true))
     }
 
-    func testInitializeWritesTheBlockAndTheBindingLeavesItAlone() async throws {
+    /// jamf-cli's record of the profile cannot be read (under test it never is), so no path that
+    /// makes a config.yaml guesses a product: the file starts on the old key with no block, and
+    /// the binding that follows finds the profile already named.
+    func testInitializeWritesNoBlockForAnUnreadableProfileAndBindingLeavesItAlone() async throws {
         let lines = LineBox()
         _ = try await CLIBridge().initializeWorkspace(profile: "acme") {
             lines.value.append($0.text)
         }
         let first = try config("acme")
-        let env = try environment("acme")
-        XCTAssertEqual(env.source, .profilesBlock)
-        XCTAssertEqual(env.jamfPro, "acme")
-        XCTAssertFalse(first.contains("  profile:"))
-        let loaded = try ConfigLoader.loadFromString(first)
-        XCTAssertEqual(ConfigDoctorService.oldKeyRows(environment: env, config: loaded), [])
+        try assertNoBlock(first, workspace: "acme")
 
         _ = try await CLIBridge().initializeWorkspace(profile: "acme") {
             lines.value.append($0.text)
@@ -64,6 +72,50 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         XCTAssertEqual(try config("acme"), first)
         XCTAssertFalse(lines.value.contains { $0.contains("set jamf_cli.profile") },
                        "\(lines.value)")
+    }
+
+    /// The same for every other path that writes the new workspace's file from that read.
+    func testNoWriterPathWritesABlockForAProfileItCannotRead() async throws {
+        try useHomeRoot()
+        try ReportEngine.initializeWorkspace(profile: "engine", workspacesRoot: root) { _ in }
+        try assertNoBlock(try config("engine"), workspace: "engine")
+
+        try await CLIBridge().ensureWorkspace(profile: "ensured") { _ in }
+        try assertNoBlock(try config("ensured"), workspace: "ensured")
+
+        let scaffolded = root.appendingPathComponent("scaffolded/config.yaml")
+        try await Scaffold.parse(["--out", scaffolded.path]).run()
+        try assertNoBlock(try config("scaffolded"), workspace: "scaffolded")
+
+        let direct = root.appendingPathComponent("direct", isDirectory: true)
+        try FileManager.default.createDirectory(at: direct, withIntermediateDirectories: true)
+        let written = try XCTUnwrap(ScaffoldService.createMinimalConfigIfAbsent(
+            at: direct.appendingPathComponent("config.yaml"), profile: "direct",
+            workspace: .of("direct") { _ in nil }))
+        try assertNoBlock(written, workspace: "direct")
+    }
+
+    /// The file routes as every old-shape file does: the workspace's own profile for Jamf Pro and
+    /// for the Platform kinds, skipped by its auth method when that is known.
+    func testTheFileForAnUnreadableProfileRoutesAsAnOldShapeFile() throws {
+        let yaml = ScaffoldService.minimalConfigYAML(
+            profile: "gateway", eas: [], workspace: .init(unreadable: true))
+        let config = try ConfigLoader.loadFromString(yaml)
+        let id = try XCTUnwrap(WorkspaceID("gateway"))
+        XCTAssertEqual(ReportEngine.platformRoute(config: config, workspace: id),
+                       .workspaceProfile)
+    }
+
+    private func assertNoBlock(
+        _ text: String, workspace: String, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        XCTAssertFalse(text.contains("profiles:"), workspace, file: file, line: line)
+        XCTAssertTrue(text.contains("  profile: \"\(workspace)\""), workspace,
+                      file: file, line: line)
+        let env = EnvironmentProfiles.resolve(
+            config: try ConfigLoader.loadFromString(text), workspace: workspace)
+        XCTAssertEqual(env.source, .legacyKeys, workspace, file: file, line: line)
+        XCTAssertEqual(env.jamfPro, workspace, file: file, line: line)
     }
 
     /// Every new workspace is kept out of Spotlight from the start, not from the next upgrade.
@@ -78,7 +130,7 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         }
     }
 
-    /// A run's log folder can exist before its workspace is initialized; the workspace is still new.
+    /// A run's log folder can exist before its workspace is initialized; the workspace is new.
     func testAWorkspaceWhoseLogFolderWasMadeFirstStillGetsTheMarker() throws {
         let logs = root.appendingPathComponent("early/automation/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
@@ -182,13 +234,16 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         XCTAssertEqual(try config("kept"), kept)
     }
 
-    func testScaffoldWritesTheBlockOnlyForAWorkspacesOwnConfig() async throws {
+    /// A workspace's own config names the workspace (here on the old key, since the profile
+    /// cannot be read under test); one anywhere else names none.
+    func testScaffoldNamesTheWorkspaceOnlyInAWorkspacesOwnConfig() async throws {
+        try useHomeRoot()
         try FileManager.default.createDirectory(
             at: root.appendingPathComponent("ws"), withIntermediateDirectories: true)
         try await Scaffold.parse(["--out", root.appendingPathComponent("ws/config.yaml").path])
             .run()
         XCTAssertEqual(try environment("ws").jamfPro, "ws")
-        XCTAssertFalse(try config("ws").contains("  profile:"))
+        XCTAssertTrue(try config("ws").contains("  profile: \"ws\""))
 
         let loose = root.appendingPathComponent("elsewhere/nested/config.yaml")
         try await Scaffold.parse(["--out", loose.path]).run()

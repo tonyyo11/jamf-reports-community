@@ -22,6 +22,8 @@ struct SourcesView: View {
     @State private var showingEAWalkthrough = false
     @State private var showingReauth = false
     @State private var sourcesPlan: CollectSourcesPlan?
+    /// config.yaml is there and does not decode, so there is no plan to show.
+    @State private var configUnreadable = false
     /// Newest snapshot per kind, read off the main actor when the plan is built.
     @State private var cachedAt: [String: Date] = [:]
     @State private var expandedProducts: Set<CollectSourcesPlan.Product> = []
@@ -231,6 +233,10 @@ struct SourcesView: View {
                     if !sources.isEmpty { sourceGroup(product, sources) }
                 }
             }
+        } else if configUnreadable {
+            Text(CollectSourcesPlanAssembly.unreadableConfigText)
+                .font(.caption)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
         } else {
             Text("Reading what this workspace collects…")
                 .font(.caption)
@@ -867,6 +873,7 @@ struct SourcesView: View {
         environmentCard = nil
         unassigned = []
         sourcesPlan = nil
+        configUnreadable = false
         families = []
         cachedAt = [:]
         schoolPlatformCheck = nil
@@ -952,42 +959,61 @@ struct SourcesView: View {
         let version = workspace.jamfCLIVersion
         let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
         Task {
-            let (plan, dates, school, card) = await Task.detached(priority: .userInitiated) {
-                let config = ProfileService.workspaceURL(for: profile).flatMap {
-                    try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-                }
-                let assembled = CollectSourcesPlanAssembly.build(
-                    profile: profile, config: config, installedVersion: version,
-                    skipExpensive: skipExpensive,
-                    authResolver: { ProfileAuthMethod.resolve(profile: $0) },
-                    advisoryCauses: { StateFileStore.advisoryCauses(profile: $0) },
-                    fleetState: {
-                        FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile))
-                    })
-                let plan = assembled.plan
-                let environment = assembled.environment
-                let school = assembled.product == .jamfSchool ? assembled.workspaceAuth : nil
-                // The derived Platform slot can equal the MDM profile: resolve each name once.
-                var resolved: [String: ProfileAuthMethod.Resolved?] = [:]
-                let card = EnvironmentCardState.build(
-                    workspace: profile, environment: environment,
-                    resolve: { name in
-                        if let known = resolved[name] { return known }
-                        let value = ProfileAuthMethod.resolve(profile: name)
-                        resolved[name] = value
-                        return value
-                    },
-                    newest: { Self.newestSnapshot(of: $0, profile: profile) },
-                    drifted: SharedConfigPin.check(profile: profile, persist: false).isDrifted)
-                return (plan, Self.newestSnapshots(
-                    kinds: plan.sources.map(\.kind), profile: profile), school, card)
+            let read = await Task.detached(priority: .userInitiated) {
+                Self.readPlan(profile: profile, version: version, skipExpensive: skipExpensive)
             }.value
             guard profile == workspace.profile, !workspace.demoMode else { return }
-            sourcesPlan = plan
-            cachedAt = dates
-            schoolResolved = school
-            environmentCard = card
+            sourcesPlan = read.plan
+            cachedAt = read.dates
+            schoolResolved = read.school
+            environmentCard = read.card
+            configUnreadable = read.unreadable
         }
+    }
+
+    /// What `reloadSourcesPlan` reads off the main actor. `unreadable` is a config.yaml that is
+    /// there and does not decode: it cannot say which products the workspace has, and read as
+    /// no config it would list a Jamf Pro plan, so no plan is built from it.
+    struct PlanRead: Sendable {
+        var plan: CollectSourcesPlan?
+        var dates: [String: Date] = [:]
+        var school: ProfileAuthMethod.Resolved?
+        var card: EnvironmentCardState?
+        var unreadable = false
+    }
+
+    nonisolated static func readPlan(
+        profile: String, version: String?, skipExpensive: Bool
+    ) -> PlanRead {
+        let (config, unreadable) = ConfigLoader.read(profile: profile)
+        if unreadable { return PlanRead(unreadable: true) }
+        let assembled = CollectSourcesPlanAssembly.build(
+            profile: profile, config: config, installedVersion: version,
+            skipExpensive: skipExpensive,
+            authResolver: { ProfileAuthMethod.resolve(profile: $0) },
+            advisoryCauses: { StateFileStore.advisoryCauses(profile: $0) },
+            fleetState: {
+                FleetState.load(dataDir: try? WorkspacePaths.dataDir(for: profile))
+            })
+        let plan = assembled.plan
+        let environment = assembled.environment
+        let school = assembled.product == .jamfSchool ? assembled.workspaceAuth : nil
+        // The derived Platform slot can equal the MDM profile: resolve each name once.
+        var resolved: [String: ProfileAuthMethod.Resolved?] = [:]
+        let card = EnvironmentCardState.build(
+            workspace: profile, environment: environment,
+            resolve: { name in
+                if let known = resolved[name] { return known }
+                let value = ProfileAuthMethod.resolve(profile: name)
+                resolved[name] = value
+                return value
+            },
+            newest: { Self.newestSnapshot(of: $0, profile: profile) },
+            drifted: SharedConfigPin.check(profile: profile, persist: false).isDrifted)
+        return PlanRead(
+            plan: plan,
+            dates: Self.newestSnapshots(kinds: plan.sources.map(\.kind), profile: profile),
+            school: school, card: card)
     }
 
     nonisolated private static func newestSnapshot(

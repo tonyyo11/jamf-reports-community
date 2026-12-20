@@ -900,10 +900,9 @@ final class ReportEngineTests: XCTestCase {
         let configURL = root.appendingPathComponent("init-default/config.yaml")
         let text = try String(contentsOf: configURL, encoding: .utf8)
         XCTAssertFalse(text.contains("columns:"), "columns is retired")
-        // No jamf-cli in a test, so the profile's auth is unknown: Jamf Pro plus the Platform
-        // slot, as the block seed writes it.
+        // No jamf-cli in a test, so the profile's auth is unknown: no block, the old key.
         XCTAssertEqual(text, ScaffoldService.minimalConfigYAML(
-            profile: "init-default", eas: [], workspace: .init(platform: true)))
+            profile: "init-default", eas: [], workspace: .init(unreadable: true)))
         let config = try ConfigLoader.load(from: configURL)
         XCTAssertEqual(config.securityAgents?.count ?? 0, 0, "no example agents")
         XCTAssertEqual(config.customEas?.count ?? 0, 0, "no example EAs")

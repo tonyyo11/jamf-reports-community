@@ -15953,6 +15953,46 @@
         }
       }
     },
+    "%lld calls, none kept" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Anfragen, keine behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld solicitudes, ninguna conservada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld requêtes, aucune conservée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld richieste, nessuna conservata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエスト %lld 件、保持なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld solicitações, nenhuma mantida"
+          }
+        }
+      }
+    },
     "%lld collected" : {
       "localizations" : {
         "de" : {
@@ -29370,6 +29410,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 solicitação sem resposta"
+          }
+        }
+      }
+    },
+    "1 call, none kept" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Anfrage, keine behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 solicitud, ninguna conservada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 requête, aucune conservée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 richiesta, nessuna conservata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リクエスト 1 件、保持なし"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 solicitação, nenhuma mantida"
           }
         }
       }
@@ -77656,6 +77736,46 @@
         }
       }
     },
+    "Finished, no calls read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgeschlossen, keine Anfragen gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalizado, sin solicitudes leídas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminé, aucune requête lue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completato, nessuna richiesta letta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了、リクエストは読み取れず"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluído, nenhuma solicitação lida"
+          }
+        }
+      }
+    },
     "Finishing…" : {
       "localizations" : {
         "de" : {
@@ -114878,42 +114998,42 @@
         }
       }
     },
-    "Nothing was measured, so the last saved result stays" : {
+    "Nothing was kept, so the last saved result stays" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es wurde nichts gemessen, deshalb bleibt das zuletzt gesicherte Ergebnis erhalten"
+            "value" : "Es wurde nichts übernommen, deshalb bleibt das zuletzt gesicherte Ergebnis erhalten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se midió nada, por lo que se conserva el último resultado guardado"
+            "value" : "No se conservó nada, por lo que se mantiene el último resultado guardado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été mesuré ; le dernier résultat enregistré est conservé"
+            "value" : "Rien n'a été conservé ; le dernier résultat enregistré reste en place"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato misurato nulla, quindi resta l'ultimo risultato salvato"
+            "value" : "Non è stato conservato nulla, quindi resta l'ultimo risultato salvato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "計測できたものがないため、前回保存した結果をそのまま残します"
+            "value" : "保持されたものがないため、前回保存した結果をそのまま残します"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi medido, então o último resultado salvo é mantido"
+            "value" : "Nada foi mantido, então o último resultado salvo é conservado"
           }
         }
       }
@@ -177780,6 +177900,46 @@
         }
       }
     },
+    "config.yaml could not be read, so what this workspace collects cannot be listed. Fix it in Config Doctor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher lässt sich nicht anzeigen, was dieser Arbeitsbereich erfasst. Beheben Sie das in Config Doctor."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml, por lo que no se puede mostrar qué recopila este espacio de trabajo. Corríjalo en Config Doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu ; il est donc impossible d’afficher ce que collecte cet espace de travail. Corrigez-le dans Config Doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml, quindi non è possibile elencare i dati raccolti da questo spazio di lavoro. Correggere il file in Config Doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めなかったため、このワークスペースの収集内容を表示できません。Config Doctor で修正してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então não dá para listar o que este espaço de trabalho coleta. Corrija no Config Doctor."
+          }
+        }
+      }
+    },
     "config.yaml could not be read: %@" : {
       "localizations" : {
         "de" : {
@@ -191081,6 +191241,46 @@
         }
       }
     },
+    "the login changed in the shared config.yaml while the run was going and is not confirmed on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Login hat sich in der gemeinsamen config.yaml geändert, während der Lauf aktiv war, und ist auf diesem Mac nicht bestätigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el inicio de sesión cambió en el config.yaml compartido durante la ejecución y no está confirmado en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la connexion a changé dans le config.yaml partagé pendant l'exécution et n'est pas confirmée sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'accesso è cambiato nel config.yaml condiviso durante l'esecuzione e non è confermato su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中に共有の config.yaml でログインが変更され、この Mac では確認されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o login mudou no config.yaml compartilhado durante a execução e não está confirmado neste Mac"
+          }
+        }
+      }
+    },
     "the login keychain is locked, so jamf-cli could not read this profile's stored credentials" : {
       "localizations" : {
         "de" : {
@@ -191277,6 +191477,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a mais lenta de %lld solicitações"
+          }
+        }
+      }
+    },
+    "the snapshot could not be written on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Snapshot konnte auf diesem Mac nicht geschrieben werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo escribir la instantánea en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l'instantané n'a pas pu être écrit sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è stato possibile scrivere lo snapshot su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacにスナップショットを書き込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não foi possível gravar o snapshot neste Mac"
           }
         }
       }

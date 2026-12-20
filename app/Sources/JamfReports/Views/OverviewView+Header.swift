@@ -150,7 +150,7 @@ extension OverviewView {
                     }
                 } catch {
                     AppLogger.cli.warning(
-                        "Pre-generate audit failed; continuing with cached audit data: \(error.localizedDescription, privacy: .private)"
+                        "Pre-generate audit failed; continuing with cached audit data: \(error.englishDescription, privacy: .private)"
                     )
                 }
             }

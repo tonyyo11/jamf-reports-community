@@ -533,7 +533,7 @@ enum WorkspacePaths {
 
     /// `folder` as a real owner-only (0700) folder, for per-user output such as
     /// `~/Library/Logs/JamfReports`: missing folders are made 0700 and an existing wider one is
-    /// tightened. A link at `folder` is refused (ELOOP), never followed or chmodded.
+    /// tightened. A link at `folder` is refused (ENOTDIR), never followed or chmodded.
     static func makeOwnerOnlyFolder(_ folder: URL) throws {
         try createFolder(folder, inside: folder)
         let fd = open(folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -542,6 +542,67 @@ enum WorkspacePaths {
         guard fchmod(fd, 0o700) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
+    }
+
+    /// The fixed subfolders every workspace starts with, as the components `confinedFolder`
+    /// takes: the places the collect, the reports, the schedule and the history write to.
+    static let workspaceSubfolders: [[String]] = [
+        ["jamf-cli-data"], [generatedReportsDirName], ["automation"], ["automation", "logs"],
+        ["snapshots"],
+    ]
+
+    /// A workspace with no config.yaml yet. A folder a run's log folder made first is still new,
+    /// so it gets the Spotlight marker; a link at config.yaml is a config.yaml (`isPresent` is an
+    /// `lstat`).
+    static func isNewWorkspace(_ workspace: URL) -> Bool {
+        !ConfigLoader.isPresent(workspace.appendingPathComponent("config.yaml"))
+    }
+
+    /// Makes `workspace` (and `root`, the workspaces folder above it, where onboarding owns it)
+    /// and its fixed subfolders owner-only, for every path that creates a workspace. A subfolder
+    /// goes through `confinedFolder`, which refuses a link at it as every reader of these names
+    /// does, and is tightened through the folder itself: `createDirectory` accepts a link to a
+    /// folder and `setAttributes` follows it, so a link planted in a folder others can write
+    /// would have had its target re-moded. The workspace folder and `root` may be links (a
+    /// synced folder), refused on shared storage only, as for a config write. A mode that cannot
+    /// be set (a share that ignores chmod) is logged and the folder kept.
+    static func createWorkspaceFolders(
+        at workspace: URL, root: URL? = nil,
+        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) throws {
+        try ConfigService.rejectLinkedWorkspaceFolder(
+            workspace.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)
+        let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
+        for url in [root, workspace].compactMap({ $0 }) {
+            try FileManager.default.createDirectory(
+                at: url, withIntermediateDirectories: true, attributes: attrs)
+            do { try FileManager.default.setAttributes(attrs, ofItemAtPath: url.path) } catch {
+                warnNotTightened(url, error)
+            }
+        }
+        for components in workspaceSubfolders {
+            let folder = try confinedFolder(components, under: workspace)
+            try createFolder(folder, inside: workspace)
+            try tightenOrWarn(folder)
+        }
+    }
+
+    /// `makeOwnerOnlyFolder` for a subfolder: a mode a share cannot take is logged and the folder
+    /// kept, but a link or file that took the name after `confinedFolder` looked is refused
+    /// (`open` gives ENOTDIR for a link with O_DIRECTORY, ELOOP without it).
+    static func tightenOrWarn(_ folder: URL) throws {
+        do { try makeOwnerOnlyFolder(folder) } catch {
+            if let code = (error as? POSIXError)?.code, code == .ELOOP || code == .ENOTDIR {
+                throw error
+            }
+            warnNotTightened(folder, error)
+        }
+    }
+
+    private static func warnNotTightened(_ folder: URL, _ error: Error) {
+        AppLogger.collect.warning(
+            "createWorkspaceFolders: mode not set on \(folder.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
+        )
     }
 
     /// Whether `url` (which need not exist) lies inside `workspace`, links resolved.

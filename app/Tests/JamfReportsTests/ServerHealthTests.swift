@@ -403,6 +403,31 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertEqual(try notifications(#"{"other":1}"#).notifications, .unreadable)
     }
 
+    /// A list with an entry that is not a record was not read whole: the three screen lists read
+    /// through `recordRows` as the writers do, so a stray entry never drops out of a count.
+    func testAListWithAnEntryThatIsNotARecordIsUnreadableNotCountedShort() throws {
+        XCTAssertEqual(try notifications(#"[{"type":"A"},"stray"]"#).notifications, .unreadable)
+        try hygiene(ServerHealth.vppKind, #"[{"id":"1","locationName":"A"},7]"#)
+        try hygiene(ServerHealth.adeSyncsKind, #"[{"instanceId":"1","syncState":"OK"},null]"#)
+        let health = ServerHealth.load(dataDir: dir, warningDays: 90, now: now)
+        XCTAssertEqual(health.volumePurchasing, .unreadable)
+        XCTAssertEqual(health.adeSyncs, .unreadable)
+    }
+
+    func testListsOfRecordsAndAnEmptyListStayRead() throws {
+        try hygiene(ServerHealth.vppKind, #"[{"id":"1","locationName":"A"}]"#)
+        try hygiene(ServerHealth.adeSyncsKind, "[]")
+        let health = ServerHealth.load(dataDir: dir, warningDays: 90, now: now)
+        guard case .value(.licences(let figures), _) = health.volumePurchasing else {
+            return XCTFail("one location is a read list: \(health.volumePurchasing)")
+        }
+        XCTAssertEqual(figures.count, 1)
+        guard case .value(.adeSyncs(let syncs), _) = health.adeSyncs else {
+            return XCTFail("an empty list is read, not unreadable: \(health.adeSyncs)")
+        }
+        XCTAssertTrue(syncs.isEmpty)
+    }
+
     // MARK: - Admin hygiene (opt-in)
 
     private func hygiene(_ kind: String, _ json: String) throws {

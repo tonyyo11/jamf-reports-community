@@ -1,0 +1,194 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// The folders every new workspace starts with, made by one function for the engine's initializer
+/// and for onboarding: owner-only, never through a link planted at a subfolder's name, and one
+/// answer to "is this workspace new".
+@MainActor
+final class WorkspaceFolderCreationTests: XCTestCase {
+    private nonisolated(unsafe) var root: URL!
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-folders-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock { [root] in
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            if let root { try? FileManager.default.removeItem(at: root) }
+        }
+    }
+
+    private func mode(_ url: URL) throws -> Int {
+        try XCTUnwrap(
+            FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
+    }
+
+    /// A folder outside the workspace that a link will point at, with a mode and no content.
+    private func outsideFolder() throws -> URL {
+        let outside = root.appendingPathComponent("outside-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: Int16(0o755))], ofItemAtPath: outside.path)
+        return outside
+    }
+
+    private func workspace(_ name: String) throws -> URL {
+        let url = root.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    func testEveryFixedSubfolderIsMadeOwnerOnlyAndAWiderOneIsTightened() throws {
+        let workspace = try workspace("ws")
+        let snapshots = workspace.appendingPathComponent("snapshots", isDirectory: true)
+        try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: Int16(0o755))], ofItemAtPath: snapshots.path)
+
+        try WorkspacePaths.createWorkspaceFolders(at: workspace)
+
+        for components in WorkspacePaths.workspaceSubfolders {
+            let folder = components.reduce(workspace) { $0.appendingPathComponent($1) }
+            XCTAssertEqual(try mode(folder), 0o700, components.joined(separator: "/"))
+        }
+        XCTAssertEqual(try mode(workspace), 0o700)
+    }
+
+    /// A link at a subfolder's name leads out of the workspace: it is refused, its target keeps
+    /// its mode and gets no folder made inside it, whichever path creates the workspace.
+    func testALinkAtAFixedSubfolderIsRefusedAndItsTargetIsLeftAlone() throws {
+        for components in WorkspacePaths.workspaceSubfolders.filter({ $0.count == 1 }) {
+            let name = components[0]
+            let engine = try workspace("engine-\(name.replacingOccurrences(of: " ", with: "-"))")
+            let onboarding = try workspace("onboard-\(name.replacingOccurrences(of: " ", with: "-"))")
+            for (workspace, create) in [
+                (engine, { try ReportEngine.initializeWorkspace(
+                    profile: engine.lastPathComponent, workspacesRoot: self.root) { _ in } }),
+                (onboarding, { try OnboardingFlow.createWorkspaceFolders(
+                    for: onboarding.lastPathComponent) }),
+            ] as [(URL, () throws -> Any)] {
+                let outside = try outsideFolder()
+                try FileManager.default.createSymbolicLink(
+                    at: workspace.appendingPathComponent(name), withDestinationURL: outside)
+
+                XCTAssertThrowsError(try create(), "\(workspace.lastPathComponent)") {
+                    XCTAssertTrue(
+                        "\($0)".contains("symlinkedSubfolder") || "\($0)".contains(name),
+                        "\($0)")
+                }
+
+                XCTAssertEqual(try mode(outside), 0o755, workspace.lastPathComponent)
+                XCTAssertEqual(
+                    try FileManager.default.contentsOfDirectory(atPath: outside.path), [],
+                    workspace.lastPathComponent)
+            }
+        }
+    }
+
+    /// The parent of a nested subfolder is checked too: a link at `automation` is refused before
+    /// `automation/logs` is made inside its target.
+    func testALinkAtAParentOfANestedSubfolderIsRefused() throws {
+        let workspace = try workspace("nested")
+        let outside = try outsideFolder()
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("automation"), withDestinationURL: outside)
+
+        XCTAssertThrowsError(try WorkspacePaths.createWorkspaceFolders(at: workspace))
+
+        XCTAssertEqual(try mode(outside), 0o755)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
+    }
+
+    /// `confinedFolder` refuses a link it sees; one that takes the name between its look and the
+    /// chmod reaches `tightenOrWarn`, which refuses it too instead of logging it as a mode the
+    /// share cannot take, and leaves the target's mode alone.
+    func testALinkThatTakesTheNameAfterTheLookIsRefusedNotWarned() throws {
+        let workspace = try workspace("race")
+        let outside = try outsideFolder()
+        let name = workspace.appendingPathComponent("jamf-cli-data")
+        try FileManager.default.createSymbolicLink(at: name, withDestinationURL: outside)
+
+        XCTAssertThrowsError(try WorkspacePaths.tightenOrWarn(name)) {
+            XCTAssertTrue([.ELOOP, .ENOTDIR].contains(($0 as? POSIXError)?.code), "\($0)")
+        }
+        XCTAssertEqual(try mode(outside), 0o755)
+
+        let plain = workspace.appendingPathComponent("snapshots")
+        XCTAssertNoThrow(try WorkspacePaths.tightenOrWarn(plain))
+        XCTAssertEqual(try mode(plain), 0o700)
+    }
+
+    /// The workspace folder itself may be a link (a synced folder); on shared storage it is
+    /// refused, as for a config write.
+    func testAWorkspaceFolderThatIsALinkIsRefusedOnSharedStorageOnly() throws {
+        let target = try outsideFolder()
+        let linked = root.appendingPathComponent("linked", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: target)
+
+        XCTAssertThrowsError(try WorkspacePaths.createWorkspaceFolders(
+            at: linked, isSharedStorage: { _ in true })) {
+            guard case ConfigService.ConfigError.symlinkDestination = $0 else {
+                return XCTFail("\($0)")
+            }
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: target.path), [])
+
+        XCTAssertNoThrow(try WorkspacePaths.createWorkspaceFolders(
+            at: linked, isSharedStorage: { _ in false }))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: target.appendingPathComponent("snapshots").path))
+    }
+
+    func testAWorkspaceIsNewUntilItsConfigYamlIsThere() throws {
+        let workspace = root.appendingPathComponent("fresh", isDirectory: true)
+        XCTAssertTrue(WorkspacePaths.isNewWorkspace(workspace), "no folder")
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("automation/logs"), withIntermediateDirectories: true)
+        XCTAssertTrue(WorkspacePaths.isNewWorkspace(workspace), "a run's log folder made first")
+        let config = workspace.appendingPathComponent("config.yaml")
+        try FileManager.default.createSymbolicLink(
+            atPath: config.path, withDestinationPath: workspace.appendingPathComponent("gone").path)
+        XCTAssertFalse(WorkspacePaths.isNewWorkspace(workspace), "a dangling link is a config.yaml")
+        try FileManager.default.removeItem(at: config)
+        try Data("jamf_cli: {}\n".utf8).write(to: config)
+        XCTAssertFalse(WorkspacePaths.isNewWorkspace(workspace))
+    }
+
+    /// Onboarding and the engine's initializer answer it the same way: a folder that exists
+    /// without a config.yaml is new for both.
+    func testBothCreatorsTreatAFolderWithoutAConfigAsNew() throws {
+        for name in ["by-engine", "by-onboarding"] {
+            let logs = root.appendingPathComponent("\(name)/automation/logs", isDirectory: true)
+            try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        }
+        try ReportEngine.initializeWorkspace(
+            profile: "by-engine", workspacesRoot: root) { _ in }
+        try OnboardingFlow.createWorkspaceFolders(for: "by-onboarding")
+        for name in ["by-engine", "by-onboarding"] {
+            XCTAssertTrue(FileManager.default.fileExists(
+                atPath: root.appendingPathComponent("\(name)/.metadata_never_index").path), name)
+        }
+    }
+
+    /// The initializer says whether it wrote the config.yaml: a file already there, a peer's
+    /// synced copy included, is kept and not reported as this call's.
+    func testInitializeSaysWhetherItWroteTheConfig() throws {
+        XCTAssertTrue(try ReportEngine.initializeWorkspace(
+            profile: "mine", workspacesRoot: root) { _ in })
+        XCTAssertFalse(try ReportEngine.initializeWorkspace(
+            profile: "mine", workspacesRoot: root) { _ in })
+
+        let peer = try workspace("theirs")
+        let theirs = "jamf_cli:\n  profile: other\n"
+        try theirs.write(to: peer.appendingPathComponent("config.yaml"),
+                         atomically: true, encoding: .utf8)
+        XCTAssertFalse(try ReportEngine.initializeWorkspace(
+            profile: "theirs", workspacesRoot: root) { _ in })
+        XCTAssertEqual(
+            try String(contentsOf: peer.appendingPathComponent("config.yaml"), encoding: .utf8),
+            theirs)
+    }
+}

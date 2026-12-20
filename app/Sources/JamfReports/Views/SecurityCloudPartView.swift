@@ -276,11 +276,13 @@ struct SecurityCloudPartView: View {
 
     /// The plan Data Sources shows says whether the `security-risk` source runs; the pin says
     /// whether this Mac may collect with the profile the config names.
-    nonisolated private static func readGate(
+    nonisolated static func readGate(
         profile: String, version: String?, skipExpensive: Bool
     ) -> SecurityCloudPartModel.Gate {
-        let config = ProfileService.workspaceURL(for: profile).flatMap {
-            try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
+        let (config, unreadable) = ConfigLoader.read(profile: profile)
+        if unreadable {
+            return .init(
+                confirmed: true, skipReason: CollectSourcesPlanAssembly.unreadableConfigText)
         }
         let assembled = CollectSourcesPlanAssembly.build(
             profile: profile, config: config, installedVersion: version,

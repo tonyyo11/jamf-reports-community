@@ -337,8 +337,9 @@ final class ProfileSlugCaseTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: config), typed)
     }
 
-    /// A new workspace is written with the profile recorded, so binding it writes nothing and
-    /// no backup of a file the app just made is kept.
+    /// A new workspace is written with the profile recorded (on the old key, since jamf-cli's
+    /// record of it cannot be read under test), so binding it writes nothing and no backup of a
+    /// file the app just made is kept.
     func testBindingANewWorkspaceKeepsNoBackupOfIt() async throws {
         let lines = CaseTestBox<[String]>([])
 
@@ -350,8 +351,9 @@ final class ProfileSlugCaseTests: XCTestCase {
         let text = try String(
             contentsOf: workspace.appendingPathComponent("config.yaml"), encoding: .utf8)
         let loaded = try ConfigService.load(profile: "Seeded", workspaceRoot: tempRoot)
-        XCTAssertEqual(loaded.document.root.mapping?.value(for: "profiles")?.mapping?
-            .value(for: "jamf_pro")?.stringValue, "Seeded")
+        XCTAssertEqual(loaded.document.root.mapping?.value(for: "jamf_cli")?.mapping?
+            .value(for: "profile")?.stringValue, "Seeded")
+        XCTAssertNil(loaded.document.root.mapping?.value(for: "profiles"))
         XCTAssertFalse(text.contains("example configuration"), "never the shipped example")
         let copies = try FileManager.default.contentsOfDirectory(atPath: workspace.path)
             .filter { $0.hasPrefix("config.yaml.bak-") }
