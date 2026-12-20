@@ -45,10 +45,10 @@ struct ManagementSummary: Codable, Equatable, Sendable {
         [mdmProfileNotExpired, userApprovedMdm, automatedEnrollment, attested].compactMap { $0 }
     }
 
-    /// Every count is non-negative and no share has more met than judged; a damaged day is
-    /// refused whole (`DailySummary.numbersAreInRange`).
-    var isConsistent: Bool {
-        shares.allSatisfy { $0.met >= 0 && $0.of >= 0 && $0.met <= $0.of }
+    /// Whether a share can be true: counts that are not negative, no more met than judged, and
+    /// none past `SummaryJSONParser.maxSummaryNumber`. The reader keeps no other share.
+    static func isPlausible(_ share: MobileSummary.Share) -> Bool {
+        share.met >= 0 && share.met <= share.of && share.of <= SummaryJSONParser.maxSummaryNumber
     }
 }
 
@@ -72,17 +72,22 @@ extension ManagementSummary {
         if shares.isEmpty { return nil }
     }
 
+    /// A value that is not an object throws (the day reads it as no object, never as a refused
+    /// day); a figure that does not read, or cannot be true (`isPlausible`), costs its own line
+    /// (`RecordedFleetScope` reads its counts the same way).
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let text = try container.decodeIfPresent(String.self, forKey: .basis)
+        func share(_ key: CodingKeys) -> MobileSummary.Share? {
+            let value = (try? container.decodeIfPresent(MobileSummary.Share.self, forKey: key))
+                ?? nil
+            return value.flatMap { Self.isPlausible($0) ? $0 : nil }
+        }
+        let text = (try? container.decodeIfPresent(String.self, forKey: .basis)) ?? nil
         basis = text.flatMap { !$0.isEmpty && $0.count <= Self.maxBasisLength ? $0 : nil }
-        mdmProfileNotExpired = try container.decodeIfPresent(
-            MobileSummary.Share.self, forKey: .mdmProfileNotExpired)
-        userApprovedMdm = try container.decodeIfPresent(
-            MobileSummary.Share.self, forKey: .userApprovedMdm)
-        automatedEnrollment = try container.decodeIfPresent(
-            MobileSummary.Share.self, forKey: .automatedEnrollment)
-        attested = try container.decodeIfPresent(MobileSummary.Share.self, forKey: .attested)
+        mdmProfileNotExpired = share(.mdmProfileNotExpired)
+        userApprovedMdm = share(.userApprovedMdm)
+        automatedEnrollment = share(.automatedEnrollment)
+        attested = share(.attested)
     }
 }
 

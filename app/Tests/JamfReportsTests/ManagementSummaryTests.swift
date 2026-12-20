@@ -100,7 +100,7 @@ final class ManagementSummaryTests: XCTestCase {
         XCTAssertEqual(summary.userApprovedMdm, Share(met: 2, of: 3))
         XCTAssertEqual(summary.automatedEnrollment, Share(met: 3, of: 4))
         XCTAssertEqual(summary.attested, Share(met: 2, of: 3))
-        XCTAssertTrue(summary.isConsistent)
+        XCTAssertTrue(summary.shares.allSatisfy(ManagementSummary.isPlausible))
     }
 
     func testAShareNoMacReportedIsAbsentAndNoShareAtAllIsNoObject() throws {
@@ -227,19 +227,36 @@ final class ManagementSummaryTests: XCTestCase {
         XCTAssertNil(try SummaryJSONParser.decode(Data(broken.utf8)).management)
     }
 
-    func testAShareWithMoreMetThanJudgedOrANegativeCountRefusesTheDay() {
-        XCTAssertTrue(day("2026-12-18", management: figures(
-            approved: Share(met: 2, of: 2))).numbersAreInRange)
-        XCTAssertFalse(day("2026-12-18", management: figures(
-            approved: Share(met: 3, of: 2))).numbersAreInRange)
-        XCTAssertFalse(day("2026-12-18", management: figures(
-            attested: Share(met: -1, of: 2))).numbersAreInRange)
-        // The upper bound is `maxSummaryNumber`, whatever `met <= of` says.
+    /// A figure that cannot be true costs its own line, never the day it sits in (as the scope
+    /// marker's counts do): the day's other figures and the other three shares stay.
+    func testABadShareIsReadAsAbsentAndTheDayStays() throws {
         let limit = SummaryJSONParser.maxSummaryNumber
-        XCTAssertTrue(day("2026-12-18", management: figures(
-            approved: Share(met: limit, of: limit))).numbersAreInRange)
-        XCTAssertFalse(day("2026-12-18", management: figures(
-            approved: Share(met: 1, of: limit + 1))).numbersAreInRange)
+        func read(_ bad: String) throws -> DailySummary {
+            let json = #"{"date":"2026-12-18","totalDevices":3,"source":"jamf-cli","management":"#
+                + #"{"basis":"1","mdmProfileNotExpired":{"met":1,"of":2},"# + bad + "}}"
+            return try SummaryJSONParser.decode(Data(json.utf8))
+        }
+        for bad in [
+            #""userApprovedMdm":{"met":3,"of":2}"#,
+            #""userApprovedMdm":{"met":-1,"of":2}"#,
+            #""userApprovedMdm":{"met":1,"of":-2}"#,
+            #""userApprovedMdm":{"met":1,"of":\#(limit + 1)}"#,
+            #""userApprovedMdm":"most""#,
+            #""userApprovedMdm":{"met":"1","of":2}"#,
+        ] {
+            let summary = try read(bad)
+            XCTAssertEqual(summary.totalDevices, 3, "the day stays: \(bad)")
+            XCTAssertNil(summary.management?.userApprovedMdm, bad)
+            XCTAssertEqual(summary.management?.mdmProfileNotExpired, Share(met: 1, of: 2), bad)
+            XCTAssertEqual(summary.management?.basis, "1", bad)
+        }
+        let top = try read(#""attested":{"met":\#(limit),"of":\#(limit)}"#)
+        XCTAssertEqual(top.management?.attested, Share(met: limit, of: limit), "the bound is kept")
+        let wrongBasis = #"{"date":"2026-12-18","totalDevices":3,"source":"jamf-cli","management":"#
+            + #"{"basis":7,"userApprovedMdm":{"met":1,"of":2}}}"#
+        let summary = try SummaryJSONParser.decode(Data(wrongBasis.utf8))
+        XCTAssertNil(summary.management?.basis)
+        XCTAssertEqual(summary.management?.userApprovedMdm, Share(met: 1, of: 2))
     }
 
     /// A Jamf Pro workspace offers the four lines (never as an Overview score card); a School
