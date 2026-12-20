@@ -54,7 +54,11 @@ struct SchoolTileValues: Equatable, Sendable {
     let platformCounts: [PlatformCount]
     let managed: MobileSummary.Share?
     let supervised: MobileSummary.Share?
-    let stale: Int
+    /// Devices last seen more than `staleDays` ago; nil where no device has a check-in date, a
+    /// dash on the tile and never 0.
+    let stale: Int?
+    /// Devices with no check-in date, counted apart from the stale and the fresh.
+    var undated = 0
     let staleDays: Int
 
     /// A tile's devices in the device list, carrying its count. No platform: a School workspace
@@ -95,7 +99,9 @@ struct SchoolTileValues: Equatable, Sendable {
                 .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
                 .map { PlatformCount(platform: $0.key, count: $0.value) },
             managed: snapshot.managed, supervised: snapshot.supervised,
-            stale: snapshot.staleCount(atDays: staleDays, now: now), staleDays: staleDays)
+            stale: snapshot.undatedCount == snapshot.devices.count
+                ? nil : snapshot.staleCount(atDays: staleDays, now: now),
+            undated: snapshot.undatedCount, staleDays: staleDays)
     }
 }
 

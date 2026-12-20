@@ -139,6 +139,10 @@ enum SchoolFleetService {
             devices.filter { $0.isStale(atDays: days, now: now) }.count
         }
 
+        /// Devices with no usable check-in: neither stale nor fresh, so a stale figure counts them
+        /// apart and reads nothing where every device is one.
+        var undatedCount: Int { devices.filter { $0.lastCheckin == nil }.count }
+
         /// Device count per platform, largest first, then by name.
         var platformCounts: [(platform: String, count: Int)] {
             Dictionary(grouping: devices, by: \.platform)

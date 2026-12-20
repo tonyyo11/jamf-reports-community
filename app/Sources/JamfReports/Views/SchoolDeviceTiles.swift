@@ -34,11 +34,10 @@ struct SchoolDeviceTiles: View {
                      action: action(.supervised, available: values.supervised != nil),
                      actionHint: hint(.supervised, L("supervised devices")))
             StatTile(label: L("Stale"),
-                     value: "\(values.stale)",
-                     // Every platform, Macs included; the issues block counts mobile apart.
-                     sub: L("All platforms · no check-in for more than \(values.staleDays) days"),
+                     value: values.stale.map { "\($0)" } ?? "—",
+                     sub: staleSub,
                      fillsHeight: true,
-                     action: action(.stale, available: true),
+                     action: action(.stale, available: values.stale != nil),
                      actionHint: hint(.stale, L("stale devices")))
         }
     }
@@ -50,6 +49,16 @@ struct SchoolDeviceTiles: View {
 
     private func hint(_ filter: SchoolDeviceFilter, _ what: String) -> String? {
         opens != nil && filters.contains(filter) ? L("Opens Devices, showing \(what)") : nil
+    }
+
+    /// Every platform, Macs included (the issues block counts mobile apart). A device with no
+    /// check-in date is neither stale nor fresh, so it is said apart; with none dated the tile
+    /// says there is nothing to count.
+    private var staleSub: String {
+        guard values.stale != nil else { return L("No check-in dates reported") }
+        let rule = L("All platforms · no check-in for more than \(values.staleDays) days")
+        return values.undated > 0
+            ? rule + " · " + L("\(values.undated) with no check-in date") : rule
     }
 
     private var platformLine: String {
@@ -69,7 +78,7 @@ struct SchoolDeviceTiles: View {
             total: 1240,
             platformCounts: [.init(platform: "iPadOS", count: 880), .init(platform: "macOS", count: 360)],
             managed: .init(met: 1180, of: 1240), supervised: .init(met: 960, of: 1180),
-            stale: 37, staleDays: 14))
+            stale: 37, undated: 12, staleDays: 14))
         .padding(Theme.Metrics.pagePadH),
         workspace: WorkspaceStore(demoMode: true))
 }
@@ -77,7 +86,18 @@ struct SchoolDeviceTiles: View {
 #Preview("School device tiles, not reported") {
     pagePreview(
         SchoolDeviceTiles(values: SchoolTileValues(
-            total: 0, platformCounts: [], managed: nil, supervised: nil, stale: 0, staleDays: 30))
+            total: 0, platformCounts: [], managed: nil, supervised: nil, stale: nil, staleDays: 30))
         .padding(Theme.Metrics.pagePadH))
+}
+
+/// Devices that report no check-in date at all: the Stale tile has nothing to count.
+#Preview("School device tiles, no check-in dates") {
+    pagePreview(
+        SchoolDeviceTiles(values: SchoolTileValues(
+            total: 240, platformCounts: [.init(platform: "iPadOS", count: 240)],
+            managed: .init(met: 240, of: 240), supervised: .init(met: 200, of: 240),
+            stale: nil, undated: 240, staleDays: 30))
+        .padding(Theme.Metrics.pagePadH),
+        workspace: WorkspaceStore(demoMode: true))
 }
 #endif
