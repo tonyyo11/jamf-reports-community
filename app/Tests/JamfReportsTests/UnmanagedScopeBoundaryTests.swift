@@ -431,7 +431,8 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             ReportEngine.protectSummaryFigures(
                 dataDir: fixture.dataDir, workspace: try WorkspaceID(validating: fixture.profile),
                 landed: ["protect-computers"], now: FleetScopeWorkspace.day,
-                scope: FleetScope(excludesUnmanaged: true), keys: keys)?.computers?.matched
+                scope: FleetScope(excludesUnmanaged: true), keys: keys, withheldReason: nil,
+                onLine: { _ in })?.computers?.matched
         }
         XCTAssertEqual(try share(try XCTUnwrap(landed.scopeKeys)), .init(met: 1, of: 1))
         XCTAssertNil(try share(nil), "set up: a rebuild drops Mac 10 and its Protect row")
@@ -462,7 +463,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             try XCTUnwrap(ReportEngine.securityCloudSummaryFigures(
                 dataDir: fixture.dataDir, workspace: workspace, landed: ["security-risk"],
                 now: FleetScopeWorkspace.day, scope: on, keys: nil, withheldReason: reason,
-                onLine: { securityCloudLines.add($0.text) }))
+                recordedMobile: nil, onLine: { securityCloudLines.add($0.text) }))
         }
         let counted = try protect(withheld: nil)
         XCTAssertEqual([counted.matchWithheld, counted.matched != nil], [false, true])

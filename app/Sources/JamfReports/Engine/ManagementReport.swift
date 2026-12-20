@@ -13,7 +13,7 @@ enum ManagementReport {
     /// the run's log (`onLine`) and the app log say how many (counts only).
     static func records(
         computers: [[String: Any]], now: Date,
-        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> [DeviceInventoryRecord] {
         let merger = DeviceInventoryService.records(
             computerRows: computers, complianceRows: [], snapshotDate: now)
@@ -38,7 +38,7 @@ enum ManagementReport {
         computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
         serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
         diskLevels: ManagementHealth.DiskLevels,
-        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
         let health = ManagementHealth(

@@ -76,7 +76,7 @@ final class ManagementReadersMergedTests: XCTestCase {
         let health = ManagementReport.health(
             computers: twiceWithEqualFacts + [mac(3, profile: 400, approved: true)],
             rule: StaleRule(days: 30), warningDays: 90, now: Date(), sections: .empty,
-            diskLevels: .defaults)
+            diskLevels: .defaults, onLine: nil)
         XCTAssertEqual(health?.managedCount, 2)
         let expired = try figure(health, .profileExpired)
         XCTAssertEqual(expired.count, 1)
@@ -184,7 +184,7 @@ final class ManagementReadersMergedTests: XCTestCase {
         let later = Date().addingTimeInterval(40 * 86_400)
         let health = ManagementReport.health(
             computers: [mac(1, profile: 60, approved: true)], rule: StaleRule(days: 30),
-            warningDays: 90, now: later, sections: .empty, diskLevels: .defaults)
+            warningDays: 90, now: later, sections: .empty, diskLevels: .defaults, onLine: nil)
         XCTAssertEqual(try figure(health, .profileExpiringStale).count, 1)
         XCTAssertEqual(try figure(health, .profileExpiringCheckingIn).count, 0)
     }
@@ -241,26 +241,36 @@ final class ManagementReadersMergedTests: XCTestCase {
     }
 
     /// Each place a report counts the Macs passes the run's log, so none counts them silently:
-    /// the workbook, the HTML report and the summary.
+    /// the workbook, the HTML report and the summary's own reader, and the one finalize call that
+    /// runs the last. The parameter has no default (a missing argument does not compile); this
+    /// names the calls so a new one is listed here too.
     func testEveryCallOfTheReadersPassesTheRunLog() throws {
         let sources = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports", isDirectory: true)
         let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: sources.path))
-        var calls = 0
+        var calls = ["ManagementReport.health(": 0, "managementSummaryFigures(": 0]
         for case let relative as String in walker where relative.hasSuffix(".swift") {
             let text = try String(
                 contentsOf: sources.appendingPathComponent(relative), encoding: .utf8)
-            var rest = Substring(text)
-            while let start = rest.range(of: "ManagementReport.health(") {
-                let call = rest[start.upperBound...].prefix(600)
-                calls += 1
-                XCTAssertTrue(
-                    call.contains("onLine: "), "\(relative) calls the readers with no log")
-                rest = rest[start.upperBound...]
+            for name in calls.keys {
+                var rest = Substring(text)
+                while let start = rest.range(of: name) {
+                    // The declaration is not a call.
+                    let declaration = rest[..<start.lowerBound].hasSuffix("func ")
+                    let call = rest[start.upperBound...].prefix(600)
+                    if !declaration {
+                        calls[name, default: 0] += 1
+                        XCTAssertTrue(
+                            call.contains("onLine: "),
+                            "\(relative) calls \(name) with no log")
+                    }
+                    rest = rest[start.upperBound...]
+                }
             }
         }
-        XCTAssertEqual(calls, 3, "the workbook, the HTML report and the summary")
+        XCTAssertEqual(calls["ManagementReport.health("], 3, "the workbook, HTML report, summary")
+        XCTAssertEqual(calls["managementSummaryFigures("], 1, "the finalize call")
     }
 
     // MARK: - The daily summary
@@ -269,7 +279,7 @@ final class ManagementReadersMergedTests: XCTestCase {
         let dir = try dataDir(fleet)
         let figures = ReportEngine.managementSummaryFigures(
             dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
-            maxCacheAgeHours: 0, now: Date())
+            maxCacheAgeHours: 0, now: Date(), onLine: nil)
         let management = try XCTUnwrap(figures?.management)
         XCTAssertEqual(management.mdmProfileNotExpired, Share(met: 1, of: 2))
         XCTAssertEqual(management.userApprovedMdm, Share(met: 1, of: 2))
@@ -289,7 +299,7 @@ final class ManagementReadersMergedTests: XCTestCase {
             diskLevels: .defaults)
         let reader = try XCTUnwrap(ManagementReport.health(
             computers: rows, rule: StaleRule(days: 30), warningDays: 90, now: now,
-            sections: .empty, diskLevels: .defaults))
+            sections: .empty, diskLevels: .defaults, onLine: nil))
         XCTAssertEqual(ManagementSummary(health: reader), ManagementSummary(health: card))
         XCTAssertEqual(reader.managedCount, card.managedCount)
     }

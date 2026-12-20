@@ -113,9 +113,9 @@ extension ReportEngine {
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date,
-        scope: FleetScope = .whole, keys: UnmanagedKeys?, withheldReason: String? = nil,
+        scope: FleetScope = .whole, keys: UnmanagedKeys?, withheldReason: String?,
         computers: DeviceInventoryService.ComputerRecordsRead? = nil,
-        onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> ProtectSummaryFigures? {
         func readable(_ kind: String) -> Bool {
             landed.contains(kind)
@@ -284,9 +284,9 @@ extension ReportEngine {
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         now: Date,
         scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys?,
-        withheldReason: String? = nil, recordedMobile: RecordedFleetScope? = nil,
+        withheldReason: String?, recordedMobile: RecordedFleetScope?,
         computers: DeviceInventoryService.ComputerRecordsRead? = nil,
-        onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> SecurityCloudSummaryFigures? {
         guard landed.contains(securityRiskKind),
               let rows = SecurityRiskRow.load(dataDir: dataDir) else { return nil }

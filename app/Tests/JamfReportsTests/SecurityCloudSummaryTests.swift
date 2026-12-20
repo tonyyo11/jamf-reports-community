@@ -258,7 +258,8 @@ final class SecurityCloudSummaryTests: XCTestCase {
         let lines = Lines()
         let figures = ReportEngine.securityCloudSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["security-risk"], now: .testNoon, keys: nil, onLine: { lines.add($0.text) })
+            landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
+            recordedMobile: nil, onLine: { lines.add($0.text) })
         XCTAssertNil(figures?.matched)
         XCTAssertEqual(lines.all, [
             "[info] Security Cloud match left out: mobile-devices-list is older than 168 hours",
@@ -267,7 +268,8 @@ final class SecurityCloudSummaryTests: XCTestCase {
         try mobile()
         _ = ReportEngine.securityCloudSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["security-risk"], now: .testNoon, keys: nil, onLine: { fresh.add($0.text) })
+            landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
+            recordedMobile: nil, onLine: { fresh.add($0.text) })
         XCTAssertEqual(fresh.all, [])
     }
 
@@ -281,7 +283,7 @@ final class SecurityCloudSummaryTests: XCTestCase {
         let lines = Lines()
         let figures = ReportEngine.protectSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["protect-computers"], now: .testNoon, keys: nil,
+            landed: ["protect-computers"], now: .testNoon, keys: nil, withheldReason: nil,
             onLine: { lines.add($0.text) })
         XCTAssertNotNil(figures?.computers)
         XCTAssertNil(figures?.computers?.matched)
@@ -301,7 +303,8 @@ final class SecurityCloudSummaryTests: XCTestCase {
         let lines = Lines()
         let figures = ReportEngine.securityCloudSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["security-risk"], now: .testNoon, keys: nil, onLine: { lines.add($0.text) })
+            landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
+            recordedMobile: nil, onLine: { lines.add($0.text) })
         XCTAssertEqual(MobileFleetService.load(dataDir: try dataDir()).inventoryKind,
                        MobileFleetService.legacyInventoryKind)
         XCTAssertEqual(figures?.matched, .init(met: 2, of: 3))
