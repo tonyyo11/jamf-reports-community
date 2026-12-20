@@ -230,4 +230,31 @@ extension StaleAgeCounts {
             (.days(3), false, true),
         ])
     }
+
+    /// The three places a day's Active wording leaves the helpers are views the suite does not
+    /// host, so their calls are read from source: the Overview's score card passes the counted
+    /// rule and the unaged count, its drill-down footnote goes through the gated text, and the
+    /// Present snapshot takes the day's rule and unaged count (`ScoreCardFigures.make`).
+    func testTheOverviewAndPresentCallSitesPassTheDaysCounts() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        func text(_ path: String) throws -> String {
+            try String(contentsOf: sources.appendingPathComponent(path), encoding: .utf8)
+        }
+        func body(of signature: String, in source: String) throws -> Substring {
+            let start = try XCTUnwrap(source.range(of: signature), signature)
+            return source[start.upperBound...].prefix(900)
+        }
+        let card = try body(
+            of: "func scoreCardFigure(", in: try text("Views/OverviewView+Sections.swift"))
+        XCTAssertTrue(card.contains("Self.countedStaleRule("), "the card words the counted rule")
+        XCTAssertTrue(card.contains("Self.unagedMacs("), "the card names the Macs not counted")
+        let hint = try body(
+            of: "func detailHint(for", in: try text("Views/OverviewView+Detail.swift"))
+        XCTAssertTrue(hint.contains("Self.detailHintText("), "the footnote reads the gated text")
+        let present = try text("Models/PresentSnapshotBuilder.swift")
+        XCTAssertTrue(present.contains("newest?.countedRule(orElse: settings.staleRule)"))
+        XCTAssertTrue(present.contains("unaged: demo == nil ? newest?.unagedMacs : nil"))
+    }
 }
