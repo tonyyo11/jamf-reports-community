@@ -1007,8 +1007,9 @@ def selftest_cli():
     """Stage, seed, merge and score through main(), in a temporary folder, with the real
     personas.json and baseline.json, and the inputs each of them must refuse."""
     base = load_baseline(HERE / "baseline.json")
-    # the floor catches an emptied file; entries leave as the report fixes their findings
-    assert len(base) >= 30 and set(base.values()) <= set(VERDICTS)
+    # the floor is the entry count: it catches entries lost by accident, so the commit that
+    # removes a fixed finding's entry lowers it by exactly that many
+    assert len(base) >= 46 and set(base.values()) <= set(VERDICTS)
     assert under(SOURCE_ROOTS[0] / "x.html", SOURCE_ROOTS) and not under("/etc/hosts", SOURCE_ROOTS)
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
