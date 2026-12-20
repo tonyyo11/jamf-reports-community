@@ -341,7 +341,7 @@ enum SourceTimingService {
     }
 
     /// Removes the saved result of `profile`. A missing file is a removal that worked; any other
-    /// failure throws, so a caller that can run again keeps its step open.
+    /// failure throws, so a workspace removal or a merge step that can run again stays open.
     static func remove(profile: String, dependencies: Dependencies = .live) throws {
         do {
             try FileManager.default.removeItem(
@@ -349,17 +349,6 @@ enum SourceTimingService {
         } catch let error as NSError
             where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
             return
-        }
-    }
-
-    /// `remove` for a workspace that is removed, which has no step to run again: a failure is
-    /// logged and the removal stands.
-    static func forget(profile: String, dependencies: Dependencies = .live) {
-        do {
-            try remove(profile: profile, dependencies: dependencies)
-        } catch {
-            AppLogger.event(
-                .collect, .error, "Source timing result not removed: \(error.englishDescription)")
         }
     }
 
