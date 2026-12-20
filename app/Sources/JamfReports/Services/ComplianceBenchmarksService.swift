@@ -164,7 +164,7 @@ struct ComplianceBenchmarksService: Sendable {
     /// expected state pre-first-collect or on a tenant without Platform
     /// API access. The view renders its locked or empty state.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
             return .empty
         }
         return load(dataDir: dir)

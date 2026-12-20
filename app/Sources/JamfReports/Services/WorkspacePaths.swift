@@ -105,10 +105,13 @@ enum WorkspacePaths {
     }
 
     /// `dataDir(for:)`, or nil with one log line naming why, for a reader that then reads
-    /// nothing (never the default folder in place of a refused one).
+    /// nothing (never the default folder in place of a refused one). A profile with no
+    /// workspace is not a refusal of `jamf_cli.data_dir`, so it logs nothing.
     static func dataDirOrLog(for profile: String, category: AppLogger.Category) -> URL? {
         do {
             return try dataDir(for: profile)
+        } catch PathError.invalidProfile {
+            return nil
         } catch {
             AppLogger.event(category, .notice, dataDirRefusal(error, profile: profile))
             return nil
@@ -416,6 +419,10 @@ enum WorkspacePaths {
         if path == root { return "" }
         return path.hasPrefix(root + "/") ? String(path.dropFirst(root.count + 1)) : nil
     }
+
+    /// Whether `profile` has a workspace folder. A reader whose data folder `dataDir(for:)` refused
+    /// asks it to tell a read that did not happen from a profile that has collected nothing.
+    static func hasWorkspace(for profile: String) -> Bool { workspaceRoot(for: profile) != nil }
 
     private static func workspaceRoot(for profile: String) -> URL? {
         guard let url = ProfileService.workspaceURL(for: profile) else { return nil }

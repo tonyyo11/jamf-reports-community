@@ -43,6 +43,31 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(SourcesView.newestSnapshots(kinds: ["computers"], profile: profile).isEmpty)
     }
 
+    /// A refused data folder is a read that did not happen: the three loaders that own an
+    /// unreadable state say so, instead of "nothing detected", and the fleet DDM count is
+    /// unknown, not zero. A profile with no workspace has collected nothing.
+    func testRefusedDataFolderReadsAsUnreadableNotAsNothingDetected() throws {
+        _ = try workspace(dataDir: "/etc")
+        XCTAssertTrue(DuplicateSerialService.load(profile: profile).readFailed)
+        XCTAssertTrue(MDMCommandHealthService.load(profile: profile).readFailed)
+        XCTAssertTrue(DDMDeviceStatusService.load(profile: profile).readFailed)
+        XCTAssertNil(DDMDeviceStatusService.fleetDDMCounts(profile: profile))
+
+        let none = "noworkspaceprof"
+        XCTAssertFalse(DuplicateSerialService.load(profile: none).readFailed)
+        XCTAssertFalse(MDMCommandHealthService.load(profile: none).readFailed)
+        XCTAssertFalse(DDMDeviceStatusService.load(profile: none).readFailed)
+        XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(profile: none)?.total, 0)
+    }
+
+    func testTheDefaultDataFolderIsNotReadAsUnreadable() throws {
+        _ = try workspace(dataDir: "jamf-cli-data")
+        XCTAssertFalse(DuplicateSerialService.load(profile: profile).readFailed)
+        XCTAssertFalse(MDMCommandHealthService.load(profile: profile).readFailed)
+        XCTAssertFalse(DDMDeviceStatusService.load(profile: profile).readFailed)
+        XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(profile: profile)?.total, 1)
+    }
+
     /// The same workspace with the default data folder reads the Mac, so the test above is
     /// about the refusal, not a broken fixture.
     func testTheDefaultDataFolderStillReads() throws {

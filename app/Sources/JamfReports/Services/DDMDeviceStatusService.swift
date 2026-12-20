@@ -168,7 +168,11 @@ struct DDMDeviceStatusService: Sendable {
     }
 
     static func load(profile: String) -> Snapshot {
-        guard let dir = try? WorkspacePaths.dataDir(for: profile) else { return .empty }
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // No workspace has collected nothing; a refused data folder is a read that did not
+            // happen, which the screens say apart from "nothing detected".
+            return WorkspacePaths.hasWorkspace(for: profile) ? .unreadable : .empty
+        }
         return load(dataDir: dir)
     }
 
@@ -202,7 +206,10 @@ struct DDMDeviceStatusService: Sendable {
     /// so the screen can say DDM is on before the scan has ever run.
     /// Nil when the newest `computers` file is there but cannot be read: unknown, not zero.
     static func fleetDDMCounts(profile: String) -> (enabled: Int, total: Int)? {
-        guard let dir = try? WorkspacePaths.dataDir(for: profile) else { return (0, 0) }
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // Unknown, not zero, for a refused data folder (the doc line above).
+            return WorkspacePaths.hasWorkspace(for: profile) ? nil : (0, 0)
+        }
         return fleetDDMCounts(dataDir: dir)
     }
 

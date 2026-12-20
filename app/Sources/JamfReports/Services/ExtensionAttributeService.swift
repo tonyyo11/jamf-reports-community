@@ -98,7 +98,7 @@ struct ExtensionAttributeService: Sendable {
     /// Returns the newest snapshot for `profile`. Returns `.empty` when no
     /// data is available — that's a normal state pre-first-collect.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
             return .empty
         }
         return load(dataDir: dir)

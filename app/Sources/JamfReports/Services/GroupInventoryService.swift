@@ -105,7 +105,7 @@ struct GroupInventoryService: Sendable {
     /// Returns the newest group-inventory snapshot for `profile`.
     /// Returns `.empty` when no snapshots exist.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
             return .empty
         }
         return load(dataDir: dir)

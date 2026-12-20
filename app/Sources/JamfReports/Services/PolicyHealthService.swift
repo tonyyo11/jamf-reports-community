@@ -95,7 +95,7 @@ struct PolicyHealthService: Sendable {
     /// snapshot exists — that's a normal state pre-first-collect and the view
     /// should render a "Run Collect" prompt rather than an error.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
             return .empty
         }
         return load(dataDir: dir)
