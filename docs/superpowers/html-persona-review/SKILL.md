@@ -124,8 +124,10 @@ python3 docs/superpowers/html-persona-review/scripts/persona_review.py merge <RU
 the most serious first, with the personas and views that saw it. A severity outside MUST-FIX,
 SHOULD-FIX and CONSIDER is listed under OTHER SEVERITY and counted, with a note on stderr. The file
 ends with a "Not measured" section: personas with no findings file, what the probes reported in each
-persona's `digest-<persona>.json` (a view that errored, a probe unmeasurable, skipped text, findings
-past the cap, a view or probe with no result), what the seat put in `not_measured` in `timing.json`,
+persona's `digest-<persona>.json` (a view that errored, a probe unmeasurable, skipped text, labels
+passed against the nearest solid colour only, controls that took no keyboard focus so their focus
+indicator was not checked, findings past the cap, a view or probe with no result), what the seat
+put in `not_measured` in `timing.json`,
 and the fixed limits below. The digest is what `JR.digest()` prints: the page keeps what `JR.sweep`
 and `JR.run` returned, because the seat cannot hold a variable between its browser calls, and the
 seat writes the printed list unchanged (a quoted string holding that list is accepted too), so a

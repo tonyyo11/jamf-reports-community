@@ -216,7 +216,7 @@
     els.forEach((el) => {
       const before = indicator(el);
       el.focus({ preventScroll: true });
-      if (D().activeElement !== el) return;
+      if (D().activeElement !== el) { notKeyboard++; return; } // a control that refuses focus was not checked either
       if (!el.matches(':focus-visible')) { notKeyboard++; el.blur(); return; }
       const r = el.getBoundingClientRect(), h = how(before, indicator(el));
       if (r.right < 0 || r.left > vw) out.push(mk('focus', 'S', 'Focus lands on an element drawn off the page', 'inside the page when focused', el, 'left edge at ' + Math.round(r.left) + ' px'));
