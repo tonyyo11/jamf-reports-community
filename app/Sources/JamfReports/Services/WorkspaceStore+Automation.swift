@@ -356,8 +356,8 @@ extension WorkspaceStore {
         let hasHandBuilt = await Task.detached(priority: .utility) {
             !ScheduleStore().load().isEmpty
         }.value
-        await alignTicker(wantsTicker: Self.wantsTicker(
-            policy: AutomationPolicy.current(), hasHandBuilt: hasHandBuilt))
+        await queueRegistration(wantsTicker: Self.wantsTicker(
+            policy: AutomationPolicy.current(), hasHandBuilt: hasHandBuilt)).value
         endTickerOperation()
         // The policy/store change above can change what schedules exist and
         // what "should have fired" means — recompute on the same chain so
@@ -379,11 +379,28 @@ extension WorkspaceStore {
         if policyOperationsInFlight == 0 { policyOperationsSince = nil }
     }
 
+    /// Every registration step is queued here and runs after the one before it, never beside
+    /// it: register and unregister are calls into one Login Items service, and an apply that
+    /// overlapped a hand-over could leave the item registered after automation was turned off.
+    /// Returns the queued step; the caller awaits it or lets it run.
+    private func queueRegistration(wantsTicker: Bool) -> Task<Void, Never> {
+        // shortcut: a registration call that never returns holds later registration steps
+        // until relaunch; add a limit if it is seen in the field.
+        let previous = tickerQueue
+        let step = Task { @MainActor [self] in
+            await previous?.value
+            await alignTicker(wantsTicker: wantsTicker)
+        }
+        tickerQueue = step
+        return step
+    }
+
     /// The registration step: registers the background item when `wantsTicker` and the user has
     /// not turned it off in Login Items, unregisters it otherwise, and publishes the status read
-    /// after. Shared by `applyAutomationPolicy` and the
-    /// health pass's hand-over so neither has its own copy. A throw is logged, not rethrown: the
-    /// status read says what is left, and either way the call has acted on what it was asked.
+    /// after. Reached only through `queueRegistration`, which `applyAutomationPolicy` and the
+    /// health pass's hand-over share, so neither has its own copy. A throw is logged, not
+    /// rethrown: the status read says what is left, and either way the step has acted on what it
+    /// was asked.
     private func alignTicker(wantsTicker: Bool) async {
         let registrar = tickerRegistrar
         // register/unregister and the status read are blocking XPC calls into
@@ -413,21 +430,26 @@ extension WorkspaceStore {
     /// A pass that finds the item unregistered, wanted, and not acted on by any registration
     /// since this process started has read a state nothing has had the chance to change yet:
     /// a launch whose apply is still queued behind slower work, a policy written whose apply
-    /// was cancelled, leaving demo mode (which never applies). It registers the item now and
-    /// runs the pass again, which clears the banner or reports an item that is still off, and
-    /// the caller stops: that pass publishes, notifies and reads the freshness once. Only an
-    /// unregistered item: `requiresApproval` is the user's choice in Login Items, a real
-    /// "off" that is reported at once and never registered over (as `bootstrapTickerHeadless`).
-    /// Returns whether it handed over.
+    /// was cancelled, leaving demo mode (which never applies). It queues the registration and
+    /// returns at once, without waiting for it, so a registration that never answers cannot
+    /// stop the periodic re-check that awaits this pass; the caller stops, and the pass that
+    /// follows the registration clears the banner or reports an item that is still off,
+    /// publishes, notifies and reads the freshness once. Only an unregistered item:
+    /// `requiresApproval` is the user's choice in Login Items, a real "off" that is reported
+    /// at once and never registered over (as `bootstrapTickerHeadless`). Returns whether it
+    /// handed over.
     private func registerTickerIfNothingHasActed(
         wanted: Bool, status: TickerStatus, now: Date
-    ) async -> Bool {
+    ) -> Bool {
         guard wanted, status == .notRegistered, !appliedWantsTicker,
               policyOperationsInFlight == 0, !demoMode else { return false }
         beginTickerOperation()
-        await alignTicker(wantsTicker: true)
-        endTickerOperation()
-        await refreshAutomationHealth(now: now)
+        let registration = queueRegistration(wantsTicker: true)
+        Task { @MainActor [self] in
+            await registration.value
+            endTickerOperation()
+            await refreshAutomationHealth(now: now)
+        }
         return true
     }
 
@@ -509,7 +531,7 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.scheduleCovered = evaluated.covered
         AutomationHealthModel.shared.evaluatedProfile = profile
 
-        if await registerTickerIfNothingHasActed(
+        if registerTickerIfNothingHasActed(
             wanted: evaluated.wantsTicker, status: evaluated.status, now: now) { return }
         await maybeNotifyOverdue(issues: issues, profile: profile)
         await refreshDataFreshness()

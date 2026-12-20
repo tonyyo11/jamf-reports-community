@@ -70,6 +70,13 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         }
     }
 
+    /// Waits for the registration a pass handed over and then for the pass that follows it,
+    /// which this call overtakes or follows: either way the state it leaves is the one asserted.
+    private func settle(_ store: WorkspaceStore) async throws {
+        try await waitUntil { store.policyOperationsInFlight == 0 && store.appliedWantsTicker }
+        await store.refreshAutomationHealth()
+    }
+
     private var stampedDay: String? {
         DayMarker(name: "overdue-notify").lastStampedDay(in: workspace)
     }
@@ -157,6 +164,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         let store = makeStore(registrar: registrar)
 
         await store.refreshAutomationHealth()
+        try await settle(store)
 
         XCTAssertEqual(registrar.registerCalls, 0)
         XCTAssertEqual(WebhookCapture.posted.count, 1, "a real off, reported by the next pass")
@@ -197,6 +205,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
         gate.release()
         await pass.value
+        try await waitUntil { AutomationHealthModel.shared.issues.isEmpty }
 
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(registrar.status, .enabled)
@@ -224,6 +233,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         let store = makeStore(registrar: registrar)
 
         await store.refreshAutomationHealth()
+        try await settle(store)
 
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(issueKinds, [.tickerDisabled])
@@ -245,6 +255,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         registrar.registerError = NSError(domain: "SMAppService", code: 1)
         let store = makeStore(registrar: registrar)
         for _ in 0..<4 { await store.refreshAutomationHealth() }
+        try await settle(store)
 
         XCTAssertEqual(WebhookCapture.posted.count, 1)
         XCTAssertEqual(registrar.registerCalls, 1, "acted on once; the next passes do not retry")
@@ -297,6 +308,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         let second = Task { @MainActor in await store.refreshAutomationHealth() }
         await first.value
         await second.value
+        try await settle(store)
 
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(issueKinds, [])
@@ -312,6 +324,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         let store = makeStore(registrar: registrar)
 
         await store.refreshAutomationHealth()
+        try await settle(store)
 
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(issueKinds, [])
@@ -340,6 +353,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         let store = makeStore(registrar: registrar)
 
         await store.refreshAutomationHealth()
+        try await settle(store)
 
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(issueKinds, [])
@@ -358,6 +372,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         writeManagedPolicy()
         gate.release()
         await applying.value
+        try await settle(store)
 
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(registrar.status, .enabled)
@@ -419,21 +434,83 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(first.registerCalls, 1)
 
         let second = StubTickerRegistrar(status: .notRegistered)
-        await makeStore(registrar: second).refreshAutomationHealth()
+        let secondStore = makeStore(registrar: second)
+        await secondStore.refreshAutomationHealth()
+        try await settle(secondStore)
 
         XCTAssertEqual(second.registerCalls, 1)
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
-    /// The hand-over ends the pass that started it: the one its registration runs reads the
-    /// data freshness, so it is read once, not twice.
+    /// The hand-over ends the pass that started it: the one that follows the registration
+    /// reads the data freshness, so it is read once, not twice.
     func testAHandedOverPassReadsDataFreshnessOnce() async throws {
         let store = makeStore(registrar: StubTickerRegistrar(status: .notRegistered))
         let before = store.freshnessRequests
 
         await store.refreshAutomationHealth()
+        try await waitUntil { store.policyOperationsInFlight == 0 && store.appliedWantsTicker }
+        try await waitUntil { store.freshnessRequests > before }
+        try await Task.sleep(for: .milliseconds(200))
 
         XCTAssertEqual(store.freshnessRequests - before, 1)
+    }
+
+    // MARK: - One registration at a time, and a pass never waits for one
+
+    /// The periodic re-check awaits each pass before it collects and remediates: a pass that
+    /// waited for a registration that never answers would stop that loop with it. The pass
+    /// starts the registration and returns; a later pass past the hold limit still reports the
+    /// item and sends the alert, and starts no second registration.
+    func testAPassReturnsWhileTheRegistrationItStartedNeverAnswers() async throws {
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { gate.release() }
+        let returned = Flag()
+        let pass = Task { @MainActor in
+            await store.refreshAutomationHealth()
+            returned.set()
+        }
+        try await waitUntil { gate.hasStarted }
+        try await waitUntil { returned.isSet }
+
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "inside the limit the card is held")
+        store.policyOperationHoldLimit = 0
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "past it, the item that is off is reported")
+        XCTAssertNotNil(stampedDay)
+        XCTAssertEqual(registrar.registerCalls, 1)
+
+        gate.release()
+        await pass.value
+        try await waitUntil { AutomationHealthModel.shared.issues.isEmpty }
+        XCTAssertEqual(registrar.registerCalls, 1)
+    }
+
+    /// A hand-over still registering and an apply that finds nothing wants the item: the
+    /// unregistration waits for the registration, so the item ends as the apply left it.
+    func testRegistrationAndUnregistrationNeverOverlap() async throws {
+        let gate = RegistrationGate()
+        let registrar = ExclusiveRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { gate.release() }
+        let pass = Task { @MainActor in await store.refreshAutomationHealth() }
+        try await waitUntil { gate.hasStarted }
+        try scheduleNothing()
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await Task.sleep(for: .milliseconds(500))
+
+        XCTAssertEqual(registrar.unregisterCalls, 0, "waits for the registration to answer")
+        XCTAssertEqual(registrar.mostAtOnce, 1)
+
+        gate.release()
+        await pass.value
+        await applying.value
+        try await waitUntil { registrar.unregisterCalls == 1 }
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.mostAtOnce, 1)
+        XCTAssertEqual(registrar.status, .notRegistered)
     }
 
     /// The pass its own reload started made the awaited one the older request: it read for
@@ -552,5 +629,60 @@ private final class FlippingRegistrar: TickerRegistrar, @unchecked Sendable {
 
     func register() throws { lock.withLock { registers += 1 } }
     func unregister() throws {}
+    func openLoginItems() {}
+}
+
+/// A flag a task sets and the test reads.
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.withLock { value } }
+    func set() { lock.withLock { value = true } }
+}
+
+/// Counts the register and unregister calls that run at the same moment; `register()` waits at
+/// the gate and `unregister()` answers at once.
+private final class ExclusiveRegistrar: TickerRegistrar, @unchecked Sendable {
+    private let gate: RegistrationGate
+    private let lock = NSLock()
+    private var current: TickerStatus = .notRegistered
+    private var active = 0
+    private var most = 0
+    private var registers = 0
+    private var unregisters = 0
+
+    init(gate: RegistrationGate) { self.gate = gate }
+
+    var status: TickerStatus { lock.withLock { current } }
+    var registerCalls: Int { lock.withLock { registers } }
+    var unregisterCalls: Int { lock.withLock { unregisters } }
+    var mostAtOnce: Int { lock.withLock { most } }
+
+    private func enter() {
+        lock.withLock {
+            active += 1
+            most = max(most, active)
+        }
+    }
+
+    private func leave() { lock.withLock { active -= 1 } }
+
+    func register() throws {
+        enter()
+        lock.withLock { registers += 1 }
+        gate.holdHere()
+        lock.withLock { current = .enabled }
+        leave()
+    }
+
+    func unregister() throws {
+        enter()
+        lock.withLock {
+            unregisters += 1
+            current = .notRegistered
+        }
+        leave()
+    }
+
     func openLoginItems() {}
 }

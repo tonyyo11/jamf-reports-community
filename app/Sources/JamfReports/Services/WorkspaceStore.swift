@@ -232,9 +232,10 @@ final class WorkspaceStore {
     /// Internal for the `WorkspaceStore+Automation.swift` extension.
     var freshnessRequests = 0
     var healthRequests = 0
-    /// `applyAutomationPolicy` calls between their start and the registration's answer. A
-    /// health pass in that window reads a Login Items state the call is about to change, so
-    /// `maybeNotifyOverdue` sends nothing while it is above 0. A count, not a flag: calls overlap.
+    /// Registration work between its start and the registration's answer: an
+    /// `applyAutomationPolicy` call, or the one a health pass queued. A health pass in that
+    /// window reads a Login Items state the work is about to change, so `maybeNotifyOverdue`
+    /// sends nothing while it is above 0. A count, not a flag: the work overlaps.
     var policyOperationsInFlight = 0
     /// When the count last left 0. The hold ends `policyOperationHoldLimit` after it: a
     /// registration that never answers is itself "Automation is off", and must not keep the
@@ -247,6 +248,8 @@ final class WorkspaceStore {
     /// has acted yet". In memory only: an app update can drop the registration, and a copy
     /// that outlived the process would read as acted on.
     var appliedWantsTicker = false
+    /// The last registration step queued; the next one waits for it (`queueRegistration`).
+    @ObservationIgnored var tickerQueue: Task<Void, Never>?
     /// UserDefaults key for "user has explicitly chosen demo mode."
     /// Persisted by `setDemoMode(_:)`; consulted by `init` and
     /// `reloadFromDisk` to decide whether to enter demo on no-profiles.
