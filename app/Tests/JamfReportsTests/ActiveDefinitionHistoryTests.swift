@@ -242,6 +242,22 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         XCTAssertNil(served.future)
     }
 
+    /// A load saves only what it measured over what the folder's memory holds: a key one load
+    /// forgot stays gone when another load, opened before it and never touching that key, saves.
+    func testASaveDoesNotPutBackAKeyAnotherLoadForgot() throws {
+        let (dir, snapshot) = try dataDir()
+        try plantOldShapeEntry(for: snapshot, in: dir)
+        let legacy = StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], version: nil)
+        let opened = StaleAgesStore(dataDir: dir)
+        XCTAssertTrue(opened.entry(legacy) != nil, "set up: the entry is in the file")
+        let forgetting = StaleAgesStore(dataDir: dir)
+        forgetting.forget(legacy)
+        forgetting.save()
+        opened.save()
+        XCTAssertTrue(StaleAgesStore(dataDir: dir).entry(legacy) == nil,
+                      "the load that never touched the key did not put it back")
+    }
+
     /// An entry under the key from before versions began is measured again whatever its shape,
     /// recorded under the current key, and not kept beside it.
     func testAnEntryFromBeforeVersionsIsMeasuredAgainAndReplaced() throws {
