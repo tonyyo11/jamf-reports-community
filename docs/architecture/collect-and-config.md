@@ -416,8 +416,10 @@ files (claim, `hosts/`, day markers, the alert ledger) stay with the source.
 both workspaces (operation `merge`, renewed every `claimRenewal`, 5 minutes, while it runs), refusing before any write when
 another Mac holds either. It first judges the workspaces folder with `ConfigService.rejectLinkedWorkspacesFolder`
 (`requireSavableRoot`), the function the config save judges it with, since the merge's config steps
-save through it: a folder that is a link into shared storage refuses with the save's own message before
-any claim, journal or file is written. A fresh merge writes nothing and leaves no journal; a Resume
+save through it: a folder that is a link into shared storage refuses before
+any claim, journal or file is written, with the save's folder advice and the merge's own ending
+(`ConfigError.mergeDescription`: "nothing was changed ... merge again", or for a Resume with steps done
+"this step did not run ... resume the merge"; the save's "nothing was saved ... save again" is unchanged). A fresh merge writes nothing and leaves no journal; a Resume
 whose journal has no step done is refused the same way (`RunError.notStarted`, no Resume offered); a
 Resume whose journal has steps done stops before its next step as a failed step (`RunError.step`, so the
 sheet keeps its Resume) with the journal and the files as they are, and goes on once the link is fixed.

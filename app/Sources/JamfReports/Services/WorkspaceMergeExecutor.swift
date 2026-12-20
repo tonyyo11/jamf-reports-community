@@ -94,7 +94,7 @@ enum WorkspaceMergeExecutor {
 
     /// The merge's last steps save config.yaml through `ConfigService`, which refuses a
     /// workspaces folder that is a link into shared storage. Judged here, by the same function
-    /// and with its message, before a claim, the journal or a file is written, so such a merge
+    /// and with its folder advice (the ending is the merge's own), before a claim, the journal or a file is written, so such a merge
     /// changes nothing. Every Resume comes through here too: a journal with steps done stops
     /// with its files and journal as they are, and goes on once the link is fixed. With no step
     /// done the run is refused (the sheet offers no Resume); with steps done it is a failed
@@ -102,10 +102,19 @@ enum WorkspaceMergeExecutor {
     private static func requireSavableRoot(_ start: WorkspaceMergeJournal) throws {
         guard !start.isFinished else { return }
         do { try ConfigService.rejectLinkedWorkspacesFolder(for: "workspace merge") } catch {
-            throw start.done == 0
-                ? RunError.notStarted(reason: error.localizedDescription)
-                : RunError.step(index: start.done, reason: error.localizedDescription)
+            let stepsDone = start.done > 0
+            let reason = reasonText(error, stepsDone: stepsDone)
+            throw stepsDone
+                ? RunError.step(index: start.done, reason: reason)
+                : RunError.notStarted(reason: reason)
         }
+    }
+
+    /// A refusal as the sheet reads it: the linked-folder one keeps the config save's folder
+    /// advice and ends as a merge does (`ConfigError.mergeDescription`).
+    private static func reasonText(_ error: Error, stepsDone: Bool) -> String {
+        (error as? ConfigService.ConfigError)?.mergeDescription(stepsDone: stepsDone)
+            ?? error.localizedDescription
     }
 
     private static func runHeld(
@@ -150,7 +159,7 @@ enum WorkspaceMergeExecutor {
             do {
                 try await perform(step, plan: plan, deps: deps)
             } catch {
-                throw RunError.step(index: index, reason: error.localizedDescription)
+                throw RunError.step(index: index, reason: Self.reasonText(error, stepsDone: true))
             }
             // The source's folder is gone; nothing is claimed or released at its old name.
             if step.action == .tail(.moveSource) { held.removeAll { $0 == plan.source } }

@@ -100,7 +100,37 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         ((try? fm.contentsOfDirectory(atPath: support.path)) ?? []).sorted()
     }
 
+    /// The save's folder advice with the merge's own ending, not "nothing was saved ... save
+    /// again".
+    private func assertMergeWording(
+        _ reason: String, endsWith ending: String, says consequence: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(reason.hasSuffix(ending), reason, file: file, line: line)
+        XCTAssertTrue(reason.contains(consequence), reason, file: file, line: line)
+        XCTAssertTrue(reason.contains("choose it again in Settings, under Workspace location"),
+                      reason, file: file, line: line)
+        XCTAssertFalse(reason.contains("saved") || reason.contains("save again"),
+                       reason, file: file, line: line)
+    }
+
     // MARK: Tests
+
+    /// What Settings shows for the same refusal is the save's sentence, as it was, and a log
+    /// that must not name a path gets the merge's sentence without one.
+    func testTheSavesOwnSentenceIsUnchangedAndAnEnglishLogNamesNoPath() {
+        let error = ConfigService.ConfigError.linkedWorkspacesFolder(link: linked, target: real)
+        let save = error.localizedDescription
+        XCTAssertTrue(save.contains("so nothing was saved"), save)
+        XCTAssertTrue(save.hasSuffix("Then save again."), save)
+        for stepsDone in [false, true] {
+            let log = Localization.english { error.mergeDescription(stepsDone: stepsDone) }
+            XCTAssertEqual(log?.contains(base.path), false, log ?? "nil")
+            XCTAssertEqual(log?.contains("Jamf-Reports"), false, log ?? "nil")
+            XCTAssertEqual(log?.contains("saved"), false, log ?? "nil")
+        }
+        XCTAssertNil(ConfigService.ConfigError.changedOnDisk.mergeDescription(stepsDone: false))
+    }
 
     /// Nothing is claimed, journaled, noted, copied or moved, and no step's writer is called.
     func testAMergeOnALinkedSharedRootWritesNothingAndLeavesNoJournal() async throws {
@@ -115,6 +145,8 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         } catch WorkspaceMergeExecutor.RunError.notStarted(let reason) {
             XCTAssertTrue(reason.contains("symbolic link"), reason)
             XCTAssertTrue(reason.contains("Jamf-Reports"), "names the location: \(reason)")
+            assertMergeWording(
+                reason, endsWith: "Then merge again.", says: "so nothing was changed")
         }
 
         XCTAssertEqual(try tree(), before, "no file or folder was made, changed or moved")
@@ -150,6 +182,9 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         } catch WorkspaceMergeExecutor.RunError.step(let index, let reason) {
             XCTAssertEqual(index, 2, "the next step is the one that did not run")
             XCTAssertTrue(reason.contains("symbolic link"), reason)
+            assertMergeWording(
+                reason, endsWith: "Then resume the merge.",
+                says: "this step did not run and nothing more was changed")
         }
         useRoot(real)
 
@@ -195,6 +230,8 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         } catch WorkspaceMergeExecutor.RunError.notStarted(let reason) {
             // Not the plan's own confinement refusal, which would also be a notStarted.
             XCTAssertTrue(reason.contains("symbolic link"), reason)
+            assertMergeWording(
+                reason, endsWith: "Then merge again.", says: "so nothing was changed")
         }
         useRoot(real)
 
