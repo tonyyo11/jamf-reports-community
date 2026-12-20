@@ -70,11 +70,11 @@ final class ReportNarrativeTests: XCTestCase {
         m.totalDevices = 10
         m.recentCount = 8
         m.unagedCount = 2
-        XCTAssertTrue(ReportNarrativeInput(metrics: m).promptContext()
-            .contains("- Devices with no usable date: 2"))
+        XCTAssertTrue(ReportNarrativeInput(metrics: m).promptContext().contains(
+            "- Devices not counted (no usable date, future date or no Jamf binary): 2"))
         m.unagedCount = 0
         XCTAssertFalse(ReportNarrativeInput(metrics: m).promptContext()
-            .contains("no usable date"))
+            .contains("not counted"))
     }
 
     /// The stub throws so stub output can never land inside a generated report.

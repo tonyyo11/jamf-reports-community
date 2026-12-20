@@ -112,6 +112,24 @@ final class ActiveDeviceCountTests: XCTestCase {
         XCTAssertEqual(try figure([day(ages: nil)]), .activeMacsNotStale)
         XCTAssertEqual(try figure([]), .activeMacs)
     }
+
+    /// The Overview's two reads of the latest loaded day: the Active tile's detail and the
+    /// Macs its caption says it leaves out. Both go through the helpers the view calls.
+    func testTheOverviewReadsTheLatestDayForTheActiveHintAndTheUncountedMacs() {
+        let rule = StaleRule(days: 30)
+        let dated = day(ages: ages), older = day(ages: nil)
+        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [older, dated])
+            .hasPrefix("Macs with a date within 30d."), "the newest day is dated")
+        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [dated, older])
+            .hasPrefix("Every Mac that is not stale at 30d"), "the newest day is the older count")
+        XCTAssertTrue(OverviewView.activeDevicesHint(rule: rule, in: [])
+            .hasPrefix("Macs with a date within 30d."), "no day yet reads as the dated count")
+        XCTAssertEqual(OverviewView.unagedMacs(in: [older, dated], demoMode: false), 3)
+        XCTAssertNil(OverviewView.unagedMacs(in: [dated, older], demoMode: false),
+                     "an older day cannot say, so the caption names none")
+        XCTAssertNil(OverviewView.unagedMacs(in: [dated], demoMode: true))
+        XCTAssertNil(OverviewView.unagedMacs(in: [], demoMode: false))
+    }
 }
 
 extension StaleAgeCounts {

@@ -106,13 +106,29 @@ enum SecurityScoreInputs {
                 try? JSONDecoder().decode([DeviceComplianceRow].self, from: $0)
             }?.filter { scope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: keys).isKept }
             if staleRule.needsComputers {
-                sources.computerDates = newest("computers").flatMap(ComputerDateIndex.init)
+                sources.computerDates = computerDates(dataDir: dataDir)
             }
         }
         if !kinds.isDisjoint(with: [.mscp, .agent]) {
             sources.eaRows = newest("ea-results").flatMap { EAResultRow.decodeSnapshot($0).rows }
         }
         return sources
+    }
+
+    /// The dates of each Mac in the newest `computers` snapshot; nil when it is missing or does
+    /// not decode.
+    nonisolated static func computerDates(dataDir: URL) -> ComputerDateIndex? {
+        (try? ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: dataDir))
+            .flatMap(ComputerDateIndex.init)
+    }
+
+    /// The rule the `checked_in` factor counts under (`StaleRule.applied`), for a label that
+    /// names its dates: the configured basis, or the check-in alone where it reads dates only
+    /// `computers` has and there is no snapshot. Off the main actor.
+    nonisolated static func checkedInRule(config: ReportConfig?, dataDir: URL) -> StaleRule {
+        let rule = config?.staleRule ?? StaleRule(days: 30)
+        return rule.needsComputers
+            ? rule.applied(computers: computerDates(dataDir: dataDir)) : rule
     }
 
     /// What each factor measured, keyed by `SecurityScoreFactor.key`; a factor without data is

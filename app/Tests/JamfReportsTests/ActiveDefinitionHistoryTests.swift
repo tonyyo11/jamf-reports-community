@@ -141,8 +141,10 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
-        try "thresholds: [not, a, mapping\n".write(
-            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let file = workspace.appendingPathComponent("config.yaml")
+        try "thresholds: [not, a, mapping\n".write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ConfigLoader.loadIfPresent(from: file),
+                             "the fixture must not load, or this proves nothing")
         let days = [day("2026-12-01", ages: .tenMacs),
                     day("2026-12-02", ages: StaleAgeCounts.tenMacs.withoutActivity),
                     day("2026-12-03", ages: .tenMacs)]
@@ -240,6 +242,22 @@ final class ActiveDefinitionHistoryTests: XCTestCase {
             days: ["2026-12-01"], rule: StaleRule(days: 30), dataDir: dir)["2026-12-01"])
         XCTAssertEqual(served.total, 1)
         XCTAssertNil(served.future)
+    }
+
+    /// A load saves only what it measured over what the folder's memory holds: a key one load
+    /// forgot stays gone when another load, opened before it and never touching that key, saves.
+    func testASaveDoesNotPutBackAKeyAnotherLoadForgot() throws {
+        let (dir, snapshot) = try dataDir()
+        try plantOldShapeEntry(for: snapshot, in: dir)
+        let legacy = StaleAgesStore.key(snapshot, computers: nil, basis: [.checkIn], version: nil)
+        let opened = StaleAgesStore(dataDir: dir)
+        XCTAssertTrue(opened.entry(legacy) != nil, "set up: the entry is in the file")
+        let forgetting = StaleAgesStore(dataDir: dir)
+        forgetting.forget(legacy)
+        forgetting.save()
+        opened.save()
+        XCTAssertTrue(StaleAgesStore(dataDir: dir).entry(legacy) == nil,
+                      "the load that never touched the key did not put it back")
     }
 
     /// An entry under the key from before versions began is measured again whatever its shape,

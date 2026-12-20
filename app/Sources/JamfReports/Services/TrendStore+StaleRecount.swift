@@ -329,6 +329,9 @@ final class StaleAgesStore: @unchecked Sendable {
     /// Keys this load dropped: `save` removes them from what another load of the folder holds
     /// too, as the merge never deletes.
     private var forgotten = Set<String>()
+    /// Keys this load measured. `save` merges only these over memory, so a key another load
+    /// forgot does not come back through the entries this load read at `init`.
+    private var recorded = Set<String>()
 
     init(dataDir: URL) {
         let file = AppSupport.directory().appendingPathComponent("stale-ages", isDirectory: true)
@@ -379,6 +382,7 @@ final class StaleAgesStore: @unchecked Sendable {
 
     func record(_ key: String, _ ages: StaleAgeCounts?) {
         entries[key] = .some(ages)
+        recorded.insert(key)
         forgotten.remove(key)
         changed = true
     }
@@ -386,17 +390,18 @@ final class StaleAgesStore: @unchecked Sendable {
     /// Drops an entry a newer measurement replaced.
     func forget(_ key: String) {
         forgotten.insert(key)
+        recorded.remove(key)
         guard entries.removeValue(forKey: key) != nil else { return }
         changed = true
     }
 
     /// Writes what this load measured, merged over what another load of the same data folder
-    /// saved meanwhile (this load wins per key), so overlapping loads do not drop each other's
-    /// entries. A failed write only costs measuring again.
+    /// saved meanwhile (this load wins per key it measured), so overlapping loads do not drop
+    /// each other's entries. A failed write only costs measuring again.
     func save() {
         let merged = Self.memory.withLock { held -> [String: StaleAgeCounts?] in
-            var all = held[file.path] ?? [:]
-            all.merge(entries) { _, mine in mine }
+            var all = held[file.path] ?? entries
+            for key in recorded { all[key] = entries[key] }
             for key in forgotten { all.removeValue(forKey: key) }
             if let keptNames {
                 all = all.filter { key, _ in keptNames.contains(String(key.prefix { $0 != ":" })) }

@@ -7,7 +7,7 @@ extension ReportEngine {
     /// or one where nothing was judged because rows had no ID or no counts, writes no group,
     /// so the earlier value stands. No cache-age limit: `landed` already means this run.
     static func deploymentSummaryFigures(
-        dataDir: URL, landed: Set<String>, levels: DeploymentHealth.Levels, now: Date = Date()
+        dataDir: URL, landed: Set<String>, levels: DeploymentHealth.Levels, now: Date
     ) -> [DeploymentHealth.Source: DeploymentSummaryGroup]? {
         let sources = DeploymentHealth.Source.allCases.filter { landed.contains($0.kind) }
         guard !sources.isEmpty else { return nil }

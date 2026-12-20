@@ -332,6 +332,17 @@ extension OverviewView {
         summaries.last?.activeCountIsOlder ?? false
     }
 
+    /// The Macs the Active card says it does not count: the latest loaded day's, and none in
+    /// demo mode, whose tile figure is not read from a day.
+    static func unagedMacs(in summaries: [DailySummary], demoMode: Bool) -> Int? {
+        demoMode ? nil : summaries.last?.unagedMacs
+    }
+
+    /// The Active tile's detail for the latest loaded day (`olderActive(in:)` picks the wording).
+    static func activeDevicesHint(rule: StaleRule, in summaries: [DailySummary]) -> String {
+        activeDevicesHint(rule: rule, dated: !olderActive(in: summaries))
+    }
+
     /// What the Active tile counts. "Not counted" names Macs only on a day that read the dated
     /// definition; an older day's count included them.
     static func activeDevicesHint(rule: StaleRule, dated: Bool) -> String {
@@ -361,8 +372,7 @@ extension OverviewView {
             ) ?? L("Composite of compliance, patch posture, and stale-device pressure.")
         case .activeDevices:
             Self.activeDevicesHint(
-                rule: workspace.configState.staleRule,
-                dated: !Self.olderActive(in: trendStore.filteredSummaries))
+                rule: workspace.configState.staleRule, in: trendStore.filteredSummaries)
         case .compliance:
             latest?.complianceIsProxy == true
                 ? L("Control-gap proxy (FileVault/SIP/Firewall/Gatekeeper). Configure a Compliance EA for true mSCP banding.")

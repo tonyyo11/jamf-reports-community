@@ -317,6 +317,23 @@ final class StaleBasisReportsTests: XCTestCase {
                        "the Active card and the tier hold the same Macs")
     }
 
+    /// A Mac with no date that jamf-cli flags stale is stale on every count of stale Macs: the
+    /// Executive Summary puts it in the first stale tier instead of leaving it out, as Check-in
+    /// Health calls it overdue and Active Devices counts it stale.
+    func testAFlaggedMacWithNoDateIsStaleOnEverySheetThatCountsStaleMacs() throws {
+        let rows = [complianceRow(1, days: 2),
+                    ["name": "Mac-2", "serial": "SER2", "managed": true, "stale": true]]
+        let dash = try dashboard("", compliance: rows)
+        let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
+        XCTAssertEqual(metrics.recentCount, 1)
+        XCTAssertEqual(metrics.offlineCount, 1, "no age to place: the first stale tier")
+        XCTAssertEqual(metrics.unagedCount, 0)
+        try dash.writeActiveDevices()
+        XCTAssertEqual(try row(dash, "Active Devices", "Stale Devices")[1], "1")
+        try dash.writeCheckinHealth()
+        XCTAssertEqual(try row(dash, "Check-in Health", "Overdue (>7 days)")[1], "1")
+    }
+
     func testTheExecutiveSummaryHasNoNotCountedRowWhenEveryMacHasADate() throws {
         let dash = try dashboard("")
         let metrics = CoreDashboard.executiveMetrics(config: dash.config, dataDir: dash.dataDir)
@@ -347,6 +364,41 @@ final class StaleBasisReportsTests: XCTestCase {
         try dash.writeCompliancePosture()
         XCTAssertEqual(try row(dash, "Compliance Posture", "Stale Devices (>30 days)")[1], "1")
         XCTAssertEqual(try row(dash, "Compliance Posture", "Mac-3")[3], "Yes")
+    }
+
+    /// A device-compliance snapshot that does not decode is not a fleet with no stale Macs: the
+    /// stale row shows a dash beside the managed share's dash, never a measured 0.
+    func testCompliancePostureShowsADashForStaleMacsWhenTheSnapshotDoesNotDecode() throws {
+        let dash = try dashboard("", compliance: contactRows)
+        let folder = dash.dataDir.appendingPathComponent("device-compliance")
+        for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try Data("{ not valid json".utf8).write(to: folder.appendingPathComponent(file))
+        }
+        try dash.writeCompliancePosture()
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Stale Devices (>30 days)")[1],
+                       "\u{2014}")
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Device Compliance (managed %)")[1],
+                       "\u{2014}")
+    }
+
+    /// No device-compliance snapshot, or an empty one, is no measure of stale Macs: the same
+    /// dash, where the sibling sheets count an empty list as no data too.
+    func testCompliancePostureShowsADashForStaleMacsWhenTheSnapshotIsMissingOrEmpty() throws {
+        let dash = try dashboard("", compliance: contactRows)
+        let folder = dash.dataDir.appendingPathComponent("device-compliance")
+        for file in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try Data("[]".utf8).write(to: folder.appendingPathComponent(file))
+        }
+        try dash.writeCompliancePosture()
+        XCTAssertEqual(try row(dash, "Compliance Posture", "Stale Devices (>30 days)")[1],
+                       "\u{2014}", "an empty list")
+        // A new dashboard: the first one cached the list it read.
+        let missing = try dashboard("", compliance: contactRows)
+        try FileManager.default.removeItem(
+            at: missing.dataDir.appendingPathComponent("device-compliance"))
+        try missing.writeCompliancePosture()
+        XCTAssertEqual(try row(missing, "Compliance Posture", "Stale Devices (>30 days)")[1],
+                       "\u{2014}", "a missing folder")
     }
 
     /// The Patch Summary Dashboard's window names the rule it counted: with no `computers`

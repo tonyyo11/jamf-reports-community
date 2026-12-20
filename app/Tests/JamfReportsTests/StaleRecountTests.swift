@@ -419,8 +419,10 @@ final class StaleRecountTests: XCTestCase {
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
         let summary = try written("thresholds:\n  stale_device_days: 45\n", dataDir: try dataDir())
         XCTAssertEqual(summary.staleCount, 5)
-        try "thresholds: [not, a, mapping\n".write(
-            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let file = workspace.appendingPathComponent("config.yaml")
+        try "thresholds: [not, a, mapping\n".write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ConfigLoader.loadIfPresent(from: file),
+                             "the fixture must not load, or this proves nothing")
         let resolved = TrendStore.resolvingStale([summary], profile: "staleconfigprof")
         XCTAssertEqual(resolved.first?.staleCount, 5, "not recounted at the default 30 days")
         // A dangling link is a config.yaml that does not load: also left as recorded.
@@ -428,6 +430,7 @@ final class StaleRecountTests: XCTestCase {
         try FileManager.default.createSymbolicLink(
             atPath: workspace.appendingPathComponent("config.yaml").path,
             withDestinationPath: root.appendingPathComponent("gone.yaml").path)
+        XCTAssertThrowsError(try ConfigLoader.loadIfPresent(from: file), "the link must not load")
         XCTAssertEqual(TrendStore.resolvingStale([summary], profile: "staleconfigprof")
             .first?.staleCount, 5, "a dangling link is not the default rule")
         // No config.yaml at all: the default rule applies.

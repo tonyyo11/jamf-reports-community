@@ -7,7 +7,7 @@ extension ReportEngine {
     /// day); the notification count only when the kind landed this run. Nil when neither group
     /// measured anything, so an earlier value stands.
     static func serverHealthSummaryFigures(
-        dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date = Date(),
+        dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date,
         calendar: Calendar = .current
     ) -> ServerHealthSummaryFigures? {
         func asOf(_ kind: String) -> String? {

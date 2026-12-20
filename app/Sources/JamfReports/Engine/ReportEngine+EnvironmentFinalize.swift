@@ -109,7 +109,7 @@ extension ReportEngine {
     static func protectSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
-        now: Date = Date(),
+        now: Date,
         scope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> ProtectSummaryFigures? {
@@ -226,7 +226,7 @@ extension ReportEngine {
     static func securityCloudSummaryFigures(
         dataDir: URL, workspace: WorkspaceID, landed: Set<String>, school: Bool = false,
         hasInventory: Bool = true, maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
-        now: Date = Date(),
+        now: Date,
         scope: FleetScope = .whole, mobileScope: FleetScope = .whole, keys: UnmanagedKeys? = nil,
         onLine: @Sendable (CLIBridge.LogLine) -> Void = { _ in }
     ) -> SecurityCloudSummaryFigures? {
@@ -257,7 +257,7 @@ extension ReportEngine {
     static func finalizeEnvironmentSummary(
         summariesDir: URL, dataDir: URL, environment: EnvironmentProfiles,
         workspace: WorkspaceID, landed: [EnvironmentProducts.Product: Set<String>],
-        day: Date = Date(), announcesWrite: Bool = true,
+        day: Date, announcesWrite: Bool = true,
         maxCacheAgeHours: Int = JamfCLIConfig.defaultMaxCacheAgeHours,
         deploymentLevels: DeploymentHealth.Levels = .defaults,
         thresholds: ThresholdsConfig = ThresholdsConfig(),

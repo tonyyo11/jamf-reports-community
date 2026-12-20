@@ -499,6 +499,29 @@ struct DeviceListComputed: Sendable {
     ])))
 }
 
+// The sentence under the filter line when a link's figure and the list's count differ, for an
+// Active link from a day counted under the older definition and one from a dated day. The full
+// screen waits on the demo store, which Xcode's preview agent does not load (every Devices
+// preview above stays on "Loading devices"), so this draws the line alone as the list does.
+#Preview("Devices: Active count note") {
+    VStack(alignment: .leading, spacing: 16) {
+        ForEach([ShownFigure.Figure.activeMacsNotStale, .activeMacs], id: \.self) { figure in
+            if let line = DeviceListText.difference(
+                ShownFigure(count: 524, figure: figure), listed: 507, noBinary: 0) {
+                Text(line)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.Colors.fg2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .padding(.vertical, 16)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
 // The Changed menu and, under the bar, the history line and the OS rollout of the demo log.
 #Preview("Devices: Changed in the last 30 days") {
     pagePreview(DeviceListView(query: DeviceQuery(predicates: [.changed(.days30, nil)])))

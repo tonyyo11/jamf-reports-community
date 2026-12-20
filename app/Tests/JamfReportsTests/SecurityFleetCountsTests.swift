@@ -503,6 +503,37 @@ final class SecurityFleetCountsTests: XCTestCase {
         XCTAssertEqual(snapshot.sipEnabled, 1, "the tile's value is the summary's count")
     }
 
+    /// The screen's "Checked in" label names the dates the factor counted under: a basis that
+    /// reads dates only `computers` has counts the check-in alone without that snapshot.
+    func testTheCheckedInLabelNamesTheBasisTheFactorCountedUnder() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-fleet-basis-\(UUID().uuidString)", isDirectory: true)
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let profile = "checked-in-basis"
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        let dataDir = workspace.appendingPathComponent("jamf-cli-data")
+        try FileManager.default.createDirectory(
+            at: dataDir.appendingPathComponent("security"), withIntermediateDirectories: true)
+        try hardwareFleetJSON().write(
+            to: dataDir.appendingPathComponent("security/security_20261001T090000.json"))
+        try "thresholds:\n  stale_basis: [check_in, inventory]\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(SecurityPostureService.load(profile: profile).staleBasis, [.checkIn],
+                       "no computers snapshot: the check-in alone")
+        try FileManager.default.createDirectory(
+            at: dataDir.appendingPathComponent("computers"), withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: computers).write(
+            to: dataDir.appendingPathComponent("computers/computers_20261001T090000.json"))
+        XCTAssertEqual(SecurityPostureService.load(profile: profile).staleBasis,
+                       [.checkIn, .inventory], "the snapshot is there: the configured basis")
+    }
+
     func testPostureLoadForAProfileUsesItsPolicyAndComputers() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-fleet-profile-\(UUID().uuidString)", isDirectory: true)

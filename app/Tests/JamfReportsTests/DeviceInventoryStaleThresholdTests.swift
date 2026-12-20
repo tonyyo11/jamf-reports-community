@@ -102,11 +102,13 @@ final class DeviceInventoryStaleThresholdTests: XCTestCase {
         let rule = StaleRule(days: 30, basis: snapshot.staleBasis)
         XCTAssertEqual(snapshot.devices.filter { $0.isStale(rule, now: Date()) }.count, 2)
 
-        // Offline Outreach: every tier after Recent holds exactly the stale Macs with a count.
+        // Offline Outreach: every tier after Recent holds exactly the stale Macs, the flagged one
+        // with no day count in the first stale tier (it has no age to place).
         let tiers = StaleDeviceService.snapshot(from: records, staleDays: 30)
         let pastRecent = StaleDeviceService.Tier.allCases.filter { $0 != .recent }
             .reduce(0) { $0 + (tiers.tierCounts[$1] ?? 0) }
-        XCTAssertEqual(pastRecent, 1, "only the 31-day Mac; the others are Recent")
+        XCTAssertEqual(pastRecent, 2, "the 31-day Mac and the flagged one; the others are Recent")
+        XCTAssertEqual(tiers.devicesByTier[.offline]?.map(\.id).sorted(), ["31", "flag-only"])
     }
 
     /// The sources merge by ORing their stale flags but keep the smallest day count, so

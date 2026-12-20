@@ -283,7 +283,7 @@ The sweep: `rg -n "activeDeviceCount|staleCount|ageBand|activeRatio|non-stale|is
 |---|---|---|
 | `Models.swift:1608` `activeDeviceCount` | `total - stale` | `staleAges.active(atDays: staleRule.days)`, falling back to `total - stale` marked `notStale`. Adds `unagedMacs`. |
 | `TrendStore.swift:462`, `:769`, `:793` | reads the card figure, basis is the rule key (565: `MetricBasis` with the rule key as `metric`) | `MetricBasis` gains `definition` for this metric (Decision 5). |
-| `CoreDashboard.swift:1684-1715` Active Devices sheet | `total - stale` over rows | Active through the verdict. Row "Active (non-stale)" is renamed "Active (in contact)", and a "Not counted (no usable date)" row is added after "Stale Devices". Workbook stays English. CHANGELOG Changed. |
+| `CoreDashboard.swift:1684-1715` Active Devices sheet | `total - stale` over rows | Active through the verdict. Row "Active (non-stale)" is renamed "Active (in contact)", and a "Not counted" row (shipped as "Not counted (no usable date or no Jamf binary)") is added after "Stale Devices". Workbook stays English. CHANGELOG Changed. |
 | `CoreDashboard.swift:2617-2620`, `:2675-2683` Patch Summary Dashboard | `!isStaleDevice` | The verdict. "Inactive Computers" now includes unaged Macs, and `activeRatio` (which rescales every patch title's adjusted totals) shrinks by them. Labels kept. CHANGELOG Changed. |
 | `SecurityScoreInputs.swift:154-160` `checked_in` factor | passes not stale; unaged Macs with `stale == false` pass | Through the verdict: active Macs pass, stale Macs fail, unaged Macs are left out (`judged` nil). The score basis marks the new definition (P19): `SecurityScoreFactor.basis` writes this factor's id as `checked_in@2` (`checked_in@2=5` at the default weight), so the score breaks once on the upgrade day and every equality comparer stops there. `labels(inBasis:)` strips a trailing `@<digits>` from the kind word before its `Kind` lookup (an agent's name after `:` is untouched). `securityScoreDefinitionNote` gains a case for two bases that are equal once the suffix is removed, with its own text instead of "changed in Config › Scoring". The factor's label is the card's (`checkedInLabel`). CHANGELOG Changed. Owner question Q3. |
 | `OverviewView+Detail.swift:463-466` Devices link | `ageBand(-1, staleDays)` | Built from `rule.bounds(of: .recent)`, which is the same range, so the link and the verdict share one definition. Parity test. |
@@ -292,11 +292,15 @@ The sweep: `rg -n "activeDeviceCount|staleCount|ageBand|activeRatio|non-stale|is
 | `RiskScoringService.swift:128-131` no-baseline penalty | applies to Macs that are not stale | Left alone: penalising an unaged Mac is the conservative reading. Named, not changed. |
 | Clamps: `SummaryDeviceMaps.swift:215-217`, `SchoolFleetService.swift:41-43`, `:55-57`, `MobileSummary.swift:76`, `StaleAgeCounts.swift:162`, `FleetDeviceStore.swift:836`, `DeviceInventoryService.swift:784-785` | future reads as today | Flagged for its own design: the last-seen buckets ("Under a day" includes a Mac dated decades ahead, `FleetDeviceMapTile.swift:41`) and School and mobile ages. Added to #421 with this grep: `rg -n "max\(0, StaleRule.wholeDays\|max\(count, 0\)\|max\(\$0, 0\)" app/Sources`. |
 
-The score note for the `checked_in@2` step, one GUI string through `L()` in seven languages:
+The score note for the `checked_in@2` step, GUI strings through `L()` in seven languages:
 
 > The Security Score is measured differently from DATE: "Checked in" now leaves out Macs with no
 > usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so
-> the step there is the change, not the fleet.
+> the change can account for the step there.
+
+It runs both ways (`TrendStore.checkedInDefinitionNote`), because a build from before the mark can
+write a day after a marked one on a shared workspace: a second string says "Checked in" now counts
+those Macs as checked in, as an earlier version of the app did.
 
 For #565: `StaleAgeCounts.measure` takes the rows it is given. 565's summary step filters the
 kept rows before `measure` (Decision 3), and the one calculator needs no second path.
