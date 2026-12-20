@@ -36,12 +36,19 @@ enum SourceTimingText {
         }
     }
 
-    /// The result pill: a command that exited non-zero is not a plain "Finished".
+    /// The result pill: a command that exited non-zero, or read no call from its log lines, is
+    /// not a plain "Finished" (its tone differs, and a colour alone is not a word).
     static func outcome(_ command: SourceTiming.Command) -> String {
-        if command.outcome == .finished, let code = command.exitCode, code != 0 {
-            return L("Finished with an error")
+        if command.outcome == .finished {
+            if let code = command.exitCode, code != 0 { return L("Finished with an error") }
+            if readNoCalls(command) { return L("Finished, no calls read") }
         }
         return outcome(command.outcome)
+    }
+
+    /// Log lines and none of them a call: what a jamf-cli log format change would look like.
+    private static func readNoCalls(_ command: SourceTiming.Command) -> Bool {
+        command.callsSeen == 0 && command.droppedLines > 0
     }
 
     /// The run button: what it will do for the commands ticked.
@@ -58,7 +65,7 @@ enum SourceTimingText {
     static func tone(_ command: SourceTiming.Command) -> Pill.Tone {
         if command.outcome == .finished {
             if let code = command.exitCode, code != 0 { return .warn }
-            if command.callsSeen == 0, command.droppedLines > 0 { return .warn }
+            if readNoCalls(command) { return .warn }
         }
         return tone(command.outcome)
     }
@@ -132,29 +139,38 @@ enum SourceTimingText {
             }
         }
         var pieces: [String] = []
-        if let code = command.exitCode, code != 0 { pieces.append(L("exit code \(code)")) }
-        pieces.append(L("took \(duration(seconds: command.wallSeconds))"))
-        pieces.append(calls(command))
+        // Each piece is a figure with its unit and stays on one line; the slowest call's path
+        // may be long, so that piece breaks at its own spaces.
+        func figure(_ text: String) { pieces.append(keptTogether(text)) }
+        if let code = command.exitCode, code != 0 { figure(L("exit code \(code)")) }
+        figure(L("took \(duration(seconds: command.wallSeconds))"))
+        figure(calls(command))
         pieces.append(slowest(command))
-        pieces.append(L("about \(size(bytes: command.approxBytesTotal))"))
+        figure(L("about \(size(bytes: command.approxBytesTotal))"))
         // Nothing read is not "none failed": a dash, so a format change is not read as a clean run.
         let seen = command.callsSeen > 0
         let failed = seen ? command.nonSuccessCalls.map(String.init) ?? dash : dash
         let retried = seen ? command.retriedCalls.map(String.init) ?? dash : dash
-        pieces.append(L("calls with an error response: \(failed)"))
-        pieces.append(L("calls retried: \(retried)"))
+        figure(L("calls with an error response: \(failed)"))
+        figure(L("calls retried: \(retried)"))
         if let unanswered = command.callsWithoutResponse, unanswered > 0 {
-            pieces.append(unanswered == 1 ? L("1 call without a response")
-                          : L("\(unanswered) calls without a response"))
+            figure(unanswered == 1 ? L("1 call without a response")
+                   : L("\(unanswered) calls without a response"))
         }
         if command.droppedLines > 0 {
-            pieces.append(command.droppedLines == 1 ? L("1 jamf-cli log line not read")
-                          : L("\(command.droppedLines) jamf-cli log lines not read"))
+            figure(command.droppedLines == 1 ? L("1 jamf-cli log line not read")
+                   : L("\(command.droppedLines) jamf-cli log lines not read"))
         }
         if let waited = command.throttleWaitSeconds, waited > 0 {
-            pieces.append(L("rate-limit wait \(duration(seconds: waited))"))
+            figure(L("rate-limit wait \(duration(seconds: waited))"))
         }
         return pieces.joined(separator: "  ·  ")
+    }
+
+    /// Spaces that do not break, so "about 3.2 MB" or "3 jamf-cli log lines not read" never splits
+    /// across two lines of a narrow card.
+    private static func keptTogether(_ text: String) -> String {
+        text.replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 }
 

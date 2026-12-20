@@ -27,6 +27,13 @@ final class SourceTimingCardTests: XCTestCase {
 
     // MARK: - Text
 
+    /// The summary with its non-breaking spaces read as spaces, so the wording is asserted as
+    /// written; `testEachFigureOfTheSummaryStaysOnOneLine` pins the non-breaking part.
+    private func summary(_ command: SourceTiming.Command, skipReason: String?) -> String {
+        SourceTimingText.summary(command, skipReason: skipReason)
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
+    }
+
     func testDurationsUseSymbolsAndAbsentIsADash() {
         XCTAssertEqual(SourceTimingText.duration(milliseconds: 412), "412 ms")
         XCTAssertEqual(SourceTimingText.duration(milliseconds: 2_340), "2.3 s")
@@ -37,14 +44,14 @@ final class SourceTimingCardTests: XCTestCase {
     }
 
     func testALineCountAndTheToneOfANonZeroExitAreShown() {
-        XCTAssertTrue(SourceTimingText.summary(
+        XCTAssertTrue(summary(
             command(seen: 0, nonSuccess: 0, retried: 0, dropped: 40), skipReason: nil)
             .contains("40 jamf-cli log lines not read"))
-        XCTAssertTrue(SourceTimingText.summary(command(seen: 1, dropped: 1), skipReason: nil)
+        XCTAssertTrue(summary(command(seen: 1, dropped: 1), skipReason: nil)
             .contains("1 jamf-cli log line not read"))
-        XCTAssertFalse(SourceTimingText.summary(command(seen: 1), skipReason: nil)
+        XCTAssertFalse(summary(command(seen: 1), skipReason: nil)
             .contains("not read"))
-        let none = SourceTimingText.summary(
+        let none = summary(
             command(seen: 0, nonSuccess: 0, retried: 0), skipReason: nil)
         XCTAssertTrue(none.contains("calls with an error response: —") && none.contains("calls retried: —"),
                       "nothing read is not none failed: \(none)")
@@ -66,15 +73,42 @@ final class SourceTimingCardTests: XCTestCase {
                        .warn, "the limit's own tone, unchanged")
     }
 
+    func testEachFigureOfTheSummaryStaysOnOneLine() {
+        let text = SourceTimingText.summary(
+            command(exit: 4, seen: 3, bytes: 3_355_443, nonSuccess: 1, retried: 0, waited: 1.5,
+                    dropped: 2),
+            skipReason: nil)
+        let figures = ["exit code 4", "took 12.4 s", "3 calls", "about 3.2 MB",
+                       "calls with an error response: 1", "calls retried: 0",
+                       "2 jamf-cli log lines not read", "rate-limit wait 1.5 s"]
+        for figure in figures {
+            let kept = figure.replacingOccurrences(of: " ", with: "\u{00A0}")
+            XCTAssertTrue(text.contains(kept), "\(figure) must not split across lines: \(text)")
+        }
+        XCTAssertTrue(text.contains("  ·  "), "the pieces still break at the dot")
+    }
+
+    func testAFinishedCommandThatReadNoCallHasItsOwnWordNotJustAColour() {
+        let readNothing = command(exit: 0, seen: 0, dropped: 12)
+        XCTAssertEqual(SourceTimingText.outcome(readNothing), "Finished, no calls read")
+        XCTAssertEqual(SourceTimingText.tone(readNothing), .warn)
+        XCTAssertNotEqual(SourceTimingText.outcome(readNothing),
+                          SourceTimingText.outcome(command(exit: 0, seen: 2)))
+        XCTAssertEqual(SourceTimingText.outcome(command(exit: 0, seen: 0)), "Finished",
+                       "a command that printed nothing is a plain finish")
+        XCTAssertEqual(SourceTimingText.outcome(command(exit: 4, seen: 0, dropped: 12)),
+                       "Finished with an error", "the exit code's word comes first")
+    }
+
     func testSizesAreBase1024AndACallWithoutAResponseIsCounted() {
         XCTAssertEqual(SourceTimingText.size(bytes: 3_355_443), "3.2 MB")
-        let text = SourceTimingText.summary(
+        let text = summary(
             command(seen: 3, bytes: 10, nonSuccess: 0, retried: 0, unanswered: 2), skipReason: nil)
         XCTAssertTrue(text.contains("2 calls without a response"), text)
-        XCTAssertTrue(SourceTimingText.summary(
+        XCTAssertTrue(summary(
             command(seen: 3, nonSuccess: 0, retried: 0, unanswered: 1), skipReason: nil)
             .contains("1 call without a response"))
-        XCTAssertFalse(SourceTimingText.summary(
+        XCTAssertFalse(summary(
             command(seen: 3, nonSuccess: 0, retried: 0, unanswered: 0), skipReason: nil)
             .contains("without a response"))
     }
@@ -117,31 +151,31 @@ final class SourceTimingCardTests: XCTestCase {
     }
 
     func testTheSummaryShowsADashForEveryValueNobodyMeasured() {
-        let text = SourceTimingText.summary(command(seen: 0), skipReason: nil)
+        let text = summary(command(seen: 0), skipReason: nil)
         XCTAssertTrue(text.contains("about —"), text)
         XCTAssertTrue(text.contains("calls with an error response: —"), text)
         XCTAssertTrue(text.contains("calls retried: —"), text)
         XCTAssertFalse(text.contains("rate-limit"), "no wait was reported")
-        let measured = SourceTimingText.summary(
+        let measured = summary(
             command(exit: 4, seen: 2, bytes: 3_400_000, nonSuccess: 1, retried: 0, waited: 1.5),
             skipReason: nil)
         XCTAssertTrue(measured.contains("exit code 4"), measured)
         XCTAssertTrue(measured.contains("calls with an error response: 1"), measured)
         XCTAssertTrue(measured.contains("calls retried: 0"), "zero is shown as 0, not a dash")
         XCTAssertTrue(measured.contains("rate-limit wait 1.5 s"), measured)
-        XCTAssertFalse(SourceTimingText.summary(command(exit: 0), skipReason: nil).contains("exit code"))
+        XCTAssertFalse(summary(command(exit: 0), skipReason: nil).contains("exit code"))
     }
 
     func testARowThatNeverRanSaysWhy() {
         XCTAssertEqual(
-            SourceTimingText.summary(command(outcome: .skipped, wall: nil), skipReason: "turned off in Settings"),
+            summary(command(outcome: .skipped, wall: nil), skipReason: "turned off in Settings"),
             "turned off in Settings")
         XCTAssertEqual(
-            SourceTimingText.summary(command(outcome: .skipped, wall: nil), skipReason: nil),
+            summary(command(outcome: .skipped, wall: nil), skipReason: nil),
             "Not offered for this workspace any more")
-        XCTAssertEqual(SourceTimingText.summary(command(outcome: .launchFailed, wall: nil), skipReason: nil),
+        XCTAssertEqual(summary(command(outcome: .launchFailed, wall: nil), skipReason: nil),
                        "jamf-cli could not be started")
-        XCTAssertEqual(SourceTimingText.summary(command(outcome: .cancelled, wall: nil), skipReason: nil),
+        XCTAssertEqual(summary(command(outcome: .cancelled, wall: nil), skipReason: nil),
                        "Stopped before it began")
     }
 
