@@ -755,6 +755,36 @@ final class MetricAlertEvaluatorTests: XCTestCase {
             [.mdmProfileNotExpiredPct, .userApprovedMdmPct, .automatedEnrollmentPct, .attestedPct]
                 .allSatisfy(read.contains), "\(read)")
     }
+    /// A management share over one Mac that reads 0% names its base, and so does a drop; the
+    /// dedup identity does not move with the count.
+    func testAManagementAlertNamesTheMacsBehindTheShare() {
+        func day(_ date: String, _ share: MobileSummary.Share) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 120, fileVaultPct: 91.5, compliancePct: 80,
+                staleCount: 7, osCurrentPct: 64, crowdstrikePct: nil, patchPct: 77,
+                source: "jamf-cli", securityScore: 83
+            ).withEnvironment(
+                products: nil, protect: nil,
+                management: ManagementSummaryFigures(management: ManagementSummary(
+                    basis: ManagementSummary.definition, mdmProfileNotExpired: nil,
+                    userApprovedMdm: share, automatedEnrollment: nil, attested: nil)))
+        }
+        let low = MetricAlertEvaluator.evaluate(
+            rules: [rule("user_approved_mdm_pct", "below", 50)],
+            current: day("2026-12-02", MobileSummary.Share(met: 0, of: 1)), prior: nil)
+        XCTAssertEqual(low.map(\.message), [
+            "0% \u{2014} below threshold 50 (0 of 1 reporting managed Mac)"])
+        let drop = MetricAlertEvaluator.evaluate(
+            rules: [rule("user_approved_mdm_pct", "drops_more_than", 5)],
+            current: day("2026-12-02", MobileSummary.Share(met: 90, of: 100)),
+            prior: day("2026-12-01", MobileSummary.Share(met: 99, of: 100)))
+        XCTAssertEqual(drop.count, 1)
+        XCTAssertTrue(drop[0].message.hasSuffix("(90 of 100 reporting managed Macs)"),
+                      drop[0].message)
+        XCTAssertEqual(low.map(MetricAlertEvaluator.dedupKey(for:)),
+                       ["User-approved MDM|below 50"])
+    }
+
     // MARK: - Shared level comparison
 
     func testComparisonIsCrossedIsStrictAndSkipsDrops() {

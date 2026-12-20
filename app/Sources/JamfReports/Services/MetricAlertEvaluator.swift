@@ -128,6 +128,18 @@ enum AlertMetric: String, CaseIterable, Sendable {
         }
     }
 
+    /// The stored share behind a Management Health metric, so a message can name the Macs it
+    /// counts; nil for every other metric.
+    func share(in summary: DailySummary) -> MobileSummary.Share? {
+        switch self {
+        case .mdmProfileNotExpiredPct: summary.management?.mdmProfileNotExpired
+        case .userApprovedMdmPct: summary.management?.userApprovedMdm
+        case .automatedEnrollmentPct: summary.management?.automatedEnrollment
+        case .attestedPct: summary.management?.attested
+        default: nil
+        }
+    }
+
     /// The metric's value in a summary, or nil when the source was absent /
     /// failed to decode. Int fields are bridged to `Double`.
     func value(in summary: DailySummary) -> Double? {
@@ -507,8 +519,19 @@ enum MetricAlertEvaluator {
         return MetricAlertHit(
             metricLabel: metric.label, ruleDescription: ruleDescription,
             current: value, prior: prior,
-            message: counts.isEmpty ? message : message + suffix
+            message: (counts.isEmpty ? message : message + suffix) + baseSuffix(metric, day)
         )
+    }
+
+    /// `(0 of 1 reporting managed Mac)` after a Management Health share: 0% over one Mac must
+    /// show its base. English: it is webhook text.
+    private static func baseSuffix(_ metric: AlertMetric, _ day: DailySummary) -> String {
+        guard let share = metric.share(in: day),
+              let text = Localization.english({
+                  PercentFormat.countText(share, noun: .reportingManagedMacs)
+              })
+        else { return "" }
+        return " (\(text))"
     }
 
     /// Stable per-rule dedup identity for a hit. `metricLabel` maps 1:1 to the
