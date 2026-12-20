@@ -323,3 +323,25 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
         XCTAssertNil(SecurityRiskRow.rows(from: Data("nul".utf8)))
     }
 }
+
+/// `ea-results` is a jamf-cli list: `null` is no results, not a snapshot nobody can read. The
+/// salvage ladder after it is for truncated files and still gets none for text that is not a list.
+final class NullListEAResultReaderTests: NullListSnapshotCase {
+
+    func testANullEAResultsSnapshotDecodesAsNoRows() {
+        let decoded = EAResultRow.decodeSnapshot(Data("null".utf8))
+        XCTAssertEqual(decoded.rows?.count, 0, decoded.reason)
+        XCTAssertNil(EAResultRow.decodeSnapshot(Data("nul".utf8)).rows)
+        XCTAssertNil(EAResultRow.decodeSnapshot(Data("{}".utf8)).rows)
+    }
+
+    func testTheExtensionAttributeSheetsDoNotWarnForANullResultsFile() throws {
+        try save("ea-results", "null")
+        let sink = NullListLineSink()
+        _ = EASheets.load(
+            config: try ConfigLoader.loadFromString(
+                "custom_eas:\n  - name: Lab User\n    column: Lab\n    type: text\n"),
+            workbook: Workbook(), dataDir: dataDir, now: Date(), onLine: { sink.add($0.text) })
+        XCTAssertEqual(sink.lines.filter { $0.contains("ea-results") }, [])
+    }
+}

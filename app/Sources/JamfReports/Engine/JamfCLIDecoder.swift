@@ -618,7 +618,7 @@ extension EAResultRow {
     /// in the log instead of silently producing an empty/garbled compliance chart.
     static func decodeSnapshot(_ data: Data) -> (rows: [EAResultRow]?, reason: String) {
         let decoder = JSONDecoder()
-        if let rows = try? decoder.decode([EAResultRow].self, from: data) {
+        if let rows = try? decoder.decode([EAResultRow].self, from: data.nullAsEmptyList) {
             return (rows, "array")
         }
         struct Envelope: Decodable {
