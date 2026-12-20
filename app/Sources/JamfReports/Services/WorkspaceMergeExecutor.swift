@@ -17,6 +17,8 @@ enum WorkspaceMergeExecutor {
             throws -> Void
         var rewritePolicy: @Sendable (_ from: String, _ to: String, _ keepTargetExcluded: Bool)
             async -> Void
+        /// Drops the saved Source timing result of the merged-away workspace.
+        var forgetTiming: @Sendable (_ workspace: String) -> Void
         var appSupport: URL
         /// How often the run renews its claims; a test renews before every step.
         var claimRenewal: TimeInterval = WorkspaceMergeExecutor.claimRenewal
@@ -37,6 +39,7 @@ enum WorkspaceMergeExecutor {
                 copyBenchmarks: { try WorkspaceMergeExecutor.copyBenchmarks($0, $1) },
                 retargetSchedules: { try ScheduleStore().retarget(from: $0, to: $1, keepTargetIn: $2) },
                 rewritePolicy: rewritePolicy,
+                forgetTiming: { SourceTimingService.forget(profile: $0) },
                 appSupport: AppSupport.directory())
         }
     }
@@ -383,11 +386,13 @@ enum WorkspaceMergeExecutor {
             await deps.rewritePolicy(
                 plan.source, plan.target, plan.keepTargetExcludedInPolicy)
         case .removeSourcePin:
-            // App state, not workspace data: the one file a merge removes outright.
+            // App state, not workspace data: the files a merge removes outright. Both are keyed
+            // by the source's name, which no longer names a workspace.
             if let pin = SharedConfigPin.storeURL(
                 workspace: plan.source, appSupport: deps.appSupport), exists(pin) {
                 try FileManager.default.removeItem(at: pin)
             }
+            deps.forgetTiming(plan.source)
         case .moveSource:
             let destination = merged.appendingPathComponent("workspace", isDirectory: true)
             if exists(destination), !exists(sourceWS) { return }

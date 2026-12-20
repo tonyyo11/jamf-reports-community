@@ -64,7 +64,8 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         hold: @escaping @Sendable (_ body: @Sendable () async throws -> Void) async throws
             -> Void = { try await $0() },
         claims: Calls = Calls(),
-        claim: @escaping @Sendable (String) -> SharedWorkspace.ClaimDecision = { _ in .acquire }
+        claim: @escaping @Sendable (String) -> SharedWorkspace.ClaimDecision = { _ in .acquire },
+        forgotten: Calls = Calls()
     ) -> WorkspaceMergeExecutor.Dependencies {
         WorkspaceMergeExecutor.Dependencies(
             hold: hold,
@@ -78,6 +79,7 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
             copyBenchmarks: { calls.add("bench \($0)->\($1)") },
             retargetSchedules: { from, to, _ in calls.add("schedules \(from)->\(to)") },
             rewritePolicy: { from, to, _ in calls.add("policy \(from)->\(to)") },
+            forgetTiming: { forgotten.add($0) },
             appSupport: root.appendingPathComponent(".app-support", isDirectory: true))
     }
 
@@ -350,6 +352,13 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         try await WorkspaceMergeExecutor.run(try journal(), deps: deps())
         XCTAssertFalse(fm.fileExists(atPath: pins[0].path))
         XCTAssertTrue(fm.fileExists(atPath: pins[1].path))
+    }
+
+    /// The result is keyed by workspace name; the source's name stops naming a workspace here.
+    func testTheMergedAwaySourcesSavedSourceTimingIsForgottenAndTheTargetsIsNot() async throws {
+        let forgotten = Calls()
+        try await WorkspaceMergeExecutor.run(try journal(), deps: deps(forgotten: forgotten))
+        XCTAssertEqual(forgotten.all, [src])
     }
 
     func testScheduleRetarget() throws {
