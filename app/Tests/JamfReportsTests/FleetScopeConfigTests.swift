@@ -242,6 +242,44 @@ final class FleetScopeConfigTests: XCTestCase {
         XCTAssertFalse(warnings.isEmpty)
     }
 
+    /// `ConfigLoader` refuses a config.yaml that is a link, dangling or not, or has a second hard
+    /// link, so the screens and the report's scope, which read the same file, are unreadable
+    /// there too: nil from the reader and `unreadable` on the scope, not the target's switch and
+    /// not the defaults.
+    func testALinkedConfigIsAnUnreadableScopeAsTheLoaderRefusesIt() throws {
+        let root = try workspaceRoot().resolvingSymlinksInPath()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let fm = FileManager.default
+        let on = "devices:\n  exclude_unmanaged: true\n"
+        for kind in ["regular", "symbolic", "dangling", "hard"] {
+            let profile = "scope-\(kind)"
+            let folder = root.appendingPathComponent(profile, isDirectory: true)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            let config = folder.appendingPathComponent("config.yaml")
+            let target = folder.appendingPathComponent("shared.yaml")
+            switch kind {
+            case "regular": try on.write(to: config, atomically: true, encoding: .utf8)
+            case "symbolic":
+                try on.write(to: target, atomically: true, encoding: .utf8)
+                try fm.createSymbolicLink(at: config, withDestinationURL: target)
+            case "dangling": try fm.createSymbolicLink(at: config, withDestinationURL: target)
+            default:
+                try on.write(to: target, atomically: true, encoding: .utf8)
+                try fm.linkItem(at: target, to: config)
+            }
+            let readable = kind == "regular"
+            XCTAssertEqual((try? ConfigLoader.load(from: config)) != nil, readable,
+                           "\(kind): the loader's answer")
+            XCTAssertEqual(DeviceInventoryService.savedConfigMapping(profile: profile) != nil,
+                           readable, "\(kind): the saved-file reader's answer")
+            let scope = FleetScope.load(profile: profile)
+            XCTAssertEqual(scope.unreadable, !readable, "\(kind): unreadable")
+            XCTAssertEqual(scope.excludesUnmanaged, readable, "\(kind): the switch it reads")
+            XCTAssertEqual(scope.unreadableNote != nil, !readable, "\(kind): the screens' note")
+        }
+    }
+
     private func workspaceRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("JamfReportsTests-\(UUID().uuidString)", isDirectory: true)

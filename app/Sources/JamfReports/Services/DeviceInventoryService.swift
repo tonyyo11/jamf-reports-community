@@ -283,13 +283,13 @@ extension DeviceInventoryService {
     }
 
     /// The one reader of a workspace's config.yaml for the screens and `FleetScope.load`.
-    /// A file that is missing is the defaults (`[:]`); one that is a link, not a regular file,
-    /// over the size limit, not text or not YAML is nil with the reason in `warnings`.
+    /// A file that is missing is the defaults (`[:]`); one that is a link (dangling or not), has
+    /// another hard link, is not a regular file, is over the size limit, not text or not YAML is
+    /// nil with the reason in `warnings`: the loader refuses each, so the screens must too.
     static func configMapping(root: URL, warnings: inout [String]) -> [String: Any]? {
         let url = root.appendingPathComponent("config.yaml")
-        var info = stat()
-        if lstat(url.path, &info) != 0, errno == ENOENT { return [:] }
-        guard let file = validatedFile(url, root: root, followingLink: true) else {
+        guard ConfigLoader.isPresent(url) else { return [:] }
+        guard let file = validatedFile(url, root: root) else {
             warnings.append("config.yaml is not a regular file inside the workspace; "
                 + "its settings were not read")
             return nil
@@ -365,10 +365,9 @@ fileprivate extension DeviceInventoryService {
         return resolved
     }
 
-    /// A regular file inside the workspace, refused when the entry itself is a link unless
-    /// `followingLink` (config.yaml, which `ConfigLoader` also reads through a link).
-    static func validatedFile(_ url: URL, root: URL, followingLink: Bool = false) -> URL? {
-        guard followingLink || !isLink(url),
+    /// A regular file inside the workspace, refused when the entry itself is a link.
+    static func validatedFile(_ url: URL, root: URL) -> URL? {
+        guard !isLink(url),
               let resolved = secureURL(url, root: root),
               let values = try? resolved.resourceValues(forKeys: [.isRegularFileKey]),
               values.isRegularFile == true else {
