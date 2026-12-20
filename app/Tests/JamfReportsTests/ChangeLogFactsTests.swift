@@ -449,6 +449,12 @@ final class ChangeLogFactsTests: XCTestCase {
         let location = SchoolRows.json([SchoolRows.row("school-locations", 101)])
         for kind in ["school-locations", "school-dep-devices"] {
             try place(Data(rows.utf8), kind: "school-devices", stamp: stampTwo)
+            if kind == "school-locations" {
+                // The ADE row at location 101 is what names the device's location.
+                try SchoolRows.write(
+                    [SchoolRows.row("school-dep-devices", 1)], kind: "school-dep-devices",
+                    into: dataDir, stamp: stampTwo)
+            }
             for (contents, unread) in [(location, 0), (#"{"results":\#(location)}"#, 0),
                                        (#"{"data":\#(location)}"#, 1)] {
                 try place(Data(contents.utf8), kind: kind, stamp: stampTwo)
@@ -456,6 +462,12 @@ final class ChangeLogFactsTests: XCTestCase {
                     .jamfSchool, day: dayTwo, dataDir: dataDir, maxCacheAgeHours: 168).get())
                 let day = try success(facts(.jamfSchool, files, day: dayTwo))
                 XCTAssertEqual(day.lookupUnread, unread, "\(kind) \(contents)")
+                if kind == "school-locations" {
+                    // Read rows name the device's location; unread rows leave it out.
+                    XCTAssertEqual(
+                        day.devices["serial:school-serial-001"]?[.location],
+                        unread == 0 ? "School Location 101" : nil, "\(kind) \(contents)")
+                }
             }
             try FileManager.default.removeItem(at: dataDir.appendingPathComponent(kind))
         }

@@ -61,7 +61,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
             let line = try XCTUnwrap(lines[label], label)
             XCTAssertEqual(line.definitionChanges, [try date("2026-12-02")], label)
         }
-        // The chart's one-line footnote has a clause per broken day: the day's reasons ride on
+        // The chart's footnote has a clause per broken day: the day's reasons ride on
         // the first line that breaks there.
         XCTAssertEqual(
             try XCTUnwrap(lines["FileVault %"]).definitionChangeReason,
@@ -391,7 +391,7 @@ final class FleetTrendBoundaryTests: XCTestCase {
         + "days could not be counted again."
 
     /// Six lines break on the one day, so the footnote has one clause that names two and counts
-    /// the other four, with the reason after it: it fits the chart's one line, and no ".;"
+    /// the other four, with the reason after it: it is one short clause, and no ".;"
     /// joins two clauses (review of the Fleet Trend footnote).
     func testTheFootnoteIsOneClauseForTheSixLinesThatBreakTogether() throws {
         let series = FleetWorkbookEmitter.trendSeries(try flipped())
@@ -405,7 +405,8 @@ final class FleetTrendBoundaryTests: XCTestCase {
     }
 
     /// The same sentence is the picture's alt text and a cell under the table, so a reader of the
-    /// cells learns the lines broke, and no line is cut from it as the one-line footnote cuts them.
+    /// cells learns the lines broke, and no line is cut from it as the footnote cuts what runs
+    /// past its third row.
     func testTheBreakIsInTheAltTextAndInACellUnderTheTable() throws {
         let model = try flipped()
         let sentence = "FileVault %, SIP %, Firewall %, Gatekeeper %, OS Current %, Security Score "

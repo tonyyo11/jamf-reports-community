@@ -143,7 +143,7 @@ extension ChartRenderer {
                       facts: factsRect)
     }
 
-    /// The most rows a slide image's notes take.
+    /// The most rows a chart's notes take.
     static let maxNoteRows = 3
 
     /// A chart's notes, packed into rows: the parts a notes line joins (`noteSeparator`)
