@@ -107,14 +107,15 @@ extension ReportEngine {
         progress: (AccountNameReduceRecord) -> Void = { _ in },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> AccountNameReduceRecord? {
+        guard stillHolds() else { return nil }
         let allowed = allowedScope(
             workspace, mode: mode, workspacesRoot: workspacesRoot, gateProbes: gateProbes,
             dataDirOfWorkspace: dataDirOfWorkspace)
-        guard stillHolds(), case .success(let scope) = allowed else {
-            if stillHolds(), case .failure(.sharedFolderKeeps) = allowed {
+        guard case .success(let scope) = allowed else {
+            if case .failure(.sharedFolderKeeps) = allowed {
                 warnOfVeto(
                     workspace, mode: mode, workspacesRoot: workspacesRoot,
-                    dataDirOfWorkspace: dataDirOfWorkspace, onLine)
+                    gateProbes: gateProbes, dataDirOfWorkspace: dataDirOfWorkspace, onLine)
             }
             return nil
         }
@@ -330,11 +331,15 @@ extension ReportEngine {
         }
     }
 
+    /// Nothing is said on storage the strict gate does not call local: the automatic pass
+    /// refuses there whatever the other workspace does, so repairing it would change nothing.
     private static func warnOfVeto(
         _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
-        dataDirOfWorkspace: (URL) -> URL?, _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+        gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
+        _ onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         guard let scope = reduceScope(workspace, workspacesRoot),
+              mode != .automatic || scope.storage(workspace, probes: gateProbes) == .local,
               let veto = vetoOfAnotherWorkspace(
                 scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace),
               let line = vetoLine(veto, next: mode == .automatic
