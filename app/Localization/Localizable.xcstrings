@@ -2650,122 +2650,122 @@
         }
       }
     },
-    "%@ already has a config.yaml that cannot be read (%@), so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed." : {
+    "%@ already has a config.yaml that cannot be read (%@), so the workspace is not ready. Choose another name, or restore that file first. That config.yaml was left as it is." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ hat bereits eine config.yaml, die nicht gelesen werden kann (%2$@); der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Es wurde nichts geändert."
+            "value" : "%1$@ hat bereits eine config.yaml, die nicht gelesen werden kann (%2$@); der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Diese config.yaml wurde nicht verändert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ya tiene un config.yaml que no se puede leer (%2$@), así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. No se cambió nada."
+            "value" : "%1$@ ya tiene un config.yaml que no se puede leer (%2$@), así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. Ese config.yaml no se modificó."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ possède déjà un config.yaml qui ne peut pas être lu (%2$@) ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Rien n’a été modifié."
+            "value" : "%1$@ possède déjà un config.yaml qui ne peut pas être lu (%2$@) ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Ce config.yaml n’a pas été modifié."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ ha già un config.yaml che non può essere letto (%2$@), quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Non è stato modificato nulla."
+            "value" : "%1$@ ha già un config.yaml che non può essere letto (%2$@), quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Quel config.yaml non è stato modificato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@にはすでに読み取れない config.yaml があります（%2$@）。そのため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。変更はありません。"
+            "value" : "%1$@にはすでに読み取れない config.yaml があります（%2$@）。そのため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。その config.yaml は変更していません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ já tem um config.yaml que não pode ser lido (%2$@), então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Nada foi alterado."
+            "value" : "%1$@ já tem um config.yaml que não pode ser lido (%2$@), então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Esse config.yaml não foi alterado."
           }
         }
       }
     },
-    "%@ already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. Nothing was changed." : {
+    "%@ already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. That config.yaml was left as it is." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ hat bereits eine config.yaml, die nicht gelesen werden kann; der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Es wurde nichts geändert."
+            "value" : "%@ hat bereits eine config.yaml, die nicht gelesen werden kann; der Arbeitsbereich ist daher nicht bereit. Wählen Sie einen anderen Namen oder stellen Sie diese Datei zuerst wieder her. Diese config.yaml wurde nicht verändert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ya tiene un config.yaml que no se puede leer, así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. No se cambió nada."
+            "value" : "%@ ya tiene un config.yaml que no se puede leer, así que el espacio de trabajo no está listo. Elija otro nombre o restaure primero ese archivo. Ese config.yaml no se modificó."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ possède déjà un config.yaml qui ne peut pas être lu ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Rien n’a été modifié."
+            "value" : "%@ possède déjà un config.yaml qui ne peut pas être lu ; l’espace de travail n’est donc pas prêt. Choisissez un autre nom ou restaurez d’abord ce fichier. Ce config.yaml n’a pas été modifié."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha già un config.yaml che non può essere letto, quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Non è stato modificato nulla."
+            "value" : "%@ ha già un config.yaml che non può essere letto, quindi lo spazio di lavoro non è pronto. Scegliere un altro nome oppure ripristinare prima quel file. Quel config.yaml non è stato modificato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@にはすでに読み取れない config.yaml があるため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。変更はありません。"
+            "value" : "%@にはすでに読み取れない config.yaml があるため、ワークスペースの準備ができていません。別の名前を選ぶか、先にそのファイルを復元してください。その config.yaml は変更していません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ já tem um config.yaml que não pode ser lido, então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Nada foi alterado."
+            "value" : "%@ já tem um config.yaml que não pode ser lido, então o espaço de trabalho não está pronto. Escolha outro nome ou restaure esse arquivo primeiro. Esse config.yaml não foi alterado."
           }
         }
       }
     },
-    "%@ already has a config.yaml, so it was not made a Jamf Protect environment. Nothing was changed." : {
+    "%@ already has a config.yaml, so it was not made a Jamf Protect environment. That config.yaml was left as it is." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ hat bereits eine config.yaml und wurde daher nicht zu einer Jamf-Protect-Umgebung gemacht. Es wurde nichts geändert."
+            "value" : "%@ hat bereits eine config.yaml und wurde daher nicht zu einer Jamf-Protect-Umgebung gemacht. Diese config.yaml wurde nicht verändert."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ya tiene un config.yaml, por lo que no se convirtió en un entorno de Jamf Protect. No se cambió nada."
+            "value" : "%@ ya tiene un config.yaml, por lo que no se convirtió en un entorno de Jamf Protect. Ese config.yaml no se modificó."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ a déjà un config.yaml ; il n’a donc pas été transformé en environnement Jamf Protect. Rien n’a été modifié."
+            "value" : "%@ a déjà un config.yaml ; il n’a donc pas été transformé en environnement Jamf Protect. Ce config.yaml n’a pas été modifié."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha già un config.yaml, quindi non è stato trasformato in un ambiente Jamf Protect. Non è stato modificato nulla."
+            "value" : "%@ ha già un config.yaml, quindi non è stato trasformato in un ambiente Jamf Protect. Quel config.yaml non è stato modificato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@にはすでに config.yaml があるため、Jamf Protect の環境にはしませんでした。変更はありません。"
+            "value" : "%@にはすでに config.yaml があるため、Jamf Protect の環境にはしませんでした。その config.yaml は変更していません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ já tem um config.yaml, então não foi transformado em ambiente do Jamf Protect. Nada foi alterado."
+            "value" : "%@ já tem um config.yaml, então não foi transformado em ambiente do Jamf Protect. Esse config.yaml não foi alterado."
           }
         }
       }

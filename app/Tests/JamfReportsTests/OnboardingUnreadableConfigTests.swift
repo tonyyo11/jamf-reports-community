@@ -125,6 +125,26 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
         XCTAssertTrue(linked.localizedDescription.hasPrefix("w already has a config.yaml"))
     }
 
+    /// The step has made the folders and tightened their permissions before it reads the kept
+    /// file, so "nothing was changed" would be false; what it can promise is the file.
+    func testTheRefusalsPromiseTheFileNotThatNothingChanged() throws {
+        try makeWorkspace(config: broken)
+        let flow = flow()
+        XCTAssertThrowsError(try flow.createWorkspace())
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: workspace.appendingPathComponent("snapshots").path),
+            "the folders were made before the file was read")
+        let refusals: [OnboardingFlow.FlowError] = [
+            .configUnreadable(workspace: "w", detail: "thresholds"),
+            .configUnreadable(workspace: "w", detail: nil), .workspaceHasConfig("w"),
+        ]
+        for refusal in refusals {
+            let text = refusal.localizedDescription
+            XCTAssertFalse(text.contains("Nothing was changed"), text)
+            XCTAssertTrue(text.hasSuffix("That config.yaml was left as it is."), text)
+        }
+    }
+
     // MARK: - The scaffold's order
 
     /// A folder that cannot take a new file: the exclusive install stages its file before it
