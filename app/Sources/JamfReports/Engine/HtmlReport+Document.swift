@@ -100,7 +100,7 @@ extension HtmlReport {
             }
             let more = inputs.staleSources.count - named.count
             facts.append(("Older data", named.joined(separator: "; ")
-                + (more > 0 ? " and \(more) more" : "")))
+                + (more > 0 ? " and \(HtmlSectionFormatters.plural(more, "more source"))" : "")))
         }
         let recorded = inputs.summaries.last?.provenance?.jamfCLIVersion
         if let version = (jamfCLIVersion ?? recorded).flatMap(Self.versionNumber(in:)) {

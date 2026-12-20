@@ -179,6 +179,50 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         XCTAssertTrue(inputs.staleSources.isEmpty, "0 is the keep-forever setting")
     }
 
+    /// A weekly scan-tier file is as old as the limit on a healthy schedule, so it is judged by
+    /// three of its own intervals, like every freshness chip: 8 days old is current, 30 is not.
+    func testASourceOnTheWeeklyScanTierIsJudgedByItsOwnCadence() throws {
+        for (daysOld, flagged) in [(8.0, false), (30.0, true)] {
+            var report = try fixtureReport()
+            report.now = date("2026-12-20T12:00:00Z")
+            let folder = report.dataDir.appendingPathComponent("patch-device-failures")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let stamp = GoldenFleetClock.stamp(report.now.addingTimeInterval(-86_400 * daysOld))
+            try Data(#"[{"device":"a"}]"#.utf8)
+                .write(to: folder.appendingPathComponent("patch-device-failures_\(stamp).json"))
+            let kinds = report.loadInputs(for: Set(SectionID.allCases)).staleSources.map(\.kind)
+            XCTAssertEqual(kinds.contains("patch-device-failures"), flagged, "\(daysOld) days")
+            XCTAssertTrue(kinds.contains("security"), "the refresh-tier source is still judged by the limit")
+        }
+    }
+
+    func testStaleSourcesAreListedOldestFirstAndTheHeaderCountsTheRest() throws {
+        var report = try fixtureReport()
+        report.now = date("2026-12-20T12:00:00Z")
+        let all = (1...5).map {
+            HtmlReport.DataSource(
+                label: "Source \($0)", kind: "overview",
+                date: date("2026-0\($0)-01T12:00:00Z"))
+        }
+        XCTAssertEqual(report.staleSources(in: all.reversed()).map(\.label),
+                       ["Source 1", "Source 2", "Source 3", "Source 4", "Source 5"])
+        var inputs = report.loadInputs(for: [])
+        inputs.staleSources = all
+        let older = try XCTUnwrap(
+            report.headerFacts(inputs, profile: "").first { $0.label == "Older data" })
+        XCTAssertTrue(older.value.hasPrefix("Source 1, "), older.value)
+        XCTAssertTrue(older.value.contains("; Source 2, ") && older.value.contains("; Source 3, "))
+        XCTAssertTrue(older.value.hasSuffix(" and 2 more sources"), older.value)
+        XCTAssertFalse(older.value.contains("Source 4"), older.value)
+    }
+
+    func testTheCacheLimitReadsInTheLargestWholeUnit() {
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 168), "7 days")
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 24), "1 day")
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 36), "36 hours")
+        XCTAssertEqual(HtmlReport.ageLimitText(hours: 1), "1 hour")
+    }
+
     // MARK: - Not measured is not zero
 
     func testPatchingSaysNoTitleMeasuredWhereNoTitleHasAShare() throws {

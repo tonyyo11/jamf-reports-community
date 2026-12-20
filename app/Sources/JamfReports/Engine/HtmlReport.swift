@@ -229,6 +229,16 @@ struct HtmlReport: Sendable {
         """
     }
 
+    /// The tiles are the security snapshot's; one older than the cache limit says so.
+    private func securityAgeNote(_ inputs: Inputs) -> String {
+        guard let date = inputs.staleSources.first(where: { $0.kind == "security" })?.date
+        else { return "" }
+        let when = HtmlSectionFormatters.escapeHTML(Self.mediumDateTime(date))
+        let limit = Self.ageLimitText(hours: ReportConfig.cacheAgeHours(config))
+        return "\n<p class=\"block-note\">The security report is from \(when), more than "
+            + "\(limit) before this report. The figures below are as of that date.</p>"
+    }
+
     /// A cache-age limit in the largest whole unit: 168 reads "7 days", 36 reads "36 hours".
     static func ageLimitText(hours: Int) -> String {
         hours % 24 == 0
@@ -288,15 +298,7 @@ struct HtmlReport: Sendable {
             fleet: inputs.fleet,
             noneKept: inputs.scopeRun?.keptMacs == 0,
             totalSource: inputs.macCountsDiffer ? inputs.totalDevicesSource : nil)
-        // The tiles are the security snapshot's; one older than the cache limit says so.
-        let age = inputs.staleSources.first { $0.kind == "security" }.flatMap { source in
-            source.date.map {
-                "\n<p class=\"block-note\">The security report is from "
-                    + HtmlSectionFormatters.escapeHTML(Self.mediumDateTime($0))
-                    + ", more than \(Self.ageLimitText(hours: ReportConfig.cacheAgeHours(config))) "
-                    + "before this report. The figures below are as of that date.</p>"
-            }
-        } ?? ""
+        let age = securityAgeNote(inputs)
         // Without fleet counts the sentence could only say it has none to word.
         let note = inputs.fleet.map { $0.totalDevices > 0 } == true
             ? "\n<p class=\"block-note\">"
