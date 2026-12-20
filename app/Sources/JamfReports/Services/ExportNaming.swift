@@ -38,16 +38,20 @@ enum ExportNaming {
         return typed
     }
 
-    /// The prefix the profile's config.yaml sets, for a screen that has no decoded config.
+    /// The prefix the profile's config.yaml sets, for a screen that has no decoded config. A file
+    /// the full decode rejects is still read for `output.file_prefix` as typed: the log redactor
+    /// seeds on it, and a bundle made to debug a broken config is the one that must scrub it.
     static func filePrefix(profile: String) -> String {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return defaultFilePrefix
         }
         let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path),
-              let output = (try? ConfigLoader.load(from: url))?.output
-        else { return defaultFilePrefix }
-        return output.resolvedFilePrefix
+        guard FileManager.default.fileExists(atPath: url.path) else { return defaultFilePrefix }
+        if let config = try? ConfigLoader.load(from: url) { return config.filePrefix }
+        let typed = (try? ConfigLoader.readText(at: url))
+            .flatMap { try? ConfigLoader.rawMapping(fromYAML: $0) }
+            .flatMap { ConfigLoader.rawValue(at: ["output", "file_prefix"], in: $0) as? String }
+        return validFilePrefix(typed) ?? defaultFilePrefix
     }
 
     /// What a generated report's file name starts with, before the profile: the one

@@ -189,6 +189,25 @@ final class EnvironmentDoctorRowsTests: XCTestCase {
             of: "Other", environment: EnvironmentProfiles()).contains("jamf"))
     }
 
+    /// A bundle made to debug a config the full decode rejects must still scrub the prefix.
+    func testTheFilePrefixIsSeededFromAConfigTheFullDecodeRejects() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("jrc-prefix-\(UUID().uuidString)")
+        try fm.createDirectory(
+            at: root.appendingPathComponent("Fabrikam"), withIntermediateDirectories: true)
+        let config = root.appendingPathComponent("Fabrikam/config.yaml")
+        try "output:\n  file_prefix: acmecorp\nnotify: \"not a mapping\"\n"
+            .write(to: config, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try ConfigLoader.load(from: config), "the full decode must reject it")
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT"); try? fm.removeItem(at: root) }
+        let shared = LogRedactor.redactedForSharing(
+            "wrote acmecorp_report_Fabrikam_2026.xlsx", profile: "Fabrikam",
+            scopeIDs: { _ in [] }, serverHosts: { _ in [] }, localWorkspaces: { [] })
+        XCTAssertFalse(shared.contains("acmecorp"), shared)
+        XCTAssertEqual(ExportNaming.filePrefix(profile: "Fabrikam"), "acmecorp")
+    }
+
     func testNoProfileSeedsNoLocalWorkspaces() {
         let out = LogRedactor.redactedForSharing(
             "Fabrikam", profiles: [], scopeIDs: { _ in [] }, serverHosts: { _ in [] },
