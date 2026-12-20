@@ -335,20 +335,18 @@ final class ProBackupTests: XCTestCase {
         })
     }
 
-    /// With no pin, `shared_workspace.enabled: true` in a file that does not decode still marks
-    /// the share; a file that marks nothing, or says false, backs up as before.
+    /// With no pin, `shared_workspace.enabled: true` in a file that does not decode marks the
+    /// share, and so does a file that marks nothing or says false: the app cannot read it, so
+    /// the folder's sharing is unknown (`test_backup_aConfigTheAppCannotReadHolds...`).
     func test_backup_anUndecodableConfigMarkedSharedSkipsWithNoPin() async throws {
         let broken = "thresholds: not-a-mapping\n"
-        let marked = try makeContext(config: shared + broken)
-        let run = try await backup(marked, label: "scheduled-t", resolved: Self.resolvedAsPro)
-        XCTAssertEqual(try marked.calls().count, 0, "\(run.lines)")
-        let warn = try XCTUnwrap(run.lines.first { $0.hasPrefix("[warn] Jamf Pro not backed up") })
-        XCTAssertTrue(warn.contains("config.yaml could not be read"), warn)
-
-        for config in [broken, "shared_workspace:\n  enabled: false\n" + broken] {
-            let local = try makeContext(config: config)
-            _ = try await backup(local, label: "scheduled-t", resolved: Self.resolvedAsPro)
-            XCTAssertEqual(try local.calls().count, 1, "no shared mark: local as before")
+        for config in [shared + broken, broken, "shared_workspace:\n  enabled: false\n" + broken] {
+            let ctx = try makeContext(config: config)
+            let run = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
+            XCTAssertEqual(try ctx.calls().count, 0, "\(run.lines)")
+            let warn = try XCTUnwrap(
+                run.lines.first { $0.hasPrefix("[warn] Jamf Pro not backed up") })
+            XCTAssertTrue(warn.contains("config.yaml could not be read"), warn)
         }
     }
 
@@ -485,11 +483,61 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(run.folder?.lastPathComponent, try kept.onlyBackup().lastPathComponent)
     }
 
-    func test_backup_aConfigThatDoesNotDecodeOnLocalStorageStillBacksUpJamfPro() async throws {
-        let ctx = try makeContext(config: "thresholds: not-a-mapping\n")
-        let run = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
-        XCTAssertEqual(try ctx.calls().count, 1, "\(run.lines)")
-        XCTAssertFalse(run.lines.contains { $0.contains("Jamf Pro not backed up") })
+    /// A workspace on a local volume with no pin: the app cannot tell from config.yaml whether
+    /// the folder is shared, so a file it cannot read holds the Jamf Pro part back, as it does on
+    /// storage it recognizes. Reaches the backup and the Backups card, which both call
+    /// `ProBackup.plan` / `syncedStorageChoice` with the same answer.
+    private func configPlants() -> [(what: String, plant: (URL) throws -> Void)] {
+        func text(_ yaml: String) -> (URL) throws -> Void {
+            { try yaml.write(to: $0, atomically: true, encoding: .utf8) }
+        }
+        return [
+            ("a symbolic link", { file in
+                let real = file.deletingLastPathComponent().appendingPathComponent("real.yaml")
+                try "thresholds:\n  stale_device_days: 30\n"
+                    .write(to: real, atomically: true, encoding: .utf8)
+                try FileManager.default.createSymbolicLink(at: file, withDestinationURL: real)
+            }),
+            ("not UTF-8", { try Data([0xFF, 0xFE, 0x00, 0x80, 0xC3, 0x28]).write(to: $0) }),
+            ("not a mapping", text("- one\n- two\n")),
+            ("an unreadable shared_workspace.enabled",
+             text("shared_workspace:\n  enabled: maybe\n")),
+            ("a mapping the full decode rejects", text("thresholds: not-a-mapping\n")),
+            ("over the size limit", {
+                try Data(repeating: 0x23, count: ConfigLoader.maxConfigBytes + 1).write(to: $0)
+            }),
+        ]
+    }
+
+    func test_backup_aConfigTheAppCannotReadHoldsBackJamfProOnLocalStorageToo() async throws {
+        for (what, plant) in configPlants() {
+            let ctx = try makeContext(config: nil)
+            try plant(ctx.workspace.appendingPathComponent("config.yaml"))
+            let run = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
+            XCTAssertEqual(try ctx.calls().count, 0, "\(what): \(run.lines)")
+            XCTAssertTrue(
+                run.lines.contains { $0.hasPrefix("[warn] Jamf Pro not backed up") },
+                "\(what): \(run.lines)")
+
+            let read = ProBackup.readConfig(profile: ctx.profile)
+            XCTAssertNotNil(
+                ProBackup.syncedStorageChoice(
+                    profile: ctx.profile, config: read.config, decodeFailure: read.failure),
+                "\(what): the Backups card says the choice is held back")
+        }
+    }
+
+    /// The two cases that stay local: no config.yaml at all, and one the app reads that says
+    /// the folder is not shared.
+    func test_backup_noConfigOrAReadableFalseStillBacksUpJamfProOnLocalStorage() async throws {
+        for config in [nil, "shared_workspace:\n  enabled: false\n"] {
+            let ctx = try makeContext(config: config)
+            let run = try await backup(ctx, label: "scheduled-t", resolved: Self.resolvedAsPro)
+            XCTAssertEqual(try ctx.calls().count, 1, "\(config ?? "no config"): \(run.lines)")
+            XCTAssertFalse(run.lines.contains { $0.contains("Jamf Pro not backed up") })
+            XCTAssertNil(ProBackup.syncedStorageChoice(
+                profile: ctx.profile, config: ProBackup.readConfig(profile: ctx.profile).config))
+        }
     }
 
     /// With no answer from jamf-cli the product is unknown, so an undecodable config.yaml keeps

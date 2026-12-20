@@ -23,11 +23,9 @@ enum BackupMaintenance {
     static let staleTempAge: TimeInterval = 86_400  // 24 hours
 
     /// The profile's `shared_workspace.enabled` (`ConfigLoader.sharedWorkspaceSwitch`): true when
-    /// set to true, or (unless `unreadableConfigIsShared` is false) when config.yaml exists but
-    /// cannot be read or the full decode rejects it. False when there is no config.yaml.
-    private static func sharedWorkspaceEnabled(
-        profile: String, unreadableConfigIsShared: Bool = true
-    ) -> Bool {
+    /// set to true, or when config.yaml exists but cannot be read or the full decode rejects it.
+    /// False when there is no config.yaml.
+    private static func sharedWorkspaceEnabled(profile: String) -> Bool {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return false }
         func decodes() -> Bool {
             do {
@@ -49,7 +47,7 @@ enum BackupMaintenance {
         // and could delete another Mac's backups; keeping more is the safe failure.
         AppLogger.collect.warning(
             "BackupMaintenance: config.yaml unreadable, treating storage as shared")
-        return unreadableConfigIsShared
+        return true
     }
 
     /// Why `backupsRoot` counts as shared with other Macs, or nil for local storage.
@@ -61,7 +59,6 @@ enum BackupMaintenance {
         _ backupsRoot: URL, profile: String,
         volumeIsLocal: @Sendable (URL) -> Bool?,
         syncProbe: CloudStorage.SyncProbe = .live,
-        unreadableConfigIsShared: Bool = true,
         pinnedIsShared: Bool = false,
         appSupport: URL = AppSupport.directory()
     ) -> String? {
@@ -75,9 +72,7 @@ enum BackupMaintenance {
         if pinnedIsShared, SharedConfigPin.hasPin(profile: profile, appSupport: appSupport) {
             return "in a shared workspace"
         }
-        return sharedWorkspaceEnabled(
-            profile: profile, unreadableConfigIsShared: unreadableConfigIsShared)
-            ? "in a shared workspace" : nil
+        return sharedWorkspaceEnabled(profile: profile) ? "in a shared workspace" : nil
     }
 
     /// `yyyyMMdd` stamp for scheduled-backup labels.

@@ -490,6 +490,9 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertFalse(lines.texts.contains { $0.hasPrefix("[partial]") })
     }
 
+    /// With config.yaml unreadable neither product runs: the Jamf Pro choice is unknown, so it
+    /// is held back (`ProBackupTests`), and Protect cannot be told from the file. Each says so
+    /// once, and the Protect line keeps the detail the manifest would not.
     func test_backup_skipsProtectWithOneWarningWhenConfigDoesNotDecode() async throws {
         let ctx = try makeContext(config: "thresholds: not-a-mapping\n", protect: .ok)
         let lines = Lines()
@@ -498,19 +501,15 @@ final class ProtectBackupTests: XCTestCase {
             resolved: Self.resolvedAsPro
         ) { lines.append($0) }
 
-        XCTAssertEqual(exit, 0, "the Jamf Pro backup stands")
-        XCTAssertEqual(try ctx.calls().count, 1, "protect backup must not run")
+        XCTAssertEqual(exit, 0)
+        XCTAssertEqual(try ctx.calls().count, 0, "neither jamf-cli backup runs: \(lines.texts)")
+        XCTAssertEqual(
+            lines.texts.filter { $0.hasPrefix("[warn] Jamf Pro not backed up") }.count, 1,
+            "\(lines.texts)")
         let warns = lines.texts.filter { $0.contains("config.yaml does not decode") }
         XCTAssertEqual(warns.count, 1, "\(lines.texts)")
         XCTAssertTrue(warns[0].hasPrefix("[warn] Jamf Protect not backed up"), warns[0])
-        let result = try XCTUnwrap(BackupProductResult.protect(inBackup: try ctx.onlyBackup()))
-        XCTAssertEqual(result.state, .skipped)
-        XCTAssertTrue(try XCTUnwrap(result.reason).contains("config.yaml does not decode"))
-        let reason = try XCTUnwrap(result.reason)
-        XCTAssertFalse(reason.contains(ctx.workspace.path), "no path in the manifest: \(reason)")
-        XCTAssertFalse(reason.contains("thresholds"), "the detail stays in the log: \(reason)")
         XCTAssertTrue(warns[0].contains("thresholds"), "the log line keeps the detail: \(warns[0])")
-        XCTAssertFalse(lines.texts.contains { $0.hasPrefix("[partial]") })
     }
 
     func test_backup_skipsProtectOnSharedStorage() async throws {

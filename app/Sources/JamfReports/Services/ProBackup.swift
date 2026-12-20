@@ -144,7 +144,7 @@ enum ProBackup {
               let place = BackupMaintenance.sharedStorageDescription(
                 workspace.appendingPathComponent("backups", isDirectory: true),
                 profile: profile, volumeIsLocal: CloudStorage.isOnLocalVolume,
-                unreadableConfigIsShared: false, pinnedIsShared: true, appSupport: appSupport)
+                pinnedIsShared: true, appSupport: appSupport)
         else { return nil }
         return SyncedStorageChoice(
             place: place,
