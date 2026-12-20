@@ -125,8 +125,8 @@ final class TrendStoreMobileMetricsTests: XCTestCase {
     func testABackfilledDayHasStaleButNoOSCurrent() throws {
         let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
         try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(
-            at: TestFixtures.dir("sofa").appendingPathComponent("ios_data_feed.json"),
+        try TestFixtures.copyFile(
+            TestFixtures.dir("sofa").appendingPathComponent("ios_data_feed.json"),
             to: sofa.appendingPathComponent("ios_data_feed.json"))
         // Both devices were last seen on 2026-10-01, 45 days before this snapshot.
         try writeSnapshot(passcode: [true, false], at: instant("2026-11-15", hour: 9))
@@ -316,8 +316,8 @@ final class TrendStoreMobileMetricsTests: XCTestCase {
     func testADayTakesTheNewestSnapshotOfThatDayAndNeverOSCurrency() throws {
         let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
         try FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(
-            at: TestFixtures.dir("sofa").appendingPathComponent("ios_data_feed.json"),
+        try TestFixtures.copyFile(
+            TestFixtures.dir("sofa").appendingPathComponent("ios_data_feed.json"),
             to: sofa.appendingPathComponent("ios_data_feed.json"))
         try writeSnapshot(passcode: [false, false], at: instant("2026-10-10", hour: 8))
         try writeSnapshot(passcode: [true, false], at: instant("2026-10-10", hour: 20))

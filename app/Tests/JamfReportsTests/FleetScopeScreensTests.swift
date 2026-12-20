@@ -62,8 +62,8 @@ final class FleetScopeScreensTests: XCTestCase {
                      "mobile-devices-list"] {
             let target = dataDir.appendingPathComponent(kind, isDirectory: true)
             try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(
-                at: TestFixtures.dir("fleet-scope/\(kind)/\(kind).json"),
+            try TestFixtures.copyFile(
+                TestFixtures.dir("fleet-scope/\(kind)/\(kind).json"),
                 to: target.appendingPathComponent("\(kind)_\(stamp).json"))
         }
         // The posture service reads the workspace's config for its score factors, as the

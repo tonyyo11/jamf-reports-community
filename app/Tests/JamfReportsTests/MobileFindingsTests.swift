@@ -72,15 +72,15 @@ final class MobileFindingsTests: XCTestCase {
                 "mobile-devices-list/mobile-devices-list_2026-10-18T120000000000.json"))
         try FileManager.default.createDirectory(
             at: dataDir.appendingPathComponent("sofa"), withIntermediateDirectories: true)
-        try FileManager.default.copyItem(
-            at: TestFixtures.dir("sofa/ios_data_feed.json"),
+        try TestFixtures.copyFile(
+            TestFixtures.dir("sofa/ios_data_feed.json"),
             to: dataDir.appendingPathComponent("sofa/ios_data_feed.json"))
         if scan {
             try FileManager.default.createDirectory(
                 at: dataDir.appendingPathComponent("update-device-failures"),
                 withIntermediateDirectories: true)
-            try FileManager.default.copyItem(
-                at: TestFixtures.dir(
+            try TestFixtures.copyFile(
+                TestFixtures.dir(
                     "jamf-cli-data/update-device-failures/update-device-failures.json"),
                 to: dataDir.appendingPathComponent(
                     "update-device-failures/update-device-failures_2026-10-18T120000000000.json"))
@@ -182,8 +182,8 @@ final class MobileFindingsTests: XCTestCase {
         }
         try write(extra, scan: false)
         for platform in ["tvos", "visionos"] {
-            try FileManager.default.copyItem(
-                at: TestFixtures.dir("sofa-captured/\(platform)_data_feed.json"),
+            try TestFixtures.copyFile(
+                TestFixtures.dir("sofa-captured/\(platform)_data_feed.json"),
                 to: dataDir.appendingPathComponent("sofa/\(platform)_data_feed.json"))
         }
         let snapshot = MobileFleetService.load(dataDir: dataDir)

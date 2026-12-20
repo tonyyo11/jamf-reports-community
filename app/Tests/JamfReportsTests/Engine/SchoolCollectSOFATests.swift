@@ -101,8 +101,8 @@ final class SchoolCollectSOFATests: XCTestCase {
         let sofa = dataDir.appendingPathComponent("sofa", isDirectory: true)
         try? FileManager.default.createDirectory(at: sofa, withIntermediateDirectories: true)
         for name in ["macos_data_feed.json", "ios_data_feed.json"] {
-            try? FileManager.default.copyItem(
-                at: TestFixtures.dir("sofa").appendingPathComponent(name),
+            try? TestFixtures.copyFile(
+                TestFixtures.dir("sofa").appendingPathComponent(name),
                 to: sofa.appendingPathComponent(name))
         }
         return (SOFAFeedService.load(dataDir: dataDir), [])

@@ -40,8 +40,8 @@ final class FleetScopeSummaryTests: XCTestCase {
             try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
             let file = target.appendingPathComponent("\(kind)_\(stamp).json")
             try? FileManager.default.removeItem(at: file)
-            try FileManager.default.copyItem(
-                at: TestFixtures.dir("fleet-scope/\(kind)/\(kind).json"), to: file)
+            try TestFixtures.copyFile(
+                TestFixtures.dir("fleet-scope/\(kind)/\(kind).json"), to: file)
         }
     }
 

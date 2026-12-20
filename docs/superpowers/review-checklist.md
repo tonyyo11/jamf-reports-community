@@ -33,4 +33,7 @@ Smaller but recurring: a decoder that fails a whole list on one odd value (decod
 fixtures captured from real jamf-cli output, never written from documentation); local-day
 arithmetic from the file-name stamp, never mtime, with future stamps clamped and tests that take
 a fixed day; a test that would still
-pass if the code under it returned nothing (`docs/testing.md`).
+pass if the code under it returned nothing (`docs/testing.md`); a test that copies a fixture with
+`FileManager.copyItem` instead of `TestFixtures.copyFile`, which copies nothing and raises no
+error on a checkout iCloud has not finished syncing (`rg -n -A2 'copyItem\(' app/Tests`, then a
+`TestFixtures` path in the `at:` argument; `FixtureCopyScanTests` fails on the direct form).
