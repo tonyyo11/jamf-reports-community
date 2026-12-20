@@ -302,9 +302,10 @@ struct SecurityAgent: Identifiable, Sendable {
     /// to say (only the first configured agent's coverage is recorded day by day).
     let trend: Trend?
 
-    /// Below 80% an agent is at risk: its bar reads warn and its card names the Macs without it.
+    /// Below 80% an agent is at risk: its bar reads warn and its card says so in words.
     /// One rule for both, so the bar and the flag agree; no config key sets it.
-    var isAtRisk: Bool { pct < 80 }
+    static let atRiskBelow: Double = 80
+    var isAtRisk: Bool { pct < Self.atRiskBelow }
 }
 
 // MARK: - Compliance bands
@@ -1462,7 +1463,7 @@ struct TrendSeries: Identifiable, Sendable {
                 return L("Compliance (4-control proxy)")
             }
             if case .compliance = self, let b = benchmarkLabel, !b.isEmpty { return b }
-            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty { return "\(e) coverage" }
+            if case .edrAgent = self, let e = edrAgentName, !e.isEmpty { return L("\(e) coverage") }
             return displayLabel
         }
         var unit: String {
@@ -1697,6 +1698,21 @@ struct MetricLabelInputs: Equatable, Sendable {
 enum TrendRange: String, CaseIterable, Identifiable, Sendable {
     case w4 = "W4", w12 = "W12", w26 = "W26", w52 = "W52", all = "All"
     var id: String { rawValue }
+
+    /// The range as drawn on a picker. The raw value is what is stored and compared, so only
+    /// "All" is a word to translate; "W4" and the other week counts are written the same everywhere.
+    var label: String { LShown(rawValue) }
+
+    /// What VoiceOver says for the range, where the drawn "W4" would be read letter by letter.
+    var spokenLabel: String {
+        switch self {
+        case .w4: L("4 weeks")
+        case .w12: L("12 weeks")
+        case .w26: L("26 weeks")
+        case .w52: L("52 weeks")
+        case .all: L("All")
+        }
+    }
 }
 
 // MARK: - Sheet grouping for custom template selection

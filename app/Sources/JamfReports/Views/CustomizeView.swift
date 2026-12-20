@@ -226,6 +226,13 @@ struct CustomizeView: View {
         .frame(width: 260)
     }
 
+    /// Two whole sentences, so one card reads "1 score card selected".
+    nonisolated static func scoreCardsNote(selected count: Int) -> String {
+        count == 1
+            ? L("Score cards and Overview sections — what shows, in what order — are chosen on the Overview. \(count) score card selected.")
+            : L("Score cards and Overview sections — what shows, in what order — are chosen on the Overview. \(count) score cards selected.")
+    }
+
     /// The selected cards the Overview shows: one whose control the policy ignores is not.
     private var offeredScoreCardCount: Int {
         workspace.shownScoreCards.count
@@ -239,7 +246,7 @@ struct CustomizeView: View {
         Card(padding: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 SectionHeader(title: L("Overview"), style: .body)
-                Text("Score cards and Overview sections — what shows, in what order — are chosen on the Overview. \(offeredScoreCardCount) score cards selected.")
+                Text(Self.scoreCardsNote(selected: offeredScoreCardCount))
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
                     .fixedSize(horizontal: false, vertical: true)
@@ -300,7 +307,7 @@ struct CustomizeView: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
                 Spacer()
-                PNPToggle(isOn: isOn)
+                PNPToggle(isOn: isOn, label: title)
             }
             .padding(.vertical, 8)
             if hasDivider {

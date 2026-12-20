@@ -835,12 +835,12 @@ struct SourcesView: View {
                         // The one flexible column, so the row's width is always filled and
                         // never overruns into a horizontal scroll bar.
                         TableColumn("Used By") { f in
-                            Text(f.usedBy.isEmpty ? "—" : f.usedBy)
+                            Text(f.usedBy.isEmpty ? "—" : LShown(f.usedBy))
                                 .font(.caption)
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
-                                .help(f.usedBy)
+                                .help(LShown(f.usedBy))
                         }
                         .width(min: 80)
                     }

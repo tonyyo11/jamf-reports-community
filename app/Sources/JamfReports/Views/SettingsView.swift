@@ -137,7 +137,7 @@ struct SettingsView: View {
                 settingsRow(
                     label: L("Auto-update jamf-cli"),
                     sub: autoUpdateManaged ? ManagedPreference.note : L("Check on launch"),
-                    trailing: PNPToggle(isOn: $autoUpdate)
+                    trailing: PNPToggle(isOn: $autoUpdate, label: L("Auto-update jamf-cli"))
                         .disabled(workspace.demoMode || autoUpdateManaged)
                         .help(workspace.demoMode ? DemoData.liveOnlyHelp : "")
                 )
@@ -145,7 +145,7 @@ struct SettingsView: View {
                 settingsRow(
                     label: L("Demo mode"),
                     sub: L("Synthetic data, no API calls"),
-                    trailing: PNPToggle(isOn: demoModeBinding)
+                    trailing: PNPToggle(isOn: demoModeBinding, label: L("Demo mode"))
                 )
             }
         }
@@ -635,7 +635,7 @@ struct SettingsView: View {
                         : L("Once a day, stable releases only. Nothing is downloaded or installed."),
                     trailing: PNPToggle(isOn: Binding(
                         get: { updates.isEnabled }, set: { updates.setEnabled($0) }
-                    ))
+                    ), label: L("Check for updates"))
                     .disabled(updates.isForcedByProfile)
                 )
                 Divider().background(Theme.Hairline.standard)
@@ -788,7 +788,7 @@ struct SettingsView: View {
                         : workspace.isSchoolWorkspace
                             ? L("Applies to Jamf Pro workspaces only. Jamf School collects ignore it; the weekly per-device scan is set on the Automation screen.")
                             : skipExpensiveCollectionsSubtitle,
-                    trailing: PNPToggle(isOn: $skipExpensiveCollections)
+                    trailing: PNPToggle(isOn: $skipExpensiveCollections, label: L("Skip expensive collections"))
                         .disabled(skipExpensiveManaged)
                 )
                 Divider().background(Theme.Hairline.standard)
@@ -797,7 +797,7 @@ struct SettingsView: View {
                     sub: ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey)
                         ? ManagedPreference.note
                         : L("The macOS donuts on Overview and Security Posture show the \(OSVersionName.donutSlices) versions with the most Macs, and the newest release, and put the rest in one gray Other slice. The details list every version."),
-                    trailing: PNPToggle(isOn: $groupsSmallOSVersions)
+                    trailing: PNPToggle(isOn: $groupsSmallOSVersions, label: L("Group small macOS versions"))
                         .disabled(ManagedPreference.isForced(OSVersionName.groupsSmallVersionsKey))
                 )
                 Divider().background(Theme.Hairline.standard)
@@ -806,7 +806,7 @@ struct SettingsView: View {
                     sub: ManagedPreference.isForced(CardTrendLines.key)
                         ? ManagedPreference.note
                         : L("A small line on each Overview card and in each metric button on Trends. Off leaves the figure and its change; cards and buttons still open their details."),
-                    trailing: PNPToggle(isOn: $showsCardTrendLines)
+                    trailing: PNPToggle(isOn: $showsCardTrendLines, label: L("Show trend lines on cards"))
                         .disabled(ManagedPreference.isForced(CardTrendLines.key))
                 )
             }

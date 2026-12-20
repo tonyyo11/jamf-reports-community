@@ -92,7 +92,7 @@ struct ProtectDashboardService: Sendable {
 
     /// Main load entry point — loads all protect data for the given profile.
     static func load(profile: String) -> Snapshot {
-        guard let dir = try? WorkspacePaths.dataDir(for: profile) else {
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
             return .empty
         }
         return load(dataDir: dir)

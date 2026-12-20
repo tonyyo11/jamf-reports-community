@@ -731,10 +731,12 @@ struct DDMBlueprintView: View {
         .accessibilityLabel(declarationA11y(entry))
     }
 
-    private static func declarationA11y(_ entry: DDMBlueprintService.Snapshot.Declaration) -> String {
+    static func declarationA11y(_ entry: DDMBlueprintService.Snapshot.Declaration) -> String {
         let source = entry.source.isEmpty ? L("Unnamed source") : entry.source
         let type = entry.type.isEmpty ? L("unknown type") : entry.type
-        return L("\(source), \(type), \(HtmlSectionFormatters.plural(entry.devices, "device")), \(entry.successful) successful, \(entry.unsuccessful) unsuccessful")
+        let devices = entry.devices == 1
+            ? L("\(entry.devices) device") : L("\(entry.devices) devices")
+        return L("\(source), \(type), \(devices), \(entry.successful) successful, \(entry.unsuccessful) unsuccessful")
     }
 }
 

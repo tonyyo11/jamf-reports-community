@@ -27,6 +27,14 @@ struct StatusMark: View {
         .modifier(SpokenWord(word: word))
     }
 
+    /// What a mark takes across: the dot's diameter, or the glyph at `diameter + 4` points
+    /// bold (about 12 across for the triangle).
+    nonisolated static func width(
+        differentiateWithoutColor: Bool, diameter: CGFloat = 6
+    ) -> CGFloat {
+        differentiateWithoutColor ? diameter + 6 : diameter
+    }
+
     /// The shape that stands in for the colour under Differentiate Without Color. Neutral
     /// tones (muted, gold) say nothing a shape would add, so they stay a dot.
     nonisolated static func glyph(for tone: Pill.Tone, differentiateWithoutColor: Bool) -> String? {

@@ -1,6 +1,12 @@
 import Charts
 import SwiftUI
 
+/// A count as spoken: "12", not "12.0". A figure that is not whole keeps one decimal.
+func descriptorNumber(_ value: Double) -> String {
+    value.isFinite && value == value.rounded() && abs(value) < 1e15
+        ? String(Int(value)) : String(format: "%.1f", value)
+}
+
 // MARK: - Trend Line Chart Descriptor
 
 /// Provides VoiceOver data navigation for single-metric line/area trend charts.
@@ -15,7 +21,7 @@ struct TrendLineChartDescriptor: AXChartDescriptorRepresentable {
 
     /// The number as printed; a "%" unit goes through the workspace's format.
     private func number(_ value: Double) -> String {
-        unit == "%" ? percentFormat.numberText(value) : String(format: "%.1f", value)
+        unit == "%" ? percentFormat.numberText(value) : descriptorNumber(value)
     }
 
     func makeChartDescriptor() -> AXChartDescriptor {
@@ -51,8 +57,15 @@ struct TrendLineChartDescriptor: AXChartDescriptorRepresentable {
         guard let first = values.first, let last = values.last, labels.count >= 2,
               let firstLabel = labels.first, let lastLabel = labels.last else { return nil }
         let delta = last - first
-        let direction = delta > 0 ? "up" : delta < 0 ? "down" : "unchanged"
-        return L("\(seriesName) \(direction) from \(number(first))\(unit) to \(number(last))\(unit), \(firstLabel) through \(lastLabel)")
+        let from = number(first), to = number(last)
+        // A whole sentence per direction: the direction is a word to translate, not a fragment.
+        if delta > 0 {
+            return L("\(seriesName) up from \(from)\(unit) to \(to)\(unit), \(firstLabel) through \(lastLabel)")
+        }
+        if delta < 0 {
+            return L("\(seriesName) down from \(from)\(unit) to \(to)\(unit), \(firstLabel) through \(lastLabel)")
+        }
+        return L("\(seriesName) unchanged from \(from)\(unit) to \(to)\(unit), \(firstLabel) through \(lastLabel)")
     }
 }
 
@@ -120,7 +133,7 @@ struct SectorChartDescriptor: AXChartDescriptorRepresentable {
 
     /// The number as printed; a "%" unit goes through the workspace's format.
     private func number(_ value: Double) -> String {
-        unit == "%" ? percentFormat.numberText(value) : String(format: "%.1f", value)
+        unit == "%" ? percentFormat.numberText(value) : descriptorNumber(value)
     }
 
     func makeChartDescriptor() -> AXChartDescriptor {

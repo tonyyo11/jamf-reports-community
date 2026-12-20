@@ -63,7 +63,11 @@ struct MDMCommandHealthService: Sendable {
     }
 
     static func load(profile: String) -> Snapshot {
-        guard let dir = try? WorkspacePaths.dataDir(for: profile) else { return .empty }
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
+            // No workspace has collected nothing; a refused data folder is a read that did not
+            // happen, which the screens say apart from "nothing detected".
+            return WorkspacePaths.hasWorkspace(for: profile) ? .unreadable : .empty
+        }
         return load(dataDir: dir)
     }
 

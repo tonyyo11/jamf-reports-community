@@ -933,52 +933,6 @@
       },
       "shouldTranslate" : false
     },
-    "%@ %@ from %@%@ to %@%@, %@ through %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ von %@%@ bis %@%@, %@ bis %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ from %3$@%4$@ to %5$@%6$@, %7$@ through %8$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ de %@%@ a %@%@, %@ hasta %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ de %@%@ à %@%@, %@ jusqu’à %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ da %@%@ a %@%@, %@ fino a %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@ %3$@%4$@から%5$@%6$@へ、%7$@から%8$@まで"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ de %@%@ para %@%@, %@ até %@"
-          }
-        }
-      }
-    },
     "%@ %@ → %@" : {
       "localizations" : {
         "de" : {
@@ -4634,6 +4588,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não atende ao requisito de código de acesso."
+          }
+        }
+      }
+    },
+    "%@ down from %@%@ to %@%@, %@ through %@" : {
+      "comment" : "VoiceOver summary of a trend that fell. Series, first value, unit, last value, unit, first date, last date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gesunken von %@%@ auf %@%@, %@ bis %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bajó de %@%@ a %@%@, %@ hasta %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en baisse de %@%@ à %@%@, %@ jusqu’à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in calo da %@%@ a %@%@, %@ fino a %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@%@から%@%@へ下降、%@から%@まで"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ caiu de %@%@ para %@%@, %@ até %@"
           }
         }
       }
@@ -8855,48 +8850,125 @@
         }
       }
     },
-    "%@ priority, %@ devices, %@" : {
+    "%@ priority, %lld devices, %@" : {
+      "comment" : "VoiceOver, a Security Posture action tile with a count. First %@ the level (P0), last %@ its caption.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorität %@, %@ Geräte, %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ priority, %2$@ devices, %3$@"
+            "value" : "Priorität %@, %lld Geräte, %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridad %@, %@ dispositivos, %@"
+            "value" : "Prioridad %@, %lld dispositivos, %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorité %@, %@ appareils, %@"
+            "value" : "Priorité %@, %lld appareils, %@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Priorità %@, %@ dispositivi, %@"
+            "value" : "Priorità %@, %lld dispositivi, %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "優先度 %@、%@ 台のデバイス、%@"
+            "value" : "優先度 %@、%lld 台のデバイス、%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prioridade %@, %@ dispositivos, %@"
+            "value" : "Prioridade %@, %lld dispositivos, %@"
+          }
+        }
+      }
+    },
+    "%@ priority, 1 device, %@" : {
+      "comment" : "VoiceOver, a Security Posture action tile whose count is one.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität %@, 1 Gerät, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridad %@, 1 dispositivo, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité %@, 1 appareil, %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorità %@, 1 dispositivo, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "優先度 %@、1 台のデバイス、%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridade %@, 1 dispositivo, %@"
+          }
+        }
+      }
+    },
+    "%@ priority, count not reported, %@" : {
+      "comment" : "VoiceOver, a Security Posture action tile with no count.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorität %@, Anzahl nicht gemeldet, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridad %@, recuento no informado, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorité %@, nombre non communiqué, %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priorità %@, conteggio non riportato, %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "優先度 %@、件数は未報告、%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prioridade %@, contagem não informada, %@"
           }
         }
       }
@@ -9631,6 +9703,88 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ativado"
+          }
+        }
+      }
+    },
+    "%@ unchanged from %@%@ to %@%@, %@ through %@" : {
+      "comment" : "VoiceOver summary of a trend that did not move. Series, first value, unit, last value, unit, first date, last date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unverändert von %@%@ auf %@%@, %@ bis %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sin cambios de %@%@ a %@%@, %@ hasta %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stable de %@%@ à %@%@, %@ jusqu’à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ senza variazioni da %@%@ a %@%@, %@ fino a %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@%@から%@%@まで変化なし、%@から%@まで"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sem alteração de %@%@ para %@%@, %@ até %@"
+          }
+        }
+      }
+    },
+    "%@ up from %@%@ to %@%@, %@ through %@" : {
+      "comment" : "VoiceOver summary of a trend that rose. Series, first value, unit, last value, unit, first date, last date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gestiegen von %@%@ auf %@%@, %@ bis %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ subió de %@%@ a %@%@, %@ hasta %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en hausse de %@%@ à %@%@, %@ jusqu’à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ in aumento da %@%@ a %@%@, %@ fino a %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は%@%@から%@%@へ上昇、%@から%@まで"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ subiu de %@%@ para %@%@, %@ até %@"
           }
         }
       }
@@ -10957,52 +11111,6 @@
         }
       }
     },
-    "%@, %@, %@ change" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, %@, %@ Änderung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$@, %3$@ change"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, %@, cambio de %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, %@, variation de %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, %@, variazione %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@、%@、変化: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, %@, %@ de variação"
-          }
-        }
-      }
-    },
     "%@, %@, %@, %lld successful, %lld unsuccessful" : {
       "localizations" : {
         "de" : {
@@ -11595,6 +11703,52 @@
         }
       }
     },
+    "%@, declining, %@ change" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, verschlechtert, %@ Änderung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, declining, %2$@ change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, empeora, cambio de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, en dégradation, variation de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, in peggioramento, variazione %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、悪化、変化: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, piorando, %@ de variação"
+          }
+        }
+      }
+    },
     "%@, device name" : {
       "localizations" : {
         "de" : {
@@ -11635,6 +11789,52 @@
         }
       }
     },
+    "%@, down, %@ change" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, gesunken, %@ Änderung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, down, %2$@ change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, bajó, cambio de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, en baisse, variation de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, in calo, variazione %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、下降、変化: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, caiu, %@ de variação"
+          }
+        }
+      }
+    },
     "%@, extension attribute name" : {
       "localizations" : {
         "de" : {
@@ -11671,6 +11871,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, nome do atributo de extensão"
+          }
+        }
+      }
+    },
+    "%@, failures not reported" : {
+      "comment" : "VoiceOver, a benchmark rule whose failed count was not reported. %@ is the rule.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, Fehlschläge nicht gemeldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, errores no informados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, échecs non communiqués"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, errori non riportati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、不合格の件数は未報告"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, falhas não informadas"
+          }
+        }
+      }
+    },
+    "%@, improving, %@ change" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, verbessert, %@ Änderung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, improving, %2$@ change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, mejora, cambio de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, en amélioration, variation de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, in miglioramento, variazione %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、改善、変化: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, melhorando, %@ de variação"
           }
         }
       }
@@ -11791,6 +12078,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, não comparável"
+          }
+        }
+      }
+    },
+    "%@, not reported" : {
+      "comment" : "VoiceOver, a benchmark rule no device reported on. %@ is the rule.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, nicht gemeldet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, sin informar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, non communiqué"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, non riportato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、未報告"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, não informado"
           }
         }
       }
@@ -11991,6 +12319,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, sem alteração"
+          }
+        }
+      }
+    },
+    "%@, up, %@ change" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, gestiegen, %@ Änderung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, up, %2$@ change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, subió, cambio de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, en hausse, variation de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, in aumento, variazione %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@、上昇、変化: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, subiu, %@ de variação"
           }
         }
       }
@@ -12934,6 +13308,88 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: alterado nos últimos 7 dias"
+          }
+        }
+      }
+    },
+    "%@: complete." : {
+      "comment" : "VoiceOver, a getting-started step that is done. %@ is the step's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: erledigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: completado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : terminé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: completato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 完了。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: concluído."
+          }
+        }
+      }
+    },
+    "%@: incomplete. %@" : {
+      "comment" : "VoiceOver, a getting-started step still to do. The first %@ is the step's name, the second what to do.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: offen. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: pendiente. %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : à faire. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: da completare. %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 未完了。%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: pendente. %@"
           }
         }
       }
@@ -28310,6 +28766,47 @@
         }
       }
     },
+    "(unnamed)" : {
+      "comment" : "A device with no name, in a device's row of a benchmark list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(unbenannt)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sin nombre)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sans nom)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(senza nome)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(名称未設定)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(sem nome)"
+          }
+        }
+      }
+    },
     "(unsupported name)" : {
       "localizations" : {
         "de" : {
@@ -35561,6 +36058,47 @@
         }
       }
     },
+    "Actions for agent" : {
+      "comment" : "VoiceOver, the actions menu of a security agent row that has no name yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktionen für Agent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones para el agente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions pour l’agent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azioni per l’agente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エージェントの操作"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ações para o agente"
+          }
+        }
+      }
+    },
     "Activate to switch workspace" : {
       "localizations" : {
         "de" : {
@@ -41426,6 +41964,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arquivar agora"
+          }
+        }
+      }
+    },
+    "Archive only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Archiv"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive uniquement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo archivio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーカイブのみ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Somente arquivo"
           }
         }
       }
@@ -49788,6 +50366,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolha um modelo ou planilhas e os formatos e depois gere"
+          }
+        }
+      }
+    },
+    "Choose archive folder" : {
+      "comment" : "VoiceOver and tooltip of the icon-only button that opens a folder chooser for the archive folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivordner wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir carpeta de archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir le dossier d’archive"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli la cartella di archivio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーカイブフォルダを選択"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher pasta de arquivo"
           }
         }
       }
@@ -61645,6 +62264,47 @@
         }
       }
     },
+    "Coverage below %@" : {
+      "comment" : "Under a security agent card whose coverage is below the at-risk line, when the number of Macs without it is not known. %@ is the line, a percent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abdeckung unter %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobertura inferior a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couverture inférieure à %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copertura inferiore a %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カバレッジが %@ 未満"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cobertura abaixo de %@"
+          }
+        }
+      }
+    },
     "Coverage of each agent listed under security_agents in Config." : {
       "localizations" : {
         "de" : {
@@ -69579,6 +70239,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cada Mac é classificado pelo número de controles entre FileVault, SIP, Firewall e Gatekeeper que ele não atende, e não pelas regras mSCP reprovadas."
+          }
+        }
+      }
+    },
+    "Each bar shows the newest of up to %lld snapshots" : {
+      "comment" : "Under the Trends snapshot archive bars when a long range is drawn as fewer bars than it has snapshots. %lld is how many snapshots one bar stands for (2 or more); the oldest bar can stand for fewer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Balken zeigt den neuesten von bis zu %lld Snapshots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada barra muestra la más reciente de hasta %lld instantáneas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque barre montre le plus récent de %lld instantanés au plus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni barra mostra il più recente di un massimo di %lld snapshot"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各バーは最大 %lld 件のスナップショットのうち最新のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada barra mostra o mais recente de até %lld snapshots"
           }
         }
       }
@@ -80095,6 +80796,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hash completo: %@"
+          }
+        }
+      }
+    },
+    "Future automation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Künftige Automatisierung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatización futura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisation à venir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automazione futura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今後の自動化"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automação futura"
           }
         }
       }
@@ -99881,6 +100622,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dispositivos móveis"
+          }
+        }
+      }
+    },
+    "Mobile Inventory" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mobilgeräte-Inventar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventario móvil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventaire mobile"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventario mobile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルインベントリ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventário móvel"
           }
         }
       }
@@ -119896,6 +120677,46 @@
         }
       }
     },
+    "Open the archived summaries folder so you can inspect or copy snapshot JSON." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den Ordner mit den archivierten Zusammenfassungen öffnen, um die Snapshot-JSON-Dateien einzusehen oder zu kopieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra la carpeta de resúmenes archivados para inspeccionar o copiar el JSON de las instantáneas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez le dossier des résumés archivés pour consulter ou copier le JSON des instantanés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri la cartella dei riepiloghi archiviati per esaminare o copiare il JSON degli snapshot."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーカイブ済みサマリーのフォルダを開いて、スナップショットのJSONを確認またはコピーします。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra a pasta de resumos arquivados para inspecionar ou copiar o JSON dos snapshots."
+          }
+        }
+      }
+    },
     "Open the backups directory for this workspace in Finder." : {
       "localizations" : {
         "de" : {
@@ -120212,6 +121033,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre a pasta de snapshots, onde ficam os arquivos com data."
+          }
+        }
+      }
+    },
+    "Open the summaries directory where archived summary.json snapshots live." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Verzeichnis öffnen, in dem die archivierten summary.json-Snapshots liegen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra el directorio donde se guardan las instantáneas summary.json archivadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez le répertoire où se trouvent les instantanés summary.json archivés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri la directory in cui si trovano gli snapshot summary.json archiviati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アーカイブ済みの summary.json スナップショットがあるディレクトリを開きます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o diretório onde ficam os snapshots summary.json arquivados."
           }
         }
       }
@@ -132475,52 +133336,6 @@
         }
       }
     },
-    "Remove %@ %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@ entfernen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove %1$@ %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar %1$@ %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retirer %@ %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rimuovi %1$@ %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@を削除"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remover %@ %@"
-          }
-        }
-      }
-    },
     "Remove %@ from the score" : {
       "localizations" : {
         "de" : {
@@ -132877,6 +133692,170 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover nomes de conta…"
+          }
+        }
+      }
+    },
+    "Remove benchmark" : {
+      "comment" : "VoiceOver, the remove button of a compliance benchmark row that has no name yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benchmark entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar referencia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le référentiel de contrôle"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi benchmark"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベンチマークを削除"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover benchmark"
+          }
+        }
+      }
+    },
+    "Remove benchmark %@" : {
+      "comment" : "VoiceOver, the remove button of a compliance benchmark row. %@ is the benchmark's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benchmark %@ entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar referencia %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le référentiel de contrôle %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi benchmark %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ベンチマーク %@ を削除"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover benchmark %@"
+          }
+        }
+      }
+    },
+    "Remove extension attribute" : {
+      "comment" : "VoiceOver, the remove button of a custom Extension Attribute row that has no name yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungsattribut entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar atributo de extensión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer l’attribut d’extension"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi attributo di estensione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張属性を削除"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover atributo de extensão"
+          }
+        }
+      }
+    },
+    "Remove extension attribute %@" : {
+      "comment" : "VoiceOver, the remove button of a custom Extension Attribute row. %@ is its name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungsattribut %@ entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar atributo de extensión %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer l’attribut d’extension %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi attributo di estensione %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張属性 %@ を削除"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover atributo de extensão %@"
           }
         }
       }
@@ -140692,6 +141671,46 @@
         }
       }
     },
+    "Scan" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Análisis"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analyse"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scansione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキャン"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varredura"
+          }
+        }
+      }
+    },
     "Scan day" : {
       "localizations" : {
         "de" : {
@@ -141553,6 +142572,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cartões de pontuação"
+          }
+        }
+      }
+    },
+    "Score cards and Overview sections — what shows, in what order — are chosen on the Overview. %lld score card selected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Score-Karten und Übersichtsbereiche — was angezeigt wird und in welcher Reihenfolge — werden in der Übersicht gewählt. %lld Score-Karte ausgewählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tarjetas de puntuación y las secciones de Resumen —qué se muestra y en qué orden— se eligen en Resumen. %lld tarjeta de puntuación seleccionada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les cartes de score et les sections de la vue d’ensemble (ce qui s’affiche et dans quel ordre) se choisissent dans la vue d’ensemble. %lld carte de score sélectionnée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le schede punteggio e le sezioni della Panoramica, cosa mostrare e in che ordine, si scelgono nella Panoramica. %lld scheda punteggio selezionata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スコアカードと概要のセクション（表示内容と順序）は、概要画面で選択します。選択中のスコアカード: %lld件。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os cartões de pontuação e as seções da Visão geral — o que aparece e em que ordem — são escolhidos na Visão geral. %lld cartão de pontuação selecionado."
           }
         }
       }
@@ -164162,46 +165221,6 @@
         }
       }
     },
-    "Toggle" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schalter"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interruptor"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interrupteur"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Interruttore"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切り替え"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alternar"
-          }
-        }
-      }
-    },
     "Toggle sidebar" : {
       "localizations" : {
         "de" : {
@@ -165320,6 +166339,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tendências · %@"
+          }
+        }
+      }
+    },
+    "Trends · Compliance" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trends · Compliance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendencias · Cumplimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendances · Conformité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendenze · Conformità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンド · コンプライアンス"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendências · Conformidade"
+          }
+        }
+      }
+    },
+    "Trends · Overview score cards" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trends · Score-Karten der Übersicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendencias · Tarjetas de puntuación del resumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendances · Cartes de score de la vue d’ensemble"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendenze · Schede punteggio della panoramica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トレンド · 概要のスコアカード"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tendências · Cartões de pontuação da visão geral"
           }
         }
       }
@@ -190909,46 +192008,6 @@
         }
       }
     },
-    "status %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Status %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "estado %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "statut %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "stato %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "状態%@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "status %@"
-          }
-        }
-      }
-    },
     "storage" : {
       "localizations" : {
         "de" : {
@@ -192643,6 +193702,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "desativado"
+          }
+        }
+      }
+    },
+    "unknown" : {
+      "comment" : "Lower case, in a device's row: the number of rules it failed was not reported.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unbekannt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desconocido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inconnu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sconosciuto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不明"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desconhecido"
           }
         }
       }

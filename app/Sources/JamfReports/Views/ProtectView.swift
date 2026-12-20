@@ -528,25 +528,49 @@ struct ProtectView: View {
                 }
                 if totalAlerts > 0 {
                     VStack(spacing: 6) {
-                        if snapshot.highAlerts > 0 {
-                            alertSeverityBar(label: L("High"), count: snapshot.highAlerts, total: totalAlerts, color: Theme.Severity.high.inApp)
-                        }
-                        if snapshot.mediumAlerts > 0 {
-                            alertSeverityBar(label: L("Medium"), count: snapshot.mediumAlerts, total: totalAlerts, color: Theme.Severity.medium.inApp)
-                        }
-                        if snapshot.lowAlerts > 0 {
-                            alertSeverityBar(label: L("Low"), count: snapshot.lowAlerts, total: totalAlerts, color: Theme.Severity.low.inApp)
-                        }
-                        if snapshot.informationalAlerts > 0 {
-                            alertSeverityBar(
-                                label: L("Informational"), count: snapshot.informationalAlerts,
-                                total: totalAlerts, color: Theme.Severity.informational.inApp
-                            )
+                        ForEach(Self.alertSeverityRows(
+                            high: snapshot.highAlerts, medium: snapshot.mediumAlerts,
+                            low: snapshot.lowAlerts, informational: snapshot.informationalAlerts)
+                        ) { row in
+                            alertSeverityBar(row, total: totalAlerts)
                         }
                     }
                 }
             }
         }
+    }
+
+    /// One bar of the severity card and of its PNG export. The bar is told apart by `severity`:
+    /// its glyph and colour come from it, and `label` is only the text shown, which another
+    /// language translates.
+    struct AlertSeverityRow: Identifiable, Equatable {
+        let severity: Theme.Severity
+        let count: Int
+        var id: Theme.Severity { severity }
+
+        var systemImage: String { severity.systemImage }
+
+        var label: String {
+            switch severity {
+            case .critical: L("Critical")
+            case .high: L("High")
+            case .medium: L("Medium")
+            case .low: L("Low")
+            case .informational: L("Informational")
+            }
+        }
+    }
+
+    /// The bars to draw, most severe first, with no bar for a severity that has no alert.
+    nonisolated static func alertSeverityRows(
+        high: Int, medium: Int, low: Int, informational: Int
+    ) -> [AlertSeverityRow] {
+        [
+            AlertSeverityRow(severity: .high, count: high),
+            AlertSeverityRow(severity: .medium, count: medium),
+            AlertSeverityRow(severity: .low, count: low),
+            AlertSeverityRow(severity: .informational, count: informational),
+        ].filter { $0.count > 0 }
     }
 
     nonisolated static func alertsFootnote(total: Int, demo: Bool) -> String {
@@ -577,14 +601,16 @@ struct ProtectView: View {
     }
 
     @ViewBuilder
-    private func alertSeverityBar(label: String, count: Int, total: Int, color: Color) -> some View {
+    private func alertSeverityBar(_ row: AlertSeverityRow, total: Int) -> some View {
+        let count = row.count
+        let label = row.label
+        let color = row.severity.inApp
         let pct = total > 0 ? Double(count) / Double(total) * 100 : 0
 
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 HStack(spacing: 4) {
-                    let icon = severityIcon(for: label)
-                    Image(systemName: icon)
+                    Image(systemName: row.systemImage)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(color)
                     Text(label)
@@ -780,16 +806,6 @@ struct ProtectView: View {
         case "resolved": return L("Resolved")
         case "autoresolved": return L("Auto Resolved")
         default: return status
-        }
-    }
-
-    private func severityIcon(for label: String) -> String {
-        switch label.lowercased() {
-        case "high": Theme.Severity.high.systemImage
-        case "medium": Theme.Severity.medium.systemImage
-        case "low": Theme.Severity.low.systemImage
-        case "informational": Theme.Severity.informational.systemImage
-        default: "circle.fill"
         }
     }
 
@@ -1407,21 +1423,9 @@ private struct ProtectAlertsSeverityExport: View {
     let low: Int
     let informational: Int
 
-    private struct Row: Identifiable {
-        let label: String
-        let count: Int
-        let color: Color
-        var id: String { label }
-    }
-
-    private var rows: [Row] {
-        [
-            Row(label: L("High"),          count: high,          color: Theme.Severity.high.export),
-            Row(label: L("Medium"),        count: medium,        color: Theme.Severity.medium.export),
-            Row(label: L("Low"),           count: low,           color: Theme.Severity.low.export),
-            Row(label: L("Informational"), count: informational,
-                color: Theme.Severity.informational.export)
-        ].filter { $0.count > 0 }
+    private var rows: [ProtectView.AlertSeverityRow] {
+        ProtectView.alertSeverityRows(
+            high: high, medium: medium, low: low, informational: informational)
     }
 
     private var total: Int { high + medium + low + informational }
@@ -1451,7 +1455,7 @@ private struct ProtectAlertsSeverityExport: View {
                             RoundedRectangle(cornerRadius: 3)
                                 .fill(Theme.Chart.borders)
                             RoundedRectangle(cornerRadius: 3)
-                                .fill(row.color)
+                                .fill(row.severity.export)
                                 .frame(width: max(2, geo.size.width * pct / 100))
                         }
                     }

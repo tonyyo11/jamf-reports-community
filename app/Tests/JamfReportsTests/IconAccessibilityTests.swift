@@ -66,7 +66,7 @@ final class IconAccessibilityTests: XCTestCase {
 
         // ConfigView
         .init(file: "ConfigView.swift", argument: "\"ellipsis\"",
-              treatment: .parentLabel("Actions for")),
+              treatment: .parentLabel("actionsMenuLabel")),
         .init(file: "ConfigView.swift", argument: "\"trash\"", treatment: .parentLabel("Remove")),
         .init(file: "ConfigView.swift", argument: "\"minus.circle.fill\"",
               treatment: .parentLabel("removeButtonLabel")),

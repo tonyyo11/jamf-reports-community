@@ -613,18 +613,31 @@ private struct AgentsTab: View {
             // with the header.
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel(
-                "Actions for " + (agent.wrappedValue.name.isEmpty ? "agent" : agent.wrappedValue.name))
+            .accessibilityLabel(actionsMenuLabel(name: agent.wrappedValue.name))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
     }
 }
 
-/// Spoken name of an icon-only remove button: what it removes, by name when it has one.
-func removeButtonLabel(noun: String, name: String) -> String {
+/// Spoken name of a row's actions menu: for the agent by name when it has one.
+func actionsMenuLabel(name: String) -> String {
     let trimmed = name.trimmingCharacters(in: .whitespaces)
-    return trimmed.isEmpty ? L("Remove \(noun)") : L("Remove \(noun) \(trimmed)")
+    return trimmed.isEmpty ? L("Actions for agent") : L("Actions for \(trimmed)")
+}
+
+enum RemovableConfigItem { case benchmark, extensionAttribute }
+
+/// Spoken name of an icon-only remove button: what it removes, by name when it has one. One
+/// whole sentence per item, since a translated noun cannot be slotted into another language's.
+func removeButtonLabel(_ item: RemovableConfigItem, name: String) -> String {
+    let trimmed = name.trimmingCharacters(in: .whitespaces)
+    switch (item, trimmed.isEmpty) {
+    case (.benchmark, true): return L("Remove benchmark")
+    case (.benchmark, false): return L("Remove benchmark \(trimmed)")
+    case (.extensionAttribute, true): return L("Remove extension attribute")
+    case (.extensionAttribute, false): return L("Remove extension attribute \(trimmed)")
+    }
 }
 
 // MARK: - Custom EAs tab
@@ -688,7 +701,7 @@ private struct EACardEdit: View {
                 .layoutPriority(1)
                 VStack(alignment: .leading, spacing: 8) {
                     FieldLabel(label: L("Type"))
-                    Picker("", selection: ea.type) {
+                    Picker(L("Type"), selection: ea.type) {
                         Text("Boolean").tag("boolean")
                         Text("Percentage").tag("percentage")
                         Text("Version").tag("version")
@@ -704,7 +717,7 @@ private struct EACardEdit: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 24)
-                .accessibilityLabel("Remove \(ea.wrappedValue.name.isEmpty ? "extension attribute" : ea.wrappedValue.name)")
+                .accessibilityLabel(removeButtonLabel(.extensionAttribute, name: ea.wrappedValue.name))
                 .help("Remove this extension attribute mapping.")
             }
 
@@ -854,7 +867,7 @@ private struct ThresholdsTab: View {
                                     .foregroundStyle(Theme.Text.tertiary(contrast))
                             }
                             Spacer()
-                            PNPToggle(isOn: $ws.configState.complianceEnabled)
+                            PNPToggle(isOn: $ws.configState.complianceEnabled, label: L("Generate compliance sheet"))
                         }
                     }
                 }
@@ -935,7 +948,7 @@ private struct PlatformTab: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(
-                                removeButtonLabel(noun: "benchmark", name: benchmark.wrappedValue))
+                                removeButtonLabel(.benchmark, name: benchmark.wrappedValue))
                         }
                     }
                     PNPButton(title: L("Add benchmark"), icon: "plus", style: .ghost, size: .sm, action: { ws.addComplianceBenchmark() })
@@ -1063,18 +1076,20 @@ private struct OutputTab: View {
                     FieldLabel(label: L("Output folder"), trailing: "output_dir")
                     HStack(spacing: 6) {
                         PNPTextField(value: $ws.configState.outputDir, mono: true)
-                        PNPButton(title: "", icon: "folder", size: .md) {
+                        PNPButton(title: L("Choose output folder"), icon: "folder", size: .md, iconOnly: true) {
                             pickFolder { ws.configState.outputDir = $0 }
                         }
+                        .help(L("Choose output folder"))
                     }
                     FieldHelp(text: L("Relative paths resolve from config.yaml's folder"))
                     VStack(alignment: .leading, spacing: 4) {
                         FieldLabel(label: L("Archive folder"), trailing: "archive_dir")
                         HStack(spacing: 6) {
                             PNPTextField(value: $ws.configState.archiveDir, mono: true)
-                            PNPButton(title: "", icon: "folder", size: .md) {
+                            PNPButton(title: L("Choose archive folder"), icon: "folder", size: .md, iconOnly: true) {
                                 pickFolder { ws.configState.archiveDir = $0 }
                             }
+                            .help(L("Choose archive folder"))
                         }
                         FieldHelp(text: L("Optional. Leave blank to use 'archive' next to output_dir."))
                     }

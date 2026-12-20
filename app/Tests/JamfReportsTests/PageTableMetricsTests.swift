@@ -271,7 +271,8 @@ final class PageTableMetricsTests: XCTestCase {
         XCTAssertEqual(
             english.device,
             min(84, PageTableMetrics.pageTableWidth
-                - PageTableMetrics.columnsWidth([0, 80, 48, 56, 28, english.failedRules, 68])))
+                - PageTableMetrics.columnsWidth(
+                    [0, 80, 48, 56, 28, english.failedRules, english.lastSeen])))
         for language in Self.languages {
             let pass = Self.translated("PASS", language)
             for differentiate in [false, true] {
@@ -282,7 +283,7 @@ final class PageTableMetricsTests: XCTestCase {
                     tag)
                 XCTAssertLessThanOrEqual(
                     PageTableMetrics.columnsWidth(
-                        [widths.device, 80, 48, 56, 28, widths.failedRules, 68]),
+                        [widths.device, 80, 48, 56, 28, widths.failedRules, widths.lastSeen]),
                     PageTableMetrics.pageTableWidth, tag)
                 print("width \(tag) failedRules \(widths.failedRules) device \(widths.device)")
             }

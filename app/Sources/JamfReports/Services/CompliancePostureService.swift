@@ -82,7 +82,7 @@ struct CompliancePostureService: Sendable {
     /// Load the newest security report and derive a compliance snapshot.
     /// Returns `.empty` when no data is available.
     static func load(profile: String) -> Snapshot {
-        guard let dir = (try? WorkspacePaths.dataDir(for: profile)) else {
+        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
             return .empty
         }
         let securityDir = dir.appendingPathComponent("security", isDirectory: true)

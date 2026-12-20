@@ -121,7 +121,8 @@ struct PresentTrendStep: View {
                 Spacer()
                 SegmentedControl(
                     selection: $session.range,
-                    options: TrendRange.allCases.map { ($0, $0.rawValue, nil) })
+                    options: TrendRange.allCases.map { ($0, $0.label, nil) },
+                    spokenLabel: \.spokenLabel)
                 .fixedSize()
             }
             if let model = session.heroModel {

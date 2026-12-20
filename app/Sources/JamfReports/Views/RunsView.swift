@@ -199,11 +199,23 @@ struct RunsView: View {
         _ run: RunHistoryService.RunSummary
     ) -> String {
         var label = "\(run.name), \(Self.dateFmt.string(from: run.date)), "
-        label += L("status \(run.isRunning ? "running" : run.status.rawValue)")
+        label += Self.spokenStatus(run)
         if let duration = run.duration {
             label += L(", duration \(duration)")
         }
         return label
+    }
+
+    /// One whole translated phrase per state, the ones the row's status pill speaks.
+    nonisolated static func spokenStatus(_ run: RunHistoryService.RunSummary) -> String {
+        if run.isRunning { return L("Status: Running") }
+        switch run.status {
+        case .ok: return L("Status: OK")
+        case .warn: return L("Status: Warning")
+        case .fail: return L("Status: Failed")
+        case .partial: return L("Status: Partial")
+        case .inProgress: return L("Status: In progress")
+        }
     }
 
     /// A run that has not ended says "Running"; an ended one shows its outcome.

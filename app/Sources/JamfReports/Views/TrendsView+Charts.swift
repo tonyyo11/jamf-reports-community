@@ -74,13 +74,14 @@ extension TrendsView {
                 ? L("\(label), no snapshots in range") : L("\(label), not comparable")
         }
         if change.direction == .flat { return L("\(label), unchanged") }
-        let direction = switch (change.verdict, change.direction) {
-        case (.better, _): "improving"
-        case (.worse, _): "declining"
-        case (.neutral, .up): "up"
-        case (.neutral, _): "down"
+        // A whole sentence per direction: the direction is a word to translate, and a translation
+        // may need to inflect it or move it, which a word inside a shared sentence cannot.
+        switch (change.verdict, change.direction) {
+        case (.better, _): return L("\(label), improving, \(change.pillText) change")
+        case (.worse, _): return L("\(label), declining, \(change.pillText) change")
+        case (.neutral, .up): return L("\(label), up, \(change.pillText) change")
+        case (.neutral, _): return L("\(label), down, \(change.pillText) change")
         }
-        return L("\(label), \(direction), \(change.pillText) change")
     }
 
     @ChartContentBuilder

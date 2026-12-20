@@ -399,6 +399,15 @@ struct ComplianceBenchmarksView: View {
         }
     }
 
+    /// What VoiceOver says for a rule: no devices, or no failure count, is said, not read as
+    /// "0 failing of 1".
+    nonisolated static func ruleSpokenLabel(_ rule: ComplianceBenchmarksService.Snapshot.Rule) -> String {
+        let reported = rule.passed + (rule.failed ?? 0) + rule.unknown
+        guard reported > 0 else { return L("\(rule.rule), not reported") }
+        guard let failed = rule.failed else { return L("\(rule.rule), failures not reported") }
+        return L("\(rule.rule), \(failed) failing of \(reported)")
+    }
+
     private static func ruleBar(_ rule: ComplianceBenchmarksService.Snapshot.Rule,
                                 contrast: ColorSchemeContrast) -> some View {
         let failed = rule.failed ?? 0
@@ -435,7 +444,7 @@ struct ComplianceBenchmarksView: View {
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rule.rule), \(failed) failing of \(total)")
+        .accessibilityLabel(Self.ruleSpokenLabel(rule))
         .countHelp(.benchmarkRuleFailures)
     }
 
@@ -459,13 +468,23 @@ struct ComplianceBenchmarksView: View {
         )
     }
 
+    /// The device's name, or a word for none: shown text, so it is in the app's language.
+    nonisolated static func deviceName(_ name: String) -> String {
+        name.isEmpty ? L("(unnamed)") : name
+    }
+
+    /// Rules failed on the device; "unknown" when the benchmark did not report a count.
+    nonisolated static func failedText(_ failed: Int?) -> String {
+        failed.map { L("\($0) failed") } ?? L("unknown")
+    }
+
     private static func deviceRow(_ device: ComplianceBenchmarksService.Snapshot.Device,
                                   contrast: ColorSchemeContrast) -> some View {
         let failed = device.rulesFailed
         let failColor: Color = (failed ?? 0) > 0 ? Theme.Colors.danger
             : (failed == nil ? Theme.Colors.warn : Theme.Colors.ok)
         return HStack(spacing: 12) {
-            Text(device.device.isEmpty ? "(unnamed)" : device.device)
+            Text(Self.deviceName(device.device))
                 .font(.callout)
                 .foregroundStyle(Theme.Colors.fg)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -480,7 +499,7 @@ struct ComplianceBenchmarksView: View {
                 .foregroundStyle(Theme.Colors.fg2)
                 .frame(width: 90, alignment: .trailing)
                 .monospacedDigit()
-            Text(failed.map { L("\($0) failed") } ?? "unknown")
+            Text(Self.failedText(failed))
                 .font(Theme.Fonts.mono(11, weight: .semibold))
                 .foregroundStyle(failColor)
                 .frame(width: 90, alignment: .trailing)

@@ -193,10 +193,12 @@ struct TrendsHeroChart: View {
                         heroIdleDetail(showsRange: showsRange)
                     }
                     .hidden()
-                    Text("at \(model.displayDate(selected))")
-                        .font(Theme.Fonts.mono(14, weight: .semibold))
-                        .foregroundStyle(Theme.Colors.goldBright)
-                        .lineLimit(1)
+                    if let when = model.displayDate(selected) {
+                        Text("at \(when)")
+                            .font(Theme.Fonts.mono(14, weight: .semibold))
+                            .foregroundStyle(Theme.Colors.goldBright)
+                            .lineLimit(1)
+                    }
                 }
             }
         }
@@ -442,7 +444,7 @@ struct TrendsHeroChart: View {
                 .disabled(!actions.opensSummariesFolder)
                 .help(!actions.opensSummariesFolder
                       ? TrendsView.demoSummariesFolderHelp
-                      : "Open the summaries directory where archived summary.json snapshots live.")
+                      : L("Open the summaries directory where archived summary.json snapshots live."))
             }
         }
     }

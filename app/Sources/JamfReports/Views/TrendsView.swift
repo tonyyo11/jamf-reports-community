@@ -563,4 +563,12 @@ func trendsPreview(
 }
 // The demo picker lists every product's lines, so the hero sits below the 1400-point frame.
 #Preview("Trends: a management share") { trendsPreview(.userApprovedMdm, height: 2600) }
+/// The Snapshot Archive card at the foot of the page, the page drawn tall and cropped to the
+/// card, since a render of the whole page is scaled down too far to read.
+#Preview("Trends: Snapshot Archive card") {
+    trendsPreview(height: 2_800)
+        .offset(y: -2_330)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 340, alignment: .top)
+        .clipped()
+}
 #endif

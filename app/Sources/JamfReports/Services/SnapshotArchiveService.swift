@@ -13,12 +13,13 @@ struct SnapshotFamily: Identifiable, Sendable {
 struct SnapshotArchiveService {
     private let fileManager = FileManager.default
 
+    // English values the Sources screen shows through `LShown`; the tests compare them as English.
     private let knownUses: [String: String] = [
-        "computers": "Trends · Compliance",
-        "mobile": "Mobile Inventory",
-        "compliance": "Future automation",
-        "patching": "Archive only",
-        "summaries": "Trends · Overview score cards",
+        "computers": LK("Trends · Compliance"),
+        "mobile": LK("Mobile Inventory"),
+        "compliance": LK("Future automation"),
+        "patching": LK("Archive only"),
+        "summaries": LK("Trends · Overview score cards"),
     ]
 
     func families(profile: String) -> [SnapshotFamily] {

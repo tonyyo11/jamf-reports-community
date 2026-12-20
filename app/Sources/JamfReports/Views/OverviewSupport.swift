@@ -86,8 +86,7 @@ struct AgentCardView: View {
         let isAtRisk = agent.isAtRisk
         let barColor: Color = isAtRisk ? Theme.Colors.warn : Theme.Colors.ok
         let trackColor: Color = isAtRisk ? Theme.Colors.warn.opacity(0.15) : Color.white.opacity(0.05)
-        let notInstalled = agentNotInstalledLabel(
-            installed: agent.installed, fleetCount: fleetCount)
+        let riskNote = agentRiskNote(agent: agent, fleetCount: fleetCount, format: percentFormat)
 
         return VStack(alignment: .leading, spacing: 4) {
             Text(agent.name).font(.footnote.weight(.semibold))
@@ -114,8 +113,8 @@ struct AgentCardView: View {
             }
             .padding(.top, 4)
             .accessibilityHidden(true)
-            if isAtRisk, let notInstalled {
-                Mono(text: notInstalled, size: 10, color: Theme.Text.tertiary(contrast))
+            if let riskNote {
+                Mono(text: riskNote, size: 10, color: Theme.Text.tertiary(contrast))
                     .padding(.top, 2)
             }
         }
@@ -179,11 +178,22 @@ func agentCardAccessibilityLabel(
         parts.append(L("\(agent.installed) installed"))
     }
     if agent.trend == .up { parts.append(L("trending up")) }
-    if let notInstalled = agentNotInstalledLabel(
-        installed: agent.installed, fleetCount: fleetCount) {
-        parts.append(notInstalled)
+    // The gap is read for every agent that has one, at risk or not; only the fallback for an
+    // unknown fleet belongs to an at-risk agent.
+    if let gap = agentNotInstalledLabel(installed: agent.installed, fleetCount: fleetCount) {
+        parts.append(gap)
+    } else if let note = agentRiskNote(agent: agent, fleetCount: fleetCount, format: format) {
+        parts.append(note)
     }
     return parts.joined(separator: ", ")
+}
+
+/// The words under an at-risk agent card, so the warn colour is not the only sign: the Macs
+/// without it when the fleet is known, else the line it fell below; nil at or above the line.
+func agentRiskNote(agent: SecurityAgent, fleetCount: Int, format: PercentFormat) -> String? {
+    guard agent.isAtRisk else { return nil }
+    return agentNotInstalledLabel(installed: agent.installed, fleetCount: fleetCount)
+        ?? L("Coverage below \(format.text(SecurityAgent.atRiskBelow))")
 }
 
 /// "<N> not installed" under an at-risk agent card; nil when the denominator is
@@ -287,5 +297,20 @@ func pagePreview(
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
+}
+#endif
+
+#if DEBUG
+#Preview("Agent cards, at risk: fleet known, fleet unknown") {
+    let agent = SecurityAgent(
+        name: "Tailscale", installed: 389, pct: 74.2, column: "Tailscale - Status", trend: .up)
+    HStack(alignment: .top, spacing: 12) {
+        AgentCardView(agent: agent, fleetCount: 524)
+        AgentCardView(agent: agent, fleetCount: 0)
+    }
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth - 2 * Theme.Metrics.pagePadH)
+    .padding()
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 #endif

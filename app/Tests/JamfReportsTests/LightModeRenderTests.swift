@@ -38,7 +38,7 @@ final class LightModeRenderTests: XCTestCase {
         _ = StatTile(label: "Test", value: "123")
         _ = Pill(text: "Test")
         _ = PNPButton(title: "Test", action: {})
-        _ = PNPToggle(isOn: .constant(false))
+        _ = PNPToggle(isOn: .constant(false), label: "Test")
         _ = StatusBar(status: "Ready")
 
         _ = Kicker(text: "TEST", tone: .muted)

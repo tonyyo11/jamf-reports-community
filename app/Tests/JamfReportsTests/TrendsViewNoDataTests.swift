@@ -83,6 +83,27 @@ final class TrendsViewNoDataTests: XCTestCase {
         )
     }
 
+    /// The Snapshot Archive's date labels come from the range's own snapshots. With none there is
+    /// no date to print: the card used to print today, marked "latest".
+    func testAnEmptyRangeHasNoArchiveDateLabels() {
+        XCTAssertNil(TrendsView.archiveDateLabels([]))
+    }
+
+    func testTheArchiveLabelsAreTheFirstMiddleAndLastSnapshotDates() throws {
+        let day: TimeInterval = 86_400
+        let dates = (0..<5).map { Date(timeIntervalSince1970: 1_700_000_000 + Double($0) * day) }
+        let labels = try XCTUnwrap(TrendsView.archiveDateLabels(dates))
+        XCTAssertEqual(labels.first, dates[0])
+        XCTAssertEqual(labels.middle, dates[2])
+        XCTAssertEqual(labels.last, dates[4])
+    }
+
+    func testOneSnapshotLabelsItsOwnDate() throws {
+        let only = Date(timeIntervalSince1970: 1_700_000_000)
+        let labels = try XCTUnwrap(TrendsView.archiveDateLabels([only]))
+        XCTAssertEqual([labels.first, labels.middle, labels.last], [only, only, only])
+    }
+
     func testPillAccessibilityLabelNamesDirectionFromThePolarity() {
         func label(_ metric: TrendSeries.Metric, _ series: [Double]) -> String {
             TrendsView.metricPillAccessibilityLabel(
