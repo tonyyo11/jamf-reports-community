@@ -184,11 +184,17 @@ enum DeviceInventoryService {
     }
 
     /// The rows of a snapshot's bytes: the top-level array, or the first list under an envelope
-    /// key; nil when the bytes are not JSON. JSON with neither is no rows, or nil when `strict`,
-    /// so a caller that treats missing rows as departures never reads an object as an empty
-    /// list. The one reader of a snapshot's shape, for the newest-file load and a per-day read.
+    /// key; `null`, which jamf-cli prints for an empty list (`ReportEngine.listRows(of:)`), is no
+    /// rows. Nil when the bytes are not a list or an object. An object with no known key is no
+    /// rows, or nil when `strict`, so a caller that treats missing rows as departures never reads
+    /// an object as an empty list. The one reader of a snapshot's shape, for the newest-file load
+    /// and a per-day read.
     static func rows(decoding data: Data, strict: Bool = false) -> [[String: Any]]? {
-        guard let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
+        // A bare number or string parses with fragments allowed and is no list: it stays nil.
+        guard let object = try? JSONSerialization.jsonObject(
+            with: data, options: .fragmentsAllowed),
+              object is NSNull || object is [Any] || object is [String: Any] else { return nil }
+        if object is NSNull { return [] }
         if let rows = object as? [[String: Any]] { return rows }
         if let dict = object as? [String: Any] {
             for key in ["results", "computers", "devices", "data", "error_devices", "failed_plans"] {

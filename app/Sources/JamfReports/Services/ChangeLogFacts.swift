@@ -190,17 +190,15 @@ enum ChangeLogFacts {
         }
 
         /// A lookup file's rows and whether it could not be read. No file is no rows and not
-        /// unread; `null`, which jamf-cli writes for an empty list, is no rows.
+        /// unread; `null`, which jamf-cli writes for an empty list, is no rows
+        /// (`DeviceInventoryService.rows`).
         func lookup(_ url: URL?) -> (rows: [[String: Any]], unread: Int) {
             guard let url else { return ([], 0) }
             guard case .success(let data) = SnapshotPair.read(
-                url, limit: BoundedFile.limit(for: url), dataDir: dataDir) else { return ([], 1) }
-            if let rows = DeviceInventoryService.rows(decoding: data, strict: true) {
-                return (rows, 0)
-            }
-            let text = String(data: data, encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            return ([], text == "null" ? 0 : 1)
+                url, limit: BoundedFile.limit(for: url), dataDir: dataDir),
+                  let rows = DeviceInventoryService.rows(decoding: data, strict: true)
+            else { return ([], 1) }
+            return (rows, 0)
         }
     }
 

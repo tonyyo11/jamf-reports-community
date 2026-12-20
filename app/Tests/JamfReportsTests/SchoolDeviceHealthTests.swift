@@ -179,6 +179,36 @@ final class SchoolDeviceHealthTests: XCTestCase {
         }
     }
 
+    /// The record reader is `ReportEngine.recordRows`, so a School list reads as the lists the
+    /// loader and the server-health reductions read do: a `results` envelope is its rows, and
+    /// the loader-only envelopes are not.
+    func test_theSchoolRecordReaderIsRecordRows() throws {
+        let row = #"{"id":1}"#
+        // The answer each payload has, pinned here and not read back from the reader.
+        let answers: [(text: String, rows: Int?)] = [
+            ("[]", 0), ("null", 0), ("[\(row)]", 1), (#"{"results":[]}"#, 0),
+            (#"{"results":[\#(row)]}"#, 1), (#"{"results":[1]}"#, nil),
+            (#"{"results":null}"#, nil), (#"{"items":[\#(row)]}"#, nil), ("{}", nil),
+            ("7", nil), ("[1]", nil), ("[null]", nil), (#""x""#, nil), ("nul", nil),
+        ]
+        for (text, rows) in answers {
+            XCTAssertEqual(SchoolFleetService.listRows(from: Data(text.utf8))?.count, rows, text)
+            guard let object = try? JSONSerialization.jsonObject(
+                with: Data(text.utf8), options: .fragmentsAllowed) else { continue }
+            XCTAssertEqual(ReportEngine.recordRows(of: object)?.count, rows, text)
+        }
+    }
+
+    /// A user-groups list inside a `results` envelope is read like a bare one.
+    func test_userGroups_aResultsEnvelopeReadsAsItsRows() throws {
+        try write([SchoolRows.row("school-classes", 1)], "school-classes")
+        let groups = SchoolRows.json([SchoolRows.row("school-user-groups", 1, ["userCount": 0])])
+        try writeRaw(#"{"results":\#(groups)}"#, SchoolFleetService.userGroupsKind)
+        let h = try XCTUnwrap(health())
+        XCTAssertEqual(h.unreadable, [])
+        XCTAssertEqual(h.figures[.userGroupsNoMembers], .init(count: 1, of: 1))
+    }
+
     // MARK: - Unreadable
 
     private func writeRaw(_ text: String, _ kind: String) throws {
@@ -242,6 +272,36 @@ final class SchoolDeviceHealthWorkbookTests: XCTestCase {
             XCTAssertTrue($0 is SheetSkippable)
         }
         XCTAssertNil(book.sheet(named: "Device Health"))
+    }
+
+    /// The workbook's loader reads a `results` envelope as it reads a bare list and keeps the
+    /// `items`, `nodes` and `data` envelopes it has always taken; a list with an entry that is no
+    /// record has no rows.
+    func test_deviceTabsReadEveryEnvelopeTheLoaderTakes() throws {
+        let rows = SchoolRows.json([SchoolRows.device(1)])
+        /// Whether the Device Inventory tab lists the serial when the device list is `text`.
+        func listsTheSerial(_ text: String) throws -> Bool {
+            let dir = try tempDir()
+            let folder = dir.appendingPathComponent("school-devices", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(text.utf8)
+                .write(to: folder.appendingPathComponent("school-devices_20261019T080000.json"))
+            let book = Workbook()
+            for (_, write) in dash(dir, book).sheetPlan { try? write() }
+            let cells = (book.sheet(named: "Device Inventory")?.dedupedCells ?? []).compactMap {
+                if case let .string(s) = $0.value { return s } else { return nil }
+            }
+            return cells.contains("SCHOOL-SERIAL-001")
+        }
+        for text in [rows, #"{"results":\#(rows)}"#, #"{"items":\#(rows)}"#,
+                     #"{"nodes":\#(rows)}"#, #"{"data":\#(rows)}"#] {
+            XCTAssertTrue(try listsTheSerial(text), text)
+        }
+        // The device is in the list, beside an entry that is no record: the list was not read
+        // whole, so no device is listed.
+        XCTAssertTrue(rows.hasSuffix("]"))
+        let withAStray = #"{"results":\#(rows.dropLast()),1]}"#
+        XCTAssertFalse(try listsTheSerial(withAStray), withAStray)
     }
 
     func test_tabHasSummaryAndNotEnrolledTable() throws {

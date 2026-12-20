@@ -1,0 +1,54 @@
+import XCTest
+@testable import JamfReports
+
+/// The School workbook's tabs read a saved list by the rule the Overview reader uses
+/// (`SchoolFleetService.listRows`, which is `ReportEngine.recordRows`): `null` is an empty list,
+/// an answer that is no list of records is reported, not drawn as an empty tab.
+final class SchoolWorkbookListReaderTests: XCTestCase {
+
+    private func dashboard(raw text: String, kind: String) throws -> SchoolDashboard {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-school-list-\(UUID().uuidString)")
+        let folder = dir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        try Data(text.utf8).write(to: folder.appendingPathComponent("\(kind)_20261019T080000.json"))
+        return SchoolDashboard(
+            config: ReportConfig(), dataDir: dir, workbook: Workbook(), now: .testNoon)
+    }
+
+    func testNullAndAnEmptyListAreAnEmptyTab() throws {
+        for text in ["null", "[]", #"{"results":[]}"#] {
+            let dash = try dashboard(raw: text, kind: SchoolFleetService.userGroupsKind)
+            XCTAssertNoThrow(try dash.writeSchoolUserGroups(), text)
+        }
+    }
+
+    func testAnAnswerThatIsNoListOfRecordsIsReportedNotDrawnAsAnEmptyTab() throws {
+        for text in ["{}", #"{"error":"forbidden"}"#, #"{"results":null}"#, "[1]", "[null]",
+                     "7", #""x""#, "nul"] {
+            let dash = try dashboard(raw: text, kind: SchoolFleetService.userGroupsKind)
+            XCTAssertThrowsError(try dash.writeSchoolUserGroups(), text) {
+                XCTAssertFalse($0 is SheetSkippable, "\(text): a failure, not an absent source")
+            }
+        }
+    }
+
+    /// Every list tab reads through the same loader, so none of them draws an empty tab for it.
+    func testEveryListTabReportsAnObjectWithNoRows() throws {
+        let tabs: [(kind: String, write: (SchoolDashboard) throws -> Void)] = [
+            ("school-devices", { try $0.writeSchoolDeviceInventory() }),
+            ("school-users", { try $0.writeSchoolUsers() }),
+            ("school-classes", { try $0.writeSchoolClasses() }),
+            ("school-apps", { try $0.writeSchoolApps() }),
+            ("school-locations", { try $0.writeSchoolLocations() }),
+            ("school-dep-devices", { try $0.writeSchoolDepDevices() }),
+        ]
+        for (kind, write) in tabs {
+            let dash = try dashboard(raw: #"{"error":"forbidden"}"#, kind: kind)
+            XCTAssertThrowsError(try write(dash), kind) {
+                XCTAssertFalse($0 is SheetSkippable, kind)
+            }
+        }
+    }
+}

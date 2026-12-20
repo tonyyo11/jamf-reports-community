@@ -107,7 +107,7 @@ workspace is dropped from the saved selection silently rather than shown as an e
 | Sheet | What it holds |
 |---|---|
 | Summary | `Metric, Start, End, Change, Start as of, End as of` — deliberately free of caveats so a rectangular selection copies straight into a document |
-| Daily detail | One row per day, one column per selected metric, for charting or spot-checking the shape between the two endpoints. A last "Measured differently" column appears only when a figure was counted over other devices, or by another rule, than on the day before, and names it on that day's row |
+| Daily detail | One row per day, one column per selected metric, for charting or spot-checking the shape between the two endpoints. A last "Measured differently" column appears only when a figure was counted over other devices, or by another rule, than on the previous measured day, and names it on that day's row; a day whose devices could not be counted says that instead |
 | Value distributions | One block per selected unconfigured extension attribute — distinct values and device counts at each boundary. Present only when such an attribute is selected |
 | About | The resolved period, profile, generation time, app version, and the coverage notes: which boundaries drifted, and which distributions were truncated |
 

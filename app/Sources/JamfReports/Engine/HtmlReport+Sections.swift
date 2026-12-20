@@ -1282,6 +1282,31 @@ extension HtmlReport {
         return note.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
     }
 
+    /// The timeline chart's frame: its size, its padding and the two coordinate maps. The y-axis
+    /// is a 0-100 percent scale.
+    fileprivate struct TimelineFrame {
+        let width: Double = 620
+        let height: Double = 220
+        let left: Double = 48
+        let top: Double = 16
+        let right: Double = 16
+        // Room for the date row and, below it, the legend.
+        let bottom: Double = 56
+        /// The days drawn.
+        let n: Int
+
+        var plotW: Double { width - left - right }
+        var plotH: Double { height - top - bottom }
+
+        func x(_ i: Int) -> Double { left + Double(i) / Double(n - 1) * plotW }
+        func y(_ pct: Double) -> Double {
+            top + plotH - (min(max(pct, 0), 100) / 100.0) * plotH
+        }
+    }
+
+    fileprivate typealias TimelineSeries =
+        (label: String, metric: TrendSeries.Metric, values: [Double?])
+
     /// Render an inline SVG multi-series line chart for summary trends.
     ///
     /// Plots up to 3 percentage series (FileVault, SIP, Compliance) on a 0–100 scale
@@ -1293,144 +1318,23 @@ extension HtmlReport {
         guard summaries.count >= 2 else {
             return "<p class=\"empty-note\">Not enough data for a trend chart.</p>"
         }
-
-        let svgW: Double = 620
-        let svgH: Double = 220
-        let leftPad: Double = 48
-        let topPad: Double = 16
-        let rightPad: Double = 16
-        // Room for the date row and, below it, the legend.
-        let bottomPad: Double = 56
-        let plotW = svgW - leftPad - rightPad
-        let plotH = svgH - topPad - bottomPad
-        let n = summaries.count
-
-        func xPos(_ i: Int) -> Double {
-            leftPad + Double(i) / Double(n - 1) * plotW
-        }
-        func yPos(_ pct: Double) -> Double {
-            // y-axis is 0-100 (percent scale)
-            topPad + plotH - (min(max(pct, 0), 100) / 100.0) * plotH
-        }
-
-        // Series definitions: (label, metric, values). The colour is the metric's palette
-        // colour on the light and the dark theme (`.chart-series`).
+        let frame = TimelineFrame(n: summaries.count)
+        let n = frame.n
         let f = HtmlSectionFormatters.self
-        typealias Series = (label: String, metric: TrendSeries.Metric, values: [Double?])
-        let allSeries: [Series] = Self.timelineLines.map { line in
+
+        // Series definitions: (label, metric, values). Only those with at least one non-nil
+        // value are drawn.
+        let allSeries: [TimelineSeries] = Self.timelineLines.map { line in
             (line.label, line.metric, summaries.map(line.value))
         }
-        func tint(_ metric: TrendSeries.Metric) -> String {
-            String(format: "--c:#%06X;--c-dark:#%06X",
-                   ChartPalette.hex(forMetric: metric, scheme: .light),
-                   ChartPalette.hex(forMetric: metric, scheme: .dark))
-        }
-        // Only include series that have at least one non-nil value.
         let activeSeries = allSeries.filter { $0.values.contains(where: { $0 != nil }) }
         let breaks = Self.timelineBreaks(summaries)
         let breakNote = Self.timelineBreakNote(summaries)
+        let days = summaries.map { String($0.date.prefix(10)) }
 
-        // Y-axis grid lines (0, 25, 50, 75, 100)
-        var gridLines = ""
-        for tick in stride(from: 0, through: 100, by: 25) {
-            let yCoord = yPos(Double(tick))
-            let label = "\(tick)%"
-            gridLines += """
-            <line x1="\(String(format: "%.1f", leftPad))" \
-            y1="\(String(format: "%.1f", yCoord))" \
-            x2="\(String(format: "%.1f", svgW - rightPad))" \
-            y2="\(String(format: "%.1f", yCoord))" \
-            stroke="var(--border)" stroke-width="1"/>
-            <text x="\(String(format: "%.1f", leftPad - 4))" \
-            y="\(String(format: "%.1f", yCoord + 4))" \
-            text-anchor="end" \
-            style="font-size:9px;fill:var(--subtext)">\(f.escapeHTML(label))</text>
-            """
-        }
-
-        // X-axis labels: at most 6, the first and last date always among them.
-        var xLabels = ""
-        for i in HtmlSectionFormatters.labelIndices(count: n) {
-            let xCoord = xPos(i)
-            let dateLabel = String(summaries[i].date.prefix(10))
-            xLabels += """
-            <text x="\(String(format: "%.1f", xCoord))" \
-            y="\(String(format: "%.1f", topPad + plotH + 14))" \
-            text-anchor="middle" \
-            style="font-size:9px;fill:var(--subtext)">\(f.escapeHTML(dateLabel))</text>
-            """
-        }
-
-        // Render each series as a polyline + dots
-        var seriesHTML = ""
-        for series in activeSeries {
-            seriesHTML += "<g class=\"chart-series\" style=\"\(tint(series.metric))\">"
-            // Build point list; skip nil values by breaking the polyline.
-            var segments: [[Int]] = []
-            var current: [Int] = []
-            func closeStroke() {
-                if !current.isEmpty { segments.append(current) }
-                current = []
-            }
-            let brokenAt = breaks[series.metric] ?? []
-            for i in 0 ..< n {
-                if series.values[i] != nil {
-                    // A day measured differently from the one before it starts a new stroke.
-                    if brokenAt.contains(String(summaries[i].date.prefix(10))) { closeStroke() }
-                    current.append(i)
-                } else {
-                    closeStroke()
-                }
-            }
-            closeStroke()
-            // A stroke of one day has no line to draw; it keeps its dot on a long series too.
-            let loneDays = segments.filter { $0.count == 1 }.map { $0[0] }
-
-            for segment in segments where segment.count >= 2 {
-                let points = segment.compactMap { i -> String? in
-                    guard let val = series.values[i] else { return nil }
-                    return "\(String(format: "%.1f", xPos(i))),\(String(format: "%.1f", yPos(val)))"
-                }.joined(separator: " ")
-                seriesHTML += """
-                <polyline fill="none" stroke="currentColor" stroke-width="2"
-                  stroke-linejoin="round" points="\(points)"/>
-                """
-            }
-            // A dot on every point of a short series; a long one gets its last point and any
-            // day alone in its stroke, since 200 dots hide the line and weigh more than the
-            // rest of the chart.
-            let lastPoint = series.values.indices.last { series.values[$0] != nil }
-            let dotted = n <= Self.timelineDotLimit
-                ? Array(0 ..< n) : Set(loneDays + (lastPoint.map { [$0] } ?? [])).sorted()
-            for i in dotted {
-                guard let val = series.values[i] else { continue }
-                seriesHTML += """
-                <circle cx="\(String(format: "%.1f", xPos(i)))" \
-                cy="\(String(format: "%.1f", yPos(val)))" \
-                r="3" fill="currentColor" aria-label="\(f.escapeHTML(series.label)): \(config.percentFormat.text(val))"/>
-                """
-            }
-            seriesHTML += "</g>"
-        }
-
-        // Legend
-        let legendItems = activeSeries.map { series -> String in
-            """
-            <g class="chart-series" style="\(tint(series.metric))">
-              <rect x="0" y="-6" width="14" height="6" fill="currentColor"/>
-              <text x="18" y="0" style="font-size:10px;fill:var(--text)">\(f.escapeHTML(series.label))</text>
-            </g>
-            """
-        }
-        var legendX: Double = leftPad
-        let legendY = svgH - 6
-        var legendHTML = ""
-        for item in legendItems {
-            legendHTML += "<g transform=\"translate(\(String(format: "%.0f", legendX)),\(String(format: "%.0f", legendY)))\">"
-            legendHTML += item
-            legendHTML += "</g>"
-            legendX += 130
-        }
+        let seriesHTML = activeSeries.map {
+            timelineSeriesHTML($0, days: days, brokenAt: breaks[$0.metric] ?? [], frame: frame)
+        }.joined()
 
         // The Daily values table below the chart holds every point; the label says so.
         let seriesNames = activeSeries.map(\.label).joined(separator: ", ")
@@ -1439,14 +1343,142 @@ extension HtmlReport {
             + "The values by date are in the Daily values table below."
             + (breakNote.map { " \($0)." } ?? "")
         return """
-        <svg viewBox="0 0 \(Int(svgW)) \(Int(svgH))" class="history-svg"
+        <svg viewBox="0 0 \(Int(frame.width)) \(Int(frame.height))" class="history-svg"
           role="img" aria-label="\(f.escapeHTML(summary))">
-          \(gridLines)
+          \(Self.timelineGridHTML(frame))
           \(seriesHTML)
-          \(xLabels)
-          \(legendHTML)
+          \(Self.timelineXLabelsHTML(days: days, frame: frame))
+          \(Self.timelineLegendHTML(activeSeries, frame: frame))
         </svg>
         """
+    }
+
+    /// The colour of a series, the metric's palette colour on the light and the dark theme
+    /// (`.chart-series`).
+    private static func timelineTint(_ metric: TrendSeries.Metric) -> String {
+        String(format: "--c:#%06X;--c-dark:#%06X",
+               ChartPalette.hex(forMetric: metric, scheme: .light),
+               ChartPalette.hex(forMetric: metric, scheme: .dark))
+    }
+
+    /// Y-axis grid lines (0, 25, 50, 75, 100).
+    private static func timelineGridHTML(_ frame: TimelineFrame) -> String {
+        let f = HtmlSectionFormatters.self
+        var gridLines = ""
+        for tick in stride(from: 0, through: 100, by: 25) {
+            let yCoord = frame.y(Double(tick))
+            let label = "\(tick)%"
+            gridLines += """
+            <line x1="\(String(format: "%.1f", frame.left))" \
+            y1="\(String(format: "%.1f", yCoord))" \
+            x2="\(String(format: "%.1f", frame.width - frame.right))" \
+            y2="\(String(format: "%.1f", yCoord))" \
+            stroke="var(--border)" stroke-width="1"/>
+            <text x="\(String(format: "%.1f", frame.left - 4))" \
+            y="\(String(format: "%.1f", yCoord + 4))" \
+            text-anchor="end" \
+            style="font-size:9px;fill:var(--subtext)">\(f.escapeHTML(label))</text>
+            """
+        }
+        return gridLines
+    }
+
+    /// X-axis labels: at most 6, the first and last date always among them.
+    private static func timelineXLabelsHTML(days: [String], frame: TimelineFrame) -> String {
+        let f = HtmlSectionFormatters.self
+        var xLabels = ""
+        for i in HtmlSectionFormatters.labelIndices(count: frame.n) {
+            let xCoord = frame.x(i)
+            let dateLabel = days[i]
+            xLabels += """
+            <text x="\(String(format: "%.1f", xCoord))" \
+            y="\(String(format: "%.1f", frame.top + frame.plotH + 14))" \
+            text-anchor="middle" \
+            style="font-size:9px;fill:var(--subtext)">\(f.escapeHTML(dateLabel))</text>
+            """
+        }
+        return xLabels
+    }
+
+    /// One series as polylines and dots. A day measured differently from the one before it
+    /// (`brokenAt`, by its date) starts a new stroke, and so does a day with no value.
+    fileprivate func timelineSeriesHTML(
+        _ series: TimelineSeries, days: [String], brokenAt: Set<String>, frame: TimelineFrame
+    ) -> String {
+        let f = HtmlSectionFormatters.self
+        let n = frame.n
+        var seriesHTML = "<g class=\"chart-series\" style=\"\(Self.timelineTint(series.metric))\">"
+        // Build point list; skip nil values by breaking the polyline.
+        var segments: [[Int]] = []
+        var current: [Int] = []
+        func closeStroke() {
+            if !current.isEmpty { segments.append(current) }
+            current = []
+        }
+        for i in 0 ..< n {
+            if series.values[i] != nil {
+                if brokenAt.contains(days[i]) { closeStroke() }
+                current.append(i)
+            } else {
+                closeStroke()
+            }
+        }
+        closeStroke()
+        // A stroke of one day has no line to draw; it keeps its dot on a long series too.
+        let loneDays = segments.filter { $0.count == 1 }.map { $0[0] }
+
+        for segment in segments where segment.count >= 2 {
+            let points = segment.compactMap { i -> String? in
+                guard let val = series.values[i] else { return nil }
+                let x = String(format: "%.1f", frame.x(i))
+                return "\(x),\(String(format: "%.1f", frame.y(val)))"
+            }.joined(separator: " ")
+            seriesHTML += """
+            <polyline fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linejoin="round" points="\(points)"/>
+            """
+        }
+        // A dot on every point of a short series; a long one gets its last point and any
+        // day alone in its stroke, since 200 dots hide the line and weigh more than the
+        // rest of the chart.
+        let lastPoint = series.values.indices.last { series.values[$0] != nil }
+        let dotted = n <= Self.timelineDotLimit
+            ? Array(0 ..< n) : Set(loneDays + (lastPoint.map { [$0] } ?? [])).sorted()
+        for i in dotted {
+            guard let val = series.values[i] else { continue }
+            seriesHTML += """
+            <circle cx="\(String(format: "%.1f", frame.x(i)))" \
+            cy="\(String(format: "%.1f", frame.y(val)))" \
+            r="3" fill="currentColor" aria-label="\(f.escapeHTML(series.label)): \(config.percentFormat.text(val))"/>
+            """
+        }
+        seriesHTML += "</g>"
+        return seriesHTML
+    }
+
+    /// The legend: one swatch and label per drawn series, along the bottom edge.
+    private static func timelineLegendHTML(
+        _ activeSeries: [TimelineSeries], frame: TimelineFrame
+    ) -> String {
+        let f = HtmlSectionFormatters.self
+        let legendItems = activeSeries.map { series -> String in
+            """
+            <g class="chart-series" style="\(timelineTint(series.metric))">
+              <rect x="0" y="-6" width="14" height="6" fill="currentColor"/>
+              <text x="18" y="0" style="font-size:10px;fill:var(--text)">\(f.escapeHTML(series.label))</text>
+            </g>
+            """
+        }
+        var legendX: Double = frame.left
+        let legendY = frame.height - 6
+        var legendHTML = ""
+        for item in legendItems {
+            legendHTML += "<g transform=\"translate(\(String(format: "%.0f", legendX)),\(String(format: "%.0f", legendY)))\">"
+            legendHTML += item
+            legendHTML += "</g>"
+            legendX += 130
+        }
+        return legendHTML
     }
 
     // MARK: - Anchor helpers

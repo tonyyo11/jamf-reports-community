@@ -40,11 +40,11 @@ struct FleetRollup: Sendable, Equatable {
     var withheld: [String] = []
 
     /// The rows a scope withhold took the Previous of: the Mac figures, the security shares and
-    /// score, or both, by which of the two did not compare.
-    static func scopeRows(macsComparable: Bool, securityComparable: Bool) -> String {
-        switch (macsComparable, securityComparable) {
-        case (false, false): "the figures that count devices"
-        case (false, true): "Macs, Stale Macs and OS Current %"
+    /// score, or both, by which of the two reaches the cause behind the note touched.
+    static func scopeRows(of reaches: Set<ScopeReach>) -> String {
+        switch (reaches.contains(.macs), reaches.contains(.security)) {
+        case (true, true): "the figures that count devices"
+        case (true, false): "Macs, Stale Macs and OS Current %"
         default: "the security shares and the security score"
         }
     }
@@ -65,10 +65,26 @@ struct FleetRollup: Sendable, Equatable {
     static let patchBasisNote =
         "Patch compliance was recorded under different definitions across the workspaces or "
         + "days compared (device-weighted from 2.9), so it shows no previous value or change."
+    /// The group's patch figure itself is absent, as the score's is (`groupPatch`).
+    static let patchGroupNote =
+        "Patch compliance is not shown for the group: its workspaces recorded it on different "
+        + "definitions (device-weighted from 2.9)."
     static let scoreBasisNote =
         "The security score was recorded under different definitions across the workspaces or "
         + "days compared (its factors or their weights changed), so it shows no previous value "
         + "or change."
+    /// The group's score itself is absent: the workspaces that scored it recorded different
+    /// bases, and a mean of them is a level no workspace was scored on (`groupScore`). Each note
+    /// and the Fleet Trend footnote end on one cause, the same factors counted two ways being
+    /// said apart from a changed factor or weight (`scoreGroupDiffersByMarkOnly`).
+    static let scoreGroupCause = "its workspaces are scored on different factors or weights"
+    static let scoreGroupMarkCause = "its workspaces count \"Checked in\" two ways"
+    static let scoreGroupNote =
+        "The security score is not shown for the group: " + FleetRollup.scoreGroupCause + "."
+    static let scoreGroupMarkNote =
+        "The security score is not shown for the group: " + FleetRollup.scoreGroupMarkCause
+        + " (Macs with no usable date, a date in the future or no Jamf binary are counted at "
+        + "one end and left out at the other)."
     /// The same factors at the same weights, counted two ways
     /// (`SecurityScoreFactor.differOnlyByMark`).
     static let scoreMarkNote =
@@ -86,22 +102,21 @@ struct FleetRollup: Sendable, Equatable {
         current: [DailySummary],
         previous: [DailySummary],
         staleComparable: Bool = true,
-        macsComparable: Bool = true,
-        securityComparable: Bool = true,
-        scopeChanged: Bool = false,
-        scopeUnknown: Bool = false
+        scope: ScopeComparison = ScopeComparison()
     ) -> FleetRollup {
         // A profile whose two days counted other devices has no prior for a figure that counts
         // them (`scopeComparable(pairs)`), as a changed stale rule has none.
-        let macsPrevious = macsComparable ? previous : []
-        let securityPrevious = securityComparable ? previous : []
+        let macsPrevious = scope.macs ? previous : []
+        let securityPrevious = scope.security ? previous : []
         // A figure's population is `TrendSeries.Metric.scopeReach`, the one table: it decides both
         // the weight of each day and which days' Previous the scope can withhold.
         func previousOf(_ metric: TrendSeries.Metric) -> [DailySummary] {
             switch metric.scopeReach {
             case .macs: macsPrevious
             case .security: securityPrevious
-            case .none, .mobile, .macsAndMobile: previous
+            case .none: previous
+            case .mobile, .macsAndMobile:
+                preconditionFailure("FleetRollup has no Previous for a \(metric.scopeReach) figure")
             }
         }
         let metrics: [Metric] = [
@@ -122,17 +137,28 @@ struct FleetRollup: Sendable, Equatable {
                            \.firewallPct, metric: .firewall),
             weightedMetric("gatekeeper", "Gatekeeper %", current, previousOf(.gatekeeper),
                            \.gatekeeperPct, metric: .gatekeeper),
-            // Across the per-title mean and the device-weighted figure there is no prior. Patch
-            // counts the whole fleet either way, so it weighs every Mac on both days.
-            weightedMetric("patch", "Patch %", current,
-                           samePatchBasis(current + previous) ? previousOf(.patch) : [],
-                           \.patchPct, metric: .patch),
+            // Absent where the workspaces that have a figure recorded different definitions (the
+            // per-title mean and the device-weighted one): the mean of them is no patch figure
+            // (`groupPatch`). Patch counts the whole fleet either way, so it weighs every Mac.
+            Metric(
+                key: "patch", label: "Patch %", unit: .percent,
+                value: groupPatch(current),
+                previous: deviceWeighted(
+                    samePatchBasis(patchContributors(current + previous))
+                        ? previousOf(.patch) : [],
+                    \.patchPct, reach: TrendSeries.Metric.patch.scopeReach)),
             weightedMetric("osCurrent", "OS Current %", current, previousOf(.osCurrent),
                            \.osCurrentPct, metric: .osCurrent),
             // A changed `score_factors` list moves the score without the fleet changing.
-            weightedMetric("securityScore", "Security Score", current,
-                           sameScoreBasis(current + previous) ? previousOf(.securityScore) : [],
-                           \.securityScore, metric: .securityScore),
+            // Absent where the workspaces that scored it recorded different bases: the mean of
+            // them is no score (`groupScore`).
+            Metric(
+                key: "securityScore", label: "Security Score", unit: .percent,
+                value: groupScore(current),
+                previous: deviceWeighted(
+                    sameScoreBasis(scoreContributors(current + previous))
+                        ? previousOf(.securityScore) : [],
+                    \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)),
         ]
         return FleetRollup(
             groupName: groupName,
@@ -141,10 +167,8 @@ struct FleetRollup: Sendable, Equatable {
             metrics: metrics,
             mixedScope: mixedScopeNote(current),
             withheld: withheldNotes(
-                current: current, previous: previous,
-                macsComparable: macsComparable, securityComparable: securityComparable,
-                staleComparable: staleComparable, scopeChanged: scopeChanged,
-                scopeUnknown: scopeUnknown)
+                current: current, previous: previous, staleComparable: staleComparable,
+                scope: scope)
         )
     }
 
@@ -152,18 +176,19 @@ struct FleetRollup: Sendable, Equatable {
     /// The scope note comes first and wins over a stale-rule note, as the stale count is
     /// withheld by a scope change too.
     private static func withheldNotes(
-        current: [DailySummary], previous: [DailySummary],
-        macsComparable: Bool, securityComparable: Bool, staleComparable: Bool,
-        scopeChanged: Bool, scopeUnknown: Bool
+        current: [DailySummary], previous: [DailySummary], staleComparable: Bool,
+        scope: ScopeComparison
     ) -> [String] {
         var notes: [String] = []
-        if !macsComparable || !securityComparable {
-            let rows = scopeRows(macsComparable: macsComparable,
-                                 securityComparable: securityComparable)
-            if scopeChanged || !scopeUnknown { notes.append(scopeChangedNote(rows: rows)) }
-            if scopeUnknown { notes.append(scopeUnknownNote(rows: rows)) }
+        // Each cause names the rows it took: an unknown scope on the Mac count and a confirmed
+        // change on the shares are two notes with two row lists, not one list for both.
+        if !scope.changed.isEmpty {
+            notes.append(scopeChangedNote(rows: scopeRows(of: scope.changed)))
         }
-        if macsComparable, !staleComparable { notes.append(staleRuleNote) }
+        if !scope.unknown.isEmpty {
+            notes.append(scopeUnknownNote(rows: scopeRows(of: scope.unknown)))
+        }
+        if scope.macs, !staleComparable { notes.append(staleRuleNote) }
         notes += basisNotes(current: current, previous: previous)
         return notes
     }
@@ -173,13 +198,18 @@ struct FleetRollup: Sendable, Equatable {
         current: [DailySummary], previous: [DailySummary]
     ) -> [String] {
         var notes: [String] = []
-        if previous.contains(where: { $0.patchPct != nil }), !samePatchBasis(current + previous) {
+        if !samePatchBasis(patchContributors(current)) {
+            notes.append(patchGroupNote)
+        } else if previous.contains(where: { $0.patchPct != nil }),
+                  !samePatchBasis(patchContributors(current + previous)) {
             notes.append(patchBasisNote)
         }
-        if previous.contains(where: { $0.securityScore != nil }),
-           !sameScoreBasis(current + previous) {
-            let scored = (current + previous).filter { $0.securityScore != nil }
-            notes.append(SecurityScoreFactor.differOnlyByMark(scored.map(\.securityScoreBasis))
+        if !sameScoreBasis(scoreContributors(current)) {
+            notes.append(
+                scoreGroupDiffersByMarkOnly(current) ? scoreGroupMarkNote : scoreGroupNote)
+        } else if previous.contains(where: { $0.securityScore != nil }),
+                  !sameScoreBasis(scoreContributors(current + previous)) {
+            notes.append(scoreGroupDiffersByMarkOnly(current + previous)
                 ? scoreMarkNote : scoreBasisNote)
         }
         return notes
@@ -203,26 +233,31 @@ struct FleetRollup: Sendable, Equatable {
             + "unmanaged devices were left out"
     }
 
-    /// Whether each profile's newest day and its prior counted the Macs alike, and the
-    /// `security` shares alike. When one did not, `unknown` says a workspace had a day that could
-    /// not be counted at all (`DailySummary.uncountedScope`) and `changed` that one had its
-    /// devices counted differently on the two days, so the note can say which.
+    /// Whether the Mac figures and the `security` shares compared across each profile's newest
+    /// day and its prior, and which reaches each cause took: `unknown` where a day could not be
+    /// counted at all (`DailySummary.uncountedScope`), `changed` where a day had its devices
+    /// counted differently from the other, so the notes can say which cause took which rows.
+    struct ScopeComparison: Sendable, Equatable {
+        var changed: Set<ScopeReach> = []
+        var unknown: Set<ScopeReach> = []
+
+        /// A reach compares when neither cause took it, so the flags and the notes cannot differ.
+        var macs: Bool { !changed.contains(.macs) && !unknown.contains(.macs) }
+        var security: Bool { !changed.contains(.security) && !unknown.contains(.security) }
+    }
+
     static func scopeComparable(
         _ pairs: [(current: DailySummary, prior: DailySummary?)]
-    ) -> (macs: Bool, security: Bool, changed: Bool, unknown: Bool) {
-        var changed = false, unknown = false
+    ) -> ScopeComparison {
+        var result = ScopeComparison()
         for pair in pairs {
             for reach in [ScopeReach.macs, .security]
             where !DailySummary.scopeComparable(reach, pair.current, pair.prior) {
-                let uncounted = [pair.current, pair.prior].contains {
-                    $0?.scopeBasis(reach) == DailySummary.uncountedScope
-                }
-                if uncounted { unknown = true } else { changed = true }
+                let uncounted = DailySummary.scopeUncounted(reach, pair.current, pair.prior)
+                if uncounted { result.unknown.insert(reach) } else { result.changed.insert(reach) }
             }
         }
-        return (pairs.allSatisfy { DailySummary.scopeComparable(.macs, $0.current, $0.prior) },
-                pairs.allSatisfy { DailySummary.scopeComparable(.security, $0.current, $0.prior) },
-                changed, unknown)
+        return result
     }
 
     // MARK: - Aggregators
@@ -272,9 +307,58 @@ struct FleetRollup: Sendable, Equatable {
         Set(summaries.filter { $0.patchPct != nil }.map(\.patchPctBasis)).count <= 1
     }
 
+    /// The summaries that put a point on the group's patch figure: one, and a Mac count it
+    /// weighs by. A workspace with no Macs adds nothing to the mean and so no definition to it.
+    private static func patchContributors(_ summaries: [DailySummary]) -> [DailySummary] {
+        summaries.filter {
+            $0.patchPct != nil && $0.rollupWeight(TrendSeries.Metric.patch.scopeReach) > 0
+        }
+    }
+
+    /// The group's patch figure from one day's summaries, one per workspace: none where the
+    /// workspaces that have one recorded different definitions, as a weighted mean of them is a
+    /// level no workspace was measured on. The roll-up's current figure and each day of the Fleet
+    /// Trend line are this one rule, as for `groupScore`.
+    static func groupPatch(_ summaries: [DailySummary]) -> Double? {
+        let reporting = patchContributors(summaries)
+        return samePatchBasis(reporting)
+            ? deviceWeighted(
+                reporting, \.patchPct, reach: TrendSeries.Metric.patch.scopeReach)
+            : nil
+    }
+
     /// Whether every summary with a security score recorded it on one `securityScoreBasis`.
     static func sameScoreBasis(_ summaries: [DailySummary]) -> Bool {
         Set(summaries.filter { $0.securityScore != nil }.map(\.securityScoreBasis)).count <= 1
+    }
+
+    /// The summaries that put a point on the group's Security Score: a score, and a Mac count it
+    /// weighs by. A workspace that counts no devices in the score adds nothing to the mean and so
+    /// no definition to it.
+    private static func scoreContributors(_ summaries: [DailySummary]) -> [DailySummary] {
+        summaries.filter {
+            $0.securityScore != nil
+                && $0.rollupWeight(TrendSeries.Metric.securityScore.scopeReach) > 0
+        }
+    }
+
+    /// Whether the contributors' bases differ only in how "Checked in" counts
+    /// (`SecurityScoreFactor.differOnlyByMark`): the upgrade rolling out, not a changed factor.
+    static func scoreGroupDiffersByMarkOnly(_ summaries: [DailySummary]) -> Bool {
+        SecurityScoreFactor.differOnlyByMark(
+            scoreContributors(summaries).map(\.securityScoreBasis))
+    }
+
+    /// The group's Security Score from one day's summaries, one per workspace: none where the
+    /// workspaces that scored it recorded different bases (factors, weights or a Checked in
+    /// mark), as a weighted mean of them is a level no workspace was scored on. The roll-up's
+    /// current figure and each day of the Fleet Trend line are this one rule.
+    static func groupScore(_ summaries: [DailySummary]) -> Double? {
+        let scored = scoreContributors(summaries)
+        return sameScoreBasis(scored)
+            ? deviceWeighted(
+                scored, \.securityScore, reach: TrendSeries.Metric.securityScore.scopeReach)
+            : nil
     }
 
     /// Device-weighted average of a percent KPI: Σ(pct × devices) / Σ(devices)

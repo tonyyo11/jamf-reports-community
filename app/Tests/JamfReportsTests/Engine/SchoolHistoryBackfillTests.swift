@@ -140,6 +140,50 @@ final class SchoolHistoryBackfillTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: existing, encoding: .utf8), "keep")
     }
 
+    /// jamf-cli saves an empty list as `null`. Such a snapshot has no fleet to summarize, so it
+    /// does not close its day: the day's older snapshot with devices is the one that lands.
+    func testAnEmptyNewestSnapshotLeavesTheDayToAnOlderSnapshotWithDevices() throws {
+        for (index, empty) in ["null", "[]"].enumerated() {
+            let day = String(format: "202610%02d", index + 1)
+            try snapshot([mac("A", checkin: "2026-09-20 09:00:00")],
+                         file: "\(kind)_\(day)T060000.json")
+            try snapshot(empty, file: "\(kind)_\(day)T200000.json")
+        }
+        backfill()
+        XCTAssertEqual(try summary("2026-10-01").totalDevices, 1, "newest is null")
+        XCTAssertEqual(try summary("2026-10-02").totalDevices, 1, "newest is []")
+    }
+
+    func testADayWhoseOnlySnapshotIsEmptyGetsNoSummaryAndTheMarkerStillLands() throws {
+        try snapshot("null", file: "\(kind)_20261001T060000.json")
+        try snapshot([mac("A", checkin: "2026-10-02 09:00:00")],
+                     file: "\(kind)_20261002T060000.json")
+        backfill()
+        XCTAssertFalse(summaryExists("2026-10-01"), "nothing was measured that day")
+        XCTAssertTrue(summaryExists("2026-10-02"))
+        XCTAssertNotNil(BoundedFile.stateText(
+            dataDir.appendingPathComponent("state")
+                .appendingPathComponent(ReportEngine.schoolBackfillMarker)))
+    }
+
+    /// An empty snapshot takes none of the 400 day slots: the newest 400 days are empty and the
+    /// older one with devices still lands.
+    func testEmptySnapshotsDoNotUseTheDayLimit() throws {
+        let calendar = Calendar.current
+        let stampDay = DateFormatter()
+        stampDay.dateFormat = "yyyyMMdd"
+        let newest = try XCTUnwrap(
+            calendar.date(from: DateComponents(year: 2026, month: 10, day: 31, hour: 12)))
+        for offset in 0..<ReportEngine.schoolBackfillMaxDays {
+            let date = try XCTUnwrap(calendar.date(byAdding: .day, value: -offset, to: newest))
+            try snapshot("null", file: "\(kind)_\(stampDay.string(from: date))T060000.json")
+        }
+        try snapshot([mac("A", checkin: "2025-06-01 09:00:00")],
+                     file: "\(kind)_20250601T060000.json")
+        backfill()
+        XCTAssertTrue(summaryExists("2025-06-01"))
+    }
+
     func testConflictCopyManifestAndUndecodableFileAreSkippedWithOneWarning() throws {
         try snapshot([mac("A", checkin: "2026-10-01 09:00:00")],
                      file: "\(kind)_20261001T080000.json")

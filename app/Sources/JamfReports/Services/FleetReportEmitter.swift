@@ -110,8 +110,7 @@ enum FleetReportEmitter {
         return FleetRollup.compute(
             groupName: group.name, current: current, previous: previous,
             staleComparable: FleetRollup.staleComparable(pairs),
-            macsComparable: scope.macs, securityComparable: scope.security,
-            scopeChanged: scope.changed, scopeUnknown: scope.unknown)
+            scope: scope)
     }
 
     /// Load a group's summaries, compute the rollup, and write the consolidated

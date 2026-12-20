@@ -139,6 +139,10 @@ enum SchoolFleetService {
             devices.filter { $0.isStale(atDays: days, now: now) }.count
         }
 
+        /// Devices with no usable check-in: neither stale nor fresh, so a stale figure counts them
+        /// apart and reads nothing where every device is one.
+        var undatedCount: Int { devices.filter { $0.lastCheckin == nil }.count }
+
         /// Device count per platform, largest first, then by name.
         var platformCounts: [(platform: String, count: Int)] {
             Dictionary(grouping: devices, by: \.platform)
@@ -356,15 +360,16 @@ enum SchoolFleetService {
         BoundedFile.readLogged(file, inside: root).flatMap(listRows(from:))
     }
 
-    /// The rows of a School list as jamf-cli saved it: a list of records, or `null`, which it
-    /// prints for an empty Go slice (`jamf-cli-json-shapes.md`). The lists captured so far were
-    /// bare arrays, so an empty tenant's real answer is unseen. An empty list is an answer, an
-    /// undecodable one is not: nil for anything else. The one reader of a School list that wants
-    /// records; the workbook's loader keeps its envelope tolerance but allows `null` too.
+    /// The rows of a School list as jamf-cli saved it: a list of records, `null`, which it
+    /// prints for an empty Go slice, or a `results` envelope (`jamf-cli-json-shapes.md`). The
+    /// lists captured so far were bare arrays, so an empty tenant's real answer is unseen. An
+    /// empty list is an answer, an undecodable one is not: nil for anything else. The reading
+    /// is `ReportEngine.recordRows`, the one the workbook's loader (which tries it first) and
+    /// the server-health reductions use.
     static func listRows(from data: Data) -> [[String: Any]]? {
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: .fragmentsAllowed) else { return nil }
-        return object is NSNull ? [] : object as? [[String: Any]]
+        return ReportEngine.recordRows(of: object)
     }
 
     private static func snapshotDate(of file: URL) -> Date? {

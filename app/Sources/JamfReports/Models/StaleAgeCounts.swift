@@ -277,7 +277,8 @@ extension DailySummary {
     /// `TrendStore.resolvingStale` could not count again. A day written before 2.13 records no
     /// rule and compares with any on the rule alone.
     static func staleComparable(_ first: DailySummary?, _ second: DailySummary?) -> Bool {
-        scopeComparable(.macs, first, second) && staleRuleComparable(first, second)
+        scopeComparable(TrendSeries.Metric.stale.scopeReach, first, second)
+            && staleRuleComparable(first, second)
     }
 
     /// `staleComparable` on the rule alone, for a caller that names the two causes apart.
@@ -288,7 +289,9 @@ extension DailySummary {
 
     /// The same for the mobile stale count, by the threshold it was counted at.
     static func mobileStaleComparable(_ first: DailySummary?, _ second: DailySummary?) -> Bool {
-        guard scopeComparable(.mobile, first, second) else { return false }
+        guard scopeComparable(TrendSeries.Metric.mobileStale.scopeReach, first, second) else {
+            return false
+        }
         guard let one = first?.mobile?.staleDays, let two = second?.mobile?.staleDays else {
             return true
         }

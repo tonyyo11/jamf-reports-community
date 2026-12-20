@@ -20,21 +20,17 @@ extension DailySummary {
         switch reach {
         case .mobile, .macsAndMobile:
             preconditionFailure("DailySummary.rollupWeight has no weight for a \(reach) figure")
-        case .macs, .none, .security: break
+        case .macs:
+            return totalDevices
+        case .none, .security:
+            break
         }
         guard let scope = fleetScope, let leftOut = scope.macsLeftOut else { return totalDevices }
         let aggregate = scope.macsBase?.hasSuffix(Self.managedOnlyBaseSuffix) == true
             ? totalDevices : totalDevices + leftOut
-        switch reach {
-        case .macs, .mobile, .macsAndMobile:   // a mobile reach has trapped above
-            return totalDevices
-        case .none:
-            return aggregate
-        case .security:
-            // A share of a day whose rows could not be recounted is over its aggregate. A
-            // recounted day's score also reads whole-fleet factors (patch, agents, mSCP), so no
-            // population fits it better than the kept Macs.
-            return scope.securityWholeFleet ? aggregate : totalDevices
-        }
+        // A share of a day whose rows could not be recounted is over its aggregate. A recounted
+        // day's score also reads whole-fleet factors (patch, agents, mSCP), so no population fits
+        // it better than the kept Macs.
+        return reach == .security && !scope.securityWholeFleet ? totalDevices : aggregate
     }
 }

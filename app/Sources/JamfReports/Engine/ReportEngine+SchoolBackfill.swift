@@ -41,13 +41,13 @@ extension ReportEngine {
 
     /// Writes `summary_<day>.json` for each local day (newest first, at most
     /// `schoolBackfillMaxDays` days with a snapshot) that has a `school-devices` snapshot and no
-    /// summary, from the day's newest snapshot that decodes, judged as of its own stamp. Never
-    /// replaces a summary. Conflict copies and manifests are not candidates; snapshots that do
-    /// not decode are counted in one `[warn]`. OS currency is left out: the cached SOFA feed is
-    /// today's, and an old version list judged against it would read as behind. A snapshot
-    /// stamped on a day after `now`'s is skipped and counted in one `[warn]`. A backfilled day
-    /// counts the whole fleet whatever `devices.exclude_unmanaged` says, and so carries no scope
-    /// marker: the marker is never back-filled.
+    /// summary, from the day's newest snapshot that decodes and holds devices, judged as of its
+    /// own stamp. Never replaces a summary. Conflict copies and manifests are not candidates;
+    /// snapshots that do not decode are counted in one `[warn]`. OS currency is left out: the
+    /// cached SOFA feed is today's, and an old version list judged against it would read as
+    /// behind. A snapshot stamped on a day after `now`'s is skipped and counted in one `[warn]`.
+    /// A backfilled day counts the whole fleet whatever `devices.exclude_unmanaged` says, and so
+    /// carries no scope marker: the marker is never back-filled.
     static func backfillSchoolSummaries(
         dataDir: URL, summariesDir: URL, staleDays: Int, now: Date,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
@@ -82,11 +82,14 @@ extension ReportEngine {
                 undecodable += 1
                 continue
             }
-            if daysSeen.count >= schoolBackfillMaxDays { break }
-            daysSeen.insert(day)
+            // A snapshot of an empty fleet (jamf-cli saves an empty list as `null`) has no summary:
+            // it neither closes its day nor takes a day-limit slot, so an older snapshot with
+            // devices can still land.
             guard let summary = schoolSummary(
                 from: snapshot, date: day, staleDays: staleDays, now: file.date,
                 collectionSources: [kind: "live"], collectedByHost: nil) else { continue }
+            if daysSeen.count >= schoolBackfillMaxDays { break }
+            daysSeen.insert(day)
             do {
                 try FileManager.default.createDirectory(
                     at: summariesDir, withIntermediateDirectories: true,

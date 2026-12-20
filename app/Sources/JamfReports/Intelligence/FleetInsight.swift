@@ -202,6 +202,11 @@ extension FleetInsightInput {
                      polarity: .lowerIsBetter)
             }
         }
+        // Whether the two days counted the devices a figure counts, by the one table that says
+        // which devices that is.
+        func sameDevices(_ metric: TrendSeries.Metric) -> Bool {
+            DailySummary.scopeComparable(metric.scopeReach, current, previous)
+        }
         let proxy = current.complianceIsProxy == true ? " [proxy metric]" : ""
         let candidates: [Fact?] = [
             // The Mac count only: a fleet with no Macs has no Mac fact, and its mobile count
@@ -216,26 +221,26 @@ extension FleetInsightInput {
                 : current.mobile != nil ? nil : current.mobileDeviceCount.map {
                     Fact(label: "Mobile devices (no Macs in this fleet)",
                          value: .count($0),
-                         prior: DailySummary.scopeComparable(.mobile, current, previous)
+                         prior: sameDevices(.mobileManaged)
                              ? previous?.mobileDeviceCount.map(Value.count) : nil,
                          polarity: .neutral)
                 },
             share("FileVault encrypted", \.fileVaultPct, "not encrypted",
-                  comparable: DailySummary.scopeComparable(.security, current, previous)),
+                  comparable: sameDevices(.fileVault)),
             // osCurrentPct counts a Mac on a major the feed does not list as not current.
             share("OS current", \.osCurrentPct, "not on the newest release of its "
                   + "macOS version, or version not listed",
-                  comparable: DailySummary.scopeComparable(.macs, current, previous)),
+                  comparable: sameDevices(.osCurrent)),
             // A figure on the other basis (`patchPctBasis`) is no prior for this one.
             share("Patch compliance", \.patchPct,
                   comparable: previous?.patchPctBasis == current.patchPctBasis),
             // "SIP" alone reads as the VoIP protocol to the on-device model.
             share("System Integrity Protection (SIP) enabled", \.sipPct, "not enabled",
-                  comparable: DailySummary.scopeComparable(.security, current, previous)),
+                  comparable: sameDevices(.sip)),
             share("Firewall enabled", \.firewallPct, "not enabled",
-                  comparable: DailySummary.scopeComparable(.security, current, previous)),
+                  comparable: sameDevices(.firewall)),
             share("Gatekeeper enabled", \.gatekeeperPct, "not enabled",
-                  comparable: DailySummary.scopeComparable(.security, current, previous)),
+                  comparable: sameDevices(.gatekeeper)),
             // The proxy and a benchmark's result, or two score definitions, do not compare.
             // "Compliance" alone merged with "Patch compliance" in the model's wording.
             share("Compliance benchmark" + proxy, \.compliancePct,
@@ -243,12 +248,12 @@ extension FleetInsightInput {
             current.securityScore.map {
                 Fact(label: "Security score", value: .number($0),
                      prior: previous?.securityScoreBasis == current.securityScoreBasis
-                        && DailySummary.scopeComparable(.security, current, previous)
+                        && sameDevices(.securityScore)
                         ? previous?.securityScore.map(Value.number) : nil,
                      polarity: .higherIsBetter)
             },
             count("Stale devices (no recent check-in)", \.staleCount,
-                  comparable: DailySummary.scopeComparable(.macs, current, previous)),
+                  comparable: sameDevices(.stale)),
             count(SecurityFleetCounts.p0PromptLabel, \.actionItemsP0),
             count(SecurityFleetCounts.p1PromptLabel, \.actionItemsP1),
             count("P2 action items", \.actionItemsP2),
@@ -279,7 +284,8 @@ extension FleetInsightInput {
     fileprivate static func mobileFacts(current: DailySummary, previous: DailySummary?) -> [Fact] {
         guard let mobile = current.mobile else { return [] }
         // Counted over other devices on the two days: no prior, as for a changed basis.
-        let before = DailySummary.scopeComparable(.mobile, current, previous) ? previous?.mobile : nil
+        let before = DailySummary.scopeComparable(
+            TrendSeries.Metric.mobileManaged.scopeReach, current, previous) ? previous?.mobile : nil
         let osComparable = MobileSummary.osCurrentComparable(mobile, before)
         func share(
             _ label: String, _ key: KeyPath<MobileSummary, MobileSummary.Share?>, _ rest: String
@@ -300,7 +306,8 @@ extension FleetInsightInput {
             ? "Managed mobile devices" : "Managed mobile devices (no Macs in this fleet)"
         // Built over the kept devices, the unmanaged count would read 0: the note says how many
         // were left out, and the figure is not sent.
-        let mobileScoped = current.scopeBasis(.mobile) == RecordedFleetScope.unmanagedOut
+        let mobileScoped = current.scopeBasis(TrendSeries.Metric.mobileManaged.scopeReach)
+            == RecordedFleetScope.unmanagedOut
         return [
             Fact(label: managedLabel, value: .count(mobile.managed),
                  prior: before.map { Value.count($0.managed) }, polarity: .neutral),

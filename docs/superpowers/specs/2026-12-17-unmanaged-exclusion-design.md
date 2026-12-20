@@ -438,8 +438,12 @@ Each decision gives the options, the recommendation first, and where the recomme
     no such file is keyed by its `computers` rows alone. Limits: a second collect on one day or a
     pruned file can move a Mac with no flag of its own between Left Scope and Back in Scope, and a
     day whose compliance collect failed is keyed by `computers` alone where the summary may have
-    used an older compliance file within the cache age. The drift says nothing when a day's
-    compliance file will not read; the keys carry it as `unreadable` and no surface shows it yet.
+    used an older compliance file within the cache age. A collect that crosses midnight saves
+    its `computers` and `device-compliance` files on two local days, so the day short of its
+    compliance file is keyed by `computers` alone: the drift pairs the files by day, not by
+    collect. A day whose compliance file will not read is keyed the same way, the keys carry
+    it as `unreadable`, and the Fleet Drift tab's drill-down says which days were placed by
+    the `computers` rows alone.
 *   **A shared identifier is not a scope change.** A Mac the other day's whole file holds under an
     identifier several of its records share is counted as ambiguous, not as moved by the scope,
     as the counted list already treats it.
@@ -795,7 +799,7 @@ A = unaffected.
 |---|---|
 | stability, activeDevices, stale, managedDevices (`totalDevices`), osCurrent | S |
 | fileVault, sip, firewall, gatekeeper, secureBootPct, bootstrapPct, xprotectPct, cvePct | C |
-| compliance (the proxy), edrAgent, `agent(_)`, mscpBandTrend, mscpScorePct | A (whole fleet: `ea-results` has no ID or serial, Decision 4) |
+| compliance (a benchmark score, or the proxy), edrAgent, `agent(_)`, patch, mscpBandTrend, mscpScorePct | A (whole fleet: `ea-results` has no ID or serial, Decision 4) |
 | securityScore | C (basis pair plus its own basis) |
 | mobileManaged, mobileOSCurrent, mobilePasscode, mobileSupervised, mobileDataProtection, mobileStale, mobileJailbroken, `mobilePlatform` | S |
 | protectMatched, securityCloudMatched | S |
@@ -820,8 +824,14 @@ A = unaffected.
     `comparable:` closures; `PeriodReportModel.definitionChanged` and `PeriodReportEmitter`;
     `OverviewChanges`; `TrendsHeroModel`, `TrendsView+Charts`, `TrendsSupport`, `SlideImage`,
     `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`; `FleetWorkbookModel`, which asks
-    `TrendStore.definitionChangeDates` and `definitionChangeReason` per workspace (a security
-    score or patch basis change breaks the Fleet Trend line too); the Charts sheet
+    `TrendStore.definitionChangeDates` and `definitionChangeReason` per workspace for the scope
+    (`comparing: .scopeOnly` for the security score), and of the group's own drawn days for the
+    definition of patch and of the security score (`comparing: .metricOnly`: a day whose
+    workspaces mix definitions has no group point, so the break is on the first drawn day of the
+    new one, and the workspace that stands for a day never decides it), and says why in the note
+    under the table; `FleetRollup.withheldNotes`, the Fleet
+    Summary's one note per cause that withheld a Previous, each naming only the rows that cause
+    took; the Charts sheet
     (`ReportEngine.renderChartSheet`) and the HTML report's trend lines
     (`HtmlReport.renderTimelineSVG`, whose `SummarySnapshot` carries no basis yet).
 *   `FleetRollup`: a rollup over workspaces that do not all leave unmanaged devices out adds

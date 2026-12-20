@@ -4,7 +4,9 @@ import XCTest
 
 /// The chart footnote the change-note rewrite shortens, drawn as the workbook and the Present
 /// slide draw it: six lines that break on one day, and one line that breaks alone (which reads as
-/// it always did). `JRC_PREVIEW_OUT=<folder>` saves each picture as a PNG.
+/// it always did); and the Fleet Trend itself, built from workspaces, where the patch break lands
+/// on the day the group line first draws the new definition and an upgrader's score says why it
+/// stepped. `JRC_PREVIEW_OUT=<folder>` saves each picture as a PNG.
 final class ChartFootnoteRenderTests: XCTestCase {
 
     private let cal = ChartRenderer.chartCalendar()
@@ -86,5 +88,53 @@ final class ChartFootnoteRenderTests: XCTestCase {
             footer.contains(
                 "Patch % measured differently from Dec 3, 2026: Now weighted by device."), footer)
         try save(SlideImage.render(.trend(slide)), as: "slide-one-line")
+    }
+
+    private func summary(
+        _ date: String, patch: Double, patchBasis: String? = nil, score: Double = 80,
+        scoreBasis: String? = nil
+    ) -> DailySummary {
+        DailySummary(
+            date: date, totalDevices: 10, fileVaultPct: 80, compliancePct: nil, staleCount: nil,
+            osCurrentPct: 70, crowdstrikePct: nil, patchPct: patch, source: "jamf-cli",
+            sipPct: 82, firewallPct: 78, gatekeeperPct: 84, securityScore: score,
+            patchPctBasis: patchBasis, securityScoreBasis: scoreBasis)
+    }
+
+    /// Workspace A counts patch per device and scores with the new Checked in rule from Dec 2; B
+    /// stays on the old figures through Dec 3, so Dec 2 mixes the two (no patch or score point),
+    /// Dec 3 is B alone on the old ones and Dec 4 is A alone on the new ones. Both lines break on
+    /// Dec 4, where each first draws the new definition, the score's reason is the Checked in
+    /// rule, and the footnote says which day the score is not drawn.
+    func testTheFleetTrendBreaksPatchWhereTheNewFigureFirstDrawsAndExplainsTheScore() throws {
+        let device = DailySummary.deviceWeightedPatchBasis
+        let upgraded = SecurityScoreFactor.basis(SecurityScoreFactor.nativeDefaults)
+        let older = SecurityScoreFactor.withoutDefinitionMarks(upgraded)
+        let members = [
+            ("a", [summary("2026-12-01", patch: 70, scoreBasis: older),
+                   summary("2026-12-02", patch: 74, patchBasis: device, scoreBasis: upgraded),
+                   summary("2026-12-04", patch: 78, patchBasis: device, scoreBasis: upgraded)]),
+            ("b", [summary("2026-12-01", patch: 71, scoreBasis: older),
+                   summary("2026-12-02", patch: 72, scoreBasis: older),
+                   summary("2026-12-03", patch: 73, scoreBasis: older)]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        let lines = FleetWorkbookEmitter.trendSeries(model)
+        let patch = try XCTUnwrap(lines.first { $0.label == "Patch %" })
+        XCTAssertEqual(patch.definitionChanges, [day("2026-12-04")])
+        let note = try XCTUnwrap(ChartRenderer.definitionChangeNote(lines, calendar: cal))
+        XCTAssertTrue(
+            note.contains("Patch % and Security Score measured differently from Dec 4, 2026"), note)
+        XCTAssertTrue(note.contains("\"Checked in\" now leaves out Macs"), note)
+        let gap = try XCTUnwrap(FleetWorkbookEmitter.scoreGapNote(model))
+        XCTAssertEqual(gap, "Security Score is not drawn on Dec 2: its workspaces count "
+                       + "\"Checked in\" two ways.")
+        XCTAssertFalse(note.contains(".;"), note)
+        try save(
+            ChartRenderer.lineChart(
+                series: lines, yAxis: .percent, title: "Fleet Trend", footnote: gap,
+                asOf: day("2026-12-04")),
+            as: "fleet-trend-patch-and-score")
     }
 }

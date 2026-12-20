@@ -206,6 +206,14 @@ extension DailySummary {
         return first.scopeBasis(reach) == second.scopeBasis(reach)
     }
 
+    /// Whether either day could not be counted at all for `reach` (`uncountedScope`): a
+    /// difference between them is then unknown, not devices counted differently.
+    static func scopeUncounted(
+        _ reach: ScopeReach, _ first: DailySummary?, _ second: DailySummary?
+    ) -> Bool {
+        [first, second].contains { $0?.scopeBasis(reach) == uncountedScope }
+    }
+
     /// Which populations this day and `other` counted over different devices.
     func scopeDiffers(from other: DailySummary) -> (macs: Bool, mobile: Bool, security: Bool) {
         (scopeBasis(.macs) != other.scopeBasis(.macs),

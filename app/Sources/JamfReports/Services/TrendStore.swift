@@ -650,27 +650,61 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             """)
     }
 
-    /// The note for two bases that differ only by the checked-in mark: the factors and weights are
-    /// the same. It runs both ways, because a build from before the mark can write a day after a
-    /// marked one on a shared workspace. Nil when the mark is not the only difference.
+    /// Which way the checked-in rule moved between two bases that differ only by its mark. It runs
+    /// both ways, because a build from before the mark can write a day after a marked one on a
+    /// shared workspace. Nil when the mark is not the only difference.
+    private enum CheckedInStep { case leftOut, countedAgain }
+
+    private nonisolated static func checkedInStep(before: String, after: String) -> CheckedInStep? {
+        guard SecurityScoreFactor.differOnlyByMark([before, after]) else { return nil }
+        let plain = SecurityScoreFactor.withoutDefinitionMarks
+        if before == plain(before) { return .leftOut }
+        return after == plain(after) ? .countedAgain : nil
+    }
+
+    /// The note for two bases that differ only by the checked-in mark: the factors and weights
+    /// are the same. Nil when the mark is not the only difference.
     private nonisolated static func checkedInDefinitionNote(
         before: String, basis: String, date: String
     ) -> String? {
-        let plain = SecurityScoreFactor.withoutDefinitionMarks
-        guard SecurityScoreFactor.differOnlyByMark([before, basis]) else { return nil }
-        if before == plain(before) {
+        switch checkedInStep(before: before, after: basis) {
+        case .leftOut?:
             return L("""
                 The Security Score is measured differently from \(date): "Checked in" now leaves \
                 out Macs with no usable date, a date in the future or no Jamf binary. Before, they \
                 counted as checked in, so the change can account for the step there.
                 """)
-        }
-        guard basis == plain(basis) else { return nil }
-        return L("""
+        case .countedAgain?:
+            return L("""
             The Security Score is measured differently from \(date): "Checked in" now counts Macs \
             with no usable date, a date in the future or no Jamf binary as checked in, as an \
             earlier version of the app did. The change can account for the step there.
             """)
+        case nil:
+            return nil
+        }
+    }
+
+    /// What changed in the score at `after`, for the chart footnote that names it. English only,
+    /// and never on a translated screen: the Trends caption shows `securityScoreDefinitionNote`
+    /// for the score, which needs the same two bases this does. Short, since a chart footnote is
+    /// one line and a long reason pushes the other days' clauses out of it. Nil where the day
+    /// recorded no basis, as that note is.
+    private nonisolated static func securityScoreChangeReason(
+        before: String?, after: String?
+    ) -> String? {
+        guard let after else { return nil }
+        let mark = before.flatMap { checkedInStep(before: $0, after: after) }
+        switch mark {
+        case .leftOut?:
+            return "\"Checked in\" now leaves out Macs with no usable date or Jamf binary, which "
+                + "can move the score."
+        case .countedAgain?:
+            return "\"Checked in\" now counts Macs with no usable date or Jamf binary again, "
+                + "which can move the score."
+        case nil:
+            return "Its factors or their weights changed in Config › Scoring."
+        }
     }
 
     /// A note under a deployment-health chart when the visible days were judged at different
@@ -740,7 +774,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     nonisolated static func comparablePoints(
         of metric: TrendSeries.Metric, in summaries: [DailySummary]
     ) -> [TrendPoint]? {
-        guard let measured = basisPoints(of: metric, in: summaries) else { return nil }
+        guard let measured = basisPoints(of: metric, in: summaries, comparing: .all)
+        else { return nil }
         guard let newest = measured.last else { return [] }
         return measured.reversed().prefix { $0.basis == newest.basis }.reversed().map(\.point)
     }
@@ -752,9 +787,11 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     nonisolated static func definitionChangeDates(
-        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+        of metric: TrendSeries.Metric, in summaries: [DailySummary],
+        comparing part: BasisPart = .all
     ) -> [Date] {
-        guard let measured = basisPoints(of: metric, in: summaries) else { return [] }
+        guard let measured = basisPoints(of: metric, in: summaries, comparing: part)
+        else { return [] }
         return zip(measured.dropFirst(), measured).compactMap { day, before in
             day.basis == before.basis ? nil : day.point.date
         }
@@ -765,12 +802,14 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
     }
 
     /// What the latest definition change of `metric` in `summaries` changed, for the text
-    /// beside its marker. nil when none is in range, and for the Security Score and the
-    /// deployment counts, whose notes name their own inputs.
+    /// beside its marker. nil when none is in range, and for the deployment counts, whose notes
+    /// name their own inputs. The Security Score's reason is English only (see
+    /// `securityScoreChangeReason`): the Trends caption shows its own note instead.
     nonisolated static func definitionChangeReason(
-        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+        of metric: TrendSeries.Metric, in summaries: [DailySummary],
+        comparing part: BasisPart = .all
     ) -> String? {
-        guard let measured = basisPoints(of: metric, in: summaries),
+        guard let measured = basisPoints(of: metric, in: summaries, comparing: part),
               let change = Array(zip(measured.dropFirst(), measured)).last(where: { $0.0.basis != $0.1.basis })
         else { return nil }
         // The scope is compared first: a day that changed both says what the setting did.
@@ -779,6 +818,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         }
         let now = change.0.basis.metric
         switch metric {
+        case .securityScore:
+            return securityScoreChangeReason(before: change.1.basis.metric, after: now)
         case .patch where now == DailySummary.deviceWeightedPatchBasis:
             return L("Patch compliance is now weighted by device: the share of all patch title installs on the latest version, so a title on 500 Macs counts for more than one on 5. Before, it averaged each title's own percentage. Jamf Reports 2.9 changed the calculation.")
         case .compliance where now == "true":
@@ -819,11 +860,20 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         var definition: String?
     }
 
+    /// What two days are compared on. `.all` is every Trends screen, chart and report. A group
+    /// line splits it: each workspace's own scope changes (`scopeOnly`) and the one definition
+    /// the group's figure is recorded under (`metricOnly`), since the workspaces that stand for a
+    /// drawn day differ from day to day and their scopes would break the line for no change.
+    /// Only the Security Score and patch compliance are read this way: `scopeOnly` leaves a
+    /// metric's own `definition` in the comparison.
+    enum BasisPart: Sendable { case all, scopeOnly, metricOnly }
+
     /// Each measured day of `metric` with its basis, oldest first; nil for a metric with one
     /// definition. A figure whose population the scope changes has one only once a day in range
     /// carries a scope marker, so with the setting off every result is the one it always was.
     private nonisolated static func basisPoints(
-        of metric: TrendSeries.Metric, in summaries: [DailySummary]
+        of metric: TrendSeries.Metric, in summaries: [DailySummary],
+        comparing part: BasisPart
     ) -> [(point: TrendPoint, basis: MetricBasis)]? {
         let read: (DailySummary) -> (value: Double?, basis: String?)
         switch metric {
@@ -868,7 +918,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
                 (point: TrendPoint(
                     date: day.parsedDate, value: $0, share: share(metric, in: day)),
                  basis: MetricBasis(
-                    scope: day.scopeBasis(reach), metric: reading.basis,
+                    scope: part == .metricOnly ? "" : day.scopeBasis(reach),
+                    metric: part == .scopeOnly ? nil : reading.basis,
                     definition: metric == .activeDevices ? day.activeDefinition.rawValue : nil))
             }
         }

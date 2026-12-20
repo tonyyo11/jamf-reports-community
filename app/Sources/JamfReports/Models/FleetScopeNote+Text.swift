@@ -18,8 +18,8 @@ extension FleetScopeNote {
                 UnmanagedKeys.Source.init(rawValue:))),
             wholeFleetFigures: (recorded.securityWholeFleet ? [L("Security Posture")] : [])
                 + wholeFleet,
-            macsAbsent: !hasMacs && recorded.macsKey == nil,
-            mobileUncounted: hasMobile && recorded.mobileKey == nil,
+            macsAbsent: !hasMacs && !recorded.scopesMacs,
+            mobileUncounted: hasMobile && !recorded.scopesMobile,
             macsLeftOutNoBinary: recorded.macsLeftOutNoBinary)
     }
 
@@ -93,7 +93,7 @@ extension FleetScopeNote {
         guard metric.countsDevices else { return [] }
         let reach = metric.scopeReach
         let dayCountedWhole = reach == .security
-            && summary?.fleetScope != nil && summary?.scopeBasis(.security) == ""
+            && summary?.fleetScope != nil && summary?.scopeBasis(reach) == ""
         if reach == .none || dayCountedWhole {
             let on = summary.flatMap { leftUnmanagedOut($0, reach: nil) } == true
                 || saved?.excludesUnmanaged == true

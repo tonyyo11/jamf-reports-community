@@ -86,6 +86,9 @@ struct PeriodReportModel: Sendable {
     struct DayChange: Sendable, Equatable {
         let metricID: String
         let byScope: Bool
+        /// With `byScope`: one of the two days could not be counted at all, so it is not known
+        /// that other devices were counted (as `Row.scopeUncounted`).
+        var uncounted = false
     }
 
     struct DayPoint: Sendable, Equatable {
@@ -99,15 +102,18 @@ struct PeriodReportModel: Sendable {
     /// The Daily sheet's note for a day: which figures it counted over other devices and which
     /// it measured by another rule. nil when nothing changed. Workbook text, English.
     static func dayChangeNote(_ day: DayPoint, labels: [String: String]) -> String? {
-        func clause(_ byScope: Bool) -> String? {
-            let names = day.changes.filter { $0.byScope == byScope }
-                .map { labels[$0.metricID] ?? $0.metricID }
-            guard !names.isEmpty else { return nil }
-            return byScope
-                ? "\(names.joined(separator: ", ")) counted over other devices than the day before"
-                : "\(names.joined(separator: ", ")) measured differently from the day before"
+        func clause(_ matches: (DayChange) -> Bool, _ what: String) -> String? {
+            let names = day.changes.filter(matches).map { labels[$0.metricID] ?? $0.metricID }
+            return names.isEmpty ? nil : "\(names.joined(separator: ", ")) \(what)"
         }
-        let clauses = [clause(true), clause(false)].compactMap { $0 }
+        let clauses = [
+            clause({ $0.byScope && !$0.uncounted },
+                   "counted over other devices than on the previous measured day"),
+            clause({ $0.uncounted },
+                   "counted over devices that could not be established on this day or the "
+                       + "previous measured day"),
+            clause({ !$0.byScope }, "measured differently from the previous measured day"),
+        ].compactMap { $0 }
         return clauses.isEmpty ? nil : clauses.joined(separator: "; ")
     }
 
@@ -149,9 +155,8 @@ struct PeriodReportModel: Sendable {
                 let reach = Self.scopeReach(of: metric.id)
                 let changedScope = s != nil && e != nil
                     && !DailySummary.scopeComparable(reach, startSummary, endSummary)
-                let uncounted = changedScope && [startSummary, endSummary].contains {
-                    $0?.scopeBasis(reach) == DailySummary.uncountedScope
-                }
+                let uncounted = changedScope
+                    && DailySummary.scopeUncounted(reach, startSummary, endSummary)
                 let changedDefinition = changedScope || s != nil && e != nil
                     && Self.definitionDiffers(metric.id, startSummary, endSummary)
                 var change: Double?
@@ -179,8 +184,11 @@ struct PeriodReportModel: Sendable {
                 guard let value = fleetValue(m.id, s) else { continue }
                 v[m.id] = value
                 if let before = lastMeasured[m.id] {
-                    if !DailySummary.scopeComparable(Self.scopeReach(of: m.id), before, s) {
-                        changes.append(DayChange(metricID: m.id, byScope: true))
+                    let reach = Self.scopeReach(of: m.id)
+                    if !DailySummary.scopeComparable(reach, before, s) {
+                        changes.append(DayChange(
+                            metricID: m.id, byScope: true,
+                            uncounted: DailySummary.scopeUncounted(reach, before, s)))
                     } else if Self.definitionDiffers(m.id, before, s) {
                         changes.append(DayChange(metricID: m.id, byScope: false))
                     }
