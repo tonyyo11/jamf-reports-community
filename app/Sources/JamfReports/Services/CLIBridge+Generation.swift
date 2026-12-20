@@ -85,7 +85,7 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
         case .notImplemented(let detail):
             return L("Not implemented: \(detail)")
         case .codesignRejected:
-            return "jamf-cli signature verification failed — reinstall jamf-cli via Homebrew."
+            return L("jamf-cli signature verification failed — reinstall jamf-cli via Homebrew.")
         case .launchFailed:
             // Reason omitted: may contain a system path or sandbox detail.
             return L("Could not launch jamf-cli — check that jamf-cli is installed and the executable is intact.")
@@ -106,7 +106,7 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
         case .configWriteRefused(let key, let fix):
             return L("\(key) was not written to config.yaml: \(fix)")
         case .executableNotFound:
-            return "jamf-cli not found — install via Homebrew: brew install jamf-cli"
+            return L("jamf-cli not found — install via Homebrew: brew install jamf-cli")
         case .invalidArgument(let detail):
             return L("Invalid argument: \(detail)")
         case .wrongProduct(let refusal):
@@ -121,7 +121,7 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
         case .collectInProgress:
             return L("A refresh is already running — try again when it finishes")
         case .toolUpdateInProgress:
-            return "jamf-cli is being updated — try again when it finishes"
+            return L("jamf-cli is being updated — try again when it finishes")
         case .generateInProgress:
             return L("A report is being generated — try again when it finishes")
         case .mergeInProgress:

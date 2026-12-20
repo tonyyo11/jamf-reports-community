@@ -47,6 +47,17 @@ final class DefaultCLIExecutorTimeoutTests: XCTestCase {
                           "returned at the per-call limit, not the 60 s default")
     }
 
+    /// What `runAndCapture` throws before a launch (an unsigned binary, no binary, an update in
+    /// progress) reaches the doctor through `shown`, so each text is in the app's language.
+    func test_theLaunchRefusalsAreInTheAppsLanguage() {
+        let marker = "\u{27E6}"
+        for error in [CLIBridgeError.codesignRejected, .executableNotFound, .toolUpdateInProgress] {
+            let shown = Localization.$isPseudo.withValue(true) { error.localizedDescription }
+            XCTAssertTrue(shown.contains(marker), "\(error) is English on a screen: \(shown)")
+            XCTAssertFalse(error.englishDescription.contains(marker), "\(error)")
+        }
+    }
+
     /// A command that never launched has no exit code. The error carries its text twice: in the
     /// app's language for a screen (the doctor shows it) and in English for a log line.
     func test_aCommandThatCannotLaunchCarriesItsTextShownAndLogged() async throws {
