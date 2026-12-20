@@ -455,6 +455,52 @@ final class ManagementReadersMergedTests: XCTestCase {
         ])
     }
 
+    /// The workbook's reader says an unreadable `device-compliance` snapshot in the run's log.
+    func testTheWorkbookSaysAnUnreadableComplianceSnapshot() throws {
+        let dir = try dataDir([mac(1, profile: 400, approved: true)], compliance: [])
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        let file = folder.appendingPathComponent(try XCTUnwrap(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .first { $0.hasSuffix(".json") }))
+        try Data("not json".utf8).write(to: file)
+        let run = RunLog()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dir, workbook: Workbook(),
+            onLine: { run.add($0) }, now: Date())
+        try dash.writeManagementHealth()
+        XCTAssertEqual(run.all.map(\.text), [
+            "[warn] Management Health: the device-compliance snapshot could not be read; "
+                + "the Macs are counted from the computers snapshot alone.",
+        ])
+    }
+
+    /// The HTML report's reader says an unreadable `device-compliance` snapshot in the run's log
+    /// as the other two do, and reads a `results` envelope as they do.
+    func testTheHtmlReaderSaysAnUnreadableComplianceSnapshotAndReadsAnEnvelope() throws {
+        let rows = [mac(1, profile: 400, approved: true)]
+        let dir = try dataDir(rows, compliance: [complianceRow(1, lastContact: iso(days: -1))])
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        let file = folder.appendingPathComponent(try XCTUnwrap(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .first { $0.hasSuffix(".json") }))
+        let envelope = try JSONSerialization.data(
+            withJSONObject: ["results": [complianceRow(1, lastContact: iso(days: -1))]])
+        try envelope.write(to: file)
+        let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dir)
+        XCTAssertEqual(
+            report.loadInputs(for: Set(SectionID.allCases)).deviceCompliance.count, 1,
+            "a results envelope is a list")
+        try Data("not json".utf8).write(to: file)
+        let run = RunLog()
+        var logged = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dir)
+        logged.onLine = { run.add($0) }
+        XCTAssertEqual(logged.loadInputs(for: Set(SectionID.allCases)).deviceCompliance.count, 0)
+        XCTAssertEqual(run.all.map(\.text), [
+            "[warn] Management Health: the device-compliance snapshot could not be read; "
+                + "the Macs are counted from the computers snapshot alone.",
+        ])
+    }
+
     // MARK: - Parity with the card
 
     /// The same rows read as the card reads them (`DeviceInventoryService.records`, one per Mac)

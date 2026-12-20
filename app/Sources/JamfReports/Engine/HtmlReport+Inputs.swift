@@ -217,6 +217,26 @@ extension HtmlReport {
             return []
         }
 
+        /// `device-compliance` as the workbook and the summary read it: a list or a `results`
+        /// envelope. A file there that is neither is said in the run's log, not read as no rows.
+        func complianceRows() -> [[String: Any]] {
+            for kind in CoreDashboard.complianceKinds {
+                guard let url = newestSnapshotURL(kind: kind) else { continue }
+                guard let found = ReportEngine.snapshotRows(
+                    BoundedFile.readLogged(url, inside: dataDir))
+                else {
+                    ManagementReport.noteComplianceUnreadable(onLine: onLine)
+                    return []
+                }
+                guard !found.isEmpty else { continue }
+                sources.append(.init(
+                    label: "Device compliance", kind: kind,
+                    date: FileManager.snapshotDate(of: url)))
+                return found
+            }
+            return []
+        }
+
         inputs.security = rows("Security report", ["security"])
         inputs.overview = rows("Overview", ["overview"])
         inputs.patchStatus = rows("Patch status", ["patch-status"])
@@ -226,7 +246,7 @@ extension HtmlReport {
             rows("Profile status", ["profile-status"]), uniqueKey: "unique_profiles")
         inputs.appStatus = failureReport(
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
-        inputs.deviceCompliance = rows("Device compliance", CoreDashboard.complianceKinds)
+        inputs.deviceCompliance = complianceRows()
         inputs.patchFailures = rows(
             "Patch device failures", ["patch-device-failures", "patch-failures"])
         inputs.updateFailures = Self.updateFailureRows(
