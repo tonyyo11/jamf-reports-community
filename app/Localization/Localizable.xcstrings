@@ -156509,6 +156509,46 @@
         }
       }
     },
+    "The collected data could not be read, so the shares are not shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die erfassten Daten konnten nicht gelesen werden, daher werden die Anteile nicht angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer los datos recopilados, así que no se muestran las proporciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données collectées n’ont pas pu être lues : les parts ne sont donc pas affichées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati raccolti, quindi le percentuali non vengono mostrate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集したデータを読み取れなかったため、割合は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados coletados, então as parcelas não são exibidas."
+          }
+        }
+      }
+    },
     "The connection check could not confirm the ID (%@). You can continue; if screens stay empty after the first collect, check the ID with Update credentials in Data Sources." : {
       "localizations" : {
         "de" : {
@@ -177982,6 +178022,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o config.yaml, então os cartões abaixo usam os níveis e o limite de idade do cache padrão do app. Corrija no Config Doctor."
+          }
+        }
+      }
+    },
+    "config.yaml could not be read, so the shares and the Unmanaged devices setting are not shown and the factors cannot be edited until it can." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei config.yaml konnte nicht gelesen werden. Deshalb werden die Anteile und die Einstellung für nicht verwaltete Geräte nicht angezeigt, und die Faktoren lassen sich erst bearbeiten, wenn sie wieder lesbar ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml, así que no se muestran las proporciones ni el ajuste de dispositivos no gestionados, y los factores no se pueden editar hasta que se pueda leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu : les parts et le réglage des appareils non gérés ne sont donc pas affichés, et les facteurs ne peuvent pas être modifiés tant que le fichier reste illisible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml, quindi le percentuali e l’impostazione dei dispositivi non gestiti non vengono mostrate e i fattori non possono essere modificati finché il file non è leggibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み取れなかったため、割合と管理対象外デバイスの設定は表示されません。読み取れるようになるまで、要素は編集できません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então as parcelas e a configuração de dispositivos não gerenciados não são exibidas, e os fatores não podem ser editados até que ele possa ser lido."
           }
         }
       }

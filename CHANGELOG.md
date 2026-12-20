@@ -530,6 +530,7 @@ versions in this repository map to git tags.
 - Security Posture, Compliance Posture, Outreach, the Health Audit's mobile findings and the Scoring card now read the Unmanaged devices setting again when it is saved or a collect ends, where they kept the old note until you changed tabs.
 - The note under a page header draws the open eye, not the crossed one, when it says no unmanaged devices were left out.
 - Security Posture's note about figures that count every device now names the Actively Exploited Vulnerabilities card, and with every Mac left out it names only the Action Items it still shows. The exposure headline and the version chart's footnote count the Macs the version rows hold, not the fleet's total.
+- Config > Scoring says when config.yaml or the collected data could not be read, instead of an empty list that looked normal, and leaves the factors read-only while config.yaml cannot be read, so a first edit cannot drop the baseline factor.
 
 ## [2.12.0] - 2026-11-23
 

@@ -81,12 +81,24 @@ final class FleetScopeScreensTests: XCTestCase {
         XCTAssertEqual(
             snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
         XCTAssertTrue(snapshot.agents.isEmpty, "nothing else was read from the file")
+        XCTAssertEqual(snapshot.unread, .config, "the card keeps its edits off")
+        XCTAssertEqual(
+            ScoreFactorsCard.unreadSentence(.config),
+            "config.yaml could not be read, so the shares and the Unmanaged devices setting are "
+            + "not shown and the factors cannot be edited until it can.")
     }
 
     /// A config.yaml that reads, with the switch on, but whose data folder is refused: the card
     /// has no share to show, and says the Macs could not be counted instead of nothing.
     func testTheScoreFactorsCardSaysSoWhenTheSharesCannotBeReadWithTheSwitchOn() throws {
-        try (Self.configText + "jamf_cli:\n  data_dir: /private/etc\n").write(
+        try (Self.configText + "jamf_cli:\n  data_dir: /private/etc\n" + """
+            compliance:
+              enabled: true
+              baselines:
+                - name: cis_lvl1
+                  failures_count_column: Failures
+
+            """).write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         let scope = FleetScope.load(profile: profile)
         XCTAssertFalse(scope.unreadable, "set up: the file reads")
@@ -95,10 +107,21 @@ final class FleetScopeScreensTests: XCTestCase {
         let snapshot = ScoreFactorsSnapshot.load(profile: profile)
         XCTAssertEqual(
             snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
-        // With the switch off there is nothing to say about it.
+        XCTAssertEqual(snapshot.unread, .data, "the card says so, with its own sentence")
+        // The file read, so the list is built from it: a first edit keeps the baseline factor.
+        XCTAssertEqual(snapshot.baselines, ["cis_lvl1"], "the config's baselines are kept")
+        // With the switch off there is no note, and the card still says the shares are missing.
         try "jamf_cli:\n  data_dir: /private/etc\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        XCTAssertNil(ScoreFactorsSnapshot.load(profile: profile).scopeNote)
+        let off = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertNil(off.scopeNote)
+        XCTAssertEqual(off.unread, .data)
+    }
+
+    /// A workspace with no config.yaml yet has nothing unread: its card stays editable.
+    func testTheScoreFactorsCardHasNothingUnreadWithoutAConfigFile() throws {
+        try FileManager.default.removeItem(at: workspace.appendingPathComponent("config.yaml"))
+        XCTAssertNil(ScoreFactorsSnapshot.load(profile: profile).unread)
     }
 
     func testSecurityPostureCountsTheKeptMacsAndScoresAsTheSummaryDoes() throws {
