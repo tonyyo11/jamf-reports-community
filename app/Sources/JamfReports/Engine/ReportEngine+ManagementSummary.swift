@@ -56,7 +56,7 @@ struct ManagementSummary: Codable, Equatable, Sendable {
 extension ManagementSummary {
     /// The four shares of one `ManagementHealth`, the calculator the Health Audit card and the
     /// workbook read; nil when it judged none of them. The workbook, the HTML report and this
-    /// summary read one record per Mac (`ManagementReport.records`), as the card does.
+    /// summary read one record per Mac (`ManagementReport.merged`), as the card does.
     init?(health: ManagementHealth) {
         func share(_ finding: ManagementHealth.Finding, inverted: Bool) -> MobileSummary.Share? {
             health.figures[finding].map { figure in

@@ -268,6 +268,10 @@ workspace that has no such data.
 | Deployments and patch policies | | `app_installers_at_level_count`, `patch_policies_at_level_count` |
 | Management health | `mdm_profile_not_expired_pct`, `user_approved_mdm_pct`, `automated_enrollment_pct`, `attested_pct` | |
 
+A management share counts Macs, not report rows: each managed Mac is one record, built from its
+`computers` and `device-compliance` rows together as the Devices screen builds it, and it is
+in a share only when it reports the field (a Mac whose two rows disagree on it is in none).
+
 ### How and when alerts fire
 
 - **Only on runs that collect.** Alerts evaluate after a run that produced a fresh summary
