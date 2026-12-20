@@ -490,7 +490,13 @@ struct MobileFleetService: Sendable {
             listURL: listURL, inventoryURL: source?.url, inventoryRows: source?.devices,
             profilesURL: newest("classic-ios-profiles"))
         snapshot.inventoryKind = source?.url.deletingLastPathComponent().lastPathComponent
-        snapshot.inventoryUnreadable = !candidates.isEmpty && !snapshot.inventoryCollected
+        // The picker drops a link planted at the newest stamp, which would read as no devices
+        // or let an older file stand in; the other readers ask `newestIsPlanted` first too.
+        let planted = [deviceKind, legacyInventoryKind].contains {
+            ServerHealth.newestIsPlanted(dataDir: dir, kind: $0)
+        }
+        snapshot.inventoryUnreadable = planted
+            || (!candidates.isEmpty && !snapshot.inventoryCollected)
         guard snapshot.isDetected else { return snapshot }
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
             SOFAFeedService.load(dataDir: dir).rows)
