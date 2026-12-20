@@ -3,7 +3,9 @@ import XCTest
 
 /// The Fleet Trend chart breaks a line where a workspace's figure was counted over other devices
 /// than on its day before (`devices.exclude_unmanaged` turned on or off, or a day that could not
-/// be counted). A figure that counts the whole fleet either way does not break.
+/// be counted). A figure that counts the whole fleet either way does not break on the switch, but
+/// breaks on its own basis: the security score, and patch compliance where the group's drawn
+/// days changed definition.
 final class FleetTrendBoundaryTests: XCTestCase {
 
     private static let kept = RecordedFleetScope(

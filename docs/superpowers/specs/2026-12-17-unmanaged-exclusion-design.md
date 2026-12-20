@@ -795,7 +795,7 @@ A = unaffected.
 |---|---|
 | stability, activeDevices, stale, managedDevices (`totalDevices`), osCurrent | S |
 | fileVault, sip, firewall, gatekeeper, secureBootPct, bootstrapPct, xprotectPct, cvePct | C |
-| compliance (the proxy), edrAgent, `agent(_)`, mscpBandTrend, mscpScorePct | A (whole fleet: `ea-results` has no ID or serial, Decision 4) |
+| compliance (a benchmark score, or the proxy), edrAgent, `agent(_)`, patch, mscpBandTrend, mscpScorePct | A (whole fleet: `ea-results` has no ID or serial, Decision 4) |
 | securityScore | C (basis pair plus its own basis) |
 | mobileManaged, mobileOSCurrent, mobilePasscode, mobileSupervised, mobileDataProtection, mobileStale, mobileJailbroken, `mobilePlatform` | S |
 | protectMatched, securityCloudMatched | S |
@@ -820,8 +820,12 @@ A = unaffected.
     `comparable:` closures; `PeriodReportModel.definitionChanged` and `PeriodReportEmitter`;
     `OverviewChanges`; `TrendsHeroModel`, `TrendsView+Charts`, `TrendsSupport`, `SlideImage`,
     `ChartRenderer`; `FleetChangeSummary`, `ChangeFilter`; `FleetWorkbookModel`, which asks
-    `TrendStore.definitionChangeDates` and `definitionChangeReason` per workspace (a security
-    score or patch basis change breaks the Fleet Trend line too); the Charts sheet
+    `TrendStore.definitionChangeDates` and `definitionChangeReason` per workspace for the scope and
+    the security score, and of the group's own drawn days for patch (a day whose workspaces mix
+    patch definitions has no group point, so the break is on the first drawn day of the new
+    one), and says why in the note under the table; `FleetRollup.withheldNotes`, the Fleet
+    Summary's one note per cause that withheld a Previous, each naming only the rows that cause
+    took; the Charts sheet
     (`ReportEngine.renderChartSheet`) and the HTML report's trend lines
     (`HtmlReport.renderTimelineSVG`, whose `SummarySnapshot` carries no basis yet).
 *   `FleetRollup`: a rollup over workspaces that do not all leave unmanaged devices out adds
