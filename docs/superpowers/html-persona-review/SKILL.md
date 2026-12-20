@@ -138,7 +138,8 @@ seat writes the printed list unchanged (a quoted string holding that list is acc
 seat that writes an empty `not_measured` after an errored view still shows the error. A folder with
 no `findings-*.json`, a persona with findings and no digest (a run made before this file existed), a
 file that is not a list of finding objects, a finding field that is not text (null counts as absent)
-and a link where a file should be all stop `merge` with exit 2 before it writes anything. Page text
+and a link, a FIFO or a device where a file should be all stop `merge` with exit 2 before it writes
+anything (a `timing.json` of that kind counts as unreadable). Page text
 and the seat's wording are flattened to one line and stripped of backticks, `<`, brackets, control
 characters and `://` in `findings.md`; `findings.json` keeps the raw values.
 

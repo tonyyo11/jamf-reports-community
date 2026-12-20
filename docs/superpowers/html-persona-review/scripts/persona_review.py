@@ -327,17 +327,24 @@ def seed_html(original, page):
     return out
 
 
+def plain_file(path):
+    """True for a regular file that is not a link: reading a FIFO or a device would block."""
+    return Path(path).is_file() and not Path(path).is_symlink()
+
+
 def check_manifest_target(man):
     """--manifest may create a file or replace a manifest this script wrote, nothing else."""
     if Path(man).is_symlink():
         die(f"seed: {man} is a link")
     if not Path(man).exists():
         return
-    try:
-        data = json.loads(Path(man).read_text(encoding="utf-8"))
-        ours = data.get("writer") == MANIFEST_WRITER and isinstance(data.get("copies"), dict)
-    except (OSError, ValueError, AttributeError):
-        ours = False
+    ours = False
+    if plain_file(man):
+        try:
+            data = json.loads(Path(man).read_text(encoding="utf-8"))
+            ours = data.get("writer") == MANIFEST_WRITER and isinstance(data.get("copies"), dict)
+        except (OSError, ValueError, AttributeError):
+            pass
     if not ours:
         die(
             f"seed: {man} exists and is not a manifest this script wrote (one without the "
@@ -393,6 +400,8 @@ def slurp(path, what, binary=False):
     message."""
     if Path(path).is_symlink():
         die(f"{what} {path} is a link")
+    if Path(path).exists() and not Path(path).is_file():  # a FIFO or a device would block
+        die(f"{what} {path} is not a regular file")
     try:
         return Path(path).read_bytes() if binary else Path(path).read_text(encoding="utf-8")
     except (OSError, ValueError) as e:
@@ -563,10 +572,12 @@ def run_notes(run_dir):
     for i in ids:
         if (run / f"findings-{i}.json").is_file():
             notes += digest_notes(i, load_digests(run, i))
-    try:
-        timing = json.loads((run / "timing.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):  # ValueError covers bad JSON and bytes that are not UTF-8
-        timing = None
+    timing = None
+    if plain_file(run / "timing.json"):  # a link or a FIFO is not read, as for every other file
+        try:
+            timing = json.loads((run / "timing.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # ValueError covers bad JSON and bytes that are not UTF-8
+            pass
     if not isinstance(timing, dict):
         return notes + [
             "timing.json is missing or unreadable, so what the seat could not measure is unknown."
@@ -1060,6 +1071,21 @@ def cli(*argv):
     return code, out.getvalue(), err.getvalue()
 
 
+def bounded(*argv, timeout=20):
+    """cli() in a child process killed at the timeout, for a call that must not block (a FIFO):
+    a regression returns code None instead of hanging the selftest."""
+    try:
+        done = subprocess.run(
+            [sys.executable, "-I", str(Path(__file__).resolve()), *argv],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return None, "", f"blocked for {timeout} s"
+    return done.returncode, done.stdout, done.stderr
+
+
 def write_digest(run, view):
     (run / "digest-fleet-owner.json").write_text(json.dumps([{"views": [view]}]), encoding="utf-8")
 
@@ -1120,6 +1146,15 @@ def selftest_cli():
         (d / "adir").mkdir()
         assert refuses(write_bytes, str(d / "adir"), b"x")
         assert not [p for p in d.iterdir() if p.name.startswith(".persona-")]
+        # a FIFO where a manifest is expected is refused, not waited on
+        fifo = str(d / "fifo.json")
+        os.mkfifo(fifo)
+        code, _, err = bounded(*seed, "--manifest", fifo)
+        assert code == 2 and "not a manifest this script wrote" in err, (code, err)
+        base = str(HERE / "baseline.json")
+        score = ("score", "--manifest", fifo, "--baseline", base, "--page", "copy-1.html")
+        code, _, err = bounded(*score, str(d))
+        assert code == 2 and "not a regular file" in err, (code, err)
         run = selftest_merge(d)
         selftest_score(d, run, man)
         selftest_shapes(d, run, man)
@@ -1342,6 +1377,17 @@ def selftest_timing(run):
         assert "contrast in 1280px light: 2 labels passed" in text
         assert "keyboard-dark: no findings file; it may not have run" in text
         assert "so its run state is unknown" in text
+    # a timing.json that is a link or a FIFO is unreadable, as for every other file
+    (run / "real-timing.json").write_text(json.dumps({"fleet-owner": {"not_measured": []}}))
+    for odd in ("fifo", "link"):
+        (run / "timing.json").unlink()
+        if odd == "fifo":
+            os.mkfifo(run / "timing.json")
+        else:
+            (run / "timing.json").symlink_to(run / "real-timing.json")
+        code, _, err = bounded("merge", str(run))
+        assert code == 0, (odd, code, err)
+        assert "timing.json is missing or unreadable" in (run / "findings.md").read_text(), odd
 
 
 def selftest_js():
