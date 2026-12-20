@@ -31,7 +31,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         // Screens, covered by the screen round.
         "Views/AuditView.swift": 1,
         "Views/CompliancePostureView.swift": 1,
-        "Views/ConfigScoreFactorsCard.swift": 1,
         "Views/SecurityCloudPartView.swift": 1,
         "Views/SourcesView.swift": 1,
     ]

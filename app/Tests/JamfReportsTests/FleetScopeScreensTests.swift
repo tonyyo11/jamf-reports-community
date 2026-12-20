@@ -88,6 +88,34 @@ final class FleetScopeScreensTests: XCTestCase {
             + "not shown and the factors cannot be edited until it can.")
     }
 
+    /// A config.yaml that is a link out of the workspace, a dangling link or a hard link is
+    /// refused by the scope's reader, so the card's snapshot decodes nothing from what it leads
+    /// to, the agents included.
+    func testTheScoreFactorsCardDecodesNothingThroughALinkOutOfTheWorkspace() throws {
+        let outside = workspace.deletingLastPathComponent()
+            .appendingPathComponent("outside-config.yaml")
+        try (Self.configText + "security_agents:\n  - name: Falcon\n    column: Falcon\n    connected_value: Yes\n")
+            .write(to: outside, atomically: true, encoding: .utf8)
+        let file = workspace.appendingPathComponent("config.yaml")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: outside)
+        XCTAssertTrue(FleetScope.load(profile: profile).unreadable, "set up: the scope refuses it")
+        func assertNothingDecoded(_ what: String) {
+            let snapshot = ScoreFactorsSnapshot.load(profile: profile)
+            XCTAssertTrue(snapshot.agents.isEmpty, "\(what): nothing was decoded from the target")
+            XCTAssertEqual(
+                snapshot.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
+        }
+        assertNothingDecoded("a link to a file")
+        try FileManager.default.removeItem(at: outside)
+        assertNothingDecoded("a dangling link")
+        try FileManager.default.removeItem(at: file)
+        try (Self.configText + "security_agents:\n  - name: Falcon\n    column: Falcon\n    connected_value: Yes\n")
+            .write(to: outside, atomically: true, encoding: .utf8)
+        try FileManager.default.linkItem(at: outside, to: file)
+        assertNothingDecoded("a hard link")
+    }
+
     /// A config.yaml that reads, with the switch on, but whose data folder is refused: the card
     /// has no share to show, and says the Macs could not be counted instead of nothing.
     func testTheScoreFactorsCardSaysSoWhenTheSharesCannotBeReadWithTheSwitchOn() throws {
