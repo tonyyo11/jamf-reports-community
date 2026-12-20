@@ -300,7 +300,7 @@ struct GlobalHealthBanner: View {
         // stale data.
         if !attention.isEmpty {
             let named = withOverflow(
-                attention.prefix(maxNamedKinds).map(\.message).joined(separator: "; "),
+                attention.prefix(maxNamedKinds).map { LShown($0.message) }.joined(separator: "; "),
                 extra: attention.count - min(attention.count, maxNamedKinds))
             return Headline(
                 icon: "exclamationmark.bubble",

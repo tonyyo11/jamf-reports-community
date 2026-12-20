@@ -60,6 +60,10 @@ private let shownKeys = [
     LK("Custom — choose sheets"),
     LK("User-selected sheets only — choose exactly which sections to include."),
     LK("Custom reporting requirements"),
+    // A fixed Needs-attention message (`ProBackup.unreadableChoiceMessage`): the log stores
+    // English and the banner shows it through `LShown`. Messages with a name or count in them
+    // have no fixed English to look up and stay English.
+    LK("Jamf Pro backups are held back: config.yaml could not be read, so the backup choice is unknown. Repair the file, or run Config Doctor"),
 ]
 
 extension Error {

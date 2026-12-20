@@ -90416,6 +90416,46 @@
         }
       }
     },
+    "Jamf Pro backups are held back: config.yaml could not be read, so the backup choice is unknown. Repair the file, or run Config Doctor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Pro-Backups werden zurückgehalten: config.yaml konnte nicht gelesen werden, daher ist die Backup-Auswahl unbekannt. Datei reparieren oder Config Doctor ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las copias de seguridad de Jamf Pro están retenidas: no se pudo leer config.yaml, así que se desconoce la elección de copia de seguridad. Repara el archivo o ejecuta Config Doctor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sauvegardes Jamf Pro sont suspendues : config.yaml n’a pas pu être lu, donc le choix de sauvegarde est inconnu. Réparez le fichier ou lancez Config Doctor"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I backup di Jamf Pro sono sospesi: impossibile leggere config.yaml, quindi la scelta del backup è sconosciuta. Ripara il file o esegui Config Doctor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Proのバックアップは保留されています。config.yaml を読み込めなかったため、バックアップの選択が不明です。ファイルを修復するか、Config Doctor を実行してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os backups do Jamf Pro estão retidos: não foi possível ler config.yaml, então a escolha de backup é desconhecida. Repare o arquivo ou execute o Config Doctor"
+          }
+        }
+      }
+    },
     "Jamf Pro backups are turned on in config.yaml but wait for confirmation on this Mac, so they are skipped for now. Turn the switch on here to confirm. %@" : {
       "localizations" : {
         "de" : {
