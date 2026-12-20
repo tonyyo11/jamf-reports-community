@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import JamfReports
 
-/// Renders every tab, the demo Jamf School workspace's tabs and the Jamf Protect-only Overview in demo mode under each language at `PageScaffold.minSupportedWidth`: a page
+/// Renders every tab, the demo Jamf School workspace's tabs the Jamf Protect-only Overview and seven tabs with the unmanaged switch on in demo mode under each language at `PageScaffold.minSupportedWidth`: a page
 /// wider than that and than its English self is a failure, and the PNGs are for a person. Opt-in, because it swaps the main
 /// bundle for the whole process: `JRC_L10N_LAYOUT=1 swift test --filter LocalizationLayoutTests`.
 /// `JRC_PREVIEW_OUT` names the folder for the PNGs. Keep them off GitHub.
@@ -155,7 +155,20 @@ final class LocalizationLayoutTests: XCTestCase {
                    // PNG of each language.
                    ("active-card-unaged", AnyView(activeCardNotCountedPreview()), workspace),
                    ("active-detail-hint", AnyView(activeDetailHintPreview()), workspace)]
-            for (name, view, workspace) in pages {
+            // The unmanaged switch on: the caption and note each of these pages draws, which no
+            // other page here shows. Its own list keeps `pages` quick to type-check.
+            let scoped = WorkspaceStore(demoMode: true)
+            scoped.configState.excludeUnmanaged = true
+            let scopedTabs = [
+                Tab.overview, .trends, .groupInventory, .policyProfile, .updates,
+                .securityPosture, .protectDashboard,
+            ]
+            let scopedPages: [(name: String, view: AnyView, workspace: WorkspaceStore)] =
+                scopedTabs.map {
+                    ("unmanaged-left-out-\($0.rawValue)",
+                     AnyView(TabPage(tab: .constant($0), onboardingRun: 0)), scoped)
+                }
+            for (name, view, workspace) in pages + scopedPages {
                 // Each page's SwiftUI graph is freed before the next: tall pages otherwise
                 // exhaust the graph's tables and abort the process.
                 try autoreleasepool {
