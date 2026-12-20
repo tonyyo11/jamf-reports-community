@@ -152,10 +152,12 @@ enum SourceTimingService {
                 }
                 onProgress(Progress(
                     position: offset + 1, total: rows.count, command: source.command))
-                results[source.kind] = await time(
+                var timed = await time(
                     source, login: login, staleDays: current.staleDays, executor: executor,
                     basePaths: dependencies.basePaths(login),
                     redact: { redactor.redact($0, product: source.product) })
+                timed.login = SourceTiming.storable(login: login)
+                results[source.kind] = timed
             }
             return finish(
                 kinds: kinds, timed: results, heldReasons: heldReasons, current: current,

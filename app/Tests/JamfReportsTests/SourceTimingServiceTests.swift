@@ -43,13 +43,47 @@ final class SourceTimingServiceTests: XCTestCase {
         _ = useTemporaryTickLock()
         let plan = timingPlan(protect: "lab-protect", securityCloud: "lab-security")
         let executor = StubTimingExecutor()
-        _ = try await run(
+        let result = try await run(
             kinds: ["computers", "protect-overview", ReportEngine.securityRiskKind],
             executor: executor,
             dependencies: timingDependencies(
                 plan: plan, protect: "lab-protect", securityCloud: "lab-security",
                 directory: try timingTempFolder()))
         XCTAssertEqual(executor.asks.map(\.profile), ["lab", "lab-protect", "lab-security"])
+        XCTAssertEqual(
+            result.record.commands.map(\.login), ["lab", "lab-protect", "lab-security"],
+            "the record names the profile each command was started as")
+    }
+
+    /// The field is the `--profile` value and nothing else; a command nothing started has none,
+    /// which reads as unknown and never as the workspace's login.
+    func testOnlyAStartedCommandNamesALogin() async throws {
+        _ = useTemporaryTickLock()
+        let plan = timingPlan(protect: "lab-protect", skip: ["scripts"])
+        let protectKind = try XCTUnwrap(plan.sources.first { $0.product == .protect }).kind
+        let executor = StubTimingExecutor(failing: ["computers"])
+        let result = try await run(
+            kinds: ["computers", "scripts", protectKind], executor: executor,
+            dependencies: timingDependencies(
+                plan: plan, protect: "lab-protect", directory: try timingTempFolder(),
+                loginAllowed: { _, product, _ in product != .protect }))
+        XCTAssertEqual(
+            result.record.commands.map(\.outcome), [.launchFailed, .skipped, .skipped])
+        XCTAssertEqual(
+            result.record.commands.map(\.login), ["lab", nil, nil],
+            "a failed start was still a start as that login; a plan skip and a held login were not")
+    }
+
+    func testALoginLongerThanAProfileNeedsIsUnknownAndNeverCut() async throws {
+        _ = useTemporaryTickLock()
+        let long = String(repeating: "p", count: SourceTiming.maxLoginLength + 1)
+        let executor = StubTimingExecutor()
+        let result = try await SourceTimingService.run(
+            profile: long, kinds: ["computers"], executor: executor,
+            dependencies: timingDependencies(directory: try timingTempFolder()))
+        XCTAssertEqual(executor.asks.map(\.profile), [long], "the command still ran as it")
+        XCTAssertNil(result.record.commands[0].login)
+        XCTAssertTrue(result.record.isWithinBounds)
     }
 
     func testAHeldLockRefusesTheRunAndRunsNothing() async throws {

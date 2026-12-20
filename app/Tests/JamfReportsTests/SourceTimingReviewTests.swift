@@ -75,6 +75,33 @@ final class SourceTimingReviewTests: XCTestCase {
             result.skipReasons[protectKind]?.contains("changed in the shared config.yaml"), true)
     }
 
+    /// A file saved before the field existed has no login: unknown, and saved back without one.
+    func testAFileWithoutALoginReadsAsUnknownAndIsNotGivenOne() throws {
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: SourceTiming.encoder().encode(record(wallSeconds: 1))) as? [String: Any])
+        var commands = try XCTUnwrap(object["commands"] as? [[String: Any]])
+        XCTAssertNil(commands[0]["login"], "nil is left out, not written as null")
+        commands[0]["login"] = nil
+        object["commands"] = commands
+        let back = try SourceTiming.decoder().decode(
+            SourceTiming.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertNil(back.commands[0].login)
+    }
+
+    func testASavedLoginPastTheLimitIsUnreadable() throws {
+        let folder = try timingTempFolder()
+        let dependencies = timingDependencies(directory: folder)
+        var long = record(wallSeconds: 1)
+        long.commands[0].login = String(repeating: "p", count: SourceTiming.maxLoginLength + 1)
+        try saved(long, in: folder)
+        XCTAssertEqual(
+            SourceTimingService.load(profile: "lab", dependencies: dependencies), .unreadable)
+        long.commands[0].login = String(repeating: "p", count: SourceTiming.maxLoginLength)
+        try saved(long, in: folder)
+        XCTAssertEqual(
+            SourceTimingService.load(profile: "lab", dependencies: dependencies), .result(long))
+    }
+
     /// A damaged or hand-made file is "could not read", never a trap on the screen that opens it.
     func testASavedTimeNoRunCouldHaveMeasuredIsUnreadable() throws {
         let folder = try timingTempFolder()

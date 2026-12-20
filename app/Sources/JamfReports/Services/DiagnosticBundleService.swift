@@ -979,10 +979,21 @@ enum DiagnosticBundleService {
         }
         // Decoded and encoded again, so what is staged is the record's own fields and nothing
         // else, redacted or not.
-        guard let record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
-              record.schema == SourceTiming.schema, record.isWithinBounds,
-              let obj = try? JSONSerialization.jsonObject(
-                with: SourceTiming.encoder().encode(record)) else {
+        guard var record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
+              record.schema == SourceTiming.schema, record.isWithinBounds else {
+            return [.skipped(path: arcname, reason: "could not parse source timing")]
+        }
+        // A login is a jamf-cli profile name, often the organisation's and not always a
+        // workspace name, so no seed covers it: it is replaced field by field.
+        if let redactor {
+            for index in record.commands.indices {
+                record.commands[index].login = record.commands[index].login.map {
+                    redactor.placeholderText(for: $0, category: "login")
+                }
+            }
+        }
+        guard let obj = try? JSONSerialization.jsonObject(
+            with: SourceTiming.encoder().encode(record)) else {
             return [.skipped(path: arcname, reason: "could not parse source timing")]
         }
         let redacted = redactor?.redactJSON(obj) ?? obj

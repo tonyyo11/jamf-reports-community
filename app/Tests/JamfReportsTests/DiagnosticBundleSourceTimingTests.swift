@@ -88,6 +88,37 @@ final class DiagnosticBundleSourceTimingTests: XCTestCase {
         XCTAssertTrue(staged.contains("computers"), "the rest of the record is kept")
     }
 
+    /// The login is a jamf-cli profile name, often the organisation's; no workspace seed need
+    /// cover it, so the field is replaced whatever the seeds hold.
+    func testALoginIsReplacedWithRedactionOnAndKeptWithItOff() throws {
+        var named = record(path: "/api/v1/scripts")
+        named.commands[0].login = "acme-protect"
+        let url = try write(named, in: try folder())
+        func staged(_ redactor: DiagnosticRedactor?) throws -> [String: Any] {
+            let staging = try folder()
+            _ = DiagnosticBundleService.collectSourceTiming(
+                from: url, into: staging, redactor: redactor)
+            let data = try Data(contentsOf: staging.appendingPathComponent("source-timing.json"))
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            return try XCTUnwrap((object["commands"] as? [[String: Any]])?.first)
+        }
+        let redacted = try XCTUnwrap(staged(DiagnosticRedactor())["login"] as? String)
+        XCTAssertNotEqual(redacted, "acme-protect")
+        XCTAssertNotNil(
+            redacted.range(of: "^login-[0-9a-f]{8}$", options: .regularExpression), redacted)
+        XCTAssertEqual(try staged(nil)["login"] as? String, "acme-protect")
+    }
+
+    func testAnAbsentLoginIsStagedAbsentWithRedactionOn() throws {
+        let url = try write(record(path: "/api/v1/scripts"), in: try folder())
+        let staging = try folder()
+        _ = DiagnosticBundleService.collectSourceTiming(
+            from: url, into: staging, redactor: DiagnosticRedactor())
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("source-timing.json"), encoding: .utf8)
+        XCTAssertFalse(staged.contains("login"), "unknown stays unknown, never a placeholder")
+    }
+
     func testWithRedactionOffTheFileIsStagedAsWritten() throws {
         let url = try write(record(path: "/api/v1/{id}/scripts"), in: try folder())
         let staging = try folder()
