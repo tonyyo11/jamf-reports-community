@@ -483,12 +483,21 @@ private struct EDRAgentPickerRow: View {
 }
 
 #if DEBUG
+@MainActor
+private func unwritableStore() -> WorkspaceStore {
+    let store = WorkspaceStore(demoMode: false)
+    store.profile = ""
+    return store
+}
+
 /// The card with a snapshot a failed read leaves, dark, at the minimum page width.
 @MainActor
 func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
-    // A demo store: a pinned card is editable, and a canvas click must not write a real file.
+    // A pinned card is editable unless the state turns it off, and a canvas click must not write
+    // a real file: an empty profile name is one the writers refuse (a demo store would dim the
+    // card and hide the state under review).
     ScoreFactorsCard(pinned: pin)
-        .environment(WorkspaceStore(demoMode: true))
+        .environment(unwritableStore())
         .padding(20)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
