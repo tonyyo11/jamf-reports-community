@@ -24,7 +24,8 @@ extension ReportEngine {
             else { return }
             func rows(_ url: URL?) -> [Any]? {
                 url.flatMap { BoundedFile.readLogged($0, inside: dataDir) }.flatMap {
-                    (try? JSONSerialization.jsonObject(with: $0)) as? [Any]
+                    (try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed))
+                        .flatMap(ReportEngine.listRows(of:))
                 }
             }
             let mobile = savedKinds.contains(MobileFleetService.deviceKind)

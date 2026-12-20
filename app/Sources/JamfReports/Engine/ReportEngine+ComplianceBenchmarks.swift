@@ -80,7 +80,9 @@ extension ReportEngine {
         var rows: [[String: Any]] = []
         for piece in pieces where !isBlank(piece.data) {
             guard let payload = jsonPayload(from: piece.data),
-                  let items = try? JSONSerialization.jsonObject(with: payload) as? [[String: Any]]
+                  let object = try? JSONSerialization.jsonObject(
+                    with: payload, options: .fragmentsAllowed),
+                  let items = object is NSNull ? [] : object as? [[String: Any]]
             else { return nil }
             for var row in items {
                 row["benchmark"] = piece.title
@@ -93,8 +95,9 @@ extension ReportEngine {
     private static func benchmarkListItems(_ data: Data) -> [[String: Any]]? {
         guard !isBlank(data) else { return [] }
         guard let payload = jsonPayload(from: data),
-              let object = try? JSONSerialization.jsonObject(with: payload) else { return nil }
-        return object as? [[String: Any]]
+              let object = try? JSONSerialization.jsonObject(
+                with: payload, options: .fragmentsAllowed) else { return nil }
+        return object is NSNull ? [] : object as? [[String: Any]]
     }
 
     /// Whitespace only — what jamf-cli leaves on stdout for an empty report.

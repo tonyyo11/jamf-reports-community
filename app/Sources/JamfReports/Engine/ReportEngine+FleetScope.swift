@@ -161,23 +161,26 @@ extension SummaryScopeRun {
     private static func newest(_ kinds: [String], in dataDir: URL) -> Any? {
         kinds.lazy
             .compactMap { try? ReportEngine.loadLatestSnapshotData(kind: $0, dataDir: dataDir) }
-            .compactMap { try? JSONSerialization.jsonObject(with: $0) }.first
+            .compactMap { try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) }
+            .map { $0 is NSNull ? [Any]() : $0 }.first
     }
 }
 
 extension ReportEngine {
-    /// The rows of a `computers` or `device-compliance` snapshot: a bare array, or an envelope
-    /// with `results`; nil when absent or neither, so "unreadable" is never an empty list.
+    /// The rows of a `computers` or `device-compliance` snapshot: a bare array, `null` (jamf-cli's
+    /// empty list), or an envelope with `results`; nil when absent or none of those, so
+    /// "unreadable" is never an empty list.
     static func snapshotRows(_ data: Data?) -> [[String: Any]]? {
-        guard let data, let object = try? JSONSerialization.jsonObject(with: data) else {
-            return nil
-        }
+        guard let data,
+              let object = try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)
+        else { return nil }
         return snapshotRows(object: object)
     }
 
     /// The same, from a snapshot already parsed.
     static func snapshotRows(object: Any?) -> [[String: Any]]? {
-        (object as? [[String: Any]])
+        if object is NSNull { return [] }
+        return (object as? [[String: Any]])
             ?? (object as? [String: Any]).flatMap { $0["results"] as? [[String: Any]] }
     }
 

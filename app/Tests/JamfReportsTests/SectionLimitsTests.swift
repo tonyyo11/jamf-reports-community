@@ -62,6 +62,23 @@ final class SectionLimitsTests: XCTestCase {
         XCTAssertEqual(limits.resolvedProtectAlerts, 1)
     }
 
+    // MARK: - A saved null is no alerts
+
+    func testASavedNullAlertListReadsLikeAnEmptyOne() throws {
+        func omission(_ text: String) throws -> String? {
+            let tmp = FileManager.default.temporaryDirectory
+                .appendingPathComponent("SectionLimitsTests-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tmp) }
+            try Data(text.utf8).write(to: tmp.appendingPathComponent("protect-alerts_2026-01-01.json"))
+            var cfg = ReportConfig().withDefaults()
+            cfg.protect = ProtectConfig(enabled: true, profile: nil)
+            return makeReport(config: cfg).buildProtectAlerts(protectDataDir: tmp).omission
+        }
+        XCTAssertEqual(try omission("[]"), "no Protect alerts in the snapshot")
+        XCTAssertEqual(try omission("null"), try omission("[]"))
+    }
+
     // MARK: - Renderer: default cap is 25 (regression)
 
     func testProtectAlertsRendererDefaultCapIs25() throws {

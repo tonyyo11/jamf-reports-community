@@ -94,7 +94,9 @@ struct FleetState: Sendable, Equatable {
 
     private static func rowCount(_ data: Data, side: FleetSide) -> Int? {
         switch side {
-        case .mac: ((try? JSONSerialization.jsonObject(with: data)) as? [Any])?.count
+        case .mac:
+            (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
+                .flatMap(ReportEngine.listRows(of:))?.count
         case .mobile: MobileFleetService.deviceCount(fromMobileDevicesListData: data)
         }
     }

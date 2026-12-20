@@ -657,6 +657,9 @@ struct MobileFleetService: Sendable {
     /// present, falling back to `results.count`). Returns nil when the data
     /// decodes as neither — absence is never reported as 0.
     static func deviceCount(fromMobileDevicesListData data: Data) -> Int? {
+        if (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)) is NSNull {
+            return 0
+        }
         if let devices = try? JSONDecoder().decode([MobileDeviceListRow].self, from: data) {
             return devices.count
         }
