@@ -194698,6 +194698,86 @@
         }
       }
     },
+    "the file has another hard link, so the app did not read it; replace it with a copy of the file that nothing else links to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Datei hat einen weiteren Hardlink, deshalb hat die App sie nicht gelesen; ersetzen Sie sie durch eine Kopie, auf die nichts anderes verweist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo tiene otro enlace físico, así que la app no lo leyó; sustitúyalo por una copia del archivo a la que no apunte nada más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier a un autre lien physique, donc l’app ne l’a pas lu ; remplacez-le par une copie du fichier vers laquelle rien d’autre ne pointe"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file ha un altro collegamento fisico, quindi l’app non lo ha letto; lo sostituisca con una copia del file a cui non punti nient’altro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルに別のハードリンクがあるため、アプリは読み込みませんでした。他のどこからもリンクされていないファイルのコピーに置き換えてください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o arquivo tem outro link físico, então o app não o leu; substitua-o por uma cópia do arquivo para a qual nada mais aponte"
+          }
+        }
+      }
+    },
+    "the file is a link, so the app did not read it; replace the link with a copy of the file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Datei ist ein Link, deshalb hat die App sie nicht gelesen; ersetzen Sie den Link durch eine Kopie der Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo es un enlace, así que la app no lo leyó; sustituya el enlace por una copia del archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier est un lien, donc l’app ne l’a pas lu ; remplacez le lien par une copie du fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file è un link, quindi l’app non lo ha letto; sostituisca il link con una copia del file"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルがリンクのため、アプリは読み込みませんでした。リンクをファイルのコピーに置き換えてください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o arquivo é um link, então o app não o leu; substitua o link por uma cópia do arquivo"
+          }
+        }
+      }
+    },
     "the first agent" : {
       "localizations" : {
         "de" : {

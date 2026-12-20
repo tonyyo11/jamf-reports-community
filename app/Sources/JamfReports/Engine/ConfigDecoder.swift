@@ -1616,7 +1616,9 @@ enum ConfigLoader {
     }
 
     /// The detail of a sentence about a file that was not read, for a log line or a screen's own
-    /// sentence ("config.yaml could not be parsed — <detail>").
+    /// sentence ("config.yaml could not be parsed — <detail>"). A screen shows it through
+    /// `LShown`, which finds it by this exact English, so rewording it rewords its two
+    /// `shownKeys` too (`LocalizationCatalogTests` checks both).
     static func linkedDetail(hard: Bool) -> String {
         (hard ? "the file has another hard link" : "the file is a link")
             + ", so the app did not read it; " + linkedAdvice(hard: hard)

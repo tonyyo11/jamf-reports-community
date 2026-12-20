@@ -300,6 +300,7 @@ versions in this repository map to git tags.
 - On Backups, the pill after Back up now reads Partial, in amber, when the Jamf Pro part was held back, as the run record does, instead of EXIT 0. A run that failed still shows its exit code.
 - With notification detail on full, the daily heartbeat and the success card add a "Jamf Pro backup" line when the next backup would hold Jamf Pro back (no choice made yet, waiting for confirmation on this Mac, or config.yaml could not be read), in fixed words with no path. A workspace with nothing held back gets the same cards as before. A backup run that is Partial still posts no success card.
 - When the automatic removal of account names from saved snapshots does not run because another workspace using the same data folder has a `config.yaml` that cannot be read, a `keep_account_names` that is neither true nor false, or no usable data folder, the run log now says so in one warning naming that workspace, with no path. The removal still waits, as before. A workspace that keeps names on purpose adds no warning.
+- The reason a `config.yaml` that is a link or has another hard link was not read is shown in the app's language inside the "could not be parsed" message and the onboarding message that says a kept `config.yaml` cannot be read. The log and run record keep the English text.
 
 ### Removed
 
