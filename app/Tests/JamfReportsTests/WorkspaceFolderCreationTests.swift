@@ -129,6 +129,23 @@ final class WorkspaceFolderCreationTests: XCTestCase {
         XCTAssertEqual(try mode(workspace.appendingPathComponent("snapshots")), 0o700)
     }
 
+    /// A folder this account cannot open is logged and kept, as a mode the share cannot take is:
+    /// it does not stop the workspace being set up.
+    func testAFolderThatCannotBeOpenedIsWarnedAndTheRestIsMade() throws {
+        let workspace = try workspace("locked")
+        let locked = workspace.appendingPathComponent("snapshots", isDirectory: true)
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes(
+            [.posixPermissions: NSNumber(value: Int16(0))], ofItemAtPath: locked.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: NSNumber(value: Int16(0o700))], ofItemAtPath: locked.path)
+        }
+        XCTAssertNoThrow(try WorkspacePaths.makeOwnerOnlySubfolder(["snapshots", "deeper"], under: workspace))
+        XCTAssertNoThrow(try WorkspacePaths.createWorkspaceFolders(at: workspace))
+        XCTAssertEqual(try mode(workspace.appendingPathComponent("automation/logs")), 0o700)
+    }
+
     /// A workspace refused as a link names its folder in the run log, not its path.
     func testTheRunLogNamesARefusedWorkspaceLinkByItsFolder() async throws {
         final class Lines: @unchecked Sendable {

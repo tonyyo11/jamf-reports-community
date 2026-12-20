@@ -169,8 +169,16 @@ enum WorkspaceMergeExecutor {
         guard let merged = try? WorkspacePaths.confinedFolder(
                   ["_merged"], under: ProfileService.workspacesRoot()),
               FileManager.default.fileExists(atPath: merged.path) else { return }
-        try? WorkspacePaths.makeOwnerOnlyFolder(merged)
-        WorkspacePermissionHardener.tighten(directory: merged, followingRootLink: false)
+        do { try WorkspacePaths.makeOwnerOnlyFolder(merged) } catch {
+            AppLogger.collect.warning(
+                "merged folder not tightened: \(error.englishDescription, privacy: .private)")
+        }
+        let swept = WorkspacePermissionHardener.tighten(
+            directory: merged, followingRootLink: false)
+        if !swept.enumerated || swept.failed > 0 {
+            AppLogger.collect.warning(
+                "merged folder sweep incomplete: \(swept.failed) entries kept their mode")
+        }
     }
 
     /// Start over: the unfinished merge's files move into its merged folder as

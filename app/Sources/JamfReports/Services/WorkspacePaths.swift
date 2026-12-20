@@ -601,9 +601,9 @@ enum WorkspacePaths {
     /// `components` under `workspace` as owner-only folders, walked by descriptor: each step is a
     /// `mkdirat` and an `openat` with O_NOFOLLOW from the folder before it, so a link or file
     /// that took a name after `confinedFolder` looked is refused (ENOTDIR with O_DIRECTORY,
-    /// ELOOP without), and nothing is made or re-moded through it, at any depth. The workspace
-    /// itself is followed (it may be a synced folder). A mode a share cannot take is logged and
-    /// the folder kept.
+    /// ELOOP without), and nothing is made or re-moded through it. The workspace itself is
+    /// followed (it may be a synced folder). A mode a share cannot take, or a folder this account
+    /// cannot open, is logged and the folder kept.
     static func makeOwnerOnlySubfolder(_ components: [String], under workspace: URL) throws {
         var dir = open(workspace.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard dir >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
@@ -613,7 +613,14 @@ enum WorkspacePaths {
             folder.appendPathComponent(name, isDirectory: true)
             if mkdirat(dir, name, 0o700) != 0, errno != EEXIST { throw mkdirFailure(folder.path, errno) }
             let next = openat(dir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard next >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            guard next >= 0 else {
+                let cause = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                // A link or a file at the name is refused; a folder this account cannot open
+                // (its mode, another owner) is as it was before: logged, and the walk ends.
+                if cause.code == .ELOOP || cause.code == .ENOTDIR { throw cause }
+                warnNotTightened(folder, cause)
+                return
+            }
             close(dir)
             dir = next
             if fchmod(dir, 0o700) != 0 {
