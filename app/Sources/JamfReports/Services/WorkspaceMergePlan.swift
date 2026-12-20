@@ -426,7 +426,7 @@ private final class Builder {
             } catch {
                 throw WorkspaceMergePlan.PlanError.unreadable(
                     area: "config", reason: "\(ConfigSchema.displayText(ws.lastPathComponent))/config.yaml: "
-                        + error.localizedDescription)
+                        + ConfigLoader.screenText(for: error))
             }
         }
         func canonical(_ value: Any?) -> Data? {

@@ -126,7 +126,10 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
                         && !$0.contains("loadFleetDevices")
                 }
             let text = lines.joined(separator: "\n")
-            guard text.contains("FleetScope.load(") || text.contains("ScreenLoad.scope(") else {
+            // `FleetScope(config:)` is the card that decodes config.yaml once and builds its scope
+            // from that decode instead of loading it again.
+            guard text.contains("FleetScope.load(") || text.contains("ScreenLoad.scope(")
+                || text.contains("FleetScope(config:") else {
                 continue
             }
             readers.append(url.lastPathComponent)

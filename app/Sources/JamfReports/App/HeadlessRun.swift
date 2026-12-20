@@ -571,7 +571,7 @@ private func scheduledRunSingleBody(
             }
             return exit
         } catch {
-            let errorDesc = error.englishDescription
+            let errorDesc = ConfigLoader.logText(for: error)
             let message = LogRedactor.redact(
                 "[error] scheduled backup failed for '\(profile)': \(errorDesc)")
             fputs(message + "\n", stderr)
@@ -812,7 +812,7 @@ private func scheduledRunSingleBody(
         progress.ranToEnd = true
         return 0
     } catch {
-        let errorDesc = error.englishDescription
+        let errorDesc = ConfigLoader.logText(for: error)
         let message = LogRedactor.redact("[error] '\(profile)': \(errorDesc)")
         fputs(message + "\n", stderr)
         recorder?.record(message)
@@ -1043,7 +1043,7 @@ func runCheck(profile: String) -> Int32 {
         return 1
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
-    guard FileManager.default.fileExists(atPath: configURL.path) else {
+    guard ConfigLoader.isPresent(configURL) else {
         fputs("[error] config.yaml not found at \(configURL.path)\n", stderr)
         return 1
     }
@@ -1085,7 +1085,7 @@ func runCheck(profile: String) -> Int32 {
         // report, same rules, one implementation.
         return printDoctorReport(ConfigDoctorService.run(profile: profile))
     } catch {
-        fputs(LogRedactor.redact("[error] \(error.englishDescription)") + "\n", stderr)
+        fputs(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))") + "\n", stderr)
         return 1
     }
 }
@@ -1159,7 +1159,7 @@ func runSchoolCheck(profile: String) -> Int32 {
         return 1
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
-    guard FileManager.default.fileExists(atPath: configURL.path) else {
+    guard ConfigLoader.isPresent(configURL) else {
         fputs("[error] config.yaml not found at \(configURL.path)\n", stderr)
         return 1
     }
@@ -1177,7 +1177,7 @@ func runSchoolCheck(profile: String) -> Int32 {
         }
         return 0
     } catch {
-        fputs(LogRedactor.redact("[error] \(error.englishDescription)") + "\n", stderr)
+        fputs(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))") + "\n", stderr)
         return 1
     }
 }

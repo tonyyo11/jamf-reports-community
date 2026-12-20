@@ -1137,7 +1137,8 @@ enum DiagnosticBundleService {
     private static func collectConfig(
         from configURL: URL, into staging: URL, redactor: DiagnosticRedactor?
     ) throws -> [ManifestEntry] {
-        guard FileManager.default.fileExists(atPath: configURL.path) else { return [] }
+        // `isPresent` is an `lstat`: a dangling link is listed as skipped, not left out.
+        guard ConfigLoader.isPresent(configURL) else { return [] }
         if isSymlink(configURL) {
             return [.skipped(path: "config.yaml", reason: "symlink — skipped")]
         }

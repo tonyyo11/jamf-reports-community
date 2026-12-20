@@ -296,7 +296,7 @@ enum WorkspacePaths {
         var errorDescription: String? {
             switch self {
             case .invalidProfile(let p): ProfileName.invalidMessage(p)
-            case .configReadError(let u, let e): "Could not read config at \(u.lastPathComponent): \(e.englishDescription)"
+            case .configReadError(let u, let e): "Could not read config at \(u.lastPathComponent): \(ConfigLoader.logText(for: e))"
             case .resolutionEscaped(let val, let root): "Path '\(val)' escapes workspace root \(root.lastPathComponent)"
             case .disallowedAbsolutePath(let u): "Disallowed absolute path: \(u.path)"
             case .worldReadableFolder(let u): "World-readable folder: \(u.path)"

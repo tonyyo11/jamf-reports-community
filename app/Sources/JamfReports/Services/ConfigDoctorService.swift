@@ -69,9 +69,7 @@ enum ConfigDoctorService {
             let url = try ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot)
             config = try ConfigLoader.load(from: url)
         } catch let error as ConfigLoader.LoadError {
-            parseError = error.keyPathDetail
-                ?? error.errorDescription
-                ?? L("config could not be parsed")
+            parseError = error.keyPathDetail ?? ConfigLoader.screenText(for: error)
         } catch {
             parseError = error.localizedDescription
         }

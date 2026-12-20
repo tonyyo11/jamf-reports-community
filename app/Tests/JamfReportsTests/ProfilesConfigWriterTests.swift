@@ -109,6 +109,23 @@ final class ProfilesConfigWriterTests: XCTestCase {
         XCTAssertEqual(try readBack(), bad)
     }
 
+    /// A config.yaml that is a link is not read, so the block is not written; the reason is
+    /// shown on a screen without the link's path.
+    func testALinkedConfigIsRefusedAsALinkWithNoPath() throws {
+        let target = root.appendingPathComponent("outside.yaml")
+        try "thresholds:\n  stale_device_days: 45\n".write(
+            to: target, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: configURL, withDestinationURL: target)
+        XCTAssertThrowsError(try save(.platform, "\(ws)-API")) {
+            guard case .configDoesNotLoad(let reason)? = $0 as? ProfilesConfigWriter.WriteError
+            else { return XCTFail("wrong error \($0)") }
+            XCTAssertTrue(reason.contains("is a link to another file"), reason)
+            XCTAssertFalse(reason.contains(root.lastPathComponent), "no path: \(reason)")
+        }
+        XCTAssertEqual(
+            try String(contentsOf: target, encoding: .utf8), "thresholds:\n  stale_device_days: 45\n")
+    }
+
     func testProtectOnWithNoProfileIsRefusedAndUnchanged() throws {
         let text = "protect:\n  enabled: true\n"
         try write(text)

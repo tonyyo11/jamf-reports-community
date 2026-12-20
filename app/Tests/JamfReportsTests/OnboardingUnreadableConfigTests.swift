@@ -77,7 +77,13 @@ final class OnboardingUnreadableConfigTests: XCTestCase {
     func testADanglingLinkAtConfigYamlStopsTheStepAndSurvives() throws {
         try linkDangling()
         let flow = flow()
-        assertUnreadable { try flow.createWorkspace() }
+        XCTAssertThrowsError(try flow.createWorkspace()) {
+            guard case OnboardingFlow.FlowError.configUnreadable(_, let detail) = $0 else {
+                return XCTFail("expected configUnreadable, got \($0)")
+            }
+            XCTAssertTrue(detail?.contains("is a link") == true, "names the link: \(detail ?? "nil")")
+            XCTAssertFalse(detail?.contains(root.path) == true, "no path: \(detail ?? "nil")")
+        }
         XCTAssertFalse(flow.workspaceCreated)
         XCTAssertEqual(
             try FileManager.default.destinationOfSymbolicLink(atPath: configURL.path),

@@ -700,7 +700,7 @@ final class WorkspaceStore {
     /// screens read; without it they show the defaults until Config is opened.
     func loadConfigReportingError() async {
         do { try await loadConfig() } catch {
-            configError = error.localizedDescription
+            configError = ConfigLoader.screenText(for: error)
         }
     }
 

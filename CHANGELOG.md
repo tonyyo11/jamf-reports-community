@@ -255,6 +255,7 @@ versions in this repository map to git tags.
 - The Overview's Security Agents tiles say where their count comes from: "47 of 100 Macs · connected, per Jamf Pro". Security › Security coverage names its rows "In Jamf Protect" and "In Jamf Security Cloud", since they count the Macs each product lists, so the two figures for Jamf Protect no longer look like a disagreement.
 - The Management Settings tab gains a Restricted software section: the number of restricted-software records the login can read.
 - Group hygiene shows a dash in Members for a group the app has no member count for, where it showed a red 0, and sorts it last. A group the platform inventory lists with 0 members still shows 0.
+- A workspace's `config.yaml` that is a symbolic link, or a file with a second hard link, is no longer read. Since 2.10.1 the app read through such a link; now it reads the file only from inside the workspace folder. The Config tab, the doctor and the commands say that `config.yaml` is a link and what to do (replace the link with a copy of the file), and a scheduled run stops with the same words and exits 1, with no failure card. A workspace folder that is itself a link still loads, and jamf-cli's own config file is not affected.
 
 ### Removed
 

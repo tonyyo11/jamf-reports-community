@@ -142,7 +142,7 @@ final class CLIProductGuardTests: XCTestCase {
         XCTAssertThrowsError(try routingConfig(profile: slug))
         XCTAssertNotNil(ProBackup.readConfig(profile: slug).failure)
         let device = await Device.refusal(profile: slug)
-        XCTAssertTrue(device?.contains("config.yaml does not decode") == true, device ?? "nil")
+        XCTAssertTrue(device?.contains("config.yaml is a link") == true, device ?? "nil")
         XCTAssertNil(try routingConfig(profile: "no-such-ws"), "a missing file still collects")
     }
 

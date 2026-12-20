@@ -526,17 +526,39 @@ final class ConfigServiceTests: XCTestCase {
         try FileManager.default.removeItem(at: configURL)
         try FileManager.default.createSymbolicLink(at: configURL, withDestinationURL: target)
 
-        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        XCTAssertThrowsError(try ConfigService.load(profile: profile, workspaceRoot: root)) {
+            guard case ConfigLoader.LoadError.linked = $0 else {
+                return XCTFail("a linked config.yaml is not read: \($0)")
+            }
+        }
+        // A save from state read before the file became a link still refuses it.
         XCTAssertThrowsError(
             try ConfigService.save(
                 profile: profile,
-                state: loaded.state,
-                existingDocument: loaded.document,
+                state: .defaultState,
+                existingDocument: nil,
                 workspaceRoot: root)
         ) { error in
             guard case ConfigService.ConfigError.symlinkDestination = error else {
                 XCTFail("expected symlinkDestination, got \(error)")
                 return
+            }
+        }
+    }
+
+    /// A link that leads nowhere is not "no config.yaml yet": `load` refuses it as a link
+    /// instead of the store applying the defaults with no message.
+    func testLoadRefusesADanglingConfigLinkAsALinkNotAsMissing() throws {
+        let root = try temporaryWorkspaceRoot()
+        let profile = "dangling-test-\(UUID().uuidString.lowercased())"
+        try writeConfig("columns: {}\n", profile: profile, root: root)
+        let configURL = try ConfigService.configURL(for: profile, workspaceRoot: root)
+        try FileManager.default.removeItem(at: configURL)
+        try FileManager.default.createSymbolicLink(
+            at: configURL, withDestinationURL: root.appendingPathComponent("gone.yaml"))
+        XCTAssertThrowsError(try ConfigService.load(profile: profile, workspaceRoot: root)) {
+            guard case ConfigLoader.LoadError.linked = $0 else {
+                return XCTFail("expected .linked, got \($0)")
             }
         }
     }
