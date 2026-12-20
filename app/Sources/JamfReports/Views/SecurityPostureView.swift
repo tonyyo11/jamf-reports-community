@@ -869,14 +869,17 @@ struct ScoreBreakdownList: View {
 }
 
 /// The empty state with every Mac left out: the line that says so and the Action Items card
-/// under it, P0 and P1 being counts over every Mac. The demo snapshot never reaches it.
+/// under it, P0 and P1 being counts over every Mac. The demo snapshot never reaches it. The
+/// note names the two figures the real load always adds, so the whole-fleet sentence shows.
 #Preview("Security Posture: every Mac left out") {
     let demo = DemoData.securityPostureSnapshot
     let snapshot = SecurityPostureService.Snapshot(
         totalDevices: 0, fileVaultEncrypted: nil, sipEnabled: nil, firewallEnabled: nil,
         gatekeeperEnabled: nil, osVersions: [], sourceFile: nil, snapshotDate: demo.snapshotDate,
         wholeFleetCounts: demo.fleetCounts,
-        scopeNote: FleetScopeNote(macsLeftOut: demo.totalDevices))
+        scopeNote: FleetScopeNote(
+            macsLeftOut: demo.totalDevices,
+            wholeFleetFigures: [L("Action Items"), L("Agent coverage")]))
     return SecurityPostureView(pinned: snapshot)
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)

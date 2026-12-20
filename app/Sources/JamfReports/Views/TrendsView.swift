@@ -541,9 +541,9 @@ struct TrendsView: View {
 @MainActor
 func trendsPreview(
     _ metric: TrendSeries.Metric = .stability, unmanagedLeftOut: Bool = false,
-    height: CGFloat = 1400
+    height: CGFloat = 1400, school: Bool = false
 ) -> some View {
-    let workspace = WorkspaceStore(demoMode: true)
+    let workspace = school ? schoolPreviewWorkspace() : WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = unmanagedLeftOut
     return TrendsView(metric: metric, opening: OpeningFigureState(done: true))
         .environment(workspace)
@@ -557,6 +557,9 @@ func trendsPreview(
 /// Tall enough to show the note and the chart under the metric picker at the narrowest width.
 #Preview("Trends: Macs left out, note above the chart") {
     trendsPreview(unmanagedLeftOut: true, height: 2_600)
+}
+#Preview("Trends: School, devices left out") {
+    trendsPreview(unmanagedLeftOut: true, height: 2_600, school: true)
 }
 #Preview("Trends: a product's own count") {
     trendsPreview(.securityCloudDevices, unmanagedLeftOut: true)

@@ -176,6 +176,7 @@ struct PresentNotShownList: View {
 struct PresentPreviewHost: View {
     let profile: String?
     let step: PresentStep
+    var unmanagedLeftOut = false
     @State private var controller = PresentController()
     @State private var workspace = WorkspaceStore(demoMode: true)
 
@@ -185,6 +186,7 @@ struct PresentPreviewHost: View {
             .preferredColorScheme(.dark)
             .task {
                 if let profile { workspace.setProfile(profile) }
+                workspace.configState.excludeUnmanaged = unmanagedLeftOut
                 controller.open(workspace: workspace)
                 await controller.startTask?.value
                 controller.session?.step = step
@@ -206,6 +208,16 @@ struct PresentPreviewHost: View {
 
 #Preview("Present: School") {
     PresentPreviewHost(profile: DemoData.schoolWorkspace, step: .stand)
+        .frame(width: 960, height: 640)
+}
+
+#Preview("Present: unmanaged left out") {
+    PresentPreviewHost(profile: nil, step: .stand, unmanagedLeftOut: true)
+        .frame(width: 960, height: 640)
+}
+
+#Preview("Present: School, unmanaged left out") {
+    PresentPreviewHost(profile: DemoData.schoolWorkspace, step: .stand, unmanagedLeftOut: true)
         .frame(width: 960, height: 640)
 }
 #endif

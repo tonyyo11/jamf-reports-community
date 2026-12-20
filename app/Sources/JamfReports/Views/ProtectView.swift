@@ -1454,16 +1454,28 @@ private struct ProtectAlertsSeverityExport: View {
 
 /// The demo part under the Security host, dark, at the minimum page width.
 @MainActor
-func protectPartPreview(unmanagedLeftOut: Bool = false) -> some View {
+func protectPartPreview(
+    unmanagedLeftOut: Bool = false, height: CGFloat = 1400, from top: CGFloat = 0
+) -> some View {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = unmanagedLeftOut
     return PartHostView(selection: .constant(.protectDashboard))
         .environment(workspace)
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 1400)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: height)
+        .offset(y: -top)
+        .frame(
+            width: PageScaffold<EmptyView>.minSupportedWidth, height: height - top,
+            alignment: .top)
+        .clipped()
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Jamf Protect") { protectPartPreview() }
 #Preview("Jamf Protect: unmanaged left out") { protectPartPreview(unmanagedLeftOut: true) }
+/// The Computers grid, whose second line indents past the agent columns: the page drawn tall
+/// and shown from the grid's top, so the render is not scaled down to fit.
+#Preview("Jamf Protect: computers grid") {
+    protectPartPreview(unmanagedLeftOut: true, height: 3_600, from: 2_350)
+}
 #endif

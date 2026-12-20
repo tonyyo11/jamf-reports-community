@@ -242,6 +242,13 @@ struct SchoolOverviewView: View {
         SchoolOverviewView(), sorts: [:], height: 4_800, workspace: schoolPreviewWorkspace())
 }
 
+/// The unmanaged switch on: the device tiles' scope note at the top of the page.
+#Preview("School Overview: unmanaged left out") {
+    let workspace = schoolPreviewWorkspace()
+    workspace.configState.excludeUnmanaged = true
+    return sortedPagePreview(SchoolOverviewView(), sorts: [:], height: 1_400, workspace: workspace)
+}
+
 #Preview("School Overview, enrollment sorted by status") {
     sortedPagePreview(
         SchoolOverviewView(), sorts: ["tableSort.school.ade": "status:asc"], height: 4_800,
