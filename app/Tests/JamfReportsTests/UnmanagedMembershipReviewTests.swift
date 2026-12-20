@@ -456,6 +456,10 @@ final class UnmanagedMembershipReviewTests: XCTestCase {
         let off = await store(exclude: false), scoped = await store(exclude: true)
         XCTAssertEqual(off.staleWithoutBinaryCount(), 5, "every never-inventoried Mac")
         XCTAssertEqual(scoped.staleWithoutBinaryCount(), kept.count)
+        // The Fleet band sentence counts the same Macs through `noBinaryMacs(in:)`.
+        XCTAssertEqual(off.noBinaryMacs(in: .neverSeen), 5)
+        XCTAssertEqual(scoped.noBinaryMacs(in: .neverSeen), kept.count,
+                       "the band sentence counts the Macs the summary keeps")
         XCTAssertEqual(scoped.macRecords.filter(\.isBinaryMissing).count, 5,
                        "the binary-missing finding keeps every Mac, as the scope says")
     }

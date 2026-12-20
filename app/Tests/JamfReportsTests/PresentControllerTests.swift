@@ -284,17 +284,24 @@ final class PresentControllerTests: XCTestCase {
 
     /// A workspace folder whose config.yaml has the switch `on`, as the saved file.
     private func workspaceWithScope(on: Bool) throws {
+        try workspace(config: "devices:\n  exclude_unmanaged: \(on)\n")
+    }
+
+    /// A workspace folder whose config.yaml holds `config`; returns the folder.
+    @discardableResult
+    private func workspace(config: String) throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("JRC-PresentScope-\(UUID().uuidString)", isDirectory: true)
         let folder = root.appendingPathComponent("Jamf-Reports/present-test", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try "devices:\n  exclude_unmanaged: \(on)\n".write(
+        try config.write(
             to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.appendingPathComponent("Jamf-Reports").path, 1)
         addTeardownBlock {
             unsetenv("JRC_TEST_WORKSPACES_ROOT")
             try? FileManager.default.removeItem(at: root)
         }
+        return folder
     }
 
     func testOpeningReadsNoConfigOnTheMainActorAndTheLoadReadsTheSavedScope() throws {
@@ -318,6 +325,9 @@ final class PresentControllerTests: XCTestCase {
         let session = try XCTUnwrap(controller.session)
         XCTAssertTrue(session.settings.scope.excludesUnmanaged)
         XCTAssertNotNil(session.snapshot)
+        XCTAssertFalse(
+            try XCTUnwrap(session.snapshot).scopeNotes.isEmpty,
+            "the snapshot is made after the load's scope lands, so it carries that scope's note")
 
         let plain = PresentController(
             registry: FakeRegistry(), summaryCheck: { _ in true }, loader: { _, _ in Self.load() })
@@ -325,5 +335,26 @@ final class PresentControllerTests: XCTestCase {
         await plain.startTask?.value
         XCTAssertFalse(try XCTUnwrap(plain.session).settings.scope.excludesUnmanaged,
                        "a load with no scope leaves the opening one")
+        XCTAssertTrue(try XCTUnwrap(plain.session?.snapshot).scopeNotes.isEmpty)
+    }
+
+    /// A config.yaml that cannot be read is a scope the load reports as unreadable, and the
+    /// snapshot made after it says so instead of presenting the whole fleet as counted.
+    func testAnUnreadableConfigReachesThePresentSnapshotAsItsNote() async throws {
+        // A folder where the file belongs is not a regular file: the reader cannot open it.
+        let file = try workspace(config: "").appendingPathComponent("config.yaml")
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        let load = PresentController.load(profile: "present-test", isSchool: false)
+        XCTAssertEqual(load.scope?.unreadable, true)
+        var withScope: PresentLoad = Self.load()
+        withScope.scope = load.scope
+        let controller = PresentController(
+            registry: FakeRegistry(), summaryCheck: { _ in true },
+            loader: { [withScope] _, _ in withScope })
+        controller.open(workspace: liveWorkspace())
+        await controller.startTask?.value
+        let notes = try XCTUnwrap(controller.session?.snapshot).scopeNotes
+        XCTAssertEqual(notes, [try XCTUnwrap(load.scope?.unreadableNote)])
     }
 }

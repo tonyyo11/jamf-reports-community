@@ -42,6 +42,19 @@ final class FleetRollupWithheldNoteTests: XCTestCase {
         + "compared (Macs with no usable date, a date in the future or no Jamf binary were "
         + "counted at one end and left out at the other), so it shows no previous value or change."
 
+    /// The three families a scope withhold names, one per way the two figure sets can differ.
+    func testTheRowsAScopeWithholdNamesFollowWhichSetDidNotCompare() {
+        XCTAssertEqual(
+            FleetRollup.scopeRows(macsComparable: false, securityComparable: false),
+            Self.bothRows)
+        XCTAssertEqual(
+            FleetRollup.scopeRows(macsComparable: false, securityComparable: true),
+            Self.macRows)
+        XCTAssertEqual(
+            FleetRollup.scopeRows(macsComparable: true, securityComparable: false),
+            Self.shareRows, "the default arm: the Macs compare, the security figures do not")
+    }
+
     private func day(
         _ date: String, scope: RecordedFleetScope? = nil, devices: Int = 10,
         patchBasis: String? = nil, scoreBasis: String? = nil, staleDays: Int? = nil
