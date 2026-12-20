@@ -507,30 +507,17 @@ final class OnboardingFlow {
             throw FlowError.profileCaseConflict(existing: existing)
         }
 
-        let fm = FileManager.default
-        let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
-        let paths = [
-            ProfileService.workspacesRoot(),
-            workspace,
-            workspace.appendingPathComponent("jamf-cli-data", isDirectory: true),
-            workspace.appendingPathComponent("Generated Reports", isDirectory: true),
-            workspace.appendingPathComponent("automation", isDirectory: true),
-            workspace.appendingPathComponent("automation/logs", isDirectory: true),
-            workspace.appendingPathComponent("snapshots", isDirectory: true),
-        ]
-
-        let isNew = !fm.fileExists(atPath: workspace.path)
-        for url in paths {
-            try fm.createDirectory(at: url, withIntermediateDirectories: true, attributes: attrs)
-            try? fm.setAttributes(attrs, ofItemAtPath: url.path)
-        }
+        let isNew = WorkspacePaths.isNewWorkspace(workspace)
+        try WorkspacePaths.createWorkspaceFolders(
+            at: workspace, root: ProfileService.workspacesRoot())
 
         // Spotlight exclusion (security audit C-02): without this marker, the
         // workspace contents (device serials, usernames, compliance findings)
         // get indexed and become queryable system-wide via `mdfind`, leak via
         // universal search, and end up in iCloud / Time Machine metadata.
-        // `.metadata_never_index` is the documented opt-out for `mdimport`. Only into a folder
-        // made now: one that was there keeps what its owner chose (the migration backfills).
+        // `.metadata_never_index` is the documented opt-out for `mdimport`. Only into a workspace
+        // with no config.yaml yet: one that has it keeps what its owner chose (the migration
+        // backfills).
         if isNew { WorkspaceMigration.dropNeverIndexMarker(at: workspace) }
 
         // Backfill: tighten any 0644 artifacts a previous version of the app

@@ -2835,8 +2835,9 @@ try await ReportEngine.inventoryCSV(
             if let known { kind = known } else {
                 kind = await Task.detached { ProfilesConfigWriter.NewWorkspace.of(profile) }.value
             }
+            let wrote: Bool
             do {
-                try ReportEngine.initializeWorkspace(
+                wrote = try ReportEngine.initializeWorkspace(
                     profile: profile,
                     workspacesRoot: ProfileService.workspacesRoot(),
                     kind: kind,
@@ -2852,6 +2853,14 @@ try await ReportEngine.inventoryCSV(
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
+            }
+            // A config.yaml a peer's sync landed first is theirs: this call did not write it, so
+            // it does not edit it; the next collect reconciles it as it does any existing file.
+            if !wrote {
+                onLine(.init(timestamp: Date(), level: .info,
+                             text: "[info] config.yaml came from another Mac while the workspace "
+                                + "was set up; left as it is"))
+                return
             }
         }
         try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
