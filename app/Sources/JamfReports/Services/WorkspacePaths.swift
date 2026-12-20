@@ -532,15 +532,18 @@ enum WorkspacePaths {
                 // The folder just made, not a link that took its name since.
                 fchmodat(AT_FDCWD, url.path, 0o700, AT_SYMLINK_NOFOLLOW)
             } else if errno != EEXIST {
-                throw mkdirFailure(url.path, errno)
+                throw mkdirFailure(url.path)
             }
         }
     }
 
-    private static func mkdirFailure(_ path: String, _ code: Int32) -> CocoaError {
+    /// The failure of a `mkdir` that just returned -1. `errno` is read before the path is spelled:
+    /// spelling it can run code that resets `errno`, which a caller passing both would not see.
+    static func mkdirFailure(_ path: @autoclosure () -> String) -> CocoaError {
+        let code = errno
         let cause = POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
         return CocoaError(.fileWriteUnknown, userInfo: [
-            NSFilePathErrorKey: path, NSUnderlyingErrorKey: cause])
+            NSFilePathErrorKey: path(), NSUnderlyingErrorKey: cause])
     }
 
     /// `folder` as a real owner-only (0700) folder, for per-user output such as
@@ -617,7 +620,7 @@ enum WorkspacePaths {
         var folder = workspace
         for name in components {
             folder.appendPathComponent(name, isDirectory: true)
-            if mkdirat(dir, name, 0o700) != 0, errno != EEXIST { throw mkdirFailure(folder.path, errno) }
+            if mkdirat(dir, name, 0o700) != 0, errno != EEXIST { throw mkdirFailure(folder.path) }
             let next = openat(dir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
             guard next >= 0 else {
                 let cause = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
