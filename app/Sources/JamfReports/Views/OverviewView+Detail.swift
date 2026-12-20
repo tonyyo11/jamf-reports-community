@@ -425,7 +425,8 @@ extension OverviewView {
     struct RelatedDestination: Identifiable, Equatable {
         let tab: Tab
         let query: DeviceQuery?
-        var id: String { "\(tab.rawValue)|\(label ?? "")" }
+        /// From the tab and the query's conditions, never from `label`: that is translated text.
+        var id: String { "\(tab.rawValue)|\(query?.predicates.map { "\($0)" }.joined() ?? "")" }
 
         init(_ tab: Tab, query: DeviceQuery? = nil) {
             self.tab = tab

@@ -39,7 +39,7 @@ extension TrendsView {
 
     var heroPageHeader: some View {
         PageHeader(
-            kicker: L("Trends · \(range.rawValue)"),
+            kicker: L("Trends · \(range.label)"),
             breadcrumbs: [Breadcrumb(label: L("Overview"), action: { navigateToOverview() })],
             title: L("Historical Trends"),
             subtitle: L("Snapshot history · \(Self.summariesInRange(heroPoints.count))"),
@@ -50,7 +50,8 @@ extension TrendsView {
             WrappingRow {
                 SegmentedControl(
                     selection: $range,
-                    options: TrendRange.allCases.map { ($0, $0.rawValue, nil) }
+                    options: TrendRange.allCases.map { ($0, $0.label, nil) },
+                    spokenLabel: \.spokenLabel
                 )
                 PNPButton(title: isExporting ? L("Exporting…") : L("Export PNG"), icon: "arrow.down.circle") {
                     Task { await exportChartPNG() }

@@ -1697,6 +1697,21 @@ struct MetricLabelInputs: Equatable, Sendable {
 enum TrendRange: String, CaseIterable, Identifiable, Sendable {
     case w4 = "W4", w12 = "W12", w26 = "W26", w52 = "W52", all = "All"
     var id: String { rawValue }
+
+    /// The range as drawn on a picker. The raw value is what is stored and compared, so only
+    /// "All" is a word to translate; "W4" and the other week counts are written the same everywhere.
+    var label: String { LShown(rawValue) }
+
+    /// What VoiceOver says for the range, where the drawn "W4" would be read letter by letter.
+    var spokenLabel: String {
+        switch self {
+        case .w4: L("4 weeks")
+        case .w12: L("12 weeks")
+        case .w26: L("26 weeks")
+        case .w52: L("52 weeks")
+        case .all: L("All")
+        }
+    }
 }
 
 // MARK: - Sheet grouping for custom template selection
