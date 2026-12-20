@@ -66,6 +66,23 @@ final class ScoringWriteRefusalTests: XCTestCase {
         XCTAssertThrowsError(try store.saveEDRAgent("Falcon"))
     }
 
+    /// A file the read itself refuses (a second hard link) gives the card's own wording, not the
+    /// loader's English with the path.
+    func testAHardLinkedConfigIsRefusedInTheCardsWording() throws {
+        let (store, file) = try store(config: readable)
+        try FileManager.default.linkItem(
+            at: file, to: file.deletingLastPathComponent().appendingPathComponent("copy.yaml"))
+        XCTAssertThrowsError(
+            try store.saveScoreFactors(SecurityScoreFactor.nativeDefaults)
+        ) { error in
+            guard case SecurityPolicyConfigWriter.WriteError.configUnreadable(let text) = error
+            else { return XCTFail("expected configUnreadable, got \(error)") }
+            XCTAssertTrue(text.contains("hard link"), text)
+            XCTAssertFalse(text.contains(file.path), "no path in the card's banner")
+        }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), readable)
+    }
+
     func testTheLevelPickersStillSaveOverAFileThatDoesNotLoad() throws {
         let (store, file) = try store(config: unreadable)
         try store.saveSecurityLevel(.ignore, for: .sip)
