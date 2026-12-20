@@ -99,6 +99,9 @@ final class DiagnosticBundleSourceTimingTests: XCTestCase {
             _ = DiagnosticBundleService.collectSourceTiming(
                 from: url, into: staging, redactor: redactor)
             let data = try Data(contentsOf: staging.appendingPathComponent("source-timing.json"))
+            let text = String(decoding: data, as: UTF8.self)
+            XCTAssertEqual(
+                text.contains("acme-protect"), redactor == nil, "the name appears nowhere else")
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
             return try XCTUnwrap((object["commands"] as? [[String: Any]])?.first)
         }
