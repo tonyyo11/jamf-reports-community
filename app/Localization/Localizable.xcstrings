@@ -11294,6 +11294,92 @@
         }
       }
     },
+    "%@ — background runs use safe values until you confirm · +%lld to review" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – Hintergrundläufe verwenden sichere Werte, bis Sie bestätigen · +%lld zu prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — background runs use safe values until you confirm · +%2$lld to review"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — las ejecuciones en segundo plano usan valores seguros hasta que lo confirme · +%lld por revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — les exécutions en arrière-plan utilisent des valeurs sûres jusqu’à votre confirmation · +%lld à examiner"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — le esecuzioni in background usano valori sicuri finché non si conferma · +%lld da rivedere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — 確認するまで、バックグラウンド実行では安全な値が使用されます · 確認待ち +%lld 件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — as execuções em segundo plano usam valores seguros até você confirmar · +%lld para revisar"
+          }
+        }
+      }
+    },
+    "%@ — in use now; review them in Config Doctor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – derzeit in Gebrauch; in Config Doctor prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — en uso ahora; revíselos en Config Doctor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — utilisées actuellement ; examinez-les dans Config Doctor"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — in uso ora; rivederli in Config Doctor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — 現在使用中です。Config Doctor で確認してください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — em uso agora; revise-os no Config Doctor"
+          }
+        }
+      }
+    },
     "%@ — not attempted yet on this workspace" : {
       "localizations" : {
         "de" : {
@@ -148730,6 +148816,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A configuração compartilhada precisa ser confirmada neste Mac"
+          }
+        }
+      }
+    },
+    "Shared config values to review on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilte Konfigurationswerte, die auf diesem Mac zu prüfen sind"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores de la configuración compartida que debe revisar en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeurs de la config partagée à examiner sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valori della configurazione condivisa da rivedere su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで確認が必要な共有設定の値"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valores da configuração compartilhada para revisar neste Mac"
           }
         }
       }

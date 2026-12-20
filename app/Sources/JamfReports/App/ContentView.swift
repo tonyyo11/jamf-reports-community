@@ -122,6 +122,8 @@ struct ContentView: View {
                             automationIssues: workspace.automationHealthIssues,
                             isRemediating: workspace.isRemediatingFreshness,
                             sharedConfigKeys: AutomationHealthModel.shared.sharedConfigKeys,
+                            firstSightReviewKeys:
+                                AutomationHealthModel.shared.firstSightReviewKeys,
                             automationFolderRefused:
                                 AutomationHealthModel.shared.automationFolderRefused,
                             onOpenAutomation: { land(.schedules) },

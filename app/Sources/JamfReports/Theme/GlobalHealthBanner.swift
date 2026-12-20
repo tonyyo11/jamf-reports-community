@@ -18,6 +18,9 @@ struct GlobalHealthBanner: View {
     let isRemediating: Bool
     /// Shared-config keys waiting for a Confirm on this Mac (`SharedConfigPin`).
     var sharedConfigKeys: [String] = []
+    /// Shared-config keys this Mac took at first sight and uses now, waiting for one
+    /// acknowledgement in Config Doctor.
+    var firstSightReviewKeys: [String] = []
     /// The active workspace's `automation` folder is a link (`AutomationStateFile`).
     var automationFolderRefused = false
     /// Opens the Automation screen, where the detail and the manual controls are.
@@ -47,8 +50,8 @@ struct GlobalHealthBanner: View {
             )
         } else if let headline = Self.headline(
             freshness: freshnessIssues, automation: automationIssues,
-            sharedConfig: sharedConfigKeys, automationFolderRefused: automationFolderRefused,
-            attention: attentionItems
+            sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
+            automationFolderRefused: automationFolderRefused, attention: attentionItems
         ) {
             banner(
                 icon: headline.icon,
@@ -58,6 +61,7 @@ struct GlobalHealthBanner: View {
                 action: bannerAction(),
                 onDismiss: Self.attentionLeads(
                     freshness: freshnessIssues, sharedConfig: sharedConfigKeys,
+                    firstSightReview: firstSightReviewKeys,
                     automationFolderRefused: automationFolderRefused, attention: attentionItems)
                     ? onDismissAttention : nil
             )
@@ -69,8 +73,8 @@ struct GlobalHealthBanner: View {
     private func bannerAction() -> InlineBannerAction {
         switch Self.primaryAction(
             freshness: freshnessIssues, canCollect: onCollectNow != nil,
-            sharedConfig: sharedConfigKeys, automationFolderRefused: automationFolderRefused,
-            attention: attentionItems
+            sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
+            automationFolderRefused: automationFolderRefused, attention: attentionItems
         ) {
         case .openBackups:
             return InlineBannerAction(
@@ -168,16 +172,17 @@ struct GlobalHealthBanner: View {
         freshness: [DataFreshnessIssue],
         canCollect: Bool,
         sharedConfig: [String] = [],
+        firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
         attention: [AttentionItem] = []
     ) -> PrimaryAction {
         // The Doctor-driven entries rank below failing kinds, so the button follows the headline.
-        if !sharedConfig.isEmpty || automationFolderRefused,
+        if !sharedConfig.isEmpty || !firstSightReview.isEmpty || automationFolderRefused,
            !freshness.contains(where: { $0.kind == .failing }) {
             return .openConfigDoctor
         }
         if attentionLeads(
-            freshness: freshness, sharedConfig: sharedConfig,
+            freshness: freshness, sharedConfig: sharedConfig, firstSightReview: firstSightReview,
             automationFolderRefused: automationFolderRefused, attention: attention),
            let top = attention.first {
             switch top.code.destination {
@@ -193,10 +198,11 @@ struct GlobalHealthBanner: View {
     /// Doctor-driven entries, above stale data.
     nonisolated static func attentionLeads(
         freshness: [DataFreshnessIssue], sharedConfig: [String],
+        firstSightReview: [String] = [],
         automationFolderRefused: Bool, attention: [AttentionItem]
     ) -> Bool {
-        !attention.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
-            && !freshness.contains { $0.kind == .failing }
+        !attention.isEmpty && sharedConfig.isEmpty && firstSightReview.isEmpty
+            && !automationFolderRefused && !freshness.contains { $0.kind == .failing }
     }
 
     // MARK: - Pure headline derivation
@@ -221,6 +227,7 @@ struct GlobalHealthBanner: View {
         freshness: [DataFreshnessIssue],
         automation: [AutomationHealthIssue],
         sharedConfig: [String] = [],
+        firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
         attention: [AttentionItem] = []
     ) -> Headline? {
@@ -248,7 +255,25 @@ struct GlobalHealthBanner: View {
                 icon: "lock.trianglebadge.exclamationmark",
                 tone: .warn,
                 text: L("Shared config needs confirming on this Mac"),
-                detail: L("\(named) — background runs use safe values until you confirm")
+                detail: firstSightReview.isEmpty
+                    ? L("\(named) — background runs use safe values until you confirm")
+                    : L("""
+                        \(named) — background runs use safe values until you confirm \
+                        · +\(firstSightReview.count) to review
+                        """)
+            )
+        }
+        // Values this Mac took at first sight work now; the entry asks for one answer in Config
+        // Doctor and ranks with the held keys, since both are answered there.
+        if !firstSightReview.isEmpty {
+            let named = withOverflow(
+                firstSightReview.prefix(maxNamedKinds).joined(separator: ", "),
+                extra: firstSightReview.count - min(firstSightReview.count, maxNamedKinds))
+            return Headline(
+                icon: "list.bullet.clipboard",
+                tone: .info,
+                text: L("Shared config values to review on this Mac"),
+                detail: L("\(named) — in use now; review them in Config Doctor")
             )
         }
         if automationFolderRefused {
@@ -360,3 +385,26 @@ struct GlobalHealthBanner: View {
         return withOverflow(named.joined(separator: ", "), extra: issues.count - named.count)
     }
 }
+
+#if DEBUG
+#Preview("First-sight review waiting") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        firstSightReviewKeys: ["notify.url", "notify.detail", "branding.logo_path"],
+        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Held keys with a review waiting") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        sharedConfigKeys: ["notify.url"],
+        firstSightReviewKeys: ["notify.detail", "branding.logo_path"],
+        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+#endif
