@@ -540,6 +540,35 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertNotNil(snapshot.sourceDates["update-device-failures"])
     }
 
+    /// A file with no `plan_total` and no `plan_state_summary` reports nothing about plans: the
+    /// 0 the decoder falls back to is no figure, so the plan tiles and the empty screen must
+    /// not read it as "no plans".
+    func testAFileThatDoesNotReportPlansIsNotSaidToHaveNone() throws {
+        func load(_ json: String) throws -> UpdateStatusService.Snapshot {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("us-plans-\(UUID().uuidString).json")
+            try Data(json.utf8).write(to: url)
+            addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+            return try XCTUnwrap(UpdateStatusService.load(from: url))
+        }
+        let silent = try load(#"[{"total": 0, "status_summary": []}]"#)
+        XCTAssertFalse(silent.planTotalReported)
+        XCTAssertNil(silent.plansCompletedFromStates, "no plan figures: unknown, not 0")
+        XCTAssertNil(silent.plansFailedFromStates)
+        XCTAssertFalse(silent.collectedWithNoData, "a file silent about plans is not 'no data'")
+
+        let none = try load(#"[{"total": 0, "status_summary": [], "plan_total": 0,"#
+            + #" "plan_state_summary": []}]"#)
+        XCTAssertTrue(none.planTotalReported)
+        XCTAssertEqual(none.plansCompletedFromStates, 0, "a reported 0 is a true 0")
+        XCTAssertTrue(none.collectedWithNoData)
+
+        let scan = try load(#"[{"total": 3, "status_summary": [], "error_devices": [],"#
+            + #" "failed_plans": []}]"#)
+        XCTAssertTrue(scan.scanFailuresAvailable)
+        XCTAssertFalse(scan.planTotalReported, "a scan file with no plan_total is silent too")
+    }
+
     func testAFailureScanThatCannotBeReadIsNotSaidToBeUnrun() throws {
         let tmp = FileManager.default.temporaryDirectory
         let statusURL = tmp.appendingPathComponent("us-ok-\(UUID().uuidString).json")

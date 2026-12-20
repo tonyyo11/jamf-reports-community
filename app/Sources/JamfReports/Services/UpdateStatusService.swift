@@ -28,6 +28,9 @@ struct UpdateStatusService: Sendable {
         var scanFailuresAvailable: Bool = false
         /// A failure scan file is on disk and could not be read or decoded.
         var scanFailuresUnreadable: Bool = false
+        /// The file carried `plan_total`. Without it `planTotal` is 0 for want of a figure, and
+        /// a screen must not read that 0 as "no plans".
+        var planTotalReported: Bool = true
 
         static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
             lhs.total == rhs.total
@@ -41,10 +44,13 @@ struct UpdateStatusService: Sendable {
                 && lhs.sourceDates == rhs.sourceDates
                 && lhs.scanFailuresAvailable == rhs.scanFailuresAvailable
                 && lhs.scanFailuresUnreadable == rhs.scanFailuresUnreadable
+                && lhs.planTotalReported == rhs.planTotalReported
         }
 
         /// A snapshot was read and Jamf Pro reported no update statuses and no plans.
-        var collectedWithNoData: Bool { sourceFile != nil && total == 0 && planTotal == 0 }
+        var collectedWithNoData: Bool {
+            sourceFile != nil && total == 0 && planTotal == 0 && planTotalReported
+        }
 
         /// Failed/exception plan count derived from `plan_state_summary`,
         /// which every update-status snapshot carries. This is the number the
@@ -58,7 +64,8 @@ struct UpdateStatusService: Sendable {
         /// Plans in a state whose kind `matches`; nil when plans exist but no state summary came
         /// with them, since the count is then unknown, not 0.
         private func plans(_ matches: (PlanStateKind) -> Bool) -> Int? {
-            guard !planStateBreakdown.isEmpty || planTotal == 0 else { return nil }
+            guard !planStateBreakdown.isEmpty || (planTotalReported && planTotal == 0)
+            else { return nil }
             return planStateBreakdown
                 .filter { matches(UpdateStatusService.planStateKind(for: $0.label)) }
                 .reduce(0) { $0 + $1.count }
@@ -175,7 +182,8 @@ struct UpdateStatusService: Sendable {
             sourceFile: url,
             snapshotDate: mtime,
             sourceDates: sourceDates,
-            scanFailuresAvailable: true
+            scanFailuresAvailable: true,
+            planTotalReported: failures.planTotal != nil
         )
     }
 
@@ -201,7 +209,8 @@ struct UpdateStatusService: Sendable {
             failedPlans: [],
             sourceFile: url,
             snapshotDate: mtime,
-            sourceDates: sourceDates
+            sourceDates: sourceDates,
+            planTotalReported: status.planTotal != nil
         )
     }
 

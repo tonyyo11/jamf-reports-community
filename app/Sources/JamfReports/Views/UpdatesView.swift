@@ -47,7 +47,8 @@ struct UpdatesView: View {
                     noUpdateDataState
                 // Plans with no device statuses are data too: one failed plan and no statuses
                 // showed "No update status data yet" over a collect five hours old.
-                } else if snapshot.total == 0 && snapshot.planTotal == 0 {
+                } else if snapshot.total == 0 && snapshot.planTotal == 0
+                            && snapshot.planTotalReported {
                     emptyState
                 } else {
                     kpiGrid
@@ -178,7 +179,7 @@ struct UpdatesView: View {
             // donut's percentages divide by it); "Plans Active" misnamed it.
             StatTile(
                 label: L("Total Plans"),
-                value: "\(snapshot.planTotal)",
+                value: snapshot.planTotalReported ? "\(snapshot.planTotal)" : "—",
                 sub: L("Update plans tracked"),
                 fillsHeight: true
             )
