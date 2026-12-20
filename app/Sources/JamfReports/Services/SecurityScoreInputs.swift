@@ -73,9 +73,12 @@ enum SecurityScoreInputs {
 
     /// The newest snapshots in `dataDir` that `factors` need. Unlike the summary writer it
     /// applies no cache-age gate, as with every report sheet
-    /// (`ReportEngine.loadLatestSnapshotData`). Off the main actor.
+    /// (`ReportEngine.loadLatestSnapshotData`). `computerDates` is the caller's one read of
+    /// the `computers` dates (`computerDates(for:dataDir:)`), also the source of the label
+    /// beside the share (`StaleRule.applied`), so the two cannot judge different files. Off the
+    /// main actor.
     nonisolated static func load(
-        dataDir: URL, factors: [SecurityScoreFactor], staleRule: StaleRule = StaleRule(days: 30),
+        dataDir: URL, factors: [SecurityScoreFactor], computerDates: ComputerDateIndex?,
         scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> Sources {
         let kinds = Set(factors.map(\.kind))
@@ -105,9 +108,7 @@ enum SecurityScoreInputs {
             sources.complianceRows = newest("device-compliance").flatMap {
                 try? JSONDecoder().decode([DeviceComplianceRow].self, from: $0)
             }?.filter { scope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: keys).isKept }
-            if staleRule.needsComputers {
-                sources.computerDates = computerDates(dataDir: dataDir)
-            }
+            sources.computerDates = computerDates
         }
         if !kinds.isDisjoint(with: [.mscp, .agent]) {
             sources.eaRows = newest("ea-results").flatMap { EAResultRow.decodeSnapshot($0).rows }
@@ -115,20 +116,15 @@ enum SecurityScoreInputs {
         return sources
     }
 
-    /// The dates of each Mac in the newest `computers` snapshot; nil when it is missing or does
-    /// not decode.
-    nonisolated static func computerDates(dataDir: URL) -> ComputerDateIndex? {
-        (try? ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: dataDir))
+    /// The dates of each Mac in the newest `computers` snapshot, read only when `rule` counts a
+    /// date the device-compliance rows lack; nil when it is missing or does not decode. The one
+    /// read behind a `checked_in` share and its label: pass the result to `load` and to
+    /// `rule.applied(computers:)`, which names the dates the share counted (the configured
+    /// basis, or the check-in alone with no snapshot). Off the main actor.
+    nonisolated static func computerDates(for rule: StaleRule, dataDir: URL) -> ComputerDateIndex? {
+        guard rule.needsComputers else { return nil }
+        return (try? ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: dataDir))
             .flatMap(ComputerDateIndex.init)
-    }
-
-    /// The rule the `checked_in` factor counts under (`StaleRule.applied`), for a label that
-    /// names its dates: the configured basis, or the check-in alone where it reads dates only
-    /// `computers` has and there is no snapshot. Off the main actor.
-    nonisolated static func checkedInRule(config: ReportConfig?, dataDir: URL) -> StaleRule {
-        let rule = config?.staleRule ?? StaleRule(days: 30)
-        return rule.needsComputers
-            ? rule.applied(computers: computerDates(dataDir: dataDir)) : rule
     }
 
     /// What each factor measured, keyed by `SecurityScoreFactor.key`; a factor without data is

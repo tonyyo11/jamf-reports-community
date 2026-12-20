@@ -1661,6 +1661,15 @@ extension DailySummary {
     /// Whether `activeDeviceCount` is the older count, every Mac that was not stale.
     var activeCountIsOlder: Bool { activeDeviceCount != nil && activeDefinition == .notStale }
 
+    /// The rule to word beside this day's stale and Active counts: the one they were measured
+    /// under (`staleRule`, the check-in alone when the configured basis needed a `computers`
+    /// snapshot the run lacked), else `configured` for a day that records none. A label that
+    /// names the configured rule beside a count read from a day states dates the count did not
+    /// use (`StaleRule.applied` is the same seam for the score's factor).
+    func countedRule(orElse configured: StaleRule) -> StaleRule {
+        staleRule?.rule ?? configured
+    }
+
     /// The Macs counted neither active nor stale: no usable date, a date in the future, or no
     /// Jamf binary. Nil on a day that cannot say, which shows nothing rather than "0".
     var unagedMacs: Int? {

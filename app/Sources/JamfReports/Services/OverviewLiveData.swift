@@ -312,7 +312,7 @@ enum OverviewLiveDataLoader {
     /// it drops "of N" and keeps the loader's share, over the Macs `ea-results` lists.
     static func wholeFleetMacs(of summary: DailySummary?, overviewUnmanaged: Int? = nil) -> Int {
         guard let summary else { return 0 }
-        guard let marker = summary.fleetScope, marker.macsKey != nil else {
+        guard let marker = summary.fleetScope, marker.scopesMacs else {
             return summary.totalDevices
         }
         guard marker.macsBase?.hasSuffix(DailySummary.managedOnlyBaseSuffix) == true else {

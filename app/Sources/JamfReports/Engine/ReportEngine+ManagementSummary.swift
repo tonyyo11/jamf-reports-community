@@ -45,10 +45,10 @@ struct ManagementSummary: Codable, Equatable, Sendable {
         [mdmProfileNotExpired, userApprovedMdm, automatedEnrollment, attested].compactMap { $0 }
     }
 
-    /// Every count is non-negative and no share has more met than judged; a damaged day is
-    /// refused whole (`DailySummary.numbersAreInRange`).
-    var isConsistent: Bool {
-        shares.allSatisfy { $0.met >= 0 && $0.of >= 0 && $0.met <= $0.of }
+    /// Whether a share can be true: counts that are not negative, no more met than judged, and
+    /// none past `SummaryJSONParser.maxSummaryNumber`. The reader keeps no other share.
+    static func isPlausible(_ share: MobileSummary.Share) -> Bool {
+        share.met >= 0 && share.met <= share.of && share.of <= SummaryJSONParser.maxSummaryNumber
     }
 }
 
@@ -56,7 +56,7 @@ struct ManagementSummary: Codable, Equatable, Sendable {
 extension ManagementSummary {
     /// The four shares of one `ManagementHealth`, the calculator the Health Audit card and the
     /// workbook read; nil when it judged none of them. The workbook, the HTML report and this
-    /// summary read one record per Mac (`ManagementReport.records`), as the card does.
+    /// summary read one record per Mac (`ManagementReport.merged`), as the card does.
     init?(health: ManagementHealth) {
         func share(_ finding: ManagementHealth.Finding, inverted: Bool) -> MobileSummary.Share? {
             health.figures[finding].map { figure in
@@ -72,21 +72,48 @@ extension ManagementSummary {
         if shares.isEmpty { return nil }
     }
 
+    /// A value that is not an object throws (the day reads it as no object, never as a refused
+    /// day); a figure that does not read, or cannot be true (`isPlausible`), costs its own line
+    /// (`RecordedFleetScope` reads its counts the same way).
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let text = try container.decodeIfPresent(String.self, forKey: .basis)
+        func share(_ key: CodingKeys) -> MobileSummary.Share? {
+            let value = (try? container.decodeIfPresent(MobileSummary.Share.self, forKey: key))
+                ?? nil
+            return value.flatMap { Self.isPlausible($0) ? $0 : nil }
+        }
+        let text = (try? container.decodeIfPresent(String.self, forKey: .basis)) ?? nil
         basis = text.flatMap { !$0.isEmpty && $0.count <= Self.maxBasisLength ? $0 : nil }
-        mdmProfileNotExpired = try container.decodeIfPresent(
-            MobileSummary.Share.self, forKey: .mdmProfileNotExpired)
-        userApprovedMdm = try container.decodeIfPresent(
-            MobileSummary.Share.self, forKey: .userApprovedMdm)
-        automatedEnrollment = try container.decodeIfPresent(
-            MobileSummary.Share.self, forKey: .automatedEnrollment)
-        attested = try container.decodeIfPresent(MobileSummary.Share.self, forKey: .attested)
+        mdmProfileNotExpired = share(.mdmProfileNotExpired)
+        userApprovedMdm = share(.userApprovedMdm)
+        automatedEnrollment = share(.automatedEnrollment)
+        attested = share(.attested)
     }
 }
 
 extension ReportEngine {
+    /// The newest `device-compliance` rows under the age rule `computers` is read by, which
+    /// complete the Macs' dates and flags as on the card. None when the report was not collected
+    /// or is past the limit; none, with a line in the run's log, when it is there and does not
+    /// read as a list.
+    private static func managementCompliance(
+        dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) -> [[String: Any]] {
+        for kind in CoreDashboard.complianceKinds {
+            guard let file = try? latestSnapshotURL(
+                kind: kind, dataDir: dataDir,
+                maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours, now: now)
+            else { continue }
+            guard let rows = snapshotRows(BoundedFile.readSnapshotLogged(file)) else {
+                ManagementReport.noteComplianceUnreadable(onLine: onLine)
+                return []
+            }
+            return rows
+        }
+        return []
+    }
+
     /// One `ManagementHealth` over the newest `computers` snapshot and the section snapshots,
     /// built as the workbook builds it (`ManagementReport.health`) with the configured
     /// thresholds; nil when it judged none of the three counts or four shares, or when
@@ -95,7 +122,7 @@ extension ReportEngine {
     /// section snapshots count at any age (`MacSectionFacts.load`).
     static func managementSummaryFigures(
         dataDir: URL, thresholds: ThresholdsConfig, landed: Set<String>, maxCacheAgeHours: Int,
-        now: Date, onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+        now: Date, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> ManagementSummaryFigures? {
         // The shared age rule (`latestSnapshotURL`), as the server-health figures apply it; a
         // snapshot that landed this run is current whatever the limit.
@@ -106,7 +133,11 @@ extension ReportEngine {
               let data = BoundedFile.readSnapshotLogged(file),
               let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
               let health = ManagementReport.health(
-                  computers: rows, rule: thresholds.staleRule,
+                  computers: rows,
+                  compliance: managementCompliance(
+                      dataDir: dataDir, landed: landed, maxCacheAgeHours: maxCacheAgeHours,
+                      now: now, onLine: onLine),
+                  rule: thresholds.staleRule,
                   warningDays: thresholds.resolvedCertWarningDays, now: now,
                   sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                   diskLevels: thresholds.resolvedDiskLevels, onLine: onLine)

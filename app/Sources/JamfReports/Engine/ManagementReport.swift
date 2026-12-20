@@ -5,45 +5,92 @@ import Foundation
 enum ManagementReport {
     typealias Finding = ManagementHealth.Finding
 
+    /// The Macs of a raw `computers` snapshot, one record per Mac, and which Mac each raw row is.
+    struct Merged {
+        let records: [DeviceInventoryRecord]
+        /// A raw row's `rowKey` to the id of its record. A key that rows of two Macs share is
+        /// absent, so a lookup never names the wrong Mac.
+        let owners: [String: String]
+    }
+
     /// One record per Mac from a raw `computers` snapshot, merged as the Devices load merges them
     /// (`DeviceRecordMerger`), so two rows with one Jamf ID count once, as the Health Audit card
-    /// counts them; one serial on two Jamf IDs stays two Macs there and here. A Mac whose rows
-    /// disagree about its management facts keeps none (it stays in the managed population and is
-    /// in no share). A row that fits more than one Mac is left out, as in the Devices load, and
-    /// the run's log (`onLine`) and the app log say how many (counts only).
-    static func records(
-        computers: [[String: Any]], now: Date,
-        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) -> [DeviceInventoryRecord] {
+    /// counts them; one serial on two Jamf IDs stays two Macs there and here. The newest
+    /// `device-compliance` rows (`compliance`) go in too, as on the card: a check-in date or
+    /// managed flag the `computers` row lacks and they carry decides whether a Mac has the Jamf
+    /// binary and is managed. A Mac only they list has no management fields and is not one of the
+    /// Macs the shares count, so it is left out of `records`. A Mac whose rows disagree about its
+    /// management facts keeps none (it stays in the managed population and is in no share). A row
+    /// that fits more than one Mac is left out, as in the Devices load, and the run's log
+    /// (`onLine`) and the app log say how many (counts only).
+    static func merged(
+        computers: [[String: Any]], compliance: [[String: Any]], now: Date,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) -> Merged {
         let merger = DeviceInventoryService.records(
-            computerRows: computers, complianceRows: [], snapshotDate: now)
+            computerRows: computers, complianceRows: compliance, snapshotDate: now)
         for line in DeviceInventoryService.leftOutWarnings(merger.leftOutRows) {
             AppLogger.event(.report, .notice, "management health: \(line)")
             onLine?(.init(
                 timestamp: Date(), level: .warn, text: "[warn] Management Health: \(line)"))
         }
-        return merger.records
+        var owners: [String: String] = [:]
+        var shared: Set<String> = []
+        for (dates, index) in zip(merger.computerDates, merger.computerRecordIndex) {
+            guard let index else { continue }
+            let key = rowKey(dates), id = merger.records[index].id
+            if let known = owners[key], known != id { shared.insert(key) } else { owners[key] = id }
+        }
+        let ofComputers = Set(merger.computerRecordIndex.compactMap { $0 })
+        return Merged(
+            records: merger.records.indices.filter(ofComputers.contains).map { merger.records[$0] },
+            owners: owners.filter { !shared.contains($0.key) })
     }
 
-    /// What ties a merged record to the raw `computers` row it came from: its Jamf ID, since a
-    /// record's id gains a `#` suffix when another Mac holds the same serial and a raw row's
-    /// cannot. A record with no Jamf ID falls back to its id.
-    static func key(of record: DeviceInventoryRecord) -> String {
-        record.identifier(.jamfID) ?? record.id
+    /// Said once when a `device-compliance` snapshot is there and does not read as a list: the
+    /// Macs are then counted from the `computers` snapshot alone, which can move a Mac in or out
+    /// of the managed population.
+    static func noteComplianceUnreadable(onLine: (@Sendable (CLIBridge.LogLine) -> Void)?) {
+        let line = "the device-compliance snapshot could not be read; the Macs are counted from "
+            + "the computers snapshot alone."
+        AppLogger.event(.report, .notice, "management health: \(line)")
+        onLine?(.init(timestamp: Date(), level: .warn, text: "[warn] Management Health: \(line)"))
     }
 
-    /// The health of the Macs in a raw `computers` snapshot, one per Mac (`records`); nil with no
+    /// What names a raw row across the merge and the list that is built from other rows of the
+    /// same file: its Jamf ID, serial and name. A record's id gains a `#` suffix when another Mac
+    /// holds the same serial, and a raw row's cannot, so the id is no key for a row.
+    static func rowKey(_ dates: ComputerDates) -> String {
+        [dates.jamfID, dates.serial, dates.name]
+            .map { ($0 ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .joined(separator: "\u{1F}")
+    }
+
+    /// The health of the Macs in a raw `computers` snapshot, one per Mac (`merged`); nil with no
     /// rows or no field judged.
     static func health(
-        computers: [[String: Any]], rule: StaleRule, warningDays: Int, now: Date,
-        serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
-        diskLevels: ManagementHealth.DiskLevels,
-        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+        computers: [[String: Any]], compliance: [[String: Any]], rule: StaleRule,
+        warningDays: Int, now: Date, serverVersion: BinaryVersion? = nil,
+        sections: MacSectionFacts, diskLevels: ManagementHealth.DiskLevels,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> ManagementHealth? {
         guard !computers.isEmpty else { return nil }
+        return health(
+            merged: merged(computers: computers, compliance: compliance, now: now, onLine: onLine),
+            rule: rule,
+            warningDays: warningDays, now: now, serverVersion: serverVersion, sections: sections,
+            diskLevels: diskLevels)
+    }
+
+    /// The health of Macs already merged; nil with none or no field judged.
+    static func health(
+        merged: Merged, rule: StaleRule, warningDays: Int, now: Date,
+        serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
+        diskLevels: ManagementHealth.DiskLevels
+    ) -> ManagementHealth? {
+        guard !merged.records.isEmpty else { return nil }
         let health = ManagementHealth(
-            records: records(computers: computers, now: now, onLine: onLine),
-            rule: rule, warningDays: warningDays,
+            records: merged.records, rule: rule, warningDays: warningDays,
             now: now, serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
         return health.judgedAnything ? health : nil
     }
@@ -115,21 +162,66 @@ enum ManagementReport {
         }
     }
 
-    /// The findings that put a Mac on the HTML report's intervention list, by `key(of:)`.
+    /// The findings that put a Mac on the HTML report's intervention list.
     /// A Mac that is stale and cannot renew is already on that list for being stale.
     static let interventionFindings: [Finding] = [
         .profileExpired, .profileExpiringCheckingIn, .notUserApproved, .notMDMCapable,
     ]
 
-    static func interventionFindings(_ health: ManagementHealth?) -> [String: [Finding]] {
-        guard let health else { return [:] }
-        var byID: [String: [Finding]] = [:]
-        for finding in interventionFindings {
-            for record in health.figures[finding]?.records ?? [] {
-                byID[key(of: record), default: []].append(finding)
-            }
+    /// What the HTML report's follow-up list needs of the Macs: which Mac each raw row is, and
+    /// the intervention findings of each Mac, both by merged record, so rows of two Macs that
+    /// share a Jamf ID do not share findings and a Mac on two rows is one row on the list.
+    struct Interventions {
+        let owners: [String: String]
+        /// By record id.
+        let findings: [String: [Finding]]
+
+        static let none = Interventions(owners: [:], findings: [:])
+
+        init(owners: [String: String], findings: [String: [Finding]]) {
+            self.owners = owners
+            self.findings = findings
         }
-        return byID
+
+        init(merged: Merged, health: ManagementHealth?) {
+            var byID: [String: [Finding]] = [:]
+            if let health {
+                for finding in ManagementReport.interventionFindings {
+                    for record in health.figures[finding]?.records ?? [] {
+                        byID[record.id, default: []].append(finding)
+                    }
+                }
+            }
+            self.init(owners: merged.owners, findings: byID)
+        }
+
+        /// The rows with each Mac once, in the order its first row appears, each with its Mac's
+        /// record id (nil for a row no record claims). Of the rows of one Mac the newest by
+        /// `age` stays, as the merge keeps the newest source's dates; a row with no age loses.
+        func onePerMac(
+            _ rows: [[String: Any]], age: ([String: Any]) -> StaleAge?
+        ) -> [(item: [String: Any], owner: String?)] {
+            guard !owners.isEmpty else { return rows.map { ($0, nil) } }
+            var kept: [(item: [String: Any], owner: String?)] = []
+            var placed: [String: (index: Int, age: StaleAge?)] = [:]
+            for item in rows {
+                guard let owner = owners[ManagementReport.rowKey(ComputerDates(item: item))] else {
+                    kept.append((item, nil))
+                    continue
+                }
+                let rowAge = age(item)
+                guard let known = placed[owner] else {
+                    placed[owner] = (kept.count, rowAge)
+                    kept.append((item, owner))
+                    continue
+                }
+                if let rowAge, known.age.map({ rowAge < $0 }) ?? true {
+                    kept[known.index] = (item, owner)
+                    placed[owner] = (known.index, rowAge)
+                }
+            }
+            return kept
+        }
     }
 
     // MARK: - Titles

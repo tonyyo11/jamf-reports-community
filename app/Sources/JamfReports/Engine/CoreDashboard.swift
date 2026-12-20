@@ -3315,7 +3315,7 @@ struct CoreDashboard: Sendable {
         // factor over the whole fleet.
         let factors = config.resolvedScoreFactors
         let sources = SecurityScoreInputs.load(
-            dataDir: dataDir, factors: factors, staleRule: config.staleRule,
+            dataDir: dataDir, factors: factors, computerDates: computerDates(for: config.staleRule),
             scope: basis.recounted ? macScope : .whole, keys: basis.recounted ? macKeys : nil)
         let score = SecurityScoreCalculator.score(
             factors: factors,

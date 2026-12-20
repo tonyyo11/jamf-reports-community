@@ -176,6 +176,43 @@ final class StaleBasisSummaryTests: XCTestCase {
         XCTAssertEqual(withoutIndex.passing, 3, "no snapshot, the check-in alone")
     }
 
+    /// A share and the label beside it are judged under one read of the `computers` dates:
+    /// `load` takes the caller's read instead of opening the folder again, so a snapshot that
+    /// changed in between cannot give the two different files.
+    func testTheCheckedInShareCountsUnderTheDatesTheCallerRead() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("stale-basis-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        func put(_ kind: String, _ payload: Any) throws {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: payload)
+                .write(to: dir.appendingPathComponent("\(kind)_\(recentStamp).json"))
+        }
+        try put("device-compliance", compliance)
+        // The folder now holds a snapshot in which every Mac was inventoried recently.
+        try put("computers", [
+            computer(id: 1, serial: "AAA", checkIn: 3, inventory: 3, contact: 3),
+            computer(id: 2, serial: "BBB", checkIn: 3, inventory: 3, contact: 3),
+            computer(id: 3, serial: "CCC", checkIn: 3, inventory: 3, contact: 3),
+        ])
+        let both = try config("thresholds:\n  stale_basis: [check_in, inventory]\n")
+        let read = try XCTUnwrap(ComputerDateIndex(
+            snapshot: JSONSerialization.data(withJSONObject: computers)))
+        let factor = SecurityScoreFactor(.checkedIn, weight: 5)
+        func measure(_ dates: ComputerDateIndex?) -> SecurityScoreMeasure? {
+            let sources = SecurityScoreInputs.load(
+                dataDir: dataDir, factors: [factor], computerDates: dates)
+            return SecurityScoreInputs.measures(
+                for: [factor], fleet: nil, sources: sources, config: both,
+                now: .testNoon)[factor.key]
+        }
+        XCTAssertEqual(measure(read)?.passing, 2, "B's inventory is old in the caller's read")
+        XCTAssertEqual(measure(nil)?.passing, 3, "no read: the check-in alone, whatever the folder")
+        XCTAssertEqual(both.staleRule.applied(computers: read).basis, [.checkIn, .inventory])
+        XCTAssertEqual(both.staleRule.applied(computers: nil).basis, [.checkIn])
+    }
+
     func testTheScoresLabelNamesTheBasis() throws {
         let factor = SecurityScoreFactor(.checkedIn, weight: 5)
         let rule = try config("""

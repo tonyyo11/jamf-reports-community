@@ -128,6 +128,54 @@ final class ActiveDeviceCountTests: XCTestCase {
             .hasPrefix("Macs with a date within 30d."))
     }
 
+    /// What sits beside the Active figure names the rule the day counted it under: the check-in
+    /// alone when the configured basis needed a `computers` snapshot the run lacked, never the
+    /// configured dates the count did not read. Demo mode words the configured rule.
+    func testTheActiveWordingNamesTheRuleTheLatestDayWasCountedUnder() {
+        let configured = StaleRule(days: 14, basis: [.checkIn, .inventory])
+        let counted = StaleRule(days: 30)
+        let recorded = day(ages: ages)
+        XCTAssertEqual(recorded.staleRule?.rule, counted, "set up")
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(in: [recorded], configured: configured, demoMode: false),
+            counted)
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(in: [recorded], configured: configured, demoMode: true),
+            configured)
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(in: [], configured: configured, demoMode: false),
+            configured)
+        XCTAssertEqual(
+            OverviewView.countedStaleRule(
+                in: [day(rule: nil, ages: ages)], configured: configured, demoMode: false),
+            configured, "a day that records no rule takes the configured one")
+        let hint = OverviewView.activeDevicesHint(
+            rule: configured, in: [recorded], demoMode: false)
+        XCTAssertTrue(hint.hasPrefix("Macs with a date within 30d. "), hint)
+        XCTAssertFalse(hint.contains("inventory"), hint)
+        XCTAssertTrue(OverviewView.activeDevicesHint(
+            rule: configured, in: [recorded], demoMode: true).contains("(check-in or inventory"))
+    }
+
+    /// The drill-down hint names the compliance basis and the stale measurement from the latest
+    /// stored day; demo mode draws its own figures, so a live day the store kept never reaches it.
+    func testDemoModeNeverReadsTheDrillDownHintFromTheLiveSummaries() {
+        let rule = StaleRule(days: 30)
+        let proxy = DailySummary(
+            date: "2026-12-01", totalDevices: 10, fileVaultPct: nil, compliancePct: 80,
+            staleCount: 4, osCurrentPct: nil, crowdstrikePct: nil, patchPct: 90,
+            source: "jamf-cli", complianceIsProxy: true)
+        func hint(_ metric: TrendSeries.Metric, demo: Bool) -> String {
+            OverviewView.detailHintText(for: metric, rule: rule, in: [proxy], demoMode: demo)
+        }
+        XCTAssertTrue(hint(.compliance, demo: false).hasPrefix("Control-gap proxy"), "set up")
+        XCTAssertTrue(hint(.compliance, demo: true).hasPrefix("Open Health Audit"))
+        XCTAssertNotEqual(hint(.stability, demo: false), hint(.stability, demo: true), "set up")
+        XCTAssertEqual(
+            hint(.stability, demo: true),
+            OverviewView.detailHintText(for: .stability, rule: rule, in: [], demoMode: false))
+    }
+
     /// The two places the Overview reads the older count (the Active hint and the Devices link)
     /// pass the workspace's demo flag: the helpers are tested above, this is the call sites.
     /// A scan, as the hint and the link are members of a view that needs a workspace to run.
@@ -181,5 +229,32 @@ extension StaleAgeCounts {
             (nil, true, false), (.days(-2), false, false), (nil, false, false),
             (.days(3), false, true),
         ])
+    }
+
+    /// The three places a day's Active wording leaves the helpers are views the suite does not
+    /// host, so their calls are read from source: the Overview's score card passes the counted
+    /// rule and the unaged count, its drill-down footnote goes through the gated text, and the
+    /// Present snapshot takes the day's rule and unaged count (`ScoreCardFigures.make`).
+    func testTheOverviewAndPresentCallSitesPassTheDaysCounts() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        func text(_ path: String) throws -> String {
+            try String(contentsOf: sources.appendingPathComponent(path), encoding: .utf8)
+        }
+        func body(of signature: String, in source: String) throws -> Substring {
+            let start = try XCTUnwrap(source.range(of: signature), signature)
+            return source[start.upperBound...].prefix(900)
+        }
+        let card = try body(
+            of: "func scoreCardFigure(", in: try text("Views/OverviewView+Sections.swift"))
+        XCTAssertTrue(card.contains("Self.countedStaleRule("), "the card words the counted rule")
+        XCTAssertTrue(card.contains("Self.unagedMacs("), "the card names the Macs not counted")
+        let hint = try body(
+            of: "func detailHint(for", in: try text("Views/OverviewView+Detail.swift"))
+        XCTAssertTrue(hint.contains("Self.detailHintText("), "the footnote reads the gated text")
+        let present = try text("Models/PresentSnapshotBuilder.swift")
+        XCTAssertTrue(present.contains("newest?.countedRule(orElse: settings.staleRule)"))
+        XCTAssertTrue(present.contains("unaged: demo == nil ? newest?.unagedMacs : nil"))
     }
 }

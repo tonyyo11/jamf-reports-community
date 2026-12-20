@@ -128,18 +128,6 @@ enum AlertMetric: String, CaseIterable, Sendable {
         }
     }
 
-    /// The stored share behind a Management Health metric, so a message can name the Macs it
-    /// counts; nil for every other metric.
-    func share(in summary: DailySummary) -> MobileSummary.Share? {
-        switch self {
-        case .mdmProfileNotExpiredPct: summary.management?.mdmProfileNotExpired
-        case .userApprovedMdmPct: summary.management?.userApprovedMdm
-        case .automatedEnrollmentPct: summary.management?.automatedEnrollment
-        case .attestedPct: summary.management?.attested
-        default: nil
-        }
-    }
-
     /// The metric's value in a summary, or nil when the source was absent /
     /// failed to decode. Int fields are bridged to `Double`.
     func value(in summary: DailySummary) -> Double? {
@@ -462,7 +450,8 @@ enum MetricAlertEvaluator {
             let msg = "\(shown(value, metric, pf)) — dropped \(dropText)\(unit) vs "
                 + "\(priorSummary.date) (\(shown(priorValue, metric, pf)))"
             return makeHit(metric: metric, current: current, value: value, prior: priorValue,
-                           ruleDescription: "drops_more_than \(trim(threshold))",
+                           ruleDescription: "drops_more_than \(trim(threshold)) "
+                               + "over \(rule.resolvedLookbackDays)d",
                            message: msg)
         }
     }
@@ -524,20 +513,20 @@ enum MetricAlertEvaluator {
         )
     }
 
-    /// `(0 of 1 reporting managed Mac)` after a Management Health share: 0% over one Mac must
-    /// show its base. English: it is webhook text.
+    /// `(0 of 1 reporting managed Mac)` after a stored share: 0% over one device must show its
+    /// base. The share and its noun are the ones Trends prints for the same figure
+    /// (`TrendStore.share`, `ShareNoun.forMetric`). English: it is webhook text.
     private static func baseSuffix(_ metric: AlertMetric, _ day: DailySummary) -> String {
-        guard let share = metric.share(in: day),
-              let text = Localization.english({
-                  PercentFormat.countText(share, noun: .reportingManagedMacs)
-              })
+        guard let trend = metric.trendMetric, let noun = ShareNoun.forMetric(trend),
+              let share = TrendStore.share(trend, in: day),
+              let text = Localization.english({ PercentFormat.countText(share, noun: noun) })
         else { return "" }
         return " (\(text))"
     }
 
     /// Stable per-rule dedup identity for a hit. `metricLabel` maps 1:1 to the
-    /// metric and `ruleDescription` restates the operator + threshold, so two
-    /// runs that trip the same rule produce the same key — the per-day ledger
+    /// metric and `ruleDescription` restates the operator, the threshold and, for a drop rule,
+    /// the lookback, so two runs that trip the same rule produce the same key — the per-day ledger
     /// uses it to card each rule at most once per day. Derived from the hit's own
     /// fields (no separate rule handle needed).
     static func dedupKey(for hit: MetricAlertHit) -> String {

@@ -790,6 +790,44 @@ final class MetricAlertEvaluatorTests: XCTestCase {
                        ["User-approved MDM|below 50"])
     }
 
+    /// Every alert key whose figure is a stored share names the devices behind it, with the noun
+    /// Trends prints for the same figure (`ShareNoun.forMetric`): one reader, `TrendStore.share`,
+    /// so a key added to it is named here too.
+    func testEveryAlertOverAStoredShareNamesItsBase() throws {
+        let one = MobileSummary.Share(met: 0, of: 1)
+        var mobile = MobileSummary(managed: 1, unmanaged: 0)
+        mobile.osCurrent = one
+        mobile.passcode = one
+        mobile.supervised = one
+        mobile.dataProtection = one
+        let day = DailySummary(
+            date: "2026-12-02", totalDevices: 1, fileVaultPct: nil, compliancePct: nil,
+            staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "test", mobile: mobile, protectMatched: one, securityCloudMatched: one)
+        let expected: [String: String] = [
+            "protect_matched_pct": "0 of 1 identified Jamf Protect computer",
+            "security_cloud_matched_pct": "0 of 1 Security Cloud device with an inventory ID",
+            "mobile_os_current_pct": "0 of 1 device with a listed version",
+            "mobile_passcode_pct": "0 of 1 reporting device",
+            "mobile_supervised_pct": "0 of 1 reporting managed device",
+            "mobile_data_protection_pct": "0 of 1 reporting device",
+        ]
+        for (key, base) in expected {
+            let hits = MetricAlertEvaluator.evaluate(
+                rules: [rule(key, "below", 50)], current: day, prior: nil)
+            XCTAssertEqual(hits.count, 1, key)
+            XCTAssertTrue(hits.first?.message.hasSuffix("(\(base))") == true,
+                          "\(key): \(hits.first?.message ?? "no hit")")
+        }
+        // The six keys above are every one that has a stored share here and a noun (the four
+        // management keys are covered by the test beside this one).
+        let named = AlertMetric.allCases.filter {
+            $0.trendMetric.flatMap { TrendStore.share($0, in: day) } != nil
+                && $0.trendMetric.flatMap(ShareNoun.forMetric) != nil
+        }
+        XCTAssertEqual(Set(named.map(\.rawValue)), Set(expected.keys))
+    }
+
     // MARK: - Shared level comparison
 
     func testComparisonIsCrossedIsStrictAndSkipsDrops() {

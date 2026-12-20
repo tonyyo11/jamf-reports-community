@@ -43,7 +43,8 @@ final class ProtectAgentSummaryTests: XCTestCase {
     private func figures(landed: Set<String>) throws -> ProtectSummaryFigures? {
         ReportEngine.protectSummaryFigures(
             dataDir: dataDir, workspace: try WorkspaceID(validating: "agent-summary"),
-            landed: landed, hasInventory: false, now: anchor, keys: nil)
+            landed: landed, hasInventory: false, now: anchor, keys: nil, withheldReason: nil,
+            onLine: { _ in })
     }
 
     private let one = MobileSummary.Share(met: 1, of: 1)

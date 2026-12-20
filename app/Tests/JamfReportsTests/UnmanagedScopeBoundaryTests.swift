@@ -97,7 +97,9 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
     }
 
     /// A joined two-population basis (`unmanaged-out+uncounted`) is not the plain key, so the
-    /// suffix is built from the populations and not from comparing the basis to one key.
+    /// suffix is built from the populations and not from comparing the basis to one key. The
+    /// share's own base (`(2 of 3 Security Cloud devices ...)`) follows it, so the text is found,
+    /// not matched at the end.
     func testTheAlertSuffixOnATwoPopulationShareCountsEachPopulationItScoped() throws {
         let rule = AlertRule(
             metric: "security_cloud_matched_pct", when: "below", threshold: 99, lookbackDays: nil)
@@ -106,15 +108,16 @@ final class UnmanagedScopeBoundaryTests: XCTestCase {
             return try XCTUnwrap(MetricAlertEvaluator.evaluate(
                 rules: [rule], current: current, prior: nil).first).message
         }
-        XCTAssertTrue(try message(Self.bothOut).hasSuffix("(6 unmanaged left out)"))
+        XCTAssertTrue(try message(Self.bothOut).contains("(6 unmanaged left out)"))
         XCTAssertTrue(
-            try message(Self.macsOut).hasSuffix("(4 unmanaged left out)"),
+            try message(Self.macsOut).contains("(4 unmanaged left out)"),
             "the mobile list could not be scoped: only the Macs were left out")
-        XCTAssertTrue(try message(Self.macsOut, mobileCount: nil).hasSuffix("(4 unmanaged left out)"))
+        XCTAssertTrue(
+            try message(Self.macsOut, mobileCount: nil).contains("(4 unmanaged left out)"))
         let uncountedMobile = RecordedFleetScope(
             macsKey: Self.out, mobileKey: Self.out, macsLeftOut: 4)
         XCTAssertTrue(
-            try message(uncountedMobile).hasSuffix("(unmanaged left out)"),
+            try message(uncountedMobile).contains("(unmanaged left out)"),
             "a population left out but not counted gives no sum")
         XCTAssertFalse(try message(RecordedFleetScope(key: nil)).contains("unmanaged"))
     }
@@ -431,7 +434,8 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             ReportEngine.protectSummaryFigures(
                 dataDir: fixture.dataDir, workspace: try WorkspaceID(validating: fixture.profile),
                 landed: ["protect-computers"], now: FleetScopeWorkspace.day,
-                scope: FleetScope(excludesUnmanaged: true), keys: keys)?.computers?.matched
+                scope: FleetScope(excludesUnmanaged: true), keys: keys, withheldReason: nil,
+                onLine: { _ in })?.computers?.matched
         }
         XCTAssertEqual(try share(try XCTUnwrap(landed.scopeKeys)), .init(met: 1, of: 1))
         XCTAssertNil(try share(nil), "set up: a rebuild drops Mac 10 and its Protect row")
@@ -462,7 +466,7 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             try XCTUnwrap(ReportEngine.securityCloudSummaryFigures(
                 dataDir: fixture.dataDir, workspace: workspace, landed: ["security-risk"],
                 now: FleetScopeWorkspace.day, scope: on, keys: nil, withheldReason: reason,
-                onLine: { securityCloudLines.add($0.text) }))
+                recordedMobile: nil, onLine: { securityCloudLines.add($0.text) }))
         }
         let counted = try protect(withheld: nil)
         XCTAssertEqual([counted.matchWithheld, counted.matched != nil], [false, true])
@@ -676,6 +680,9 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
             unreadable: ["compliance"]).describes(unreadableCompliance))
         XCTAssertFalse(marker().describes(unreadableCompliance), "a source the day read is missing")
         XCTAssertFalse(marker(scoped: false).describes(keys))
+        XCTAssertFalse(RecordedFleetScope(
+            macsKey: "x", macsLeftOut: keys.unmanagedCount, macsUnknown: keys.unknownCount)
+            .describes(keys), "a key that is not the writer's describes no keys")
         XCTAssertFalse(marker(leftOut: nil).describes(keys))
     }
 

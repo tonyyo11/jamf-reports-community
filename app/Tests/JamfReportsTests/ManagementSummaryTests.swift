@@ -100,7 +100,7 @@ final class ManagementSummaryTests: XCTestCase {
         XCTAssertEqual(summary.userApprovedMdm, Share(met: 2, of: 3))
         XCTAssertEqual(summary.automatedEnrollment, Share(met: 3, of: 4))
         XCTAssertEqual(summary.attested, Share(met: 2, of: 3))
-        XCTAssertTrue(summary.isConsistent)
+        XCTAssertTrue(summary.shares.allSatisfy(ManagementSummary.isPlausible))
     }
 
     func testAShareNoMacReportedIsAbsentAndNoShareAtAllIsNoObject() throws {
@@ -135,8 +135,8 @@ final class ManagementSummaryTests: XCTestCase {
     func testTheCardsRecordsAndTheRawRowsGiveTheSameFourShares() throws {
         let rows = try fixtureRows()
         let raw = try XCTUnwrap(ManagementReport.health(
-            computers: rows, rule: StaleRule(days: 30), warningDays: 90, now: now, sections: .empty,
-            diskLevels: .defaults))
+            computers: rows, compliance: [], rule: StaleRule(days: 30), warningDays: 90, now: now,
+            sections: .empty, diskLevels: .defaults, onLine: nil))
         // The in-app card reads the merged records of the Devices load; the workbook, the HTML
         // report and the summary writer read the raw rows through `ManagementReport.health`,
         // which merges them the same way. Two rows with one Jamf ID are one Mac in both
@@ -167,8 +167,9 @@ final class ManagementSummaryTests: XCTestCase {
         """)
         func shares(_ list: [[String: Any]]) throws -> ManagementSummary {
             try XCTUnwrap(ManagementReport.health(
-                computers: list, rule: StaleRule(days: 30), warningDays: 90, now: now,
-                sections: .empty, diskLevels: .defaults).flatMap(ManagementSummary.init(health:)))
+                computers: list, compliance: [], rule: StaleRule(days: 30), warningDays: 90,
+                now: now, sections: .empty, diskLevels: .defaults, onLine: nil)
+                .flatMap(ManagementSummary.init(health:)))
         }
         XCTAssertEqual(try shares(rows + [unmanaged]), try shares(rows))
     }
@@ -190,7 +191,7 @@ final class ManagementSummaryTests: XCTestCase {
         func figures(landed: Set<String>, maxAge: Int, at date: Date) -> ManagementSummaryFigures? {
             ReportEngine.managementSummaryFigures(
                 dataDir: dir, thresholds: ThresholdsConfig(), landed: landed,
-                maxCacheAgeHours: maxAge, now: date)
+                maxCacheAgeHours: maxAge, now: date, onLine: nil)
         }
         let fresh = figures(landed: [], maxAge: 168, at: noon)
         XCTAssertEqual(fresh?.management?.userApprovedMdm, Share(met: 3, of: 4))
@@ -226,23 +227,41 @@ final class ManagementSummaryTests: XCTestCase {
         XCTAssertNil(try SummaryJSONParser.decode(Data(broken.utf8)).management)
     }
 
-    func testAShareWithMoreMetThanJudgedOrANegativeCountRefusesTheDay() {
-        XCTAssertTrue(day("2026-12-18", management: figures(
-            approved: Share(met: 2, of: 2))).numbersAreInRange)
-        XCTAssertFalse(day("2026-12-18", management: figures(
-            approved: Share(met: 3, of: 2))).numbersAreInRange)
-        XCTAssertFalse(day("2026-12-18", management: figures(
-            attested: Share(met: -1, of: 2))).numbersAreInRange)
-        // The upper bound is `maxSummaryNumber`, whatever `met <= of` says.
+    /// A figure that cannot be true costs its own line, never the day it sits in (as the scope
+    /// marker's counts do): the day's other figures and the other three shares stay.
+    func testABadShareIsReadAsAbsentAndTheDayStays() throws {
         let limit = SummaryJSONParser.maxSummaryNumber
-        XCTAssertTrue(day("2026-12-18", management: figures(
-            approved: Share(met: limit, of: limit))).numbersAreInRange)
-        XCTAssertFalse(day("2026-12-18", management: figures(
-            approved: Share(met: 1, of: limit + 1))).numbersAreInRange)
+        func read(_ bad: String) throws -> DailySummary {
+            let json = #"{"date":"2026-12-18","totalDevices":3,"source":"jamf-cli","management":"#
+                + #"{"basis":"1","mdmProfileNotExpired":{"met":1,"of":2},"# + bad + "}}"
+            return try SummaryJSONParser.decode(Data(json.utf8))
+        }
+        for bad in [
+            #""userApprovedMdm":{"met":3,"of":2}"#,
+            #""userApprovedMdm":{"met":-1,"of":2}"#,
+            #""userApprovedMdm":{"met":1,"of":-2}"#,
+            #""userApprovedMdm":{"met":1,"of":\#(limit + 1)}"#,
+            #""userApprovedMdm":"most""#,
+            #""userApprovedMdm":{"met":"1","of":2}"#,
+        ] {
+            let summary = try read(bad)
+            XCTAssertEqual(summary.totalDevices, 3, "the day stays: \(bad)")
+            XCTAssertNil(summary.management?.userApprovedMdm, bad)
+            XCTAssertEqual(summary.management?.mdmProfileNotExpired, Share(met: 1, of: 2), bad)
+            XCTAssertEqual(summary.management?.basis, "1", bad)
+        }
+        let top = try read(#""attested":{"met":\#(limit),"of":\#(limit)}"#)
+        XCTAssertEqual(top.management?.attested, Share(met: limit, of: limit), "the bound is kept")
+        let wrongBasis = #"{"date":"2026-12-18","totalDevices":3,"source":"jamf-cli","management":"#
+            + #"{"basis":7,"userApprovedMdm":{"met":1,"of":2}}}"#
+        let summary = try SummaryJSONParser.decode(Data(wrongBasis.utf8))
+        XCTAssertNil(summary.management?.basis)
+        XCTAssertEqual(summary.management?.userApprovedMdm, Share(met: 1, of: 2))
     }
 
     /// A Jamf Pro workspace offers the four lines (never as an Overview score card); a School
-    /// workspace, a Protect-only one and a School demo workspace do not.
+    /// workspace, a Protect-only one, a Security Cloud-only one and a School demo workspace do
+    /// not.
     func testOnlyAJamfProWorkspaceWithMacsOffersTheFourLines() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-mgmt-gate-\(UUID().uuidString)", isDirectory: true)
@@ -268,6 +287,9 @@ final class ManagementSummaryTests: XCTestCase {
         try Data("profiles:\n  protect: acme\n".utf8).write(to: config)
         store.refreshEnvironmentProducts()
         XCTAssertTrue(Set(store.availableMetrics).isDisjoint(with: lines), "Protect only")
+        try Data("profiles:\n  security_cloud: acme\n".utf8).write(to: config)
+        store.refreshEnvironmentProducts()
+        XCTAssertTrue(Set(store.availableMetrics).isDisjoint(with: lines), "Security Cloud only")
         let demo = WorkspaceStore(demoMode: true)
         XCTAssertTrue(lines.allSatisfy { demo.availableMetrics.contains($0) }, "the Jamf Pro demo")
         demo.setProfile("meridianedu")

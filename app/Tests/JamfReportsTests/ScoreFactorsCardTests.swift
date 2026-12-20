@@ -313,6 +313,39 @@ final class ScoreFactorsCardTests: XCTestCase {
         XCTAssertNil(loaded.measures["secure_boot"]?.share, "no computers snapshot")
     }
 
+    /// The Checked-in row names the dates its share counted: the configured basis reads
+    /// inventory dates only `computers` has, so with no snapshot the card names the check-in
+    /// alone (`StaleRule.applied`), and the configured pair once one landed.
+    func testTheCardNamesTheDatesTheCheckedInShareCounted() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-factors-card-\(UUID().uuidString)", isDirectory: true)
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let profile = "factors-basis"
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        let dataDir = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try "thresholds:\n  stale_basis: [check_in, inventory]\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true,
+            encoding: .utf8)
+        XCTAssertEqual(ScoreFactorsSnapshot.load(profile: profile).staleBasis, [.checkIn],
+                       "no computers snapshot")
+        let general: [String: Any] = [
+            "name": "Mac-1", "managed": true, "lastCheckIn": "2026-12-12T12:00:00Z",
+            "reportDate": "2026-12-12T12:00:00Z",
+        ]
+        _ = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "computers", dataDir: dataDir, at: Date().addingTimeInterval(-3600),
+            rows: [["id": "1", "general": general]])
+        XCTAssertEqual(ScoreFactorsSnapshot.load(profile: profile).staleBasis,
+                       [.checkIn, .inventory], "a snapshot landed")
+    }
+
     func testTheSnapshotOfAProfileWithNoWorkspaceIsEmpty() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-factors-card-\(UUID().uuidString)", isDirectory: true)

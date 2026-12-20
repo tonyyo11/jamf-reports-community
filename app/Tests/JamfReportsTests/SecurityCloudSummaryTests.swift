@@ -244,6 +244,27 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertEqual(try summary().securityCloudMatched, .init(met: 2, of: 3))
     }
 
+    /// A list that ages past `max_cache_age_hours` after the day was built is not "no match":
+    /// the day keeps the share it measured while the list was fresh.
+    func testAnInventoryThatAgesLeavesTheDaysEarlierShare() throws {
+        try makeRoot()
+        try writeMDMSummary()
+        try computers()
+        try mobile()
+        try save(String(decoding: reducedFixture(), as: UTF8.self), "security-risk")
+        try finalize(proFile, landed: both)
+        let first = try summary()
+        XCTAssertEqual(first.securityCloudMatched, .init(met: 2, of: 3), "set up")
+        let folder = try dataDir().appendingPathComponent(MobileFleetService.deviceKind)
+        try FileManager.default.removeItem(
+            at: try XCTUnwrap(FileManager.newestJSONFile(in: folder)))
+        try mobile(stamp: "20200101T080000")
+        try finalize(proFile, landed: both)
+        let later = try summary()
+        XCTAssertEqual(later.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(later.securityCloudDeviceCount, 3, "the count is this run's own")
+    }
+
     private final class Lines: Sendable {
         private let items = Mutex<[String]>([])
         func add(_ text: String) { items.withLock { $0.append(text) } }
@@ -258,17 +279,59 @@ final class SecurityCloudSummaryTests: XCTestCase {
         let lines = Lines()
         let figures = ReportEngine.securityCloudSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["security-risk"], now: .testNoon, keys: nil, onLine: { lines.add($0.text) })
+            landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
+            recordedMobile: nil, onLine: { lines.add($0.text) })
         XCTAssertNil(figures?.matched)
+        XCTAssertEqual(figures?.matchWithheld, true, "withheld, so the day's share stands")
         XCTAssertEqual(lines.all, [
             "[info] Security Cloud match left out: mobile-devices-list is older than 168 hours",
         ])
         let fresh = Lines()
         try mobile()
-        _ = ReportEngine.securityCloudSummaryFigures(
+        let measured = ReportEngine.securityCloudSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["security-risk"], now: .testNoon, keys: nil, onLine: { fresh.add($0.text) })
+            landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
+            recordedMobile: nil, onLine: { fresh.add($0.text) })
         XCTAssertEqual(fresh.all, [])
+        XCTAssertEqual(measured?.matchWithheld, false)
+    }
+
+    /// A day that recorded which mobile devices it left out keeps its share when the list now
+    /// leaves out others (`describesMobile`), and measures one when the list leaves out the same.
+    func testAMobileListThatLeavesOutOtherDevicesThanTheDayWithholdsTheMatch() throws {
+        try makeRoot()
+        try computers()
+        try mobile()
+        try save(String(decoding: reducedFixture(), as: UTF8.self), "security-risk")
+        let scope = FleetScope(excludesUnmanaged: true)
+        let split = scope.partition(
+            MobileFleetService.load(dataDir: try dataDir()).richDevices,
+            managed: MobileSummary.managedFlag(of:))
+        func figures(_ recorded: RecordedFleetScope, _ lines: Lines) throws
+            -> SecurityCloudSummaryFigures? {
+            ReportEngine.securityCloudSummaryFigures(
+                dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
+                landed: ["security-risk"], now: .testNoon, mobileScope: scope, keys: nil,
+                withheldReason: nil, recordedMobile: recorded, onLine: { lines.add($0.text) })
+        }
+        let other = Lines()
+        let withheld = try figures(
+            RecordedFleetScope(
+                mobileKey: RecordedFleetScope.unmanagedOut, mobileLeftOut: split.leftOut + 3),
+            other)
+        XCTAssertEqual(withheld?.matchWithheld, true)
+        XCTAssertNil(withheld?.matched)
+        XCTAssertEqual(other.all, [
+            "[info] Security Cloud match left out: the mobile list now leaves out other devices "
+                + "than the day",
+        ])
+        let same = Lines()
+        let measured = try figures(
+            RecordedFleetScope(
+                mobileKey: RecordedFleetScope.unmanagedOut, mobileLeftOut: split.leftOut,
+                mobileUnknown: split.unknown), same)
+        XCTAssertEqual(measured?.matchWithheld, false)
+        XCTAssertEqual(same.all, [])
     }
 
     func testAWithheldProtectMatchLogsTheSameLine() throws {
@@ -281,10 +344,11 @@ final class SecurityCloudSummaryTests: XCTestCase {
         let lines = Lines()
         let figures = ReportEngine.protectSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["protect-computers"], now: .testNoon, keys: nil,
+            landed: ["protect-computers"], now: .testNoon, keys: nil, withheldReason: nil,
             onLine: { lines.add($0.text) })
         XCTAssertNotNil(figures?.computers)
         XCTAssertNil(figures?.computers?.matched)
+        XCTAssertEqual(figures?.computers?.matchWithheld, true, "withheld, not measured as none")
         XCTAssertEqual(lines.all, [
             "[info] Jamf Protect match left out: computers is older than 168 hours",
         ])
@@ -301,7 +365,8 @@ final class SecurityCloudSummaryTests: XCTestCase {
         let lines = Lines()
         let figures = ReportEngine.securityCloudSummaryFigures(
             dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
-            landed: ["security-risk"], now: .testNoon, keys: nil, onLine: { lines.add($0.text) })
+            landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
+            recordedMobile: nil, onLine: { lines.add($0.text) })
         XCTAssertEqual(MobileFleetService.load(dataDir: try dataDir()).inventoryKind,
                        MobileFleetService.legacyInventoryKind)
         XCTAssertEqual(figures?.matched, .init(met: 2, of: 3))

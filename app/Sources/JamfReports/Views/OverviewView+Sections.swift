@@ -260,7 +260,10 @@ extension OverviewView {
                 ? DemoData.trends(
                     for: workspace.profile, scope: workspace.demoFleetScope)[metric] ?? [] : nil,
             comparable: scoreCardComparable(metric), labels: metricLabelInputs,
-            format: percentFormat, staleRule: workspace.configState.staleRule,
+            format: percentFormat,
+            staleRule: Self.countedStaleRule(
+                in: trendStore.filteredSummaries, configured: workspace.configState.staleRule,
+                demoMode: workspace.demoMode),
             crossed: ScoreCardFigures.crossedRow(for: metric, in: health),
             unaged: Self.unagedMacs(
                 in: trendStore.filteredSummaries, demoMode: workspace.demoMode))
