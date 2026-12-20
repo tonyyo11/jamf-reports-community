@@ -287,7 +287,8 @@ struct AlertLevel: Equatable, Sendable {
     static func load(profile: String) -> (levels: [AlertLevel], unreadable: Bool) {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return ([], false) }
         let url = workspace.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: url.path) else { return ([], false) }
+        // `isPresent`, not `fileExists`: a dangling link is a config that does not load.
+        guard ConfigLoader.isPresent(url) else { return ([], false) }
         guard let config = try? ConfigLoader.load(from: url) else {
             AppLogger.event(
                 .ui, .error, "config.yaml does not decode: Trends shows no alert levels")

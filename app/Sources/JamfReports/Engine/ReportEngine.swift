@@ -4312,9 +4312,9 @@ struct ReportEngine: Sendable {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return .proceed(idle, notes: [])
         }
-        let config = try? ConfigLoader.load(
-            from: workspace.appendingPathComponent("config.yaml")
-        )
+        let config = ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "the shared workspace limits read as their defaults")
         var shared = config?.sharedWorkspace ?? SharedWorkspaceConfig()
         // A file with a typo elsewhere still says it is shared, as the pin reads it; a raw false
         // falls back to the storage, so a broken file never coordinates less than it says.
@@ -5127,8 +5127,11 @@ struct ReportEngine: Sendable {
     /// absent or unreadable lists none (`schoolStaleDays` already warns about the latter).
     private static func schoolCollectSkip(profile: String) -> Set<String> {
         let typed = ProfileService.workspaceURL(for: profile)
-            .flatMap { try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml")) }?
-            .jamfCli?.collectSkip
+            .flatMap {
+                ConfigLoader.loadBestEffort(
+                    from: $0.appendingPathComponent("config.yaml"),
+                    defaultsEffect: "no School scan kind is turned off")
+            }?.jamfCli?.collectSkip
         return SharedConfigPin.collectSkip(configured: typed, profile: profile)
     }
 

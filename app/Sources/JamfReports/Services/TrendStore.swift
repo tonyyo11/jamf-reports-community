@@ -986,8 +986,9 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         let baselines: [ComplianceBaselineConfig]
         if let profile,
            let workspaceURL = ProfileService.workspaceURL(for: profile),
-           let config = try? ConfigLoader.load(
-               from: workspaceURL.appendingPathComponent("config.yaml")),
+           let config = ConfigLoader.loadBestEffort(
+               from: workspaceURL.appendingPathComponent("config.yaml"),
+               defaultsEffect: "Trends lists the baselines its summaries record"),
            let resolved = config.compliance?.resolvedBaselines, !resolved.isEmpty {
             baselines = resolved
         } else {

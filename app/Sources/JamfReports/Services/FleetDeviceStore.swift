@@ -349,12 +349,9 @@ final class FleetDeviceStore {
         let net = await Task.detached { () -> EnrollmentSafetyNet? in
             if demo { return DemoData.safetyNet }
             guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return nil }
-            let config = ProfileService.workspaceURL(for: profile).flatMap {
-                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-            }
-            let maxAge = ReportConfig.cacheAgeHours(config)
             return EnrollmentSafetyNet.load(
-                dataDir: dataDir, records: records, maxCacheAgeHours: maxAge)
+                dataDir: dataDir, records: records,
+                maxCacheAgeHours: configuredMaxCacheAgeHours(workspace: profile))
         }.value
         return net?.noPrestageKeys
     }
@@ -409,8 +406,11 @@ final class FleetDeviceStore {
     /// key or the file is absent (`resolvedMaxCacheAgeHours`; 0 would withhold nothing).
     private nonisolated static func configuredMaxCacheAgeHours(workspace: String) -> Int {
         ReportConfig.cacheAgeHours(
-            ProfileService.workspaceURL(for: workspace)
-                .flatMap { try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml")) })
+            ProfileService.workspaceURL(for: workspace).flatMap {
+                ConfigLoader.loadBestEffort(
+                    from: $0.appendingPathComponent("config.yaml"),
+                    defaultsEffect: "the cache age limit reads as 168 hours")
+            })
     }
 
     /// The collect date of each layer's newest list.

@@ -12,13 +12,8 @@ final class ConfigReadClassScanTests: XCTestCase {
 
     /// Sites left on `try?`, each audited 2026-12-19 (a site not listed has none).
     private static let baseline: [String: Int] = [
-        // Not routed: the file is held by unmerged branches.
-        "Engine/ReportEngine.swift": 2,
-        "Services/FleetDeviceStore.swift": 2,
+        // Reports `unreadable: true` to its caller, which says why Trends draws no level.
         "Services/MetricAlertEvaluator.swift": 1,
-        "Services/OverviewLiveData.swift": 1,
-        "Services/SecurityPostureService.swift": 1,
-        "Services/TrendStore.swift": 1,
         // A failed read keeps nothing, the private direction (`keep_account_names`).
         "Services/CLIBridge.swift": 1,
         // A peer workspace is skipped; its own config check reports its file.

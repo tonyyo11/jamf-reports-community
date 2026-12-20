@@ -495,7 +495,9 @@ enum OverviewLiveDataLoader {
 
     private static func loadConfig(profile: String) -> ReportConfig? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
-        return try? ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        return ConfigLoader.loadBestEffort(
+            from: workspace.appendingPathComponent("config.yaml"),
+            defaultsEffect: "the Overview names no compliance baseline or security agents")
     }
 
     private static func loadEARows(dataDir: URL) -> [EAResultRow]? {
