@@ -1294,6 +1294,9 @@ package func runJamfReports() async {
     CrashReporter.install()
 
     let cliArgs = CommandLine.arguments
+    // Above the first pin read: a workspace first seen by a scheduled run holds its webhook and
+    // Protect login until a person confirms them (`SharedConfigPin.firstPin`).
+    SharedConfigPin.adoptProcessFirstSightOrigin(arguments: cliArgs)
     // Every headless entry (the tick, a scheduled run, the CLI) ignores SIGPIPE: a reader that goes
     // away (the GUI quitting mid Run now, `| head`) makes a write fail with EPIPE instead of
     // killing the run with 141 mid-collect and the tick lock held. The GUI keeps the default.

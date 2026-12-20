@@ -607,4 +607,64 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertTrue(line.contains("the webhook"), line)
         XCTAssertFalse(line.contains("Protect"), line)
     }
+
+    // MARK: - The process entry
+
+    func testOnlyTheScheduledEntriesAreUnattended() {
+        let unattended = [
+            ["jamf-reports", "--tick"],
+            ["jamf-reports", "--tick", "--now", "nightly"],
+            ["jamf-reports", "--scheduled-run", "--profile", "p"],
+        ]
+        for arguments in unattended {
+            XCTAssertEqual(
+                SharedConfigPin.firstSightOrigin(forArguments: arguments), .unattended,
+                "\(arguments)")
+        }
+        let person: [[String]] = [
+            [], ["jamf-reports"], ["jamf-reports", "-psn_0_4242"],
+            ["jamf-reports", "report", "--profile", "p"],
+            ["jamf-reports", "schedules", "list"], ["jamf-reports", "--profile", "--tick"],
+            ["jamf-reports", "tick"], ["jamf-reports", "--ticker"],
+        ]
+        for arguments in person {
+            XCTAssertEqual(
+                SharedConfigPin.firstSightOrigin(forArguments: arguments), .person,
+                "\(arguments)")
+        }
+    }
+
+    func testTheEntryTurnsTheProcessUnattendedAndNothingTurnsItBack() {
+        SharedConfigPin.withFirstSightOrigin(.person) {
+            SharedConfigPin.adoptProcessFirstSightOrigin(arguments: ["jamf-reports", "report"])
+            XCTAssertEqual(SharedConfigPin.firstSightOrigin, .person)
+            SharedConfigPin.adoptProcessFirstSightOrigin(arguments: ["jamf-reports", "--tick"])
+            XCTAssertEqual(SharedConfigPin.firstSightOrigin, .unattended)
+            SharedConfigPin.adoptProcessFirstSightOrigin(arguments: ["jamf-reports", "report"])
+            XCTAssertEqual(SharedConfigPin.firstSightOrigin, .unattended)
+        }
+        XCTAssertEqual(SharedConfigPin.firstSightOrigin, .person, "the helper puts it back")
+    }
+
+    /// The entry itself ends in `exit`, so a test cannot run it: this reads its source. The call
+    /// sits above every entry branch, and the entry is the only caller.
+    func testTheProcessEntryAdoptsTheOriginAboveItsFirstBranchAndNothingElseDoes() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let entry = try String(
+            contentsOf: sources.appendingPathComponent("App/HeadlessRun.swift"), encoding: .utf8)
+        let adopt = try XCTUnwrap(entry.range(
+            of: "SharedConfigPin.adoptProcessFirstSightOrigin(arguments: cliArgs)"))
+        let firstBranch = try XCTUnwrap(entry.range(of: #"cliArgs[1] == "--tick""#))
+        XCTAssertLessThan(adopt.lowerBound, firstBranch.lowerBound)
+        let files = try XCTUnwrap(FileManager.default.enumerator(
+            at: sources, includingPropertiesForKeys: nil))
+        var callers = 0
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            callers += text.components(separatedBy: "adoptProcessFirstSightOrigin(").count - 1
+        }
+        XCTAssertEqual(callers, 2, "the definition and the one call in the process entry")
+    }
 }

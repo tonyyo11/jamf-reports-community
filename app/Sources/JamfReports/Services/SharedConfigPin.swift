@@ -552,6 +552,19 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// `confirm` overloads) gets the same answer, and `adoptingMissingKeys` never reads it.
     static var firstSightOrigin: FirstSightOrigin { originState.withLock { $0 } }
 
+    /// The origin a process entry has: only the scheduled tick is unattended.
+    static func firstSightOrigin(forArguments arguments: [String]) -> FirstSightOrigin {
+        arguments.count > 1 && (arguments[1] == "--tick" || arguments[1] == "--scheduled-run")
+            ? .unattended : .person
+    }
+
+    /// Called once by the process entry, above the first pin read. It only ever turns the
+    /// origin to unattended, so nothing in the process clears it.
+    static func adoptProcessFirstSightOrigin(arguments: [String]) {
+        guard firstSightOrigin(forArguments: arguments) == .unattended else { return }
+        originState.withLock { $0 = .unattended }
+    }
+
     #if DEBUG
     /// Runs `body` with the origin set and puts the previous one back afterwards, also when
     /// `body` throws. The only way a test sets the origin.
