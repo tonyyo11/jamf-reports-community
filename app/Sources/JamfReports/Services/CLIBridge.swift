@@ -2846,13 +2846,9 @@ try await ReportEngine.inventoryCSV(
             do {
                 wrote = try initialize(profile, kind, onLine)
             } catch {
-                // The run log is shared, so a refused link is named by its folder, not its path.
-                var reason = error.englishDescription
-                if case ConfigService.ConfigError.symlinkDestination(let link) = error {
-                    reason = reason.replacingOccurrences(of: link.path, with: link.lastPathComponent)
-                }
                 onLine(.init(timestamp: Date(), level: .fail,
-                             text: "[error] workspace init failed for \(profile): \(reason)"))
+                             text: "[error] workspace init failed for \(profile): "
+                                + Self.runLogReason(error)))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
             }
             guard ConfigLoader.isPresent(config) else {
@@ -2871,6 +2867,13 @@ try await ReportEngine.inventoryCSV(
             }
         }
         try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+    }
+
+    /// The run log is shared, so a refused link is named by its folder, not its path.
+    private static func runLogReason(_ error: Error) -> String {
+        let reason = error.englishDescription
+        guard case ConfigService.ConfigError.symlinkDestination(let link) = error else { return reason }
+        return reason.replacingOccurrences(of: link.path, with: link.lastPathComponent)
     }
 
     /// Records `profile` in `jamf_cli.profile` through `ConfigService.saveBlock`, which copies

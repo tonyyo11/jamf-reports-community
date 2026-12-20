@@ -146,6 +146,24 @@ final class PatchByTitleTests: XCTestCase {
             store.cause(for: "patch-status")?.hint, FailureCause.snapshotNotWritten(exitCode: 0).hint)
     }
 
+    /// A walk right after the report's own timeout leaves that timeout as the record that stands.
+    func testASnapshotThatCannotBeWrittenAfterTheReportTimeoutKeepsTheTimeoutRecord() async throws {
+        let stub = try makeStub()
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        let dataDir = try WorkspacePaths.dataDir(for: profile)
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: dataDir.appendingPathComponent("patch-status"), withDestinationURL: elsewhere)
+        let lines = await collect(stub)
+        XCTAssertEqual(reportCalls(), 1, "the report was tried and timed out first")
+        XCTAssertTrue(lines.contains { $0.hasPrefix("[fail] patch-status: snapshot could not be") },
+                      "\(lines)")
+        XCTAssertNotEqual(
+            store.cause(for: "patch-status")?.hint, FailureCause.snapshotNotWritten(exitCode: 0).hint)
+    }
+
     func testATitleThatDoesNotAnswerLeavesTheSnapshotUnwritten() async throws {
         let stub = try makeStub(failing: "8")
         let lines = await collect(stub)
