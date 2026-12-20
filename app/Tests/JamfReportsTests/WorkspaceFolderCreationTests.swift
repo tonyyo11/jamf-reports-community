@@ -121,6 +121,26 @@ final class WorkspaceFolderCreationTests: XCTestCase {
         XCTAssertEqual(try mode(plain), 0o700)
     }
 
+    /// A workspace refused as a link names its folder in the run log, not its path.
+    func testTheRunLogNamesARefusedWorkspaceLinkByItsFolder() async throws {
+        final class Lines: @unchecked Sendable {
+            private let lock = NSLock()
+            private var stored: [String] = []
+            func add(_ text: String) { lock.withLock { stored.append(text) } }
+            var all: [String] { lock.withLock { stored } }
+        }
+        let lines = Lines()
+        let link = URL(fileURLWithPath: "/shared/team/Jamf-Reports/linked", isDirectory: true)
+        do {
+            try await CLIBridge().ensureWorkspace(
+                profile: "linked", kind: .of("linked") { _ in nil }, onLine: { lines.add($0.text) },
+                initialize: { _, _, _ in throw ConfigService.ConfigError.symlinkDestination(link) })
+            XCTFail("the refusal is not swallowed")
+        } catch CLIBridgeError.directoryOperationFailed {}
+        let line = try XCTUnwrap(lines.all.first { $0.hasPrefix("[error] workspace init failed") })
+        XCTAssertEqual(line, "[error] workspace init failed for linked: Refusing to write symlink: linked")
+    }
+
     /// The workspace folder itself may be a link (a synced folder); on shared storage it is
     /// refused, as for a config write.
     func testAWorkspaceFolderThatIsALinkIsRefusedOnSharedStorageOnly() throws {
@@ -140,6 +160,33 @@ final class WorkspaceFolderCreationTests: XCTestCase {
             at: linked, isSharedStorage: { _ in false }))
         XCTAssertTrue(FileManager.default.fileExists(
             atPath: target.appendingPathComponent("snapshots").path))
+    }
+
+    /// `ensureWorkspace` stops when the initializer says it did not write the file: a config.yaml
+    /// that took the name meanwhile keeps its bytes, and the profile in it is not rewritten.
+    func testAConfigThatAppearsWhileTheWorkspaceIsSetUpIsLeftAsItIs() async throws {
+        final class Lines: @unchecked Sendable {
+            private let lock = NSLock()
+            private var stored: [String] = []
+            func add(_ text: String) { lock.withLock { stored.append(text) } }
+            var all: [String] { lock.withLock { stored } }
+        }
+        let name = "raced"
+        let config = root.appendingPathComponent("\(name)/config.yaml")
+        let peers = "jamf_cli:\n  profile: other\n"
+        let lines = Lines()
+        try await CLIBridge().ensureWorkspace(
+            profile: name, kind: .of(name) { _ in nil }, onLine: { lines.add($0.text) },
+            initialize: { _, _, _ in
+                try FileManager.default.createDirectory(
+                    at: config.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(peers.utf8).write(to: config)
+                return false
+            })
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), peers)
+        XCTAssertTrue(
+            lines.all.contains { $0.contains("config.yaml appeared while the workspace was set up") },
+            "\(lines.all)")
     }
 
     func testAWorkspaceIsNewUntilItsConfigYamlIsThere() throws {

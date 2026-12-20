@@ -2810,7 +2810,14 @@ try await ReportEngine.inventoryCSV(
     func ensureWorkspace(
         profile: String,
         kind known: ProfilesConfigWriter.NewWorkspace? = nil,
-        onLine: @Sendable @escaping (LogLine) -> Void
+        onLine: @Sendable @escaping (LogLine) -> Void,
+        initialize: @Sendable (
+            String, ProfilesConfigWriter.NewWorkspace, @Sendable @escaping (LogLine) -> Void
+        ) throws -> Bool = { profile, kind, onLine in
+            try ReportEngine.initializeWorkspace(
+                profile: profile, workspacesRoot: ProfileService.workspacesRoot(), kind: kind,
+                onLine: onLine)
+        }
     ) async throws {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             onLine(Self.invalidProfileLine(profile))
@@ -2837,14 +2844,13 @@ try await ReportEngine.inventoryCSV(
             }
             let wrote: Bool
             do {
-                wrote = try ReportEngine.initializeWorkspace(
-                    profile: profile,
-                    workspacesRoot: ProfileService.workspacesRoot(),
-                    kind: kind,
-                    onLine: onLine
-                )
+                wrote = try initialize(profile, kind, onLine)
             } catch {
-                let reason = error.englishDescription
+                // The run log is shared, so a refused link is named by its folder, not its path.
+                var reason = error.englishDescription
+                if case ConfigService.ConfigError.symlinkDestination(let link) = error {
+                    reason = reason.replacingOccurrences(of: link.path, with: link.lastPathComponent)
+                }
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile): \(reason)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
@@ -2854,12 +2860,13 @@ try await ReportEngine.inventoryCSV(
                              text: "[error] workspace init failed for \(profile)"))
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
             }
-            // A config.yaml a peer's sync landed first is theirs: this call did not write it, so
-            // it does not edit it; the next collect reconciles it as it does any existing file.
+            // A config.yaml that took its place while the folders were made (a peer's sync, or
+            // any entry the create refused to replace) is not this call's: it does not edit it;
+            // the next collect reconciles it as it does any existing file.
             if !wrote {
                 onLine(.init(timestamp: Date(), level: .info,
-                             text: "[info] config.yaml came from another Mac while the workspace "
-                                + "was set up; left as it is"))
+                             text: "[info] config.yaml appeared while the workspace was set up; "
+                                + "left as it is"))
                 return
             }
         }
