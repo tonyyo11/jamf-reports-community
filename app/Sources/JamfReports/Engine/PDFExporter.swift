@@ -255,7 +255,7 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
         didFail navigation: WKNavigation!,
         withError error: Error
     ) {
-        finish(.failure(PDFExporter.PDFExportError.loadFailed(error.localizedDescription)))
+        finish(.failure(PDFExporter.PDFExportError.loadFailed(error.englishDescription)))
     }
 
     func webView(
@@ -263,6 +263,6 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
         didFailProvisionalNavigation navigation: WKNavigation!,
         withError error: Error
     ) {
-        finish(.failure(PDFExporter.PDFExportError.loadFailed(error.localizedDescription)))
+        finish(.failure(PDFExporter.PDFExportError.loadFailed(error.englishDescription)))
     }
 }

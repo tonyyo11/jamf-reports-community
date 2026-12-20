@@ -28,7 +28,8 @@ extension MobileFleetService.Snapshot {
         let listRows = lightDevicesByID
         for (position, device) in richDevices.enumerated()
         where MobileFleetService.reportsPosture(device) {
-            let reading = MobileSummary.device(device)
+            let reading = MobileSummary.device(
+                device, listRow: device.mobileDeviceId.flatMap { listRows[$0] })
             let identity = identity(of: device, listRows: listRows)
             for finding in MobileFinding.allCases {
                 guard let hit = finding.isAffected(

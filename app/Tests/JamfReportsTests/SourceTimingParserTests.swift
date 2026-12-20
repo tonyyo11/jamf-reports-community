@@ -417,15 +417,23 @@ final class SourceTimingParserTests: XCTestCase {
         XCTAssertNil(result.calls[0].status, "the given-up request is not claimed by it")
         XCTAssertEqual(result.callsWithoutResponse, 2)
 
+        // 64 replies carry their own size, so no body is owed for them; the 65th is the late
+        // reply of the request given up on, with no size, and the body line after it is its
+        // own. It counts in the total, and no call takes it: with the old pairing it would land
+        // on the late call.
         lines = (1...65).map { _ in "--> GET https://h.example/api/devices" }
-        lines += (1...65).map { _ in "<-- HTTP/2.0 200 OK (60ms)" }
+        lines += (1...64).map { _ in "<-- HTTP/2.0 200 OK (60ms, resp 1.0 KB)" }
+        lines.append("<-- HTTP/2.0 200 OK (60ms)")
         lines.append("    [resp body 1.0 KB, 12ms total]")
         result = SourceTimingParser.parse(lines: lines)
         XCTAssertEqual(result.callsSeen, 65)
         XCTAssertEqual(result.callsWithoutResponse, 0)
-        XCTAssertEqual(result.approxBytesTotal, 1_024, "the body counts in the total")
-        XCTAssertNil(result.calls[0].size, "and is pinned to no call: whose it is was never known")
-        XCTAssertNil(result.calls[0].totalMs)
+        XCTAssertEqual(result.approxBytesTotal, 65 * 1_024, "the body counts in the total")
+        XCTAssertEqual(result.calls.filter { $0.size == "1.0 KB" }.count, 64)
+        let unsized = result.calls.filter { $0.size == nil }
+        XCTAssertEqual(unsized.count, 1, "the late call is pinned to no body: whose it is was never known")
+        XCTAssertNil(unsized.first?.totalMs)
+        XCTAssertEqual(unsized.first?.status, 200, "it is answered, only its body is unpinned")
     }
 
     func testNoCallsMeansNoCountsRatherThanZeros() {

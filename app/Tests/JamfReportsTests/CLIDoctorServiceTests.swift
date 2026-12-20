@@ -148,6 +148,15 @@ final class CLIDoctorServiceTests: XCTestCase {
         XCTAssertEqual(outcome, .failed(reason: "boom"))
     }
 
+    /// A command that never launched shows its text in the app's language; the logged text is
+    /// the English one and stays out of the screen.
+    func testRunShowsALaunchFailureInTheAppsLanguage() async {
+        let service = CLIDoctorService(executor: CannedDoctorExecutor(
+            result: .failure(.didNotRun(shown: "SHOWN", logged: "LOGGED"))))
+        let outcome = await service.run(profile: "alpha")
+        XCTAssertEqual(outcome, .failed(reason: "SHOWN"))
+    }
+
     func testRunReportsParseFailureOnGarbageOutput() async {
         let service = CLIDoctorService(executor: CannedDoctorExecutor(
             result: .success(Data("garbage".utf8))))

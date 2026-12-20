@@ -1250,7 +1250,7 @@ final class JamfCLIInstaller {
             } catch {
                 stdoutDrainer.cancel()
                 stderrDrainer.cancel()
-                return error.localizedDescription
+                return error.englishDescription
             }
             box.stopIfClosing()
             box.armTimeout(timeout)

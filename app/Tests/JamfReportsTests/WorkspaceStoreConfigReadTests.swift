@@ -52,7 +52,8 @@ final class WorkspaceStoreConfigReadTests: XCTestCase {
                 lock.lock()
                 started = true
                 lock.unlock()
-                gate.wait()
+                // Bounded: a test that failed before releasing must not park this thread for ever.
+                _ = gate.wait(timeout: .now() + 15)
             }
             return result
         }

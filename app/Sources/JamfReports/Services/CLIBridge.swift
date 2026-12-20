@@ -305,7 +305,7 @@ final class CLIBridge {
                     onLine(.init(timestamp: Date(), level: .fail, text: "[fatal] \(error.englishDescription)"))
                     stdout.fileHandleForReading.readabilityHandler = nil
                     stderr.fileHandleForReading.readabilityHandler = nil
-                    completion.failWithLaunchError(.launchFailed(reason: error.localizedDescription))
+                    completion.failWithLaunchError(.launchFailed(reason: error.englishDescription))
                 }
             }
         } onCancel: {
@@ -424,7 +424,7 @@ final class CLIBridge {
                     onLine(.init(timestamp: Date(), level: .fail, text: "[fatal] \(error.englishDescription)"))
                     stdout.fileHandleForReading.readabilityHandler = nil
                     stderr.fileHandleForReading.readabilityHandler = nil
-                    completion.failWithLaunchError(.launchFailed(reason: error.localizedDescription))
+                    completion.failWithLaunchError(.launchFailed(reason: error.englishDescription))
                 }
             }
         } onCancel: {
@@ -961,7 +961,7 @@ try await ReportEngine.schoolGenerateReport(
             }
         }
         // An error that carries jamf-cli's own text (a launch or decode failure quoting it).
-        if FailureCause.mentionsLockedKeychain(error.localizedDescription) {
+        if FailureCause.mentionsLockedKeychain(error.englishDescription) {
             return L("\(operation) failed: \(keychainLockedDetail)")
         }
         return L("\(operation) failed — \(error.localizedDescription)")

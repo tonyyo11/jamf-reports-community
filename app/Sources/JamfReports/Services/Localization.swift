@@ -63,12 +63,26 @@ private let shownKeys = [
 ]
 
 extension Error {
-    /// `localizedDescription` in English, for a log line, a stored file or a webhook card.
-    var englishDescription: String { Localization.english { localizedDescription } }
+    /// `localizedDescription` in English for the app's own errors, for a log line, a stored file
+    /// or a webhook card. Foundation writes the text of its own errors in the process language,
+    /// which no call can change, so those also carry `(domain code)`, which reads the same in
+    /// every language and can be searched.
+    var englishDescription: String {
+        let text = Localization.english { localizedDescription }
+        let error = self as NSError
+        guard Localization.foundationErrorDomains.contains(error.domain) else { return text }
+        return "\(text) (\(error.domain) \(error.code))"
+    }
 }
 
 enum Localization {
     static let englishTable = "EnglishSource"
+
+    /// Error domains whose `localizedDescription` Foundation, Security or WebKit writes.
+    static let foundationErrorDomains: Set<String> = [
+        NSCocoaErrorDomain, NSPOSIXErrorDomain, NSURLErrorDomain, NSOSStatusErrorDomain,
+        NSMachErrorDomain, "WKErrorDomain",
+    ]
 
     /// Set once by the GUI entry point, before any `L` call.
     nonisolated(unsafe) private static var appTable = englishTable

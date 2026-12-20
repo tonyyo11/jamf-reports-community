@@ -337,12 +337,10 @@ struct StateFileStore: Sendable {
         case .failed(let exitCode):
             try? recordFailure(
                 report: report, at: date, exitCode: exitCode, timedOut: cause?.isTimeout)
-            if let cause {
-                try? writeCause(cause, report: report, at: date)
-            } else {
-                // A cause left from an earlier failure would mislabel this one.
-                try? FileManager.default.removeItem(at: causeURL(for: report))
-            }
+            // A cause left from an earlier failure would mislabel this one: it goes when there is
+            // no new cause and when the new one could not be written.
+            if let cause, (try? writeCause(cause, report: report, at: date)) != nil { return }
+            try? FileManager.default.removeItem(at: causeURL(for: report))
         }
     }
 

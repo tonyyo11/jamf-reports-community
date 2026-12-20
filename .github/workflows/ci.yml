@@ -76,7 +76,10 @@ jobs:
       - name: Print Swift version
         run: swift --version
 
+      # The step limits are about three times a green run (build 3 to 5 minutes, tests 11 to 13 on
+      # the last twelve green runs), so a hung step stops in minutes, not at the job's six hours.
       - name: Build Swift app
+        timeout-minutes: 15
         working-directory: app
         shell: zsh {0}
         run: |
@@ -84,6 +87,7 @@ jobs:
           swift build 2>&1 | tee "$RUNNER_TEMP/swift-build.log"
 
       - name: Run Swift tests
+        timeout-minutes: 40
         working-directory: app
         shell: zsh {0}
         run: |
@@ -183,3 +187,8 @@ jobs:
           (cd .claude/skills/class-sweep/scripts && zsh test-class-sweep)
           (cd .claude/skills/changelog-union/scripts && python3 test_changelog_union.py)
           (cd .claude/skills/loop-eval/scripts && python3 test_loop_eval.py)
+
+      # The HTML persona review script's own checks (its answer-key audit, manifest handling and
+      # input shapes) need only python3, and node for the probes.js helpers, both on ubuntu-latest.
+      - name: Test the persona review script
+        run: python3 -I docs/superpowers/html-persona-review/scripts/persona_review.py selftest

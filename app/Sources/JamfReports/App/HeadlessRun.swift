@@ -314,11 +314,16 @@ private func scheduledRunSingleBody(
     let routingNotify = configError == nil ? nil : NotifyConfigLoader.scoped(at: configURL)
     // A School login nobody has collected has no config.yaml to say so. jamf-cli-only never
     // calls jamf-cli, so it never asks.
-    let unpreparedSchool = mode != .jamfCLIOnly && configError == nil && caseVariant == nil
-        && ownsFolder
-        && CollectRouter.isUnpreparedSchoolLogin(profile: profile, config: earlyConfig)
+    let schoolCheck: CollectRouter.UnpreparedSchoolCheck =
+        mode != .jamfCLIOnly && configError == nil && caseVariant == nil && ownsFolder
+        ? CollectRouter.unpreparedSchoolCheck(profile: profile, config: earlyConfig)
+        : .notApplicable
+    let unpreparedSchool = schoolCheck == .school
     if earlyConfig == nil, configError == nil {
-        let verdict = unpreparedSchool ? "a Jamf School login" : "treating as Jamf Pro"
+        let verdict = unpreparedSchool ? "a Jamf School login"
+            : schoolCheck == .unknown
+            ? "jamf-cli gave no answer twice, so the product is not known; treating as Jamf Pro"
+            : "treating as Jamf Pro"
         AppLogger.schedule.warning("""
             [routing] no usable config for \(profile, privacy: .private): \
             \(verdict, privacy: .public)
@@ -342,7 +347,7 @@ private func scheduledRunSingleBody(
         guard mode != .jamfCLIOnly, configError == nil else { return nil }
         return CollectRouter.runRefusal(
             profile: profile, operation: "Scheduled \(mode.rawValue) run", config: earlyConfig,
-            beforeWorkspaceSetup: true)
+            beforeWorkspaceSetup: true, schoolCheck: schoolCheck)
     }
     if let refusal = caseVariant ?? ProfileService.connectedProfileRefusal(of: profile)
         ?? productRefusal() {

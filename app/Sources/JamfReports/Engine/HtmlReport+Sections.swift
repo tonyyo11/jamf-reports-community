@@ -47,16 +47,39 @@ extension HtmlReport {
             guard n > 0 else { return nil }
             return "\(CompliancePostureService.label(control)) off on \(n) Mac\(n == 1 ? "" : "s")"
         }
-        var sentence = gaps.isEmpty
-            ? "No Mac has a gap in " + evaluated.map(CompliancePostureService.label)
-                .joined(separator: ", ") + "."
-            : "Security gaps to remediate: " + gaps.joined(separator: ", ") + "."
+        // A control most Macs did not report is not one no Mac fails: it is named apart.
+        let silent = fleet.mostlyUnreportedControls.filter(evaluated.contains)
+        let measured = evaluated.filter { !silent.contains($0) }
+        var parts: [String] = []
+        if !gaps.isEmpty {
+            parts.append("Security gaps to remediate: " + gaps.joined(separator: ", ") + ".")
+        } else if !measured.isEmpty {
+            parts.append("No Mac has a gap in "
+                + measured.map(CompliancePostureService.label).joined(separator: ", ") + ".")
+        }
+        if !silent.isEmpty { parts.append(mostlyUnreportedSentence(silent)) }
+        var sentence = parts.joined(separator: " ")
         let unreported = evaluated.reduce(0) { $0 + (fleet.controls[$1]?.notReported ?? 0) }
         if unreported > 0 {
             sentence += " \(unreported) control value\(unreported == 1 ? " was" : "s were") not "
                 + "reported by Jamf and not counted as gaps."
         }
         return sentence
+    }
+
+    /// "Most Macs did not report SIP, so a gap there cannot be ruled out."
+    static func mostlyUnreportedSentence(_ controls: [SecurityControl]) -> String {
+        "Most Macs did not report "
+            + controls.map(CompliancePostureService.label).joined(separator: ", ")
+            + ", so a gap there cannot be ruled out."
+    }
+
+    /// The Needs attention section's line when no rule fires. It says "measured" when most Macs
+    /// left a security control unreported, since nothing was seen to need attention there.
+    static func attentionClearSentence(_ fleet: SecurityFleetCounts?) -> String {
+        let silent = fleet?.mostlyUnreportedControls ?? []
+        guard !silent.isEmpty else { return "Nothing needs attention right now." }
+        return "Nothing measured needs attention right now. " + mostlyUnreportedSentence(silent)
     }
 
     // MARK: - recentFailures

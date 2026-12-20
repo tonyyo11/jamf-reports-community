@@ -750,10 +750,13 @@ enum CollectRouter {
     /// call `CLIBridge.ensureWorkspace` and read the config again): with no config.yaml it lets
     /// a Jamf School login through, since the config that says so does not exist yet, and the
     /// run asks again (`run`) once it does. The file is checked here, so a nil `config` for a
-    /// config.yaml that failed to decode never passes. Can spawn `jamf-cli config list`.
+    /// config.yaml that failed to decode never passes. A caller that already asked the product
+    /// (`unpreparedSchoolCheck`) passes the verdict as `schoolCheck`, so an unknown one is not
+    /// asked again and turned into School by a later answer. Can spawn `jamf-cli config list`.
     static func runRefusal(
         profile: String, operation: String, config: ReportConfig?,
         beforeWorkspaceSetup: Bool = false,
+        schoolCheck: UnpreparedSchoolCheck? = nil,
         appSupport: URL = AppSupport.directory(),
         resolved: @Sendable (String) -> ProfileAuthMethod.Resolved? = {
             ProfileAuthMethod.resolve(profile: $0)
@@ -774,28 +777,42 @@ enum CollectRouter {
         // A School login nobody has collected has no config.yaml to say so. The caller creates
         // the workspace (and its School config) next and asks again, so it is not refused here.
         if beforeWorkspaceSetup,
-           isUnpreparedSchoolLogin(profile: profile, config: config, resolved: resolved) {
+           (schoolCheck ?? unpreparedSchoolCheck(
+               profile: profile, config: config, resolved: resolved)) == .school {
             return nil
         }
         return resolved(jamfPro)?.proRefusal(profile: jamfPro, operation: operation)
     }
 
+    /// What `unpreparedSchoolCheck` could tell about a login with no config.yaml.
+    enum UnpreparedSchoolCheck: Equatable, Sendable {
+        /// A config or a config.yaml is there, or there is no login to ask about.
+        case notApplicable
+        case school
+        case jamfPro
+        /// jamf-cli did not answer twice running, so the product is not known.
+        case unknown
+    }
+
     /// A Jamf School login with no config.yaml yet: nothing says School, so a run routed from
     /// no config would read it as Jamf Pro. The caller creates the workspace and reads the
     /// config again before it routes. A config.yaml that is there and failed to decode is not
-    /// this. Can spawn `jamf-cli config list`.
-    static func isUnpreparedSchoolLogin(
+    /// this. `resolve` never caches an unknown, so a `config list` that failed once is asked once
+    /// more before the login is called unknown (a School login read as Jamf Pro runs without its
+    /// workspace and fails that tick). Can spawn `jamf-cli config list`, twice.
+    static func unpreparedSchoolCheck(
         profile: String, config: ReportConfig?,
         resolved: @Sendable (String) -> ProfileAuthMethod.Resolved? = {
             ProfileAuthMethod.resolve(profile: $0)
         }
-    ) -> Bool {
+    ) -> UnpreparedSchoolCheck {
         guard config == nil, let workspace = ProfileService.workspaceURL(for: profile),
               !ConfigLoader.isPresent(workspace.appendingPathComponent("config.yaml")),
               let jamfPro = EnvironmentProfiles.resolve(
                 config: nil, workspace: profile, pinned: false).jamfPro
-        else { return false }
-        return resolved(jamfPro)?.product == .school
+        else { return .notApplicable }
+        guard let answer = resolved(jamfPro) ?? resolved(jamfPro) else { return .unknown }
+        return answer.product == .school ? .school : .jamfPro
     }
 
     static let securityCloudNotConfirmedReason =

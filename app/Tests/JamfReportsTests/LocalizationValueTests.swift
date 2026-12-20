@@ -37,6 +37,19 @@ final class LocalizationValueTests: XCTestCase {
         XCTAssertFalse(text.1.contains(marker), text.1)
     }
 
+    /// Foundation writes its own errors' text in the process language, which `Localization.english`
+    /// cannot change, so those carry their domain and code, which read the same in every
+    /// language. The app's own error carries neither.
+    func testEnglishDescriptionOfAFoundationErrorNamesItsDomainAndCode() {
+        XCTAssertTrue(CocoaError(.fileNoSuchFile).englishDescription
+            .hasSuffix(" (NSCocoaErrorDomain 4)"), CocoaError(.fileNoSuchFile).englishDescription)
+        XCTAssertTrue(POSIXError(.ENOENT).englishDescription.hasSuffix(" (NSPOSIXErrorDomain 2)"))
+        XCTAssertTrue(URLError(.timedOut).englishDescription.hasSuffix(" (NSURLErrorDomain -1001)"))
+        let own: Error = CLIBridgeError.tickLockHeld
+        XCTAssertEqual(own.englishDescription, Localization.english { own.localizedDescription })
+        XCTAssertFalse(own.englishDescription.contains("Domain"))
+    }
+
     /// The refusal text is logged and carried by `wrongProduct`, so it is English.
     func testProRefusalIsEnglish() throws {
         var resolved = ProfileAuthMethod.Resolved(authMethod: "platform", isTenantLevel: false)

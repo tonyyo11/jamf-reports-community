@@ -60983,6 +60983,46 @@
         }
       }
     },
+    "Could not parse jamf-cli doctor output." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Ausgabe von jamf-cli doctor konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo interpretar la salida de jamf-cli doctor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire la sortie de jamf-cli doctor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l'output di jamf-cli doctor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli doctor の出力を解析できませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível interpretar a saída do jamf-cli doctor."
+          }
+        }
+      }
+    },
     "Could not read %@: %@" : {
       "localizations" : {
         "de" : {
@@ -184664,6 +184704,46 @@
         }
       }
     },
+    "jamf-cli doctor failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli doctor ist fehlgeschlagen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli doctor falló."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli doctor a échoué."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli doctor non è riuscito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli doctor が失敗しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O jamf-cli doctor falhou."
+          }
+        }
+      }
+    },
     "jamf-cli exited %d." : {
       "localizations" : {
         "de" : {
@@ -184910,6 +184990,46 @@
         }
       }
     },
+    "jamf-cli is being updated — try again when it finishes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli wird gerade aktualisiert — versuchen Sie es erneut, wenn der Vorgang beendet ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli se está actualizando — inténtelo de nuevo cuando termine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli est en cours de mise à jour — réessayez à la fin"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli è in aggiornamento — riprovare al termine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliを更新中です — 完了後にもう一度お試しください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O jamf-cli está sendo atualizado — tente novamente quando terminar"
+          }
+        }
+      }
+    },
     "jamf-cli is not installed — install it via Homebrew or from the jamf-cli GitHub releases page, then click Re-check above." : {
       "localizations" : {
         "de" : {
@@ -185150,6 +185270,46 @@
         }
       }
     },
+    "jamf-cli not found — install via Homebrew: brew install jamf-cli" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli nicht gefunden — über Homebrew installieren: brew install jamf-cli"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado jamf-cli: instálelo con Homebrew: brew install jamf-cli"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli introuvable — installez-le via Homebrew : brew install jamf-cli"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli non trovato: installarlo con Homebrew: brew install jamf-cli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliが見つかりません。Homebrewでインストールしてください: brew install jamf-cli"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cli não encontrado — instale pelo Homebrew: brew install jamf-cli"
+          }
+        }
+      }
+    },
     "jamf-cli now uses %@ as its default profile. To use %@ again: jamf-cli config set-default -- %@" : {
       "localizations" : {
         "de" : {
@@ -185352,6 +185512,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "falha na verificação de assinatura do jamf-cli — o binário pode não ser confiável"
+          }
+        }
+      }
+    },
+    "jamf-cli signature verification failed — reinstall jamf-cli via Homebrew." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaturprüfung von jamf-cli fehlgeschlagen — installieren Sie jamf-cli über Homebrew neu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ha fallado la verificación de la firma de jamf-cli: reinstale jamf-cli mediante Homebrew."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la vérification de la signature de jamf-cli — réinstallez jamf-cli via Homebrew."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica della firma di jamf-cli non riuscita: reinstallare jamf-cli tramite Homebrew."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliの署名検証に失敗しました。Homebrewでjamf-cliを再インストールしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na verificação de assinatura do jamf-cli — reinstale o jamf-cli pelo Homebrew."
           }
         }
       }
@@ -194542,42 +194742,42 @@
         }
       }
     },
-    "the snapshot could not be written on this Mac" : {
+    "the snapshot could not be written" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "der Snapshot konnte auf diesem Mac nicht geschrieben werden"
+            "value" : "der Snapshot konnte nicht geschrieben werden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "no se pudo escribir la instantánea en este Mac"
+            "value" : "no se pudo escribir la instantánea"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "l'instantané n'a pas pu être écrit sur ce Mac"
+            "value" : "l'instantané n'a pas pu être écrit"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "non è stato possibile scrivere lo snapshot su questo Mac"
+            "value" : "non è stato possibile scrivere lo snapshot"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacにスナップショットを書き込めませんでした"
+            "value" : "スナップショットを書き込めませんでした"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "não foi possível gravar o snapshot neste Mac"
+            "value" : "não foi possível gravar o snapshot"
           }
         }
       }

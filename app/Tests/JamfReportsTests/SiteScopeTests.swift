@@ -348,8 +348,8 @@ final class SiteScopeTests: XCTestCase {
     private func seed(_ kind: String, fixture: String, stamp: String) throws {
         let dir = try dataDir.appendingPathComponent(kind, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(
-            at: TestFixtures.dir("site-scope").appendingPathComponent("\(fixture).json"),
+        try TestFixtures.copyFile(
+            TestFixtures.dir("site-scope").appendingPathComponent("\(fixture).json"),
             to: dir.appendingPathComponent("\(kind)_\(stamp).json"))
     }
 

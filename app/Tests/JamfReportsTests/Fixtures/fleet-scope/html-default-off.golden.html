@@ -44,11 +44,11 @@ header { background: var(--bg2); border-bottom: 1px solid var(--border);
 .header-content > :first-child { flex: 1 1 18rem; min-width: 0; }
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .controls { display: flex; gap: 0.4rem; }
-h1 { font-size: 1.6rem; color: var(--accent-text); }
+h1 { font-size: 1.6rem; color: var(--accent-text); overflow-wrap: anywhere; }
 .subtitle { color: var(--subtext); font-size: 0.85rem; margin-top: 0.2rem; }
 .header-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin-top: 0.6rem;
                 font-size: 0.82rem; color: var(--subtext); }
-.header-facts strong { color: var(--text); font-weight: 600; }
+.header-facts strong { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 main { max-width: 1300px; margin: 0 auto; padding: 1.5rem 2rem 2rem; }
 h2 { font-size: 1.2rem; margin-bottom: 1rem; color: var(--text);
      border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
@@ -86,7 +86,7 @@ details.group > summary::-webkit-details-marker { display: none; }
 details.group > summary::before { content: "▸"; display: inline-block;
                                   margin-right: 0.6rem; color: var(--subtext); }
 details.group[open] > summary::before { content: "▾"; }
-.grp-title { font-weight: 600; }
+.grp-title { font-weight: 600; overflow-wrap: anywhere; }
 .grp-sum { color: var(--subtext); font-size: 0.9rem; }
 .group-body { padding: 0 1rem 1rem; }
 .block { margin-top: 1rem; overflow-x: auto; }

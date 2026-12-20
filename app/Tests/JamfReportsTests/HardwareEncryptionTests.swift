@@ -292,8 +292,8 @@ final class HardwareEncryptionTests: XCTestCase {
         if let fixture {
             let dir = root.appendingPathComponent("computers", isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(
-                at: TestFixtures.dir("jamf-cli-data/\(fixture)"),
+            try TestFixtures.copyFile(
+                TestFixtures.dir("jamf-cli-data/\(fixture)"),
                 to: dir.appendingPathComponent("computers_20261001T090000.json"))
         }
         return root

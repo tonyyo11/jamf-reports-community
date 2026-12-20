@@ -179,8 +179,8 @@ final class PostureViewsRenderTests: XCTestCase {
             try FileManager.default.createDirectory(
                 at: dataDir.appendingPathComponent(kind), withIntermediateDirectories: true)
         }
-        try FileManager.default.copyItem(
-            at: TestFixtures.root.appendingPathComponent("jamf-cli-data/security/security.json"),
+        try TestFixtures.copyFile(
+            TestFixtures.root.appendingPathComponent("jamf-cli-data/security/security.json"),
             to: dataDir.appendingPathComponent("security/security_20261001T090000.json"))
         let eaRows: [[String: Any]] = [
             ["device": "mac-1", "ea_name": "Failed Rules Count", "value": 0],

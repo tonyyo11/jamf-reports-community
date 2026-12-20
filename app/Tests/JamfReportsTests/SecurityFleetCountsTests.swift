@@ -37,8 +37,8 @@ final class SecurityFleetCountsTests: XCTestCase {
         if let inventorySummary {
             let dir = dataDir.appendingPathComponent("inventory-summary", isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try FileManager.default.copyItem(
-                at: inventorySummary,
+            try TestFixtures.copyFile(
+                inventorySummary,
                 to: dir.appendingPathComponent("inventory-summary_\(name).json"))
         }
         let summaries = root.appendingPathComponent("summaries", isDirectory: true)

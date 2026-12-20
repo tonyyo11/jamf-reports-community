@@ -201,6 +201,69 @@ final class ScheduledRunProductGuardTests: XCTestCase {
         root.appendingPathComponent("Jamf-Reports/\(profile)/config.yaml")
     }
 
+    /// Hands out its answers in order, then the last one again, and counts the asks.
+    private final class Answers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var remaining: [ProfileAuthMethod.Resolved?]
+        private(set) var asks = 0
+        init(_ answers: [ProfileAuthMethod.Resolved?]) { remaining = answers }
+        func next() -> ProfileAuthMethod.Resolved? {
+            lock.withLock {
+                asks += 1
+                return remaining.count > 1 ? remaining.removeFirst() : remaining.first ?? nil
+            }
+        }
+    }
+
+    /// `resolve` never caches an unknown, so one `config list` that failed is asked again once:
+    /// a School login that was not told apart from Jamf Pro would run without its workspace.
+    func testAnUnknownFirstProbeIsAskedOnceMoreBeforeTheLoginIsTakenForJamfPro() throws {
+        let school = try XCTUnwrap(ProductGuardSeed.seed(
+            profile: "fresh-school", product: "school", in: root))
+        let pro = try XCTUnwrap(ProductGuardSeed.seed(
+            profile: "fresh-pro", product: "pro", in: root))
+        func expect(
+            _ verdict: CollectRouter.UnpreparedSchoolCheck, asks: Int, _ profile: String,
+            _ answers: [ProfileAuthMethod.Resolved?], _ message: String = "", line: UInt = #line
+        ) {
+            let given = Answers(answers)
+            XCTAssertEqual(CollectRouter.unpreparedSchoolCheck(
+                profile: profile, config: nil, resolved: { _ in given.next() }),
+                verdict, message, line: line)
+            XCTAssertEqual(given.asks, asks, message, line: line)
+        }
+        expect(.school, asks: 2, "fresh-school", [nil, school])
+        expect(.school, asks: 1, "fresh-school", [school])
+        expect(.jamfPro, asks: 1, "fresh-pro", [pro])
+        expect(.unknown, asks: 2, "fresh-school", [nil], "both asks unknown: said so")
+        let folder = root.appendingPathComponent("Jamf-Reports/fresh-school")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "thresholds:\n  stale_device_days: 30\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        expect(.notApplicable, asks: 0, "fresh-school", [school], "a config.yaml: nothing to ask")
+    }
+
+    /// A scheduled first run asks the product once (twice when the first ask is unknown) before it
+    /// sets the workspace up, and hands that verdict to the refusal check, which must not ask
+    /// again: an unknown verdict followed by a School answer on a later ask let the run through
+    /// as Jamf Pro and it failed at that tick.
+    func testTheRefusalCheckUsesTheVerdictItIsGivenAndDoesNotAskAgain() throws {
+        let school = try XCTUnwrap(ProductGuardSeed.seed(
+            profile: "fresh-school", product: "school", in: root))
+        let known = Answers([])
+        XCTAssertNil(CollectRouter.runRefusal(
+            profile: "fresh-school", operation: "Scheduled collect run", config: nil,
+            beforeWorkspaceSetup: true, schoolCheck: .school, resolved: { _ in known.next() }),
+            "a School login the caller already told: the run creates its workspace")
+        XCTAssertEqual(known.asks, 0, "the verdict was not asked for again")
+        let unknown = Answers([school])
+        XCTAssertNotNil(CollectRouter.runRefusal(
+            profile: "fresh-school", operation: "Scheduled collect run", config: nil,
+            beforeWorkspaceSetup: true, schoolCheck: .unknown, resolved: { _ in unknown.next() }),
+            "an unknown verdict is not turned into School by a later ask: the Pro run is refused")
+        XCTAssertEqual(unknown.asks, 1, "only the product gate asked")
+    }
+
     /// The flag lets a School login through only when there is no config.yaml: a nil config
     /// for a file that failed to decode is not "no file", whatever the caller passes.
     func testTheWorkspaceSetupFlagNeverLetsAnUndecodableConfigThrough() throws {

@@ -175,8 +175,8 @@ final class CompliancePostureServiceTests: XCTestCase {
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
         let securityDir = workspace.appendingPathComponent("jamf-cli-data/security")
         try FileManager.default.createDirectory(at: securityDir, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(
-            at: securityFixture,
+        try TestFixtures.copyFile(
+            securityFixture,
             to: securityDir.appendingPathComponent("security_20261001T090000.json"))
         try "security_policy:\n  controls:\n    firewall: ignore\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)

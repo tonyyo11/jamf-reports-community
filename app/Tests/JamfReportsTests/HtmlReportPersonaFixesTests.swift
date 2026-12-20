@@ -1,5 +1,16 @@
+import WebKit
 import XCTest
 @testable import JamfReports
+
+/// Fulfils its expectation when the web view finishes (or fails) loading.
+private final class LoadSignal: NSObject, WKNavigationDelegate {
+    private let loaded: XCTestExpectation
+    init(_ loaded: XCTestExpectation) { self.loaded = loaded }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { loaded.fulfill() }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        loaded.fulfill()
+    }
+}
 
 /// The report defects the HTML persona review found on the committed fixtures: a share with no
 /// stated base, a patching summary that read "not measured" as 0, a mobile family that vanished
@@ -334,15 +345,79 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
     }
 
     /// At 320 px the page must not scroll sideways (header buttons, the footer's 64-character
-    /// hash) and a link in the attention list is a 24 px target (WCAG 2.5.8). Measured in the
-    /// in-app browser on the fixture report; this pins the rules that did it.
+    /// hash) and a link in the attention list is a 24 px target (WCAG 2.5.8). Measured in a real
+    /// web view on the fixture report below; this pins the rules that did it.
     func testTheHeaderWrapsTheFooterHashBreaksAndAttentionLinksReach24Px() {
         let css = reportCSS
-        XCTAssertTrue(css.contains("flex-wrap: wrap; gap: 1rem; }"), "the header row wraps")
         XCTAssertTrue(css.contains(".header-content > :first-child { flex: 1 1 18rem; min-width: 0; }"))
         XCTAssertTrue(css.contains(".header-actions { display: flex; flex-wrap: wrap;"))
         XCTAssertTrue(css.contains("footer code { overflow-wrap: anywhere; }"))
         XCTAssertTrue(css.contains("align-items: center; min-height: 24px; }"))
+    }
+
+    /// The layout the rules above are for, measured: the fixture report in a 320 px web view does
+    /// not scroll sideways, and a link in the attention list is at least 24 px high.
+    func testTheFixtureReportFitsA320PixelScreenWithReachableAttentionLinks() async throws {
+        let report = try fixtureReport()
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("narrow-\(UUID().uuidString).html")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        try await report.generate(outputURL: file)
+        let metrics = try await measure(
+            html: String(contentsOf: file, encoding: .utf8), width: 320,
+            script: """
+            JSON.stringify({scrollWidth: document.documentElement.scrollWidth,
+              link: (document.querySelector('.attention-list a') || {getBoundingClientRect:
+                () => ({height: -1})}).getBoundingClientRect().height})
+            """)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(metrics["scrollWidth"]), 320, "\(metrics)")
+        XCTAssertGreaterThanOrEqual(
+            try XCTUnwrap(metrics["link"]), 24, "an attention link, or none found: \(metrics)")
+    }
+
+    /// A long organization name (the title) and a long profile name (a header fact) with no
+    /// space or hyphen to break at: the header breaks them inside the word, so the page fits
+    /// 320, 560 and 1100 px wide and no header text is cut off.
+    func testALongOrganizationAndProfileNameWrapAtEveryWidth() async throws {
+        let org = "ExampleRegionalEducationServiceAgencyDistrictNineOperationsGroupUnit"
+        let profile = "exampleregionaleducationserviceagencytenantoperations0000000001"
+        let report = try fixtureReport(config: "branding:\n  org_name: \(org)\n")
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("long-names-\(UUID().uuidString).html")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        try await report.generate(outputURL: file, profileName: profile)
+        let html = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertTrue(html.contains(org) && html.contains(profile), "the names reach the header")
+        for width in [320.0, 560.0, 1_100.0] {
+            let metrics = try await measure(
+                html: html, width: width,
+                script: """
+                JSON.stringify({scrollWidth: document.documentElement.scrollWidth,
+                  h1: document.querySelector('h1').getBoundingClientRect().right,
+                  h1sw: document.querySelector('h1').scrollWidth,
+                  fact: document.querySelector('.header-facts strong').getBoundingClientRect().right,
+                  vw: window.innerWidth})
+                """)
+            XCTAssertLessThanOrEqual(try XCTUnwrap(metrics["scrollWidth"]), width, "\(width)")
+            XCTAssertLessThanOrEqual(try XCTUnwrap(metrics["h1"]), width, "title at \(width)")
+            XCTAssertLessThanOrEqual(try XCTUnwrap(metrics["fact"]), width, "fact at \(width)")
+        }
+    }
+
+    /// Loads `html` in a web view `width` points wide and returns the numbers `script` prints as
+    /// a JSON object.
+    private func measure(html: String, width: Double, script: String) async throws -> [String: Double] {
+        let loaded = expectation(description: "report loaded")
+        let delegate = LoadSignal(loaded)
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: width, height: 900))
+        web.navigationDelegate = delegate
+        web.loadHTMLString(html, baseURL: nil)
+        await fulfillment(of: [loaded], timeout: 30)
+        let raw = try await web.evaluateJavaScript(script)
+        let json = try XCTUnwrap(raw as? String)
+        withExtendedLifetime(delegate) {}
+        return try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Double])
     }
 
     /// Dark `--red` is drawn as text on the cards and page backgrounds.

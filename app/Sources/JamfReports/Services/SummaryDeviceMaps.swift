@@ -74,18 +74,20 @@ enum SummaryDeviceMaps {
             tally(records.map { osVersionKey(platform: "macOS", version: $0.osVersion) }))
     }
 
+    /// `listRows` holds, per item, the `mobile-devices-list` row it came from, for a row whose
+    /// own sections name no model (the flat list older jamf-cli wrote); the same per-device
+    /// reading the report's counts use.
     static func mobile(
-        _ items: [MobileDeviceInventoryItem], now: Date
+        _ items: [MobileDeviceInventoryItem], listRows: [MobileDeviceListRow?] = [], now: Date
     ) -> (
         osMajor: [String: Int], formFactor: [String: Int], lastSeen: LastSeenBuckets.Counts?,
         lastSeenByPlatform: [String: LastSeenBuckets.Counts]?,
         osVersion: [String: Int]
     ) {
         let parser = DateParser()
-        let forms = items.map {
-            MobileFleetService.classifyFormFactor(
-                model: $0.hardware?.model, modelIdentifier: $0.hardware?.modelIdentifier,
-                deviceType: $0.deviceType)
+        let forms = items.enumerated().map { index, item in
+            MobileFleetService.formFactor(
+                of: item, listRow: listRows.indices.contains(index) ? listRows[index] : nil)
         }
         let platforms = zip(items, forms).map {
             mobilePlatform(deviceType: $0.deviceType, form: $1)
@@ -157,9 +159,10 @@ enum SummaryDeviceMaps {
             seen.computers = result.lastSeen
         }
         if let all = mobileData.map(mobileRows),
-           case let rows = scope.partition(all, managed: MobileSummary.managedFlag(of:)).kept,
+           case let rows = scope.partition(all, managed: { MobileSummary.managedFlag(of: $0.item) })
+               .kept,
            !rows.isEmpty {
-            let result = mobile(rows, now: now)
+            let result = mobile(rows.map(\.item), listRows: rows.map(\.list), now: now)
             os.merge(result.osMajor, uniquingKeysWith: +)
             versions.merge(result.osVersion, uniquingKeysWith: +)
             fields.formFactor = nilIfEmpty(result.formFactor)
@@ -187,14 +190,18 @@ enum SummaryDeviceMaps {
     // MARK: - Helpers
 
     /// Row by row, so one malformed device does not drop the list; a bad row is skipped.
-    private static func mobileRows(_ data: Data) -> [MobileDeviceInventoryItem] {
+    private static func mobileRows(
+        _ data: Data
+    ) -> [(item: MobileDeviceInventoryItem, list: MobileDeviceListRow?)] {
         guard let objects = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
             return []
         }
         return objects.compactMap { object in
             guard JSONSerialization.isValidJSONObject(object),
-                  let row = try? JSONSerialization.data(withJSONObject: object) else { return nil }
-            return try? JSONDecoder().decode(MobileDeviceInventoryItem.self, from: row)
+                  let row = try? JSONSerialization.data(withJSONObject: object),
+                  let item = try? JSONDecoder().decode(MobileDeviceInventoryItem.self, from: row)
+            else { return nil }
+            return (item, try? JSONDecoder().decode(MobileDeviceListRow.self, from: row))
         }
     }
 

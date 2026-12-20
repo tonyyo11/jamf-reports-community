@@ -62,6 +62,21 @@ final class DiagnosticBundleSourceTimingTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: staging.path), [])
     }
 
+    /// A login the launcher refuses (a control character, a leading space, over 120 bytes) is a
+    /// file no run wrote, so the bundle skips it by name as the card does, and stages nothing.
+    func testAFileNamingALoginNoRunCouldHaveStartedIsNotStaged() throws {
+        for refused in ["lab\u{7}x", " lab", String(repeating: "p", count: 121)] {
+            var named = record(path: "/api/v1/scripts")
+            named.commands[0].login = refused
+            let url = try write(named, in: try folder())
+            let staging = try folder()
+            let entries = DiagnosticBundleService.collectSourceTiming(
+                from: url, into: staging, redactor: DiagnosticRedactor())
+            XCTAssertNotNil(entries.first?.skipped, refused)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: staging.path), [])
+        }
+    }
+
     func testNoFileIsNoEntryAndNothingIsStaged() throws {
         let staging = try folder()
         XCTAssertTrue(DiagnosticBundleService.collectSourceTiming(
