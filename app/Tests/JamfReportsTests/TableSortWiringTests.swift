@@ -583,8 +583,8 @@ final class TableSortWiringTests: XCTestCase {
     /// A sort built off the main actor is shown only for the rows and sort it was built from.
     func testSortedRowsAreShownOnlyWhileTheyStillMatch() async {
         let rows = [3, 1, 2]
-        let sortedRows = await TableSort<Int>.sortedOffMain(
-            rows, by: TableSort(column: "n"), value: { n, _ in .number(Double(n)) })
+        let sortedRows = TableSort.sorted(
+            rows, by: TableSort<Int>(column: "n"), value: { n, _ in .number(Double(n)) })
         XCTAssertEqual(sortedRows, [1, 2, 3])
         let held = SortedRows(source: rows, sort: "n:asc", rows: sortedRows)
         XCTAssertEqual(held.shown(for: rows, sort: "n:asc"), [1, 2, 3])
@@ -618,14 +618,58 @@ final class TableSortWiringTests: XCTestCase {
     /// the main actor the check ran as the sort ended, before the cancel, and the stale result
     /// was kept (the older of two sorts could then overwrite the newer one).
     func testASortCancelledWhileItsResultWaitsForTheMainActorIsDropped() async {
-        let value: @Sendable (Int, String) -> SortValue? = { n, _ in .number(Double(n)) }
+        let rows = [3, 1, 2]
+        let keysRead = DispatchSemaphore(value: 0)
+        let reads = LockedCounter()
+        let value: @Sendable (Int, String) -> SortValue? = { n, _ in
+            // The sort reads each row's key once, then only compares: the last read means the
+            // sort is about to end.
+            if reads.increment() == rows.count { keysRead.signal() }
+            return .number(Double(n))
+        }
+        let task = Task {
+            await SortedRows<Int>.built(source: rows, by: TableSort(column: "n"), value: value)
+        }
+        await Task.yield()  // the task starts its sort and gives the main actor back
+        // The sort ends meanwhile, and its result waits for the main actor, which this test
+        // keeps until it awaits the task: it cancels first.
+        let started = Self.waitBlocking(keysRead)
+        task.cancel()
+        XCTAssertTrue(started, "the sort started")
+        let result = await task.value
+        XCTAssertNil(result)
+        XCTAssertEqual(reads.value, rows.count, "the sort ran: its result was dropped, not skipped")
+    }
+
+    /// A build whose task is cancelled before it starts never sorts: the main actor is kept
+    /// until the task is cancelled, so its first turn finds the cancellation.
+    func testASortCancelledBeforeItStartsNeverRuns() async {
+        let reads = LockedCounter()
+        let value: @Sendable (Int, String) -> SortValue? = { n, _ in
+            _ = reads.increment()
+            return .number(Double(n))
+        }
         let task = Task {
             await SortedRows<Int>.built(source: [3, 1, 2], by: TableSort(column: "n"), value: value)
         }
-        await Task.yield()  // the task starts its sort and gives the main actor back
-        usleep(200_000)  // the sort ends meanwhile; its result waits for the main actor
         task.cancel()
         let result = await task.value
         XCTAssertNil(result)
+        XCTAssertEqual(reads.value, 0, "a cancelled build does not run its sort")
+    }
+
+    /// Blocks the calling thread (here the main actor, on purpose) until `signal` fires; false
+    /// after ten seconds. A plain function, since `DispatchSemaphore.wait` is unavailable from
+    /// an async body.
+    private nonisolated static func waitBlocking(_ signal: DispatchSemaphore) -> Bool {
+        signal.wait(timeout: .now() + 10) == .success
+    }
+
+    /// A count several threads bump, for tests that watch a `@Sendable` closure.
+    private final class LockedCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var value: Int { lock.withLock { count } }
+        func increment() -> Int { lock.withLock { count += 1; return count } }
     }
 }
