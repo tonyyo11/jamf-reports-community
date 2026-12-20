@@ -230,14 +230,65 @@ final class StaleBasisSummaryTests: XCTestCase {
     }
 
     /// A Mac with no date that jamf-cli flags stale is listed as stale, not under Recent with
-    /// the Macs in contact. One with no date and no flag stays under Recent on this screen.
+    /// the Macs in contact. One with no date and no flag is in no tier: the screen counts it
+    /// apart, as the Executive Summary does, so Recent holds only the Macs in contact.
     func testAFlaggedMacWithNoDateIsListedAsStale() {
         var flagged = record("flagged", checkInDays: nil, inventoryDays: nil, carries: false)
         flagged.stale = true
         let plain = record("plain", checkInDays: nil, inventoryDays: nil, carries: false)
         let snapshot = StaleDeviceService.snapshot(from: [flagged, plain], staleDays: 30, now: now)
         XCTAssertEqual(snapshot.devicesByTier[.offline]?.map(\.id), ["flagged"])
-        XCTAssertEqual(snapshot.devicesByTier[.recent]?.map(\.id), ["plain"])
+        XCTAssertEqual(snapshot.devicesByTier[.recent]?.map(\.id), [])
+        XCTAssertEqual(snapshot.undatedDevices.map(\.id), ["plain"])
+    }
+
+    /// The Macs in no tier are not in `totalDevices`, so the tiles add up to it, and a date in the
+    /// future is one of them: no check-in has happened.
+    func testAMacWithNoUsableDateIsInNoTierAndNotInTheTotal() {
+        let records = [
+            record("contact", checkInDays: 2, inventoryDays: 2),
+            record("offline", checkInDays: 40, inventoryDays: 40),
+            record("future", checkInDays: -3, inventoryDays: 2),
+            record("undated", checkInDays: nil, inventoryDays: nil, carries: false),
+        ]
+        let snapshot = StaleDeviceService.snapshot(from: records, staleDays: 30, now: now)
+        XCTAssertEqual(snapshot.tierCounts[.recent], 1)
+        XCTAssertEqual(snapshot.undatedDevices.map(\.id), ["future", "undated"])
+        XCTAssertEqual(snapshot.totalDevices, 2)
+        XCTAssertEqual(snapshot.tierCounts.values.reduce(0, +), snapshot.totalDevices,
+                       "the four tiles add up to the total the subtitle states")
+    }
+
+    /// Recent is the Macs the stale rule calls active, the verdict the Overview card gives, for
+    /// every age and flag the screen can meet: the Outreach tile and the Executive Summary place a
+    /// Mac with the one `Tier.tier(forAge:)`, so they cannot count a different set.
+    func testRecentIsExactlyTheMacsTheActiveVerdictGives() {
+        typealias Tier = StaleDeviceService.Tier
+        let rule = StaleRule(days: 30)
+        let ages: [StaleAge?] = [nil, .never] + (-5...200).map { StaleAge.days($0) }
+        for age in ages {
+            for flagged in [false, true] {
+                let tier = Tier.tier(forAge: age, staleDays: 30, flagged: flagged)
+                XCTAssertEqual(tier == .recent, rule.isActive(age),
+                               "\(String(describing: age)) flagged \(flagged)")
+            }
+        }
+    }
+
+    func testTheCSVKeepsTheMacsInNoTierWithAFixedStaleTier() throws {
+        let records = [
+            record("offline", checkInDays: 40, inventoryDays: 40),
+            record("future", checkInDays: -3, inventoryDays: 2),
+            record("undated", checkInDays: nil, inventoryDays: nil, carries: false),
+        ]
+        let snapshot = StaleDeviceService.snapshot(from: records, staleDays: 30, now: now)
+        let rows = StaleDeviceService.outreachCSV(snapshot)
+            .split(separator: "\n").dropFirst().map(String.init)
+        XCTAssertEqual(rows.count, snapshot.totalDevices + snapshot.undatedCount)
+        XCTAssertEqual(rows.map { $0.split(separator: ",", omittingEmptySubsequences: false).last },
+                       ["Offline", "Not counted", "Not counted"])
+        XCTAssertEqual(rows.dropFirst().compactMap { $0.split(separator: ",").first },
+                       ["future", "undated"])
     }
 
     func testAMacIsListedMostStaleFirstWithinItsTier() {

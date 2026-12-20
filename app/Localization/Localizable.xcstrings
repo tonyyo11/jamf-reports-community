@@ -19939,6 +19939,46 @@
         }
       }
     },
+    "%lld more has no usable date and is in no tier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weiterer Mac hat kein verwendbares Datum und gehört zu keiner Stufe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tiene una fecha utilizable y no está en ningún nivel."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de plus n’a aucune date exploitable et ne figure dans aucun niveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altro %lld non ha una data utilizzabile e non rientra in nessuna fascia."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さらに%lld台は利用できる日付がなく、どの区分にも含まれません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não tem data utilizável e não está em nenhuma faixa."
+          }
+        }
+      }
+    },
     "%lld more have no Jamf binary and are listed under that reason." : {
       "localizations" : {
         "de" : {
@@ -19975,6 +20015,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mais %lld não têm o binário do Jamf e aparecem sob esse motivo."
+          }
+        }
+      }
+    },
+    "%lld more have no usable date and are in no tier." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld weitere Macs haben kein verwendbares Datum und gehören zu keiner Stufe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld más no tienen una fecha utilizable y no están en ningún nivel."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld autres n’ont aucune date exploitable et ne figurent dans aucun niveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri %lld non hanno una data utilizzabile e non rientrano in nessuna fascia."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "さらに%lld台は利用できる日付がなく、どの区分にも含まれません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais %lld não têm data utilizável e não estão em nenhuma faixa."
           }
         }
       }

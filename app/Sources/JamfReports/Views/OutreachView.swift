@@ -64,15 +64,27 @@ struct OutreachView: View {
         !demoMode && loadedSource == dataSource
     }
 
-    private var subtitle: String? {
-        guard snapshot.totalDevices > 0 || snapshot.binaryMissingCount > 0 else { return nil }
+    private var subtitle: String? { Self.subtitle(snapshot, staleRule: staleRule) }
+
+    /// What the header says: how many Macs the tiles bucket, then the Macs that are in no tier
+    /// and why (no Jamf binary; no usable date), so the tiles' sum is never a surprise.
+    nonisolated static func subtitle(
+        _ snapshot: StaleDeviceService.Snapshot, staleRule: StaleRule
+    ) -> String? {
+        guard snapshot.totalDevices > 0 || snapshot.binaryMissingCount > 0
+                || snapshot.undatedCount > 0 else { return nil }
         let count = snapshot.totalDevices
         let bucketed = (count == 1 ? L("\(count) computer bucketed by days since \(staleRule.basisPhrase).") : L("\(count) computers bucketed by days since \(staleRule.basisPhrase)."))
         let missing = snapshot.binaryMissingCount
-        guard missing > 0 else { return bucketed }
-        return missing == 1
+        let withMissing = missing == 0 ? bucketed : missing == 1
             ? L("\(bucketed) \(missing) more has no Jamf binary and is listed on Devices under Binary missing.")
             : L("\(bucketed) \(missing) more have no Jamf binary and are listed on Devices under Binary missing.")
+        let undated = snapshot.undatedCount
+        guard undated > 0 else { return withMissing }
+        let inNoTier = undated == 1
+            ? L("\(undated) more has no usable date and is in no tier.")
+            : L("\(undated) more have no usable date and are in no tier.")
+        return "\(withMissing) \(inNoTier)"
     }
 
     /// The stale rule the tiers follow: the configured window over the dates `stale_basis` lists.
@@ -153,7 +165,8 @@ struct OutreachView: View {
     enum EmptyKind: Equatable { case noInventory, everyMacLeftOut }
 
     static func emptyKind(_ snapshot: StaleDeviceService.Snapshot) -> EmptyKind? {
-        guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0 else { return nil }
+        guard snapshot.totalDevices == 0, snapshot.binaryMissingCount == 0,
+              snapshot.undatedCount == 0 else { return nil }
         return EnvironmentComposition.hasMacs(kept: 0, leftOut: snapshot.macsLeftOut)
             ? .everyMacLeftOut : .noInventory
     }
@@ -439,7 +452,7 @@ struct OutreachView: View {
             )
             let csv = Localization.english { StaleDeviceService.outreachCSV(snapshot) }
             try csv.write(to: fileURL, atomically: true, encoding: .utf8)
-            let n = snapshot.totalDevices
+            let n = snapshot.totalDevices + snapshot.undatedCount
             let exported = (n == 1 ? L("Exported \(n) computer to \(filename)") : L("Exported \(n) computers to \(filename)"))
             if let note = SharedConfigPin.outputFolderNote(
                 profile: workspace.profile, folder: outputDir) {
