@@ -503,7 +503,7 @@ charts and tiles, and each place says how many. A device with no readable manage
 and counted apart. The Devices list, Binary missing and the enrollment safety net still see every
 device, and so do the figures that read Jamf's own aggregate: the Overview's OS distribution, the
 workbook's Inventory Summary and Hardware Models tabs, the OS adoption chart, the macOS
-adoption chart in Present (its device counts follow the setting) and the Security Posture
+adoption chart in Present (the same summary) and the Security Posture
 version distribution. *see also: Binary missing.*
 
 ### Measured day

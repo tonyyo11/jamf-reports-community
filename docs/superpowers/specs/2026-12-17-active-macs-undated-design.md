@@ -292,11 +292,15 @@ The sweep: `rg -n "activeDeviceCount|staleCount|ageBand|activeRatio|non-stale|is
 | `RiskScoringService.swift:128-131` no-baseline penalty | applies to Macs that are not stale | Left alone: penalising an unaged Mac is the conservative reading. Named, not changed. |
 | Clamps: `SummaryDeviceMaps.swift:215-217`, `SchoolFleetService.swift:41-43`, `:55-57`, `MobileSummary.swift:76`, `StaleAgeCounts.swift:162`, `FleetDeviceStore.swift:836`, `DeviceInventoryService.swift:784-785` | future reads as today | Flagged for its own design: the last-seen buckets ("Under a day" includes a Mac dated decades ahead, `FleetDeviceMapTile.swift:41`) and School and mobile ages. Added to #421 with this grep: `rg -n "max\(0, StaleRule.wholeDays\|max\(count, 0\)\|max\(\$0, 0\)" app/Sources`. |
 
-The score note for the `checked_in@2` step, one GUI string through `L()` in seven languages:
+The score note for the `checked_in@2` step, GUI strings through `L()` in seven languages:
 
 > The Security Score is measured differently from DATE: "Checked in" now leaves out Macs with no
 > usable date, a date in the future or no Jamf binary. Before, they counted as checked in, so
-> the step there is the change, not the fleet.
+> the change can account for the step there.
+
+It runs both ways (`TrendStore.checkedInDefinitionNote`), because a build from before the mark can
+write a day after a marked one on a shared workspace: a second string says "Checked in" now counts
+those Macs as checked in, as an earlier version of the app did.
 
 For #565: `StaleAgeCounts.measure` takes the rows it is given. 565's summary step filters the
 kept rows before `measure` (Decision 3), and the one calculator needs no second path.
