@@ -271,8 +271,7 @@ enum WorkspacePaths {
         }
     }
 
-    /// The path itself is a link (`lstat`, so a dangling one counts); a link above it does not.
-    static func isSymbolicLink(_ url: URL) -> Bool {
+    private static func isSymbolicLink(_ url: URL) -> Bool {
         var info = stat()
         return lstat(url.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFLNK
     }

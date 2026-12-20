@@ -371,8 +371,9 @@ extension HtmlReport {
     /// device-weighted definition (`TrendStore.resolvingPatch`) and each stale count under
     /// today's rule (`TrendStore.resolvingStale`), as every other surface reads them.
     func loadDailySummaries() -> [DailySummary] {
-        guard let dir = summariesDir else { return [] }
-        let patched = TrendStore.resolvingPatch(SummaryJSONParser.parseDirectory(dir), dataDir: dataDir)
+        guard let (dir, root) = summariesFolder else { return [] }
+        let patched = TrendStore.resolvingPatch(
+            SummaryJSONParser.parseDirectory(dir, inside: root), dataDir: dataDir)
         return TrendStore.resolvingStale(
             patched, rule: config.staleRule, dataDir: dataDir,
             computersMaxAgeHours: ReportConfig.cacheAgeHours(config))

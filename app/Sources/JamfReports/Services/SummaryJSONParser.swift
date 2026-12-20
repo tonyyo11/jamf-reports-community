@@ -1051,10 +1051,11 @@ struct SummaryJSONParser {
         }
     }
 
-    static func parse(_ url: URL) throws -> DailySummary {
+    /// With `root`, no link between it and the file is followed (`BoundedFile.read`'s `inside:`).
+    static func parse(_ url: URL, inside root: URL? = nil) throws -> DailySummary {
         do {
             return try decode(try BoundedFile.read(
-                url, limit: maxSummaryFileBytes, followSymlinks: false))
+                url, limit: maxSummaryFileBytes, followSymlinks: false, inside: root))
         } catch BoundedFile.Failure.tooLarge {
             throw CocoaError(.fileReadTooLarge, userInfo: [NSFilePathErrorKey: url.path])
         }
@@ -1070,17 +1071,18 @@ struct SummaryJSONParser {
 
     static func parseDirectory(_ dir: URL) -> [DailySummary] { parseDirectory(dir, now: Date()) }
 
-    /// A `dir` that is itself a link reads as empty: the folder is where the run wrote the
-    /// summaries (`WorkspacePaths.summariesDir`), and a link would lead somewhere it did not.
-    static func parseDirectory(_ dir: URL, now: Date) -> [DailySummary] {
-        guard !WorkspacePaths.isSymbolicLink(dir) else {
-            AppLogger.collect.warning(
-                "SummaryJSONParser: the summaries folder is a link, so it was not read")
-            return []
-        }
-        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
-            return []
-        }
+    static func parseDirectory(_ dir: URL, inside root: URL) -> [DailySummary] {
+        parseDirectory(dir, now: Date(), inside: root)
+    }
+
+    /// A `dir` that is itself a link reads as empty (`snapshotFolderEntries`, the rule every
+    /// listing of a snapshot folder applies): the folder is where the run wrote the summaries,
+    /// and a link would lead somewhere it did not. `root` is the folder above the fixed
+    /// components of `dir`, so each file is also opened without following a link below it.
+    static func parseDirectory(_ dir: URL, now: Date, inside root: URL? = nil) -> [DailySummary] {
+        guard let files = FileManager.snapshotFolderEntries(
+            in: dir, includingPropertiesForKeys: nil, options: []
+        ) else { return [] }
 
         // A peer can write a future-dated summary; it must not stay "newest" for years.
         let tomorrow = dateFormatter.string(from: now.addingTimeInterval(CloudStorage.futureStampLimit))
@@ -1088,7 +1090,7 @@ struct SummaryJSONParser {
             .filter { CloudStorage.isCanonicalSummaryFilename($0.lastPathComponent) }
             .compactMap { url -> DailySummary? in
                 do {
-                    let summary = try parse(url)
+                    let summary = try parse(url, inside: root)
                     // The content date must be the day the file name says, or it is not
                     // this file's day (a name and a body that disagree is a planted pair).
                     guard CloudStorage.summaryDate(of: url).map(dateFormatter.string(from:))

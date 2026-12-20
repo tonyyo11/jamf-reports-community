@@ -82,6 +82,20 @@ final class HtmlSummariesFolderTests: XCTestCase {
         XCTAssertTrue(SummaryJSONParser.parseDirectory(link).isEmpty)
     }
 
+    /// A link above the folder (`snapshots` swapped for one after the folder was checked) is
+    /// refused file by file when the read opens from the folder above `snapshots`; the same
+    /// fixture reads when no root is given, so the empty result is the root's doing.
+    func testAFileBelowALinkedParentIsNotReadFromTheRoot() throws {
+        let outside = root.appendingPathComponent("outside-snapshots", isDirectory: true)
+        try writeSummary("2026-01-17", in: outside.appendingPathComponent("summaries"))
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("snapshots", isDirectory: true),
+            withDestinationURL: outside)
+        let dir = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(dir).map(\.date), ["2026-01-17"])
+        XCTAssertTrue(SummaryJSONParser.parseDirectory(dir, inside: workspace).isEmpty)
+    }
+
     /// A refused folder says so on the run's log, with fixed wording.
     func testARefusedSummariesFolderIsNamedOnTheRunsLog() throws {
         let outside = root.appendingPathComponent("outside-summaries", isDirectory: true)

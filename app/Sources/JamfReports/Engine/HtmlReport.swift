@@ -60,17 +60,24 @@ struct HtmlReport: Sendable {
 
     /// Where the daily summaries are read from: the folder the run wrote them to
     /// (`charts.historical_csv_dir`) for a named workspace, else `snapshots/summaries` beside
-    /// the data folder. Nil, with one `[warn]`, when the path rules refuse it (a link, a folder
-    /// outside the workspace), as the engine refuses it when it writes them.
-    var summariesDir: URL? {
+    /// the data folder. Nil, with one `[warn]` per call, when the path rules refuse it (a link,
+    /// a folder outside the workspace), as the engine refuses it when it writes them.
+    var summariesDir: URL? { summariesFolder?.dir }
+
+    /// `summariesDir` and the folder above its fixed components. A file read opens from `root`,
+    /// so a link swapped in for `summaries` (or `snapshots`) after the check is refused instead
+    /// of followed: `BoundedFile` follows the links of the root it opens, never of what is below.
+    var summariesFolder: (dir: URL, root: URL)? {
         let onLine = onLine ?? CLIBridge.noOpOnLine
         guard let workspace else {
             return WorkspacePaths.confinedFolderOrWarn(
                 ["snapshots", "summaries"], under: dataDir.deletingLastPathComponent(),
-                onLine: onLine)
+                onLine: onLine
+            ).map { ($0, $0.deletingLastPathComponent().deletingLastPathComponent()) }
         }
         do {
-            return try WorkspacePaths.summariesDir(for: workspace.name)
+            let dir = try WorkspacePaths.summariesDir(for: workspace.name)
+            return (dir, dir.deletingLastPathComponent())
         } catch {
             // Fixed wording: the raw error carries config.yaml text a peer can write.
             let why = WorkspacePaths.refusal(
