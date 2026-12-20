@@ -306,6 +306,13 @@ struct ScoreFactorsCard: View {
         if let control = factor.kind.control, policy.level(for: control) == .ignore {
             return L("Not counted: \(control.displayName) is set to Ignore above")
         }
+        // The agent and baseline names live in config.yaml: unread, they are unknown, not absent.
+        if snapshot.unread == .config {
+            switch factor.kind {
+            case .agent, .mscp: return L("Could not be read")
+            default: break
+            }
+        }
         switch factor.kind {
         case .agent where SecurityControlPolicy.configuredName(
             factor.target, in: snapshot.agents) == nil:
@@ -494,20 +501,25 @@ private struct EDRAgentPickerRow: View {
 
 #if DEBUG
 @MainActor
-private func unwritableStore() -> WorkspaceStore {
+private func unwritableStore(
+    factors: [SecurityScoreFactor]? = nil
+) -> WorkspaceStore {
     let store = WorkspaceStore(demoMode: false)
     store.profile = ""
+    store.securityPolicy.scoreFactors = factors
     return store
 }
 
 /// The card with a snapshot a failed read leaves, dark, at the minimum page width.
 @MainActor
-func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
+func scoreFactorsPreview(
+    _ pin: ScoreFactorsSnapshot, factors: [SecurityScoreFactor]? = nil
+) -> some View {
     // A pinned card is editable unless the state turns it off, and a canvas click must not write
     // a real file: an empty profile name is one the writers refuse (a demo store would dim the
     // card and hide the state under review).
     ScoreFactorsCard(pinned: pin)
-        .environment(unwritableStore())
+        .environment(unwritableStore(factors: factors))
         .padding(20)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
@@ -516,6 +528,16 @@ func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
 
 #Preview("Scoring: config.yaml unread") {
     scoreFactorsPreview(ScoreFactorsSnapshot(unread: .config))
+}
+/// The list names an agent and an mSCP factor, whose names live in the file that was not read.
+#Preview("Scoring: config.yaml unread, agent and baseline factors") {
+    scoreFactorsPreview(
+        ScoreFactorsSnapshot(unread: .config),
+        factors: [
+            SecurityScoreFactor(.fileVault, weight: 15),
+            SecurityScoreFactor(.agent, weight: 10, target: "Falcon"),
+            SecurityScoreFactor(.mscp, weight: 10),
+        ])
 }
 #Preview("Scoring: collected data unread") {
     scoreFactorsPreview(ScoreFactorsSnapshot(

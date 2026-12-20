@@ -45,6 +45,10 @@ struct SettingsView: View {
     @State private var workspaceRootMessage: String? = nil
     @State private var pendingSharedRoot: URL? = nil
 
+    init(bundleMessage: String? = nil) {
+        _diagnosticBundleMessage = State(initialValue: bundleMessage)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -1296,6 +1300,17 @@ struct SidebarVisibilityCard: View {
 
 #if DEBUG
 #Preview("Settings") { pagePreview(SettingsView()) }
+
+/// The diagnostic bundle refused because the workspace folder is a link; the page is tall enough
+/// to reach the diagnostics card.
+#Preview("Settings: bundle refused, linked workspace folder") {
+    SettingsView(bundleMessage: DiagnosticBundleError.linkedWorkspaceFolder("example")
+        .localizedDescription)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
 
 #Preview("Settings: sidebar visibility") {
     pagePreview(SidebarVisibilityCard().padding(Theme.Metrics.pagePadH))

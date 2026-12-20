@@ -1440,10 +1440,8 @@ struct AuditView: View {
         let auditSnapshots = await bridge.cachedJSONSnapshots(profile: loadProfile, type: "audit", limit: 2)
         guard !superseded() else { return }
         let platformSource = await Task.detached(priority: .userInitiated) {
-            let config = ProfileService.workspaceURL(for: loadProfile).flatMap {
-                try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
-            }
-            return AuditRows.platformSource(config: config, workspace: loadProfile)
+            AuditRows.platformSource(
+                read: ConfigLoader.read(profile: loadProfile), workspace: loadProfile)
         }.value
         let platformSnapshots = platformSource == .snapshot
             ? await bridge.cachedJSONSnapshots(
@@ -1475,7 +1473,8 @@ struct AuditView: View {
             let decoded = split.shown
             failedCommandTotal = split.failedCommandTotal
             findings = AuditRows.merged(decoded, platform: platformNow ?? [])
-            platformChecksNotRead = platformSource == .snapshot && platformNow == nil
+            platformChecksNotRead = [.snapshot, .unknown].contains(platformSource)
+                && platformNow == nil
             platformStamp = stamp
             lastAuditDate = current.modified
 

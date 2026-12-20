@@ -13,6 +13,8 @@ struct CompliancePostureView: View {
     @State private var mscpResults: [MSCPComplianceService.BaselineResult] = []
     /// The newest ea-results file exists but could not be read, so the proxy below is a stand-in.
     @State private var mscpUnreadable = false
+    /// config.yaml is there and did not load, so which baselines it names is not known.
+    @State private var mscpConfigUnreadable = false
     /// The `dataSource` the snapshot and baselines were read for; the content waits for it to
     /// match, so the screen never says there is no data, or shows another profile's, while one
     /// loads.
@@ -23,8 +25,12 @@ struct CompliancePostureView: View {
     @State private var scopeNote: FleetScopeNote?
     /// A snapshot to draw instead of reading one, for a state the demo data does not reach.
     private let pinned: CompliancePostureService.Snapshot?
+    private let pinnedConfigUnreadable: Bool
 
-    init(pinned: CompliancePostureService.Snapshot? = nil) { self.pinned = pinned }
+    init(pinned: CompliancePostureService.Snapshot? = nil, configUnreadable: Bool = false) {
+        self.pinned = pinned
+        pinnedConfigUnreadable = configUnreadable
+    }
 
     /// A failed read has no dates, so "never collected" would sit beside the card that says the
     /// read failed.
@@ -37,6 +43,12 @@ struct CompliancePostureView: View {
         snapshot: CompliancePostureService.Snapshot, baselinesEmpty: Bool
     ) -> Bool {
         baselinesEmpty && snapshot.loadError == nil
+    }
+
+    /// Both mSCP notes say the control-gap proxy stands in, and a failed read draws no proxy:
+    /// beside the error card they would promise a view that is not there.
+    static func showsMSCPBanners(_ snapshot: CompliancePostureService.Snapshot) -> Bool {
+        snapshot.loadError == nil
     }
 
     /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
@@ -79,7 +91,7 @@ struct CompliancePostureView: View {
             CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
         }
 
-        if mscpUnreadable {
+        if mscpUnreadable && Self.showsMSCPBanners(snapshot) {
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
                 action: InlineBannerAction(
@@ -92,6 +104,12 @@ struct CompliancePostureView: View {
                 }
             ) {
                 Text("The newest ea-results file could not be read, so the mSCP baselines are not shown; the control-gap proxy below stands in. The file is named in Settings › Logging.")
+            }
+        }
+
+        if mscpConfigUnreadable && Self.showsMSCPBanners(snapshot) {
+            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+                Text("config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. The Config tab says what is wrong with the file.")
             }
         }
 
@@ -146,6 +164,7 @@ struct CompliancePostureView: View {
             snapshot = pinned
             mscpResults = []
             mscpUnreadable = false
+            mscpConfigUnreadable = pinnedConfigUnreadable
             loadedSource = source
             return
         }
@@ -154,6 +173,7 @@ struct CompliancePostureView: View {
             snapshot = .empty
             mscpResults = []
             mscpUnreadable = false
+            mscpConfigUnreadable = false
             scopeNote = nil
         }
         // A read that outlived its profile is dropped: another workspace's scope is not this
@@ -165,6 +185,7 @@ struct CompliancePostureView: View {
             snapshot = DemoData.compliancePostureSnapshot
             mscpResults = DemoData.complianceBaselineResults
             mscpUnreadable = false
+            mscpConfigUnreadable = false
             loadedSource = source
             return
         }
@@ -181,19 +202,22 @@ struct CompliancePostureView: View {
         snapshot = loaded.0
         mscpResults = loaded.1.results
         mscpUnreadable = loaded.1.unreadable
+        mscpConfigUnreadable = loaded.1.configUnreadable
         loadedSource = source
     }
 
-    /// The configured mSCP baselines' results; none when config.yaml names none.
+    /// The configured mSCP baselines' results; none when config.yaml names none. A config.yaml
+    /// that is there and does not load is `configUnreadable`, not "names none".
     nonisolated static func loadBaselineOutcome(
         profile: String
-    ) -> (results: [MSCPComplianceService.BaselineResult], unreadable: Bool) {
-        guard let workspaceURL = ProfileService.workspaceURL(for: profile),
-              let config = try? ConfigLoader.load(
-                  from: workspaceURL.appendingPathComponent("config.yaml")),
-              let baselines = config.compliance?.resolvedBaselines, !baselines.isEmpty
-        else { return ([], false) }
-        return MSCPComplianceService.loadChecked(profile: profile, baselines: baselines)
+    ) -> (results: [MSCPComplianceService.BaselineResult], unreadable: Bool,
+          configUnreadable: Bool) {
+        let read = ConfigLoader.read(profile: profile)
+        if read.unreadable { return ([], false, true) }
+        guard let baselines = read.config?.compliance?.resolvedBaselines, !baselines.isEmpty
+        else { return ([], false, false) }
+        let checked = MSCPComplianceService.loadChecked(profile: profile, baselines: baselines)
+        return (checked.results, checked.unreadable, false)
     }
 
     // MARK: - Sections
@@ -866,10 +890,21 @@ struct ControlGapRow: View {
     .preferredColorScheme(.dark)
 }
 #Preview("Compliance Posture") { pagePreview(CompliancePostureView()) }
+/// config.yaml is there and does not load: the warning above the data that stands in.
+#Preview("Compliance Posture: config.yaml not readable") {
+    pagePreview(CompliancePostureView(
+        pinned: DemoData.compliancePostureSnapshot, configUnreadable: true))
+}
 /// A folder the app cannot read: the error card alone, with no proxy note above it.
 #Preview("Compliance Posture: folder not readable") {
     pagePreview(CompliancePostureView(
         pinned: .failed(CompliancePostureService.unreadableReason)))
+}
+/// Both at once, as for a linked config.yaml: the error card alone, with no note about a view
+/// that stands in.
+#Preview("Compliance Posture: failed read with config.yaml unreadable") {
+    pagePreview(CompliancePostureView(
+        pinned: .failed(CompliancePostureService.unreadableReason), configUnreadable: true))
 }
 #Preview("Compliance Posture: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

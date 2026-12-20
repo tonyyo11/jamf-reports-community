@@ -29,9 +29,6 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Services/WorkspaceStore+FleetOverview.swift": 1,
         // `audit` refuses on its own read; the health strip's collects route on `routingConfig`.
         "Services/WorkspaceStore+Refresh.swift": 2,
-        // Screens, covered by the screen round.
-        "Views/AuditView.swift": 1,
-        "Views/CompliancePostureView.swift": 1,
     ]
 
     private func counts() throws -> [String: Int] {

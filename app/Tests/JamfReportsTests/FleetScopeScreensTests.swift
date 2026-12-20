@@ -9,6 +9,32 @@ import XCTest
 final class FleetScopeScreensTests: XCTestCase {
 
     private let profile = "fleetscopescreens"
+
+    /// With config.yaml unread the agent and baseline names are unknown, not absent: "no agent has
+    /// this name" would sit beside the card's own sentence that the file could not be read.
+    func testAnUnreadConfigIsNotReportedAsNoAgentOrBaseline() {
+        let policy = SecurityControlPolicy.default
+        let agent = SecurityScoreFactor(.agent, weight: 5, target: "Falcon")
+        let mscp = SecurityScoreFactor(.mscp, weight: 5)
+        let unread = ScoreFactorsSnapshot(unread: .config)
+        let ok = PercentFormat.standard
+        for factor in [agent, mscp] {
+            XCTAssertEqual(
+                ScoreFactorsCard.status(of: factor, snapshot: unread, policy: policy, format: ok),
+                L("Could not be read"))
+        }
+        let readable = ScoreFactorsSnapshot()
+        XCTAssertEqual(
+            ScoreFactorsCard.status(of: agent, snapshot: readable, policy: policy, format: ok),
+            L("Not counted: no security agent has this name"))
+        XCTAssertEqual(
+            ScoreFactorsCard.status(of: mscp, snapshot: readable, policy: policy, format: ok),
+            L("Not counted: no mSCP baseline is configured"))
+        let dataUnread = ScoreFactorsSnapshot(unread: .data)
+        XCTAssertEqual(
+            ScoreFactorsCard.status(of: agent, snapshot: dataUnread, policy: policy, format: ok),
+            L("Not counted: no security agent has this name"))
+    }
     private nonisolated(unsafe) var workspace: URL!
     private nonisolated(unsafe) var dataDir: URL!
     private nonisolated static let day: Date = {

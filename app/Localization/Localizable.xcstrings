@@ -179977,6 +179977,46 @@
         }
       }
     },
+    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. The Config tab says what is wrong with the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Der Tab Konfiguration zeigt, was mit der Datei nicht stimmt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. La pestaña Configuración indica qué le pasa al archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. L’onglet Config indique ce qui ne va pas dans le fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. La scheda Config indica cosa non va nel file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。ファイルの問題は構成タブで確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. A aba Config mostra o que há de errado com o arquivo."
+          }
+        }
+      }
+    },
     "config.yaml could not be read, so the shares and the Unmanaged devices setting are not shown and the factors cannot be edited until it can." : {
       "localizations" : {
         "de" : {
