@@ -255,7 +255,7 @@ enum SourceTimingService {
 
     /// The second layer after the parser's templating (which has already taken the configured
     /// server URL's own path off the front when it could read it): the segments before the
-    /// first API root of the row's product, then `redactedForSharing` over each stored path,
+    /// last API root of the row's product, then `redactedForSharing` over each stored path,
     /// seeded once with every login the run used, since one call builds a redactor.
     final class PathRedactor: @unchecked Sendable {
         private let profiles: [String]
