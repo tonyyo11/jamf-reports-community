@@ -94,7 +94,8 @@ extension DemoData {
         health: managementHealth, tokens: enrollmentTokens, safetyNet: safetyNet) }
 
     /// The one `ManagementHealth` over the demo fleet: the card reads it and so do the daily
-    /// summary's four management shares, so the newest Trends point is the card's own number.
+    /// summary's four management shares. The demo lists each Mac once, so the newest Trends
+    /// point is the card's own number.
     /// The server version is the newest demo binary, so the comparison counts what the fleet one did.
     static var managementHealth: ManagementHealth {
         ManagementHealth(
