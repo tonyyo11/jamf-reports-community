@@ -138,14 +138,57 @@ final class SchoolDeviceHealthTests: XCTestCase {
 
     func test_noSnapshots_isNil() { XCTAssertNil(health()) }
 
+    /// jamf-cli prints an empty Go slice as `null`, and the School lists captured so far were bare
+    /// arrays, so what an empty tenant answers for user groups has not been seen (open). The two
+    /// read alike, as no groups; an answer that is no list of rows stays unreadable.
+    func test_userGroups_nullAndAnEmptyListReadAlikeAsNoGroups() throws {
+        try write([SchoolRows.row("school-classes", 1)], "school-classes")
+        for text in ["[]", "null"] {
+            try writeRaw(text, SchoolFleetService.userGroupsKind)
+            let h = try XCTUnwrap(health(), text)
+            XCTAssertEqual(h.unreadable, [], text)
+            XCTAssertNil(h.figures[.userGroupsNoMembers], text)
+            XCTAssertFalse(h.items.contains(.userGroupsNoMembers), text)
+        }
+    }
+
+    func test_usersAndClassesReadNullAsAnEmptyList() throws {
+        try write([SchoolRows.device(1)], "school-devices")
+        try writeRaw("null", SchoolFleetService.usersKind)
+        try writeRaw("null", SchoolFleetService.classesKind)
+        let h = try XCTUnwrap(health())
+        XCTAssertEqual(h.unreadable, [])
+    }
+
+    /// The device list reads through the same reader: `null` is an empty snapshot, a number is
+    /// no snapshot.
+    func test_devicesSnapshotReadsNullAsNoDevicesAndANumberAsUnreadable() throws {
+        try writeRaw("null", "school-devices")
+        let file = dir.appendingPathComponent("school-devices/school-devices_20261019T080000.json")
+        XCTAssertEqual(try XCTUnwrap(SchoolFleetService.devicesSnapshot(at: file)).devices.count, 0)
+        try writeRaw("7", "school-devices")
+        XCTAssertNil(SchoolFleetService.devicesSnapshot(at: file))
+    }
+
+    func test_userGroups_anAnswerThatIsNoListOfRowsIsUnreadable() throws {
+        try write([SchoolRows.row("school-classes", 1)], "school-classes")
+        for text in ["{}", "\"x\"", "7", "[1]", "[null]", "nul"] {
+            try writeRaw(text, SchoolFleetService.userGroupsKind)
+            let h = try XCTUnwrap(health(), text)
+            XCTAssertEqual(h.unreadable, [.userGroupsNoMembers], text)
+        }
+    }
+
     // MARK: - Unreadable
 
-    private func writeUnreadable(_ kind: String) throws {
+    private func writeRaw(_ text: String, _ kind: String) throws {
         let folder = dir.appendingPathComponent(kind, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data("not json".utf8)
+        try Data(text.utf8)
             .write(to: folder.appendingPathComponent("\(kind)_20261019T080000.json"))
     }
+
+    private func writeUnreadable(_ kind: String) throws { try writeRaw("not json", kind) }
 
     func test_unreadableSnapshot_isSaidNotHidden() throws {
         try writeUnreadable(SchoolFleetService.usersKind)

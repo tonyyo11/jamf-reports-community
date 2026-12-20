@@ -187,7 +187,7 @@ struct SecurityPostureService: Sendable {
     /// are there and none is counted, so the screen must not ask for a collect (Decision 6). Called
     /// only for a snapshot with a total of zero; nil when no Mac was left out.
     static func allMacsLeftOutLine(_ note: FleetScopeNote?) -> String? {
-        (note?.macsLeftOut ?? 0) > 0
+        EnvironmentComposition.hasMacs(kept: 0, leftOut: note?.macsLeftOut)
             ? L("No Macs counted: every Mac is unmanaged and left out") : nil
     }
 

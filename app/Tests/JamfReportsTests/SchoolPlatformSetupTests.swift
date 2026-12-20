@@ -178,7 +178,11 @@ final class SchoolPlatformSetupTests: XCTestCase {
                        .accepted(blueprints: 2))
         XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data("[]".utf8))),
                        .accepted(blueprints: 0))
+        XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data("null".utf8))),
+                       .accepted(blueprints: 0), "jamf-cli prints an empty list as null")
         XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data("not json".utf8))),
+                       .accepted(blueprints: nil))
+        XCTAssertEqual(SchoolPlatformCheck.verdict((0, Data("7".utf8))),
                        .accepted(blueprints: nil))
     }
 

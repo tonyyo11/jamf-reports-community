@@ -111,8 +111,7 @@ extension ReportEngine {
     /// fleet scope never reaches collect (spec Decision 7), so it calls `partitionFleet`, not
     /// `partitionDevices`.
     static func schoolScanTargets(listData: Data) -> [SchoolScanTarget]? {
-        guard let rows = (try? JSONSerialization.jsonObject(with: listData)) as? [[String: Any]]
-        else { return nil }
+        guard let rows = SchoolFleetService.listRows(from: listData) else { return nil }
         var seen = Set<String>()
         return SchoolFleetService.partitionFleet(rows).members.compactMap { row in
             let udid = ((row["udid"] as? String) ?? "")

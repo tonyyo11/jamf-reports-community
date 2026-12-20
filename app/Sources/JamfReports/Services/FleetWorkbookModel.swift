@@ -196,33 +196,89 @@ struct FleetWorkbookModel: Sendable, Equatable {
     /// Each measured day of a workspace whose figure was defined differently than on its day
     /// before, by the one calculator the Trends screen, the Charts sheet and the slides use.
     /// A figure that counts the whole fleet either way has the one scope and breaks only on its
-    /// own basis (patch, security score).
+    /// own basis (patch, security score). A workspace that stops counting devices in a figure
+    /// (every Mac left out), or counts them again, while another workspace still plots changes
+    /// the group point with no basis to compare, so that day breaks too.
     private static func definitionBreaks(
         _ members: [(profile: String, summaries: [DailySummary])]
     ) -> [DefinitionBreak] {
         let metrics: [TrendSeries.Metric] = [
             .fileVault, .sip, .firewall, .gatekeeper, .patch, .osCurrent, .securityScore]
-        var breaks: [DefinitionBreak] = []
-        for metric in metrics {
-            let reach = metric.scopeReach
-            for entry in members {
-                // A day the group line has no point for (a weight of 0) is no "day before" and
-                // cannot carry a break.
-                let weighed = entry.summaries.filter { $0.rollupWeight(reach) > 0 }
-                for changed in TrendStore.definitionChangeDates(of: metric, in: weighed) {
-                    guard let day = weighed.first(where: { $0.parsedDate == changed })?.date
-                    else { continue }
-                    // The reason names the latest change, so it reads the days up to this one.
-                    let upToDay = weighed.filter { $0.date <= day }
-                    breaks.append(DefinitionBreak(
-                        metric: metric, date: day,
-                        reason: Localization.english {
-                            TrendStore.definitionChangeReason(of: metric, in: upToDay)
-                        }))
+        return metrics.flatMap { metric -> [DefinitionBreak] in
+            // The days each workspace has a point on the group line, and how many do per day.
+            let plotted = members.map { Set($0.summaries.filter { plots($0, metric) }.map(\.date)) }
+            var membersPlotting: [String: Int] = [:]
+            for dates in plotted { for date in dates { membersPlotting[date, default: 0] += 1 } }
+            return members.indices.flatMap { index -> [DefinitionBreak] in
+                let others: (String) -> Bool = {
+                    membersPlotting[$0, default: 0] - (plotted[index].contains($0) ? 1 : 0) > 0
                 }
+                return memberBreaks(members[index].summaries, metric, othersPlot: others)
             }
         }
-        return breaks
+    }
+
+    /// Whether a day puts a point on the group line for `metric`: the workspace counted devices
+    /// for it (`rollupWeight`) and recorded the figure (`FleetRollup.deviceWeighted` skips a nil
+    /// one).
+    private static func plots(_ summary: DailySummary, _ metric: TrendSeries.Metric) -> Bool {
+        summary.rollupWeight(metric.scopeReach) > 0
+            && TrendStore.trendValue(metric, in: summary) != nil
+    }
+
+    private static func memberBreaks(
+        _ summaries: [DailySummary], _ metric: TrendSeries.Metric,
+        othersPlot: (String) -> Bool
+    ) -> [DefinitionBreak] {
+        // A day the group line has no point for (a weight of 0) is no "day before" and cannot
+        // carry a basis break.
+        let weighed = summaries.filter { $0.rollupWeight(metric.scopeReach) > 0 }
+        var found: [DefinitionBreak] = []
+        for changed in TrendStore.definitionChangeDates(of: metric, in: weighed) {
+            guard let day = weighed.first(where: { $0.parsedDate == changed })?.date else {
+                continue
+            }
+            // The reason names the latest change, so it reads the days up to this one.
+            let upToDay = weighed.filter { $0.date <= day }
+            found.append(DefinitionBreak(
+                metric: metric, date: day,
+                reason: Localization.english {
+                    TrendStore.definitionChangeReason(of: metric, in: upToDay)
+                }))
+        }
+        for change in countChanges(summaries, metric, othersPlot: othersPlot)
+        where !found.contains(where: { $0.date == change.date }) {
+            found.append(DefinitionBreak(
+                metric: metric, date: change.date,
+                reason: change.counts ? Self.countsAgainReason : Self.stopsCountingReason))
+        }
+        return found
+    }
+
+    private static let stopsCountingReason =
+        "A workspace counts no devices in this figure from this day, so it covers the other "
+        + "workspaces only."
+    private static let countsAgainReason =
+        "A workspace counts devices in this figure again from this day, so it covers that "
+        + "workspace again."
+
+    /// The days a scoped workspace went from having a point on the group line for `metric` to
+    /// none, or back, while another workspace still had one on the day the group line has its
+    /// other point: the line joins the two compositions with nothing to say they cover
+    /// different sets. A workspace with no figure for `metric` never had a point to lose.
+    private static func countChanges(
+        _ summaries: [DailySummary], _ metric: TrendSeries.Metric,
+        othersPlot: (String) -> Bool
+    ) -> [(date: String, counts: Bool)] {
+        let days = summaries.sorted { $0.date < $1.date }
+        return zip(days, days.dropFirst()).compactMap { before, day in
+            let counted = plots(day, metric)
+            guard counted != plots(before, metric),
+                  before.fleetScope != nil || day.fleetScope != nil,
+                  othersPlot(counted ? before.date : day.date)
+            else { return nil }
+            return (day.date, counted)
+        }
     }
 
     private static func trend(

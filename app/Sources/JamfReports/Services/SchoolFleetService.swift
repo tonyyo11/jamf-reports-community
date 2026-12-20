@@ -353,8 +353,18 @@ enum SchoolFleetService {
     }
 
     private static func decodedRows(at file: URL, inside root: URL? = nil) -> [[String: Any]]? {
-        guard let data = BoundedFile.readLogged(file, inside: root) else { return nil }
-        return (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
+        BoundedFile.readLogged(file, inside: root).flatMap(listRows(from:))
+    }
+
+    /// The rows of a School list as jamf-cli saved it: a list of records, or `null`, which it
+    /// prints for an empty Go slice (`jamf-cli-json-shapes.md`). The lists captured so far were
+    /// bare arrays, so an empty tenant's real answer is unseen. An empty list is an answer, an
+    /// undecodable one is not: nil for anything else. The one reader of a School list that wants
+    /// records; the workbook's loader keeps its envelope tolerance but allows `null` too.
+    static func listRows(from data: Data) -> [[String: Any]]? {
+        guard let object = try? JSONSerialization.jsonObject(
+            with: data, options: .fragmentsAllowed) else { return nil }
+        return object is NSNull ? [] : object as? [[String: Any]]
     }
 
     private static func snapshotDate(of file: URL) -> Date? {

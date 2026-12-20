@@ -210,7 +210,7 @@ extension FleetInsightInput {
             current.totalDevices > 0
                 ? Fact(label: "Macs", value: .count(current.totalDevices),
                        prior: nil, polarity: .neutral)
-                : current.measuredMacs
+                : EnvironmentComposition.hasMacs(current)
                 ? Fact(label: "Macs counted (every Mac is unmanaged and was left out)",
                        value: .count(0), prior: nil, polarity: .neutral)
                 : current.mobile != nil ? nil : current.mobileDeviceCount.map {
@@ -296,7 +296,7 @@ extension FleetInsightInput {
                      prior: before?[keyPath: key].map(Value.count), polarity: .lowerIsBetter)
             }
         }
-        let managedLabel = current.measuredMacs
+        let managedLabel = EnvironmentComposition.hasMacs(current)
             ? "Managed mobile devices" : "Managed mobile devices (no Macs in this fleet)"
         // Built over the kept devices, the unmanaged count would read 0: the note says how many
         // were left out, and the figure is not sent.

@@ -81,9 +81,21 @@ enum PeriodReportEmitter {
         for (c, row) in charted.enumerated() {
             ws.write(row.label, row: 0, col: c + 1, format: .header)
         }
+        // A figure's value on a day is not comparable with the day before it where its
+        // definition changed; the cell stays a number and this column says so.
+        let noteCol = charted.count + 1
+        let labels = Dictionary(
+            m.rows.map { ($0.metricID, $0.label) }, uniquingKeysWith: { first, _ in first })
+        if m.days.contains(where: { !$0.changes.isEmpty }) {
+            ws.write("Measured differently", row: 0, col: noteCol, format: .header)
+            ws.setColumnWidth(noteCol, noteCol, 70)
+        }
         for (i, day) in m.days.enumerated() {
             let r = i + 1
             ws.write(dateLabel(day.date), row: r, col: 0, format: .cell)
+            if let note = PeriodReportModel.dayChangeNote(day, labels: labels) {
+                ws.write(note, row: r, col: noteCol, format: .cell)
+            }
             for (c, row) in charted.enumerated() {
                 if let v = day.values[row.metricID] {
                     ws.write(v, row: r, col: c + 1, format: .cell)

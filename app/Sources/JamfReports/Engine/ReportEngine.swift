@@ -616,8 +616,8 @@ struct ReportEngine: Sendable {
         // replace a day that counted them with a mobile-only point. A day whose Macs were all
         // left out has none kept and measured them all (`macsLeftOut`), so it is not that run,
         // and it is a day worth protecting: one test for the existing and the fresh summary.
-        let freshMeasuredMacs = fresh.measuredMacs
-        if !freshMeasuredMacs, existing.measuredMacs { return false }
+        let freshMeasuredMacs = EnvironmentComposition.hasMacs(fresh)
+        if !freshMeasuredMacs, EnvironmentComposition.hasMacs(existing) { return false }
         // A run that could not tell which Macs are unmanaged (`computers` unreadable) never
         // replaces a day that counted them, whatever else it landed: its figures are over a
         // population it could not name. Before the early returns below. A day that was itself

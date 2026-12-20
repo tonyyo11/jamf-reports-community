@@ -206,14 +206,6 @@ extension DailySummary {
          scopeBasis(.security) != other.scopeBasis(.security))
     }
 
-    /// Whether the day read the Macs at all: some kept, or every one left out. Presence is the
-    /// whole fleet, so a day whose kept count is zero still has Macs. The one test for the
-    /// existing and the fresh summary of the rewrite gate and for the trend offers.
-    var measuredMacs: Bool { Self.measuredMacs(kept: totalDevices, leftOut: fleetScope?.macsLeftOut) }
-
-    /// `measuredMacs` for a reader that has the two counts and no `DailySummary` (the HTML
-    /// report's light parse of a summary file). `leftOut` is nil on a whole-fleet day.
-    static func measuredMacs(kept: Int, leftOut: Int?) -> Bool { kept > 0 || (leftOut ?? 0) > 0 }
 
     /// The day read the Macs and left every one out (Decision 6): it has a Mac key, no kept Mac
     /// and a left-out count above 0. Read from the day's own marker, so no field is stored for it.
