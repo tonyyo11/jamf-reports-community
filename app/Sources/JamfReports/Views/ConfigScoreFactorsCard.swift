@@ -80,6 +80,9 @@ struct ScoreFactorsCard: View {
     @Environment(\.percentFormat) private var percentFormat
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
+    /// A snapshot drawn in place of the one read from disk, so a preview can reach the states a
+    /// failed read leaves (`SecurityPostureView(pinned:)` does the same).
+    private let pinned: ScoreFactorsSnapshot?
     @State private var read = ScoreFactorsSnapshot()
     /// The profile `read` was read for.
     @State private var loadedProfile: String?
@@ -90,8 +93,10 @@ struct ScoreFactorsCard: View {
     /// What was read, only while it is this profile's: the default list below is built from
     /// it, and an edit writes that whole list.
     private var snapshot: ScoreFactorsSnapshot {
-        Self.visible(read, loadedProfile: loadedProfile, for: workspace.profile)
+        pinned ?? Self.visible(read, loadedProfile: loadedProfile, for: workspace.profile)
     }
+
+    init(pinned: ScoreFactorsSnapshot? = nil) { self.pinned = pinned }
 
     static func visible(
         _ read: ScoreFactorsSnapshot, loadedProfile: String?, for profile: String
@@ -200,7 +205,7 @@ struct ScoreFactorsCard: View {
     }
 
     private func reload() async {
-        guard !workspace.demoMode else { return }
+        guard !workspace.demoMode, pinned == nil else { return }
         let profile = workspace.profile
         if loadedProfile != profile { loadedProfile = nil; read = ScoreFactorsSnapshot() }
         guard let loaded = await ScreenLoad.paint(
@@ -441,3 +446,24 @@ private struct EDRAgentPickerRow: View {
             })
     }
 }
+
+#if DEBUG
+/// The card with a snapshot a failed read leaves, dark, at the minimum page width.
+@MainActor
+func scoreFactorsPreview(_ pin: ScoreFactorsSnapshot) -> some View {
+    ScoreFactorsCard(pinned: pin)
+        .environment(WorkspaceStore(demoMode: false))
+        .padding(20)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Scoring: config.yaml unread") {
+    scoreFactorsPreview(ScoreFactorsSnapshot(unread: .config))
+}
+#Preview("Scoring: collected data unread") {
+    scoreFactorsPreview(ScoreFactorsSnapshot(
+        baselines: ["cis_lvl1"], scopeNote: FleetScopeNote(macsLeftOut: nil), unread: .data))
+}
+#endif
