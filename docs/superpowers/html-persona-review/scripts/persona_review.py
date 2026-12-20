@@ -1185,9 +1185,10 @@ def selftest_cli():
         code, _, err = bounded(*seed, "--manifest", fifo)
         assert code == 2 and "not a manifest this script wrote" in err, (code, err)
         base = str(HERE / "baseline.json")
-        score = ("score", "--manifest", fifo, "--baseline", base, "--page", "copy-1.html")
-        code, _, err = bounded(*score, str(d))
-        assert code == 2 and "not a regular file" in err, (code, err)
+        for odd in (fifo, os.devnull):  # a device is refused unread, like a FIFO
+            score = ("score", "--manifest", odd, "--baseline", base, "--page", "copy-1.html")
+            code, _, err = bounded(*score, str(d))
+            assert code == 2 and "not a regular file" in err, (odd, code, err)
         run = selftest_merge(d)
         selftest_score(d, run, man)
         selftest_shapes(d, run, man)

@@ -144,7 +144,8 @@ seat that writes an empty `not_measured` after an errored view still shows the e
 no `findings-*.json`, a persona with findings and no digest (a run made before this file existed), a
 file that is not a list of finding objects, a finding field that is not text (null counts as absent)
 and a link, a FIFO or a device where a file should be all stop `merge` with exit 2 before it writes
-anything (a `timing.json` of that kind counts as unreadable). Page text
+anything. The exception is `timing.json`: of that kind it is read as missing, so `merge` exits 0 and
+`findings.md` says it is missing or unreadable. Page text
 and the seat's wording are flattened to one line and stripped of backticks, `<`, brackets, control
 characters and `://` in `findings.md`; `findings.json` keeps the raw values.
 
