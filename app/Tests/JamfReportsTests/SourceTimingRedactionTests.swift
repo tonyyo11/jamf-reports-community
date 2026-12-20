@@ -110,6 +110,90 @@ final class SourceTimingRedactionTests: XCTestCase {
         XCTAssertEqual(paths.count, 1)
     }
 
+    /// With the server's own path unreadable (no base path), a word in front of the API that
+    /// reads like a Protect or Security Cloud root, or a version, is the server's and is dropped.
+    func testAServerPathThatReadsLikeACloudRootOrAVersionIsDroppedOnAProRow() async throws {
+        let lines = timingCall("/app/acme-keyed-tenant/api/v1/computers-inventory")
+            + timingCall("/risk/acme-keyed-tenant/api/v1/scripts")
+            + timingCall("/graphql/acme-keyed-tenant/JSSResource/policies")
+            + timingCall("/v2/acme-keyed-tenant/api/v1/buildings")
+        let (text, paths) = try await runComputers(lines) { folder in
+            timingDependencies(directory: folder, basePaths: { _ in [] })
+        }
+        XCTAssertEqual(
+            paths,
+            ["/api/v1/computers-inventory", "/api/v1/scripts", "/JSSResource/policies",
+             "/api/v1/buildings"])
+        XCTAssertFalse(text.contains("acme-keyed-tenant"))
+    }
+
+    /// A root word inside the server's own path is not the API's root: the last one is.
+    func testARootWordInTheServersOwnPathIsDroppedWithTheRest() async throws {
+        let lines = timingCall("/api/acme-keyed-tenant/api/v1/computers-inventory")
+            + timingCall("/uapi/acme-keyed-tenant/JSSResource/policies")
+            + timingCall("/v1/acme-keyed-tenant/v2/login")
+        let (text, paths) = try await runComputers(lines) { folder in
+            timingDependencies(directory: folder, basePaths: { _ in [] })
+        }
+        XCTAssertEqual(
+            paths, ["/api/v1/computers-inventory", "/JSSResource/policies", "/v2/login"])
+        XCTAssertFalse(text.contains("acme-keyed-tenant"))
+    }
+
+    /// One redactor serves every row of a run, and the same raw path reads differently by
+    /// product: the cache key carries it.
+    func testOneRawPathIsCutByTheProductOfTheRowThatPrintedIt() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let raw = timingCall("/app/v1/alerts")
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: ["computers", "protect-overview"],
+            executor: StubTimingExecutor(captures: [
+                "computers": timingCapture(raw), "protect-overview": timingCapture(raw),
+            ]),
+            dependencies: timingDependencies(
+                plan: timingPlan(protect: "lab-protect"), protect: "lab-protect",
+                directory: folder))
+        XCTAssertEqual(
+            result.record.commands.map { $0.calls.map(\.path) },
+            [["/v1/alerts"], ["/app/v1/alerts"]])
+    }
+
+    /// Only Protect and Security Cloud may start at a cloud root; every other product drops it.
+    func testOnlyTheCloudProductsStartAtACloudRoot() {
+        for product in CollectSourcesPlan.Product.allCases {
+            let cut = SourceTimingService.PathRedactor.fromKnownRoot(
+                "/app/acme/risk/v2/devices", product: product)
+            let cloud = product == .protect || product == .securityCloud
+            XCTAssertEqual(cut, cloud ? "/risk/v2/devices" : "/v2/devices", "\(product)")
+        }
+    }
+
+    /// The Protect and Security Cloud roots stay a start on their own rows, with or without
+    /// words in front of them.
+    func testAProtectAndASecurityCloudRowStartAtTheirOwnRoots() async throws {
+        _ = useTemporaryTickLock()
+        let folder = try timingTempFolder()
+        let plan = timingPlan(protect: "lab-protect", securityCloud: "lab-security")
+        let executor = StubTimingExecutor(captures: [
+            "protect-overview": timingCapture(
+                timingCall("/graphql") + timingCall("/acme-keyed-tenant/app/v1/alerts")),
+            ReportEngine.securityRiskKind: timingCapture(
+                timingCall("/risk/v2/devices") + timingCall("/v1/login")
+                    + timingCall("/acme-keyed-tenant/risk/v2/groups")),
+        ])
+        let result = try await SourceTimingService.run(
+            profile: "lab", kinds: ["protect-overview", ReportEngine.securityRiskKind],
+            executor: executor,
+            dependencies: timingDependencies(
+                plan: plan, protect: "lab-protect", securityCloud: "lab-security",
+                directory: folder))
+        XCTAssertEqual(
+            result.record.commands.map { $0.calls.map(\.path) },
+            [["/graphql", "/app/v1/alerts"],
+             ["/risk/v2/devices", "/v1/login", "/risk/v2/groups"]])
+    }
+
     func testAProtectAndASecurityCloudLoginsSeedsApplyWhenOnlyThoseRowsRan() async throws {
         _ = useTemporaryTickLock()
         let folder = try timingTempFolder()
