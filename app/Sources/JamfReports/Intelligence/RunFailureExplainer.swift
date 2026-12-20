@@ -22,8 +22,9 @@ struct RunFailureExplanation: Sendable, Equatable {
 
 /// The data the explainer diagnoses from. PRIVACY INVARIANT: the initializer is
 /// private and the only way to construct a value is `build(...)`, which applies
-/// FULL redaction (LogRedactor credential patterns + DiagnosticRedactor PII
-/// pass: hostnames, emails, serials, usernames) and tail-truncates BEFORE
+/// FULL redaction (`LogRedactor.redactedForSharing`: the credential patterns, the
+/// PII pass of hostnames, emails, serials and usernames, and `profile`'s workspace
+/// names, logins, IDs and server) and tail-truncates BEFORE
 /// storing — an unredacted log excerpt is unconstructable by design.
 struct RunFailureInput: Sendable {
     /// Redacted, length-capped run label (free text from a log filename).
@@ -51,26 +52,26 @@ struct RunFailureInput: Sendable {
         self.redactedLogExcerpt = redactedLogExcerpt
     }
 
-    /// The ONLY constructor. Redacts every free-text field before storing.
+    /// The ONLY constructor. Redacts every free-text field before storing. `profile` is the
+    /// workspace the run belongs to, nil in demo mode (nothing real to seed).
     static func build(
-        label: String, exitCode: Int32?, runDate: Date, rawLog: String
+        label: String, exitCode: Int32?, runDate: Date, rawLog: String, profile: String?
     ) -> RunFailureInput {
         RunFailureInput(
-            label: String(LogRedactor.redact(label).prefix(120)),
+            label: String(LogRedactor.redactedForSharing(label, profile: profile).prefix(120)),
             exitCode: exitCode,
             dateRange: dateFormatter.string(from: runDate),
-            redactedLogExcerpt: redactedExcerpt(from: rawLog)
+            redactedLogExcerpt: redactedExcerpt(from: rawLog, profile: profile)
         )
     }
 
-    /// Tail-truncate to `maxExcerptLines`, then apply full redaction: the
-    /// credential patterns (`LogRedactor`) plus the full-PII text pass
-    /// (`DiagnosticRedactor` with every category on — hostnames, emails,
-    /// serials, usernames). Logs are the one AI input class with residual PII
-    /// risk, so both tiers run unconditionally.
-    static func redactedExcerpt(from rawLog: String) -> String {
+    /// Tail-truncate to `maxExcerptLines`, then apply the redaction a shared log gets: the
+    /// credential patterns plus the full-PII text pass (hostnames, emails, serials, usernames),
+    /// seeded with `profile`'s names, logins, IDs and server. Logs are the one AI input class
+    /// with residual PII risk, so every tier runs unconditionally.
+    static func redactedExcerpt(from rawLog: String, profile: String?) -> String {
         let tail = rawLog.components(separatedBy: "\n").suffix(maxExcerptLines)
-        return DiagnosticRedactor().redactText(LogRedactor.redact(tail.joined(separator: "\n")))
+        return LogRedactor.redactedForSharing(tail.joined(separator: "\n"), profile: profile)
     }
 
     /// Prompt context for the model. Budgeting keeps the header and the NEWEST

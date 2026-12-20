@@ -9,7 +9,7 @@ final class RunFailureExplainerTests: XCTestCase {
     private func input(rawLog: String, label: String = "managed-reports") -> RunFailureInput {
         RunFailureInput.build(
             label: label, exitCode: 3, runDate: Date(timeIntervalSince1970: 1_770_000_000),
-            rawLog: rawLog
+            rawLog: rawLog, profile: nil
         )
     }
 
@@ -50,6 +50,34 @@ final class RunFailureExplainerTests: XCTestCase {
         XCTAssertEqual(lines.count, RunFailureInput.maxExcerptLines)
         XCTAssertEqual(lines.first, "line-51")
         XCTAssertEqual(lines.last, "line-250")
+    }
+
+    /// The excerpt and the label go through the redactor a copied log gets: the workspace's name
+    /// and the logins of a config.yaml the full decode rejects are hidden; a demo run seeds none.
+    func testExcerptAndLabelHideTheWorkspaceNameAndItsLogins() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("jrc-explain-\(UUID().uuidString)")
+        let folder = root.appendingPathComponent("Fabrikam", isDirectory: true)
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        let config = folder.appendingPathComponent("config.yaml")
+        try "profiles:\n  platform: Zenithapi\nnotify: \"not a mapping\"\n"
+            .write(to: config, atomically: true, encoding: .utf8)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT"); try? fm.removeItem(at: root) }
+        let log = "[info] collecting Zenithapi for Fabrikam\n[error] Zenithapi: exit 3"
+
+        let built = RunFailureInput.build(
+            label: "Fabrikam.refresh", exitCode: 3, runDate: Date(), rawLog: log,
+            profile: "Fabrikam")
+        for name in ["Fabrikam", "Zenithapi"] {
+            XCTAssertFalse(built.redactedLogExcerpt.contains(name), built.redactedLogExcerpt)
+            XCTAssertFalse(built.label.contains(name), built.label)
+        }
+        XCTAssertTrue(built.redactedLogExcerpt.contains("[error]"), built.redactedLogExcerpt)
+
+        let demo = RunFailureInput.build(
+            label: "Fabrikam.refresh", exitCode: 3, runDate: Date(), rawLog: log, profile: nil)
+        XCTAssertEqual(demo.redactedLogExcerpt, log)
     }
 
     func testLabelIsCappedAndDateIsFormatterDerived() {

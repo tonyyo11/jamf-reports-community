@@ -519,6 +519,10 @@ engine and CLI writers pass `ReportConfig.filePrefix`, screens `ExportNaming.fil
 as `jamf` and Config Doctor warns. `ExportNaming.reportNameParts` is the one reader of a report
 name: any prefix and the pre-2.12 names with none (`report_`, `school-report_`, `inventory_`), so
 Reports lists them and `archiveOldRuns` rotates runs of a profile whatever prefix wrote them.
+On a pinned workspace the prefix is a pinned key (`SharedConfigPin.Key.filePrefix`, trust on first
+use, so a pin written before the key adopts the file's prefix with nothing to confirm; a Config save
+on this Mac confirms its own change). Report names still follow config.yaml; the pin keeps the
+prefix in the redactor's seed (`LogRedactor.profileNameForms`).
 
 Paths are read ONE way (2.9). `WorkspacePaths` reads `output.output_dir`,
 `output.archive_dir`, `jamf_cli.data_dir`, `charts.historical_csv_dir` and
@@ -579,7 +583,7 @@ a run on shared storage. `CollectRouter.run(gate:)` is the test seam.
 Also consumed by the Config Doctor's cloud family, and by `HeadlessRun.swift`'s
 scheduled generate (`operation: "generate", checkFreshness: false` — "has someone collected recently" governs collecting, not rendering).
 
-Because every Mac writes this config.yaml, each Mac pins the folder, retention, Protect-profile and webhook values it was set up with (`SharedConfigPin`) and ignores a later change, from a peer or a hand edit on this Mac, in every context (screens, Generate, exports, scheduled runs, the CLI) until its operator confirms that key in Config Doctor; an absolute folder or `retention.mode: delete` already in the file at first sight stays unconfirmed until then, and a peer's `shared_workspace.enabled: false` does not switch pinning off.
+Because every Mac writes this config.yaml, each Mac pins the folder, retention, Protect-profile and webhook values it was set up with (`SharedConfigPin`) and ignores a later change, from a peer or a hand edit on this Mac, in every context (screens, Generate, exports, scheduled runs, the CLI) until its operator confirms that key in Config Doctor; an absolute folder or `retention.mode: delete` already in the file at first sight stays unconfirmed until then, and a peer's `shared_workspace.enabled: false` does not switch pinning off. The switch is read by `ConfigLoader.sharedWorkspaceSwitch` (`enabled`, `disabled`, `unreadable`) for the pin, the backup prune scope (`BackupMaintenance`) and Remove account names (`AccountNameReduceGate`): a config.yaml the app cannot read counts as shared for all three.
 
 `collect` takes a `locateJamfCLI` seam so the whole collect body is reachable
 in tests; a stub must NOT be named `jamf-cli`, since `CLIBridge.codesignGate`

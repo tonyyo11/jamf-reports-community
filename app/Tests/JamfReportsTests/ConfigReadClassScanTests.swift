@@ -52,6 +52,9 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Engine/ReportEngine+AccountNameReduce.swift": Site(
             3, "A file that cannot be read keeps the names: the pass refuses, a peer's "
                 + "counts as keeping."),
+        "Services/BackupMaintenance.swift": Site(
+            1, "A file the full decode rejects answers `false` from `decodes()`, which counts "
+                + "the folder as shared, so the prune scope never widens."),
         "Services/CLIBridge.swift": Site(
             1, "A failed read keeps nothing, the private direction (`keep_account_names`)."),
         "Services/ConfigDoctorService+Environment.swift": Site(
@@ -91,7 +94,7 @@ final class ConfigReadClassScanTests: XCTestCase {
             2, "Lists values the decoder did not use as written: none for a file that cannot"
                 + " be read."),
         "Services/SharedConfigPin.swift": Site(
-            4, "A file the full decode rejects falls to the pin's own reader; a read that "
+            3, "A file the full decode rejects falls to the pin's own reader; a read that "
                 + "fails answers nil (no pin, no digest)."),
         "Services/TrendStore+StaleRecount.swift": Site(
             1, "A file that does not load leaves the history as recorded (the site's "

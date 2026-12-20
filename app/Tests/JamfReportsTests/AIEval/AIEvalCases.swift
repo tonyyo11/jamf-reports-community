@@ -244,7 +244,7 @@ enum AIEvalCases {
     private static func failure(_ id: String, exit: Int32, log: [String]) -> AIEvalCase {
         AIEvalCase(id: id, input: .failure(RunFailureInput.build(
             label: "managed.refresh", exitCode: exit, runDate: runDate,
-            rawLog: log.joined(separator: "\n"))))
+            rawLog: log.joined(separator: "\n"), profile: nil)))
     }
 
     private static func failureCases() -> [AIEvalCase] {

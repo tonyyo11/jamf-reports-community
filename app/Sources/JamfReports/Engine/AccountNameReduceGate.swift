@@ -31,8 +31,11 @@ enum AccountNameReduceGate {
         workspace: WorkspaceID, workspaceURL: URL, configText: String?, folders: [URL],
         probes: Probes = .live
     ) -> Storage {
-        guard let configText else { return .shared("config.yaml could not be read") }
-        if sharedEnabledIsSet(configText) { return .shared("shared_workspace.enabled is set") }
+        let switchState = ConfigLoader.sharedWorkspaceSwitch(text: configText)
+        if switchState == .unreadable, configText == nil {
+            return .shared("config.yaml could not be read")
+        }
+        if switchState != .disabled { return .shared("shared_workspace.enabled is set") }
         if probes.hasPin(workspace.name) { return .shared("this Mac pins its shared config") }
         let home = probes.home.resolvingSymlinksInPath().standardizedFileURL.path
         var underHome = false
@@ -45,20 +48,6 @@ enum AccountNameReduceGate {
             return .shared("the home folder is synced")
         }
         return .local
-    }
-
-    /// `shared_workspace.enabled` holds anything but false, read from the parse; a file that
-    /// does not parse counts as set.
-    private static func sharedEnabledIsSet(_ text: String) -> Bool {
-        guard let document = try? YAMLCodec.decode(text),
-              case .mapping(let root) = document.root else { return true }
-        guard case .mapping(let shared)? = root.value(for: "shared_workspace"),
-              let value = shared.value(for: "enabled") else { return false }
-        switch value {
-        case .scalar(.bool(false)): return false
-        case .scalar(.string(let typed)) where typed.lowercased() == "false": return false
-        default: return true
-        }
     }
 
     /// `sharedStorage` judges every test where `folder`'s links lead; a link that leads nowhere
