@@ -1535,7 +1535,7 @@ struct CoreDashboard: Sendable {
         // falls back to jamf-cli's own `stale` flag, as this sheet did for every row
         // before `checkin_overdue_days` was read.
         let overdue = items.filter { isStale($0, rule: overdueRule) }.count
-        // In contact, not "not overdue": a Mac with no usable date is neither.
+        // In contact, not "not overdue": a Mac with no usable date or no Jamf binary is neither.
         let current = items.filter { isActive($0, rule: overdueRule) }.count
         let uncounted = total - current - overdue
         let pctCurrent = total > 0 ? Double(current) / Double(total) * 100 : 0.0
@@ -3204,7 +3204,7 @@ struct CoreDashboard: Sendable {
         var offlineCount: Int?
         var inactiveCount: Int?
         var dormantCount: Int?
-        /// Macs in no tier: no usable date or a date in the future.
+        /// Macs in no tier: no usable date, a date in the future or no Jamf binary.
         var unagedCount: Int?
         var actionItemsP0: Int?
         var actionItemsP1: Int?
@@ -3437,7 +3437,7 @@ struct CoreDashboard: Sendable {
            let at = metricRows.firstIndex(where: { $0.0 == "FileVault Coverage" }) {
             metricRows.insert((SecurityFleetCounts.hardwareEncryptedRowLabel, "\(n)"), at: at + 1)
         }
-        // The tiers hold the Macs in contact and the stale ones; say how many have no usable date.
+        // The tiers hold the Macs in contact and the stale ones; say how many are in neither.
         if let n = m.unagedCount, n > 0,
            let at = metricRows.firstIndex(where: { $0.0 == "Stale — Dormant (180d+)" }) {
             metricRows.insert((Self.notCountedLabel, "\(n)"), at: at + 1)

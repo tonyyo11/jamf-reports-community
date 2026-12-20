@@ -48,7 +48,8 @@ struct ReportNarrativeInput: Sendable {
         appendInt(&lines, "Stale devices dormant (180d+)", metrics.dormantCount)
         // The tiers leave these out: the model must not read them as seen recently.
         if let n = metrics.unagedCount, n > 0 {
-            appendInt(&lines, "Devices with no usable date", n)
+            appendInt(
+                &lines, "Devices not counted (no usable date, future date or no Jamf binary)", n)
         }
         appendInt(&lines, SecurityFleetCounts.p0PromptLabel, metrics.actionItemsP0)
         appendInt(&lines, SecurityFleetCounts.p1PromptLabel, metrics.actionItemsP1)
