@@ -241,6 +241,24 @@ private let previewPlan = WorkspaceMergePlan(
         .preferredColorScheme(.dark)
 }
 
+#Preview("Merge sheet, finished") {
+    WorkspaceMergeSheet(
+        model: previewModel(.finished(mergedFolder: previewPlan.mergedFolder)),
+        candidates: ["Acme-Platform"], onFinished: { _ in })
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 440)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Merge sheet, failed") {
+    WorkspaceMergeSheet(
+        model: previewModel(.failed(
+            "Merge step 3 did not finish: Acme-Platform/jamf-cli-data/computers/"
+                + "c_2026-01-01_000000.json has another hard link")),
+        candidates: ["Acme-Platform"], onFinished: { _ in })
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 440)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("Merge sheet, refused") {
     WorkspaceMergeSheet(
         model: previewModel(.refused(
