@@ -75,12 +75,15 @@ at the file's name, and with a `root` follows no link between `root` and the fil
 
 The one-line grep `rg -n 'JSONSerialization.jsonObject' app/Sources | rg -i summar` misses a
 reader whose line does not say "summary" (the variable is `data` or `existingData`), so it lists
-none of the siblings below. Search with context instead:
-`rg -n -B8 'JSONSerialization\.jsonObject' app/Sources | rg -i 'summary_|summaries'`.
+none of the siblings below. Search with context instead, files first, because a filter on the output drops the parse
+lines themselves (they do not say "summary"):
+`rg -l 'summary_|summaries' app/Sources | xargs rg -n -B8 'JSONSerialization\.jsonObject'`.
 It finds the HTML read through `summariesRoot` on the line above the call, so a rename would
-hide it; the list below names each site, and a new hit is a site to add to it. At the time of
-writing the grep prints hits in `HtmlReport+Sections.swift`, `ReportEngine.swift`,
-`ReportEngine+StaleBackfill.swift`, `ReportLibrary.swift` and `DiagnosticBundleService.swift`.
+hide it; the list below names each site, and a new hit is a site to add to it. The file filter
+is wide: it also reaches files that only mention a summary elsewhere, so read each hit and add
+it to the list when it parses a `summary_*.json`. The sites known at the time of writing are in
+`HtmlReport+Sections.swift`, `ReportEngine.swift`, `ReportEngine+StaleBackfill.swift`,
+`ReportLibrary.swift` and `DiagnosticBundleService.swift`.
 
 Readers of a `summary_*.json` that parse it by hand, each to move onto the parser in the same
 change or to leave with a reason:
