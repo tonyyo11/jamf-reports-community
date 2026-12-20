@@ -17,13 +17,17 @@ extension ConfigDoctorService {
         guard !check.drifts.isEmpty else { return [] }
         let unreadable = check.pinned == nil
         let items = check.drifts.map { drift in
-            // Hidden characters make the shown value differ from what Confirm would pin.
+            // Hidden characters or a value past the display limit make the shown text differ from
+            // what Confirm would pin.
             let hidden = ConfigSchema.hasHiddenCharacters(drift.current)
+            let whole = SharedConfigPin.canBeShownWhole(drift.current)
             return DoctorRowItem(
                 id: drift.key.rawValue,
                 text: sharedConfigText(drift, workspace: check.workspace)
-                    + (hidden ? L("\n  contains hidden characters: fix it in config.yaml; it cannot be confirmed here") : ""),
-                action: unreadable || hidden ? nil : .confirmSharedConfig([drift]))
+                    + (hidden
+                        ? L("\n  contains hidden characters: fix it in config.yaml; it cannot be confirmed here")
+                        : whole ? "" : L("\n  is longer than the part shown; retype it in the app to confirm it")),
+                action: unreadable || !whole ? nil : .confirmSharedConfig([drift]))
         }
         return [DoctorRow(
             id: "shared_config.drift",

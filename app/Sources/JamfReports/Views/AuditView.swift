@@ -554,7 +554,7 @@ struct AuditView: View {
         case .confirmSharedConfig(let drifts):
             let profile = workspace.profile
             answerSharedConfig(success: L("Shared config confirmed on this Mac")) {
-                try SharedConfigPin.confirm(profile: profile, drifts: drifts)
+                try SharedConfigPin.confirmShown(profile: profile, drifts: drifts)
             }
         case .acknowledgeFirstSightReview(let entries):
             let profile = workspace.profile

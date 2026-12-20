@@ -953,7 +953,7 @@ final class SharedConfigFirstSightTests: XCTestCase {
             let entries = check().review
             XCTAssertThrowsError(try acknowledge(entries), "logo \(logo.count) characters") {
                 XCTAssertEqual($0 as? SharedConfigPin.ConfirmError,
-                               .reviewNotShownWhole(.brandingLogoPath))
+                               .notShownWhole(.brandingLogoPath))
             }
             XCTAssertEqual(try storedPin().firstSightReview.count, allReviewed.count,
                            "nothing is cleared when one entry is refused")

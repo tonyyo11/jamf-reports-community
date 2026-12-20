@@ -252,10 +252,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
         /// Whether `current` can be shown whole and as typed. One with hidden characters or past
         /// the display limit would be confirmed without being seen, so it is never answered.
-        var isShownWhole: Bool {
-            !ConfigSchema.hasHiddenCharacters(current)
-                && !ConfigSchema.fullDisplayText(current).truncated
-        }
+        var isShownWhole: Bool { SharedConfigPin.canBeShownWhole(current) }
+    }
+
+    /// The one rule for what a row may ask a person to confirm: text with no hidden characters
+    /// that fits the display limit, so what was read is all of what is stored.
+    static func canBeShownWhole(_ text: String) -> Bool {
+        !ConfigSchema.hasHiddenCharacters(text) && !ConfigSchema.fullDisplayText(text).truncated
     }
 
     static let firstSightNote = "(first seen, not confirmed)"
@@ -810,9 +813,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         /// The first-sight review cannot clear this key: its value is not the one shown, it is
         /// held or has drifted, or it is not listed.
         case reviewChanged(Key)
-        /// The first-sight review cannot clear this key: its value has hidden characters or is
-        /// too long to be shown whole.
-        case reviewNotShownWhole(Key)
+        /// A row's Confirm cannot answer this key: its value has hidden characters or is too
+        /// long to be shown whole.
+        case notShownWhole(Key)
 
         var errorDescription: String? {
             switch self {
@@ -821,12 +824,28 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             case .reviewChanged(let key):
                 "\(key.rawValue) changed since the review was shown; reload Config Doctor and "
                     + "check again."
-            case .reviewNotShownWhole(let key):
+            case .notShownWhole(let key):
                 "\(key.rawValue) has a value that cannot be shown whole; retype it in the app."
             }
         }
     }
 
+
+    /// The Config Doctor row's Confirm: `confirm`, after refusing a key whose value in config.yaml
+    /// now cannot be shown whole (hidden characters, past the display limit), whatever text the
+    /// row carried. A save typed in the app goes to `confirm` through `confirmWritten`, not here.
+    static func confirmShown(
+        profile: String, drifts: [Drift], appSupport: URL = AppSupport.directory()
+    ) throws {
+        if let workspace = ProfileService.workspaceURL(for: profile),
+           let current = sharedCurrent(
+            profile: profile, workspace: workspace, appSupport: appSupport).readable {
+            for drift in drifts where !canBeShownWhole(drift.key.text(of: current)) {
+                throw ConfirmError.notShownWhole(drift.key)
+            }
+        }
+        try confirm(profile: profile, drifts: drifts, appSupport: appSupport)
+    }
 
     /// Re-pins the drifts a person was shown, each only while config.yaml still holds the value
     /// that was shown: a peer's second edit after the row loaded stays drifted. A pin that cannot
@@ -880,7 +899,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         else { throw ConfirmError.changedSinceShown }
         for entry in shown {
             let key = entry.key
-            guard entry.isShownWhole else { throw ConfirmError.reviewNotShownWhole(key) }
+            guard entry.isShownWhole else { throw ConfirmError.notShownWhole(key) }
             guard pin.firstSightReview.contains(key.rawValue),
                   !pin.unconfirmed.contains(key.rawValue),
                   key.token(of: pin) == key.token(of: current),

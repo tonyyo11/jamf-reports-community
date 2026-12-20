@@ -1055,6 +1055,34 @@ final class SharedConfigPinTests: XCTestCase {
         XCTAssertNil(item.action)
     }
 
+    /// A value past the display limit shows its first part only: Confirm on it would pin a tail
+    /// nobody read. The row refuses it, and so does the seam the row calls, judging the value in
+    /// config.yaml now rather than the text the row carried. A save from the app, which the
+    /// person typed in full, still moves the pin.
+    func testAValueLongerThanTheRowShowsCannotBeConfirmedFromTheRow() throws {
+        try writeConfig(outputDir: outside, allowAbsolute: true)
+        _ = check()
+        try confirmAll()
+        let long = outside + "/" + String(repeating: "a", count: 1100)
+        try writeConfig(outputDir: long, allowAbsolute: true)
+        let row = try XCTUnwrap(ConfigDoctorService.sharedConfigRows(
+            profile: profile, appSupport: appSupport).first)
+        let item = try XCTUnwrap(
+            row.items.first { $0.id == SharedConfigPin.Key.outputDir.rawValue })
+        XCTAssertTrue(item.text.contains("longer than the part shown"), item.text)
+        XCTAssertNil(item.action)
+
+        XCTAssertThrowsError(try SharedConfigPin.confirmShown(
+            profile: profile, drifts: check().drifts, appSupport: appSupport)) { error in
+            XCTAssertEqual(error as? SharedConfigPin.ConfirmError, .notShownWhole(.outputDir))
+        }
+        XCTAssertTrue(check().isDrifted(.outputDir), "nothing was pinned")
+
+        SharedConfigPin.confirmWritten(
+            long, key: .outputDir, profile: profile, appSupport: appSupport)
+        XCTAssertFalse(check().isDrifted(.outputDir), "a save typed in the app is confirmed")
+    }
+
     func testTheSafeFolderHoldsUntilConfirmedWhateverRanBefore() throws {
         try writeConfig(outputDir: outside, allowAbsolute: true)
         _ = check()
