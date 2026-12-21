@@ -10,29 +10,37 @@ final class ConfigUnreadableReasonTests: XCTestCase {
     private enum Shape: String, CaseIterable {
         case missing, tooLarge, folder, symbolicLink, hardLink, notYAML, notUTF8, notReadable
 
-        /// What `ConfigLoader.screenText` says in the app, English under test.
-        var screen: String {
-            let restore = "Restore a copy of the file, or use Restore default config in Config."
+        /// What is wrong, as the Doctor row's detail and `ConfigLoader.screenReason` say it.
+        var reason: String {
             switch self {
-            case .missing: return "config.yaml is missing, so it was not read. " + restore
-            case .tooLarge:
-                return "config.yaml is larger than the app reads, so it was not read. "
-                    + "Restore a smaller copy of the file, or use Restore default config in Config."
-            case .folder: return "config.yaml is not a regular file, so it was not read. " + restore
-            case .symbolicLink:
-                return "config.yaml is a link to another file, so it was not read. "
-                    + "Replace the link with a copy of the file."
-            case .hardLink:
-                return "config.yaml has another hard link, so it was not read. Replace it with "
-                    + "a copy of the file that nothing else links to."
+            case .missing: return "config.yaml is missing, so it was not read."
+            case .tooLarge: return "config.yaml is larger than the app reads, so it was not read."
+            case .folder: return "config.yaml is not a regular file, so it was not read."
+            case .symbolicLink: return "config.yaml is a link to another file, so it was not read."
+            case .hardLink: return "config.yaml has another hard link, so it was not read."
             case .notYAML:
                 return "config.yaml is not valid YAML (it must hold a mapping of settings), so it "
-                    + "was not read. " + restore
+                    + "was not read."
             case .notUTF8, .notReadable:
                 return "config.yaml is not UTF-8 text, or this Mac was not allowed to read it, so "
-                    + "it was not read. " + restore
+                    + "it was not read."
             }
         }
+
+        /// What to do, as the Doctor row's hint and `check --json`'s `fix` say it.
+        var repair: String {
+            switch self {
+            case .tooLarge:
+                return "Restore a smaller copy of the file, or use Restore default config in Config."
+            case .symbolicLink: return "Replace the link with a copy of the file."
+            case .hardLink: return "Replace it with a copy of the file that nothing else links to."
+            case .missing, .folder, .notYAML, .notUTF8, .notReadable:
+                return "Restore a copy of the file, or use Restore default config in Config."
+            }
+        }
+
+        /// What `ConfigLoader.screenText` says where no row has a place for the repair.
+        var screen: String { reason + " " + repair }
 
         /// The same refusal for a log line or the terminal: English, no path.
         var english: String {
@@ -168,6 +176,8 @@ final class ConfigUnreadableReasonTests: XCTestCase {
             case .failure(let error):
                 XCTAssertTrue(shape.matches(error), "\(shape): \(error)")
                 XCTAssertEqual(ConfigLoader.screenText(for: error), shape.screen, "\(shape)")
+                XCTAssertEqual(ConfigLoader.screenReason(for: error), shape.reason, "\(shape)")
+                XCTAssertEqual(ConfigLoader.screenParts(for: error)?.repair, shape.repair, "\(shape)")
                 XCTAssertEqual(ConfigLoader.unreadableText(for: error), shape.english, "\(shape)")
             }
         }
@@ -224,7 +234,8 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         let rows = doctorRows()
         let parse = rows.filter { $0.id == "config.parse" }
         XCTAssertEqual(parse.count, 1, "\(context) \(shape): \(rows.map(\.id))")
-        XCTAssertEqual(parse.first?.detail, shape.screen, "\(context) \(shape)")
+        XCTAssertEqual(parse.first?.detail, shape.reason, "\(context) \(shape)")
+        XCTAssertEqual(parse.first?.hint, shape.repair, "\(context) \(shape): the repair, once")
         XCTAssertEqual(parse.first?.severity, .fail, "\(context) \(shape)")
         XCTAssertFalse(
             rows.contains { $0.id.hasPrefix("shared_config.") },
@@ -271,6 +282,48 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         let parse = try XCTUnwrap(doctorRows().first { $0.id == "config.parse" })
         XCTAssertEqual(parse.detail, detail)
         XCTAssertEqual(parse.hint, "Fix the YAML at the location above, or restore defaults in Config.")
+    }
+
+    // MARK: - check --json
+
+    /// `fix` is the repair, present on every finding, so a script can read one key set.
+    func testCheckJSONGivesTheReasonAndTheRepairAndTheSameKeysOnEveryFinding() throws {
+        for shape in shapes {
+            try? fileManager.removeItem(at: appSupport)
+            try fileManager.createDirectory(at: appSupport, withIntermediateDirectories: true)
+            try pinWhileReadable()
+            try plant(shape)
+            let report = ConfigDoctorService.run(profile: profile, includeProbes: false)
+            let findings = try findings(in: report)
+            let parse = try XCTUnwrap(findings.first { $0["id"] as? String == "config.parse" })
+            XCTAssertEqual(parse["detail"] as? String, shape.reason, "\(shape)")
+            XCTAssertEqual(parse["fix"] as? String, shape.repair, "\(shape)")
+            XCTAssertFalse(
+                findings.contains { ($0["id"] as? String)?.hasPrefix("shared_config.") == true },
+                "\(shape): nothing to confirm while the file cannot be read")
+        }
+    }
+
+    func testEveryCheckJSONFindingCarriesTheSameKeys() throws {
+        let rows = [
+            DoctorRow(id: "a", severity: .fail, title: "A", detail: "d", hint: "h"),
+            DoctorRow(id: "b", severity: .warn, title: "B", detail: "d", hint: nil),
+            DoctorRow(id: "c", severity: .suggest, title: "C", detail: "d", hint: "h"),
+            DoctorRow(id: "d", severity: .pass, title: "D", detail: "d", hint: nil),
+        ]
+        let found = try findings(in: DoctorReport(rows: rows))
+        XCTAssertEqual(found.compactMap { $0["id"] as? String }, ["a", "b", "c"], "no pass row")
+        for finding in found {
+            XCTAssertEqual(
+                Set(finding.keys), ["id", "severity", "title", "detail", "fix"], "\(finding)")
+        }
+        XCTAssertTrue(found[1]["fix"] is NSNull, "no repair reads null, not a missing key")
+    }
+
+    private func findings(in report: DoctorReport) throws -> [[String: Any]] {
+        let text = try CheckJSON.document(profile: profile, report: report)
+        let object = try JSONSerialization.jsonObject(with: Data(text.utf8))
+        return try XCTUnwrap((object as? [String: Any])?["findings"] as? [[String: Any]])
     }
 
     func testAReadableConfigStillOffersTheConfirmForAChangedKey() throws {

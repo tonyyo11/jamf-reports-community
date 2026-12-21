@@ -2469,19 +2469,23 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     .preferredColorScheme(.dark)
 }
 
-/// The row `ConfigDoctorService.run` builds for a config.yaml that does not read: the reason and
-/// its repair in the detail, no hint and no button.
+/// The row `ConfigDoctorService.run` builds for a config.yaml that does not read: the reason in
+/// the detail, the repair as the hint, no button.
 private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> DoctorRow {
-    ConfigDoctorService.evaluate(
-        config: nil, parseError: ConfigLoader.screenText(for: error), eaCoverageNames: [],
-        parseHint: nil)[0]
+    let text = ConfigDoctorService.parseText(for: error)
+    return ConfigDoctorService.evaluate(
+        config: nil, parseError: text.detail, eaCoverageNames: [], parseHint: text.hint)[0]
 }
 
-#Preview("Config Doctor, config.yaml is a link") {
+#Preview("Config Doctor, config.yaml is a link, and missing") {
     let url = URL(fileURLWithPath: "/workspace/config.yaml")
     return Card(padding: 0) {
-        DoctorRowView(
-            row: unreadableConfigPreviewRow(.linked(url, hard: false)), onAction: { _ in })
+        VStack(spacing: 0) {
+            DoctorRowView(
+                row: unreadableConfigPreviewRow(.linked(url, hard: false)), onAction: { _ in })
+            DoctorRowView(
+                row: unreadableConfigPreviewRow(.fileNotFound(url)), onAction: { _ in })
+        }
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
@@ -2497,9 +2501,9 @@ private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> Doct
     let german = DoctorRow(
         id: "config.parse", severity: .fail, title: "Config konnte nicht gelesen werden",
         detail: "config.yaml ist kein UTF-8-Text, oder dieser Mac durfte sie nicht lesen; "
-            + "deshalb wurde sie nicht gelesen. Stellen Sie eine Kopie der Datei wieder her, "
-            + "oder verwenden Sie in Konfiguration „Standardkonfiguration wiederherstellen…“.",
-        hint: nil)
+            + "deshalb wurde sie nicht gelesen.",
+        hint: "Stellen Sie eine Kopie der Datei wieder her, oder verwenden Sie in Konfiguration "
+            + "„Standardkonfiguration wiederherstellen…“.")
     return Card(padding: 0) {
         VStack(spacing: 0) {
             DoctorRowView(

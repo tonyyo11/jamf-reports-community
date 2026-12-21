@@ -1624,30 +1624,51 @@ enum ConfigLoader {
             + ", so the app did not read it; " + linkedAdvice(hard: hard)
     }
 
-    /// The text a screen shows for a config.yaml that did not load: one sentence per reason in the
-    /// app's language, with the repair, and never a path (the loader's own text for a missing,
-    /// oversized, unreadable or not-a-file config.yaml names it, and a screenshot carries it).
-    /// A decode error that names a key, or any other error, shows its own text. The one place a
-    /// screen formats `LoadError`, so no screen shows an English sentence of a refusal.
-    static func screenText(for error: Error) -> String {
+    /// A config.yaml that did not load, said for a row that has a place for each part: what is
+    /// wrong and what to do about it, in the app's language, and never a path (the loader's own
+    /// text for a missing, oversized, unreadable or not-a-file config.yaml names it, and a
+    /// screenshot carries it). nil for a decode error that names a key and for any other error,
+    /// which show their own text.
+    static func screenParts(for error: Error) -> (reason: String, repair: String)? {
         switch error as? LoadError {
         case .linked(_, let hard)?:
             return hard
-                ? L("config.yaml has another hard link, so it was not read. Replace it with a copy of the file that nothing else links to.")
-                : L("config.yaml is a link to another file, so it was not read. Replace the link with a copy of the file.")
+                ? (L("config.yaml has another hard link, so it was not read."),
+                   L("Replace it with a copy of the file that nothing else links to."))
+                : (L("config.yaml is a link to another file, so it was not read."),
+                   L("Replace the link with a copy of the file."))
         case .fileNotFound?:
-            return L("config.yaml is missing, so it was not read. Restore a copy of the file, or use Restore default config in Config.")
+            return (L("config.yaml is missing, so it was not read."),
+                    L("Restore a copy of the file, or use Restore default config in Config."))
         case .fileTooLarge?:
-            return L("config.yaml is larger than the app reads, so it was not read. Restore a smaller copy of the file, or use Restore default config in Config.")
+            return (L("config.yaml is larger than the app reads, so it was not read."),
+                    L("Restore a smaller copy of the file, or use Restore default config in Config."))
         case .notRegularFile?:
-            return L("config.yaml is not a regular file, so it was not read. Restore a copy of the file, or use Restore default config in Config.")
+            return (L("config.yaml is not a regular file, so it was not read."),
+                    L("Restore a copy of the file, or use Restore default config in Config."))
         case .encodingError?:
-            return L("config.yaml is not UTF-8 text, or this Mac was not allowed to read it, so it was not read. Restore a copy of the file, or use Restore default config in Config.")
+            return (L("config.yaml is not UTF-8 text, or this Mac was not allowed to read it, so it was not read."),
+                    L("Restore a copy of the file, or use Restore default config in Config."))
         case .decodeError(_, let underlying)? where underlying is YAMLCodec.CodecError:
-            return L("config.yaml is not valid YAML (it must hold a mapping of settings), so it was not read. Restore a copy of the file, or use Restore default config in Config.")
+            return (L("config.yaml is not valid YAML (it must hold a mapping of settings), so it was not read."),
+                    L("Restore a copy of the file, or use Restore default config in Config."))
         case .decodeError?, nil:
-            return error.localizedDescription
+            return nil
         }
+    }
+
+    /// The reason alone, for a sentence about a config.yaml that is not the active workspace's:
+    /// the repair of `screenParts` (a button on this workspace's Config screen) would not mend it.
+    static func screenReason(for error: Error) -> String {
+        screenParts(for: error)?.reason ?? error.localizedDescription
+    }
+
+    /// The text a screen shows for a config.yaml that did not load, where it has no separate
+    /// place for the repair: the reason and the repair as one sentence pair. The one place a
+    /// screen formats `LoadError`, so no screen shows an English sentence of a refusal.
+    static func screenText(for error: Error) -> String {
+        guard let parts = screenParts(for: error) else { return error.localizedDescription }
+        return L("\(parts.reason) \(parts.repair)")
     }
 
     /// `screenText` for a log line, a run record or the terminal: English, no path, no final

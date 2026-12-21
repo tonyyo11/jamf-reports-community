@@ -73,9 +73,9 @@ enum ConfigDoctorService {
             let url = try ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot)
             config = try ConfigLoader.load(from: url)
         } catch let error as ConfigLoader.LoadError {
-            parseError = error.keyPathDetail ?? ConfigLoader.screenText(for: error)
-            // A reason with no key to point at carries its repair in its own sentence.
-            if error.keyPathDetail == nil { parseHint = nil }
+            let text = parseText(for: error)
+            parseError = text.detail
+            parseHint = text.hint
         } catch {
             parseError = error.localizedDescription
         }
@@ -208,6 +208,14 @@ enum ConfigDoctorService {
     /// The hint for a config.yaml that fails at a key: the detail names where.
     static var yamlLocationHint: String {
         L("Fix the YAML at the location above, or restore defaults in Config.")
+    }
+
+    /// The `config.parse` row's detail and hint for a config.yaml that did not load: the key the
+    /// decode failed at with the hint to find it, or the reason with its repair, once each.
+    static func parseText(for error: ConfigLoader.LoadError) -> (detail: String, hint: String) {
+        if let keyPath = error.keyPathDetail { return (keyPath, yamlLocationHint) }
+        if let parts = ConfigLoader.screenParts(for: error) { return (parts.reason, parts.repair) }
+        return (error.localizedDescription, yamlLocationHint)
     }
 
     // MARK: - Pure evaluator (test seam)
