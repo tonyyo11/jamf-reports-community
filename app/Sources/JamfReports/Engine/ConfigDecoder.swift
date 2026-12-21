@@ -765,6 +765,9 @@ struct OutputConfig: Decodable, Sendable {
     var timestampAuthority: String?
     /// `file_prefix`: what every generated report's name starts with (default `jamf`).
     var filePrefix: String?
+    /// `latest_copy`: after a run, also copy each file it made into `Latest` in the reports
+    /// folder, named without the time stamp.
+    var latestCopy: Bool?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case outputDir = "output_dir"
@@ -775,6 +778,7 @@ struct OutputConfig: Decodable, Sendable {
         case csvFolder = "csv_folder"
         case timestampAuthority = "timestamp_authority"
         case filePrefix = "file_prefix"
+        case latestCopy = "latest_copy"
     }
 
     var resolvedOutputDir: String { outputDir?.trimmingCharacters(in: .whitespaces) ?? "Generated Reports" }
@@ -783,6 +787,7 @@ struct OutputConfig: Decodable, Sendable {
     /// and a negative number trapped in `dropFirst`.
     var resolvedKeepLatestRuns: Int { max(1, keepLatestRuns ?? 10) }
     var writesCSVFolder: Bool { csvFolder ?? false }
+    var writesLatestCopy: Bool { latestCopy ?? false }
     /// `file_prefix` when it can start a file name, else `jamf` (`ExportNaming.validFilePrefix`).
     var resolvedFilePrefix: String {
         ExportNaming.validFilePrefix(filePrefix) ?? ExportNaming.defaultFilePrefix
@@ -809,6 +814,7 @@ extension OutputConfig {
         csvFolder = try? c.decodeIfPresent(Bool.self, forKey: .csvFolder)
         timestampAuthority = try? c.decodeIfPresent(String.self, forKey: .timestampAuthority)
         filePrefix = try? c.decodeIfPresent(String.self, forKey: .filePrefix)
+        latestCopy = try? c.decodeIfPresent(Bool.self, forKey: .latestCopy)
     }
 }
 

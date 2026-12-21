@@ -931,6 +931,16 @@ output:
   # write it for one run.
   csv_folder: false
 
+  # After a run's files are written, also copy each one into a Latest folder inside the reports
+  # folder, named without the date and time (jamf_report_prod.xlsx, jamf_report_prod.html,
+  # jamf_report_prod_csv), so a dashboard or script can open one name that never changes. The
+  # dated files are not touched, and every run replaces the copies. Latest is left out of the
+  # Reports list, archive_dir, keep_latest_runs and the run manifest. A file written outside the
+  # reports folder is not copied. A file held open by a sync provider or a spreadsheet app can
+  # still leave a conflict copy, which the app cannot prevent. Off by default; Config > Output
+  # edits it.
+  latest_copy: false
+
   # Every workbook or Generate run also writes <name>.manifest.json beside its files,
   # named after the workbook: the size and SHA-256 of the workbook, its HTML report,
   # each file of its CSV folder, and the HTML, PDF and CSV formats Generate wrote with

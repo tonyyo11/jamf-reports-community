@@ -17,6 +17,15 @@ enum WorkspacePaths {
         root.appendingPathComponent(workspace.pathComponent, isDirectory: true)
     }
 
+    /// The folder `output.latest_copy` copies a run's files into, inside the reports folder.
+    static let latestFolderName = "Latest"
+
+    /// `Latest` inside `reports`, refused when it is a link or leads out of the reports folder,
+    /// as `archiveDir` refuses the same of `archive`. It need not exist yet.
+    static func latestFolder(in reports: URL) throws -> URL {
+        try confinedFolder([latestFolderName], under: reports)
+    }
+
     /// The conventional subdirectory name for generated report output.
     /// Used by `CLIBridge+Generation` to construct HTML and PDF output paths
     /// without duplicating the literal.

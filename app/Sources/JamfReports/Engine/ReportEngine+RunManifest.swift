@@ -2,9 +2,11 @@ import CryptoKit
 import Foundation
 
 /// The run manifest and its optional RFC 3161 timestamp, written once every file of a generate
-/// run is on disk. One function does the step: `CLIBridge.generateAll` calls it after its last
-/// format, and the single-workbook paths (`CLIBridge.generate` and `schoolGenerate` called on
-/// their own, the scheduled run, the included CLI's `generate`) after the companion HTML.
+/// run is on disk, and then, with `output.latest_copy` on, the copy of those files in `Latest`
+/// (`writeLatestCopy`). One function does the step: `CLIBridge.generateAll` calls it after its
+/// last format, and the single-workbook paths (`CLIBridge.generate` and `schoolGenerate` called
+/// on their own, the scheduled run, the included CLI's `generate` and `html`) after the
+/// companion HTML.
 extension ReportEngine {
 
     static let runManifestFailureMarker = "[warn] run manifest not written: "
@@ -23,6 +25,19 @@ extension ReportEngine {
         artifacts: [URL], config: ReportConfig?, profile: String,
         now: Date = Date(), session: URLSessionConfiguration = .ephemeral,
         appSupport: URL = AppSupport.directory(),
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) async -> URL? {
+        let manifest = await writeManifest(
+            artifacts: artifacts, config: config, profile: profile, now: now,
+            session: session, appSupport: appSupport, onLine: onLine)
+        // After the manifest step, whether or not it wrote: the dated files are on disk either way.
+        writeLatestCopy(artifacts: artifacts, config: config, profile: profile, onLine: onLine)
+        return manifest
+    }
+
+    private static func writeManifest(
+        artifacts: [URL], config: ReportConfig?, profile: String,
+        now: Date, session: URLSessionConfiguration, appSupport: URL,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) async -> URL? {
         guard let primary = artifacts.first else { return nil }
