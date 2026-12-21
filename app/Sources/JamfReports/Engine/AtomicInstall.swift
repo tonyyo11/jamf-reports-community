@@ -178,8 +178,12 @@ enum AtomicInstall {
         let parent = final.deletingLastPathComponent()
         var info = stat()
         if lstat(parent.path, &info) != 0 { return errno == ENOENT ? [] : nil }
-        guard access(parent.path, R_OK | X_OK) == 0, let entries = FileManager.default.enumerator(
-            at: parent, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants])
+        // A link or a file at the parent is not a folder to list: the caller says "unknown".
+        guard info.st_mode & S_IFMT == S_IFDIR, access(parent.path, R_OK | X_OK) == 0 else { return nil }
+        var unreadable = false
+        guard let entries = FileManager.default.enumerator(
+            at: parent, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants],
+            errorHandler: { _, _ in unreadable = true; return false })
         else { return nil }
         let prefix = ".\(final.lastPathComponent)\(stagingMarker)"
         var found: [URL] = []
@@ -192,7 +196,7 @@ enum AtomicInstall {
             if name.hasPrefix(prefix), UUID(uuidString: String(name.dropFirst(prefix.count))) != nil,
                isRealFolder(url) { found.append(url) }
         }
-        return found
+        return unreadable ? nil : found
     }
 
     /// Which staged shapes a sweep removes. `reports`: the folder a person chose for reports,

@@ -104,6 +104,28 @@ final class WorkspaceMergeOlderBackupsTests: XCTestCase {
 
     /// The resumed merge runs through the executor from files on disk, and the note reads the
     /// plan that came back from them.
+    /// The parent that is a link is not listed: `stagedFolders` says "unknown" on its own, not
+    /// only because a caller checked the ancestors first.
+    func testALinkedBackupsFolderIsNotListed() throws {
+        let real = url(tgt, "real-backups")
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        try fm.createDirectory(at: real.appendingPathComponent(".scheduled-1.tmp-\(UUID().uuidString)"),
+                               withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: url(tgt, "backups"), withDestinationURL: real)
+        XCTAssertNil(AtomicInstall.stagedFolders(for: url(tgt, "backups/scheduled-1")))
+        XCTAssertNil(WorkspaceMergeExecutor.olderBackups(of: try olderPlan()))
+    }
+
+    /// More hidden names than a sweep reads: the count would be partial, so there is no note.
+    func testMoreHiddenNamesThanASweepReadsGiveNoNote() throws {
+        let backups = url(tgt, "backups")
+        try fm.createDirectory(at: backups, withIntermediateDirectories: true)
+        for n in 0...AtomicInstall.maxStagingEntriesRead {
+            fm.createFile(atPath: backups.appendingPathComponent(".other-\(n)").path, contents: nil)
+        }
+        XCTAssertNil(WorkspaceMergeExecutor.olderBackups(of: try olderPlan()))
+    }
+
     func testAResumedOlderMergeEndsWithTheFoldersWhereTheNoteSaysAndCopiesNone() async throws {
         let plan = try olderPlan()
         try write("copied", tgt, "backups/scheduled-1/manifest.json")
