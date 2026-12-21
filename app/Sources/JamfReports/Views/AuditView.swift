@@ -2503,10 +2503,10 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
 
 #Preview("Config Doctor, treat this workspace as shared") {
     let logo = SharedConfigPin.Drift(
-        key: .brandingLogoPath, pinned: "", current: "\"/Library/Branding/logo.png\"",
-        currentToken: "/Library/Branding/logo.png", pinnedIsNote: true)
+        key: .brandingLogoPath, pinned: "", current: "/Library/Branding/logo.png",
+        pinnedIsNote: true)
     let url = SharedConfigPin.ReviewEntry(
-        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
+        key: .notifyURL, current: "hooks.example.com (a1b2c3d4)", currentToken: "a1b2c3d4")
     let shown = SharedConfigPin.TreatAsShared(held: [logo], review: [url])
     let workspace = URL(fileURLWithPath: "/workspace")
     return Card(padding: 0) {
