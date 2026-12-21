@@ -62,7 +62,7 @@ enum DeviceInventoryService {
             }
             computersSource = computers.lastPathComponent
             sourceFiles.append(displayPath(computers, root: root))
-            newestSourceDate = maxDate(newestSourceDate, modificationDate(computers))
+            newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: computers))
         }
 
         if let compliance = latestCachedJSON(
@@ -78,7 +78,7 @@ enum DeviceInventoryService {
             }
             complianceSource = compliance.lastPathComponent
             sourceFiles.append(displayPath(compliance, root: root))
-            newestSourceDate = maxDate(newestSourceDate, modificationDate(compliance))
+            newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: compliance))
         }
 
         var merger = records(
@@ -97,7 +97,8 @@ enum DeviceInventoryService {
                 unreadable["patch-device-failures"] = refusal(warnings, since: before)
             }
             sourceFiles.append(displayPath(patchFailures, root: root))
-            newestSourceDate = maxDate(newestSourceDate, modificationDate(patchFailures))
+            newestSourceDate = maxDate(
+                newestSourceDate, FileManager.snapshotDate(of: patchFailures))
         }
 
         let patchTitles = loadPatchTitles(
@@ -719,7 +720,7 @@ private extension DeviceInventoryService {
             return []
         }
         sourceFiles.append(displayPath(url, root: root))
-        newestSourceDate = maxDate(newestSourceDate, modificationDate(url))
+        newestSourceDate = maxDate(newestSourceDate, FileManager.snapshotDate(of: url))
 
         // An unreadable file has already added its warning; `patchTitles` has no reader that
         // could tell it from an empty one.
@@ -971,10 +972,6 @@ fileprivate extension DeviceInventoryService {
     static func percentLabel(_ numerator: Int, _ denominator: Int) -> String {
         guard denominator > 0 else { return "N/A" }
         return String(format: "%.1f%%", Double(numerator) / Double(denominator) * 100)
-    }
-
-    static func modificationDate(_ url: URL) -> Date? {
-        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
     }
 
     /// The one snapshot-ordering rule (`FileManager.newestSnapshot`): filename

@@ -1287,13 +1287,11 @@ struct SourcesView: View {
             guard ["json", "html"].contains(candidate.pathExtension.lowercased()),
                   !candidate.lastPathComponent.contains(".partial"),
                   let validated = WorkspacePathGuard.validate(candidate, under: root),
-                  let values = try? validated.resourceValues(
-                    forKeys: [.contentModificationDateKey, .isRegularFileKey]
-                  ),
+                  let values = try? validated.resourceValues(forKeys: [.isRegularFileKey]),
                   values.isRegularFile == true else {
                 return nil
             }
-            return values.contentModificationDate
+            return FileManager.snapshotDate(of: validated)
         }
     }
 }

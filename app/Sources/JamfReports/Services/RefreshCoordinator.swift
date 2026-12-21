@@ -215,10 +215,7 @@ final class RefreshCoordinator {
 
                 let newest = entries
                     .filter { $0.pathExtension == "json" }
-                    .compactMap {
-                        (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?
-                            .contentModificationDate
-                    }
+                    .compactMap(FileManager.snapshotDate(of:))
                     .max()
 
                 guard let newest else { return true }

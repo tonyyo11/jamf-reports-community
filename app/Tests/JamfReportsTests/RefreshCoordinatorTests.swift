@@ -317,6 +317,33 @@ final class RefreshCoordinatorOutcomeTests: XCTestCase {
         XCTAssertFalse(isStale, "a fresh devices snapshot with no overview folder")
     }
 
+    /// How old a snapshot is comes from the stamp in its name: a sync that just re-saved a seven
+    /// week old devices file has a modification time of today and must not hold off a refresh.
+    func testASnapshotIsJudgedByItsStampNotByItsModificationTime() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("refresh-\(UUID().uuidString)", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let workspace = root.appendingPathComponent("district", isDirectory: true)
+        let devices = workspace.appendingPathComponent("jamf-cli-data/school-devices")
+        try FileManager.default.createDirectory(at: devices, withIntermediateDirectories: true)
+        try "school_cli:\n  enabled: true\n".write(
+            to: workspace.appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        let old = devices.appendingPathComponent("school-devices_2026-04-13T090000.json")
+        try Data("[]".utf8).write(to: old)
+        var isStale = await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
+        XCTAssertTrue(isStale, "an April stamp, however recently the file was written")
+        let recent = devices.appendingPathComponent(
+            "school-devices_\(GoldenFleetClock.stamp(Date())).json")
+        try Data("[]".utf8).write(to: recent)
+        isStale = await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
+        XCTAssertFalse(isStale, "the newest stamp is today")
+    }
+
     func testBackgroundRefreshHasItsOwnRunHistoryName() {
         XCTAssertEqual(
             RunHistoryService.humanName(from: WorkspaceStore.appRefreshRunLabel),
