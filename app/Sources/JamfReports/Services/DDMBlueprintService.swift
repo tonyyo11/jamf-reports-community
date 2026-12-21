@@ -25,6 +25,9 @@ struct DDMBlueprintService: Sendable {
         /// refuse, a linked kind folder, or a file that does not decode. Not the same fact as
         /// "no snapshots yet", which leaves this nil. Rows that did read are kept beside it.
         var loadError: PostureReadFailure?
+        /// The kinds (`blueprint-status`, `ddm-status`) that did not read, so a screen tells a
+        /// half that could not be read from one that is empty.
+        var unreadableKinds: [String] = []
 
         struct Blueprint: Sendable, Equatable, Identifiable {
             let name: String
@@ -162,7 +165,11 @@ struct DDMBlueprintService: Sendable {
             blueprintsURL: blueprintsRefused ? nil : FileManager.newestJSONFile(in: blueprintsDir),
             declarationsURL: declarationsRefused
                 ? nil : FileManager.newestJSONFile(in: declarationsDir))
-        if blueprintsRefused || declarationsRefused { snapshot.loadError = .folderNotUsed }
+        if blueprintsRefused || declarationsRefused {
+            snapshot.loadError = .folderNotUsed
+            snapshot.unreadableKinds += (blueprintsRefused ? ["blueprint-status"] : [])
+                + (declarationsRefused ? ["ddm-status"] : [])
+        }
         return snapshot
     }
 
@@ -170,16 +177,18 @@ struct DDMBlueprintService: Sendable {
     /// other file's rows are kept, so the screen shows what it has and says what it lacks.
     static func load(blueprintsURL: URL?, declarationsURL: URL?) -> Snapshot {
         var damaged: String?
-        func rows<Row>(_ url: URL?, _ decode: (URL) -> [Row]?) -> [Row] {
+        var unread: [String] = []
+        func rows<Row>(_ url: URL?, kind: String, _ decode: (URL) -> [Row]?) -> [Row] {
             guard let url else { return [] }
             guard let decoded = decode(url) else {
                 damaged = damaged ?? ConfigSchema.displayText(url.lastPathComponent)
+                unread.append(kind)
                 return []
             }
             return decoded
         }
-        let blueprints = rows(blueprintsURL, decodeBlueprints(at:))
-        let declarations = rows(declarationsURL, decodeDeclarations(at:))
+        let blueprints = rows(blueprintsURL, kind: "blueprint-status", decodeBlueprints(at:))
+        let declarations = rows(declarationsURL, kind: "ddm-status", decodeDeclarations(at:))
         // The filename stamp, not the mtime: a sync provider re-stamps mtimes when
         // it downloads, which made an old snapshot read as fresh.
         let dates = [blueprintsURL, declarationsURL]
@@ -191,7 +200,8 @@ struct DDMBlueprintService: Sendable {
             blueprintsSourceFile: blueprintsURL,
             declarationsSourceFile: declarationsURL,
             snapshotDate: dates.max(),
-            loadError: damaged.map { .damaged($0) }
+            loadError: damaged.map { .damaged($0) },
+            unreadableKinds: unread
         )
     }
 

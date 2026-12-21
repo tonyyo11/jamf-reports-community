@@ -83,6 +83,7 @@ final class ExtensionAttributeUnreadableTests: XCTestCase {
         let snapshot = ExtensionAttributeService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .folderNotUsed)
         XCTAssertEqual(snapshot.definedEAs, 0, "the linked folder is not read")
+        XCTAssertEqual(snapshot.unreadableKinds, ["computer-extension-attributes"])
         XCTAssertEqual(snapshot.reportingEAs, 1, "the other kind folder still is")
     }
 
@@ -105,6 +106,7 @@ final class ExtensionAttributeUnreadableTests: XCTestCase {
         try Data("{ not json".utf8).write(to: made.definitions)
         let snapshot = ExtensionAttributeService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .damaged(made.definitions.lastPathComponent))
+        XCTAssertEqual(snapshot.unreadableKinds, ["computer-extension-attributes"])
         XCTAssertEqual(snapshot.definedEAs, 0)
         XCTAssertEqual(snapshot.reportingEAs, 1)
         XCTAssertTrue(ExtensionAttributeService.text(for: snapshot.loadError ?? .unreadable)
@@ -120,8 +122,21 @@ final class ExtensionAttributeUnreadableTests: XCTestCase {
         try Data("{ not json".utf8).write(to: made.results)
         let snapshot = ExtensionAttributeService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .damaged(made.results.lastPathComponent))
+        XCTAssertEqual(snapshot.unreadableKinds, ["ea-results"])
         XCTAssertEqual(snapshot.definedEAs, 1)
         XCTAssertEqual(snapshot.reportingEAs, 0)
+    }
+
+    /// The header counts the half that read as if it were the whole: "defined; no results yet"
+    /// would be false for a results file that could not be read.
+    func testTheHeaderMakesNoCountBesideAFailedRead() throws {
+        let made = try fixture()
+        XCTAssertNotNil(ExtensionAttributesView.subtitle(
+            for: ExtensionAttributeService.load(profile: profile)))
+        try Data("{ not json".utf8).write(to: made.results)
+        let snapshot = ExtensionAttributeService.load(profile: profile)
+        XCTAssertEqual(snapshot.definedEAs, 1)
+        XCTAssertNil(ExtensionAttributesView.subtitle(for: snapshot))
     }
 
     func testBothFilesDamagedLeavesAFailureNotTheEmptySnapshot() throws {
@@ -130,6 +145,8 @@ final class ExtensionAttributeUnreadableTests: XCTestCase {
         try Data("{ not json".utf8).write(to: made.definitions)
         let snapshot = ExtensionAttributeService.load(profile: profile)
         XCTAssertNotNil(snapshot.loadError)
+        XCTAssertEqual(
+            snapshot.unreadableKinds.sorted(), ["computer-extension-attributes", "ea-results"])
         XCTAssertEqual(snapshot.definedEAs + snapshot.reportingEAs, 0)
         XCTAssertNotEqual(snapshot, .empty)
         XCTAssertNil(ExtensionAttributeService.load(

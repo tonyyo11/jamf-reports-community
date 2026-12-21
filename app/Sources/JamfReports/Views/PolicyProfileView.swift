@@ -91,10 +91,13 @@ struct PolicyProfileView: View {
 
                 switch selectedTab {
                 case .policies:
-                    // Beside a failure the empty half may be the half that could not be read,
-                    // so "no policy data yet" is left out: the banner says what happened.
                     if snapshot.summary == nil && snapshot.findings.isEmpty {
-                        if snapshot.loadError == nil { policyEmptyState }
+                        // "No policy data yet" would be false for a snapshot that is there.
+                        if snapshot.unreadableKinds.contains("policy-status") {
+                            unreadHalfCard(L("The policy snapshot could not be read, so there are no policy figures to show."))
+                        } else {
+                            policyEmptyState
+                        }
                     } else {
                         policyKpiGrid
                         if !snapshot.findings.isEmpty {
@@ -103,7 +106,11 @@ struct PolicyProfileView: View {
                     }
                 case .profiles:
                     if !snapshot.hasProfileData {
-                        if snapshot.loadError == nil { profileEmptyState }
+                        if snapshot.unreadableKinds.contains("profile-status") {
+                            unreadHalfCard(L("The profile snapshot could not be read, so there are no profile figures to show."))
+                        } else {
+                            profileEmptyState
+                        }
                     } else {
                         profileKpiGrid
                         if snapshot.profiles.isEmpty {
@@ -120,6 +127,15 @@ struct PolicyProfileView: View {
         .wholeFleetCaption(note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
+        }
+    }
+
+    /// What a tab says when the half it shows could not be read.
+    private func unreadHalfCard(_ text: String) -> some View {
+        Card(padding: 24) {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(Theme.Text.secondary)
         }
     }
 
@@ -561,20 +577,30 @@ extension PolicyProfileView {
 #if DEBUG
 #Preview("Policy and profiles") { sortedPagePreview(PolicyProfileView(), sorts: [:]) }
 
-/// The policy file is damaged and the profile file reads: the banner sits over the Profiles tab,
-/// and the Policies tab shows the banner alone, not "no policy data yet".
-#Preview("Policy and profiles: policy file unreadable") {
-    var snapshot = DemoData.policyHealth
-    snapshot = PolicyHealthService.Snapshot(
-        summary: nil, findings: [], profiles: snapshot.profiles,
-        profileSummary: snapshot.profileSummary, sourceFile: snapshot.sourceFile,
-        snapshotDate: snapshot.snapshotDate, sourceDates: snapshot.sourceDates,
-        loadError: .damaged("policy-status_2026-12-20.json"))
-    return pagePreview(PolicyProfileView(demoSnapshot: snapshot, selectedTab: .profiles))
+/// The policy file is damaged and the profile file reads.
+@MainActor private func policyFileUnreadable() -> PolicyHealthService.Snapshot {
+    let demo = DemoData.policyHealth
+    return PolicyHealthService.Snapshot(
+        summary: nil, findings: [], profiles: demo.profiles,
+        profileSummary: demo.profileSummary, sourceFile: demo.sourceFile,
+        snapshotDate: demo.snapshotDate, sourceDates: demo.sourceDates,
+        loadError: .damaged("policy-status_2026-12-20.json"),
+        unreadableKinds: ["policy-status"])
 }
 
-/// Nothing read: the error card, with the way to repair it.
-#Preview("Policy and profiles: folder unreadable") {
+/// The Policies tab, which the damaged file empties: the banner, and a line saying why there
+/// is nothing to show.
+#Preview("Policy and profiles: policy file unreadable") {
+    pagePreview(PolicyProfileView(demoSnapshot: policyFileUnreadable(), selectedTab: .policies))
+}
+
+/// The Profiles tab beside the same damaged file: the banner over the profile rows that read.
+#Preview("Policy and profiles: policy file unreadable, Profiles tab") {
+    pagePreview(PolicyProfileView(demoSnapshot: policyFileUnreadable(), selectedTab: .profiles))
+}
+
+/// Nothing read: the error card.
+#Preview("Policy and profiles: nothing read") {
     pagePreview(PolicyProfileView(
         demoSnapshot: .failed(.damaged("policy-status_2026-12-20.json"))))
 }

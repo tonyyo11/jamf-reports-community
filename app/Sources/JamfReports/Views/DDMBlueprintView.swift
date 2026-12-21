@@ -20,6 +20,14 @@ struct DDMBlueprintView: View {
     @State private var fleetCounts: (enabled: Int, total: Int)? = (0, 0)
     @State private var scanProgress: DeviceScanPasses.RoundProgress?
     @State private var showAllIdentifiers = false
+    /// What demo mode shows instead of the built-in demo blueprints; a preview passes one to
+    /// draw a state demo data lacks.
+    private let demoOverride: DDMBlueprintService.Snapshot?
+
+    init(demoSnapshot: DDMBlueprintService.Snapshot? = nil) {
+        demoOverride = demoSnapshot
+    }
+
     /// A Platform API profile, as profile discovery read it from jamf-cli.
     private var platformAvailable: Bool {
         !workspace.demoMode && workspace.environmentProducts.has(.platform)
@@ -126,14 +134,16 @@ struct DDMBlueprintView: View {
                 Text(line).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
             }
             if showsPlatformSections {
-                // Beside a failure an empty half may be the half that could not be read, so
-                // its cards are left out: "0 blueprints" and "0 sources" would be false.
-                let partial = snapshot.loadError != nil
-                if !(partial && snapshot.blueprints.isEmpty) {
+                // A half that could not be read has its cards left out: "0 blueprints" and
+                // "0 sources" would be false.
+                let unread = snapshot.unreadableKinds
+                if !(unread.contains("blueprint-status") && snapshot.blueprints.isEmpty) {
                     adoptionCard
                     blueprintTableCard
                 }
-                if !(partial && snapshot.declarations.isEmpty) { declarationTableCard }
+                if !(unread.contains("ddm-status") && snapshot.declarations.isEmpty) {
+                    declarationTableCard
+                }
             }
             if deviceSnapshot.isDetected {
                 deviceDeclarationsCard
@@ -529,7 +539,7 @@ struct DDMBlueprintView: View {
         if workspace.demoMode {
             // The demo fleet: DDM on every Mac but the 17 on Monterey, with the
             // per-device scan the blueprint counts come from.
-            snapshot = DemoData.ddmBlueprintSnapshot
+            snapshot = demoOverride ?? DemoData.ddmBlueprintSnapshot
             deviceSnapshot = DemoData.ddmDeviceStatusSnapshot
             fleetCounts = (DemoData.ddmFleetMacs.count, DemoData.fleetMacs.count)
             loadedSource = source
@@ -806,19 +816,21 @@ private struct DDMUnreadableCard: View {
 }
 
 #if DEBUG
-#Preview("DDM Blueprints: unreadable") {
+/// The card alone, for the state where the per-device read is down too (`.unreadable`).
+#Preview("DDM Blueprints: unreadable, card only") {
     pagePreview(DDMUnreadableCard(retry: {}).padding(Theme.Metrics.cardPad))
 }
 
+/// The blueprint file is damaged and the declaration file reads: the page, as it draws in the
+/// unlocked state, with the banner over the declarations that read and no blueprint cards.
 #Preview("DDM Blueprints: blueprint file unreadable") {
-    pagePreview(
-        VStack(spacing: Theme.Metrics.cardPad) {
-            PartialReadBanner(
-                text: DDMBlueprintService.text(for: .damaged("blueprint-status-20261220.json")),
-                retry: {})
-            DDMUnreadableCard(failure: .damaged("blueprint-status-20261220.json"), retry: {})
-        }
-        .padding(Theme.Metrics.cardPad))
+    let demo = DemoData.ddmBlueprintSnapshot
+    var partial = DDMBlueprintService.Snapshot(
+        blueprints: [], declarations: demo.declarations, blueprintsSourceFile: nil,
+        declarationsSourceFile: demo.declarationsSourceFile, snapshotDate: demo.snapshotDate)
+    partial.loadError = .damaged("blueprint-status_2026-12-20.json")
+    partial.unreadableKinds = ["blueprint-status"]
+    return pagePreview(DDMBlueprintView(demoSnapshot: partial))
 }
 
 #Preview("DDM Blueprints: unmanaged left out") {

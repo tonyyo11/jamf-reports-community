@@ -164328,6 +164328,46 @@
         }
       }
     },
+    "The policy snapshot could not be read, so there are no policy figures to show." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Richtlinien-Snapshot konnte nicht gelesen werden, daher gibt es keine Richtlinienzahlen anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la instantánea de políticas, así que no hay cifras de políticas que mostrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l’instantané des stratégies : il n’y a donc aucun chiffre de stratégie à afficher."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo snapshot delle policy, quindi non ci sono dati sulle policy da mostrare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポリシーのスナップショットを読み込めなかったため、表示できるポリシーの数値はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de políticas, então não há números de políticas para mostrar."
+          }
+        }
+      }
+    },
     "The profile %@ is still in jamf-cli; remove it with jamf-cli config remove-profile -- %@." : {
       "localizations" : {
         "de" : {
@@ -164450,6 +164490,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O nome do perfil se torna o ID do perfil do jamf-cli e a pasta em %@."
+          }
+        }
+      }
+    },
+    "The profile snapshot could not be read, so there are no profile figures to show." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Profil-Snapshot konnte nicht gelesen werden, daher gibt es keine Profilzahlen anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la instantánea de perfiles, así que no hay cifras de perfiles que mostrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l’instantané des profils : il n’y a donc aucun chiffre de profil à afficher."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo snapshot dei profili, quindi non ci sono dati sui profili da mostrare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイルのスナップショットを読み込めなかったため、表示できるプロファイルの数値はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de perfis, então não há números de perfis para mostrar."
           }
         }
       }

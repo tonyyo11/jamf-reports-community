@@ -19,11 +19,12 @@ struct ExtensionAttributesView: View {
     @State private var sortOrder: SortOrder = .devices
     @State private var coverageDrift: [EAParseHealthService.CoverageDrift] = []
     @State private var showingAdopt = false
-    /// What demo mode shows; a preview passes another to draw a state demo data lacks.
-    private let demoSnapshot: ExtensionAttributeService.Snapshot
+    /// What demo mode shows instead of the built-in demo data; a preview passes one to draw a
+    /// state demo data lacks.
+    private let demoOverride: ExtensionAttributeService.Snapshot?
 
-    init(demoSnapshot: ExtensionAttributeService.Snapshot = ExtensionAttributesView.demoSnapshot) {
-        self.demoSnapshot = demoSnapshot
+    init(demoSnapshot: ExtensionAttributeService.Snapshot? = nil) {
+        demoOverride = demoSnapshot
     }
 
     /// Only EAs whose fleet coverage dropped sharply since the previous collect.
@@ -96,15 +97,16 @@ struct ExtensionAttributesView: View {
                 } else {
                     kpiGrid
                     driftCard
-                    // Beside a failure an empty half may be the file that could not be read, so
-                    // its card is left out: "No EA definitions loaded." would be false.
-                    if !(snapshot.coverage.isEmpty && snapshot.loadError != nil) {
+                    // A half that could not be read is left out: "No EA definitions loaded."
+                    // would be false.
+                    if !(snapshot.coverage.isEmpty && snapshot.unreadableKinds.contains("ea-results")) {
                         coverageCard
                     }
                     if let selectedEA, !selectedEA.isEmpty {
                         valueDistributionCard(for: selectedEA)
                     }
-                    if !(snapshot.definitions.isEmpty && snapshot.loadError != nil) {
+                    if !(snapshot.definitions.isEmpty
+                        && snapshot.unreadableKinds.contains("computer-extension-attributes")) {
                         definitionsCard
                     }
                 }
@@ -137,6 +139,8 @@ struct ExtensionAttributesView: View {
         let defined = snapshot.definedEAs
         let reporting = snapshot.reportingEAs
         guard defined > 0 || reporting > 0 else { return nil }
+        // "No results yet" would be false for a results file that could not be read.
+        guard snapshot.loadError == nil else { return nil }
         let devices = (snapshot.totalDevices == 1 ? L("\(snapshot.totalDevices) device") : L("\(snapshot.totalDevices) devices"))
         let noun = { (count: Int) in (count == 1 ? L("Extension Attribute") : L("Extension Attributes")) }
         if defined == 0 { return L("\(reporting) \(noun(reporting)) across \(devices).") }
@@ -151,7 +155,7 @@ struct ExtensionAttributesView: View {
         let source = dataSource
         if loadedSource != source { loadedSource = nil; snapshot = .empty; coverageDrift = [] }
         guard !workspace.demoMode else {
-            snapshot = demoSnapshot
+            snapshot = demoOverride ?? Self.demoSnapshot
             coverageDrift = []
             selectDefaultEA()
             loadedSource = source
@@ -307,28 +311,27 @@ struct ExtensionAttributesView: View {
     private var kpiGrid: some View {
         // Rows are filled evenly, so a tile is never left alone on a row of its own.
         return EqualHeightTileGrid(minTileWidth: 220) {
-            // A count of 0 beside a failed read may be the file that could not be read.
-            let unread = snapshot.loadError != nil
+            // A count of 0 for a half that could not be read is not a count of none.
+            let unreadDefinitions = snapshot.unreadableKinds.contains("computer-extension-attributes")
+            let unreadResults = snapshot.unreadableKinds.contains("ea-results")
             StatTile(
                 label: L("Defined EAs"),
                 value: snapshot.definedEAs > 0 ? "\(snapshot.definedEAs)" : "--",
                 sub: snapshot.definedEAs > 0
                     ? L("In Jamf Pro")
-                    : (unread ? L("Could not be read") : L("Definitions not collected")),
+                    : (unreadDefinitions ? L("Could not be read") : L("Definitions not collected")),
                 fillsHeight: true
             )
             StatTile(
                 label: L("EAs With Results"),
-                value: unread && snapshot.reportingEAs == 0 ? "--" : "\(snapshot.reportingEAs)",
-                sub: unread && snapshot.reportingEAs == 0
-                    ? L("Could not be read") : L("In the latest results"),
+                value: unreadResults ? "--" : "\(snapshot.reportingEAs)",
+                sub: unreadResults ? L("Could not be read") : L("In the latest results"),
                 fillsHeight: true
             )
             StatTile(
                 label: L("Total Computers"),
-                value: unread && snapshot.totalDevices == 0 ? "--" : "\(snapshot.totalDevices)",
-                sub: unread && snapshot.totalDevices == 0
-                    ? L("Could not be read") : L("With EA result data"),
+                value: unreadResults ? "--" : "\(snapshot.totalDevices)",
+                sub: unreadResults ? L("Could not be read") : L("With EA result data"),
                 fillsHeight: true
             )
         }
@@ -832,11 +835,12 @@ private func exportCanvasPreview(isDemo: Bool) -> some View {
         totalRowCount: demo.totalRowCount, valueDistributions: demo.valueDistributions,
         sourceFile: demo.sourceFile, snapshotDate: demo.snapshotDate)
     partial.loadError = .damaged("computer-extension-attributes_2026-12-20.json")
+    partial.unreadableKinds = ["computer-extension-attributes"]
     return pagePreview(ExtensionAttributesView(demoSnapshot: partial))
 }
 
-/// Nothing read: the error card, with the way to repair it.
-#Preview("Extension Attributes: folder unreadable") {
+/// Nothing read: the error card.
+#Preview("Extension Attributes: nothing read") {
     pagePreview(ExtensionAttributesView(demoSnapshot: .failed(.folderNotUsed)))
 }
 #Preview("Extension Attributes: unmanaged left out") {

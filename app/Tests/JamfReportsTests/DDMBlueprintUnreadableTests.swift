@@ -92,6 +92,7 @@ final class DDMBlueprintUnreadableTests: XCTestCase {
         let snapshot = DDMBlueprintService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .folderNotUsed)
         XCTAssertTrue(snapshot.blueprints.isEmpty, "the linked folder is not read")
+        XCTAssertEqual(snapshot.unreadableKinds, ["blueprint-status"])
         XCTAssertEqual(snapshot.totalDeclarationSources, 1, "the other kind folder still is")
         XCTAssertEqual(state(snapshot), .unlockedWithData)
     }
@@ -115,11 +116,23 @@ final class DDMBlueprintUnreadableTests: XCTestCase {
         try Data("{ not json".utf8).write(to: made.blueprints)
         let snapshot = DDMBlueprintService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .damaged(made.blueprints.lastPathComponent))
+        XCTAssertEqual(snapshot.unreadableKinds, ["blueprint-status"])
         XCTAssertTrue(snapshot.blueprints.isEmpty)
         XCTAssertEqual(snapshot.totalDeclarationSources, 1)
         XCTAssertEqual(state(snapshot), .unlockedWithData, "what was read still shows")
         XCTAssertTrue(DDMBlueprintService.text(for: snapshot.loadError ?? .unreadable)
             .contains(made.blueprints.lastPathComponent))
+    }
+
+    /// A kind that was never collected beside a damaged one is empty, not unread: only the
+    /// damaged half's cards are left out.
+    func testAnUncollectedHalfBesideADamagedOneIsNotUnread() throws {
+        let made = try fixture()
+        try Data("{ not json".utf8).write(to: made.blueprints)
+        try FileManager.default.removeItem(at: made.declarations)
+        let snapshot = DDMBlueprintService.load(profile: profile)
+        XCTAssertEqual(snapshot.unreadableKinds, ["blueprint-status"])
+        XCTAssertFalse(snapshot.unreadableKinds.contains("ddm-status"))
     }
 
     func testBothFilesDamagedLeavesTheErrorCardNotAnEmptyOne() throws {

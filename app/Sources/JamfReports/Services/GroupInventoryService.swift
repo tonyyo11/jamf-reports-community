@@ -51,6 +51,10 @@ struct GroupInventoryService: Sendable {
         /// refuse, a linked inventory folder, or an inventory file that does not decode. Not
         /// the same fact as "no snapshots yet", which leaves this nil. What did read is kept.
         var loadError: PostureReadFailure?
+        /// The kinds that did not read (`classic-computer-groups`, `groups`, `policy-status`
+        /// and the others), so a screen tells a half that could not be read from one that is
+        /// empty, and leaves out a figure that needs a half it lacks.
+        var unreadableKinds: [String] = []
 
         // MARK: - Computed aggregates
 
@@ -70,8 +74,10 @@ struct GroupInventoryService: Sendable {
             return table[id] ?? GroupDetail()
         }
 
-        /// Groups with a known member count of zero; nil when no `groups` snapshot decoded.
+        /// Groups with a known member count of zero; nil when no `groups` snapshot decoded, and
+        /// when a group list did not read, since the count would leave that half out.
         var emptyGroupCount: Int? {
+            guard !unreadableKinds.contains(where: Self.groupListKinds.contains) else { return nil }
             let known = computerDetails.values.contains { $0.memberCount != nil }
                 || mobileDetails.values.contains { $0.memberCount != nil }
             guard known else { return nil }
@@ -79,9 +85,15 @@ struct GroupInventoryService: Sendable {
                 + mobileDetails.values.filter(\.isEmpty).count
         }
 
-        /// Computer groups the newest analysis found unused; nil when never analysed.
+        static let groupListKinds: Set<String> = [
+            "classic-computer-groups", "classic-mobile-device-groups", "groups",
+        ]
+
+        /// Computer groups the newest analysis found unused; nil when never analysed, and when
+        /// the computer group list did not read.
         var unusedGroupCount: Int? {
-            guard analysisDate != nil else { return nil }
+            guard analysisDate != nil, !unreadableKinds.contains("classic-computer-groups")
+            else { return nil }
             return computerDetails.values.filter { $0.unused == true }.count
         }
 
@@ -141,12 +153,12 @@ struct GroupInventoryService: Sendable {
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
-        var refused = false
+        var refused: [String] = []
         // An inventory folder the rules refuse is not read; the other kinds still are.
         func newest(_ kind: String, inventory: Bool = false) -> URL? {
             let folder = dir.appendingPathComponent(kind, isDirectory: true)
             if inventory, FileManager.isUnreadableSnapshotFolder(folder) {
-                refused = true
+                refused.append(kind)
                 return nil
             }
             return FileManager.newestJSONFile(in: folder)
@@ -160,7 +172,10 @@ struct GroupInventoryService: Sendable {
             analysisURL: newest("group-tools-analyze"),
             policyStatusURL: newest("policy-status")
         )
-        if refused { snapshot.loadError = .folderNotUsed }
+        if !refused.isEmpty {
+            snapshot.loadError = .folderNotUsed
+            snapshot.unreadableKinds += refused
+        }
         return snapshot
     }
 
@@ -174,18 +189,22 @@ struct GroupInventoryService: Sendable {
         policyStatusURL: URL? = nil
     ) -> Snapshot {
         var readSomething = false
-        var damaged: String?
+        var damage = Damage()
         let searches = loadSearches(
-            from: searchesURL, success: &readSomething, damaged: &damaged)
+            from: searchesURL, success: &readSomething, damage: &damage)
         let computerGroups = loadClassicGroups(
             from: computerGroupsURL, kind: "classic-computer-groups",
-            success: &readSomething, damaged: &damaged)
+            success: &readSomething, damage: &damage)
         let mobileGroups = loadClassicGroups(
             from: mobileGroupsURL, kind: "classic-mobile-device-groups",
-            success: &readSomething, damaged: &damaged)
-        let loadError = damaged.map { PostureReadFailure.damaged($0) }
+            success: &readSomething, damage: &damage)
 
-        guard readSomething else { return loadError.map { .failed($0) } ?? .empty }
+        guard readSomething else {
+            guard let first = damage.first else { return .empty }
+            var failed = Snapshot.failed(.damaged(first))
+            failed.unreadableKinds = damage.kinds
+            return failed
+        }
 
         // The filename stamp, not mtime, which a sync provider restamps on download.
         let dated = [searchesURL, computerGroupsURL, mobileGroupsURL]
@@ -194,7 +213,8 @@ struct GroupInventoryService: Sendable {
         let newest = dated.max { $0.date < $1.date }
 
         let analysis = loadAnalysis(from: analysisURL)
-        let membership = loadMembership(from: groupsURL)
+        let membership = loadMembership(from: groupsURL, damage: &damage)
+        let unscoped = loadUnscopedPolicyCount(from: policyStatusURL, damage: &damage)
         return Snapshot(
             advancedMobileSearches: searches,
             classicComputerGroups: computerGroups,
@@ -206,8 +226,9 @@ struct GroupInventoryService: Sendable {
                 for: computerGroups, membership.computer, unusedIDs: analysis),
             mobileDetails: details(for: mobileGroups, membership.mobile, unusedIDs: nil),
             analysisDate: analysis == nil ? nil : analysisURL.flatMap(savedDate(of:)),
-            unscopedPolicyCount: loadUnscopedPolicyCount(from: policyStatusURL),
-            loadError: loadError
+            unscopedPolicyCount: unscoped,
+            loadError: damage.first.map { .damaged($0) },
+            unreadableKinds: damage.kinds
         )
     }
 
@@ -237,18 +258,24 @@ struct GroupInventoryService: Sendable {
 
     // MARK: - Private loaders
 
-    /// A file that is there and does not read or decode names itself in `damaged` (the first
-    /// one), as display text.
-    private static func noteDamage(_ url: URL, in damaged: inout String?) {
-        damaged = damaged ?? ConfigSchema.displayText(url.lastPathComponent)
+    /// The files that are there and do not read or decode: the first names itself, as display
+    /// text, and every one names its kind.
+    private struct Damage {
+        var first: String?
+        var kinds: [String] = []
+
+        mutating func note(_ url: URL, kind: String) {
+            first = first ?? ConfigSchema.displayText(url.lastPathComponent)
+            kinds.append(kind)
+        }
     }
 
     private static func loadSearches(
-        from url: URL?, success: inout Bool, damaged: inout String?
+        from url: URL?, success: inout Bool, damage: inout Damage
     ) -> [AdvancedMobileSearchRow] {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else {
-            noteDamage(url, in: &damaged)
+            damage.note(url, kind: "advanced-mobile-device-searches")
             return []
         }
         if let envelope = try? JSONDecoder().decode(AdvancedMobileSearchEnvelope.self, from: data) {
@@ -258,16 +285,16 @@ struct GroupInventoryService: Sendable {
         AppLogger.collect.warning(
             "GroupInventoryService: failed to decode advanced-mobile-device-searches at \(url.lastPathComponent, privacy: .private)"
         )
-        noteDamage(url, in: &damaged)
+        damage.note(url, kind: "advanced-mobile-device-searches")
         return []
     }
 
     private static func loadClassicGroups(
-        from url: URL?, kind: String, success: inout Bool, damaged: inout String?
+        from url: URL?, kind: String, success: inout Bool, damage: inout Damage
     ) -> [ClassicGroupRow] {
         guard let url else { return [] }
         guard let data = BoundedFile.readSnapshotLogged(url) else {
-            noteDamage(url, in: &damaged)
+            damage.note(url, kind: kind)
             return []
         }
         if let groups = try? JSONDecoder().decode(
@@ -278,18 +305,22 @@ struct GroupInventoryService: Sendable {
         AppLogger.collect.warning(
             "GroupInventoryService: failed to decode \(kind, privacy: .public) at \(url.lastPathComponent, privacy: .private)"
         )
-        noteDamage(url, in: &damaged)
+        damage.note(url, kind: kind)
         return []
     }
 
     /// `groups` rows by Classic id, split by group type. A row with no id or an unknown type
     /// cannot be joined, since a computer and a mobile group can share an id.
     private static func loadMembership(
-        from url: URL?
+        from url: URL?, damage: inout Damage
     ) -> (computer: [String: GroupsListRow], mobile: [String: GroupsListRow]) {
-        guard let url, let rows = LenientElement<GroupsListRow>.rows(
+        guard let url else { return ([:], [:]) }
+        guard let rows = LenientElement<GroupsListRow>.rows(
             at: url, logging: .collect, nullIsEmpty: true)
-        else { return ([:], [:]) }
+        else {
+            damage.note(url, kind: "groups")
+            return ([:], [:])
+        }
         var computer: [String: GroupsListRow] = [:]
         var mobile: [String: GroupsListRow] = [:]
         for row in rows {
@@ -321,11 +352,16 @@ struct GroupInventoryService: Sendable {
         return Set(rows.compactMap(\.id))
     }
 
-    private static func loadUnscopedPolicyCount(from url: URL?) -> Int? {
-        guard let url,
-              let policies = PolicyHealthService.load(policyURL: url, profileURL: nil)
-        else { return nil }
-        return policies.findings.filter { $0.check == "no_scope" }.count
+    /// The policies the newest policy-status snapshot flags `no_scope`. Nil when there is no
+    /// figure, and a file that is there and gave none names itself in `damage`.
+    private static func loadUnscopedPolicyCount(from url: URL?, damage: inout Damage) -> Int? {
+        guard let url else { return nil }
+        let read = PolicyHealthService.read(policyURL: url, profileURL: nil)
+        guard read.hasData else {
+            if read.loadError != nil { damage.note(url, kind: "policy-status") }
+            return nil
+        }
+        return read.findings.filter { $0.check == "no_scope" }.count
     }
 }
 

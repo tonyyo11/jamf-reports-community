@@ -24,6 +24,9 @@ struct ComplianceBenchmarksService: Sendable {
         /// Why the newest files could not be read; nil when they were, or when there are none.
         /// A read that did not happen is not "no snapshots yet", whatever rows survived.
         var loadError: PostureReadFailure? = nil
+        /// The kinds (`compliance-rules`, `compliance-devices`) that did not read, so a screen
+        /// tells a half that could not be read from one that is empty.
+        var unreadableKinds: [String] = []
 
         struct Rule: Sendable, Equatable, Identifiable {
             let rule: String
@@ -68,7 +71,8 @@ struct ComplianceBenchmarksService: Sendable {
                 rulesSourceFile: rulesSourceFile,
                 devicesSourceFile: devicesSourceFile,
                 snapshotDate: snapshotDate,
-                loadError: loadError
+                loadError: loadError,
+                unreadableKinds: unreadableKinds
             )
         }
 
@@ -208,7 +212,11 @@ struct ComplianceBenchmarksService: Sendable {
         var snapshot = load(
             rulesURL: rulesRefused ? nil : FileManager.newestJSONFile(in: rulesDir),
             devicesURL: devicesRefused ? nil : FileManager.newestJSONFile(in: devicesDir))
-        if rulesRefused || devicesRefused { snapshot.loadError = .folderNotUsed }
+        if rulesRefused || devicesRefused {
+            snapshot.loadError = .folderNotUsed
+            snapshot.unreadableKinds += (rulesRefused ? ["compliance-rules"] : [])
+                + (devicesRefused ? ["compliance-devices"] : [])
+        }
         return snapshot
     }
 
@@ -217,16 +225,18 @@ struct ComplianceBenchmarksService: Sendable {
     /// what it lacks.
     static func load(rulesURL: URL?, devicesURL: URL?) -> Snapshot {
         var damaged: String?
-        func rows<Row>(_ url: URL?, _ decode: (URL) -> [Row]?) -> [Row] {
+        var unread: [String] = []
+        func rows<Row>(_ url: URL?, kind: String, _ decode: (URL) -> [Row]?) -> [Row] {
             guard let url else { return [] }
             guard let decoded = decode(url) else {
                 damaged = damaged ?? ConfigSchema.displayText(url.lastPathComponent)
+                unread.append(kind)
                 return []
             }
             return decoded
         }
-        let rules = rows(rulesURL, decodeRules(at:))
-        let devices = rows(devicesURL, decodeDevices(at:))
+        let rules = rows(rulesURL, kind: "compliance-rules", decodeRules(at:))
+        let devices = rows(devicesURL, kind: "compliance-devices", decodeDevices(at:))
         // The filename stamp, not the mtime: a sync provider re-stamps mtimes when
         // it downloads, which made an old snapshot read as fresh.
         let dates = [rulesURL, devicesURL]
@@ -238,7 +248,8 @@ struct ComplianceBenchmarksService: Sendable {
             rulesSourceFile: rulesURL,
             devicesSourceFile: devicesURL,
             snapshotDate: dates.max(),
-            loadError: damaged.map { .damaged($0) }
+            loadError: damaged.map { .damaged($0) },
+            unreadableKinds: unread
         )
     }
 

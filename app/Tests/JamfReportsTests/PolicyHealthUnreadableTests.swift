@@ -82,6 +82,7 @@ final class PolicyHealthUnreadableTests: XCTestCase {
         let snapshot = PolicyHealthService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .folderNotUsed)
         XCTAssertNil(snapshot.summary, "the linked folder is not read")
+        XCTAssertEqual(snapshot.unreadableKinds, ["policy-status"])
         XCTAssertEqual(snapshot.profiles.count, 1, "the other kind folder still is")
         XCTAssertTrue(snapshot.hasData)
     }
@@ -106,10 +107,23 @@ final class PolicyHealthUnreadableTests: XCTestCase {
         let snapshot = PolicyHealthService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .damaged(made.policy.lastPathComponent))
         XCTAssertNil(snapshot.summary)
+        XCTAssertEqual(snapshot.unreadableKinds, ["policy-status"])
         XCTAssertEqual(snapshot.profiles.count, 1)
         XCTAssertTrue(snapshot.hasData, "what was read still shows")
         XCTAssertTrue(PolicyHealthService.text(for: snapshot.loadError ?? .unreadable)
             .contains(made.policy.lastPathComponent))
+    }
+
+    /// The half beside a damaged one that was never collected is empty, not unread: the Profiles
+    /// tab keeps its "no profile data yet" state, the Policies tab says the file could not be read.
+    func testAnUncollectedHalfBesideADamagedOneIsNotUnread() throws {
+        let made = try fixture()
+        try Data("{ not json".utf8).write(to: made.policy)
+        try FileManager.default.removeItem(at: made.profiles)
+        let snapshot = PolicyHealthService.load(profile: profile)
+        XCTAssertEqual(snapshot.unreadableKinds, ["policy-status"])
+        XCTAssertFalse(snapshot.unreadableKinds.contains("profile-status"))
+        XCTAssertFalse(snapshot.hasProfileData)
     }
 
     func testBothFilesDamagedLeavesNothingToShowAndAFailure() throws {
@@ -119,6 +133,7 @@ final class PolicyHealthUnreadableTests: XCTestCase {
         let snapshot = PolicyHealthService.load(profile: profile)
         XCTAssertFalse(snapshot.hasData)
         XCTAssertNotNil(snapshot.loadError)
+        XCTAssertEqual(snapshot.unreadableKinds.sorted(), ["policy-status", "profile-status"])
         XCTAssertNotEqual(snapshot, .empty)
     }
 

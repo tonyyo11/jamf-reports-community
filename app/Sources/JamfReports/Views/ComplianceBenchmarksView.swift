@@ -134,15 +134,17 @@ struct ComplianceBenchmarksView: View {
         case .unlockedWithData:
             if let failure = snapshot.loadError { partialReadBanner(failure) }
             if snapshot.benchmarks.count > 1 { benchmarkPicker }
-            // Beside a failure an empty half may be the half that could not be read, so its card
-            // is left out: "0 rules" and "no device has reported" would be false.
-            let partial = snapshot.loadError != nil
-            if !(partial && shown.rules.isEmpty) {
+            // A half that could not be read has its card left out: "0 rules" and "no device
+            // has reported" would be false.
+            let unread = snapshot.unreadableKinds
+            if !(unread.contains("compliance-rules") && shown.rules.isEmpty) {
                 ruleAggregateCard
                 // The aggregate card says no rule has a result; empty bars would repeat it.
                 if shown.hasRuleResults { ruleDistributionCard }
             }
-            if !(partial && shown.devices.isEmpty) { deviceTableCard }
+            if !(unread.contains("compliance-devices") && shown.devices.isEmpty) {
+                deviceTableCard
+            }
         }
     }
 
@@ -574,7 +576,8 @@ struct ComplianceBenchmarksView: View {
     return pagePreview(ComplianceBenchmarksView(demoSnapshot: .init(
         rules: demo.rules, devices: [], rulesSourceFile: nil, devicesSourceFile: nil,
         snapshotDate: demo.snapshotDate,
-        loadError: .damaged("compliance-devices_2026-12-20.json"))))
+        loadError: .damaged("compliance-devices_2026-12-20.json"),
+        unreadableKinds: ["compliance-devices"])))
 }
 #Preview("Compliance Benchmarks: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

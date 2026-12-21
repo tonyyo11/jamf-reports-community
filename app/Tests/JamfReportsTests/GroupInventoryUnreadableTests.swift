@@ -87,6 +87,7 @@ final class GroupInventoryUnreadableTests: XCTestCase {
         let snapshot = GroupInventoryService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .folderNotUsed)
         XCTAssertEqual(snapshot.classicComputerGroupCount, 0, "the linked folder is not read")
+        XCTAssertEqual(snapshot.unreadableKinds, ["classic-computer-groups"])
         XCTAssertEqual(snapshot.classicMobileGroupCount, 1, "the other kinds still are")
         XCTAssertTrue(snapshot.isDetected)
     }
@@ -112,12 +113,67 @@ final class GroupInventoryUnreadableTests: XCTestCase {
         try Data("{ not json".utf8).write(to: made.computer)
         let snapshot = GroupInventoryService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .damaged(made.computer.lastPathComponent))
+        XCTAssertEqual(snapshot.unreadableKinds, ["classic-computer-groups"])
         XCTAssertEqual(snapshot.classicComputerGroupCount, 0)
         XCTAssertEqual(snapshot.classicMobileGroupCount, 1)
         XCTAssertEqual(snapshot.advancedSearchCount, 1)
         XCTAssertTrue(snapshot.isDetected, "what was read still shows")
         XCTAssertTrue(GroupInventoryService.text(for: snapshot.loadError ?? .unreadable)
             .contains(made.computer.lastPathComponent))
+    }
+
+    /// The member counts and the unused count are about the groups, so a group list that did
+    /// not read makes them unknown instead of a count of the half that did.
+    func testAnUnreadComputerListLeavesOutTheFiguresThatNeedIt() throws {
+        let made = try fixture()
+        let at = Date().addingTimeInterval(-3600)
+        _ = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "groups", dataDir: made.dataDir, at: at,
+            rows: [["groupJamfProId": "1", "groupType": "COMPUTER", "membershipCount": 0],
+                   ["groupJamfProId": "5", "groupType": "MOBILE", "membershipCount": 3]])
+        _ = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "group-tools-analyze", dataDir: made.dataDir, at: at, rows: [["id": "2"]])
+        let whole = GroupInventoryService.load(profile: profile)
+        XCTAssertEqual(whole.emptyGroupCount, 1)
+        XCTAssertEqual(whole.unusedGroupCount, 1)
+        XCTAssertTrue(whole.unreadableKinds.isEmpty)
+
+        try Data("{ not json".utf8).write(to: made.computer)
+        let snapshot = GroupInventoryService.load(profile: profile)
+        XCTAssertEqual(snapshot.unreadableKinds, ["classic-computer-groups"])
+        XCTAssertNil(snapshot.emptyGroupCount)
+        XCTAssertNil(snapshot.unusedGroupCount)
+    }
+
+    /// A Mac-only tenant has no mobile groups; a computer file that did not read must not mark
+    /// the mobile half unread, which read as empty.
+    func testAnUnreadComputerListDoesNotMarkTheMobileHalfUnread() throws {
+        let made = try fixture()
+        try FileManager.default.removeItem(at: made.mobile)
+        try Data("{ not json".utf8).write(to: made.computer)
+        let snapshot = GroupInventoryService.load(profile: profile)
+        XCTAssertEqual(snapshot.unreadableKinds, ["classic-computer-groups"])
+        XCTAssertFalse(snapshot.unreadableKinds.contains("classic-mobile-device-groups"))
+        XCTAssertEqual(snapshot.classicMobileGroupCount, 0)
+    }
+
+    /// A damaged `groups` or `policy-status` file is named, not shown as "not collected yet".
+    func testADamagedMembershipOrPolicyStatusFileIsNamedAndMarkedUnread() throws {
+        let made = try fixture()
+        let at = Date().addingTimeInterval(-3600)
+        let groups = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "groups", dataDir: made.dataDir, at: at,
+            rows: [["groupJamfProId": "1", "groupType": "COMPUTER", "membershipCount": 0]])
+        let policy = try GoldenFleetWorkspace.writeSnapshot(
+            kind: "policy-status", dataDir: made.dataDir, at: at, rows: [["summary": [:]]])
+        try Data("{ not json".utf8).write(to: groups)
+        try Data("{ not json".utf8).write(to: policy)
+        let snapshot = GroupInventoryService.load(profile: profile)
+        XCTAssertEqual(snapshot.unreadableKinds.sorted(), ["groups", "policy-status"])
+        XCTAssertEqual(snapshot.loadError, .damaged(groups.lastPathComponent))
+        XCTAssertNil(snapshot.emptyGroupCount)
+        XCTAssertNil(snapshot.unscopedPolicyCount)
+        XCTAssertEqual(snapshot.classicComputerGroupCount, 2, "the lists still read")
     }
 
     func testADamagedSearchesFileIsAFailureToo() throws {
@@ -137,6 +193,10 @@ final class GroupInventoryUnreadableTests: XCTestCase {
         let snapshot = GroupInventoryService.load(profile: profile)
         XCTAssertFalse(snapshot.isDetected)
         XCTAssertNotNil(snapshot.loadError)
+        XCTAssertEqual(snapshot.unreadableKinds.sorted(), [
+            "advanced-mobile-device-searches", "classic-computer-groups",
+            "classic-mobile-device-groups",
+        ])
         XCTAssertNotEqual(snapshot, .empty)
     }
 
