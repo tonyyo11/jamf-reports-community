@@ -432,8 +432,12 @@ final class ScheduledRunRecorder: Sendable {
     }
 
     /// Delete recorder-written run logs beyond the newest `keep`, only `label`'s when given.
-    /// Files not matching the recorder naming pattern are never touched.
-    static func pruneRunLogs(in dir: URL, keep: Int, label: String? = nil) {
+    /// Files not matching the recorder naming pattern are never touched. `sparing` is the log a
+    /// recorder holds open: it is neither counted nor deleted, so a caller that prunes after
+    /// opening it passes `keep - 1`. A peer's log dated ahead of ours cannot push it out.
+    static func pruneRunLogs(
+        in dir: URL, keep: Int, label: String? = nil, sparing: URL? = nil
+    ) {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(
             at: dir,
@@ -444,6 +448,7 @@ final class ScheduledRunRecorder: Sendable {
         let runLogs = entries
             .filter { url in
                 let name = url.lastPathComponent
+                guard name != sparing?.lastPathComponent else { return false }
                 return label.map { isLogName(name, of: $0) } ?? isRecorderLogName(name)
             }
             .sorted { lhs, rhs in

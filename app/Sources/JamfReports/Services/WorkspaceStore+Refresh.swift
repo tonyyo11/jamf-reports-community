@@ -519,9 +519,10 @@ extension WorkspaceStore {
         let recorder = ProfileService.workspaceURL(for: profile).flatMap {
             ScheduledRunRecorder(workspace: $0, label: label)
         }
-        // After the record is open: a workspace the recorder refused loses no log to the prune.
-        if recorder != nil, let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
-            ScheduledRunRecorder.pruneRunLogs(in: logs, keep: keep, label: label)
+        // After the record is open, sparing it: a workspace the recorder refused loses no log.
+        if let recorder, let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
+            ScheduledRunRecorder.pruneRunLogs(
+                in: logs, keep: keep - 1, label: label, sparing: recorder.logURL)
         }
         if recorder == nil {
             AppLogger.cli.warning(

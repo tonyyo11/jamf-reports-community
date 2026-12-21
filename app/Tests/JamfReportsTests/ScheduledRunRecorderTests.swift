@@ -229,6 +229,27 @@ final class ScheduledRunRecorderTests: XCTestCase {
         XCTAssertEqual(remaining.count, 3)
     }
 
+    func testPruningAfterOpeningNeverDeletesTheOpenLogWhateverItsNeighboursAreDated() throws {
+        let workspace = try makeWorkspace()
+        let logsDir = workspace.appendingPathComponent("automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logsDir, withIntermediateDirectories: true)
+        // Same-label logs a peer's clock dated ahead of this Mac's: newer than ours by mtime.
+        for index in 0..<5 {
+            let url = logsDir.appendingPathComponent("\(label).2026010\(index)-12000\(index).log")
+            try "x".write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: TimeInterval(120 + index))],
+                ofItemAtPath: url.path)
+        }
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+        ScheduledRunRecorder.pruneRunLogs(
+            in: logsDir, keep: 5 - 1, label: label, sparing: recorder.logURL)
+
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: logsDir.path)
+        XCTAssertTrue(remaining.contains(recorder.logURL.lastPathComponent), "the open log stays")
+        XCTAssertEqual(remaining.filter { $0.hasPrefix(label) }.count, 5, "four others and ours")
+    }
+
     func testInitReturnsNilWhenWorkspaceNotWritable() {
         // A path under a file (not a directory) cannot have subdirectories created.
         let bogus = URL(fileURLWithPath: "/dev/null/not-a-dir")
