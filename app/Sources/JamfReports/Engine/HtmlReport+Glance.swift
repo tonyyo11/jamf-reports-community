@@ -332,6 +332,10 @@ extension HtmlReport {
                 ? "1 device has a failed patch or software update run."
                 : "\(runs) devices have failed patch or software update runs.")
         }
+        for scan in inputs.unreadableFailureScans {
+            add(.recentFailures, .failures,
+                "The \(scan) failure scan could not be read, so its failures are not counted.")
+        }
         let partial = agentCoverage(inputs).filter { $0.pct < 100 }
         if !partial.isEmpty {
             let list = partial.map { "\($0.name) \(config.percentFormat.text($0.pct))" }

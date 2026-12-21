@@ -277,14 +277,15 @@ struct UpdatesView: View {
             )
             .foregroundStyle(Color(hex: slice.colorHex))
             .accessibilityLabel(UpdateStatusService.planStateDisplayName(slice.label))
-            .accessibilityValue("\(slice.count) plans")
+            .accessibilityValue(
+                slice.count == 1 ? L("\(slice.count) plan") : L("\(slice.count) plans"))
         }
         .chartLegend(.hidden)
         .accessibilityLabel("Update plan state distribution")
         .accessibilityChartDescriptor(
             SectorChartDescriptor(
                 title: L("Update Plan State Distribution"),
-                unit: L(" plans"),
+                unit: "",
                 slices: snapshot.planStateBreakdown.filter { $0.count > 0 }.map { slice in
                     SectorChartDescriptor.Slice(
                         label: UpdateStatusService.planStateDisplayName(slice.label),
@@ -549,13 +550,18 @@ struct UpdatesView: View {
     }
 
     /// The spoken line for a plan-state legend row; the share is left out when there is no total.
-    /// A `String` is not looked up in the catalog, so the line goes through `L`.
+    /// A `String` is not looked up in the catalog, so the line goes through `L`, one whole
+    /// sentence for one plan and one for several.
     nonisolated static func planLegendSpoken(
         _ name: String, count: Int, share: Double?, _ percentFormat: PercentFormat
     ) -> String {
-        guard let share else { return L("\(name), \(count) plans") }
+        guard let share else {
+            return count == 1 ? L("\(name), \(count) plan") : L("\(name), \(count) plans")
+        }
         let percent = percentFormat.numberText(share)
-        return L("\(name), \(count) plans, \(percent) percent")
+        return count == 1
+            ? L("\(name), \(count) plan, \(percent) percent")
+            : L("\(name), \(count) plans, \(percent) percent")
     }
 
     /// The spoken line for a status bar; the share is left out when there is no total to divide.
@@ -565,10 +571,14 @@ struct UpdatesView: View {
         let name = ManagementDetail.displayValue(slice.label)
         let count = slice.count
         guard let share = PercentFormat.share(count, of: total) else {
-            return L("\(name) update status, \(count) update statuses")
+            return count == 1
+                ? L("\(name) update status, \(count) update status")
+                : L("\(name) update status, \(count) update statuses")
         }
         let percent = percentFormat.numberText(share)
-        return L("\(name) update status, \(percent) percent, \(count) update statuses")
+        return count == 1
+            ? L("\(name) update status, \(percent) percent, \(count) update status")
+            : L("\(name) update status, \(percent) percent, \(count) update statuses")
     }
 
     private func truncatedError(_ error: String) -> String {

@@ -294,7 +294,8 @@ final class HtmlSectionTests: XCTestCase {
             ["device": "Mac-001", "serial": "ABC123", "policy": "Firefox 130",
              "status_date": "2026-04-15"],
         ]
-        let html = report.buildRecentFailures(patchFailures: patch, updateFailures: []).html
+        let html = report.buildRecentFailures(patchFailures: patch, updateFailures: [],
+            unreadableScans: []).html
         XCTAssertTrue(html.contains("recent-failures"))
         XCTAssertTrue(html.contains("<table"))
         XCTAssertTrue(html.contains("Mac-001"))
@@ -315,7 +316,8 @@ final class HtmlSectionTests: XCTestCase {
         let rows = HtmlReport.updateFailureRows(from: envelope)
         XCTAssertEqual(rows.compactMap { $0["name"] as? String }, ["Mac-1", "Mac-2"])
 
-        let html = makeReport().buildRecentFailures(patchFailures: [], updateFailures: rows).html
+        let html = makeReport().buildRecentFailures(patchFailures: [], updateFailures: rows,
+            unreadableScans: []).html
         XCTAssertTrue(html.contains("Mac-1"))
         XCTAssertTrue(html.contains("LATEST_MAJOR"))
     }
@@ -342,7 +344,7 @@ final class HtmlSectionTests: XCTestCase {
              "last_event": "PlanFailed"]
         }
         let html = makeReport().buildRecentFailures(
-            patchFailures: patch, updateFailures: update).html
+            patchFailures: patch, updateFailures: update, unreadableScans: []).html
         let dated = html.range(of: "Dated-Patch-Mac")
         XCTAssertNotNil(dated)
         XCTAssertTrue(html.contains("Undated-Mac-0"))
@@ -353,7 +355,8 @@ final class HtmlSectionTests: XCTestCase {
     }
 
     func testRecentFailuresAreLeftOutWhenThereAreNone() {
-        let block = makeReport().buildRecentFailures(patchFailures: [], updateFailures: [])
+        let block = makeReport().buildRecentFailures(patchFailures: [], updateFailures: [],
+            unreadableScans: [])
         XCTAssertTrue(block.html.isEmpty)
         XCTAssertEqual(block.omission, "no patch or update failures in the snapshots")
     }
@@ -361,7 +364,8 @@ final class HtmlSectionTests: XCTestCase {
     /// Twenty-five failures: ten rows show, the other fifteen sit behind "Show all 25".
     func testRecentFailuresShowTenAndKeepTheRestBehindShowAll() {
         let html = makeReport().buildRecentFailures(
-            patchFailures: Self.patchFailures(count: 25), updateFailures: []).html
+            patchFailures: Self.patchFailures(count: 25), updateFailures: [],
+                unreadableScans: []).html
         let (shown, rest) = Self.splitAtShowAll(html)
         XCTAssertEqual(Self.bodyRows(shown), 10)
         XCTAssertTrue(html.contains("<summary>Show all 25</summary>"))
@@ -372,7 +376,8 @@ final class HtmlSectionTests: XCTestCase {
     /// The failures list names Macs, so it keeps 2.8.3's 25 rows, not the 500 of other lists.
     func testRecentFailuresHoldAtMostTwentyFiveRows() {
         let html = makeReport().buildRecentFailures(
-            patchFailures: Self.patchFailures(count: 40), updateFailures: []).html
+            patchFailures: Self.patchFailures(count: 40), updateFailures: [],
+                unreadableScans: []).html
         XCTAssertEqual(Self.bodyRows(html), 25)
         XCTAssertTrue(html.contains("15 more rows are in the workbook."))
         XCTAssertTrue(html.contains("Recent failures (40)"))
@@ -402,7 +407,8 @@ final class HtmlSectionTests: XCTestCase {
             ["device": Self.xssPayload, "serial": "", "policy": "Firefox",
              "status_date": "2026-04-15"],
         ]
-        let html = report.buildRecentFailures(patchFailures: patch, updateFailures: []).html
+        let html = report.buildRecentFailures(patchFailures: patch, updateFailures: [],
+            unreadableScans: []).html
         XCTAssertFalse(html.contains("<script>"))
         XCTAssertTrue(html.contains("&lt;script&gt;"))
     }
@@ -413,8 +419,10 @@ final class HtmlSectionTests: XCTestCase {
             ["device": "Mac-A", "serial": "X1", "policy": "Zoom", "status_date": "2026-03-01"],
         ]
         XCTAssertEqual(
-            report.buildRecentFailures(patchFailures: patch, updateFailures: []).html,
-            report.buildRecentFailures(patchFailures: patch, updateFailures: []).html
+            report.buildRecentFailures(patchFailures: patch, updateFailures: [],
+                unreadableScans: []).html,
+            report.buildRecentFailures(patchFailures: patch, updateFailures: [],
+                unreadableScans: []).html
         )
     }
 

@@ -44,6 +44,10 @@ extension HtmlReport {
         /// The "now" the patch history was measured against (the run's, inside a report run).
         var patchHistoryNow = Date()
         var updateFailures: [[String: Any]] = []
+        /// The failure scans ("patch", "update") whose newest file is there but cannot be read
+        /// or is not a list of rows: the failures section says so, where no rows read as no
+        /// failures.
+        var unreadableFailureScans: [String] = []
         var auditFindings: [[String: Any]] = []
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
@@ -247,10 +251,34 @@ extension HtmlReport {
         inputs.appStatus = failureReport(
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
         inputs.deviceCompliance = complianceRows()
-        inputs.patchFailures = rows(
-            "Patch device failures", ["patch-device-failures", "patch-failures"])
+        /// A failure scan's rows. An empty list is no failures; a file there that cannot be
+        /// read, or is not a list of rows, is named in `unreadableFailureScans` instead, beside
+        /// the rows another file of the same scan holds.
+        func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
+            var unreadable = false
+            defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
+            for kind in kinds {
+                guard let url = newestSnapshotURL(kind: kind) else { continue }
+                guard let data = BoundedFile.readLogged(url, inside: dataDir),
+                      let object = try? JSONSerialization.jsonObject(
+                        with: data, options: .fragmentsAllowed)
+                else { unreadable = true; continue }
+                // jamf-cli prints `null` for an empty list.
+                if object is NSNull { continue }
+                guard let parsed = object as? [[String: Any]] else { unreadable = true; continue }
+                guard !parsed.isEmpty else { continue }
+                sources.append(
+                    .init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
+                return parsed
+            }
+            return []
+        }
+        inputs.patchFailures = scanRows(
+            "Patch device failures", ["patch-device-failures", "patch-failures"], scan: "patch")
         inputs.updateFailures = Self.updateFailureRows(
-            from: rows("Update device failures", ["update-device-failures", "update-failures"]))
+            from: scanRows(
+                "Update device failures", ["update-device-failures", "update-failures"],
+                scan: "update"))
         inputs.auditFindings = rows("Audit", ["audit-findings", "audit"])
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot.

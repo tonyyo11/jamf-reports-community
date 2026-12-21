@@ -504,6 +504,24 @@ final class UpdateStatusServiceTests: XCTestCase {
         }
     }
 
+    /// One plan or one status is spoken in the singular, as a whole sentence for each form:
+    /// "1 plans" is not a sentence, and a suffix cannot be translated.
+    func testOnePlanAndOneStatusAreSpokenInTheSingular() {
+        let format = PercentFormat.whole
+        XCTAssertEqual(
+            UpdatesView.planLegendSpoken("Completed", count: 1, share: nil, format),
+            "Completed, 1 plan")
+        XCTAssertEqual(
+            UpdatesView.planLegendSpoken("Completed", count: 1, share: 25, format),
+            "Completed, 1 plan, 25 percent")
+        let slice = UpdateStatusService.Snapshot.Slice(label: "INSTALLED", count: 1, colorHex: 0)
+        let name = ManagementDetail.displayValue("INSTALLED")
+        XCTAssertEqual(UpdatesView.statusSpoken(slice, of: 0, format),
+                       "\(name) update status, 1 update status")
+        XCTAssertEqual(UpdatesView.statusSpoken(slice, of: 4, format),
+                       "\(name) update status, 25 percent, 1 update status")
+    }
+
     func testFailuresSnapshotReportsScanAvailable() throws {
         let json = """
         [

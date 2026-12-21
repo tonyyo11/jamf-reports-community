@@ -103,7 +103,8 @@ extension HtmlReport {
     /// "Show all". A row with no readable date is not the newest; it sorts last.
     func buildRecentFailures(
         patchFailures: [[String: Any]],
-        updateFailures: [[String: Any]]
+        updateFailures: [[String: Any]],
+        unreadableScans: [String]
     ) -> HtmlBlock {
         struct FailureRow {
             let device: String
@@ -137,7 +138,19 @@ extension HtmlReport {
             ))
         }
 
-        guard !rows.isEmpty else { return .omitted("no patch or update failures in the snapshots") }
+        // A scan that could not be read is said in the section, not read as no failures.
+        let notes = unreadableScans.map {
+            "<p class=\"block-note\">" + HtmlSectionFormatters.escapeHTML(
+                "The \($0) failure scan could not be read, so its failures are not listed.")
+                + "</p>"
+        }.joined()
+        guard !rows.isEmpty else {
+            guard !notes.isEmpty else {
+                return .omitted("no patch or update failures in the snapshots")
+            }
+            return .shown(HtmlSectionFormatters.block(
+                id: "recent-failures", title: "Recent failures", body: notes))
+        }
 
         let tableRows = rows.sorted { Self.ageRank($0.daysAgo) < Self.ageRank($1.daysAgo) }
             .map { row -> [String] in
@@ -148,7 +161,7 @@ extension HtmlReport {
         return .shown(HtmlSectionFormatters.block(
             id: "recent-failures",
             title: "Recent failures (\(rows.count))",
-            body: HtmlSectionFormatters.renderCappedTable(
+            body: notes + HtmlSectionFormatters.renderCappedTable(
                 headers: ["Device", "Serial", "Title", "Source", "Age"],
                 rows: tableRows, maxRows: HtmlSectionFormatters.maxFailureRows,
                 expanded: expandAll)))
