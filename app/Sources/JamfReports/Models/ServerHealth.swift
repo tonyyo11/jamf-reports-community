@@ -407,14 +407,15 @@ struct ServerHealth: Sendable, Equatable {
 
 extension ServerHealth {
     /// The snapshot's date when its value is no longer current: the kind has failed since, or
-    /// the snapshot is older than `max_cache_age_hours`. The date is the snapshot's own stamp.
+    /// the snapshot is older than `max_cache_age_hours` (0 or less keeps cache forever, as
+    /// `TrendStore.within` reads it). The date is the snapshot's own stamp.
     fileprivate static func staleDate(
         failed: Bool, asOf: Date?, store: StateFileStore, kind: String, now: Date,
         maxAgeHours: Int?
     ) -> Date? {
         if failed { return asOf ?? store.lastRun(report: kind) }
         guard let asOf, let hours = maxAgeHours else { return nil }
-        return now.timeIntervalSince(asOf) > Double(hours) * 3_600 ? asOf : nil
+        return TrendStore.within(hours, from: asOf, to: now) ? nil : asOf
     }
 
     /// Privilege names come from a cause file another Mac can write (read through `BoundedFile`,

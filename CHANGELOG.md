@@ -680,6 +680,7 @@ versions in this repository map to git tags.
 - The HTML report's "Older data" line now judges the mobile devices list by the date in its file name, as it does every other source. A copy re-saved by a sync no longer hides an old list or flags a recent one.
 - The freshness chips on the Patch, Policy, Update, Compliance and Extension Attribute screens, the cache ages on Data Sources and the background refresh's stale check now date a snapshot by the day in its file name, as the HTML report does. A sync that re-saved an old file no longer makes it look new.
 - A run in a workspace folder that is a link into shared or synced storage now stops before it changes any folder permission or writes a run record there. The run's workspace setup already refused that folder.
+- With `jamf_cli.max_cache_age_hours` set to 0 or below (keep cache forever), the Server health and Deployment health sections no longer say a snapshot is "no longer measured" for its age; the HTML report and the stale recount already kept cache forever.
 
 ## [2.12.0] - 2026-11-23
 

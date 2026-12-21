@@ -178,8 +178,17 @@ final class DeploymentHealthBoundaryTests: XCTestCase {
         let now = stamp("20261125T130000")
         XCTAssertEqual(DeploymentHealth.load(dataDir: dir, now: now, maxAgeHours: 2)[.patchPolicy],
                        .rows([], asOf: nil, leftOut: 0), "one hour old, two allowed")
-        XCTAssertEqual(DeploymentHealth.load(dataDir: dir, now: now, maxAgeHours: 0)[.patchPolicy],
-                       .rows([], asOf: stamp("20261125T120000"), leftOut: 0))
+        XCTAssertEqual(DeploymentHealth.load(dataDir: dir, now: now, maxAgeHours: 1)[.patchPolicy],
+                       .rows([], asOf: nil, leftOut: 0), "exactly one hour old, one allowed")
+        XCTAssertEqual(
+            DeploymentHealth.load(dataDir: dir, now: now.addingTimeInterval(1), maxAgeHours: 1)[
+                .patchPolicy], .rows([], asOf: stamp("20261125T120000"), leftOut: 0))
+        for keepForever in [0, -1] {
+            XCTAssertEqual(
+                DeploymentHealth.load(dataDir: dir, now: now.addingTimeInterval(86_400 * 400),
+                                      maxAgeHours: keepForever)[.patchPolicy],
+                .rows([], asOf: nil, leftOut: 0), "\(keepForever) keeps cache forever")
+        }
     }
 
     // MARK: - Levels
