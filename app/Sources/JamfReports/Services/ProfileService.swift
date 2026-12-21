@@ -464,7 +464,9 @@ enum ProfileService {
     /// Source timing result, which lives in the per-user diagnostics folder and would otherwise
     /// go into the next bundle of a workspace made under the same name. The result goes first:
     /// one that cannot be removed throws with the workspace still there, so the removal can be
-    /// tried again and a result is never left for the next workspace of the name.
+    /// tried again and a result is never left for the next workspace of the name. A folder that
+    /// then cannot be removed stays without its result, which the next Source timing run saves
+    /// again.
     @discardableResult
     static func removeLocalWorkspace(
         profile: String,
