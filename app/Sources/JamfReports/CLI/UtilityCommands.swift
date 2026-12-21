@@ -256,8 +256,8 @@ struct CheckJSON: Encodable {
 
     /// The document `check --json` prints for a Doctor report: its failures, warnings and
     /// suggestions with a fix each, and the verdict. The text a row carries is masked as a
-    /// `check` line is (the home folder's user name, a host, an address; no profile seeded), since
-    /// a CI log or an issue keeps this document too. The encoder escapes only the C0 controls, not
+    /// `check` line is (`CheckMasker`: the home folder's user name, a host, an address, the other
+    /// Macs' names; no profile seeded), since a CI log or an issue keeps this document too. The encoder escapes only the C0 controls, not
     /// a right-to-left override or a zero-width character in a name from a peer's file, and
     /// `CLIRun.write` cleans only what goes to a terminal, so every string here, the `id` a script
     /// reads included (it is built from EA, agent and baseline names), goes through `terminalSafe`
@@ -265,9 +265,7 @@ struct CheckJSON: Encodable {
     static func document(profile: String, report: DoctorReport) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        func shared(_ text: String) -> String {
-            CLIRun.terminalSafe(LogRedactor.redactedForSharing(text, profile: nil))
-        }
+        let masker = CheckMasker()
         let payload = CheckJSON(
             profile: CLIRun.terminalSafe(profile),
             passed: report.failCount == 0,
@@ -277,11 +275,12 @@ struct CheckJSON: Encodable {
             ),
             findings: report.rows
                 .filter { $0.severity != .pass }
-                .map {
-                    Finding(
-                        id: CLIRun.terminalSafe($0.id), severity: $0.severity.rawValue,
-                        title: shared($0.title), detail: shared($0.detail),
-                        fix: $0.hint.map(shared)
+                .map { row in
+                    func shared(_ text: String) -> String { masker.mask(text, names: row.names) }
+                    return Finding(
+                        id: CLIRun.terminalSafe(row.id), severity: row.severity.rawValue,
+                        title: shared(row.title), detail: shared(row.detail),
+                        fix: row.hint.map(shared)
                     )
                 }
         )

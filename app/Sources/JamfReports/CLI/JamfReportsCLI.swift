@@ -72,6 +72,24 @@ struct JamfReportsCLI: AsyncParsableCommand {
     }
 }
 
+/// The mask for what one `check` run prints, since the output is pasted into issues and kept in
+/// CI logs. One redactor serves every line, so a name reads as the same placeholder throughout (a
+/// redactor per line drew its own, and one home folder read as several); `names` are the other
+/// Macs' names a Doctor row prints. No profile is seeded: the profile and workspace names are
+/// what the person reads `check` for. The text is escaped after it is masked.
+final class CheckMasker: @unchecked Sendable {
+    static let shared = CheckMasker()
+    private let redactor = DiagnosticRedactor()
+    private let lock = NSLock()
+
+    func mask(_ text: String, names: [String] = []) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        return CLIRun.terminalSafe(LogRedactor.redactedForSharing(
+            text, profiles: [], redactor: redactor, otherNames: names))
+    }
+}
+
 /// Shared CLI helpers — tier parsing, log-line stream routing, fatal exit.
 enum CLIRun {
     /// Parse a `--tiers refresh,inventory,scan` CSV into a `CollectionTier` set; nil or no

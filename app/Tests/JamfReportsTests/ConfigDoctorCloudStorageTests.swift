@@ -437,4 +437,34 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         XCTAssertEqual(row?.severity, .suggest)
         XCTAssertTrue(row?.hint?.contains("min_collect_interval_hours") == true)
     }
+
+    /// A row that prints another Mac's name lists it, so `check` can hide it from pasted output.
+    func testRowsThatPrintAnotherMacsNameListIt() {
+        let now = Date()
+        let claim = SharedWorkspace.Claim(
+            host: host("Studio-Claim"), operation: "collect",
+            startedAt: now.addingTimeInterval(-120), expiresAt: now.addingTimeInterval(1800),
+            pid: 42, appVersion: "2.7.0")
+        let ahead = activity("Studio-Ahead", collectedAt: now.addingTimeInterval(3600))
+        let rows = ConfigDoctorService.evaluateCloudStorage(inputs(
+            workspace: cloud("Team/prod"), coordinationEnabled: true,
+            otherHosts: [activity("Studio-Peer", collectedAt: now), ahead], claim: claim, now: now))
+        XCTAssertEqual(
+            Set(rows.first { $0.id == "cloud.peers" }?.names ?? []),
+            ["Studio-Peer", "Studio-Ahead"])
+        XCTAssertEqual(rows.first { $0.id == "cloud.claim" }?.names, ["Studio-Claim"])
+        XCTAssertEqual(rows.first { $0.id == "cloud.clockskew" }?.names, ["Studio-Ahead"])
+        for row in rows where ["cloud.peers", "cloud.claim", "cloud.clockskew"].contains(row.id) {
+            for name in row.names {
+                XCTAssertTrue(row.title.contains(name) || row.detail.contains(name), row.id)
+            }
+        }
+        let stale = SharedWorkspace.Claim(
+            host: host("Studio-Stale"), operation: "collect",
+            startedAt: now.addingTimeInterval(-86_400), expiresAt: now.addingTimeInterval(-80_000),
+            pid: 42, appVersion: "2.7.0")
+        let staleRows = ConfigDoctorService.evaluateCloudStorage(inputs(
+            workspace: cloud("Team/prod"), coordinationEnabled: true, claim: stale, now: now))
+        XCTAssertEqual(staleRows.first { $0.id == "cloud.claim" }?.names, ["Studio-Stale"])
+    }
 }

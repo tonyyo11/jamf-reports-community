@@ -18,6 +18,9 @@ struct DoctorRow: Identifiable, Sendable, Equatable {
     var action: DoctorAction?
     /// Parts of `detail` that carry a button of their own; empty for every row but one.
     var items: [DoctorRowItem] = []
+    /// The other Macs' names the row prints, so output that leaves the app can hide them
+    /// (`CheckMasker`); empty for every row but the shared-workspace ones.
+    var names: [String] = []
 }
 
 /// One part of a row, such as a single drifted key, with its own button.
@@ -1321,7 +1324,8 @@ extension ConfigDoctorService {
             severity: .pass,
             title: L("\(inputs.otherHosts.count) other Mac(s) share this workspace"),
             detail: lastCollects,
-            hint: nil
+            hint: nil,
+            names: inputs.otherHosts.map(\.host.display)
         )]
 
         if !mismatched.isEmpty {
@@ -1346,7 +1350,8 @@ extension ConfigDoctorService {
                 severity: .suggest,
                 title: L("Stale claim left by \(claim.host.display)"),
                 detail: L("\(claim.host.display) started \(claim.operation) \(Localization.approximateAge(since: claim.startedAt, now: inputs.now)) and never released it — usually a Mac that slept or was shut down mid-run. It has expired, so the next run here takes it over automatically."),
-                hint: nil
+                hint: nil,
+                names: [claim.host.display]
             )]
         }
 
@@ -1355,7 +1360,8 @@ extension ConfigDoctorService {
             severity: .pass,
             title: L("\(claim.host.display) is running \(claim.operation)"),
             detail: L("Its claim expires \(Localization.approximateAge(until: claim.expiresAt, now: inputs.now)). Scheduled runs on this Mac will stand down until then; Refresh still works and will say it is running alongside."),
-            hint: nil
+            hint: nil,
+            names: [claim.host.display]
         )]
     }
 
@@ -1377,7 +1383,8 @@ extension ConfigDoctorService {
             severity: .warn,
             title: L("Another Mac's clock is ahead of this one"),
             detail: L("\(names) recorded a collect dated in the future relative to this Mac. Freshness checks compare these timestamps, so this Mac may keep standing down for a collect that has not actually happened recently."),
-            hint: L("Turn on Set date and time automatically in System Settings › General › Date & Time on every Mac sharing this folder.")
+            hint: L("Turn on Set date and time automatically in System Settings › General › Date & Time on every Mac sharing this folder."),
+            names: ahead.map(\.0)
         )]
     }
 

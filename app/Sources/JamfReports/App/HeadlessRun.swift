@@ -1117,9 +1117,10 @@ private func configRefusalLine(_ error: Error) -> String {
 /// masked as a shared log is (the home folder's user name, a host, an address) before it is
 /// escaped; no profile is seeded, because the profile and workspace names are what the person
 /// reads `check` for.
-private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
-    let shared = LogRedactor.redactedForSharing(text, profile: nil)
-    CLIRun.write(CLIRun.terminalSafe(shared) + "\n", to: stream)
+private func checkLine(
+    _ text: String, names: [String] = [], to stream: FileHandle = .standardOutput
+) {
+    CLIRun.write(CheckMasker.shared.mask(text, names: names) + "\n", to: stream)
 }
 
 /// `jamf-reports treat-as-shared`: lists what this Mac's first pin for a workspace that looks
@@ -1264,9 +1265,9 @@ func printDoctorReport(_ report: DoctorReport, to stream: FileHandle = .standard
         // belonged to. The exit code is the machine-readable signal; a
         // readable report is worth more than per-row stream convention.
         let title = CLIRun.rowText(row.title), detail = CLIRun.rowText(row.detail)
-        checkLine("[\(tag)] \(title): \(detail)", to: stream)
+        checkLine("[\(tag)] \(title): \(detail)", names: row.names, to: stream)
         if let hint = row.hint {
-            checkLine("        fix: \(CLIRun.rowText(hint))", to: stream)
+            checkLine("        fix: \(CLIRun.rowText(hint))", names: row.names, to: stream)
         }
         // Confirming a shared-config change is the operator's look at the values, so the command
         // line has no confirm of its own.

@@ -182,7 +182,67 @@ final class CheckCommandTerminalTests: XCTestCase {
             encoding: .utf8)
         let writer = try XCTUnwrap(source.range(of: "private func checkLine("))
         let body = source[writer.lowerBound...].prefix(600)
-        XCTAssertTrue(body.contains("LogRedactor.redactedForSharing("), String(body))
+        XCTAssertTrue(body.contains("CheckMasker.shared.mask("), String(body))
+    }
+
+    // MARK: One mask for the run, and the other Macs' names
+
+    private static let twoPaths = DoctorReport(rows: [
+        DoctorRow(id: "a", severity: .warn, title: "A", detail: "/Users/jdoe.admin/one", hint: nil),
+        DoctorRow(id: "b", severity: .warn, title: "B", detail: "/Users/jdoe.admin/two",
+                  hint: "/Users/jdoe.admin/three"),
+    ])
+
+    private func placeholders(in text: String) throws -> [String] {
+        let regex = try NSRegularExpression(pattern: "/Users/(user-[0-9a-f]{8})")
+        return regex.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
+            Range($0.range(at: 1), in: text).map { String(text[$0]) }
+        }
+    }
+
+    /// A redactor draws its own placeholders, and one per line made a single home folder read as
+    /// a different user on every line of the output.
+    func testOneHomeFolderReadsAsTheSameUserOnEveryCheckLine() throws {
+        let pipe = Pipe()
+        _ = printDoctorReport(Self.twoPaths, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let found = try placeholders(in: text)
+        XCTAssertEqual(found.count, 3, text)
+        XCTAssertEqual(Set(found).count, 1, "one user, three lines: \(text)")
+        XCTAssertFalse(text.contains("jdoe"), text)
+    }
+
+    func testOneHomeFolderReadsAsTheSameUserThroughoutCheckJSON() throws {
+        let text = try CheckJSON.document(profile: "acme", report: Self.twoPaths)
+        // The encoder writes `/` as `\/`, so read the strings back before matching a path.
+        let object = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let strings = (object["findings"] as? [[String: Any]] ?? []).flatMap { finding in
+            ["title", "detail", "fix"].compactMap { finding[$0] as? String }
+        }.joined(separator: "\n")
+        let found = try placeholders(in: strings)
+        XCTAssertEqual(found.count, 3, strings)
+        XCTAssertEqual(Set(found).count, 1, strings)
+    }
+
+    /// The shared-workspace rows print the other Macs' names, which are not a home folder or a
+    /// host in a URL, so nothing masked them: the rows carry the names they print.
+    func testTheOtherMacsNamesAHealthRowPrintsAreMaskedInBothForms() throws {
+        let rows = [DoctorRow(
+            id: "cloud.peers", severity: .warn, title: "2 other Mac(s) share this workspace",
+            detail: "Last collects: Avas-Studio 2 hours ago, loaner-mba-14 (no collect recorded).",
+            hint: "Ask Avas-Studio's owner.", names: ["Avas-Studio", "loaner-mba-14"])]
+        let pipe = Pipe()
+        _ = printDoctorReport(DoctorReport(rows: rows), to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        let json = try CheckJSON.document(profile: "acme", report: DoctorReport(rows: rows))
+        for shown in [text, json] {
+            XCTAssertFalse(shown.localizedCaseInsensitiveContains("Avas-Studio"), shown)
+            XCTAssertFalse(shown.localizedCaseInsensitiveContains("loaner-mba"), shown)
+            XCTAssertTrue(shown.contains("2 hours ago"), "the row's own words stay: \(shown)")
+        }
     }
 
     func testZeroWidthAndTagCharactersAreWrittenOutToo() {

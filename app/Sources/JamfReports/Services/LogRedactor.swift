@@ -225,22 +225,27 @@ enum LogRedactor {
     }
 
     /// As above for a log that mixes several profiles' lines (the in-app buffer): every
-    /// profile's IDs and server are seeded.
+    /// profile's IDs and server are seeded. A caller that masks many lines of one output hands
+    /// the same `redactor`, so a name reads as one placeholder throughout (each redactor draws
+    /// its own); `otherNames` are further names to hide, such as the other Macs of a shared
+    /// workspace that a Config Doctor row prints.
     static func redactedForSharing(
         _ text: String,
         profiles: [String],
+        redactor: DiagnosticRedactor = DiagnosticRedactor(),
+        otherNames: [String] = [],
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
         localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
         savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
     ) -> String {
-        let redactor = DiagnosticRedactor()
         // Each seed call replaces the last, so hand over every profile's values at once.
         redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
         redactor.seedServerHosts(profiles.flatMap(serverHosts))
         redactor.seedWorkspaceNames(
             workspaceNameSeeds(
-                profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins))
+                profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins)
+                + otherNames)
         return redactor.redactText(redact(text))
     }
 
