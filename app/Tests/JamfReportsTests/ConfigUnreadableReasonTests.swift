@@ -497,6 +497,57 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         }
     }
 
+    // MARK: - Data Sources: no Confirm pill for a file nobody can read
+
+    /// The Environment card as Data Sources builds it from the pin's check.
+    private func environmentCard(_ check: SharedConfigPin.Check) throws -> EnvironmentCardState {
+        let config = try ConfigLoader.loadFromString(
+            "profiles:\n  jamf_pro: \(profile)\n  platform: \(profile)-API\n"
+                + "  protect: \(profile)-P\n")
+        return EnvironmentCardState.build(
+            workspace: profile,
+            environment: EnvironmentProfiles.resolve(config: config, workspace: profile),
+            resolve: { _ in nil }, newest: { _ in nil }, drifted: check.awaitsConfirm)
+    }
+
+    func testTheEnvironmentCardOffersNoConfirmWhileTheFileCannotBeRead() throws {
+        for shape in shapes {
+            try? fileManager.removeItem(at: appSupport)
+            try fileManager.createDirectory(at: appSupport, withIntermediateDirectories: true)
+            try pinWhileReadable()
+            try plant(shape)
+            let result = check(persist: false)
+            XCTAssertNotNil(result.unreadableConfig, "\(shape)")
+            XCTAssertTrue(result.drifts.contains { $0.key == .platformProfile }, "\(shape): held")
+            XCTAssertFalse(result.awaitsConfirm(.platformProfile), "\(shape)")
+            XCTAssertEqual(
+                try environmentCard(result).rows.filter(\.pinNeedsConfirming).map(\.slot), [],
+                "\(shape): the Doctor row names why; there is nothing to confirm")
+        }
+    }
+
+    func testTheEnvironmentCardStillOffersTheConfirmForAChangedKey() throws {
+        try """
+            shared_workspace:
+              enabled: true
+            profiles:
+              jamf_pro: \(profile)
+              protect: \(profile)-P
+            """.write(to: configURL, atomically: true, encoding: .utf8)
+        XCTAssertNotNil(check().pinned)
+        try """
+            shared_workspace:
+              enabled: true
+            profiles:
+              jamf_pro: \(profile)
+              protect: \(profile)-Q
+            """.write(to: configURL, atomically: true, encoding: .utf8)
+        let result = check(persist: false)
+        XCTAssertNil(result.unreadableConfig)
+        XCTAssertEqual(
+            try environmentCard(result).rows.filter(\.pinNeedsConfirming).map(\.slot), [.protect])
+    }
+
     // MARK: - A Confirm pressed after the file broke
 
     func testAConfirmShownBeforeTheFileBrokeSaysItCouldNotBeRead() throws {

@@ -711,6 +711,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         var unreadableConfig: ConfigLoader.LoadError?
 
         func isDrifted(_ key: Key) -> Bool { drifts.contains { $0.key == key } }
+
+        /// Whether `key` waits for a Confirm: it differs from the pin and the file reads. An
+        /// unreadable config.yaml holds every key and offers no Confirm; Config Doctor says why.
+        func awaitsConfirm(_ key: Key) -> Bool { unreadableConfig == nil && isDrifted(key) }
     }
 
     /// The token an unreadable config.yaml's drifts carry: no real value has it, so a Confirm shown
