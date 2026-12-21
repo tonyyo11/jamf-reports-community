@@ -153,7 +153,7 @@ struct DDMBlueprintView: View {
     }
 
     private func partialReadBanner(_ failure: PostureReadFailure) -> some View {
-        DDMPartialReadBanner(failure: failure, retry: { reloads += 1 })
+        PartialReadBanner(text: DDMBlueprintService.text(for: failure), retry: { reloads += 1 })
     }
 
     /// Whether the Platform data path is reachable at all — demo mode, or
@@ -797,32 +797,11 @@ private struct DDMUnreadableCard: View {
     let retry: @MainActor () -> Void
 
     var body: some View {
-        Card(padding: 24) {
-            ErrorStateView(
-                title: L("Couldn't read DDM data"),
-                message: failure.map(DDMBlueprintService.text(for:))
-                    ?? L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
-                remedy: failure?.remedyTab,
-                retry: retry)
-        }
-    }
-}
-
-/// What a blueprint read that failed in part says over the rows that did read.
-private struct DDMPartialReadBanner: View {
-    let failure: PostureReadFailure
-    let retry: @MainActor () -> Void
-
-    var body: some View {
-        InlineBanner(
-            icon: "exclamationmark.triangle.fill", tone: .warn,
-            action: InlineBannerAction(label: L("Retry"), icon: "arrow.clockwise") { retry() }
-        ) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(DDMBlueprintService.text(for: failure))
-                Text("Showing what could be read.")
-            }
-        }
+        ReadFailureCard(
+            title: L("Couldn't read DDM data"),
+            text: failure.map(DDMBlueprintService.text(for:))
+                ?? L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
+            remedy: failure?.remedyTab, retry: retry)
     }
 }
 
@@ -834,7 +813,9 @@ private struct DDMPartialReadBanner: View {
 #Preview("DDM Blueprints: blueprint file unreadable") {
     pagePreview(
         VStack(spacing: Theme.Metrics.cardPad) {
-            DDMPartialReadBanner(failure: .damaged("blueprint-status-20261220.json"), retry: {})
+            PartialReadBanner(
+                text: DDMBlueprintService.text(for: .damaged("blueprint-status-20261220.json")),
+                retry: {})
             DDMUnreadableCard(failure: .damaged("blueprint-status-20261220.json"), retry: {})
         }
         .padding(Theme.Metrics.cardPad))
