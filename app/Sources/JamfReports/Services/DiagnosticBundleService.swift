@@ -1090,15 +1090,16 @@ enum DiagnosticBundleService {
         for case let url as URL in enumerator { urls.append(url) }
         urls.sort { $0.path < $1.path }
         var entries: [ManifestEntry] = []
+        var taken: Set<String> = []
         for url in urls {
             let values = try? url.resourceValues(forKeys: Set(keys))
             if values?.isSymbolicLink == true { continue }
             guard values?.isRegularFile == true else { continue }
             if let mtime = values?.contentModificationDate, mtime < cutoff { continue }
             let relative = relativePath(of: url, under: logsDir)
-            let shown = redactor?.redactWorkspaceNames(in: relative) ?? relative
-            let arcname = "logs/" + shown.split(separator: "/")
-                .map { entryName(String($0), redactor: redactor) }.joined(separator: "/")
+            let arcname = unused("logs/" + relative.split(separator: "/")
+                .map { entryName(String($0), redactor: redactor) }.joined(separator: "/"),
+                in: &taken)
             // The tail of a log past the limit, as Run History reads it, not a skipped file.
             guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
                 entries.append(.skipped(path: arcname, reason: "could not read log"))
@@ -1133,8 +1134,10 @@ enum DiagnosticBundleService {
         let summaries = FileManager.sortedBySnapshotAge(selectable, newestFirst: true) { $0 }
             .prefix(limit)
         var entries: [ManifestEntry] = []
+        var taken: Set<String> = []
         for url in summaries {
-            let arcname = "summaries/" + entryName(url.lastPathComponent, redactor: redactor)
+            let arcname = unused(
+                "summaries/" + entryName(url.lastPathComponent, redactor: redactor), in: &taken)
             if isSymlink(url) {
                 entries.append(.skipped(path: arcname, reason: "symlink — skipped"))
                 continue
@@ -1453,6 +1456,18 @@ enum DiagnosticBundleService {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url, options: .atomic)
+    }
+
+    /// `name`, or `name-2`, `name-3`, ... when an entry already has it (the staging volume may
+    /// ignore case): two names whose secrets redact to one word must not overwrite each other.
+    private static func unused(_ name: String, in taken: inout Set<String>) -> String {
+        var candidate = name
+        var number = 1
+        while !taken.insert(candidate.lowercased()).inserted {
+            number += 1
+            candidate = "\(name)-\(number)"
+        }
+        return candidate
     }
 
     /// A data-folder name as a redacted bundle's entry and manifest carry it: one placeholder for

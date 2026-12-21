@@ -56,7 +56,7 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
 
     /// The manifest paths a redacted bundle gives a log and a summary of these names.
     private func stagedPaths(
-        log: String, summary: String, seeds: [String: String] = [:]
+        log: String, secondLog: String? = nil, summary: String, seeds: [String: String] = [:]
     ) throws -> [String] {
         let root = try makeDir()
         let logs = root.appendingPathComponent("automation/logs", isDirectory: true)
@@ -64,7 +64,9 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
         for dir in [logs, summaries] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
-        try Data("x\n".utf8).write(to: logs.appendingPathComponent(log))
+        for name in [log, secondLog].compactMap({ $0 }) {
+            try Data("x\n".utf8).write(to: logs.appendingPathComponent(name))
+        }
         try Data("{}".utf8).write(to: summaries.appendingPathComponent(summary))
         let redactor = DiagnosticRedactor()
         if !seeds.isEmpty {
@@ -100,6 +102,17 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
         for part in ["Jane", "PrivateLaptop", "\u{202E}", "\n"] {
             XCTAssertFalse(paths.contains { $0.contains(part) }, "\(part) in \(paths)")
         }
+    }
+
+    /// Two names whose secret is replaced by one fixed word must not overwrite each other.
+    func testTwoNamesThatRedactAlikeKeepTwoEntries() throws {
+        let paths = try stagedPaths(
+            log: "token=aaaaaaaa.log", secondLog: "token=bbbbbbbb.log",
+            summary: "summary_2026-12-21T224426.json")
+        let logs = paths.filter { $0.hasPrefix("logs/") }
+        XCTAssertEqual(logs.count, 2, "\(paths)")
+        XCTAssertEqual(Set(logs).count, 2, "\(paths)")
+        XCTAssertFalse(logs.contains { $0.contains("aaaaaaaa") || $0.contains("bbbbbbbb") })
     }
 
     /// An app-made log name carries a label and a time stamp, which no rule rewrites.
