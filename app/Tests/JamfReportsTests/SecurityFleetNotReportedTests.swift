@@ -402,6 +402,10 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         XCTAssertNotNil(rowCells(dashboard.workbook, "Compliance Posture", "Not reported: SIP 100. "
             + "Macs whose value Jamf did not report are not counted as failing and are left out "
             + "of the shares above."))
+        // Under the default policy too, a row that shows Not counted has its legend.
+        XCTAssertNotNil(rowCells(
+            dashboard.workbook, "Compliance Posture",
+            "Not counted means no Mac is left to grade or most Macs did not report the control."))
 
         let outputURL = testRoot.appendingPathComponent("report.html")
         try await HtmlReport(config: config, dataDir: fleet.dataDir).generate(outputURL: outputURL)
@@ -437,6 +441,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
             let labels = (dashboard.workbook.sheet(named: sheet)?.dedupedCells ?? [])
                 .filter { $0.col == 0 }.map { text($0.value) }
             XCTAssertFalse(labels.contains { $0.lowercased().contains("not reported") }, sheet)
+            XCTAssertFalse(labels.contains { $0.hasPrefix("Not counted means") }, sheet)
         }
         let snapshot = try SecurityPostureService.load(
             from: fleet.security, policy: .default, hardware: [:])

@@ -971,6 +971,8 @@ struct CoreDashboard: Sendable {
     /// The row for the Macs a count leaves out because they are in neither the stale nor the
     /// active group: no usable date, a date in the future or no Jamf binary.
     static let notCountedLabel = "Not counted (no usable date or no Jamf binary)"
+    /// A security row's status when it is not graded; the legend under the table explains it.
+    static let notCountedStatus = "Not counted"
 
     /// The configured stale rule as the counts above apply it: the check-in alone when the
     /// basis reads dates only `computers` has and the snapshot is missing. A subtitle names this,
@@ -3869,10 +3871,12 @@ struct CoreDashboard: Sendable {
         ws.write("Status", row: row, col: 2, format: .header)
         row += 1
 
+        var showsNotCounted = false
         for metric in metrics {
             let (statusLabel, statusFmt) = metric.control.map {
                 securityRagStatus($0, fleet: fleet)
             } ?? ragStatus(pct: metric.pct)
+            showsNotCounted = showsNotCounted || statusLabel == Self.notCountedStatus
             ws.write(metric.label, row: row, col: 0, format: .cell)
             ws.write(metric.value, row: row, col: 1, format: .cell)
             ws.write(statusLabel, row: row, col: 2, format: statusFmt)
@@ -3891,6 +3895,10 @@ struct CoreDashboard: Sendable {
                      + "the control is set to ignore, no Mac is left to grade or most Macs did "
                      + "not report it.",
                      row: row, col: 0, format: .subtitle)
+            row += 1
+        } else if showsNotCounted {
+            ws.write("Not counted means no Mac is left to grade or most Macs did not report "
+                     + "the control.", row: row, col: 0, format: .subtitle)
             row += 1
         }
         if let note = notReportedNote(fleet) {
@@ -3971,18 +3979,18 @@ struct CoreDashboard: Sendable {
         _ control: SecurityControl, fleet: SecurityFleetCounts?
     ) -> (String, CellFormat) {
         if config.resolvedSecurityPolicy.level(for: control) == .ignore {
-            return ("Not counted", .cell)
+            return (Self.notCountedStatus, .cell)
         }
         // Every Mac the hardware rule took out of FileVault's count, or that did not report the
         // control: none is left to grade. With no Mac in the report there is nothing to say.
         if let fleet, fleet.totalDevices > 0, fleet.controls[control] != nil,
            fleet.nonFailingPct(control) == nil {
-            return ("Not counted", .cell)
+            return (Self.notCountedStatus, .cell)
         }
         let status = ragStatus(pct: fleet?.nonFailingPct(control))
         guard status.0 == "GREEN" else { return status }
         if (fleet?.controls[control]?.warning ?? 0) > 0 { return ("AMBER", .yellow) }
-        return fleet?.mostlyUnreported(control) == true ? ("Not counted", .cell) : status
+        return fleet?.mostlyUnreported(control) == true ? (Self.notCountedStatus, .cell) : status
     }
 
     /// Return RAG (RED/AMBER/GREEN) label and cell format for a percentage.
