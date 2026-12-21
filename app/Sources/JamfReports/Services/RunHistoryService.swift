@@ -93,8 +93,9 @@ enum RunHistoryService {
         guard let (data, truncated) = try? BoundedFile.readTail(url, limit: maxBytes) else {
             return []
         }
-        guard let text = String(data: data, encoding: .utf8) ??
-                         String(data: data, encoding: .isoLatin1) else { return [] }
+        let whole = BoundedFile.wholeLines(data, truncated: truncated)
+        guard let text = String(data: whole, encoding: .utf8) ??
+                         String(data: whole, encoding: .isoLatin1) else { return [] }
 
         var lines: [CLIBridge.LogLine] = []
         if truncated {

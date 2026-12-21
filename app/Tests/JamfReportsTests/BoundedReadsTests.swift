@@ -626,6 +626,31 @@ final class BoundedReadsTests: XCTestCase {
         XCTAssertLessThanOrEqual(staged.utf8.count, 5 * 1024 * 1024)
     }
 
+    /// The cut lands inside `token`, so the window starts at `en=<value>`, which no pattern
+    /// matches; a redacted bundle starts the tail at the first whole line.
+    func testRedactedBundleLogDropsTheLineTheTailCutStartedInside() throws {
+        let logs = root.appendingPathComponent("cut-logs", isDirectory: true)
+        let staging = root.appendingPathComponent("cut-staging", isDirectory: true)
+        try fm.createDirectory(at: logs, withIntermediateDirectories: true)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        let limit = 5 * 1024 * 1024
+        let cutLine = "en=SECRETVALUE1234\n"
+        let rest = String(repeating: "y", count: limit - cutLine.utf8.count - 1) + "\n"
+        let log = logs.appendingPathComponent("run.20260601T000000.log")
+        try Data(("first line\ntok" + cutLine + rest).utf8).write(to: log)
+        let stamp = Date(timeIntervalSince1970: 1_700_000_000)
+        try fm.setAttributes([.modificationDate: stamp], ofItemAtPath: log.path)
+        let entries = DiagnosticBundleService.collectLogs(
+            from: logs, into: staging, redactor: DiagnosticRedactor(), days: 7,
+            now: stamp.addingTimeInterval(3600))
+        XCTAssertEqual(entries.count, 1)
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("logs/run.20260601T000000.log"),
+            encoding: .utf8)
+        XCTAssertFalse(staged.contains("SECRETVALUE1234"))
+        XCTAssertTrue(staged.hasPrefix("yyyy"), String(staged.prefix(40)))
+    }
+
     func testCoreDashboardAndSchoolDashboardTreatAnUnreadableNewestFileAsNoCachedData() throws {
         let dataDir = root.appendingPathComponent("dash-data", isDirectory: true)
         try fifo(at: dataDir.appendingPathComponent("policy-status/policy-status_20991231T000000.json"))

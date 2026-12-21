@@ -1036,9 +1036,11 @@ enum DiagnosticBundleService {
         guard let url = sources.legacyCleanupLog,
               FileManager.default.fileExists(atPath: url.path) else { return [] }
         let arcname = LegacyResidueLog.fileName
-        guard let data = (try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024))?.data else {
+        guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
             return [.skipped(path: arcname, reason: "could not read log")]
         }
+        let data = redact
+            ? BoundedFile.wholeLines(tail.data, truncated: tail.truncated) : tail.data
         var content = String(decoding: data, as: UTF8.self)
         if redact {
             content = hidingLegacyLabelProfiles(in: content)
@@ -1094,12 +1096,16 @@ enum DiagnosticBundleService {
             guard values?.isRegularFile == true else { continue }
             if let mtime = values?.contentModificationDate, mtime < cutoff { continue }
             let relative = relativePath(of: url, under: logsDir)
-            let arcname = "logs/\(redactor?.redactWorkspaceNames(in: relative) ?? relative)"
+            let shown = redactor?.redactWorkspaceNames(in: relative) ?? relative
+            let arcname = "logs/" + shown.split(separator: "/")
+                .map { entryName(String($0), redactor: redactor) }.joined(separator: "/")
             // The tail of a log past the limit, as Run History reads it, not a skipped file.
-            guard let data = (try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024))?.data else {
+            guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
                 entries.append(.skipped(path: arcname, reason: "could not read log"))
                 continue
             }
+            let data = redactor == nil
+                ? tail.data : BoundedFile.wholeLines(tail.data, truncated: tail.truncated)
             var content = String(decoding: data, as: UTF8.self)
             // Same chain as LogRedactor.redactedForSharing, so shared and bundled logs match.
             if let redactor { content = redactor.redactText(LogRedactor.redact(content)) }
