@@ -433,7 +433,7 @@ final class ExistingCLISetupFlow {
                     exitCode: exit)
                 return exit
             } catch {
-                recorder?.record("[error] \(error.englishDescription)")
+                recorder?.record("[error] \(ConfigLoader.unreadableText(for: error))")
                 recorder?.finish(outcome: .failed, exitCode: 1)
                 throw error
             }
