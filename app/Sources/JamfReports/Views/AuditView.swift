@@ -205,6 +205,8 @@ struct AuditView: View {
     @State private var mobileFindingList: [AuditFinding] = []
     /// The profile's load and a scope reload both read the mobile findings: the later one paints.
     @State private var mobileReads = ReadSequence()
+    /// A saved-scope change that arrived while the load ran: read once the load lands.
+    @State private var scopeReloads = PendingReload()
     @State private var mobileScopeNote: FleetScopeNote?
 
     @State private var isRunningAudit = false
@@ -394,7 +396,7 @@ struct AuditView: View {
             loadDoctorReport()
         }
         .onChange(of: workspace.savedScopeLoadKey()) {
-            guard !workspace.demoMode, !isLoading else { return }
+            guard !workspace.demoMode, scopeReloads.request(whileLoading: isLoading) else { return }
             Task { await loadMobileFindings(profile: workspace.profile) }
         }
         .onChange(of: AutomationHealthModel.shared.openConfigDoctorRequested, initial: true) {
@@ -1366,6 +1368,8 @@ struct AuditView: View {
     /// when a save or a collect may have moved it (`savedScopeLoadKey`), without the loading
     /// card the reload of every other part brings.
     private func loadMobileFindings(profile: String) async {
+        // This read sees every scope change asked for so far; one asked for during it is kept.
+        _ = scopeReloads.take()
         let ticket = mobileReads.begin()
         let staleDays = workspace.configState.staleRule.days
         guard let mobile = await ScreenLoad.paint(
@@ -1591,6 +1595,7 @@ struct AuditView: View {
             lastHygieneDate = latestHygiene.modified
         }
         loadedKey = key
+        if scopeReloads.take() { await loadMobileFindings(profile: profile) }
     }
 
     /// PR-10 / threat-model T-11: scan the workspace's jamf-cli-data/<type>

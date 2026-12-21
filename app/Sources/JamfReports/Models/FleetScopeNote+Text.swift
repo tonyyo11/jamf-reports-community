@@ -3,9 +3,10 @@ import Foundation
 extension FleetScopeNote {
     /// The note a day's marker supports; nil for a day with no marker (the whole fleet). Macs
     /// are absent when the day counted none and could not scope any; mobile devices are
-    /// uncounted when the day has some and no key. `wholeFleet` names the figures of the surface
-    /// that count every device whatever the switch says (see `proWholeFleetFigures`); the
-    /// `security` shares join them when the day recorded them as whole fleet.
+    /// uncounted when the day has some and no key, or a key with no readable count. `wholeFleet`
+    /// names the figures of the surface that count every device whatever the switch says (see
+    /// `proWholeFleetFigures`); the `security` shares join them when the day recorded them as
+    /// whole fleet.
     init?(
         recorded: RecordedFleetScope?, hasMacs: Bool = true, hasMobile: Bool = false,
         wholeFleet: [String] = []
@@ -24,7 +25,7 @@ extension FleetScopeNote {
             wholeFleetFigures: (recorded.securityWholeFleet ? [L("Security Posture")] : [])
                 + wholeFleet,
             macsAbsent: !hasMacs && !macs,
-            mobileUncounted: hasMobile && !mobile,
+            mobileUncounted: hasMobile && (!mobile || recorded.mobileLeftOut == nil),
             macsLeftOutNoBinary: macs ? recorded.macsLeftOutNoBinary : nil)
     }
 

@@ -41,6 +41,30 @@ final class UXPolishQ4Tests: XCTestCase {
         )
     }
 
+    /// A link that leads nowhere is a config.yaml to refuse as a link, not no config.yaml: the
+    /// Overview's "Initialize" banner must not offer to create the file over it (`fileExists`
+    /// follows a link, so a dangling one read as absent).
+    func testADanglingConfigLinkIsAnInitializedWorkspace() throws {
+        let root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-test-initialized-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent("link-ws", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1) }
+            else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+            try? FileManager.default.removeItem(at: root)
+        }
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = "link-ws"
+        XCTAssertFalse(store.isWorkspaceInitialized, "no file")
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("config.yaml"),
+            withDestinationURL: workspace.appendingPathComponent("gone.yaml"))
+        XCTAssertTrue(store.isWorkspaceInitialized, "a dangling link")
+    }
+
     // MARK: - #7: Schedule run mode descriptions
 
     func testScheduleRunModeDisplayTitleNonEmpty() {

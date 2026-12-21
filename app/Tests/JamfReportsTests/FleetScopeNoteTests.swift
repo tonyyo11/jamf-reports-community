@@ -182,6 +182,25 @@ final class FleetScopeNoteTests: XCTestCase {
         XCTAssertFalse(noMobile.mobileUncounted)
     }
 
+    /// The writer's own key beside a count that does not read (the decoder keeps only counts of 0
+    /// and up) says the mobile devices were not counted, as a missing key does: the footnote's
+    /// eye stays crossed out. A day with no mobile devices has none to count and stays open.
+    func testAMobileKeyWithNoReadableCountIsUncountedNotNone() throws {
+        let json = Data("""
+            {"macsKey": "unmanaged-out", "mobileKey": "unmanaged-out",
+             "macsLeftOut": 0, "mobileLeftOut": -3}
+            """.utf8)
+        let marker = try JSONDecoder().decode(RecordedFleetScope.self, from: json)
+        XCTAssertNil(marker.mobileLeftOut, "the decoder drops a negative count")
+        let withMobile = try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: true))
+        XCTAssertTrue(withMobile.mobileUncounted)
+        XCTAssertFalse(withMobile.leftNothingOut)
+        XCTAssertEqual(ScopeFootnote.symbol([withMobile]), "eye.slash")
+        let noMobile = try XCTUnwrap(FleetScopeNote(recorded: marker, hasMobile: false))
+        XCTAssertFalse(noMobile.mobileUncounted)
+        XCTAssertEqual(ScopeFootnote.symbol([noMobile]), "eye")
+    }
+
     func testTheLogLineIsEnglishWithTheCountsOrTheirAbsence() {
         XCTAssertEqual(note().logLine, "unmanaged devices left out: Macs 4, mobile 2")
         XCTAssertEqual(

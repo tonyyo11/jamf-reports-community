@@ -419,11 +419,8 @@ struct ConfigView: View {
             return
         }
         let config = url.appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: config.path) else {
-            workspace.toast = Toast(
-                message: L("config.yaml does not exist yet — save first."),
-                style: .danger
-            )
+        if let refusal = ConfigFileReading.openRefusal(at: config) {
+            workspace.toast = Toast(message: refusal, style: .danger)
             return
         }
         SystemActions.open(config)

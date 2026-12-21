@@ -123,9 +123,11 @@ extension HtmlReport {
         guard let workspace else { return nil }
         let configURL = WorkspacePaths.workspaceURL(for: workspace)
             .appendingPathComponent("config.yaml")
-        guard FileManager.default.fileExists(atPath: configURL.path) else { return nil }
-        return EnvironmentProducts.headerLine(
-            EnvironmentProfiles.read(configURL: configURL, workspace: workspace.name))
+        guard ConfigLoader.isPresent(configURL) else { return nil }
+        let environment = EnvironmentProfiles.read(configURL: configURL, workspace: workspace.name)
+        // A config.yaml that did not load reads as the defaults, which are not its products.
+        guard environment.unreadable == nil else { return nil }
+        return EnvironmentProducts.headerLine(environment)
     }
 
     /// The version number in `text` ("jamf-cli version 1.31.1 (abc)" gives "1.31.1"); the

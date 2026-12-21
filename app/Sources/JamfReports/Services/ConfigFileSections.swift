@@ -158,10 +158,25 @@ enum ConfigFileReading: Equatable, Sendable {
     /// A sentence saying why there is nothing to list.
     case unavailable(String)
 
-    /// Whether there is a config.yaml to reveal in Finder, readable or not. Never in demo mode.
+    /// Whether there is a config.yaml to reveal in Finder, readable or not, a link included.
+    /// Never in demo mode.
     static func canReveal(at url: URL?, demoMode: Bool = false) -> Bool {
         guard !demoMode, let url else { return false }
-        return FileManager.default.fileExists(atPath: url.path)
+        return ConfigLoader.isPresent(url)
+    }
+
+    /// Why View YAML opens nothing, or nil when there is something to open. A link that leads
+    /// nowhere gets the link refusal's own sentence: a save refuses the link too, so "save
+    /// first" would send the person in a circle.
+    static func openRefusal(at url: URL) -> String? {
+        guard ConfigLoader.isPresent(url) else {
+            return L("config.yaml does not exist yet — save first.")
+        }
+        // `fileExists` follows the link, which is the question here: is there a file to open?
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return ConfigLoader.screenText(for: ConfigLoader.LoadError.linked(url, hard: false))
+        }
+        return nil
     }
 
     /// Demo mode reads no file and shows the demo workspace's nothing-to-show state.

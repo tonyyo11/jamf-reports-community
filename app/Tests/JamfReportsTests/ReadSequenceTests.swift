@@ -40,6 +40,48 @@ final class ReadSequenceTests: XCTestCase {
         XCTAssertEqual(painted, "only")
     }
 
+    /// A reload asked for while the screen's own load runs is kept, not dropped: the load may
+    /// have read the old source before the change that asked.
+    func testAReloadAskedForDuringTheLoadIsKeptUntilTheLoadLands() {
+        var reloads = PendingReload()
+        XCTAssertFalse(reloads.request(whileLoading: true), "not run now")
+        XCTAssertTrue(reloads.take(), "run once the load lands")
+        XCTAssertFalse(reloads.take(), "and only once")
+    }
+
+    func testAReloadAskedForOutsideTheLoadRunsAtOnceAndLeavesNothingPending() {
+        var reloads = PendingReload()
+        XCTAssertTrue(reloads.request(whileLoading: false))
+        XCTAssertFalse(reloads.take())
+    }
+
+    /// Audit's saved-scope reload asks the pending flag when the load runs, and the load takes it
+    /// after it has set its own key. The demo guard stays: demo mode reads no file.
+    func testAuditKeepsAScopeReloadAskedForDuringItsLoad() throws {
+        let text = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/AuditView.swift"),
+            encoding: .utf8)
+        let onChange = try XCTUnwrap(
+            text.range(of: ".onChange(of: workspace.savedScopeLoadKey())"))
+        let handler = String(text[onChange.upperBound...].prefix(400))
+        XCTAssertTrue(handler.contains("!workspace.demoMode"), "the demo guard stays")
+        XCTAssertTrue(
+            handler.contains("scopeReloads.request(whileLoading: isLoading)"),
+            "the notification is kept while the screen loads")
+        XCTAssertFalse(handler.contains("!isLoading else"), "no silent drop while loading")
+        XCTAssertTrue(
+            text.contains("        loadedKey = key\n        if scopeReloads.take()"),
+            "the load takes the kept reload once its own key is set")
+        let read = try XCTUnwrap(
+            text.range(of: "private func loadMobileFindings(profile: String) async {"))
+        XCTAssertTrue(
+            String(text[read.upperBound...].prefix(200)).contains("_ = scopeReloads.take()"),
+            "a read clears the asks made before it, so a collect's end does not read twice")
+    }
+
     /// The reloads this class covers each take a ticket before reading and ask it before painting.
     func testEveryUnstructuredReloadTakesATicket() throws {
         let views = URL(fileURLWithPath: #filePath)
