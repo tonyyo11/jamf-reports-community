@@ -17,14 +17,11 @@ enum AtomicInstall {
     static func install(
         _ staged: URL, at final: URL, replacingFolderIf replaceable: (URL) -> Bool = { _ in false }
     ) throws {
-        if isRealFolder(final) {
-            guard isRealFolder(staged) else { throw POSIXError(.EISDIR) }
-            // shortcut: checked, then swapped; a peer adding a file in between loses it.
-            guard replaceable(final) else { throw POSIXError(.ENOTEMPTY) }
-        }
         var lastError: Int32 = EEXIST
         for _ in 0..<2 {
             let exists = isEntry(final)
+            // Each pass: a folder that appeared at `final` since the last one is checked too.
+            if exists { try checkFolderSwap(staged, at: final, replaceable) }
             let flags = UInt32(exists ? RENAME_SWAP : RENAME_EXCL)
             if renamex_np(staged.path, final.path, flags) == 0 {
                 if exists { discard(staged) }
@@ -33,7 +30,7 @@ enum AtomicInstall {
             lastError = errno
             switch lastError {
             case EEXIST, ENOENT: continue  // something appeared or went in between: look again
-            case ENOTSUP, EINVAL: return try installByRename(staged, at: final)
+            case ENOTSUP, EINVAL: return try installByRename(staged, at: final, replaceable)
             default: throw POSIXError(POSIXErrorCode(rawValue: lastError) ?? .EIO)
             }
         }
@@ -104,11 +101,25 @@ enum AtomicInstall {
         }
     }
 
-    private static func installByRename(_ staged: URL, at final: URL) throws {
+    /// A real folder at `final` is swapped out only for a folder, and only one `replaceable`
+    /// accepts.
+    private static func checkFolderSwap(
+        _ staged: URL, at final: URL, _ replaceable: (URL) -> Bool
+    ) throws {
+        guard isRealFolder(final) else { return }
+        guard isRealFolder(staged) else { throw POSIXError(.EISDIR) }
+        // shortcut: checked, then swapped; a peer adding a file in between loses it.
+        guard replaceable(final) else { throw POSIXError(.ENOTEMPTY) }
+    }
+
+    private static func installByRename(
+        _ staged: URL, at final: URL, _ replaceable: (URL) -> Bool
+    ) throws {
         guard isEntry(final) else {
             guard rename(staged.path, final.path) == 0 else { throw posixError() }
             return
         }
+        try checkFolderSwap(staged, at: final, replaceable)
         let aside = stagedURL(for: final, isDirectory: false)
         guard rename(final.path, aside.path) == 0 else { throw posixError() }
         // A rename keeps the old mtime, which a sweep would read as stale at once.

@@ -1105,6 +1105,12 @@ private struct OutputTab: View {
                     )
                     Divider().background(Theme.Hairline.standard).padding(.vertical, 10)
                     outputToggleRow(
+                        title: L("Keep a copy with a fixed name for dashboards and scripts"),
+                        detail: L("Copied into the \(WorkspacePaths.latestFolderName) folder, named without the date"),
+                        isOn: $ws.configState.latestCopy
+                    )
+                    Divider().background(Theme.Hairline.standard).padding(.vertical, 10)
+                    outputToggleRow(
                         title: L("Auto-archive older runs"),
                         detail: L("Keep latest \(ws.configState.keepLatestRuns)"),
                         isOn: $ws.configState.archiveEnabled

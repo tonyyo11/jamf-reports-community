@@ -226,6 +226,16 @@ final class WorkspaceMergePlanTests: XCTestCase {
         XCTAssertEqual(counts["archiveSource"], 1)
     }
 
+    /// `Latest` repeats files already listed under their dated names, so a merge leaves it out.
+    func testReportsMergeSkipsTheLatestFolder() throws {
+        let r = "Generated Reports/"
+        try write("1", src, r + "new.xlsx")
+        try write("2", src, r + "Latest/jamf_report_x.xlsx")
+        try write("3", src, r + "Latest/jamf_report_x_csv/Devices.csv")
+        let counts = try XCTUnwrap(try plan().counts()[.reports])
+        XCTAssertEqual(counts["copy"], 1)
+    }
+
     func testRefusedReportsFolderIsUnreadable() throws {
         let elsewhere = root.appendingPathComponent("elsewhere")
         try fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)

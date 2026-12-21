@@ -98,6 +98,8 @@ struct ConfigState: Equatable, Sendable {
     var keepLatestRuns: String
     /// `output.file_prefix` as typed; blank means the default, `jamf`.
     var filePrefix: String = ""
+    /// `output.latest_copy`: also copy each run's files into `Latest`, named without the date.
+    var latestCopy: Bool = false
     var jamfCLIUseCachedData: Bool
     var jamfCLIRequireManifest: Bool
     var orgName: String
@@ -1089,6 +1091,7 @@ enum ConfigService {
             state.archiveEnabled = output.value(for: "archive_enabled")?.boolValue ?? state.archiveEnabled
             state.keepLatestRuns = string(output, "keep_latest_runs", fallback: state.keepLatestRuns)
             state.filePrefix = string(output, "file_prefix")
+            state.latestCopy = output.value(for: "latest_copy")?.boolValue ?? false
         }
 
         if let jamfCLI = root.value(for: "jamf_cli")?.mapping {
@@ -1152,6 +1155,11 @@ enum ConfigService {
         output.set("archive_enabled", value: .scalar(.bool(state.archiveEnabled)))
         setWholeNumbers(state, in: "output", to: &output)
         setFilePrefix(state.filePrefix, in: &output)
+        // A key the file never had stays absent while the switch is off, so a hand-edited file
+        // does not gain a line it did not ask for.
+        if state.latestCopy || output.value(for: "latest_copy") != nil {
+            output.set("latest_copy", value: .scalar(.bool(state.latestCopy)))
+        }
         root.set("output", value: .mapping(output))
 
         var jamfCLI = root.value(for: "jamf_cli")?.mapping ?? .init(entries: [])

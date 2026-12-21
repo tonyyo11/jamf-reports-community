@@ -27,7 +27,9 @@ The repository is `jamf-reports-community`. The app is featured in the
   Pro server's own certificate expiry. See
   [Dashboards](https://github.com/tonyyo11/jamf-reports-community/wiki/03-App-Dashboards).
 - **Reports** as Excel workbooks, self-contained HTML, PDF and CSV, from a template or your own
-  choice of sheets, with percentages to one decimal (`56.7%`) or as whole numbers (`57%`). See
+  choice of sheets, with percentages to one decimal (`56.7%`) or as whole numbers (`57%`), and,
+  if you switch it on, a copy of each run's files with a name that never changes for a dashboard
+  or script (Config › Output). See
   [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates).
 - **A switch for unmanaged devices**: leave the devices Jamf marks unmanaged out of the totals,
   shares and charts (Config › Output › Device scope), for Jamf Pro and Jamf School. Each screen and

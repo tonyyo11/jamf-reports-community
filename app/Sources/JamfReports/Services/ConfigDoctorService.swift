@@ -535,7 +535,7 @@ enum ConfigDoctorService {
     }
 
     /// true/false keys the decoder does not model, and `html.with_workbook`,
-    /// `output.csv_folder`, `notify.heartbeat`, `protect.backup_on_synced_storage`,
+    /// `output.csv_folder`, `output.latest_copy`, `notify.heartbeat`, `protect.backup_on_synced_storage`,
     /// `backup.pro_on_synced_storage`, `jamf_cli.keep_account_names` and
     /// `devices.exclude_unmanaged`, which it reads as off
     /// for any other value instead of failing the decode.
@@ -565,7 +565,7 @@ enum ConfigDoctorService {
         }
         let switches = [
             ["html", "track_history"], ["html", "with_workbook"], ["output", "csv_folder"],
-            ["notify", "heartbeat"],
+            ["output", "latest_copy"], ["notify", "heartbeat"],
             ["protect", "backup_on_synced_storage"], ["backup", "pro_on_synced_storage"],
             ["jamf_cli", "keep_account_names"], ["devices", "exclude_unmanaged"],
         ]
@@ -1426,6 +1426,9 @@ extension ConfigDoctorService {
             workspace?.appendingPathComponent("snapshots/summaries", isDirectory: true),
             workspace?.appendingPathComponent("automation", isDirectory: true),
             try? WorkspacePaths.outputDir(for: profile),
+            // `output.latest_copy` writes the same names from every Mac that runs.
+            (try? WorkspacePaths.outputDir(for: profile))?
+                .appendingPathComponent(WorkspacePaths.latestFolderName, isDirectory: true),
         ].compactMap { $0 }
         let conflicts = scanRoots.flatMap { CloudStorage.conflictCopies(in: $0) }
 
