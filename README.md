@@ -33,10 +33,13 @@ The repository is `jamf-reports-community`. The app is featured in the
   shares and charts (Config › Output › Device scope), for Jamf Pro and Jamf School. Each screen and
   report says how many it left out, and Trends marks the day you changed it. See
   [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates).
-- **History** from a daily snapshot: trend charts, and quarter or month reports with the start,
-  end and change for each figure. See
-  [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends)
-  and [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports).
+- **History** from a daily snapshot that a schedule takes in the background, with the app closed
+  (the Mac awake and logged in), and that several Macs can build into one history in a shared
+  team folder: trend charts, and quarter or month reports with the start, end and change for each
+  figure. See
+  [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends),
+  [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports)
+  and [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation).
 - **A Timeline for each device**: what changed on one Mac, iPhone or School device and when,
   built on this Mac from the snapshots you already keep (scheduled runs build the earlier days),
   plus a Changed filter on Devices. See

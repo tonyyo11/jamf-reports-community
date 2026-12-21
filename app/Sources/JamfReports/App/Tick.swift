@@ -149,6 +149,10 @@ func runTick(
     saveLastTick(state, to: environment.stateURL)
     let failures = TickFailureLog(profiles: profiles)
     defer { failures.finish() }
+    // One request for the runs, the gaps between them and the digest after them; a wake with
+    // nothing due asks for none.
+    if !due.isEmpty { RunActivity.begin("Scheduled run") }
+    defer { if !due.isEmpty { RunActivity.end() } }
     let result = await TickLoop.runDue(
         due, state: state, runNowLabels: runNowLabels, nowLabel: nowLabel,
         clock: environment.clock,
@@ -321,7 +325,9 @@ func runScheduleExclusively(
     onGiveUp: (@Sendable () -> Void)? = nil
 ) async -> ScheduleRunOutcome? {
     let giveUp = onGiveUp ?? lockGiveUp(.scheduledRun, workspaces: { workspaces(of: schedule) })
-    let outcome = await lock.holdingForRun(limit: limit, onGiveUp: giveUp) {
+    let outcome = await lock.holdingForRun(
+        limit: limit, onGiveUp: giveUp, activity: "Scheduled run"
+    ) {
         await runSchedule(schedule, verbose: verbose)
     }
     if outcome == nil {

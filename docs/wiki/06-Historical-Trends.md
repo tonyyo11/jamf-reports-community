@@ -4,6 +4,18 @@ Jamf Pro shows you current state. A reporting program needs point-in-time histor
 project's model is simple: save a snapshot every run, then build timelines from those
 snapshots later. Jamf will not reconstruct past state for you on demand.
 
+**Who takes the snapshot.** A daily schedule under Automation takes it: the Freshness schedule,
+which the **Keep data fresh automatically** switch in setup turns on (it is on by default) and
+which you can also turn on later under Automation. It runs from the bundled background item
+whether or not the app is open, as long as the Mac is awake and logged in. If the Mac was asleep
+at the scheduled time, its next wake takes that day's snapshot (see
+[Missed and on-demand runs](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation#missed-and-on-demand-runs));
+a day the Mac stayed off has none. Pressing Refresh in the app takes one too. A shared team
+folder pools the history of several Macs: see
+[Shared workspace: several Macs, one history](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#shared-workspace-several-macs-one-history)
+and
+[Adding another Mac](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#adding-another-mac).
+
 ## The Trends screen
 
 ![Historical Trends](images/historical-trends.png)

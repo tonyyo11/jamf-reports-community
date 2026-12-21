@@ -945,6 +945,7 @@ struct TickLock: Sendable {
         beatEvery interval: Duration = TickLock.heartbeatInterval,
         limit: Duration = TickLock.heartbeatLimit,
         onGiveUp: (@Sendable () -> Void)? = nil,
+        activity run: String = "Run",
         isolation: isolated (any Actor)? = #isolation,
         _ body: () async throws -> T
     ) async rethrows -> T? {
@@ -952,10 +953,17 @@ struct TickLock: Sendable {
         case .heldElsewhere:
             return nil
         case .writeFailed:
+            RunActivity.begin(run)
+            defer { RunActivity.end() }
             return try await body()
         case .acquired(let hold):
             let beats = hold.heartbeat(every: interval, limit: limit, onGiveUp: onGiveUp)
-            defer { hold.release() }
+            // Not tied to the lock: a body that outlives the give-up is still a run.
+            RunActivity.begin(run)
+            defer {
+                RunActivity.end()
+                hold.release()
+            }
             do {
                 let result = try await Self.$bodyHold.withValue(hold) { try await body() }
                 beats.cancel()

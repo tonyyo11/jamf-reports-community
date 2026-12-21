@@ -30,7 +30,8 @@ extension CLIBridge {
         /// server and writes nothing to a workspace, but no collect or report may run beside it.
         case timing
 
-        /// English: it is read only by log lines.
+        /// English: it is read only by log lines and by `RunActivity`'s power-assertion reason,
+        /// which `pmset -g assertions` shows.
         var label: String {
             switch self {
             case .collect: "Collect"
@@ -148,10 +149,12 @@ extension CLIBridge {
         }
         holdPurpose = purpose
         holdSerial += 1
+        RunActivity.begin(purpose.label)
         return Hold(id: holdSerial, claimed: claimed)
     }
 
     private static func endHold(_ hold: Hold) {
+        RunActivity.end()
         holdPurpose = nil
         guard let claimed = hold.claimed else { return }
         claimed.beats.cancel()

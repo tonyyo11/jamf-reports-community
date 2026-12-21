@@ -143,6 +143,15 @@ final class HeadlessRunTickLockTests: XCTestCase {
         XCTAssertTrue(lock.namesNoHolder)
     }
 
+    /// The power request a `--scheduled-run` takes names the run, not the generic default.
+    func testAScheduledRunNamesItsKindInThePowerRequest() async throws {
+        _ = try makeWorkspace()
+        let log = recordRunActivity()
+        let lock = TickLock(url: TickLock.defaultURL)
+        _ = await runScheduleExclusively(schedule(), verbose: false, lock: lock)
+        XCTAssertEqual(log.values, ["begin: Scheduled run in progress", "end"])
+    }
+
     // MARK: - TickLock.holdingForRun
 
     private func temporaryLock() -> TickLock {

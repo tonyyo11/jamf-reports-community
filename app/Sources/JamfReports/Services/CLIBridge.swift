@@ -2079,7 +2079,11 @@ try await ReportEngine.inventoryCSV(
         },
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> BackupRun {
-        try await AttentionLog.recording(profile: profile) {
+        // Back up now takes no tick lock, so it asks on its own; inside a scheduled run it joins
+        // that run's request.
+        RunActivity.begin("Backup")
+        defer { RunActivity.end() }
+        return try await AttentionLog.recording(profile: profile) {
             try await backupRecording(
                 profile: profile, label: label, timeout: timeout,
                 protectTimeout: protectTimeout, _testExecutable: _testExecutable,
