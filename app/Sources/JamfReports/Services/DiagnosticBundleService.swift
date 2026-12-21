@@ -65,6 +65,11 @@ final class DiagnosticRedactor {
     private let emailRE: NSRegularExpression
     private let serialRE: NSRegularExpression
     private let homePathRE: NSRegularExpression
+    /// This user's home when it is not under `/Users`, which `homePathRE` covers.
+    private let otherHomeRE: NSRegularExpression?
+    /// The part of a sync folder's name after its provider, which often holds the organisation
+    /// (`OneDrive-Contoso`, `~/OneDrive - Contoso`).
+    private let syncFolderRE: NSRegularExpression
     private let ipv4RE: NSRegularExpression
     private let phoneE164RE: NSRegularExpression
     private let phoneNANPRE: NSRegularExpression
@@ -122,7 +127,8 @@ final class DiagnosticRedactor {
         redactSerials: Bool = true,
         redactEmails: Bool = true,
         redactDeviceNames: Bool = true,
-        redactUsernames: Bool = true
+        redactUsernames: Bool = true,
+        home: String = FileManager.default.homeDirectoryForCurrentUser.path
     ) {
         self.redactHostnames = redactHostnames
         self.redactSerials = redactSerials
@@ -140,6 +146,10 @@ final class DiagnosticRedactor {
             #"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"#)
         self.serialRE = Self.mustCompile(#"\b[B-DF-HJ-NP-TV-Z0-9]{10,12}\b"#)
         self.homePathRE = Self.mustCompile(#"(/Users/)([A-Za-z0-9._-]+)"#)
+        self.otherHomeRE = home.count < 2 || home.hasPrefix("/Users/") ? nil : Self.mustCompile(
+            NSRegularExpression.escapedPattern(for: home) + #"(?![A-Za-z0-9._-])"#)
+        self.syncFolderRE = Self.mustCompile(
+            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)([^/"'\n]+)"#)
         // The lookarounds keep a version such as `v1.2.3.4` or `1.2.3.4.5` out of the match.
         self.ipv4RE = Self.mustCompile(
             #"(?<![\w.\-])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"#
@@ -213,6 +223,12 @@ final class DiagnosticRedactor {
             out = replaceMatches(serialRE, in: out) { g in self.placeholder("serial", g[0] ?? "") }
         }
         if redactUsernames {
+            if let otherHomeRE {
+                out = replaceMatches(otherHomeRE, in: out) { _ in "~" }
+            }
+            out = replaceMatches(syncFolderRE, in: out) { g in
+                (g[1] ?? "") + (g[2] ?? "") + self.placeholder("org", g[3] ?? "")
+            }
             out = replaceMatches(homePathRE, in: out) { g in
                 (g[1] ?? "") + self.placeholder("user", g[2] ?? "")
             }
