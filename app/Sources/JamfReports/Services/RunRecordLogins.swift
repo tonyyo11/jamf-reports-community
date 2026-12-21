@@ -8,9 +8,8 @@ struct RunRecordLogins: Sendable {
 
     /// A login that is one of these words, or a log word, is hidden only where a line names it
     /// (`for <login>`, `profile <login>`, a quoted name), so the word stays everywhere else.
-    private static let productWords: Set<String> = [
-        "jamf", "pro", "protect", "school", "platform", "security", "cloud",
-    ]
+    private static let productWords = Set(
+        "jamf pro protect school platform security cloud".split(separator: " ").map(String.init))
 
     /// A login inside a longer name or a host name is not this login; a sentence's period is.
     private static let notAfter = #"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"#
