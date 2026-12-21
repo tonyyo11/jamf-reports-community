@@ -1,4 +1,5 @@
 import XCTest
+import os
 
 @testable import JamfReports
 
@@ -34,7 +35,8 @@ final class WorkspaceMergeOlderBackupsTests: XCTestCase {
 
     private func write(_ text: String, _ ws: String, _ rel: String) throws {
         let file = url(ws, rel)
-        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try text.write(to: file, atomically: true, encoding: .utf8)
     }
 
@@ -76,9 +78,11 @@ final class WorkspaceMergeOlderBackupsTests: XCTestCase {
 
     func testOnlyAHiddenRealFolderWithAUUIDMarkerIsAHalfCopy() throws {
         try fm.createDirectory(at: staged("scheduled-2"), withIntermediateDirectories: true)
-        try fm.createDirectory(at: staged("scheduled-2", "not-a-uuid"), withIntermediateDirectories: true)
+        try fm.createDirectory(
+            at: staged("scheduled-2", "not-a-uuid"), withIntermediateDirectories: true)
         // A link at a staging name is never counted or followed.
-        try fm.createSymbolicLink(at: staged("scheduled-1"), withDestinationURL: url(src, "backups"))
+        try fm.createSymbolicLink(
+            at: staged("scheduled-1"), withDestinationURL: url(src, "backups"))
         // A file at a staging name is not a folder copy.
         try write("x", tgt, "backups/.scheduled-2.tmp-\(UUID().uuidString)")
         let note = try XCTUnwrap(WorkspaceMergeExecutor.olderBackups(of: try olderPlan()))
@@ -109,8 +113,9 @@ final class WorkspaceMergeOlderBackupsTests: XCTestCase {
     func testALinkedBackupsFolderIsNotListed() throws {
         let real = url(tgt, "real-backups")
         try fm.createDirectory(at: real, withIntermediateDirectories: true)
-        try fm.createDirectory(at: real.appendingPathComponent(".scheduled-1.tmp-\(UUID().uuidString)"),
-                               withIntermediateDirectories: true)
+        try fm.createDirectory(
+            at: real.appendingPathComponent(".scheduled-1.tmp-\(UUID().uuidString)"),
+            withIntermediateDirectories: true)
         try fm.createSymbolicLink(at: url(tgt, "backups"), withDestinationURL: real)
         XCTAssertNil(AtomicInstall.stagedFolders(for: url(tgt, "backups/scheduled-1")))
         XCTAssertNil(WorkspaceMergeExecutor.olderBackups(of: try olderPlan()))
@@ -135,7 +140,8 @@ final class WorkspaceMergeOlderBackupsTests: XCTestCase {
             XCTFail("stopAfter must stop the run")
         } catch is CancellationError {}
         let pending = try XCTUnwrap(WorkspaceMergeJournal.pending(
-            target: tgt, appSupport: root.appendingPathComponent(".app-support", isDirectory: true)))
+            target: tgt,
+            appSupport: root.appendingPathComponent(".app-support", isDirectory: true)))
         XCTAssertEqual(pending.done, 1)
         try await WorkspaceMergeExecutor.run(pending, deps: deps())
         let note = try XCTUnwrap(WorkspaceMergeExecutor.olderBackups(of: pending.plan))
@@ -149,7 +155,8 @@ final class WorkspaceMergeModelOlderBackupsTests: XCTestCase {
     private let plan = WorkspaceMergePlan(
         source: "Acme-P", target: "Acme", stamp: "20261105-120000",
         mergedFolder: "/tmp/_merged/Acme-P-20261105-120000",
-        steps: [.init(area: .config, action: .tail(.moveSource), source: "a", target: "b", archive: nil)],
+        steps: [.init(
+            area: .config, action: .tail(.moveSource), source: "a", target: "b", archive: nil)],
         differingConfigKeys: [], outsideSourceFolder: [])
 
     private func model(
@@ -158,7 +165,9 @@ final class WorkspaceMergeModelOlderBackupsTests: XCTestCase {
         let plan = plan
         return WorkspaceMergeModel(target: "Acme", deps: .init(
             hostVerdict: { _, _ in .same }, makePlan: { _, _ in plan },
-            run: { _, _ in if fail { throw WorkspaceMergeExecutor.RunError.step(index: 0, reason: "x") } },
+            run: { _, _ in
+                if fail { throw WorkspaceMergeExecutor.RunError.step(index: 0, reason: "x") }
+            },
             pending: { _ in WorkspaceMergeJournal(plan: plan, done: 0) },
             olderBackups: { _ in note }))
     }
@@ -169,6 +178,23 @@ final class WorkspaceMergeModelOlderBackupsTests: XCTestCase {
         await finished.resume()
         XCTAssertEqual(finished.phase, .finished(mergedFolder: plan.mergedFolder))
         XCTAssertEqual(finished.olderBackups, note)
+    }
+
+    /// The note is asked about the journal's own plan: the one a 2.12.0 build wrote, with its
+    /// `copyFolder` steps, not a plan this build would make for the same two workspaces.
+    func testResumeAsksTheNoteAboutTheJournalsPlan() async {
+        var legacy = plan
+        legacy.steps.insert(
+            .init(area: .backups, action: .copyFolder, source: "s", target: "t", archive: nil),
+            at: 0)
+        let older = legacy, seen = OSAllocatedUnfairLock<[WorkspaceMergePlan]>(initialState: [])
+        let resumed = WorkspaceMergeModel(target: "Acme", deps: .init(
+            hostVerdict: { _, _ in .same },
+            makePlan: { _, _ in XCTFail("made a plan"); return older },
+            run: { _, _ in }, pending: { _ in WorkspaceMergeJournal(plan: older, done: 1) },
+            olderBackups: { plan in seen.withLock { $0.append(plan) }; return nil }))
+        await resumed.resume()
+        XCTAssertEqual(seen.withLock { $0 }, [older])
     }
 
     func testAMergeThatStoppedHasNoNote() async {

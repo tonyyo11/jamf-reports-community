@@ -179,7 +179,8 @@ enum AtomicInstall {
         var info = stat()
         if lstat(parent.path, &info) != 0 { return errno == ENOENT ? [] : nil }
         // A link or a file at the parent is not a folder to list: the caller says "unknown".
-        guard info.st_mode & S_IFMT == S_IFDIR, access(parent.path, R_OK | X_OK) == 0 else { return nil }
+        guard info.st_mode & S_IFMT == S_IFDIR,
+              access(parent.path, R_OK | X_OK) == 0 else { return nil }
         var unreadable = false
         guard let entries = FileManager.default.enumerator(
             at: parent, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants],
@@ -193,7 +194,8 @@ enum AtomicInstall {
             guard name.hasPrefix(".") else { continue }
             hidden += 1
             if hidden > maxStagingEntriesRead { return nil }
-            if name.hasPrefix(prefix), UUID(uuidString: String(name.dropFirst(prefix.count))) != nil,
+            if name.hasPrefix(prefix),
+               UUID(uuidString: String(name.dropFirst(prefix.count))) != nil,
                isRealFolder(url) { found.append(url) }
         }
         return unreadable ? nil : found
