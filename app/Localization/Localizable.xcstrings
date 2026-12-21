@@ -164,6 +164,46 @@
         }
       }
     },
+    "  in config.yaml: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  in config.yaml: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  en config.yaml: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  dans config.yaml : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  in config.yaml: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  config.yaml の値: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "  no config.yaml: %@"
+          }
+        }
+      }
+    },
     "  in use: %@" : {
       "localizations" : {
         "de" : {
@@ -34028,6 +34068,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Já existe um perfil do jamf-cli chamado %@ que não foi criado pelo Add environments deste app, ou ele está em uso (está em uma conexão, tem um espaço de trabalho ou não é um perfil da Platform). Registrá-lo sobrescreveria suas credenciais. Escolha outro rótulo."
+          }
+        }
+      }
+    },
+    "A later change to a pinned value waits for your Confirm." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine spätere Änderung eines fixierten Werts wartet auf Ihre Bestätigung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cambio posterior de un valor fijado espera su confirmación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une modification ultérieure d’une valeur épinglée attend votre confirmation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una modifica successiva di un valore fissato attende la sua conferma."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定された値のその後の変更は、あなたの確認を待ちます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma alteração posterior de um valor fixado espera a sua confirmação."
           }
         }
       }
@@ -85772,6 +85852,86 @@
         }
       }
     },
+    "Held until you Confirm. Until then every screen, report and run on this Mac uses the safe value for the key (the workspace's Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no logo, and so on):" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurückgehalten, bis Sie bestätigen. Bis dahin verwendet jeder Bildschirm, jeder Bericht und jeder Lauf auf diesem Mac den sicheren Wert für den Schlüssel (den Ordner „Generated Reports“ des Arbeitsbereichs, Archivieren statt Löschen, kein Webhook-Versand, keine Protect-Erfassung, kein Logo und so weiter):"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retenido hasta que lo confirme. Mientras tanto, cada pantalla, informe y ejecución de este Mac usa el valor seguro de la clave (la carpeta Generated Reports del espacio de trabajo, archivar en lugar de eliminar, sin envío de webhook, sin recopilación de Protect, sin logotipo, etc.):"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retenu jusqu’à votre confirmation. D’ici là, chaque écran, rapport et exécution de ce Mac utilise la valeur sûre de la clé (le dossier Generated Reports de l’espace de travail, archivage au lieu de suppression, aucun envoi de webhook, aucune collecte Protect, aucun logo, etc.) :"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trattenuto finché non lo conferma. Nel frattempo ogni schermata, report ed esecuzione su questo Mac usa il valore sicuro per la chiave (la cartella Generated Reports dello spazio di lavoro, archiviazione invece di eliminazione, nessun invio di webhook, nessuna raccolta Protect, nessun logo e così via):"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認するまで保留されます。それまでこのMacのすべての画面、レポート、実行は、そのキーの安全な値（ワークスペースの Generated Reports フォルダ、削除ではなくアーカイブ、Webhook送信なし、Protect収集なし、ロゴなど）を使います。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retido até você confirmar. Até lá, cada tela, relatório e execução neste Mac usa o valor seguro da chave (a pasta Generated Reports do espaço de trabalho, arquivar em vez de excluir, sem envio de webhook, sem coleta do Protect, sem logotipo e assim por diante):"
+          }
+        }
+      }
+    },
+    "Held until you Confirm: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurückgehalten, bis Sie bestätigen: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retenido hasta que lo confirme: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retenu jusqu’à votre confirmation : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trattenuto finché non lo conferma: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認するまで保留: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retido até você confirmar: %@"
+          }
+        }
+      }
+    },
     "Hide %@" : {
       "localizations" : {
         "de" : {
@@ -90166,6 +90326,46 @@
         }
       }
     },
+    "It stays pinned on this Mac once saved. config.yaml is not changed and nothing is confirmed; a changed value waits for your Confirm." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Speichern bleibt die Fixierung auf diesem Mac bestehen. config.yaml wird nicht geändert und nichts wird bestätigt; ein geänderter Wert wartet auf Ihre Bestätigung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez guardado, queda fijado en este Mac. config.yaml no se modifica y no se confirma nada; un valor modificado espera su confirmación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois enregistré, il reste épinglé sur ce Mac. config.yaml n’est pas modifié et rien n’est confirmé ; une valeur modifiée attend votre confirmation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una volta salvato, resta fissato su questo Mac. config.yaml non viene modificato e nulla viene confermato; un valore modificato attende la sua conferma."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存すると、このMacでは固定されたままになります。config.yamlは変更されず、何も確認済みにはなりません。変更された値はあなたの確認を待ちます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de salvo, permanece fixado neste Mac. O config.yaml não é alterado e nada é confirmado; um valor alterado espera a sua confirmação."
+          }
+        }
+      }
+    },
     "Items in diagnostics/ in this workspace: %@. Earlier versions wrote bundles here with less redaction than today's." : {
       "localizations" : {
         "de" : {
@@ -94346,6 +94546,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tempo limite de keep-alive esgotado"
+          }
+        }
+      }
+    },
+    "Kept in use and listed for review: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleibt in Gebrauch und wird zur Prüfung aufgelistet: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se mantiene en uso y se lista para su revisión: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reste en usage et est listé pour vérification : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resta in uso ed è elencato per la revisione: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのまま使用し、確認のため一覧表示: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua em uso e é listado para revisão: %@"
+          }
+        }
+      }
+    },
+    "Kept in use, and listed once for you to review:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleibt in Gebrauch und wird Ihnen einmal zur Prüfung aufgelistet:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se mantiene en uso y se lista una vez para que lo revise:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reste en usage et est listé une fois pour que vous le vérifiiez :"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resta in uso e viene elencato una volta perché lo riveda:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのまま使用され、確認のため一度だけ一覧表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua em uso e é listado uma vez para você revisar:"
           }
         }
       }
@@ -116747,6 +117027,46 @@
         }
       }
     },
+    "Not saved: what would be held changed since this row was shown. Check the row, then try again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gespeichert: Was zurückgehalten würde, hat sich geändert, seit diese Zeile angezeigt wurde. Prüfen Sie die Zeile und versuchen Sie es erneut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No guardado: lo que se retendría ha cambiado desde que se mostró esta fila. Revise la fila e inténtelo de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non enregistré : ce qui serait retenu a changé depuis l’affichage de cette ligne. Vérifiez la ligne, puis réessayez"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non salvato: ciò che verrebbe trattenuto è cambiato da quando questa riga è stata mostrata. Controlli la riga e riprovi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存されませんでした: この行が表示されてから、保留される内容が変更されました。行を確認して、もう一度お試しください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não salvo: o que seria retido mudou desde que esta linha foi exibida. Verifique a linha e tente novamente"
+          }
+        }
+      }
+    },
     "Not selected" : {
       "localizations" : {
         "de" : {
@@ -117313,6 +117633,46 @@
         }
       }
     },
+    "Nothing in config.yaml is held now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derzeit wird nichts aus config.yaml zurückgehalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no se retiene nada de config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien dans config.yaml n’est retenu pour le moment."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al momento non viene trattenuto nulla di config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在、config.yamlの内容は保留されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No momento, nada do config.yaml está retido."
+          }
+        }
+      }
+    },
     "Nothing in scope" : {
       "localizations" : {
         "de" : {
@@ -117509,6 +117869,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada a fazer: nenhum fator de risco nem lacuna de gerenciamento."
+          }
+        }
+      }
+    },
+    "Nothing to do: this Mac already pins this workspace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts zu tun: Dieser Mac fixiert diesen Arbeitsbereich bereits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada que hacer: este Mac ya fija este espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à faire : ce Mac épingle déjà cet espace de travail"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niente da fare: questo Mac ha già fissato questo spazio di lavoro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必要な操作はありません: このMacはすでにこのワークスペースを固定しています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada a fazer: este Mac já fixa este espaço de trabalho"
           }
         }
       }
@@ -123497,6 +123897,46 @@
         }
       }
     },
+    "Optional: treat this workspace as shared on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional: Diesen Arbeitsbereich auf diesem Mac als geteilt behandeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional: tratar este espacio de trabajo como compartido en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif : traiter cet espace de travail comme partagé sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facoltativo: tratta questo spazio di lavoro come condiviso su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任意: このワークスペースをこのMacで共有として扱う"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional: tratar este espaço de trabalho como compartilhado neste Mac"
+          }
+        }
+      }
+    },
     "Optionally connect Jamf Protect. It is skippable — you can add it later from Data Sources. Jamf School uses its own workspace." : {
       "localizations" : {
         "de" : {
@@ -127438,6 +127878,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fixada"
+          }
+        }
+      }
+    },
+    "Pinned on this Mac, though the folder is not seen as shared" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac fixiert, obwohl der Ordner nicht als geteilt erkannt wird"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fijado en este Mac, aunque la carpeta no se detecta como compartida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épinglé sur ce Mac, bien que le dossier ne soit pas détecté comme partagé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fissato su questo Mac, anche se la cartella non risulta condivisa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacで固定済み（フォルダは共有として検出されていません）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixado neste Mac, embora a pasta não seja detectada como compartilhada"
           }
         }
       }
@@ -159714,6 +160194,46 @@
         }
       }
     },
+    "The app does not see this folder as shared, so a change to config.yaml by someone else takes effect on the next run. If other people write to it in a way the app cannot detect (File Sharing from this Mac, a sync tool that leaves no marker), treat it as shared: this Mac then keeps its own copy of the values that matter and asks you to Confirm a change before using it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App erkennt diesen Ordner nicht als geteilt, daher gilt eine Änderung an config.yaml durch jemand anderen ab dem nächsten Lauf. Wenn andere Personen auf eine Weise darauf schreiben, die die App nicht erkennen kann (Dateifreigabe von diesem Mac, ein Synchronisierungswerkzeug ohne Markierung), behandeln Sie ihn als geteilt: Dieser Mac behält dann eine eigene Kopie der wichtigen Werte und bittet Sie, eine Änderung zu bestätigen, bevor sie verwendet wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no detecta esta carpeta como compartida, así que un cambio de otra persona en config.yaml surte efecto en la siguiente ejecución. Si otras personas escriben en ella de una forma que la app no puede detectar (Compartir archivos desde este Mac, una herramienta de sincronización que no deja marca), trátela como compartida: este Mac conserva entonces su propia copia de los valores importantes y le pide confirmar un cambio antes de usarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne détecte pas ce dossier comme partagé : une modification de config.yaml par quelqu’un d’autre prend donc effet à l’exécution suivante. Si d’autres personnes y écrivent d’une manière que l’app ne peut pas détecter (partage de fichiers depuis ce Mac, outil de synchronisation sans marqueur), traitez-le comme partagé : ce Mac conserve alors sa propre copie des valeurs importantes et vous demande de confirmer une modification avant de l’utiliser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non rileva questa cartella come condivisa, quindi una modifica a config.yaml da parte di un’altra persona ha effetto alla prossima esecuzione. Se altre persone vi scrivono in un modo che l’app non può rilevare (Condivisione file da questo Mac, uno strumento di sincronizzazione senza indicatore), la tratti come condivisa: questo Mac conserva allora una propria copia dei valori importanti e le chiede di confermare una modifica prima di usarla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフォルダは共有として検出されていないため、他の人によるconfig.yamlの変更は次回の実行で有効になります。アプリが検出できない方法（このMacからのファイル共有、目印を残さない同期ツールなど）で他の人が書き込む場合は、共有として扱ってください。このMacは重要な値の独自のコピーを保持し、変更を使う前に確認を求めます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não detecta esta pasta como compartilhada, então uma alteração de outra pessoa no config.yaml entra em vigor na próxima execução. Se outras pessoas escrevem nela de um jeito que o app não consegue detectar (Compartilhamento de Arquivos deste Mac, uma ferramenta de sincronização que não deixa marca), trate-a como compartilhada: este Mac passa a manter uma cópia própria dos valores importantes e pede que você confirme uma alteração antes de usá-la."
+          }
+        }
+      }
+    },
     "The app now judges every mobile device against its own platform's releases, Apple TV and Vision Pro included. Before, only iPhones and iPads were judged." : {
       "localizations" : {
         "de" : {
@@ -164552,6 +165072,46 @@
         }
       }
     },
+    "This Mac pins this workspace's config.yaml, so a changed value that matters waits for your Confirm. The app does not see the folder as shared: the pin came from treating it as shared, or from a time it looked shared. It stays pinned on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac fixiert die config.yaml dieses Arbeitsbereichs, daher wartet ein geänderter wichtiger Wert auf Ihre Bestätigung. Die App erkennt den Ordner nicht als geteilt: Die Fixierung stammt daher, dass er als geteilt behandelt wurde oder zu einer Zeit geteilt erschien. Sie bleibt auf diesem Mac bestehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac fija el config.yaml de este espacio de trabajo, así que un valor importante que cambie espera su confirmación. La app no detecta la carpeta como compartida: la fijación viene de haberla tratado como compartida, o de un momento en que lo parecía. Queda fijado en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac épingle le config.yaml de cet espace de travail : une valeur importante modifiée attend donc votre confirmation. L’app ne détecte pas le dossier comme partagé : l’épinglage vient du fait de l’avoir traité comme partagé, ou d’un moment où il le paraissait. Il reste épinglé sur ce Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac fissa il config.yaml di questo spazio di lavoro, quindi un valore importante modificato attende la sua conferma. L’app non rileva la cartella come condivisa: il blocco deriva dall’averla trattata come condivisa, o da un momento in cui sembrava tale. Resta fissato su questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacはこのワークスペースのconfig.yamlを固定しているため、重要な値が変更されるとあなたの確認を待ちます。フォルダは共有として検出されていません。固定は、共有として扱ったとき、または共有に見えていた時期に行われたものです。このMacでは固定されたままになります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac fixa o config.yaml deste espaço de trabalho, então um valor importante alterado espera a sua confirmação. O app não detecta a pasta como compartilhada: a fixação veio de tratá-la como compartilhada, ou de uma época em que ela parecia ser. Permanece fixado neste Mac."
+          }
+        }
+      }
+    },
     "This Mac runs %@; others report %@. Versions before 2.7.0 order snapshots by modification date, which a sync provider rewrites, and prune backups without checking whose they are." : {
       "localizations" : {
         "de" : {
@@ -165998,6 +166558,46 @@
         }
       }
     },
+    "This stays pinned on this Mac: there is no way back from the app. config.yaml is not changed and nothing is confirmed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Fixierung bleibt auf diesem Mac bestehen: Aus der App gibt es keinen Weg zurück. config.yaml wird nicht geändert und nichts wird bestätigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda fijado en este Mac: desde la app no hay vuelta atrás. config.yaml no se modifica y no se confirma nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste épinglé sur ce Mac : l’app ne permet pas de revenir en arrière. config.yaml n’est pas modifié et rien n’est confirmé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resta fissato su questo Mac: dall’app non si può tornare indietro. config.yaml non viene modificato e nulla viene confermato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacでは固定されたままになり、アプリから元に戻すことはできません。config.yamlは変更されず、何も確認済みにはなりません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanece fixado neste Mac: não há como voltar atrás pelo app. O config.yaml não é alterado e nada é confirmado."
+          }
+        }
+      }
+    },
     "This turns off protect in this workspace's config.yaml and removes the profile name from it. The jamf-cli profile is not removed." : {
       "localizations" : {
         "de" : {
@@ -166532,6 +167132,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este espaço de trabalho é %@. Um backup do Protect contém configurações de ação com cabeçalhos de requisição e ajustes de encaminhamento de dados, então os backups aqui incluem apenas o Jamf Pro."
+          }
+        }
+      }
+    },
+    "This workspace is now pinned on this Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich ist jetzt auf diesem Mac fixiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo ahora está fijado en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail est maintenant épinglé sur ce Mac"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro è ora fissato su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースをこのMacで固定しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho agora está fixado neste Mac"
           }
         }
       }
@@ -168382,6 +169022,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acompanhado no Jamf Pro"
+          }
+        }
+      }
+    },
+    "Treat as shared" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als geteilt behandeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratar como compartido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traiter comme partagé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratta come condiviso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有として扱う"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratar como compartilhado"
+          }
+        }
+      }
+    },
+    "Treat as shared…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als geteilt behandeln…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratar como compartido…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traiter comme partagé…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratta come condiviso…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有として扱う…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratar como compartilhado…"
+          }
+        }
+      }
+    },
+    "Treat this workspace as shared on this Mac?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Arbeitsbereich auf diesem Mac als geteilt behandeln?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Tratar este espacio de trabajo como compartido en este Mac?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traiter cet espace de travail comme partagé sur ce Mac ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trattare questo spazio di lavoro come condiviso su questo Mac?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースをこのMacで共有として扱いますか?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tratar este espaço de trabalho como compartilhado neste Mac?"
           }
         }
       }

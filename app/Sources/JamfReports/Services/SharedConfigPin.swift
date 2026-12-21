@@ -726,14 +726,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// writes nothing: the pin a first sight or an upgrade would write is only compared against.
     static func check(
         profile: String, appSupport: URL = AppSupport.directory(), persist: Bool = true,
-        origin: FirstSightOrigin? = nil, syncProbe: CloudStorage.SyncProbe = .live
+        origin: FirstSightOrigin? = nil, syncProbe: CloudStorage.SyncProbe = .live,
+        treatingAsShared: Bool = false
     ) -> Check {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return Check(workspace: nil, pinned: nil, drifts: [], isLocal: true)
         }
         let current: SharedConfigPin
         switch sharedCurrent(
-            profile: profile, workspace: workspace, appSupport: appSupport, syncProbe: syncProbe) {
+            profile: profile, workspace: workspace, appSupport: appSupport, syncProbe: syncProbe,
+            treatingAsShared: treatingAsShared) {
         case .local:
             return Check(workspace: workspace, pinned: nil, drifts: [], isLocal: true)
         case .unreadable(let reason):
@@ -876,14 +878,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// `reading(workspace:)` for a workspace that is pinned; `.local` for a local one, and
     /// `.unreadable` with the reason for a pinned or shared one whose config.yaml cannot be read.
     private static func sharedCurrent(
-        profile: String, workspace: URL, appSupport: URL, syncProbe: CloudStorage.SyncProbe = .live
+        profile: String, workspace: URL, appSupport: URL, syncProbe: CloudStorage.SyncProbe = .live,
+        treatingAsShared: Bool = false
     ) -> SharedRead {
         // Read as `BackupMaintenance` and `AccountNameReduceGate` read it: a file the full decode
         // rejects still says `enabled: true` as its text does, and one that cannot be read
         // applies the pin, so `reading` below fails and every key reads as drifted.
         let sharedEnabled = ConfigLoader.sharedWorkspaceSwitch(workspace: workspace)
             .map { $0 != .disabled }
-        guard appliesTo(
+        guard treatingAsShared || appliesTo(
             sharedEnabled: sharedEnabled,
             onSharedStorage: CloudStorage.isSharedStorage(workspace, syncProbe: syncProbe),
             pinExists: hasPin(profile: profile, appSupport: appSupport))
@@ -904,6 +907,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         /// A row's Confirm cannot answer this key: its value has hidden characters or is too
         /// long to be shown whole.
         case notShownWhole(Key)
+        /// This Mac already holds a pin for the workspace, so there is no first pin to save.
+        case alreadyPinned
 
         var errorDescription: String? {
             switch self {
@@ -916,6 +921,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                     + "check again."
             case .notShownWhole(let key):
                 "\(key.rawValue) has a value that cannot be shown whole; retype it in the app."
+            case .alreadyPinned:
+                "this Mac already pins this workspace; nothing was changed."
             }
         }
     }
@@ -970,6 +977,56 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if confirmed == 0, !drifts.isEmpty { throw ConfirmError.changedSinceShown }
         try save(pin, profile: profile, appSupport: appSupport)
         invalidateOverrides(for: workspace)
+    }
+
+    /// What "Treat this workspace as shared on this Mac" would hold and list, as shown before it
+    /// is saved: the keys that wait for a Confirm and the ones kept in use for one
+    /// acknowledgement (`firstSightReview`).
+    struct TreatAsShared: Sendable, Equatable {
+        let held: [Drift]
+        let review: [ReviewEntry]
+        /// The whole pin that would be saved, so a value the lists do not show (a collect-skip
+        /// list, a file prefix, a relative folder) that changes before the save is refused too.
+        /// Nil only for a preview screen built without one.
+        var pin: SharedConfigPin?
+    }
+
+    /// The first pin of a workspace the app does not see as shared (File Sharing from this Mac, a
+    /// sync tool that leaves no marker), for a preview: nothing is saved. Nil when this Mac holds a
+    /// pin for it already. Throws `configUnreadable` when config.yaml cannot be read, since a pin
+    /// would hold a value nobody saw.
+    static func previewTreatAsShared(
+        profile: String, appSupport: URL = AppSupport.directory()
+    ) throws -> TreatAsShared? {
+        try firstPinForTreatAsShared(profile: profile, appSupport: appSupport)?.shown
+    }
+
+    /// Saves the first pin for a workspace that looks local, so every run, screen and report on
+    /// this Mac holds what a first sight holds from now on. It writes this Mac's pin only:
+    /// config.yaml is not touched, nothing is confirmed, and the pin stays (there is no way back
+    /// from the app). Refused when what would be held differs from `shown`.
+    static func treatAsShared(
+        profile: String, shown: TreatAsShared, appSupport: URL = AppSupport.directory()
+    ) throws {
+        guard let first = try firstPinForTreatAsShared(profile: profile, appSupport: appSupport)
+        else { throw ConfirmError.alreadyPinned }
+        guard first.shown == shown else { throw ConfirmError.changedSinceShown }
+        try save(first.pin, profile: profile, appSupport: appSupport)
+        if let workspace = ProfileService.workspaceURL(for: profile) {
+            invalidateOverrides(for: workspace)
+        }
+    }
+
+    /// `check`'s first-sight branch with the "is it shared" question answered yes, unsaved.
+    private static func firstPinForTreatAsShared(
+        profile: String, appSupport: URL
+    ) throws -> (pin: SharedConfigPin, shown: TreatAsShared)? {
+        guard !hasPin(profile: profile, appSupport: appSupport) else { return nil }
+        let first = check(
+            profile: profile, appSupport: appSupport, persist: false, treatingAsShared: true)
+        if first.unreadableConfig != nil { throw ConfirmError.configUnreadable }
+        guard let pin = first.pinned else { return nil }
+        return (pin, TreatAsShared(held: first.drifts, review: first.review, pin: pin))
     }
 
     /// Clears the first-sight review entries a person was shown, one acknowledgement for all of

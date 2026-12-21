@@ -66,6 +66,7 @@ name as `%2C` and a percent sign as `%25`.
 | `device` | Print one device's detail JSON (Jamf Pro profiles only) | `--profile`, `--id <serial-or-id>` |
 | `school-check` | Validate a Jamf School workspace; refuses a profile that is not one | `--profile` |
 | `schedules` | List, add, remove, or run hand-built schedules (managed ones come from the Automation policy and are not editable here) | `list`, `add …`, `remove <label>`, `run <label>` |
+| `treat-as-shared` | List what this Mac would hold if it treated a workspace as shared, for a folder the app cannot see is shared (File Sharing from this Mac, a sync tool with no marker); saves this Mac's first pin only with `--apply`, and changes nothing in `config.yaml` | `--profile`, `--apply` |
 | `verify` | Check a report run's manifest: every file's size and SHA-256, and the RFC 3161 timestamp beside it when there is one; exits `1` when anything differs | `<stem>.manifest.json`, `--signer-sha256 <hex>` |
 
 ### Gating a job on config health

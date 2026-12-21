@@ -43,9 +43,9 @@ final class CLIParsingTests: XCTestCase {
         }
     }
 
-    func testAllTwelveSubcommandsRegistered() {
-        XCTAssertEqual(JamfReportsCLI.subcommandNames.count, 12)
-        XCTAssertEqual(JamfReportsCLI.configuration.subcommands.count, 12)
+    func testAllThirteenSubcommandsRegistered() {
+        XCTAssertEqual(JamfReportsCLI.subcommandNames.count, 13)
+        XCTAssertEqual(JamfReportsCLI.configuration.subcommands.count, 13)
     }
 
     func testTierParsing() {

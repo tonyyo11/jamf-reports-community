@@ -19,7 +19,7 @@ struct JamfReportsCLI: AsyncParsableCommand {
         subcommands: [
             Generate.self, Collect.self, Html.self, Backup.self, Scaffold.self,
             Check.self, Capabilities.self, DiagnosticBundleCommand.self, Device.self,
-            SchoolCheck.self, Schedules.self, Verify.self,
+            SchoolCheck.self, Schedules.self, Verify.self, TreatAsSharedCommand.self,
         ]
     )
 
@@ -28,6 +28,7 @@ struct JamfReportsCLI: AsyncParsableCommand {
     static let subcommandNames: Set<String> = [
         "generate", "collect", "html", "backup", "scaffold", "check",
         "capabilities", "diagnostic-bundle", "device", "school-check", "schedules", "verify",
+        "treat-as-shared",
     ]
 
     /// `help` is ArgumentParser's built-in subcommand (`jamf-reports help generate`),
