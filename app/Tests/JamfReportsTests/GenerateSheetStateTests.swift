@@ -196,6 +196,22 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertTrue(message?.contains("failed") == true)
     }
 
+    /// A workbook written without some sheets counts as written and says what is missing, in
+    /// the same message a failed format adds to.
+    func testSummarizeAWorkbookWithFailedSheetsCountsItAndSaysSo() {
+        var result = GenerateAllResult()
+        result.succeeded = [.xlsx, .html]
+        result.partial = [.xlsx]
+        let (count, message) = GenerateSheetState.summarize(result)
+        XCTAssertEqual(count, 2)
+        XCTAssertEqual(
+            message, "Generated HTML, XLSX. \(CLIBridge.reportPartialNote)")
+        result.failed = [(.pdf, 1)]
+        let (_, both) = GenerateSheetState.summarize(result)
+        XCTAssertTrue(both?.contains("PDF generation failed") == true, both ?? "<nil>")
+        XCTAssertTrue(both?.hasSuffix(CLIBridge.reportPartialNote) == true, both ?? "<nil>")
+    }
+
     func testSummarizeEmptyResultReturnsZeroAndNilMessage() {
         let result = GenerateAllResult()
         let (count, message) = GenerateSheetState.summarize(result)

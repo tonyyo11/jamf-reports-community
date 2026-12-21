@@ -235,7 +235,7 @@ final class GenerateSheetState {
                         request.types, request.outputDir, profile, request.schoolMode,
                         request.template, aiNarrative, onLine)
                     result = generated
-                    return generated.allSucceeded ? 0 : 1
+                    return generated.exitCode
                 }
             )
             if let result { return summarize(result) }
@@ -343,16 +343,23 @@ final class GenerateSheetState {
     /// `nonisolated` — the function is pure over its input; callers from any
     /// actor context can invoke it.
     nonisolated static func summarize(_ result: GenerateAllResult) -> (count: Int, message: String?) {
-        guard !result.failed.isEmpty else { return (result.succeeded.count, nil) }
+        guard !result.failed.isEmpty else {
+            guard !result.partial.isEmpty else { return (result.succeeded.count, nil) }
+            let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
+                .joined(separator: ", ")
+            return (result.succeeded.count,
+                    L("Generated \(written). \(CLIBridge.reportPartialNote)"))
+        }
         var codes: [Int32] = []
         for failure in result.failed where !codes.contains(failure.exitCode) {
             codes.append(failure.exitCode)
         }
-        let causes = codes.map { code in
+        var causes = codes.map { code in
             let formats = result.failed.filter { $0.exitCode == code }
                 .map { LShown($0.type.rawValue) }.joined(separator: ", ")
             return CLIBridge.explainExit(code, operation: L("\(formats) generation"))
         }.joined(separator: " ")
+        if !result.partial.isEmpty { causes += " " + CLIBridge.reportPartialNote }
         guard !result.succeeded.isEmpty else { return (0, causes) }
         let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
             .joined(separator: ", ")

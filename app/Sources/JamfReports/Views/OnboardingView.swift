@@ -846,9 +846,7 @@ struct OnboardingView: View {
                         Mono(text: "generate \(profileOption)", size: 11.5)
                     }
                     Spacer()
-                    if let exit = flow.firstReportExitCode {
-                        Pill(text: L("EXIT \(exit)"), tone: exit == 0 ? .teal : .danger)
-                    }
+                    if let exit = flow.firstReportExitCode { firstReportPill(exit) }
                 }
             }
 
@@ -861,7 +859,8 @@ struct OnboardingView: View {
             logViewer(
                 title: flow.isRunningFirstReport ? L("Generate running") : L("Generate output"),
                 lines: flow.firstReportOutput,
-                exitCode: flow.firstReportExitCode
+                exitCode: flow.firstReportExitCode,
+                isReportRun: true
             )
         }
     }
@@ -1184,7 +1183,20 @@ struct OnboardingView: View {
         )
     }
 
-    private func logViewer(title: String, lines: [CLIBridge.LogLine], exitCode: Int32?) -> some View {
+    /// The first report's exit pill: PARTIAL for a workbook written without some sheets (exit 7),
+    /// else the exit code.
+    @ViewBuilder
+    private func firstReportPill(_ exit: Int32) -> some View {
+        if exit != 0, CLIBridge.reportWasWritten(exit: exit) {
+            Pill(text: L("PARTIAL"), tone: .warn, icon: "exclamationmark.triangle.fill")
+        } else {
+            Pill(text: L("EXIT \(exit)"), tone: exit == 0 ? .teal : .danger)
+        }
+    }
+
+    private func logViewer(
+        title: String, lines: [CLIBridge.LogLine], exitCode: Int32?, isReportRun: Bool = false
+    ) -> some View {
         Card(padding: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
@@ -1193,7 +1205,11 @@ struct OnboardingView: View {
                     Mono(text: title, size: 12, color: Theme.Colors.fg2)
                     Spacer()
                     if let exitCode {
-                        Pill(text: L("EXIT \(exitCode)"), tone: exitCode == 0 ? .teal : .danger)
+                        if isReportRun {
+                            firstReportPill(exitCode)
+                        } else {
+                            Pill(text: L("EXIT \(exitCode)"), tone: exitCode == 0 ? .teal : .danger)
+                        }
                     }
                 }
                 .padding(.horizontal, 14)

@@ -113,6 +113,39 @@ final class CLIBridgeGenerationTests: XCTestCase {
         XCTAssertEqual(calls.tighten, 1, "a partial success must still run the permission sweep")
     }
 
+    /// A workbook written without some sheets exits 7: it is written (its permissions are
+    /// tightened, the sheet's refresh runs), and it is not clean (the run's exit is 7).
+    func testRunGenerateAllWorkbookWithFailedSheetsIsWrittenAndPartial() async {
+        let (result, calls) = await runStubbed(
+            types: [.xlsx, .csvFolder, .html], xlsxExit: CLIBridge.exitCodePartialFailure)
+        XCTAssertEqual(Set(result.succeeded), [.xlsx, .csvFolder, .html])
+        XCTAssertEqual(Set(result.partial), [.xlsx, .csvFolder])
+        XCTAssertTrue(result.failed.isEmpty)
+        XCTAssertFalse(result.allSucceeded)
+        XCTAssertEqual(result.exitCode, CLIBridge.exitCodePartialFailure)
+        XCTAssertEqual(calls.tighten, 1, "a file was written, so the sweep runs")
+    }
+
+    func testTheRunExitIsOneForAFailedTypeAndSevenForAPartialOne() {
+        var result = GenerateAllResult()
+        XCTAssertEqual(result.exitCode, 0)
+        result.succeeded = [.xlsx]
+        result.partial = [.xlsx]
+        XCTAssertEqual(result.exitCode, 7)
+        result.failed = [(.html, 5)]
+        XCTAssertEqual(result.exitCode, 1, "a failure outranks a partial")
+    }
+
+    func testReportExitIsSevenOnlyWhenSheetsFailedAndBothCountAsWritten() {
+        XCTAssertEqual(CLIBridge.reportExit(sheetFailures: 0), 0)
+        XCTAssertEqual(CLIBridge.reportExit(sheetFailures: 3), 7)
+        XCTAssertTrue(CLIBridge.reportWasWritten(exit: 0))
+        XCTAssertTrue(CLIBridge.reportWasWritten(exit: 7))
+        for code: Int32 in [1, 3, -1, -2, 75] {
+            XCTAssertFalse(CLIBridge.reportWasWritten(exit: code), "\(code)")
+        }
+    }
+
     func testRunGenerateAllAllFailuresSkipTighten() async {
         let (result, calls) = await runStubbed(xlsxExit: 1, htmlExit: 1)
         XCTAssertTrue(result.succeeded.isEmpty)
