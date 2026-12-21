@@ -581,7 +581,7 @@ await engine.writeHTMLWithWorkbook(
         do {
             return try ConfigLoader.load(from: url)
         } catch {
-            let msg = "[error] config.yaml parse failed — aborting: \(ConfigLoader.logText(for: error))"
+            let msg = "[error] config.yaml parse failed — aborting: \(ConfigLoader.unreadableText(for: error))"
             AppLogger.cli.error("\(msg, privacy: .private)")
             onLine(.init(timestamp: Date(), level: .fail, text: msg))
             throw CLIBridgeError.configLoadFailed(
@@ -774,7 +774,7 @@ try await ReportEngine.schoolGenerateReport(
             throw CLIBridgeError.executableNotFound
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
-                         text: "[error] collect failed: \(error.englishDescription)"))
+                         text: "[error] collect failed: \(Self.runLogReason(error))"))
             // Engine-layer failure: return 1 (real non-zero exit).
             await tightenOnSuccess(1, profile: profile)
             return 1
@@ -1811,7 +1811,7 @@ try await ReportEngine.inventoryCSV(
         do {
             return try ConfigLoader.load(from: url).thresholds?.resolvedStaleDays ?? 30
         } catch {
-            let reason = ConfigLoader.logText(for: error)
+            let reason = ConfigLoader.unreadableText(for: error)
             AppLogger.cli.warning(
                 """
                 audit: config.yaml unreadable (\(reason, privacy: .private)); \
@@ -2883,9 +2883,11 @@ try await ReportEngine.inventoryCSV(
         try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
     }
 
-    /// The run log is shared, so a refused link is named by its folder, not its path, and the
-    /// lines that report a workspace or its config.yaml name it the same way.
+    /// The run log is shared, so a refused link is named by its folder, not its path, a config.yaml
+    /// that did not load is told by its reason (`LoadError`'s own text names the file's path),
+    /// and the lines that report a workspace or its config.yaml name it the same way.
     private static func runLogReason(_ error: Error) -> String {
+        if error is ConfigLoader.LoadError { return ConfigLoader.unreadableText(for: error) }
         let reason = error.englishDescription
         guard case ConfigService.ConfigError.symlinkDestination(let link) = error else { return reason }
         return reason.replacingOccurrences(of: link.path, with: link.lastPathComponent)
@@ -2922,7 +2924,8 @@ try await ReportEngine.inventoryCSV(
             onLine(.init(
                 timestamp: Date(),
                 level: .fail,
-                text: "[error] could not update jamf_cli.profile in \(config.lastPathComponent): \(error.englishDescription)"
+                text: "[error] could not update jamf_cli.profile in \(config.lastPathComponent): "
+                    + Self.runLogReason(error)
             ))
             // The workspace exists; what failed is reading or writing its config.
             if error is YAMLCodec.CodecError {

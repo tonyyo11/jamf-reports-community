@@ -5189,7 +5189,7 @@ struct ReportEngine: Sendable {
                 } catch {
                     onLine(.init(timestamp: Date(), level: .warn,
                         text: "[warn] School summary: config.yaml did not load "
-                            + "(\(ConfigLoader.logText(for: error))); stale cut-off is 30 days"))
+                            + "(\(ConfigLoader.unreadableText(for: error))); stale cut-off is 30 days"))
                 }
             }
         }

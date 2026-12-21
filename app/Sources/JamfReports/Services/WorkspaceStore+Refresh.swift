@@ -548,7 +548,7 @@ extension WorkspaceStore {
                 if CLIBridgeError.isCollectRefusal(error) {
                     recorder?.discard()
                 } else {
-                    recorder?.record("[error] \(error.englishDescription)")
+                    recorder?.record("[error] \(ConfigLoader.unreadableText(for: error))")
                     recorder?.finish(outcome: .failed, exitCode: 1)
                 }
                 throw error
