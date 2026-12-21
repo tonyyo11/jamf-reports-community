@@ -313,7 +313,7 @@ versions in this repository map to git tags.
 ### Fixed
 - Shared logs, diagnostic bundles and check output hide the organisation in a cloud folder's name and a home folder outside /Users.
 - The diagnostic bundle keeps both of two files whose names are redacted to the same words.
-- Run records now hide the login names of a workspace's other products (Protect, Platform, Security Cloud, School), whatever their length.
+- Run records and attention messages now hide the login names of a workspace's other products (Protect, Platform, Security Cloud, School), whatever their length.
 - Shared logs and diagnostic bundles also hide a login this Mac pinned that config.yaml no longer names.
 - A config.yaml that does not load is told by its reason, not its path, in run records and failure cards.
 - The diagnostic bundle redacts the names of log and summary files in its file list.

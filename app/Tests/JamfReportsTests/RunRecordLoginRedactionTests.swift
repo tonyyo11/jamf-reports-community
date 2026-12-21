@@ -81,6 +81,60 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertEqual(footer.exitCode, 0)
     }
 
+    /// A login that is a product or log word is hidden where a line names it, not wherever the
+    /// word is.
+    func testAWordLoginIsHiddenOnlyWhereALineNamesIt() throws {
+        let text = try record(
+            [
+                "[info] running protect collect for protect",
+                "[error] Jamf Pro refused (profile pro): error: 401",
+            ],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: protect\n  platform: pro\n"
+                + "  security_cloud: error\n")
+
+        XCTAssertTrue(text.contains("running protect collect for REDACTED_LOGIN"), text)
+        XCTAssertTrue(
+            text.contains("Jamf Pro refused (profile REDACTED_LOGIN): error: 401"), text)
+    }
+
+    /// A login is not found inside a host name or a longer name, only a word a sentence ends on.
+    func testADistinctLoginLeavesHostsAndLongerNames() throws {
+        let text = try record(
+            ["[error] acme.jamfcloud.com and acme_eu: no access for acme."],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: acme\n")
+
+        XCTAssertTrue(
+            text.contains("acme.jamfcloud.com and acme_eu: no access for REDACTED_LOGIN."), text)
+    }
+
+    /// jamf-cli writes its own bracketed words, and a printed login is cut at 60 characters.
+    func testALoginInABracketAndALongOneAreHidden() throws {
+        let long = String(repeating: "q", count: 70)
+        let text = try record(
+            [
+                "[acme-protect] token expired",
+                "[info] backing up Jamf Protect configuration (profile "
+                    + "\(ConfigSchema.displayText(long)))",
+            ],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: acme-protect\n"
+                + "  platform: \(long)\n")
+
+        XCTAssertFalse(text.contains("acme-protect"), text)
+        XCTAssertFalse(text.contains("qqqqqqqqqq"), text)
+    }
+
+    /// The attention items other Macs read from a status file hide the same logins.
+    func testAnAttentionMessageHidesAShortLogin() throws {
+        let workspace = root.appendingPathComponent("ws-name", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try "profiles:\n  jamf_pro: ws-name\n  protect: abc\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+
+        let message = AttentionItem.sanitized("profile 'abc' not found", profile: "ws-name")
+
+        XCTAssertFalse(message.contains("abc"), message)
+    }
+
     /// A pinned login that config.yaml no longer names is still the one this Mac uses.
     func testAPinnedLoginTheFileNoLongerNamesIsSeeded() throws {
         let workspace = root.appendingPathComponent("ws-name", isDirectory: true)

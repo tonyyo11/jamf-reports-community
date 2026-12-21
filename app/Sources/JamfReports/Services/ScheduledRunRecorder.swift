@@ -122,10 +122,9 @@ final class ScheduledRunRecorder: Sendable {
     private let state = Mutex(State())
     private let started: Date
     private let label: String
-    /// The logins this workspace's other products use (Protect, Platform, Security Cloud,
-    /// School), hidden in each line: the record is read by every Mac on a shared workspace. A
-    /// login added during a run is hidden from the next run.
-    private let hiddenLogins: NSRegularExpression?
+    /// Hidden in each line, since every Mac on a shared workspace reads the record. A login added
+    /// during a run is hidden from the next run.
+    private let logins: RunRecordLogins
 
     /// Returns nil when the label is not a valid LaunchAgent label, when the workspace is a link
     /// into shared storage, when the automation directories cannot be created, or when the log
@@ -139,7 +138,7 @@ final class ScheduledRunRecorder: Sendable {
         guard LaunchAgentWriter.isValidLabel(label) else { return nil }
         self.started = now
         self.label = label
-        self.hiddenLogins = Self.connectedLogins(of: workspace)
+        self.logins = RunRecordLogins(workspace: workspace)
 
         // First, before any folder is made or re-moded: the run's own workspace setup refuses a
         // linked workspace too, but it runs after this record is opened.
@@ -184,28 +183,6 @@ final class ScheduledRunRecorder: Sendable {
         record("[info] run started \(ISO8601Time.string(now)) for \(label)")
     }
 
-    /// The workspace's own name is left: the folder that holds the record already carries it.
-    private static func connectedLogins(of workspace: URL) -> NSRegularExpression? {
-        let folder = workspace.lastPathComponent
-        let own = ProfileName.name(fromPathComponent: folder) ?? folder
-        let logins = EnvironmentProfiles.read(workspace: own).seedLogins(workspace: own)
-            .filter { $0.caseInsensitiveCompare(own) != .orderedSame }
-        return DiagnosticRedactor.boundedLiteralRegex(logins, minLength: 2)
-    }
-
-    /// Each connected login in `line` as one word, past the leading `[marker]` Run History reads.
-    /// The footer and the refusal line are the recorder's own, read by their exact text.
-    private func hidingLogins(in line: String) -> String {
-        guard let hiddenLogins, RunFooter.parse(line) == nil, line != Self.refusedLine
-        else { return line }
-        let marker = line.first == "[" ? line.firstIndex(of: "]") : nil
-        let start = marker.map { line.index(after: $0) } ?? line.startIndex
-        let rest = String(line[start...])
-        return String(line[..<start]) + hiddenLogins.stringByReplacingMatches(
-            in: rest, range: NSRange(rest.startIndex..., in: rest),
-            withTemplate: "REDACTED_LOGIN")
-    }
-
     /// A run with no record never reaches Run History; the bundled agent's stderr goes nowhere,
     /// so the loss is logged here, once for every caller.
     private static func warnUnrecorded(_ reason: String) {
@@ -221,7 +198,10 @@ final class ScheduledRunRecorder: Sendable {
         let flat = text.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
         // The log syncs on a shared workspace and may be tailed into a SIEM, so credentials
         // are scrubbed at write time, not only when Run History displays the line.
-        let data = (hidingLogins(in: LogRedactor.redact(flat)) + "\n").data(using: .utf8)
+        let shown = LogRedactor.redact(flat)
+        // The footer and the refusal line are read by their exact text.
+        let kept = RunFooter.parse(shown) != nil || shown == Self.refusedLine
+        let data = ((kept ? shown : logins.hiding(in: shown)) + "\n").data(using: .utf8)
         state.withLock { state in
             guard let handle = state.handle else {
                 if !state.hasWarnedHandleGone {
