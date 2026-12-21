@@ -21,6 +21,19 @@ final class SchoolWorkbookListReaderTests: XCTestCase {
         for text in ["null", "[]", #"{"results":[]}"#] {
             let dash = try dashboard(raw: text, kind: SchoolFleetService.userGroupsKind)
             XCTAssertNoThrow(try dash.writeSchoolUserGroups(), text)
+            // The tab is there with its headers and no rows, not skipped.
+            let cells = try XCTUnwrap(dash.workbook.sheet(named: "User Groups")?.dedupedCells, text)
+            func string(_ value: CellValue) -> String? {
+                if case .string(let found) = value { return found }
+                return nil
+            }
+            let header = try XCTUnwrap(
+                cells.first { $0.col == 0 && string($0.value) == "Group Name" }, text)
+            let titles = (0..<3).map { col in
+                cells.first { $0.row == header.row && $0.col == col }.flatMap { string($0.value) }
+            }
+            XCTAssertEqual(titles, ["Group Name", "User Count", "Location ID"], text)
+            XCTAssertFalse(cells.contains { $0.row > header.row }, "\(text): no rows below it")
         }
     }
 

@@ -134,6 +134,7 @@ final class FleetRollupScoreGroupTests: XCTestCase {
         let model = try XCTUnwrap(FleetWorkbookModel.build(
             groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
         XCTAssertNil(model.universal.first { $0.key == "securityScore" }?.value)
+        XCTAssertEqual(model.trend.map(\.date), ["2026-12-01", "2026-12-02"], "set up: both days")
         XCTAssertTrue(model.trend.allSatisfy { $0.securityScore == nil })
     }
 
