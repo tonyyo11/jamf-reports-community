@@ -325,7 +325,7 @@ sees the workspace is a scheduled run rather than someone using the app or the C
 and a `protect.profile` other than the workspace's own wait for your confirmation like the
 others, and the run logs one `[warn]` naming the workspace. The remaining keys are pinned as
 found. If the Mac's own pin cannot be read, every
-key reads as changed until you confirm. The same holds when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace counts as shared, and nothing is confirmed until the file reads again.
+key reads as changed until you confirm. The same holds when the `config.yaml` itself cannot be read (not valid YAML, not UTF-8, over 4 MB, a link, or a `shared_workspace.enabled` that is neither `true`, `false` nor empty): the workspace counts as shared, and nothing is confirmed until the file reads again. Config Doctor shows one row that says why the file did not read and how to repair it (restore a copy of the file, or use Restore default config in Config), with no Confirm button, and the amber strip says "config.yaml could not be read" instead of asking you to confirm.
 
 While anything waits for a confirmation, an amber strip above every screen says "Shared config
 needs confirming on this Mac" and its Review button opens Config Doctor, so reports landing in
