@@ -681,6 +681,21 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(dated.1.binaryMissingCount, 0)
     }
 
+    /// The label a snapshot is named by is the spelling it is saved under: a flat file or a
+    /// folder, and the longest name where one is the start of another.
+    func testASnapshotIsNamedByTheSpellingItIsSavedUnder() {
+        let names = ["computers", "computers-list", "computers_list"]
+        func spelling(_ path: String) -> String? {
+            CoreDashboard.spelling(of: URL(fileURLWithPath: "/d/" + path), in: names)
+        }
+        XCTAssertEqual(spelling("computers_list_20261217T120000.json"), "computers_list")
+        XCTAssertEqual(spelling("computers_20261217T120000.json"), "computers")
+        XCTAssertEqual(spelling("computers-list/computers-list_20261217T120000.json"),
+                       "computers-list")
+        XCTAssertEqual(spelling("computers_list/20261217T120000.json"), "computers_list")
+        XCTAssertNil(spelling("patch-status_20261217T120000.json"))
+    }
+
     /// The merge only clears "Jamf binary missing", never adds it: a row with no managed flag of
     /// its own that only `device-compliance` calls unmanaged stays out of it, as the scope's
     /// counts and the Outreach filter read the row. The count and the list agree on it.

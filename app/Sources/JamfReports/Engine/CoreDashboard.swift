@@ -4162,12 +4162,13 @@ struct CoreDashboard: Sendable {
     }
 
     /// The spelling in `names` that `url` is saved under, in its own folder or as a flat
-    /// `<name>_*.json` file; nil when none.
+    /// `<name>_*.json` file; nil when none. The longest name wins, so `computers_list_<stamp>`
+    /// is `computers_list`, not `computers` (whose prefix `computers_` it also carries).
     static func spelling(of url: URL, in names: [String]) -> String? {
-        names.first {
+        names.filter {
             url.deletingLastPathComponent().lastPathComponent == $0
                 || url.lastPathComponent.hasPrefix($0 + "_")
-        }
+        }.max { $0.count < $1.count }
     }
 
     /// The parsed newest snapshot, decoded once per file for the whole report.
