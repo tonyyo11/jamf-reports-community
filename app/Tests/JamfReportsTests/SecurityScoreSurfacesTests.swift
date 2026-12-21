@@ -156,13 +156,23 @@ final class SecurityScoreSurfacesTests: XCTestCase {
     /// A share of the few Macs that reported is not a statement about the fleet: the row says
     /// so past the one threshold the report and the Scoring card use, and not before it.
     func testTheBreakdownNotesAShareOfTheFewThatReported() {
+        func part(_ measure: SecurityScoreMeasure, share: Double) -> SecurityScore.Part {
+            .init(factor: SecurityScoreFactor(.sip, weight: 10), measure: measure, share: share)
+        }
         let silent = SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101)
         XCTAssertEqual(
-            ScoreBreakdownList.unreportedNote(silent),
-            "100 of 101 Macs did not report, so the share above is of those that did")
+            ScoreBreakdownList.unreportedNote(
+                part(silent, share: 100), label: "SIP", format: .standard),
+            "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that did")
         let half = SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 5, macs: 10)
-        XCTAssertNil(ScoreBreakdownList.unreportedNote(half), "exactly half is not most")
+        XCTAssertNil(
+            ScoreBreakdownList.unreportedNote(
+                part(half, share: 100), label: "SIP", format: .standard),
+            "exactly half is not most")
         let patch = SecurityScoreMeasure(passing: 9, evaluated: 10)
-        XCTAssertNil(ScoreBreakdownList.unreportedNote(patch), "a unit that is not a Mac")
+        XCTAssertNil(
+            ScoreBreakdownList.unreportedNote(
+                part(patch, share: 90), label: "Patch", format: .standard),
+            "a unit that is not a Mac")
     }
 }

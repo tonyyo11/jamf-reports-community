@@ -855,8 +855,9 @@ struct ScoreBreakdownList: View {
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
             ForEach(score.parts, id: \.factor.key) { part in
+                let label = part.factor.label(staleDays: staleDays, staleBasis: staleBasis)
                 GridRow {
-                    Text(part.factor.label(staleDays: staleDays, staleBasis: staleBasis))
+                    Text(label)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(Self.percent(part.share, format: percentFormat))
@@ -864,11 +865,13 @@ struct ScoreBreakdownList: View {
                     Text(Self.points(score.points(of: part)))
                         .gridColumnAlignment(.trailing)
                 }
-                if let note = Self.unreportedNote(part.measure) {
+                if let note = Self.unreportedNote(part, label: label, format: percentFormat) {
                     GridRow {
                         Text(note)
                             .font(.caption)
                             .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, 12)
+                            .padding(.bottom, 4)
                             .gridCellColumns(3)
                     }
                 }
@@ -881,12 +884,18 @@ struct ScoreBreakdownList: View {
 
     static func percent(_ share: Double, format: PercentFormat) -> String { format.text(share) }
 
-    /// Over half the Macs left out: the share above is of the few that reported, and a bare
-    /// 100% over a fleet that mostly said nothing would read as a pass (the Scoring card's rule).
-    static func unreportedNote(_ measure: SecurityScoreMeasure) -> String? {
+    /// Over half the Macs left out: the share is of the few that reported, and a bare 100% over
+    /// a fleet that mostly said nothing would read as a pass (the Scoring card's rule). It names
+    /// the control and the share, so it reads right without the row beside it (VoiceOver reads
+    /// the grid as one string).
+    static func unreportedNote(
+        _ part: SecurityScore.Part, label: String, format: PercentFormat
+    ) -> String? {
+        let measure = part.measure
         guard measure.mostlyUnreported else { return nil }
-        let (left, macs) = (measure.notReported, measure.macs)
-        return L("\(left) of \(macs) Macs did not report, so the share above is of those that did")
+        let (left, macs, reported) = (measure.notReported, measure.macs, measure.evaluated)
+        let share = percent(part.share, format: format)
+        return L("\(left) of \(macs) Macs did not report \(label), so \(share) is of the \(reported) that did")
     }
 
     static func points(_ value: Double) -> String { String(format: "%.1f pts", value) }
@@ -963,6 +972,21 @@ struct ScoreBreakdownList: View {
         staleDays: nil)
         .padding()
         .frame(width: 360)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// The whole screen with SIP read on 1 of the fleet's Macs: the note under the score ring's
+/// breakdown, in the hero card beside the ring.
+#Preview("Security Posture: SIP reported by one Mac") {
+    var snapshot = DemoData.securityPostureSnapshot
+    let sip = SecurityScoreFactor(.sip, weight: 10).key
+    snapshot.scoreMeasures[sip] = SecurityScoreMeasure(
+        passing: 1, evaluated: 1, notReported: snapshot.totalDevices - 1,
+        macs: snapshot.totalDevices)
+    return SecurityPostureView(pinned: snapshot)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
