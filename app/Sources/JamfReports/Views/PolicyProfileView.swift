@@ -18,7 +18,16 @@ struct PolicyProfileView: View {
     @AppStorage("tableSort.policies.findings") private var findingsSortRaw = ""
     @AppStorage("tableSort.policies.profiles") private var profilesSortRaw = ""
 
-    init(selectedTab: Tab = .policies) { _selectedTab = State(initialValue: selectedTab) }
+    /// What demo mode shows; a preview passes a snapshot with a failure in it.
+    private let demoSnapshot: PolicyHealthService.Snapshot
+
+    init(
+        demoSnapshot: PolicyHealthService.Snapshot = DemoData.policyHealth,
+        selectedTab: Tab = .policies
+    ) {
+        self.demoSnapshot = demoSnapshot
+        _selectedTab = State(initialValue: selectedTab)
+    }
 
     enum Tab: String, CaseIterable {
         case policies = "policies"
@@ -57,7 +66,16 @@ struct PolicyProfileView: View {
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("policies and profiles"))
+            } else if let failure = snapshot.loadError, !snapshot.hasData {
+                ReadFailureCard(
+                    title: L("Couldn't read policy and profile data"),
+                    text: PolicyHealthService.text(for: failure),
+                    remedy: failure.remedyTab) { reloads += 1 }
             } else {
+                if let failure = snapshot.loadError {
+                    PartialReadBanner(
+                        text: PolicyHealthService.text(for: failure), retry: { reloads += 1 })
+                }
                 // Shared StaleDataBanner surfaces snapshot freshness above the main content.
                 // Suppressed in demo mode (the demo dataset is intentionally static and
                 // not user-perceivably "stale"). Renders nothing when source is .fresh.
@@ -73,8 +91,10 @@ struct PolicyProfileView: View {
 
                 switch selectedTab {
                 case .policies:
+                    // Beside a failure the empty half may be the half that could not be read,
+                    // so "no policy data yet" is left out: the banner says what happened.
                     if snapshot.summary == nil && snapshot.findings.isEmpty {
-                        policyEmptyState
+                        if snapshot.loadError == nil { policyEmptyState }
                     } else {
                         policyKpiGrid
                         if !snapshot.findings.isEmpty {
@@ -83,7 +103,7 @@ struct PolicyProfileView: View {
                     }
                 case .profiles:
                     if !snapshot.hasProfileData {
-                        profileEmptyState
+                        if snapshot.loadError == nil { profileEmptyState }
                     } else {
                         profileKpiGrid
                         if snapshot.profiles.isEmpty {
@@ -131,7 +151,7 @@ struct PolicyProfileView: View {
         let source = dataSource
         if loadedSource != source { loadedSource = nil; snapshot = .empty }
         guard !workspace.demoMode else {
-            snapshot = DemoData.policyHealth
+            snapshot = demoSnapshot
             loadedSource = source
             return
         }
@@ -540,6 +560,24 @@ extension PolicyProfileView {
 
 #if DEBUG
 #Preview("Policy and profiles") { sortedPagePreview(PolicyProfileView(), sorts: [:]) }
+
+/// The policy file is damaged and the profile file reads: the banner sits over the Profiles tab,
+/// and the Policies tab shows the banner alone, not "no policy data yet".
+#Preview("Policy and profiles: policy file unreadable") {
+    var snapshot = DemoData.policyHealth
+    snapshot = PolicyHealthService.Snapshot(
+        summary: nil, findings: [], profiles: snapshot.profiles,
+        profileSummary: snapshot.profileSummary, sourceFile: snapshot.sourceFile,
+        snapshotDate: snapshot.snapshotDate, sourceDates: snapshot.sourceDates,
+        loadError: .damaged("policy-status_2026-12-20.json"))
+    return pagePreview(PolicyProfileView(demoSnapshot: snapshot, selectedTab: .profiles))
+}
+
+/// Nothing read: the error card, with the way to repair it.
+#Preview("Policy and profiles: folder unreadable") {
+    pagePreview(PolicyProfileView(
+        demoSnapshot: .failed(.damaged("policy-status_2026-12-20.json"))))
+}
 
 #Preview("Policy and profiles: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

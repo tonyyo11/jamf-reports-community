@@ -62415,6 +62415,46 @@
         }
       }
     },
+    "Couldn't read policy and profile data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtlinien- und Profildaten konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de políticas y perfiles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données des stratégies et des profils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati di policy e profili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポリシーとプロファイルのデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de políticas e perfis"
+          }
+        }
+      }
+    },
     "Couldn't read security data" : {
       "localizations" : {
         "de" : {
@@ -62971,6 +63011,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de conformidade mais recente."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot — %@ may be corrupt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden — %@ ist möglicherweise beschädigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: %@ puede estar dañado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils — %@ est peut-être corrompu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: %@ potrebbe essere danneggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。%@が破損している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis — %@ pode estar corrompido."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis."
           }
         }
       }
