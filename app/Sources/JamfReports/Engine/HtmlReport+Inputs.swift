@@ -344,6 +344,14 @@ extension HtmlReport {
             diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
         inputs.interventions = ManagementReport.Interventions(
             merged: merged, health: inputs.management)
+        // A left-out Mac stays on the follow-up list only while the merged Mac is still without
+        // the Jamf binary (`facts`), as the workbook's list has it: one the merge cleared is out
+        // of scope, so a check-in only `device-compliance` carries does not list it as stale.
+        if let run, run.macsScoped {
+            inputs.interventionComputers = inputs.computers.filter {
+                keepsMac($0, run: run) || inputs.interventions.facts(of: $0).binaryMissing
+            }
+        }
         // Counted one row per Mac, as the follow-up list holds them, so a Mac listed twice is one
         // Mac in a sentence as it is in the table.
         func perMac(_ rows: [[String: Any]]) -> [[String: Any]] {
@@ -438,12 +446,6 @@ extension HtmlReport {
             inputs.keptComputers = inputs.computers.filter { keepsMac($0, run: run) }
             inputs.keptDeviceCompliance = inputs.deviceCompliance.filter {
                 keepsComplianceRow($0, run: run)
-            }
-            // The row's own flag decides, as `Interventions.facts` clears a Mac but never adds
-            // one: a row kept here that the merged Mac has checked in is listed by its findings
-            // or not at all. The scope's count (`unmanagedNoBinaryCount`) reads the row too.
-            inputs.interventionComputers = inputs.computers.filter {
-                keepsMac($0, run: run) || BinaryMissing.isMissing(computer: $0)
             }
         }
         // With no `security` summary the total stays the overview's, which is server-wide.

@@ -207,9 +207,10 @@ enum ManagementReport {
         /// counts and the Outreach filter read it (`SummaryScopeRun`).
         func facts(of item: [String: Any]) -> RowFacts {
             var dates = ComputerDates(item: item)
-            let missingOnTheRow = BinaryMissing.isMissing(computer: item)
             guard let id = owners[ManagementReport.rowKey(dates)], let record = records[id] else {
-                return RowFacts(dates: dates, checkInDays: nil, binaryMissing: missingOnTheRow)
+                return RowFacts(
+                    dates: dates, checkInDays: nil,
+                    binaryMissing: BinaryMissing.isMissing(computer: item))
             }
             // A row that dates its own check-in is aged from that date, as before; the count
             // is only for the Mac whose check-in `device-compliance` alone carries.
@@ -219,7 +220,7 @@ enum ManagementReport {
             dates.contact = record.contactDate
             return RowFacts(
                 dates: dates, checkInDays: ownCheckIn ? nil : record.daysSinceContact,
-                binaryMissing: missingOnTheRow && record.isBinaryMissing)
+                binaryMissing: record.isBinaryMissing && BinaryMissing.isMissing(computer: item))
         }
 
         init(merged: Merged, health: ManagementHealth?) {

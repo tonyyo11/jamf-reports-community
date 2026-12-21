@@ -160,6 +160,14 @@ final class ContactGapReportsTests: XCTestCase {
         XCTAssertNil(try detail(dated).first { $0["Name"] == "Mac-5" })
     }
 
+    /// A Mac on two rows is listed once, as in the HTML report's list.
+    func testCheckInHealthListsAMacOnTwoRowsOnce() throws {
+        let twice = computer(2, checkIn: 25, inventory: 25, contact: 1)
+        let dash = try dashboard("", computers: computers + [twice])
+        try dash.writeCheckinHealth()
+        XCTAssertEqual(try detail(dash).compactMap { $0["Name"] }, ["Mac-2", "Mac-3", "Mac-4"])
+    }
+
     func testCheckInHealthListsTheMacsWithTheirThreeDatesAndTheGap() throws {
         let dash = try dashboard("", computers: computers)
         try dash.writeCheckinHealth()

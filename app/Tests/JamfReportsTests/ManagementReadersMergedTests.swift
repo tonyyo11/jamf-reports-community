@@ -710,9 +710,62 @@ final class ManagementReadersMergedTests: XCTestCase {
             [mac(1, profile: 400, approved: true), row],
             compliance: [complianceRow(9, managed: false)], folder: "jamf-cli-data"))
         XCTAssertEqual(pair.1.binaryMissingCount, 0)
-        let reasons = pair.0.interventionMacs(
-            pair.1.computers, now: Date(), interventions: pair.1.interventions).map(\.reason)
-        XCTAssertFalse(reasons.contains("Jamf binary missing"), "\(reasons)")
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertFalse(macs.map(\.reason).contains("Jamf binary missing"), "\(macs.map(\.reason))")
+        // Still on the list, as a Mac that never checked in: the flag decides what it is not.
+        XCTAssertEqual(macs.map(\.isStale), [true])
+    }
+
+    /// A Mac the scope leaves out is not on the follow-up list because the merge cleared its
+    /// "Jamf binary missing": the list keeps a left-out row only while the merged Mac is still
+    /// binary missing, so a check-in only `device-compliance` carries does not bring it back as
+    /// a stale Mac the scope's own counts leave out.
+    func testAScopedMacTheMergeClearedStaysOffTheFollowUpList() throws {
+        var row = neverInventoriedMac(9)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["managed"] = false
+        general["remoteManagement"] = ["managed": false]
+        row["general"] = general
+        let dir = try dataDir(
+            [mac(1, profile: 400, approved: true), row],
+            compliance: [complianceRow(9, lastContact: iso(days: -60), managed: false)],
+            folder: "jamf-cli-data")
+        // The scope counts the Macs from a security total and the overview (one Mac is left out).
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "security", dataDir: dir, at: GoldenFleetClock.anchorNoon(),
+            rows: [["section": "summary", "data": ["total_devices": 2]]])
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "overview", dataDir: dir, at: GoldenFleetClock.anchorNoon(),
+            rows: [["section": "Fleet", "resource": "Managed Computers", "value": "1"],
+                   ["section": "Fleet", "resource": "Unmanaged Computers", "value": "1"]])
+        func macs(_ yaml: String) throws -> [String] {
+            let report = HtmlReport(config: try ConfigLoader.loadFromString(yaml), dataDir: dir)
+            let loaded = report.loadInputs(for: Set(SectionID.allCases))
+            return report.interventionMacs(
+                loaded.interventionRows, now: Date(), interventions: loaded.interventions)
+                .map(\.reason)
+        }
+        XCTAssertEqual(try macs("").count, 1, "set up: unscoped, the 60-day-old Mac is listed")
+        XCTAssertEqual(try macs("devices:\n  exclude_unmanaged: true\n"), [])
+    }
+
+    /// A row that dates its own check-in is aged from that date, not from the day count a
+    /// compliance row also carries: 3 days there would make a Mac last seen 40 days ago current.
+    func testARowsOwnCheckInOutranksTheComplianceDayCount() throws {
+        var row = mac(9, profile: 400, approved: true)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["lastCheckIn"] = iso(days: -40)
+        general["reportDate"] = iso(days: -40)
+        row["general"] = general
+        var compliance = complianceRow(9, managed: true)
+        compliance["days_since_contact"] = "3"
+        let pair = try inputs(try dataDir(
+            [mac(1, profile: 400, approved: true), row],
+            compliance: [compliance], folder: "jamf-cli-data"))
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertEqual(macs.map(\.isStale), [true], "40 days, not 3")
     }
 
     /// A Mac `device-compliance` dates only by its own day count is checked in 3 days ago, not

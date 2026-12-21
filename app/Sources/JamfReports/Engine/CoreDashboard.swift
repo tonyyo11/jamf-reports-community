@@ -1656,7 +1656,18 @@ struct CoreDashboard: Sendable {
             /// as a contact gap.
             let binaryMissing: Bool
         }
-        let entries: [Entry] = computers.compactMap { item in
+        // One row per Mac, as the HTML list has it: two rows of a Mac read the same merged
+        // dates, so they would list it twice.
+        let onePerMac = found.onePerMac(computers) { item in
+            let facts = found.facts(of: item)
+            return overdueRule.age(
+                of: StaleInputs(
+                    checkInDays: facts.checkInDays, checkIn: facts.dates.checkIn,
+                    inventory: facts.dates.inventory, contact: facts.dates.contact,
+                    carriesDates: true),
+                now: now)
+        }.map(\.item)
+        let entries: [Entry] = onePerMac.compactMap { item in
             let facts = found.facts(of: item)
             let dates = facts.dates
             let inputs = StaleInputs(
