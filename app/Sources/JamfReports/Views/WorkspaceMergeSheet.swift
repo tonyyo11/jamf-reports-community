@@ -81,12 +81,27 @@ struct WorkspaceMergeSheet: View {
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
             Text(L("Any backups it held stay in that folder."))
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
+            if let older = model.olderBackups { olderBackupsNote(older) }
         case .failed(let text):
             banner(text, .danger)
             Text(L("Nothing is lost. Close this sheet, fix what the message names, and choose Resume on the Environment card. If the file is gone or cannot be fixed, choose Start over, then merge again."))
                 .font(.callout).foregroundStyle(Theme.Text.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Where an older build's backup folders ended up. Each count follows a colon, so no
+    /// sentence needs a plural form.
+    private func olderBackupsNote(_ older: WorkspaceMergeExecutor.OlderBackups) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(L("An earlier version of the app started this merge."))
+            if older.held > 0 { Text(L("Backup folders already in this workspace: \(older.held)")) }
+            if older.left > 0 { Text(L("Backup folders left in the moved folder: \(older.left)")) }
+            if older.halfCopies > 0 {
+                Text(L("Unfinished backup copies from the earlier version, hidden in this workspace's backups folder and not deleted: \(older.halfCopies)"))
+            }
+        }
+        .font(.callout).fixedSize(horizontal: false, vertical: true)
     }
 
     private var chooser: some View {
@@ -210,12 +225,15 @@ struct WorkspaceMergeSheet: View {
 }
 
 #if DEBUG
-@MainActor private func previewModel(_ phase: WorkspaceMergeModel.Phase) -> WorkspaceMergeModel {
+@MainActor private func previewModel(
+    _ phase: WorkspaceMergeModel.Phase, older: WorkspaceMergeExecutor.OlderBackups? = nil
+) -> WorkspaceMergeModel {
     let model = WorkspaceMergeModel(target: "Acme", deps: .init(
         hostVerdict: { _, _ in .same },
         makePlan: { _, _ in throw CancellationError() },
         run: { _, _ in }, pending: { _ in nil }))
     model.phase = phase
+    model.olderBackups = older
     return model
 }
 
@@ -246,6 +264,17 @@ private let previewPlan = WorkspaceMergePlan(
         model: previewModel(.finished(mergedFolder: previewPlan.mergedFolder)),
         candidates: ["Acme-Platform"], onFinished: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 440)
+        .preferredColorScheme(.dark)
+}
+
+/// A merge an older build planned: some backup folders are in this workspace, the rest stayed,
+/// and a crash left hidden half-copies.
+#Preview("Merge sheet, finished after an older build's merge") {
+    WorkspaceMergeSheet(
+        model: previewModel(.finished(mergedFolder: previewPlan.mergedFolder),
+                            older: .init(held: 2, left: 3, halfCopies: 1)),
+        candidates: ["Acme-Platform"], onFinished: { _ in })
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 520)
         .preferredColorScheme(.dark)
 }
 

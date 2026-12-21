@@ -169,6 +169,32 @@ enum AtomicInstall {
 
     private static let stagingMarker = ".tmp-"
 
+    /// The hidden folders `stagedURL(for: final, isDirectory: true)` named and a crash left
+    /// beside `final`: real folders only (a link or a file at that name is not one), the UUID
+    /// parsed back as `removeStaleStaging` does. Looks only; nothing is removed. Nil when the
+    /// parent cannot be listed or holds more hidden names than a sweep reads, so a caller never
+    /// takes "unknown" for "none".
+    static func stagedFolders(for final: URL) -> [URL]? {
+        let parent = final.deletingLastPathComponent()
+        var info = stat()
+        if lstat(parent.path, &info) != 0 { return errno == ENOENT ? [] : nil }
+        guard access(parent.path, R_OK | X_OK) == 0, let entries = FileManager.default.enumerator(
+            at: parent, includingPropertiesForKeys: nil, options: [.skipsSubdirectoryDescendants])
+        else { return nil }
+        let prefix = ".\(final.lastPathComponent)\(stagingMarker)"
+        var found: [URL] = []
+        var hidden = 0
+        for case let url as URL in entries {
+            let name = url.lastPathComponent
+            guard name.hasPrefix(".") else { continue }
+            hidden += 1
+            if hidden > maxStagingEntriesRead { return nil }
+            if name.hasPrefix(prefix), UUID(uuidString: String(name.dropFirst(prefix.count))) != nil,
+               isRealFolder(url) { found.append(url) }
+        }
+        return found
+    }
+
     /// Which staged shapes a sweep removes. `reports`: the folder a person chose for reports,
     /// so only what the report writers stage (a `.xlsx`, run manifest or `.tsr` file, a `_csv`
     /// folder). `workspace`: a

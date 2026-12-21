@@ -40940,6 +40940,46 @@
         }
       }
     },
+    "An earlier version of the app started this merge." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine frühere Version der App hat diese Zusammenführung gestartet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una versión anterior de la app inició esta fusión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une version antérieure de l’app a commencé cette fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una versione precedente dell’app ha avviato questa unione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このマージは、以前のバージョンのアプリで開始されました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma versão anterior do app iniciou esta mesclagem."
+          }
+        }
+      }
+    },
     "An empty backup cannot be diffed" : {
       "localizations" : {
         "de" : {
@@ -45991,6 +46031,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Falha no backup: %@"
+          }
+        }
+      }
+    },
+    "Backup folders already in this workspace: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup-Ordner, die schon in diesem Arbeitsbereich liegen: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpetas de copia de seguridad que ya están en este espacio de trabajo: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers de sauvegarde déjà dans cet espace de travail : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartelle di backup già presenti in questo spazio di lavoro: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースにすでにあるバックアップフォルダ: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastas de backup que já estão neste espaço de trabalho: %lld"
+          }
+        }
+      }
+    },
+    "Backup folders left in the moved folder: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im verschobenen Ordner verbliebene Backup-Ordner: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpetas de copia de seguridad que quedaron en la carpeta movida: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers de sauvegarde restés dans le dossier déplacé : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartelle di backup rimaste nella cartella spostata: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動したフォルダに残ったバックアップフォルダ: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastas de backup que ficaram na pasta movida: %lld"
           }
         }
       }
@@ -169864,6 +169984,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Menos de um dia"
+          }
+        }
+      }
+    },
+    "Unfinished backup copies from the earlier version, hidden in this workspace's backups folder and not deleted: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unvollständige Backup-Kopien der früheren Version, ausgeblendet im Backup-Ordner dieses Arbeitsbereichs und nicht gelöscht: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias de seguridad incompletas de la versión anterior, ocultas en la carpeta de copias de seguridad de este espacio de trabajo y no eliminadas: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copies de sauvegarde inachevées de la version antérieure, masquées dans le dossier des sauvegardes de cet espace de travail et non supprimées : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie di backup incomplete della versione precedente, nascoste nella cartella dei backup di questo spazio di lavoro e non eliminate: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のバージョンが残した未完了のバックアップコピー(このワークスペースのバックアップフォルダ内に非表示で存在し、削除されていません): %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cópias de backup incompletas da versão anterior, ocultas na pasta de backups deste espaço de trabalho e não excluídas: %lld"
           }
         }
       }
