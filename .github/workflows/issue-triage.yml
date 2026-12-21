@@ -56,7 +56,7 @@ jobs:
 
       - name: Triage
         id: triage
-        uses: anthropics/claude-code-action@c96dd0a84e0232ab86947fca5fe34f1caae8792f  # v1
+        uses: anthropics/claude-code-action@900b4e4012c91a2eec5090052a40db5ade04e996  # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Must be the auto-generated workflow token, never a PAT: it is scoped
