@@ -1485,12 +1485,16 @@ enum DiagnosticBundleService {
     }
 
     /// A name from the data folder, which another Mac writes, as one line: a break in it would
-    /// otherwise start a forged line in the tree. Redacted as written first: with the break
-    /// stripped, `Jane\nPrivateLaptop` reads `JanePrivateLaptop`, which a seed for the name no
-    /// longer matches. The caller's pass over the whole tree still catches a seed that holds no
-    /// break.
+    /// otherwise start a forged line in the tree. A name with a break, or another character
+    /// `fullDisplayText` removes, is one placeholder when the bundle is redacted: a rule run on the
+    /// name as written takes the character for a boundary and redacts part of a token, and
+    /// dropping the character then joins the rest back on (`token=abcdefgh\nijklmnop`). Any
+    /// other name is left for the pass over the whole tree.
     private static func treeName(_ name: String, redactor: DiagnosticRedactor?) -> String {
-        ConfigSchema.fullDisplayText(redactor?.redactText(name) ?? name).text
+        if let redactor, ConfigSchema.hasHiddenCharacters(name) {
+            return redactor.placeholderText(for: name, category: "file")
+        }
+        return ConfigSchema.fullDisplayText(name).text
     }
 
     private static func walkTree(
