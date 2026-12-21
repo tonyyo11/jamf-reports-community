@@ -186,10 +186,13 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         XCTAssertNil(fresh.headerFacts(inputs, profile: "").first { $0.label == "Older data" })
         XCTAssertFalse(fresh.buildSecurityControls(inputs).html.contains("is from"))
 
-        var unlimited = try fixtureReport(config: "jamf_cli:\n  max_cache_age_hours: 0\n")
-        unlimited.now = date("2026-12-20T12:00:00Z")
-        inputs = unlimited.loadInputs(for: Set(SectionID.allCases))
-        XCTAssertTrue(inputs.staleSources.isEmpty, "0 is the keep-forever setting")
+        for limit in [0, -1] {
+            var unlimited = try fixtureReport(
+                config: "jamf_cli:\n  max_cache_age_hours: \(limit)\n")
+            unlimited.now = date("2026-12-20T12:00:00Z")
+            inputs = unlimited.loadInputs(for: Set(SectionID.allCases))
+            XCTAssertTrue(inputs.staleSources.isEmpty, "\(limit) is the keep-forever setting")
+        }
     }
 
     /// A weekly scan-tier file is as old as the limit on a healthy schedule, so it is judged by
