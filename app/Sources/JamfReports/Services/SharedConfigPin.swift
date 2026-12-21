@@ -417,19 +417,36 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     // MARK: - Reading config.yaml
 
     /// The pinned values as config.yaml holds them now, read the way `WorkspacePaths`,
-    /// `RetentionConfig` and `NotifyConfig` read them. Nil when the file is missing or unreadable.
+    /// `RetentionConfig` and `NotifyConfig` read them, or why they could not be read: the one
+    /// reader of the file for the pin, and the answer a person is told the reason from.
     /// `profile` is the workspace's name, which the product depends on (`school_cli.profile` is
     /// the workspace's own or another login). A caller that reads one other field passes nil and
     /// gets an empty product, so a read that diffs or pins every key must pass the name.
-    static func current(workspace: URL, profile: String?) -> SharedConfigPin? {
+    static func reading(
+        workspace: URL, profile: String?
+    ) -> Result<SharedConfigPin, ConfigLoader.LoadError> {
         let url = workspace.appendingPathComponent("config.yaml")
-        guard let text = try? ConfigLoader.readText(at: url) else { return nil }
-        return current(fromYAML: text, profile: profile)
+        return ConfigLoader.loadedText(from: url).flatMap { text in
+            Result { try ConfigLoader.rawMapping(fromYAML: text) }
+                .mapError { ConfigLoader.LoadError.decodeError(url.lastPathComponent, $0) }
+        }.map { current(fromRoot: $0, profile: profile) }
+    }
+
+    /// `reading(workspace:profile:)` for a caller that needs no reason: nil when the file is
+    /// missing or unreadable.
+    static func current(workspace: URL, profile: String?) -> SharedConfigPin? {
+        try? reading(workspace: workspace, profile: profile).get()
     }
 
     /// The pinned values `text` holds, read as `current(workspace:)` reads the file.
     static func current(fromYAML text: String, profile: String?) -> SharedConfigPin? {
         guard let root = try? ConfigLoader.rawMapping(fromYAML: text) else { return nil }
+        return current(fromRoot: root, profile: profile)
+    }
+
+    private static func current(
+        fromRoot root: [String: Any], profile: String?
+    ) -> SharedConfigPin {
         func raw(_ section: String, _ key: String) -> Any? {
             ConfigLoader.rawValue(at: [section, key], in: root)
         }
@@ -689,8 +706,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         var isLocal = false
         /// The first-sight values still waiting for an acknowledgement (`ReviewEntry`).
         var review: [ReviewEntry] = []
+        /// Why config.yaml could not be read, when that is what `drifts` stands for: every key
+        /// is drifted (fail closed), and a Confirm cannot answer a file nobody can read.
+        var unreadableConfig: ConfigLoader.LoadError?
 
         func isDrifted(_ key: Key) -> Bool { drifts.contains { $0.key == key } }
+
+        /// Whether `key` waits for a Confirm: it differs from the pin and the file reads. An
+        /// unreadable config.yaml holds every key and offers no Confirm; Config Doctor says why.
+        func awaitsConfirm(_ key: Key) -> Bool { unreadableConfig == nil && isDrifted(key) }
     }
 
     /// The token an unreadable config.yaml's drifts carry: no real value has it, so a Confirm shown
@@ -712,14 +736,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             profile: profile, workspace: workspace, appSupport: appSupport, syncProbe: syncProbe) {
         case .local:
             return Check(workspace: workspace, pinned: nil, drifts: [], isLocal: true)
-        case .unreadable:
+        case .unreadable(let reason):
             // Fail closed: a pinned or shared workspace whose config.yaml cannot be read now (gone,
             // oversized, not a file) has no value to compare, so every key reads as changed.
             let drifts = Key.allCases.map {
                 Drift(key: $0, pinned: configUnreadableNote, current: configUnreadableNote,
                       currentToken: unreadableToken, pinnedIsNote: true)
             }
-            return Check(workspace: workspace, pinned: nil, drifts: drifts)
+            return Check(
+                workspace: workspace, pinned: nil, drifts: drifts, unreadableConfig: reason)
         case .readable(let read): current = read
         }
         switch read(profile: profile, appSupport: appSupport) {
@@ -837,7 +862,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     }
 
     private enum SharedRead {
-        case local, unreadable
+        case local
+        /// The reason config.yaml could not be read.
+        case unreadable(ConfigLoader.LoadError)
         case readable(SharedConfigPin)
 
         var readable: SharedConfigPin? {
@@ -846,14 +873,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
     }
 
-    /// `current(workspace:)` for a workspace that is pinned; `.local` for a local one, and
-    /// `.unreadable` for a pinned or shared one whose config.yaml cannot be read.
+    /// `reading(workspace:)` for a workspace that is pinned; `.local` for a local one, and
+    /// `.unreadable` with the reason for a pinned or shared one whose config.yaml cannot be read.
     private static func sharedCurrent(
         profile: String, workspace: URL, appSupport: URL, syncProbe: CloudStorage.SyncProbe = .live
     ) -> SharedRead {
         // Read as `BackupMaintenance` and `AccountNameReduceGate` read it: a file the full decode
         // rejects still says `enabled: true` as its text does, and one that cannot be read
-        // applies the pin, so `current` below is nil and every key reads as drifted.
+        // applies the pin, so `reading` below fails and every key reads as drifted.
         let sharedEnabled = ConfigLoader.sharedWorkspaceSwitch(workspace: workspace)
             .map { $0 != .disabled }
         guard appliesTo(
@@ -861,12 +888,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             onSharedStorage: CloudStorage.isSharedStorage(workspace, syncProbe: syncProbe),
             pinExists: hasPin(profile: profile, appSupport: appSupport))
         else { return .local }
-        return current(workspace: workspace, profile: profile).map(SharedRead.readable)
-            ?? .unreadable
+        switch reading(workspace: workspace, profile: profile) {
+        case .success(let pin): return .readable(pin)
+        case .failure(let reason): return .unreadable(reason)
+        }
     }
 
     enum ConfirmError: Error, LocalizedError, Equatable {
         case changedSinceShown
+        /// config.yaml cannot be read now, so there is no value to confirm; Config Doctor says why.
+        case configUnreadable
         /// The first-sight review cannot clear this key: its value is not the one shown, it is
         /// held or has drifted, or it is not listed.
         case reviewChanged(Key)
@@ -878,6 +909,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             switch self {
             case .changedSinceShown:
                 "config.yaml changed since the row was shown; reload Config Doctor and check again."
+            case .configUnreadable:
+                "config.yaml cannot be read, so nothing was confirmed; Config Doctor says why."
             case .reviewChanged(let key):
                 "\(key.rawValue) changed since the review was shown; reload Config Doctor and "
                     + "check again."
@@ -913,7 +946,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return }
         let shared = sharedCurrent(profile: profile, workspace: workspace, appSupport: appSupport)
         // No value to compare with what the row showed, so nothing is confirmed.
-        if case .unreadable = shared, !drifts.isEmpty { throw ConfirmError.changedSinceShown }
+        if case .unreadable = shared, !drifts.isEmpty { throw ConfirmError.configUnreadable }
         guard let current = shared.readable else { return }
         var pin: SharedConfigPin
         var unreadable = false
@@ -949,9 +982,12 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         profile: String, shown: [ReviewEntry], appSupport: URL = AppSupport.directory()
     ) throws {
         guard !shown.isEmpty else { return }
-        guard let workspace = ProfileService.workspaceURL(for: profile),
-              let current = sharedCurrent(
-                profile: profile, workspace: workspace, appSupport: appSupport).readable,
+        guard let workspace = ProfileService.workspaceURL(for: profile) else {
+            throw ConfirmError.changedSinceShown
+        }
+        let shared = sharedCurrent(profile: profile, workspace: workspace, appSupport: appSupport)
+        if case .unreadable = shared { throw ConfirmError.configUnreadable }
+        guard let current = shared.readable,
               var pin = read(profile: profile, appSupport: appSupport).pin
         else { throw ConfirmError.changedSinceShown }
         for entry in shown {
@@ -1425,6 +1461,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             onLine?(.init(timestamp: Date(), level: .warn, text: note))
         }
         let id = overrideID(workspace)
+        // One line with the reason, not a "confirm on this Mac" line per key: there is nothing
+        // to confirm until the file reads.
+        if let reason = result.unreadableConfig {
+            let line = unreadableConfigLine(profile: profile, reason: reason)
+            if announcements?.seen.withLock({ $0.insert("\(id)|\(line)").inserted }) ?? true {
+                AppLogger.collect.warning("\(line, privacy: .private)")
+                onLine?(.init(timestamp: Date(), level: .warn, text: line))
+            }
+            return result
+        }
         let fresh = result.drifts.filter { drift in
             announcements?.seen.withLock {
                 $0.insert("\(id)|\(drift.key.rawValue)|\(drift.currentToken)").inserted
@@ -1445,6 +1491,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
         return result
+    }
+
+    /// The run's one line for a config.yaml that cannot be read, which holds every shared setting
+    /// at its safe value (`check` fails closed). The workspace is named as the other lines name
+    /// it, and the reason has no path.
+    private static func unreadableConfigLine(
+        profile: String, reason: ConfigLoader.LoadError
+    ) -> String {
+        "[warn] \(ConfigSchema.displayText(profile)): \(ConfigLoader.unreadableText(for: reason)). "
+            + "Shared settings use their safe values on this Mac until it reads"
     }
 
     /// The run's one line for the keys an unattended first sight holds.
@@ -1531,6 +1587,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// nil when `folder` is the one config.yaml names.
     static func outputFolderNote(profile: String, folder: URL) -> String? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
+        // The cached answer first: an export that landed where config.yaml says reads nothing more.
         let overrides = pathOverrides(workspace: workspace)
         let key: String
         if overrides.outputDir {
@@ -1541,8 +1598,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         } else {
             return nil
         }
-        return "Saved in the workspace's \(WorkspacePaths.generatedReportsDirName) folder: "
-            + "\(key) changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)."
+        let folderName = WorkspacePaths.generatedReportsDirName
+        // A config.yaml that cannot be read holds every key, so it lands here too: say that, not
+        // that a key changed. A toast, so in the app's language.
+        if let reason = check(profile: profile, persist: false).unreadableConfig {
+            return L("Saved in the workspace's \(folderName) folder. \(ConfigLoader.screenReason(for: reason))")
+        }
+        return L("Saved in the workspace's \(folderName) folder: \(key) changed in the shared config.yaml, not confirmed on this Mac (Config Doctor).")
     }
 
     /// The safe value `WorkspacePaths` reads in place of config.yaml's, or nil for the file's.

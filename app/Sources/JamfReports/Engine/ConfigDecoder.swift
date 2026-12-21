@@ -1624,20 +1624,75 @@ enum ConfigLoader {
             + ", so the app did not read it; " + linkedAdvice(hard: hard)
     }
 
-    /// The text a screen shows for a config.yaml that did not load: the refusal of a link in the
-    /// app's language, else the error's own text. The one place a screen formats `LoadError`, so
-    /// no screen shows the English sentence of a link refusal.
-    static func screenText(for error: Error) -> String {
+    /// A config.yaml that did not load, said for a row that has a place for each part: what is
+    /// wrong and what to do about it, in the app's language, and never a path (the loader's own
+    /// text for a missing, oversized, unreadable or not-a-file config.yaml names it, and a
+    /// screenshot carries it). nil for a decode error that names a key and for any other error,
+    /// which show their own text. A missing file's repair leaves out Restore default config: the
+    /// Config screen shows its recovery card only for a file that is there.
+    static func screenParts(for error: Error) -> (reason: String, repair: String)? {
         switch error as? LoadError {
         case .linked(_, let hard)?:
             return hard
-                ? L("config.yaml has another hard link, so it was not read. Replace it with a copy of the file that nothing else links to.")
-                : L("config.yaml is a link to another file, so it was not read. Replace the link with a copy of the file.")
-        case .fileNotFound?, .encodingError?, .notRegularFile?, .fileTooLarge?:
-            // Their own text names the path, and a screenshot carries it.
-            return L("config.yaml could not be read: it is missing, too large, not UTF-8 text or not a regular file.")
+                ? (L("config.yaml has another hard link, so it was not read."),
+                   L("Replace it with a copy of the file that nothing else links to."))
+                : (L("config.yaml is a link to another file, so it was not read."),
+                   L("Replace the link with a copy of the file."))
+        case .fileNotFound?:
+            return (L("config.yaml is missing, so it was not read."),
+                    L("Restore a copy of the file."))
+        case .fileTooLarge?:
+            return (L("config.yaml is larger than the app reads, so it was not read."),
+                    L("Restore a smaller copy of the file, or use Restore default config in Config."))
+        case .notRegularFile?:
+            return (L("config.yaml is not a regular file, so it was not read."),
+                    L("Restore a copy of the file, or use Restore default config in Config."))
+        case .encodingError?:
+            return (L("config.yaml is not UTF-8 text, or this Mac was not allowed to read it, so it was not read."),
+                    L("Restore a copy of the file, or use Restore default config in Config."))
+        case .decodeError(_, let underlying)? where underlying is YAMLCodec.CodecError:
+            return (L("config.yaml is not valid YAML (it must hold a mapping of settings), so it was not read."),
+                    L("Restore a copy of the file, or use Restore default config in Config."))
         case .decodeError?, nil:
-            return error.localizedDescription
+            return nil
+        }
+    }
+
+    /// The reason alone, for a sentence about a config.yaml that is not the active workspace's:
+    /// the repair of `screenParts` (a button on this workspace's Config screen) would not mend it.
+    static func screenReason(for error: Error) -> String {
+        screenParts(for: error)?.reason ?? error.localizedDescription
+    }
+
+    /// The text a screen shows for a config.yaml that did not load, where it has no separate
+    /// place for the repair: the reason and the repair as one sentence pair. The one place a
+    /// screen formats `LoadError`, so no screen shows an English sentence of a refusal.
+    static func screenText(for error: Error) -> String {
+        guard let parts = screenParts(for: error) else { return error.localizedDescription }
+        return L("\(parts.reason) \(parts.repair)")
+    }
+
+    /// `screenText` for a log line, a run record or the terminal: English, no path, no final
+    /// period, and the repair a person can do without the app's screens. A refused link keeps
+    /// `logText`'s sentence; a decode error that names a key and any other error keep theirs.
+    static func unreadableText(for error: Error) -> String {
+        switch error as? LoadError {
+        case .fileNotFound?:
+            return "config.yaml is missing, so the app did not read it; restore a copy of the file"
+        case .fileTooLarge?:
+            return "config.yaml is larger than the app reads, so the app did not read it; "
+                + "restore a smaller copy of the file"
+        case .notRegularFile?:
+            return "config.yaml is not a regular file, so the app did not read it; "
+                + "restore a copy of the file"
+        case .encodingError?:
+            return "config.yaml is not UTF-8 text or could not be opened, so the app did not "
+                + "read it; restore a copy of the file"
+        case .decodeError(_, let underlying)? where underlying is YAMLCodec.CodecError:
+            return "config.yaml is not valid YAML, so the app did not read it; "
+                + "restore a copy of the file"
+        case .linked?, .decodeError?, nil:
+            return logText(for: error)
         }
     }
 
@@ -1764,20 +1819,27 @@ enum ConfigLoader {
         }
     }
 
+    /// The text of the config.yaml at `url`, or why it could not be read, as a `LoadError`: the
+    /// one classification for `load` and for a reader that tells a person why (`SharedConfigPin`).
+    /// Nothing at the name is `fileNotFound`; a link, a size, a kind of file and bytes that are not
+    /// UTF-8 keep their own cases, and any other failure to read (a permission) is `encodingError`.
+    static func loadedText(from url: URL) -> Result<String, LoadError> {
+        // `isPresent` is an `lstat`: a dangling link is something at the name, refused as a link
+        // below, not "not found" (`fileExists` follows the link).
+        guard isPresent(url) else { return .failure(.fileNotFound(url)) }
+        do {
+            return .success(try readText(at: url))
+        } catch let error as LoadError {
+            return .failure(error)
+        } catch {
+            return .failure(.encodingError(url))
+        }
+    }
+
     /// Load and decode `config.yaml` at `url`, merging defaults via `withDefaults()`. A link at
     /// the name or a file with another hard link throws `LoadError.linked`.
     static func load(from url: URL) throws -> ReportConfig {
-        // `isPresent` is an `lstat`: a dangling link is something at the name, refused as a link
-        // below, not "not found" (`fileExists` follows the link).
-        guard isPresent(url) else { throw LoadError.fileNotFound(url) }
-        let text: String
-        do {
-            text = try readText(at: url)
-        } catch let e as LoadError {
-            throw e
-        } catch {
-            throw LoadError.encodingError(url)
-        }
+        let text = try loadedText(from: url).get()
         // Convert YAML → JSON via YAMLCodec, then decode with JSONDecoder.
         // This avoids pulling in a full YAML library and re-uses the existing codec.
         do {

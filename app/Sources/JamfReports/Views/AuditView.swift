@@ -582,6 +582,10 @@ struct AuditView: View {
                 workspace.toast = Toast(
                     message: L("Not confirmed: the value changed since this row was shown"),
                     style: .warning)
+            } catch SharedConfigPin.ConfirmError.configUnreadable {
+                workspace.toast = Toast(
+                    message: L("Not confirmed: config.yaml cannot be read now. The Config Doctor row says why."),
+                    style: .warning)
             } catch SharedConfigPin.ConfirmError.reviewChanged(let key) {
                 workspace.toast = Toast(
                     message: L("Not confirmed: \(key.rawValue) changed since this row was shown"),
@@ -2457,6 +2461,54 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     return Card(padding: 0) {
         DoctorRowView(
             row: firstSightPreviewRow([(url, ""), (logo, note)]), onAction: { _ in })
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+/// The row `ConfigDoctorService.run` builds for a config.yaml that does not read: the reason in
+/// the detail, the repair as the hint, no button.
+private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> DoctorRow {
+    let text = ConfigDoctorService.parseText(for: error)
+    return ConfigDoctorService.parseRow(detail: text.detail, hint: text.hint)
+}
+
+#Preview("Config Doctor, config.yaml is a link, and missing") {
+    let url = URL(fileURLWithPath: "/workspace/config.yaml")
+    return Card(padding: 0) {
+        VStack(spacing: 0) {
+            DoctorRowView(
+                row: unreadableConfigPreviewRow(.linked(url, hard: false)), onAction: { _ in })
+            DoctorRowView(
+                row: unreadableConfigPreviewRow(.fileNotFound(url)), onAction: { _ in })
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+/// The longest of the reasons, and the German text of the same row for its length (a preview
+/// shows English).
+#Preview("Config Doctor, config.yaml not UTF-8 or not allowed, with German text") {
+    let url = URL(fileURLWithPath: "/workspace/config.yaml")
+    let german = DoctorRow(
+        id: "config.parse", severity: .fail, title: "Config konnte nicht gelesen werden",
+        detail: "config.yaml ist kein UTF-8-Text, oder dieser Mac durfte sie nicht lesen; "
+            + "deshalb wurde sie nicht gelesen.",
+        hint: "Stellen Sie eine Kopie der Datei wieder her, oder verwenden Sie in Konfiguration "
+            + "„Standardkonfiguration wiederherstellen…“.")
+    return Card(padding: 0) {
+        VStack(spacing: 0) {
+            DoctorRowView(
+                row: unreadableConfigPreviewRow(.encodingError(url)), onAction: { _ in })
+            DoctorRowView(row: german, onAction: { _ in })
+        }
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

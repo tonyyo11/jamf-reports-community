@@ -1013,7 +1013,7 @@ struct SourcesView: View {
                 return value
             },
             newest: { Self.newestSnapshot(of: $0, profile: profile) },
-            drifted: SharedConfigPin.check(profile: profile, persist: false).isDrifted)
+            drifted: SharedConfigPin.check(profile: profile, persist: false).awaitsConfirm)
         return PlanRead(
             plan: plan,
             dates: Self.newestSnapshots(kinds: plan.sources.map(\.kind), profile: profile),

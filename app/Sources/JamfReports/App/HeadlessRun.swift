@@ -1053,7 +1053,8 @@ func runCheck(profile: String) -> Int32 {
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        checkLine("[error] config.yaml not found at \(configURL.path)", to: .standardError)
+        checkLine(configRefusalLine(ConfigLoader.LoadError.fileNotFound(configURL)),
+                  to: .standardError)
         return 1
     }
     do {
@@ -1097,10 +1098,15 @@ func runCheck(profile: String) -> Int32 {
         // report, same rules, one implementation.
         return printDoctorReport(ConfigDoctorService.run(profile: profile))
     } catch {
-        checkLine(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))"),
-                  to: .standardError)
+        checkLine(configRefusalLine(error), to: .standardError)
         return 1
     }
+}
+
+/// The `check` line for a config.yaml that did not load: the reason in English with no path,
+/// as the checkpoint says it (`ConfigLoader.unreadableText`).
+private func configRefusalLine(_ error: Error) -> String {
+    LogRedactor.redact("[error] \(ConfigLoader.unreadableText(for: error))")
 }
 
 /// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
@@ -1185,7 +1191,8 @@ func runSchoolCheck(profile: String) -> Int32 {
     }
     let configURL = workspace.appendingPathComponent("config.yaml")
     guard ConfigLoader.isPresent(configURL) else {
-        checkLine("[error] config.yaml not found at \(configURL.path)", to: .standardError)
+        checkLine(configRefusalLine(ConfigLoader.LoadError.fileNotFound(configURL)),
+                  to: .standardError)
         return 1
     }
     do {
@@ -1203,8 +1210,7 @@ func runSchoolCheck(profile: String) -> Int32 {
         }
         return 0
     } catch {
-        checkLine(LogRedactor.redact("[error] \(ConfigLoader.logText(for: error))"),
-                  to: .standardError)
+        checkLine(configRefusalLine(error), to: .standardError)
         return 1
     }
 }

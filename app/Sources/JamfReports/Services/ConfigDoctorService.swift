@@ -68,11 +68,14 @@ enum ConfigDoctorService {
     ) -> DoctorReport {
         var config: ReportConfig?
         var parseError: String?
+        var parseHint: String? = yamlLocationHint
         do {
             let url = try ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot)
             config = try ConfigLoader.load(from: url)
         } catch let error as ConfigLoader.LoadError {
-            parseError = error.keyPathDetail ?? ConfigLoader.screenText(for: error)
+            let text = parseText(for: error)
+            parseError = text.detail
+            parseHint = text.hint
         } catch {
             parseError = error.localizedDescription
         }
@@ -86,7 +89,8 @@ enum ConfigDoctorService {
             config: config,
             parseError: parseError,
             eaCoverageNames: eaNames,
-            eaDefinitionNames: eaSnapshot?.definitions.compactMap(\.name) ?? []
+            eaDefinitionNames: eaSnapshot?.definitions.compactMap(\.name) ?? [],
+            parseHint: parseHint
         )
         rows += unknownKeyRows(profile: profile, workspaceRoot: workspaceRoot)
         rows += readerRows(profile: profile, workspaceRoot: workspaceRoot)
@@ -134,7 +138,7 @@ enum ConfigDoctorService {
         }
         rows += organizationLevelRows(profile: profile)
         if includeProbes { rows += platformTwinRows(profile: profile) }
-        rows += sharedConfigRows(profile: profile)
+        rows += sharedConfigRows(profile: profile, parseRowShown: parseError != nil)
         rows += siteScopeRows(profile: profile)
         let workspace = (try? ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot))?
             .deletingLastPathComponent()
@@ -201,6 +205,26 @@ enum ConfigDoctorService {
                 """))]
     }
 
+    /// The hint for a config.yaml that fails at a key: the detail names where.
+    static var yamlLocationHint: String {
+        L("Fix the YAML at the location above, or restore defaults in Config.")
+    }
+
+    /// The one row for a config.yaml that did not load.
+    static func parseRow(detail: String, hint: String?) -> DoctorRow {
+        DoctorRow(
+            id: "config.parse", severity: .fail, title: L("Config could not be parsed"),
+            detail: detail, hint: hint)
+    }
+
+    /// The `config.parse` row's detail and hint for a config.yaml that did not load: the key the
+    /// decode failed at with the hint to find it, or the reason with its repair, once each.
+    static func parseText(for error: ConfigLoader.LoadError) -> (detail: String, hint: String) {
+        if let keyPath = error.keyPathDetail { return (keyPath, yamlLocationHint) }
+        if let parts = ConfigLoader.screenParts(for: error) { return (parts.reason, parts.repair) }
+        return (error.localizedDescription, yamlLocationHint)
+    }
+
     // MARK: - Pure evaluator (test seam)
 
     /// Pure evaluation over already-loaded inputs. Order: parse → custom EAs → structural →
@@ -210,17 +234,10 @@ enum ConfigDoctorService {
         config: ReportConfig?,
         parseError: String?,
         eaCoverageNames: [String],
-        eaDefinitionNames: [String] = []
+        eaDefinitionNames: [String] = [],
+        parseHint: String? = yamlLocationHint
     ) -> [DoctorRow] {
-        if let parseError {
-            return [DoctorRow(
-                id: "config.parse",
-                severity: .fail,
-                title: L("Config could not be parsed"),
-                detail: parseError,
-                hint: L("Fix the YAML at the location above, or restore defaults in Config.")
-            )]
-        }
+        if let parseError { return [parseRow(detail: parseError, hint: parseHint)] }
         guard let config else { return [] }
 
         var rows = customEAResultRows(

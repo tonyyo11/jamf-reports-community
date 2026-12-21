@@ -2352,6 +2352,46 @@
         }
       }
     },
+    "%@ Until it reads, runs on this Mac use the safe value for every shared setting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Bis die Datei gelesen werden kann, verwenden Läufe auf diesem Mac für jede gemeinsame Einstellung den sicheren Wert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hasta que se pueda leer, las ejecuciones en este Mac usan el valor seguro de cada ajuste compartido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tant qu’il n’est pas lisible, les exécutions sur ce Mac utilisent la valeur sûre de chaque réglage partagé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Finché non sarà leggibile, le esecuzioni su questo Mac usano il valore sicuro per ogni impostazione condivisa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 読み込めるようになるまで、この Mac での実行では、共有設定のすべてに安全な値が使用されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Até que possa ser lido, as execuções neste Mac usam o valor seguro de cada configuração compartilhada."
+          }
+        }
+      }
+    },
     "%@ Use Run now here — a manual run from another screen won't clear this." : {
       "localizations" : {
         "de" : {
@@ -3734,6 +3774,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ alterado em %2$@"
+          }
+        }
+      }
+    },
+    "%@ changed while it was being copied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat sich während des Kopierens geändert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cambió mientras se copiaba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a changé pendant la copie"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è cambiato durante la copia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はコピー中に変更されました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mudou enquanto era copiado"
           }
         }
       }
@@ -41534,42 +41614,42 @@
         }
       }
     },
-    "Any backups it held were not copied; they stay in that folder." : {
+    "Any backups it held stay in that folder." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Backups, die er enthielt, wurden nicht kopiert; sie bleiben in diesem Ordner."
+            "value" : "Backups, die er enthielt, bleiben in diesem Ordner."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las copias de seguridad que contenía no se copiaron; permanecen en esa carpeta."
+            "value" : "Las copias de seguridad que contenía permanecen en esa carpeta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les sauvegardes qu’il contenait n’ont pas été copiées ; elles restent dans ce dossier."
+            "value" : "Les sauvegardes qu’il contenait restent dans ce dossier."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I backup che conteneva non sono stati copiati; restano in quella cartella."
+            "value" : "I backup che conteneva restano in quella cartella."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "含まれていたバックアップはコピーされておらず、そのフォルダに残っています。"
+            "value" : "含まれていたバックアップは、そのフォルダに残ります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os backups que ela continha não foram copiados; eles permanecem nessa pasta."
+            "value" : "Os backups que ela continha permanecem nessa pasta."
           }
         }
       }
@@ -114145,6 +114225,46 @@
         }
       }
     },
+    "Not confirmed: config.yaml cannot be read now. The Config Doctor row says why." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bestätigt: config.yaml kann gerade nicht gelesen werden. Die Zeile in Config Doctor nennt den Grund."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No confirmado: config.yaml no se puede leer ahora. La fila de Config Doctor indica el motivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confirmé : config.yaml est illisible pour le moment. La ligne de Config Doctor en donne la raison."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non confermato: al momento config.yaml non è leggibile. La riga di Config Doctor ne indica il motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認されていません: config.yaml を現在読み込めません。理由は Config Doctor の行に表示されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não confirmado: o config.yaml não pode ser lido agora. A linha do Config Doctor mostra o motivo."
+          }
+        }
+      }
+    },
     "Not confirmed: the value changed since this row was shown" : {
       "localizations" : {
         "de" : {
@@ -136304,6 +136424,86 @@
         }
       }
     },
+    "Replace it with a copy of the file that nothing else links to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen Sie die Datei durch eine Kopie, auf die nichts anderes verweist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustitúyalo por una copia del archivo a la que no apunte nada más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacez-le par une copie du fichier vers laquelle rien d’autre ne pointe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo sostituisca con una copia del file a cui non punti nient’altro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他のどこからもリンクされていないファイルのコピーに置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substitua-o por uma cópia do arquivo para a qual nada mais aponte."
+          }
+        }
+      }
+    },
+    "Replace the link with a copy of the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen Sie den Link durch eine Kopie der Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustituya el enlace por una copia del archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacez le lien par une copie du fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisca il link con una copia del file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクをファイルのコピーに置き換えてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substitua o link por uma cópia do arquivo."
+          }
+        }
+      }
+    },
     "Replace the link with a real folder. Alerts, the overdue digest and self-remediation keep working from this Mac's own record meanwhile." : {
       "localizations" : {
         "de" : {
@@ -137462,6 +137662,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recurso não incluído no pacote: %@"
+          }
+        }
+      }
+    },
+    "Restore a copy of the file, or use Restore default config in Config." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellen Sie eine Kopie der Datei wieder her, oder verwenden Sie in Konfiguration „Standardkonfiguration wiederherstellen…“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaure una copia del archivo, o use «Restaurar configuración predeterminada…» en Configuración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurez une copie du fichier, ou utilisez « Restaurer la config par défaut… » dans Config."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristini una copia del file oppure usi «Ripristina configurazione predefinita…» in Config."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルのコピーを復元するか、構成の「デフォルトの設定に戻す…」を使用してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaure uma cópia do arquivo ou use “Restaurar configuração padrão…” em Config."
+          }
+        }
+      }
+    },
+    "Restore a copy of the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellen Sie eine Kopie der Datei wieder her."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaure una copia del archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurez une copie du fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristini una copia del file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルのコピーを復元してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaure uma cópia do arquivo."
+          }
+        }
+      }
+    },
+    "Restore a smaller copy of the file, or use Restore default config in Config." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellen Sie eine kleinere Kopie der Datei wieder her, oder verwenden Sie in Konfiguration „Standardkonfiguration wiederherstellen…“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaure una copia más pequeña del archivo, o use «Restaurar configuración predeterminada…» en Configuración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurez une copie plus petite du fichier, ou utilisez « Restaurer la config par défaut… » dans Config."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristini una copia più piccola del file oppure usi «Ripristina configurazione predefinita…» in Config."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "より小さいファイルのコピーを復元するか、構成の「デフォルトの設定に戻す…」を使用してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaure uma cópia menor do arquivo ou use “Restaurar configuração padrão…” em Config."
           }
         }
       }
@@ -142561,6 +142881,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salvo"
+          }
+        }
+      }
+    },
+    "Saved in the workspace's %@ folder. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Ordner „%@“ des Arbeitsbereichs gespeichert. %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved in the workspace's %1$@ folder. %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en la carpeta “%@” del espacio de trabajo. %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré dans le dossier « %@ » de l’espace de travail. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato nella cartella '%@' dello spazio di lavoro. %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの %@ フォルダに保存しました。%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo na pasta ‘%@’ do espaço de trabalho. %@"
+          }
+        }
+      }
+    },
+    "Saved in the workspace's %@ folder: %@ changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Ordner „%@“ des Arbeitsbereichs gespeichert: %@ wurde in der gemeinsamen config.yaml geändert und auf diesem Mac nicht bestätigt (Config Doctor)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved in the workspace's %1$@ folder: %2$@ changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en la carpeta “%@” del espacio de trabajo: %@ cambió en el config.yaml compartido y no se confirmó en este Mac (Config Doctor)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré dans le dossier « %@ » de l’espace de travail : %@ a changé dans le config.yaml partagé, sans confirmation sur ce Mac (Config Doctor)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato nella cartella '%@' dello spazio di lavoro: %@ è cambiato nel config.yaml condiviso e non è stato confermato su questo Mac (Config Doctor)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの %@ フォルダに保存しました。%@ が共有の config.yaml で変更されており、この Mac では確認されていません (Config Doctor)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo na pasta ‘%@’ do espaço de trabalho: %@ mudou no config.yaml compartilhado e não foi confirmado neste Mac (Config Doctor)."
           }
         }
       }
@@ -180991,6 +181403,46 @@
         }
       }
     },
+    "config.yaml could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml"
+          }
+        }
+      }
+    },
     "config.yaml could not be read, so the cards below use the app's default levels and cache-age limit. Fix it in Config Doctor." : {
       "localizations" : {
         "de" : {
@@ -181147,86 +181599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o config.yaml, então não dá para listar o que este espaço de trabalho coleta. Corrija no Config Doctor."
-          }
-        }
-      }
-    },
-    "config.yaml could not be read: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido leer config.yaml: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile leggere config.yaml: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yamlを読み取れませんでした: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível ler o config.yaml: %@"
-          }
-        }
-      }
-    },
-    "config.yaml could not be read: it is missing, too large, not UTF-8 text or not a regular file." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden: Die Datei fehlt, ist zu groß, ist kein UTF-8-Text oder ist keine reguläre Datei."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer config.yaml: falta, es demasiado grande, no es texto UTF-8 o no es un archivo normal."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu : le fichier est absent, trop volumineux, n’est pas du texte UTF-8 ou n’est pas un fichier ordinaire."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile leggere config.yaml: manca, è troppo grande, non è testo UTF-8 o non è un file normale."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml を読み込めませんでした。ファイルがない、大きすぎる、UTF-8 テキストではない、または通常のファイルではありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível ler o config.yaml: ele não existe, é grande demais, não é texto UTF-8 ou não é um arquivo comum."
           }
         }
       }
@@ -181557,82 +181929,282 @@
         }
       }
     },
-    "config.yaml has another hard link, so it was not read. Replace it with a copy of the file that nothing else links to." : {
+    "config.yaml has another hard link, so it was not read." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml hat einen weiteren Hardlink und wurde deshalb nicht gelesen. Ersetzen Sie die Datei durch eine Kopie, auf die nichts anderes verweist."
+            "value" : "config.yaml hat einen weiteren Hardlink und wurde deshalb nicht gelesen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml tiene otro enlace físico, así que no se leyó. Sustitúyalo por una copia del archivo a la que no apunte nada más."
+            "value" : "config.yaml tiene otro enlace físico, así que no se leyó."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml a un autre lien physique ; il n’a donc pas été lu. Remplacez-le par une copie du fichier vers laquelle rien d’autre ne pointe."
+            "value" : "config.yaml a un autre lien physique ; il n’a donc pas été lu."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml ha un altro collegamento fisico, quindi non è stato letto. Lo sostituisca con una copia del file a cui non punti nient’altro."
+            "value" : "config.yaml ha un altro collegamento fisico, quindi non è stato letto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml には別のハードリンクがあるため、読み込まれませんでした。他のどこからもリンクされていないファイルのコピーに置き換えてください。"
+            "value" : "config.yaml には別のハードリンクがあるため、読み込まれませんでした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml tem outro link físico, então não foi lido. Substitua-o por uma cópia do arquivo para a qual nada mais aponte."
+            "value" : "config.yaml tem outro link físico, então não foi lido."
           }
         }
       }
     },
-    "config.yaml is a link to another file, so it was not read. Replace the link with a copy of the file." : {
+    "config.yaml is a link to another file, so it was not read." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml ist ein Link auf eine andere Datei und wurde deshalb nicht gelesen. Ersetzen Sie den Link durch eine Kopie der Datei."
+            "value" : "config.yaml ist ein Link auf eine andere Datei und wurde deshalb nicht gelesen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml es un enlace a otro archivo, así que no se leyó. Sustituya el enlace por una copia del archivo."
+            "value" : "config.yaml es un enlace a otro archivo, así que no se leyó."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml est un lien vers un autre fichier ; il n’a donc pas été lu. Remplacez le lien par une copie du fichier."
+            "value" : "config.yaml est un lien vers un autre fichier ; il n’a donc pas été lu."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml è un link a un altro file, quindi non è stato letto. Sostituisca il link con una copia del file."
+            "value" : "config.yaml è un link a un altro file, quindi non è stato letto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml は別のファイルへのリンクのため、読み込まれませんでした。リンクをファイルのコピーに置き換えてください。"
+            "value" : "config.yaml は別のファイルへのリンクのため、読み込まれませんでした。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml é um link para outro arquivo, então não foi lido. Substitua o link por uma cópia do arquivo."
+            "value" : "config.yaml é um link para outro arquivo, então não foi lido."
+          }
+        }
+      }
+    },
+    "config.yaml is larger than the app reads, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ist größer, als die App liest, und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml es más grande de lo que la app lee, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml est plus volumineux que ce que l’app lit ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml è più grande di quanto l’app legga, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml がアプリの読み込める大きさを超えているため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml é maior do que o app lê, então não foi lido."
+          }
+        }
+      }
+    },
+    "config.yaml is missing, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml fehlt und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta config.yaml, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml est absent ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml manca, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml が見つからないため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não existe, então não foi lido."
+          }
+        }
+      }
+    },
+    "config.yaml is not UTF-8 text, or this Mac was not allowed to read it, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ist kein UTF-8-Text, oder dieser Mac durfte sie nicht lesen; deshalb wurde sie nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no es texto UTF-8, o este Mac no tuvo permiso para leerlo, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’est pas du texte UTF-8, ou ce Mac n’a pas eu l’autorisation de le lire ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non è testo UTF-8, oppure questo Mac non ha avuto il permesso di leggerlo, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml が UTF-8 のテキストではないか、この Mac に読み取りが許可されていないため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não é texto UTF-8, ou este Mac não teve permissão para lê-lo, então não foi lido."
+          }
+        }
+      }
+    },
+    "config.yaml is not a regular file, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ist keine reguläre Datei und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no es un archivo normal, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’est pas un fichier ordinaire ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non è un file normale, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml は通常のファイルではないため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não é um arquivo comum, então não foi lido."
+          }
+        }
+      }
+    },
+    "config.yaml is not valid YAML (it must hold a mapping of settings), so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ist kein gültiges YAML (es muss eine Zuordnung von Einstellungen enthalten) und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no es YAML válido (debe contener un mapa de ajustes), así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’est pas du YAML valide (il doit contenir une table de réglages) ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non è YAML valido (deve contenere una mappa di impostazioni), quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml は有効な YAML ではないため（設定のマッピングである必要があります）、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não é um YAML válido (precisa conter um mapeamento de configurações), então não foi lido."
           }
         }
       }

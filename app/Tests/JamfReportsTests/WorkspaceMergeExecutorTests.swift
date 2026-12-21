@@ -1203,6 +1203,75 @@ extension WorkspaceMergeExecutorTests {
         XCTAssertFalse(try tree().values.contains(Data("outside secret".utf8)))
     }
 
+    private final class FileBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: URL?
+        var file: URL? {
+            get { lock.withLock { stored } }
+            set { lock.withLock { stored = newValue } }
+        }
+    }
+
+    /// The reason a step failed with, with the catalog's text marked (`isPseudo`) so a reason
+    /// that fell to the log's English shows unmarked.
+    private func failureReason(whileCopying disturb: @escaping @Sendable (URL) -> Void) async throws
+        -> String
+    {
+        let j = try journal()
+        let box = FileBox()
+        let once = Once()
+        do {
+            try await Localization.$isPseudo.withValue(true) {
+                try await WorkspaceMergeExecutor.$beforeCopy.withValue({ file in
+                    guard once.first() else { return }
+                    box.file = file
+                    disturb(file)
+                }) { try await WorkspaceMergeExecutor.run(j, deps: deps()) }
+            }
+        } catch WorkspaceMergeExecutor.RunError.step(_, let reason) {
+            return reason
+        }
+        XCTFail("the step must stop")
+        return ""
+    }
+
+    /// A source that grows after it was opened: the step says so in the app's language.
+    func testASourceThatChangesWhileItIsCopiedIsNamedThroughTheCatalog() async throws {
+        let box = FileBox()
+        let once = Once()
+        let j = try journal()
+        var reason = ""
+        do {
+            try await Localization.$isPseudo.withValue(true) {
+                try await WorkspaceMergeExecutor.$beforeCopy.withValue({ file in
+                    box.file = file
+                }) {
+                    try await BoundedFile.$afterCopyOpen.withValue({
+                        guard once.first(), let file = box.file,
+                              let handle = try? FileHandle(forWritingTo: file) else { return }
+                        _ = try? handle.seekToEnd()
+                        try? handle.write(contentsOf: Data("more".utf8))
+                        try? handle.close()
+                    }) { try await WorkspaceMergeExecutor.run(j, deps: deps()) }
+                }
+            }
+            return XCTFail("a source that changed while it was copied must stop the step")
+        } catch WorkspaceMergeExecutor.RunError.step(_, let text) {
+            reason = text
+        }
+        XCTAssertTrue(reason.hasPrefix("\u{27E6}"), "not through the catalog: \(reason)")
+        XCTAssertTrue(reason.hasSuffix("changed while it was being copied\u{27E7}"), reason)
+        XCTAssertFalse(reason.contains(root.lastPathComponent), "no path: \(reason)")
+    }
+
+    /// A source that vanished between the checks and the copy: the reason is the catalog's too.
+    func testASourceThatVanishesBeforeTheCopyIsNamedThroughTheCatalog() async throws {
+        let reason = try await failureReason { try? FileManager.default.removeItem(at: $0) }
+        XCTAssertTrue(reason.hasPrefix("\u{27E6}"), "not through the catalog: \(reason)")
+        XCTAssertTrue(reason.contains("could not be read"), reason)
+        XCTAssertFalse(reason.contains(root.lastPathComponent), "no path: \(reason)")
+    }
+
     func testACopiedLogKeepsTheSourcesModificationTime() async throws {
         let old = Date(timeIntervalSince1970: 1_700_000_000)
         try fm.setAttributes([.modificationDate: old], ofItemAtPath: url(src, "automation/logs/a.log").path)

@@ -234,6 +234,10 @@ final class AutomationHealthModel {
     /// been confirmed against, this Mac's pin for the ACTIVE profile.
     var sharedConfigKeys: [String] = []
 
+    /// Why config.yaml cannot be read, when that is what `sharedConfigKeys` stands for (every key
+    /// reads as changed). In the app's language; nil when the file reads.
+    var sharedConfigUnreadable: String?
+
     /// Shared-config keys this Mac took from config.yaml at first sight and still uses, waiting
     /// for one acknowledgement in Config Doctor, for the ACTIVE profile.
     var firstSightReviewKeys: [String] = []
@@ -261,6 +265,7 @@ final class AutomationHealthModel {
         scheduleCovered = false
         freshnessIssues = []
         sharedConfigKeys = []
+        sharedConfigUnreadable = nil
         firstSightReviewKeys = []
         automationFolderRefused = false
         attentionItems = []
@@ -636,6 +641,7 @@ extension WorkspaceStore {
         guard !demoMode else {
             AutomationHealthModel.shared.freshnessIssues = []
             AutomationHealthModel.shared.sharedConfigKeys = []
+            AutomationHealthModel.shared.sharedConfigUnreadable = nil
             AutomationHealthModel.shared.firstSightReviewKeys = []
             AutomationHealthModel.shared.automationFolderRefused = false
             AutomationHealthModel.shared.attentionItems = []
@@ -643,9 +649,7 @@ extension WorkspaceStore {
         }
         let profile = self.profile
         let sharedConfig = await Task.detached(priority: .utility) {
-            let check = SharedConfigPin.check(profile: profile)
-            return (held: check.drifts.map(\.key.rawValue),
-                    review: check.review.map(\.key.rawValue))
+            Self.sharedConfigBanner(check: SharedConfigPin.check(profile: profile))
         }.value
         let folderRefused = await Task.detached(priority: .utility) {
             ProfileService.workspaceURL(for: profile).map(AutomationStateFile.isRefused) ?? false
@@ -675,10 +679,21 @@ extension WorkspaceStore {
         guard request == freshnessRequests, profile == self.profile else { return }
         AutomationHealthModel.shared.freshnessIssues = issues
         AutomationHealthModel.shared.sharedConfigKeys = sharedConfig.held
+        AutomationHealthModel.shared.sharedConfigUnreadable = sharedConfig.unreadable
         AutomationHealthModel.shared.firstSightReviewKeys = sharedConfig.review
         AutomationHealthModel.shared.automationFolderRefused = folderRefused
         AutomationHealthModel.shared.attentionItems = AttentionItem.ordered(
             attention.filter { !AttentionDismissals.isDismissed($0) })
+    }
+
+    /// What the strip says about the shared config: the keys that wait for a Confirm, the keys
+    /// waiting for a review and, when config.yaml cannot be read (every key then reads as
+    /// changed), the reason in the app's language.
+    nonisolated static func sharedConfigBanner(
+        check: SharedConfigPin.Check
+    ) -> (held: [String], review: [String], unreadable: String?) {
+        (held: check.drifts.map(\.key.rawValue), review: check.review.map(\.key.rawValue),
+         unreadable: check.unreadableConfig.map { ConfigLoader.screenText(for: $0) })
     }
 
     /// The banner's Dismiss: hides the open items on this Mac until each is seen again.

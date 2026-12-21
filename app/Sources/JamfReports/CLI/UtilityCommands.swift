@@ -164,25 +164,7 @@ struct Check: AsyncParsableCommand {
         // (config decoded, snapshot counts) are narration for a human reading
         // a terminal; a machine wants the findings and the verdict.
         let report = ConfigDoctorService.run(profile: profile)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let payload = CheckJSON(
-            profile: profile,
-            passed: report.failCount == 0,
-            counts: .init(
-                pass: report.passCount, suggest: report.suggestCount,
-                warn: report.warnCount, fail: report.failCount
-            ),
-            findings: report.rows
-                .filter { $0.severity != .pass }
-                .map {
-                    CheckJSON.Finding(
-                        id: $0.id, severity: $0.severity.rawValue,
-                        title: $0.title, detail: $0.detail, fix: $0.hint
-                    )
-                }
-        )
-        print(String(decoding: try encoder.encode(payload), as: UTF8.self))
+        print(try CheckJSON.document(profile: profile, report: report))
         Foundation.exit(report.failCount > 0 ? 1 : 0)
     }
 }
@@ -217,24 +199,61 @@ struct Verify: AsyncParsableCommand {
 
 /// Shape of `check --json`. Stable enough to gate a CI job on: `passed` and the
 /// exit code agree, and `findings` carries the same fix text a human sees.
-private struct CheckJSON: Encodable {
+struct CheckJSON: Encodable {
     struct Counts: Encodable {
         let pass: Int
         let suggest: Int
         let warn: Int
         let fail: Int
     }
+    /// Every finding carries the same five keys: `fix` reads null for a row with no repair, so a
+    /// script reads one shape.
     struct Finding: Encodable {
         let id: String
         let severity: String
         let title: String
         let detail: String
         let fix: String?
+
+        private enum CodingKeys: String, CodingKey { case id, severity, title, detail, fix }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(id, forKey: .id)
+            try container.encode(severity, forKey: .severity)
+            try container.encode(title, forKey: .title)
+            try container.encode(detail, forKey: .detail)
+            try container.encode(fix, forKey: .fix)
+        }
     }
     let profile: String
     let passed: Bool
     let counts: Counts
     let findings: [Finding]
+
+    /// The document `check --json` prints for a Doctor report: its failures, warnings and
+    /// suggestions with a fix each, and the verdict.
+    static func document(profile: String, report: DoctorReport) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let payload = CheckJSON(
+            profile: profile,
+            passed: report.failCount == 0,
+            counts: .init(
+                pass: report.passCount, suggest: report.suggestCount,
+                warn: report.warnCount, fail: report.failCount
+            ),
+            findings: report.rows
+                .filter { $0.severity != .pass }
+                .map {
+                    Finding(
+                        id: $0.id, severity: $0.severity.rawValue,
+                        title: $0.title, detail: $0.detail, fix: $0.hint
+                    )
+                }
+        )
+        return String(decoding: try encoder.encode(payload), as: UTF8.self)
+    }
 }
 
 struct Capabilities: AsyncParsableCommand {

@@ -79,7 +79,7 @@ struct WorkspaceMergeSheet: View {
             banner(L("The merge finished."), .info)
             Text(L("The source folder moved to \(Self.full(folder)) and was not deleted."))
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
-            Text(L("Any backups it held were not copied; they stay in that folder."))
+            Text(L("Any backups it held stay in that folder."))
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
         case .failed(let text):
             banner(text, .danger)

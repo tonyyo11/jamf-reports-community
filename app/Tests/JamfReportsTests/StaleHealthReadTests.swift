@@ -69,6 +69,7 @@ final class StaleHealthReadTests: XCTestCase {
         model.nextScheduledRun = Date()
         model.scheduleCovered = true
         model.sharedConfigKeys = ["k"]
+        model.sharedConfigUnreadable = "config.yaml is missing, so it was not read."
         model.firstSightReviewKeys = ["k"]
         model.automationFolderRefused = true
         addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
@@ -79,6 +80,7 @@ final class StaleHealthReadTests: XCTestCase {
         XCTAssertNil(model.nextScheduledRun)
         XCTAssertFalse(model.scheduleCovered)
         XCTAssertTrue(model.sharedConfigKeys.isEmpty)
+        XCTAssertNil(model.sharedConfigUnreadable)
         XCTAssertTrue(model.firstSightReviewKeys.isEmpty)
         XCTAssertFalse(model.automationFolderRefused)
         XCTAssertTrue(model.attentionItems.isEmpty)
@@ -174,10 +176,40 @@ final class StaleHealthReadTests: XCTestCase {
 
     func testDemoModeShowsNoFirstSightReview() async throws {
         AutomationHealthModel.shared.firstSightReviewKeys = ["notify.url"]
+        AutomationHealthModel.shared.sharedConfigUnreadable = "config.yaml is missing."
         addTeardownBlock { @MainActor in AutomationHealthModel.shared.clearWorkspaceState() }
         let store = WorkspaceStore(demoMode: true)
         await store.refreshDataFreshness()
         XCTAssertTrue(AutomationHealthModel.shared.firstSightReviewKeys.isEmpty)
+        XCTAssertNil(AutomationHealthModel.shared.sharedConfigUnreadable, "a demo has no file")
+    }
+
+    /// A pinned workspace whose config.yaml stops reading: the refresh stores the reason the
+    /// strip shows, and the next refresh that can read the file drops it again.
+    func testARefreshStoresWhyConfigYamlCannotBeReadAndDropsItOnceItReads() async throws {
+        try useTemporaryRoot(creating: ["alpha"])
+        try writeSharedConfig(profile: "alpha")
+        let store = makeStore()
+        store.profile = "alpha"
+        await store.refreshDataFreshness()
+        XCTAssertNil(AutomationHealthModel.shared.sharedConfigUnreadable, "it reads, and is pinned")
+
+        let config = try XCTUnwrap(ProfileService.workspaceURL(for: "alpha"))
+            .appendingPathComponent("config.yaml")
+        let readable = try String(contentsOf: config, encoding: .utf8)
+        try FileManager.default.removeItem(at: config)
+        try FileManager.default.createDirectory(at: config, withIntermediateDirectories: false)
+        await store.refreshDataFreshness()
+        XCTAssertEqual(
+            AutomationHealthModel.shared.sharedConfigUnreadable,
+            ConfigLoader.screenText(for: ConfigLoader.LoadError.notRegularFile(config)))
+        XCTAssertFalse(AutomationHealthModel.shared.sharedConfigKeys.isEmpty, "the keys stay held")
+
+        try FileManager.default.removeItem(at: config)
+        try readable.write(to: config, atomically: true, encoding: .utf8)
+        await store.refreshDataFreshness()
+        XCTAssertNil(AutomationHealthModel.shared.sharedConfigUnreadable)
+        XCTAssertTrue(AutomationHealthModel.shared.sharedConfigKeys.isEmpty)
     }
 
     // MARK: - Automation health

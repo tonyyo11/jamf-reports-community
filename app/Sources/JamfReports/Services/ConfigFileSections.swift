@@ -189,13 +189,9 @@ enum ConfigFileReading: Equatable, Sendable {
                 L("config.yaml does not exist yet. Saving from another tab creates it."))
         }
         let text: String
-        do {
-            text = try ConfigLoader.readText(at: url)
-        } catch {
-            if case .linked? = error as? ConfigLoader.LoadError {
-                return .unavailable(ConfigLoader.screenText(for: error))
-            }
-            return .unavailable(L("config.yaml could not be read: \(error.localizedDescription)"))
+        switch ConfigLoader.loadedText(from: url) {
+        case .success(let read): text = read
+        case .failure(let error): return .unavailable(ConfigLoader.screenText(for: error))
         }
         do {
             return .sections(try ConfigFileSections.build(fromYAML: text))

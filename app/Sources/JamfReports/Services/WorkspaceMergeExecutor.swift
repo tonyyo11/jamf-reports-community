@@ -691,6 +691,10 @@ enum WorkspaceMergeExecutor {
         case BoundedFile.Failure.unreadable(EMLINK): return L("\(name) has another hard link")
         case BoundedFile.Failure.notRegular: return L("\(name) is not a regular file")
         case BoundedFile.Failure.tooLarge: return L("\(name) is larger than the merge reads")
+        case BoundedFile.Failure.unreadable(let code):
+            return L("\(name) could not be read: \(String(cString: strerror(code)))")
+        case BoundedFile.CopyFailure.changedWhileCopying:
+            return L("\(name) changed while it was being copied")
         case BoundedFile.CopyFailure.cannotWrite(let code):
             return L("a copy of \(name) could not be written: \(String(cString: strerror(code)))")
         default: return "\(name) \(error.englishDescription)"
