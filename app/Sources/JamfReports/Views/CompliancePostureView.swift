@@ -109,7 +109,7 @@ struct CompliancePostureView: View {
 
         if mscpConfigUnreadable && Self.showsMSCPBanners(snapshot) {
             InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
-                Text("config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. The Config tab says what is wrong with the file.")
+                Text("config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why.")
             }
         }
 

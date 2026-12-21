@@ -101,7 +101,7 @@ struct SecurityPostureService: Sendable {
     static func text(for failure: PostureReadFailure) -> String {
         switch failure {
         case .configUnreadable:
-            L("Couldn't read the latest security snapshot — config.yaml could not be read, so the folder it names is not known (the Config tab says what is wrong with the file).")
+            L("Couldn't read the latest security snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
         case .folderNotUsed:
             L("Couldn't read the latest security snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
         case .damaged(let reason):

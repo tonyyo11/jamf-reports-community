@@ -62197,42 +62197,42 @@
         }
       }
     },
-    "Couldn't read the latest compliance snapshot — config.yaml could not be read, so the folder it names is not known (the Config tab says what is wrong with the file)." : {
+    "Couldn't read the latest compliance snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der neueste Compliance-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Ordner, den sie nennt, nicht bekannt (der Tab Konfiguration zeigt, was mit der Datei nicht stimmt)."
+            "value" : "Der neueste Compliance-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de cumplimiento: no se ha podido leer config.yaml, así que no se conoce la carpeta que indica (la pestaña Configuración indica qué le pasa al archivo)."
+            "value" : "No se ha podido leer la última instantánea de cumplimiento: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de lire le dernier instantané de conformité — config.yaml n’a pas pu être lu, le dossier qu’il nomme n’est donc pas connu (l’onglet Config indique ce qui ne va pas dans le fichier)."
+            "value" : "Impossible de lire le dernier instantané de conformité — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di conformità: non è stato possibile leggere config.yaml, quindi la cartella che indica non è nota (la scheda Config indica cosa non va nel file)."
+            "value" : "Impossibile leggere l’ultimo snapshot di conformità: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新のコンプライアンススナップショットを読み込めませんでした。config.yamlを読み取れなかったため、そこで指定されたフォルダが分かりません (ファイルの問題は構成タブで確認できます)。"
+            "value" : "最新のコンプライアンススナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o snapshot de conformidade mais recente — não foi possível ler o config.yaml, então a pasta que ele indica não é conhecida (a aba Config mostra o que há de errado com o arquivo)."
+            "value" : "Não foi possível ler o snapshot de conformidade mais recente — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
           }
         }
       }
@@ -62357,42 +62357,42 @@
         }
       }
     },
-    "Couldn't read the latest security snapshot — config.yaml could not be read, so the folder it names is not known (the Config tab says what is wrong with the file)." : {
+    "Couldn't read the latest security snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der neueste Sicherheits-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Ordner, den sie nennt, nicht bekannt (der Tab Konfiguration zeigt, was mit der Datei nicht stimmt)."
+            "value" : "Der neueste Sicherheits-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de seguridad: no se ha podido leer config.yaml, así que no se conoce la carpeta que indica (la pestaña Configuración indica qué le pasa al archivo)."
+            "value" : "No se ha podido leer la última instantánea de seguridad: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de lire le dernier instantané de sécurité — config.yaml n’a pas pu être lu, le dossier qu’il nomme n’est donc pas connu (l’onglet Config indique ce qui ne va pas dans le fichier)."
+            "value" : "Impossible de lire le dernier instantané de sécurité — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: non è stato possibile leggere config.yaml, quindi la cartella che indica non è nota (la scheda Config indica cosa non va nel file)."
+            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新のセキュリティスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、そこで指定されたフォルダが分かりません (ファイルの問題は構成タブで確認できます)。"
+            "value" : "最新のセキュリティスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o snapshot de segurança mais recente — não foi possível ler o config.yaml, então a pasta que ele indica não é conhecida (a aba Config mostra o que há de errado com o arquivo)."
+            "value" : "Não foi possível ler o snapshot de segurança mais recente — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
           }
         }
       }
@@ -181769,42 +181769,42 @@
         }
       }
     },
-    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. The Config tab says what is wrong with the file." : {
+    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Der Tab Konfiguration zeigt, was mit der Datei nicht stimmt."
+            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Config Doctor nennt den Grund."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. La pestaña Configuración indica qué le pasa al archivo."
+            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. Config Doctor indica el motivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. L’onglet Config indique ce qui ne va pas dans le fichier."
+            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. Config Doctor indique pourquoi."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. La scheda Config indica cosa non va nel file."
+            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. Config Doctor ne indica il motivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。ファイルの問題は構成タブで確認できます。"
+            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。理由は Config Doctor で確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. A aba Config mostra o que há de errado com o arquivo."
+            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. O Config Doctor explica o motivo."
           }
         }
       }
