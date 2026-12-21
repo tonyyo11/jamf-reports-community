@@ -147,7 +147,8 @@ struct ExtensionAttributeService: Sendable {
 
         let read = read(
             resultsURL: resultsRefused ? nil : FileManager.newestJSONFile(in: resultsDir),
-            definitionsURL: definitionsRefused ? nil : FileManager.newestJSONFile(in: definitionsDir))
+            definitionsURL: definitionsRefused
+                ? nil : FileManager.newestJSONFile(in: definitionsDir))
         var snapshot = read.snapshot ?? .empty
         if read.snapshot == nil, let damaged = read.damaged {
             snapshot = .failed(.damaged(damaged))

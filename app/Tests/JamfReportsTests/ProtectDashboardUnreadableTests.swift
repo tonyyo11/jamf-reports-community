@@ -52,8 +52,8 @@ final class ProtectDashboardUnreadableTests: XCTestCase {
         let snapshot = ProtectDashboardService.load(profile: profile)
         XCTAssertNil(snapshot.loadError)
         XCTAssertFalse(snapshot.isDetected)
-        // The loader always reads the folders under a data folder, so a Mac with no workspace
-        // of that name is no data and no failure, not the `.empty` constant.
+        // A profile with no workspace on this Mac is no data and no failure: the loader returns
+        // `.empty` for it and never reads a folder.
         let none = ProtectDashboardService.load(profile: "noworkspaceprotect")
         XCTAssertNil(none.loadError)
         XCTAssertFalse(none.isDetected)

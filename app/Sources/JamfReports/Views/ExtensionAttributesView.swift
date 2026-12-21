@@ -99,14 +99,15 @@ struct ExtensionAttributesView: View {
                     driftCard
                     // A half that could not be read is left out: "No EA definitions loaded."
                     // would be false.
-                    if !(snapshot.coverage.isEmpty && snapshot.unreadableKinds.contains("ea-results")) {
+                    let unread = snapshot.unreadableKinds
+                    if !(snapshot.coverage.isEmpty && unread.contains("ea-results")) {
                         coverageCard
                     }
                     if let selectedEA, !selectedEA.isEmpty {
                         valueDistributionCard(for: selectedEA)
                     }
                     if !(snapshot.definitions.isEmpty
-                        && snapshot.unreadableKinds.contains("computer-extension-attributes")) {
+                        && unread.contains("computer-extension-attributes")) {
                         definitionsCard
                     }
                 }
@@ -312,8 +313,9 @@ struct ExtensionAttributesView: View {
         // Rows are filled evenly, so a tile is never left alone on a row of its own.
         return EqualHeightTileGrid(minTileWidth: 220) {
             // A count of 0 for a half that could not be read is not a count of none.
-            let unreadDefinitions = snapshot.unreadableKinds.contains("computer-extension-attributes")
-            let unreadResults = snapshot.unreadableKinds.contains("ea-results")
+            let unread = snapshot.unreadableKinds
+            let unreadDefinitions = unread.contains("computer-extension-attributes")
+            let unreadResults = unread.contains("ea-results")
             StatTile(
                 label: L("Defined EAs"),
                 value: snapshot.definedEAs > 0 ? "\(snapshot.definedEAs)" : "--",

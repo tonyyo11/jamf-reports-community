@@ -177,9 +177,9 @@ struct GroupsView: View {
                 StatTile(
                     label: L("Empty Groups"),
                     value: snapshot.emptyGroupCount.map(String.init) ?? "—",
-                    sub: snapshot.emptyGroupCount == nil
-                        ? (unreadGroupList ? L("Could not be read") : L("Member counts not collected yet"))
-                        : L("No members"),
+                    sub: snapshot.emptyGroupCount != nil ? L("No members")
+                        : unreadGroupList ? L("Could not be read")
+                        : L("Member counts not collected yet"),
                     fillsHeight: true)
                 StatTile(
                     label: L("Unused Groups"),
@@ -205,7 +205,8 @@ struct GroupsView: View {
 
     /// A member count would leave out a group list, or the member counts, that did not read.
     private var unreadGroupList: Bool {
-        snapshot.unreadableKinds.contains(where: GroupInventoryService.Snapshot.groupListKinds.contains)
+        snapshot.unreadableKinds.contains(
+            where: GroupInventoryService.Snapshot.groupListKinds.contains)
     }
 
     private var unusedCaption: String {
