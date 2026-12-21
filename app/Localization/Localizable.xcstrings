@@ -98514,6 +98514,46 @@
         }
       }
     },
+    "Leave unmanaged devices out is on, but the other shares count every Mac, unmanaged ones included, because the security snapshot that applies it could not be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Nicht verwaltete Geräte ausschließen“ ist eingeschaltet, aber die übrigen Anteile zählen jeden Mac, auch nicht verwaltete, weil der Sicherheits-Snapshot, der die Einstellung anwendet, nicht gelesen werden konnte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Excluir dispositivos no gestionados» está activado, pero las demás proporciones cuentan todos los Mac, incluidos los no gestionados, porque no se pudo leer la instantánea de seguridad que lo aplica."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Exclure les appareils non gérés » est activé, mais les autres parts comptent tous les Mac, non gérés compris, car l’instantané de sécurité qui l’applique n’a pas pu être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Escludi i dispositivi non gestiti» è attivo, ma le altre percentuali contano tutti i Mac, compresi quelli non gestiti, perché non è stato possibile leggere lo snapshot di sicurezza che lo applica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「管理対象外のデバイスを除外」はオンですが、それを適用するセキュリティのスナップショットを読み込めなかったため、ほかの割合には管理対象外を含むすべてのMacが数えられています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Excluir dispositivos não gerenciados” está ativado, mas as demais parcelas contam todos os Macs, inclusive os não gerenciados, porque não foi possível ler o snapshot de segurança que o aplica."
+          }
+        }
+      }
+    },
     "Leave unmanaged devices out was turned off after this run, so its figures leave unmanaged devices out until the next run." : {
       "localizations" : {
         "de" : {
@@ -164734,42 +164774,42 @@
         }
       }
     },
-    "The security snapshot could not be read, so the FileVault, SIP, Firewall and Gatekeeper shares are not shown." : {
+    "The security snapshot could not be read, so the shares that need it (FileVault, SIP, Firewall, Gatekeeper and each security agent) are not shown." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Security-Snapshot konnte nicht gelesen werden, daher werden die Anteile für FileVault, SIP, Firewall und Gatekeeper nicht angezeigt."
+            "value" : "Der Sicherheits-Snapshot konnte nicht gelesen werden, daher werden die Anteile, die ihn brauchen (FileVault, SIP, Firewall, Gatekeeper und jeder Sicherheitsagent), nicht angezeigt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo leer la instantánea de seguridad, así que no se muestran las proporciones de FileVault, SIP, Firewall y Gatekeeper."
+            "value" : "No se pudo leer la instantánea de seguridad, así que no se muestran las proporciones que la necesitan (FileVault, SIP, Firewall, Gatekeeper y cada agente de seguridad)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’instantané de sécurité n’a pas pu être lu : les parts de FileVault, SIP, Pare-feu et Gatekeeper ne sont donc pas affichées."
+            "value" : "L’instantané de sécurité n’a pas pu être lu : les parts qui en dépendent (FileVault, SIP, Pare-feu, Gatekeeper et chaque agent de sécurité) ne sont donc pas affichées."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere lo snapshot di sicurezza, quindi le percentuali di FileVault, SIP, Firewall e Gatekeeper non vengono mostrate."
+            "value" : "Non è stato possibile leggere lo snapshot di sicurezza, quindi le percentuali che lo richiedono (FileVault, SIP, Firewall, Gatekeeper e ogni agente di sicurezza) non vengono mostrate."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "セキュリティのスナップショットを読み取れなかったため、FileVault、SIP、ファイアウォール、Gatekeeperの割合は表示されません。"
+            "value" : "セキュリティのスナップショットを読み込めなかったため、それを必要とする割合(FileVault、SIP、ファイアウォール、Gatekeeper、各セキュリティエージェント)は表示されません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o snapshot de segurança, então as parcelas de FileVault, SIP, Firewall e Gatekeeper não são exibidas."
+            "value" : "Não foi possível ler o snapshot de segurança, então as parcelas que dependem dele (FileVault, SIP, Firewall, Gatekeeper e cada agente de segurança) não são exibidas."
           }
         }
       }

@@ -133,15 +133,58 @@ final class UnreadableSecurityFolderTests: XCTestCase {
         }
         XCTAssertEqual(status(.init(.secureBoot, weight: 5)), "No data yet",
                        "no computers snapshot was collected: that is not an unread one")
-        XCTAssertTrue(loaded.sharesWereCounted)
+        XCTAssertTrue(loaded.staleRuleApplied)
         XCTAssertEqual(
             ScoreFactorsCard.label(of: .init(.checkedIn, weight: 5), snapshot: {
                 var read = loaded; read.staleDays = 45; return read
             }()), "Checked in within 45 days")
         XCTAssertEqual(
             ScoreFactorsCard.unreadSentence(.security),
-            "The security snapshot could not be read, so the FileVault, SIP, Firewall and "
-            + "Gatekeeper shares are not shown.")
+            "The security snapshot could not be read, so the shares that need it (FileVault, SIP, "
+            + "Firewall, Gatekeeper and each security agent) are not shown.")
+    }
+
+    /// The agent share divides by the security snapshot's Mac count: with the snapshot unread the
+    /// same measure would divide by the Macs that report the agent (3 of 4, not 3 of 10) and read
+    /// higher than the fleet it counts. The row says it could not be read instead of showing it.
+    func testADamagedSecurityFileDropsTheAgentShareThatNeedsItsMacCount() throws {
+        let made = try fixture()
+        try """
+            security_agents:
+              - name: Falcon
+                column: Falcon State
+                connected_value: connected
+            security_policy:
+              score_factors:
+                - {factor: sip, weight: 10}
+                - {factor: agent, agent: Falcon, weight: 5}
+            """.write(
+            to: made.workspace.appendingPathComponent("config.yaml"), atomically: true,
+            encoding: .utf8)
+        var rows: [[String: Any]] = []
+        for index in 0..<4 {
+            rows.append(GoldenFleetWorkspace.eaRow(
+                device: "mac-\(index)", ea: "Falcon State", value: index < 3 ? "connected" : "off"))
+        }
+        _ = try GoldenFleetWorkspace.writeEAResults(
+            dataDir: made.dataDir, at: Date().addingTimeInterval(-3600), rows: rows)
+        let agent = SecurityScoreFactor(.agent, weight: 5, target: "Falcon")
+
+        let intact = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertEqual(intact.measures["agent:falcon"],
+                       SecurityScoreMeasure(passing: 3, evaluated: 10))
+        XCTAssertFalse(intact.isUnread(agent))
+
+        try Data("{ not json".utf8).write(to: made.snapshot)
+        let damaged = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertEqual(damaged.unread, .security)
+        XCTAssertNil(damaged.measures["agent:falcon"],
+                     "3 of the 4 Macs that report is not the fleet's share")
+        XCTAssertTrue(damaged.isUnread(agent))
+        XCTAssertEqual(
+            ScoreFactorsCard.status(
+                of: agent, snapshot: damaged, policy: .default, format: .standard),
+            "Could not be read")
     }
 
     /// The other sources' shares are counted over every Mac when the security rows that recount
@@ -157,10 +200,16 @@ final class UnreadableSecurityFolderTests: XCTestCase {
         XCTAssertEqual(loaded.unread, .security)
         XCTAssertEqual(
             loaded.scopeNote?.sentences, ["Unmanaged Macs could not be counted this run."])
-        XCTAssertTrue(loaded.sharesWereCounted)
-        XCTAssertFalse(ScoreFactorsSnapshot(unread: .data).sharesWereCounted)
-        XCTAssertFalse(ScoreFactorsSnapshot(unread: .config).sharesWereCounted)
-        XCTAssertTrue(ScoreFactorsSnapshot().sharesWereCounted)
+        XCTAssertTrue(loaded.staleRuleApplied)
+        XCTAssertFalse(ScoreFactorsSnapshot(unread: .data).staleRuleApplied)
+        XCTAssertFalse(ScoreFactorsSnapshot(unread: .config).staleRuleApplied)
+        XCTAssertTrue(ScoreFactorsSnapshot().staleRuleApplied)
+        // The card's own line replaces the footnote's "this run" wording.
+        XCTAssertEqual(
+            ScoreFactorsCard.wholeFleetSharesSentence(loaded),
+            "Leave unmanaged devices out is on, but the other shares count every Mac, unmanaged "
+            + "ones included, because the security snapshot that applies it could not be read.")
+        XCTAssertNil(ScoreFactorsCard.wholeFleetSharesSentence(ScoreFactorsSnapshot()))
     }
 
     // MARK: Folder shapes
