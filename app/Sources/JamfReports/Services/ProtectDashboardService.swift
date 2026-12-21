@@ -36,6 +36,10 @@ struct ProtectDashboardService: Sendable {
         /// Kinds whose newest file exists but could not be read or decoded (a planted link or
         /// pipe, an oversize file, bad JSON); never shown as "not detected" or as zero rows.
         var unreadableKinds: [String] = []
+        /// Set when the data folder itself is not read: one the path rules refuse. Not the same
+        /// fact as "no Protect data yet", which leaves this nil. A kind folder that is a link
+        /// and a file that does not read or decode are `unreadableKinds`.
+        var loadError: PostureReadFailure?
         /// Signatures, agent and connection currency (`ProtectAgentHealth`); nil with no computers.
         var agentHealth: ProtectAgentHealth?
         /// Sets no plan uses (`ProtectSetAttachment`); nil until a load reads them.
@@ -69,6 +73,12 @@ struct ProtectDashboardService: Sendable {
             snapshotDate: nil
         )
 
+        static func failed(_ failure: PostureReadFailure) -> Snapshot {
+            var snapshot = Snapshot.empty
+            snapshot.loadError = failure
+            return snapshot
+        }
+
         static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
             // Loose equality: compare aggregates and metadata, not full arrays
             lhs.isDetected == rhs.isDetected &&
@@ -85,17 +95,35 @@ struct ProtectDashboardService: Sendable {
             lhs.snapshotDate == rhs.snapshotDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.unreadableKinds == rhs.unreadableKinds &&
+            lhs.loadError == rhs.loadError &&
             lhs.agentHealth == rhs.agentHealth &&
             lhs.setAttachment == rhs.setAttachment
         }
     }
 
-    /// Main load entry point — loads all protect data for the given profile.
-    static func load(profile: String) -> Snapshot {
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return .empty
+    /// The sentence the error card and the partial-read banner show for `failure`.
+    static func text(for failure: PostureReadFailure) -> String {
+        switch failure {
+        case .configUnreadable:
+            L("Couldn't read the latest Jamf Protect snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
+        case .folderNotUsed:
+            L("Couldn't read the latest Jamf Protect snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+        case .damaged, .unreadable:
+            // A file that does not read is `unreadableKinds`, which names its kind.
+            L("Couldn't read the latest Jamf Protect snapshot.")
         }
-        return load(dataDir: dir)
+    }
+
+    /// Main load entry point — loads all protect data for the given profile. A data folder the
+    /// path rules refuse is a read that did not happen, so it comes back in `loadError`, not as
+    /// `.empty` ("Jamf Protect is not connected").
+    static func load(profile: String) -> Snapshot {
+        guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let dir)?: return load(dataDir: dir)
+        case .failure(let refusal)?: return .failed(PostureReadFailure(refusal))
+        case nil: return .failed(.folderNotUsed)
+        }
     }
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.

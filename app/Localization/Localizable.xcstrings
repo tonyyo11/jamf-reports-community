@@ -62295,6 +62295,46 @@
         }
       }
     },
+    "Couldn't read Jamf Protect data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten von Jamf Protect konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de Jamf Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données de Jamf Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati di Jamf Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protectのデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados do Jamf Protect"
+          }
+        }
+      }
+    },
     "Couldn't read Jamf Security Cloud data" : {
       "localizations" : {
         "de" : {
@@ -62571,6 +62611,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging para ver o aviso da coleta."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest Jamf Protect snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot von Jamf Protect konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de Jamf Protect — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のJamf Protectのスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente do Jamf Protect — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest Jamf Protect snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot von Jamf Protect konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de Jamf Protect — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のJamf Protectのスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente do Jamf Protect — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest Jamf Protect snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot von Jamf Protect konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de Jamf Protect."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のJamf Protectのスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente do Jamf Protect."
           }
         }
       }
