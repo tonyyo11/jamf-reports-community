@@ -835,9 +835,7 @@ try await ReportEngine.schoolGenerateReport(
                 let collectExit = try await collect()
                 // 7 out of this run means "report written without some sheets"
                 // (`reportWasWritten`); a collect that stops the run is a failure, never that.
-                guard collectExit == 0 else {
-                    return collectExit == exitCodePartialFailure ? 1 : collectExit
-                }
+                guard collectExit == 0 else { return collectFailureExit(collectExit) }
                 return try await generate(await narrative?())
             }
         }
@@ -911,6 +909,13 @@ try await ReportEngine.schoolGenerateReport(
     /// 1, so 7 out of a run is always the report's.
     nonisolated static func reportWasWritten(exit code: Int32) -> Bool {
         code == 0 || code == exitCodePartialFailure
+    }
+
+    /// A collect's nonzero exit as a run carries it: never 7, which out of a run means a report
+    /// written without some sheets. The one map for `runCollectThenGenerate` and onboarding's
+    /// first report, whichever later reads the exit through `reportWasWritten`.
+    nonisolated static func collectFailureExit(_ code: Int32) -> Int32 {
+        code == exitCodePartialFailure ? 1 : code
     }
 
     /// What a run says when its workbook was written without some sheets (exit 7).

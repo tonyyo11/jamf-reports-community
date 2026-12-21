@@ -111,6 +111,56 @@ final class GroupDOnboardingAutomationTests: XCTestCase {
         }
     }
 
+    /// A first report written without some sheets (exit 7) is on disk but not whole: setup stays
+    /// open (what it created is kept for Start over, Skip & finish stays) and the note says why.
+    /// A clean one finishes setup.
+    func test_runFirstReport_aReportWrittenWithoutSomeSheetsKeepsSetupOpen() async throws {
+        for (exit, finishes) in [(Int32(0), true), (CLIBridge.exitCodePartialFailure, false)] {
+            await withIsolatedWorkspacesRoot {
+                let flow = OnboardingFlow()
+                flow.productPath = .pro
+                flow.profileName = "grpd\(Int.random(in: 1000...9999))"
+                flow.createdProfiles = [flow.profileName]
+                let workspace = WorkspaceStore(demoMode: true)
+
+                await flow.runFirstReport(
+                    workspaceStore: workspace,
+                    collect: { _, _, _ in 0 },
+                    generate: { _, _, _ in exit }
+                )
+
+                XCTAssertEqual(flow.firstReportExitCode, exit)
+                XCTAssertEqual(flow.firstReportSucceeded, finishes, "exit \(exit)")
+                XCTAssertEqual(flow.createdProfiles.isEmpty, finishes, "exit \(exit)")
+                XCTAssertEqual(
+                    flow.lastError, finishes ? nil : CLIBridge.reportPartialNote, "exit \(exit)")
+            }
+        }
+    }
+
+    /// A collect's 7 is a failed collect, not a report written without some sheets: the pill and
+    /// the note read the same code `runCollectThenGenerate` hands the Overview.
+    func test_runFirstReport_aCollectThatExitsSevenIsACollectFailure() async throws {
+        await withIsolatedWorkspacesRoot {
+            let flow = OnboardingFlow()
+            flow.productPath = .pro
+            flow.profileName = "grpd\(Int.random(in: 1000...9999))"
+            let workspace = WorkspaceStore(demoMode: true)
+            let recorder = CallRecorder()
+
+            await flow.runFirstReport(
+                workspaceStore: workspace,
+                collect: { _, _, _ in recorder.calls.append("collect"); return 7 },
+                generate: { _, _, _ in recorder.calls.append("generate"); return 0 }
+            )
+
+            XCTAssertEqual(recorder.calls, ["collect"])
+            XCTAssertEqual(flow.firstReportExitCode, 1)
+            XCTAssertFalse(CLIBridge.reportWasWritten(exit: flow.firstReportExitCode ?? 0))
+            XCTAssertEqual(flow.lastError, L("Collect exited 1 — check the log above."))
+        }
+    }
+
     /// `schoolGenerate` only reads snapshots: a first School report with no collect
     /// before it was a workbook with no sheets.
     func test_runFirstReport_schoolPath_collectsBeforeSchoolGenerate() async throws {

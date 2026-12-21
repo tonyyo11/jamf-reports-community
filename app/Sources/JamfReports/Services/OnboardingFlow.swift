@@ -1129,8 +1129,9 @@ final class OnboardingFlow {
             return
         }
         guard collectExit == 0 else {
-            firstReportExitCode = collectExit
-            lastError = L("Collect exited \(collectExit) — check the log above.")
+            let failure = CLIBridge.collectFailureExit(collectExit)
+            firstReportExitCode = failure
+            lastError = L("Collect exited \(failure) — check the log above.")
             return
         }
 
