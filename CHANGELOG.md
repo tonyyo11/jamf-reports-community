@@ -718,6 +718,7 @@ versions in this repository map to git tags.
 - A workspace folder that is a link into shared or synced storage no longer has its run record and attention list written, or its folder permissions changed, by a run.
 - With `jamf_cli.max_cache_age_hours` set to 0 or below (keep cache forever), the Server health and Deployment health sections no longer say a snapshot is "no longer measured" for its age; the HTML report and the stale recount already kept cache forever.
 - A report written without some of its sheets (a School sheet that cannot read its data, for example) no longer reads as a clean run in the app. Generate All lists the workbook as written and says sheets are missing, the Overview and Trends toasts say so in amber, and onboarding keeps its Skip & finish button on a first report that is not whole instead of finishing setup. The report is still written, reloaded and retained as before; the app now reads exit 7, the code the command line already ends such a run with.
+- A day whose devices file holds no Macs is now an empty day in the Change Log whatever the compliance list names. A compliance row no longer puts a Mac back into it, so the day is marked as a large departure and return like any other partial collect instead of failing to compare with the days around it.
 
 ## [2.12.0] - 2026-11-23
 

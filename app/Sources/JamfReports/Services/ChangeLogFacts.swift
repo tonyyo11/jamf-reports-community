@@ -227,8 +227,12 @@ enum ChangeLogFacts {
         }
         let departments = reader.lookup(inputs.departments, decode: DayReader.proRows)
         let buildings = reader.lookup(inputs.buildings, decode: DayReader.proRows)
+        // A computers file that read and held no Macs is the day's whole list, the one a partial
+        // collect or a site-limited login writes: compliance-only rows do not bring Macs back
+        // into it, or the day would compare as a day with devices (or as not comparable).
         let merger = DeviceInventoryService.records(
-            computerRows: computers, complianceRows: compliance, snapshotDate: day.snapshotDate,
+            computerRows: computers, complianceRows: computers.isEmpty ? [] : compliance,
+            snapshotDate: day.snapshotDate,
             locations: LocationNames.Maps(
                 departments: LocationNames.idToName(departments.rows),
                 buildings: LocationNames.idToName(buildings.rows)),
