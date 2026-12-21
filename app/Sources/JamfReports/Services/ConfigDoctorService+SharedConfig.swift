@@ -6,12 +6,19 @@ extension ConfigDoctorService {
     /// pinned (`SharedConfigPin`), with a Confirm button per changed key. Never `.fail`: the
     /// run it describes already used the safe values, and a scheduled run must not turn red
     /// for it. A pin that cannot be read has no per-key answer, so it gets one Confirm all.
-    /// A config.yaml that cannot be read has no row here: nothing can be confirmed, and the
-    /// `config.parse` row says why.
+    /// A config.yaml that cannot be read has no row of drifts: nothing can be confirmed, and the
+    /// `config.parse` row says why. That row is the caller's when its own load failed
+    /// (`parseRowShown`); when its load read the file and the pin's read then failed (the file
+    /// changed in between), this gives it, so the run shows a row, not nothing.
     static func sharedConfigRows(
-        profile: String, appSupport: URL = AppSupport.directory()
+        profile: String, appSupport: URL = AppSupport.directory(), parseRowShown: Bool = true
     ) -> [DoctorRow] {
         let check = SharedConfigPin.check(profile: profile, appSupport: appSupport)
+        if let reason = check.unreadableConfig {
+            guard !parseRowShown else { return [] }
+            let text = parseText(for: reason)
+            return [parseRow(detail: text.detail, hint: text.hint)]
+        }
         return driftRows(check) + firstSightReviewRows(check)
     }
 

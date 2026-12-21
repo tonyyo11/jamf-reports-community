@@ -138,7 +138,7 @@ enum ConfigDoctorService {
         }
         rows += organizationLevelRows(profile: profile)
         if includeProbes { rows += platformTwinRows(profile: profile) }
-        rows += sharedConfigRows(profile: profile)
+        rows += sharedConfigRows(profile: profile, parseRowShown: parseError != nil)
         rows += siteScopeRows(profile: profile)
         let workspace = (try? ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot))?
             .deletingLastPathComponent()
@@ -210,6 +210,13 @@ enum ConfigDoctorService {
         L("Fix the YAML at the location above, or restore defaults in Config.")
     }
 
+    /// The one row for a config.yaml that did not load.
+    static func parseRow(detail: String, hint: String?) -> DoctorRow {
+        DoctorRow(
+            id: "config.parse", severity: .fail, title: L("Config could not be parsed"),
+            detail: detail, hint: hint)
+    }
+
     /// The `config.parse` row's detail and hint for a config.yaml that did not load: the key the
     /// decode failed at with the hint to find it, or the reason with its repair, once each.
     static func parseText(for error: ConfigLoader.LoadError) -> (detail: String, hint: String) {
@@ -230,15 +237,7 @@ enum ConfigDoctorService {
         eaDefinitionNames: [String] = [],
         parseHint: String? = yamlLocationHint
     ) -> [DoctorRow] {
-        if let parseError {
-            return [DoctorRow(
-                id: "config.parse",
-                severity: .fail,
-                title: L("Config could not be parsed"),
-                detail: parseError,
-                hint: parseHint
-            )]
-        }
+        if let parseError { return [parseRow(detail: parseError, hint: parseHint)] }
         guard let config else { return [] }
 
         var rows = customEAResultRows(

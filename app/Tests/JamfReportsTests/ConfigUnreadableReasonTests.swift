@@ -514,6 +514,60 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         }
     }
 
+    // MARK: - The parse row's other ways in
+
+    /// Doctor's own load can read the file and the pin's read then fail (it changed in between):
+    /// the shared-config rows answer with the parse row, so that run shows a row, not nothing.
+    /// When Doctor's own load failed, its row is the one, and there is no second.
+    func testTheSharedConfigRowsGiveTheParseRowWhenDoctorsOwnLoadReadTheFile() throws {
+        for shape in shapes {
+            try? fileManager.removeItem(at: appSupport)
+            try fileManager.createDirectory(at: appSupport, withIntermediateDirectories: true)
+            try pinWhileReadable()
+            try plant(shape)
+            let rows = ConfigDoctorService.sharedConfigRows(
+                profile: profile, appSupport: appSupport, parseRowShown: false)
+            XCTAssertEqual(rows.map(\.id), ["config.parse"], "\(shape)")
+            XCTAssertEqual(rows.first?.detail, shape.reason, "\(shape)")
+            XCTAssertEqual(rows.first?.hint, shape.repair, "\(shape)")
+            XCTAssertEqual(rows.first?.severity, .fail, "\(shape)")
+            XCTAssertEqual(
+                ConfigDoctorService.sharedConfigRows(
+                    profile: profile, appSupport: appSupport).map(\.id), [],
+                "\(shape): the caller that already has the parse row gets none")
+        }
+    }
+
+    /// A reason with no sentence of its own (a decode error that is not a key path and not a
+    /// top-level mapping) keeps the YAML hint, and the detail is the error's own text.
+    func testAnotherDecodeErrorKeepsTheYAMLHint() {
+        struct Odd: Error {}
+        let error = ConfigLoader.LoadError.decodeError("config.yaml", Odd())
+        XCTAssertNil(ConfigLoader.screenParts(for: error))
+        let text = ConfigDoctorService.parseText(for: error)
+        XCTAssertEqual(text.detail, error.localizedDescription)
+        XCTAssertEqual(text.hint, ConfigDoctorService.yamlLocationHint)
+    }
+
+    /// `shared_workspace.enabled: maybe` fails the full decode at a key, but the pin's own reader
+    /// reads the file: Doctor names the key as it always did, and the changed key keeps its
+    /// Confirm. Not an unreadable file, so the "no Confirm" of one does not apply.
+    func testAFileThatFailsTheFullDecodeAtAKeyKeepsItsKeyRowAndTheUsualConfirm() throws {
+        try pinWhileReadable()
+        try "shared_workspace:\n  enabled: maybe\nnotify:\n  url: \"https://hooks.example.com/a\"\n"
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let result = check(persist: false)
+        XCTAssertNil(result.unreadableConfig)
+        XCTAssertEqual(result.drifts.map(\.key), [.sharedEnabled])
+        let rows = doctorRows()
+        let parse = try XCTUnwrap(rows.first { $0.id == "config.parse" })
+        XCTAssertTrue(parse.detail.contains("shared_workspace.enabled"), parse.detail)
+        XCTAssertEqual(parse.hint, ConfigDoctorService.yamlLocationHint)
+        let drift = try XCTUnwrap(rows.first { $0.id == "shared_config.drift" })
+        XCTAssertEqual(drift.items.map(\.id), ["shared_workspace.enabled"])
+        XCTAssertNotNil(drift.items.first?.action)
+    }
+
     // MARK: - Data Sources: no Confirm pill for a file nobody can read
 
     /// The Environment card as Data Sources builds it from the pin's check.

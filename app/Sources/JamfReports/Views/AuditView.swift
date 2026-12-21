@@ -2473,8 +2473,7 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
 /// the detail, the repair as the hint, no button.
 private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> DoctorRow {
     let text = ConfigDoctorService.parseText(for: error)
-    return ConfigDoctorService.evaluate(
-        config: nil, parseError: text.detail, eaCoverageNames: [], parseHint: text.hint)[0]
+    return ConfigDoctorService.parseRow(detail: text.detail, hint: text.hint)
 }
 
 #Preview("Config Doctor, config.yaml is a link, and missing") {
