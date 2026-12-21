@@ -8969,6 +8969,52 @@
         }
       }
     },
+    "%@ of judged Macs pass; %lld of %lld could not be judged" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ der beurteilten Macs bestehen; %2$lld von %3$lld konnten nicht beurteilt werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of judged Macs pass; %2$lld of %3$lld could not be judged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de los Mac evaluados aprueban; %2$lld de %3$lld no se pudieron evaluar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ des Mac évalués réussissent ; %2$lld sur %3$lld n’ont pas pu être évalués"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dei Mac valutati superano; %2$lld su %3$lld non hanno potuto essere valutati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評価できたMacの%1$@が合格、%2$lld/%3$lld台は評価不能"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dos Macs avaliados passam; %2$lld de %3$lld não puderam ser avaliados"
+          }
+        }
+      }
+    },
     "%@ of managed devices reporting" : {
       "localizations" : {
         "de" : {
@@ -22167,6 +22213,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld Macs estão em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
+    "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that were" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs konnten für %3$@ nicht beurteilt werden, daher gilt %4$@ für die %5$lld, die beurteilt wurden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs could not be judged for %3$@, so %4$@ is of the %5$lld that were"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde a los %5$lld que sí se evaluaron"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld n’ont pas pu être évalués pour %3$@ : %4$@ porte donc sur les %5$lld qui l’ont été"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda i %5$lld che lo sono stati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld台のMacのうち%1$lld台は%3$@を評価できなかったため、%4$@は評価できた%5$lld台のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs não puderam ser avaliados para %3$@, então %4$@ é dos %5$lld que foram avaliados"
           }
         }
       }

@@ -33,6 +33,17 @@ struct SecurityScoreFactor: Sendable, Hashable {
 
         /// The kinds that name an agent or a baseline, of which a list can hold several.
         var takesTarget: Bool { self == .agent || self == .mscp }
+
+        /// A rule gives each Mac a verdict (a boot policy the Mac may not support, a version the
+        /// feed may lack, a check-in date that may not be usable), so a Mac left out may have
+        /// reported fine. The screens say "could not be judged" for these and "did not report"
+        /// for a control whose value the Mac itself gave or withheld.
+        var judgesEachMac: Bool {
+            switch self {
+            case .secureBoot, .bootstrapToken, .osCurrent, .xprotectCurrent, .checkedIn: true
+            default: false
+            }
+        }
     }
 
     let kind: Kind

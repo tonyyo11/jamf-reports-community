@@ -333,6 +333,9 @@ struct ScoreFactorsCard: View {
         // said "100% of Macs pass" over a fleet that mostly said nothing would read as a pass.
         if measure.mostlyUnreported {
             let (shown, left, macs) = (format.text(share), measure.notReported, measure.macs)
+            if factor.kind.judgesEachMac {
+                return L("\(shown) of judged Macs pass; \(left) of \(macs) could not be judged")
+            }
             return L("\(shown) of reporting Macs pass; \(left) of \(macs) did not report")
         }
         return L("\(format.text(share)) of Macs pass")

@@ -895,6 +895,9 @@ struct ScoreBreakdownList: View {
         guard measure.mostlyUnreported else { return nil }
         let (left, macs, reported) = (measure.notReported, measure.macs, measure.evaluated)
         let share = percent(part.share, format: format)
+        if part.factor.kind.judgesEachMac {
+            return L("\(left) of \(macs) Macs could not be judged for \(label), so \(share) is of the \(reported) that were")
+        }
         return L("\(left) of \(macs) Macs did not report \(label), so \(share) is of the \(reported) that did")
     }
 

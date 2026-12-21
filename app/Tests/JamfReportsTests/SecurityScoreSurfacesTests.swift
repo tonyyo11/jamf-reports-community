@@ -164,6 +164,15 @@ final class SecurityScoreSurfacesTests: XCTestCase {
             ScoreBreakdownList.unreportedNote(
                 part(silent, share: 100), label: "SIP", format: .standard),
             "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that did")
+        for kind in [SecurityScoreFactor.Kind.osCurrent, .xprotectCurrent, .secureBoot,
+                     .bootstrapToken, .checkedIn] {
+            let judged = SecurityScore.Part(
+                factor: SecurityScoreFactor(kind, weight: 10), measure: silent, share: 100)
+            XCTAssertEqual(
+                ScoreBreakdownList.unreportedNote(judged, label: "OS", format: .standard),
+                "100 of 101 Macs could not be judged for OS, so 100.0% is of the 1 that were",
+                "\(kind): the Macs may have reported; the rule could not judge them")
+        }
         let half = SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 5, macs: 10)
         XCTAssertNil(
             ScoreBreakdownList.unreportedNote(
