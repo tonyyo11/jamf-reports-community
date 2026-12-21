@@ -1108,7 +1108,11 @@ struct SummaryJSONParser {
         return summary
     }
 
-    static func parseDirectory(_ dir: URL) -> [DailySummary] { parseDirectory(dir, now: Date()) }
+    /// Opens each file from the workspace the folder sits in (`WorkspacePaths.readRoot(for:)`), so
+    /// a link below that workspace is refused; a caller with a root of its own passes it.
+    static func parseDirectory(_ dir: URL) -> [DailySummary] {
+        parseDirectory(dir, now: Date(), inside: WorkspacePaths.readRoot(for: dir))
+    }
 
     static func parseDirectory(_ dir: URL, inside root: URL) -> [DailySummary] {
         parseDirectory(dir, now: Date(), inside: root)
@@ -1116,8 +1120,9 @@ struct SummaryJSONParser {
 
     /// A `dir` that is itself a link reads as empty (`snapshotFolderEntries`, the rule every
     /// listing of a snapshot folder applies): the folder is where the run wrote the summaries,
-    /// and a link would lead somewhere it did not. `root` is the folder above the fixed
-    /// components of `dir`, so each file is also opened without following a link below it.
+    /// and a link would lead somewhere it did not. `root` is the folder each file is opened from
+    /// (`WorkspacePaths.readRoot`), so none is opened through a link below it; nil opens with no
+    /// root.
     static func parseDirectory(_ dir: URL, now: Date, inside root: URL? = nil) -> [DailySummary] {
         guard let files = FileManager.snapshotFolderEntries(
             in: dir, includingPropertiesForKeys: nil, options: []

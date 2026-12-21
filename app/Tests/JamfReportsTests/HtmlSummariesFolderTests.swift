@@ -83,8 +83,9 @@ final class HtmlSummariesFolderTests: XCTestCase {
     }
 
     /// A link above the folder (`snapshots` swapped for one after the folder was checked) is
-    /// refused file by file when the read opens from the folder above `snapshots`; the same
-    /// fixture reads when no root is given, so the empty result is the root's doing.
+    /// refused file by file when the read opens from the workspace, which a read with no root of
+    /// its own now does; the same fixture reads when the root is explicitly nil, so the empty
+    /// result is the root's doing.
     func testAFileBelowALinkedParentIsNotReadFromTheRoot() throws {
         let outside = root.appendingPathComponent("outside-snapshots", isDirectory: true)
         try writeSummary("2026-01-17", in: outside.appendingPathComponent("summaries"))
@@ -92,8 +93,11 @@ final class HtmlSummariesFolderTests: XCTestCase {
             at: workspace.appendingPathComponent("snapshots", isDirectory: true),
             withDestinationURL: outside)
         let dir = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
-        XCTAssertEqual(SummaryJSONParser.parseDirectory(dir).map(\.date), ["2026-01-17"])
+        XCTAssertEqual(
+            SummaryJSONParser.parseDirectory(dir, now: Date(), inside: nil).map(\.date),
+            ["2026-01-17"])
         XCTAssertTrue(SummaryJSONParser.parseDirectory(dir, inside: workspace).isEmpty)
+        XCTAssertTrue(SummaryJSONParser.parseDirectory(dir).isEmpty)
     }
 
     /// A history folder deeper than `snapshots` opens its files from the workspace root, so a link
@@ -118,6 +122,23 @@ final class HtmlSummariesFolderTests: XCTestCase {
         XCTAssertEqual(
             away.root, outside.resolvingSymlinksInPath().standardizedFileURL)
         XCTAssertEqual(report(named: true).loadSummarySnapshots().snapshots.map(\.date), ["2026-01-16"])
+    }
+
+    /// Every reader that passes no root takes the workspace the folder sits in; a folder in no
+    /// workspace opens from its own parent, and a read from either still finds its files.
+    func testASummariesReadWithNoRootOpensFromItsWorkspace() throws {
+        let real = workspace.appendingPathComponent("area/history/summaries", isDirectory: true)
+        try writeSummary("2026-01-18", in: real)
+        XCTAssertEqual(
+            WorkspacePaths.readRoot(for: real).resolvingSymlinksInPath(),
+            workspace.resolvingSymlinksInPath())
+        let elsewhere = root.appendingPathComponent("elsewhere/summaries", isDirectory: true)
+        try writeSummary("2026-01-19", in: elsewhere)
+        XCTAssertEqual(
+            WorkspacePaths.readRoot(for: elsewhere).path,
+            elsewhere.deletingLastPathComponent().standardizedFileURL.path)
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(real).map(\.date), ["2026-01-18"])
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(elsewhere).map(\.date), ["2026-01-19"])
     }
 
     /// A report reads one history folder: config.yaml edited between its two readers does not
