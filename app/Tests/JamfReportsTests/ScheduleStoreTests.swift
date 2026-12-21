@@ -116,6 +116,19 @@ final class ScheduleStoreTests: XCTestCase {
 
     /// A writer cannot start from what it could not read: the save would replace the file with
     /// just the new record (an atomic write replaces a file whatever its permissions are).
+    /// The overdue digest leaves hand-built schedules out while the list cannot be read, and the
+    /// log says so; a missing or readable list is nothing to warn about.
+    func testTheDigestWarnsOnlyForAListThatCannotBeRead() throws {
+        let url = try tempDir().appendingPathComponent("schedules.json")
+        XCTAssertNil(overdueDigestListWarning(store: ScheduleStore(url: url)), "no file")
+        try ScheduleStore(url: url).upsert(try XCTUnwrap(ScheduleRecord(schedule: sample())))
+        XCTAssertNil(overdueDigestListWarning(store: ScheduleStore(url: url)), "reads")
+        try Data("not json".utf8).write(to: url)
+        let warning = try XCTUnwrap(overdueDigestListWarning(store: ScheduleStore(url: url)))
+        XCTAssertTrue(warning.hasPrefix("[warn] schedules.json cannot be read"), warning)
+        XCTAssertFalse(warning.contains(url.path), "no path")
+    }
+
     func testWritersRefuseAFileThatCannotBeReadAndLeaveItAsItWas() throws {
         let url = try tempDir().appendingPathComponent("schedules.json")
         let store = ScheduleStore(url: url)

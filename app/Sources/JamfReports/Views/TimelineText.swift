@@ -36,10 +36,17 @@ enum TimelineText {
         return L("History from \(day(first)) · days before \(day(before)) rebuilt from kept snapshots")
     }
 
-    static func building(_ progress: BuildProgress, scheduled: Bool) -> String {
-        scheduled
-            ? L("Building history from kept snapshots: \(progress.done) of \(progress.total) days done. Earlier days appear after later scheduled runs.")
-            : L("Earlier days appear once this workspace runs on a schedule.")
+    /// `scheduled` is nil while the schedule list cannot be read: the line then says nothing
+    /// about a schedule.
+    static func building(_ progress: BuildProgress, scheduled: Bool?) -> String {
+        switch scheduled {
+        case true?:
+            L("Building history from kept snapshots: \(progress.done) of \(progress.total) days done. Earlier days appear after later scheduled runs.")
+        case false?:
+            L("Earlier days appear once this workspace runs on a schedule.")
+        case nil:
+            L("Building history from kept snapshots: \(progress.done) of \(progress.total) days done.")
+        }
     }
 
     static func unreadMonth(_ month: String) -> String {

@@ -70,6 +70,43 @@ final class GlobalHealthBannerTests: XCTestCase {
             sharedConfig: keys), .collectNow)
     }
 
+    /// Hand-built schedules do not run while the list cannot be read: the row ranks with a linked
+    /// automation folder, below failing collects and held keys, above what needs attention, and
+    /// its button is Automation with no dismiss of the attention list it ranks above.
+    func testAnUnreadableScheduleListRanksWithTheLinkedFolderAndLeadsAttention() throws {
+        let why = "schedules.json is not valid schedule data, so it was not read. "
+            + "Restore a copy of the file."
+        let attention = [AttentionItem(
+            code: .proBackupChoiceNeeded, message: "m", firstSeen: Date(), lastSeen: Date(),
+            count: 1, profile: "a", runLog: nil)]
+        let shown = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [freshness("security", .stale)], automation: [schedule("a")],
+            scheduleStoreUnreadable: why, attention: attention))
+        XCTAssertEqual(shown.tone, .warn)
+        XCTAssertEqual(shown.text, "schedules.json could not be read")
+        XCTAssertTrue(try XCTUnwrap(shown.detail).hasPrefix(why), shown.detail ?? "")
+        XCTAssertTrue(try XCTUnwrap(shown.detail).contains("hand-built schedules do not run"))
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: [freshness("security", .stale)], canCollect: true,
+            scheduleStoreUnreadable: true, attention: attention), .openAutomation)
+        XCTAssertFalse(GlobalHealthBanner.attentionLeads(
+            freshness: [], sharedConfig: [], automationFolderRefused: false,
+            scheduleStoreUnreadable: true, attention: attention), "no dismiss on this row")
+        XCTAssertFalse(GlobalHealthBanner.reviewLeads(
+            freshness: [], sharedConfig: [], firstSightReview: ["notify.url"],
+            automationFolderRefused: false, scheduleStoreUnreadable: true, attention: []))
+
+        let failing = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [freshness("computers", .failing, failures: 3)], automation: [],
+            scheduleStoreUnreadable: why))
+        XCTAssertTrue(failing.text.contains("failing to collect"), failing.text)
+        let held = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [], sharedConfig: ["notify.url"],
+            scheduleStoreUnreadable: why))
+        XCTAssertEqual(held.text, "Shared config needs confirming on this Mac")
+        XCTAssertNil(GlobalHealthBanner.headline(freshness: [], automation: []))
+    }
+
     func testSharedConfigNamesAtMostThreeKeys() throws {
         let headline = try XCTUnwrap(GlobalHealthBanner.headline(
             freshness: [], automation: [],

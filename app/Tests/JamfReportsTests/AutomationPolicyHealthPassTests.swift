@@ -658,6 +658,30 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "not moved aside")
     }
 
+    /// What the screens read: the pass publishes why the list could not be read, and clears it
+    /// once the file reads again.
+    func testAHealthPassPublishesAndClearsWhyTheScheduleListCouldNotBeRead() async throws {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        let model = AutomationHealthModel.shared
+        let url = ScheduleStore().url
+        let saved = try? Data(contentsOf: url)
+        try makeScheduleStoreUnreadable()
+        model.scheduleStoreUnreadable = nil
+
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(
+            model.scheduleStoreUnreadable,
+            "schedules.json is not a regular file, so it was not read. "
+                + "Restore a copy of the file.")
+        XCTAssertNil(model.scheduleCoveredIfKnown)
+
+        try FileManager.default.removeItem(at: url)
+        if let saved { try saved.write(to: url) }
+        await store.refreshAutomationHealth()
+        XCTAssertNil(model.scheduleStoreUnreadable)
+        XCTAssertNotNil(model.scheduleCoveredIfKnown)
+    }
+
     /// A guard for the one above: the step that could not decide is not a step taken, so once
     /// the file reads again the hand-over registers an item that is wanted and unregistered.
     func testAnItemLeftAloneForAnUnreadableStoreIsRegisteredOnceItReads() async throws {

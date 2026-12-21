@@ -2432,6 +2432,46 @@
         }
       }
     },
+    "%@ Until it reads, hand-built schedules do not run and the background item is left as it is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Bis die Datei gelesen werden kann, werden manuell erstellte Zeitpläne nicht ausgeführt, und das Hintergrundobjekt bleibt unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hasta que se pueda leer, las programaciones creadas a mano no se ejecutan y el elemento en segundo plano se deja como está."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tant qu’il n’est pas lisible, les planifications créées manuellement ne s’exécutent pas et l’élément en arrière-plan reste tel quel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Finché non sarà leggibile, le pianificazioni create manualmente non vengono eseguite e l’elemento in background resta invariato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 読み込めるようになるまで、手動作成のスケジュールは実行されず、バックグラウンド項目はそのままになります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Até que possa ser lido, os agendamentos criados manualmente não são executados e o item em segundo plano permanece como está."
+          }
+        }
+      }
+    },
     "%@ Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value." : {
       "localizations" : {
         "de" : {
@@ -48966,6 +49006,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prédio alterado de \"%@\" para \"%@\""
+          }
+        }
+      }
+    },
+    "Building history from kept snapshots: %lld of %lld days done." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf wird aus den aufbewahrten Snapshots aufgebaut: %lld von %lld Tagen fertig."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconstruyendo el historial a partir de las instantáneas conservadas: %lld de %lld días completados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconstitution de l'historique à partir des instantanés conservés : %lld jours sur %lld terminés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricostruzione della cronologia dagli snapshot conservati: %lld giorni su %lld completati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持されているスナップショットから履歴を再構築しています：%lld/%lld 日完了。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconstruindo o histórico a partir dos snapshots mantidos: %lld de %lld dias concluídos."
           }
         }
       }
@@ -198994,6 +199074,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível abrir o schedules.json, então ele não foi lido."
+          }
+        }
+      }
+    },
+    "schedules.json could not be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json konnte nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer schedules.json"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json n’a pas pu être lu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere schedules.json"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json を読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o schedules.json"
           }
         }
       }

@@ -236,13 +236,16 @@ struct OverviewView: View {
         // it ticked EVERY profile under managed automation with no exclusion
         // awareness, including ones the operator had excluded; this restores
         // the disjunct scoped to non-excluded profiles only.)
-        let scheduled = await Task.detached(priority: .utility) {
-            let hasAgent = ScheduleStore().loadOrEmpty()
-                .map { $0.toSchedule() }
+        let (scheduled, scheduleUnknown) = await Task.detached(priority: .utility) {
+            // A list that cannot be read says nothing about hand-built schedules: not "none".
+            let stored = ScheduleStore().readLogged()
+            let hasAgent = (stored ?? []).map { $0.toSchedule() }
                 .contains { $0.profile == profile }
             let policy = AutomationPolicy.current()
             let excluded = policy.excludedWorkspaces.contains(profile)
-            return scheduleCovered(hasAgent: hasAgent, policyIsManaged: policy.isManaged, excluded: excluded)
+            let covered = scheduleCovered(
+                hasAgent: hasAgent, policyIsManaged: policy.isManaged, excluded: excluded)
+            return (covered, stored == nil && !covered)
         }.value
 
         let customized = await Task.detached(priority: .utility) {
@@ -263,6 +266,7 @@ struct OverviewView: View {
             collected: collected,
             customized: customized,
             scheduled: scheduled,
+            scheduleUnknown: scheduleUnknown,
             reported: reported
         )
     }

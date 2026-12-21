@@ -128,6 +128,8 @@ struct ContentView: View {
                                 AutomationHealthModel.shared.firstSightReviewKeys,
                             automationFolderRefused:
                                 AutomationHealthModel.shared.automationFolderRefused,
+                            scheduleStoreUnreadable:
+                                AutomationHealthModel.shared.scheduleStoreUnreadable,
                             onOpenAutomation: { land(.schedules) },
                             onCollectNow: {
                                 Task { await workspace.collectFailingNow() }

@@ -260,6 +260,14 @@ final class AutomationHealthModel {
     /// The active profile's `automation` folder is a link, so its state lives on this Mac.
     var automationFolderRefused = false
 
+    /// Why schedules.json cannot be read, in the app's language; nil when it reads. The file is
+    /// per Mac, not per workspace, so a switch keeps it until the next pass reads again.
+    var scheduleStoreUnreadable: String?
+
+    /// `scheduleCovered` where it is known: nil while the list of hand-built schedules cannot be
+    /// read, since neither "scheduled" nor "not scheduled" is then a fact.
+    var scheduleCoveredIfKnown: Bool? { scheduleStoreUnreadable == nil ? scheduleCovered : nil }
+
     /// Set by the banner's button; Audit opens its Config Doctor segment and clears it.
     var openConfigDoctorRequested = false
 
@@ -592,7 +600,8 @@ extension WorkspaceStore {
         typealias HealthPass = (
             status: TickerStatus, issues: [AutomationHealthIssue],
             lastRuns: [String: RunHistoryService.RunSummary], tickState: TickState,
-            nextRun: Date?, nextFires: [String: Date?], covered: Bool, wantsTicker: Bool)
+            nextRun: Date?, nextFires: [String: Date?], covered: Bool, wantsTicker: Bool,
+            storeUnreadable: String?)
         let readLimit = loginItemsReadLimit
         let evaluated = await Task.detached(priority: .utility) { () -> HealthPass? in
             // The Login Items service has no timeout: a read that never answers must not hold
@@ -605,8 +614,19 @@ extension WorkspaceStore {
             // With nothing scheduled an unregistered ticker is not a fault.
             let policy = AutomationPolicy.current()
             // An unreadable store lists nothing here and wants nothing: no `.tickerDisabled`
-            // and no hand-over registration come from a file nobody could read (logged).
-            let stored = ScheduleStore().loadOrEmpty()
+            // and no hand-over registration come from a file nobody could read. The banner
+            // says so, and `scheduleCoveredIfKnown` keeps the screens from reading it as empty.
+            let stored: [ScheduleRecord]
+            let storeUnreadable: String?
+            switch Result(catching: { try ScheduleStore().read() }) {
+            case .success(let records):
+                stored = records
+                storeUnreadable = nil
+            case .failure(let error):
+                AppLogger.schedule.error("\(error.englishDescription, privacy: .private)")
+                stored = []
+                storeUnreadable = error.localizedDescription
+            }
             let wantsTicker = Self.wantsTicker(policy: policy, hasHandBuilt: !stored.isEmpty)
             let tickState = TickState.load()
             let every = LaunchAgentService.healthInputs(
@@ -624,7 +644,7 @@ extension WorkspaceStore {
                             .contains { $0.profile == profile && $0.enabled },
                         policyIsManaged: policy.isManaged,
                         excluded: policy.excludedWorkspaces.contains(profile)),
-                    wantsTicker: wantsTicker)
+                    wantsTicker: wantsTicker, storeUnreadable: storeUnreadable)
         }.value
         guard let evaluated else {
             AppLogger.schedule.notice("health pass stopped waiting for the Login Items status")
@@ -655,6 +675,7 @@ extension WorkspaceStore {
         AutomationHealthModel.shared.issues = issues
         AutomationHealthModel.shared.nextScheduledRun = evaluated.nextRun
         AutomationHealthModel.shared.scheduleCovered = evaluated.covered
+        AutomationHealthModel.shared.scheduleStoreUnreadable = evaluated.storeUnreadable
         AutomationHealthModel.shared.evaluatedProfile = profile
 
         // No await between the overtaken guard above and the hold in `maybeNotifyOverdue`: a

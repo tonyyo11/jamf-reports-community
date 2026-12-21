@@ -81,6 +81,9 @@ final class TimelineTextTests: XCTestCase {
             .hasPrefix("Building history from kept snapshots: 12 of 51 days done."))
         XCTAssertEqual(TimelineText.building(progress, scheduled: false),
                        "Earlier days appear once this workspace runs on a schedule.")
+        XCTAssertEqual(TimelineText.building(progress, scheduled: nil),
+                       "Building history from kept snapshots: 12 of 51 days done.",
+                       "no claim about a schedule that could not be read")
         XCTAssertEqual(TimelineText.unreadMonth("2026-11").hasPrefix("History for "), true)
     }
 

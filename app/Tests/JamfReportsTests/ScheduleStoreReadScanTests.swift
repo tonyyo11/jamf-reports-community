@@ -38,9 +38,6 @@ final class ScheduleStoreReadScanTests: XCTestCase {
     private static let allowed: [String: Int] = [
         // `loadOrEmpty` itself, the one place the logged read becomes an empty list.
         "Services/ScheduleStore.swift": 1,
-        // The health pass: an unreadable store wants nothing here and the failure is logged;
-        // the registration step reads through `currentWantsTicker`, which returns nil.
-        "Services/WorkspaceStore+Automation.swift": 1,
         // Groups the schedules by workspace for a screen.
         "Services/ProfileService.swift": 1,
         // `loadSchedules` itself (the list the app and the CLI show), its three callers in the
@@ -48,18 +45,16 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         "Services/WorkspaceStore.swift": 5,
         // Whether a backup schedule has run on this Mac: `ProBackup.plan` keeps Jamf Pro backups
         // on synced storage for a workspace that relied on them. An unreadable store counts as
-        // no history, which asks the user to choose (a skip that says so) and never runs or
-        // deletes a backup unasked; the failure is logged.
+        // no history, which holds the run and says so (`scheduleListUnreadable`) and never runs
+        // or deletes a backup unasked; the failure is logged.
         "Services/BackupMaintenance.swift": 1,
-        // The overdue digest's list: an unreadable store leaves hand-built schedules out of it
-        // (logged here, and the tick records the failure that wake).
+        // The overdue digest's list: an unreadable store leaves hand-built schedules out of it;
+        // `overdueDigestListWarning` logs that, and the tick records the failure that wake.
         "App/HeadlessRun.swift": 1,
         // `schedules run` reads the store first and stops with the reason when it cannot.
         "CLI/ScheduleCommands.swift": 1,
-        // Whether a schedule covers the workspace, for a card, and the ticker-off banner's
-        // input in the Automation screen (the failure is logged).
-        "Views/OverviewView.swift": 1,
-        "Views/SchoolOverviewView.swift": 1,
+        // The consolidation card's labels: with the list unreadable it offers nothing to retire,
+        // and the app-wide banner says why (the failure is logged).
         "Views/AutomationView.swift": 1,
     ]
 
