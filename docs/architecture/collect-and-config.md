@@ -415,6 +415,18 @@ top-level config keys that differ and the source's Protect, Security Cloud and J
 lacks (`droppedConnections`), and the source folders it reads from outside its own folder (an
 absolute `data_dir`, `output_dir` or `historical_csv_dir`) are copied from, not moved. Coordination
 files (claim, `hosts/`, day markers, the alert ledger) stay with the source.
+A half-copy is the one thing the app moves for a person who asks: Config Doctor's "Half-copied backups
+from an older merge" row (`workspace.half_copied_backups`, a suggestion, present only when
+`HalfCopiedBackups.find` lists something, so `check --json` and the warning count do not change for a
+workspace without any) lists every hidden `.<name>.tmp-<uuid>` real folder in the workspace's backups
+folder (`AtomicInstall.stagedFolders(in:)`, the same lister `olderBackups` uses by name) that has not
+changed for an hour (`minimumAge`, by the status-change time the staging sweep uses: a merge an older
+build runs on another Mac may still be writing a newer one). Move is a confirmation, then
+`HalfCopiedBackups.move`: it compares the folders and their sizes with the ones shown (a changed list moves
+nothing), makes `_merged/<workspace>-half-copies-<stamp>` (0700, refused if it exists or `_merged` is a
+link) and renames each folder into it without the leading dot (`AtomicInstall.installExclusive`: an
+exclusive rename, so no copy, no delete and no overwrite; another volume stays). A folder that cannot move
+stays and is named in the toast; the rest move.
 `WorkspaceMergeExecutor` runs inside `CLIBridge.holdingTickLock(purpose: .merge)`
 (`CLIBridgeError.mergeInProgress` for a second one) and also takes the shared-workspace claim on
 both workspaces (operation `merge`, renewed every `claimRenewal`, 5 minutes, while it runs), refusing before any write when

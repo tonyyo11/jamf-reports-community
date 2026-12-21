@@ -187,6 +187,7 @@ struct AuditView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
     @State private var bridge = CLIBridge()
+    @State private var pendingHalfCopies: PendingHalfCopies?
 
     @State private var findings: [AuditFinding] = []
     @State private var unusedGroups: [UnusedGroup] = []
@@ -446,6 +447,18 @@ struct AuditView: View {
         } message: { pending in
             Text(Self.treatAsSharedMessage(pending.shown))
         }
+        .confirmationDialog(
+            L("Move these folders to the merged folder?"),
+            isPresented: Binding(
+                get: { pendingHalfCopies != nil },
+                set: { if !$0 { pendingHalfCopies = nil } }),
+            titleVisibility: .visible, presenting: pendingHalfCopies
+        ) { pending in
+            Button(L("Move")) { runHalfCopyMove(pending) }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text(Self.halfCopyMessage(pending.found))
+        }
     }
 
     private var header: some View {
@@ -580,7 +593,74 @@ struct AuditView: View {
             Task { await workspace.requestAccountNameReduce(profile: profile) }
         case .treatAsShared(let profile, let shown):
             pendingTreatAsShared = PendingTreatAsShared(profile: profile, shown: shown)
+        case .moveHalfCopiedBackups(let profile, let found):
+            pendingHalfCopies = PendingHalfCopies(profile: profile, found: found)
         }
+    }
+
+    /// What the "Move these folders" confirmation was opened for.
+    struct PendingHalfCopies: Equatable {
+        let profile: String
+        let found: HalfCopiedBackups.Found
+    }
+
+    /// The confirmation's button: moves the folders the row listed, for the workspace it named,
+    /// says what moved and what stayed, then reloads the Doctor.
+    private func runHalfCopyMove(_ pending: PendingHalfCopies) {
+        Task {
+            do {
+                let result = try await Task.detached {
+                    try HalfCopiedBackups.move(profile: pending.profile, shown: pending.found)
+                }.value
+                workspace.toast = Self.halfCopyToast(result, of: pending.found.folders.count)
+            } catch HalfCopiedBackups.MoveError.changedSinceShown {
+                workspace.toast = Toast(
+                    message: L("Not moved: the folders changed since this row was shown"),
+                    style: .warning)
+            } catch HalfCopiedBackups.MoveError.destinationExists {
+                workspace.toast = Toast(
+                    message: L("Not moved: the folder to move them into is already there. Try again in a moment"),
+                    style: .warning)
+            } catch HalfCopiedBackups.MoveError.unavailable(let reason) {
+                workspace.toast = Toast(
+                    message: L("Not moved: \(reason)"), style: .warning)
+            } catch {
+                workspace.toast = Toast(
+                    message: L("Not moved · \(error.localizedDescription)"), style: .danger)
+            }
+            loadDoctorReport()
+        }
+    }
+
+    /// Says only what the result shows: how many moved, and how many stayed with the first reason.
+    nonisolated static func halfCopyToast(_ result: HalfCopiedBackups.Moved, of total: Int) -> Toast {
+        guard let first = result.stayed.first else {
+            return Toast(
+                message: result.moved.count == 1
+                    ? L("Moved 1 folder to the merged folder")
+                    : L("Moved \(result.moved.count) folders to the merged folder"),
+                style: .success)
+        }
+        let stayed = result.stayed.count
+        let reason = ConfigSchema.displayText(first.reason)
+        return Toast(
+            message: stayed == 1
+                ? L("Moved \(result.moved.count) of \(total). 1 stayed where it was: \(reason)")
+                : L("Moved \(result.moved.count) of \(total). \(stayed) stayed where they were; the first: \(reason)"),
+            style: .warning)
+    }
+
+    nonisolated static func halfCopyMessage(_ found: HalfCopiedBackups.Found) -> String {
+        let count = found.folders.count
+        let size = found.totalBytes.map { FileDisplay.size($0) }
+        let what: String
+        switch (count == 1, size) {
+        case (true, let size?): what = L("1 hidden folder (\(size))")
+        case (true, nil): what = L("1 hidden folder")
+        case (false, let size?): what = L("\(count) hidden folders (\(size))")
+        case (false, nil): what = L("\(count) hidden folders")
+        }
+        return what + "\n\n" + L("Nothing is deleted: the folders move into a new folder inside the merged folder beside your workspaces, with the leading dot taken off each name so Finder lists them. Nothing in them is read or changed. A folder that cannot move stays where it is and the row still lists it.")
     }
 
     /// Runs one answer to a shared-config row off the main actor, says how it went, and reloads
@@ -2347,6 +2427,7 @@ private struct DoctorRowView: View {
             entries.count > 1 ? L("Confirm all") : L("Confirm")
         case .reduceAccountNames: L("Remove account names…")
         case .treatAsShared: L("Treat as shared…")
+        case .moveHalfCopiedBackups: L("Move them to the merged folder…")
         }
     }
 
@@ -2654,6 +2735,51 @@ private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> Doct
     .padding(.horizontal, Theme.Metrics.pagePadH)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
     .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
+    HalfCopiedBackups.Found(folders: (1...count).map { index in
+        HalfCopiedBackups.Folder(
+            name: ".scheduled-\(index).tmp-\(String(format: "%08X", index))-4C2A-9E1B-5D3F7A60B1C2",
+            bytes: Int64(index) * 412_000_000, changed: Date(timeIntervalSince1970: 1_766_000_000))
+    })
+}
+
+#Preview("Config Doctor, half-copied backups, three folders and many") {
+    Card(padding: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            DoctorRowView(
+                row: ConfigDoctorService.halfCopiedBackupRow(
+                    halfCopyPreviewFolders(3), profile: "team-reports"),
+                onAction: { _ in })
+            DoctorRowView(
+                row: ConfigDoctorService.halfCopiedBackupRow(
+                    halfCopyPreviewFolders(15), profile: "team-reports"),
+                onAction: { _ in })
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, half-copied backups, the confirmation's text and a partial result") {
+    let result = HalfCopiedBackups.Moved(
+        moved: [".scheduled-1.tmp-0"], stayed: [.init(name: ".scheduled-2.tmp-1",
+                                                      reason: "Permission denied")],
+        destination: URL(fileURLWithPath: "/workspaces/_merged/team-reports-half-copies"))
+    return VStack(alignment: .leading, spacing: 16) {
+        Text(AuditView.halfCopyMessage(halfCopyPreviewFolders(3)))
+        Text(AuditView.halfCopyToast(result, of: 2).message)
+            .foregroundStyle(Theme.Colors.fgMuted)
+    }
+    .font(.callout)
+    .padding(20)
+    .frame(width: 480, alignment: .leading)
     .background(Theme.Colors.winBG)
     .preferredColorScheme(.dark)
 }

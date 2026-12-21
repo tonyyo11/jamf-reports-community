@@ -1,0 +1,166 @@
+import Foundation
+
+/// The hidden `.<name>.tmp-<uuid>` folders a 2.12.0 workspace merge staged in a workspace's
+/// backups folder and left when it stopped partway through a backup copy. This build copies no
+/// backups, so nothing writes them, and nothing reads or removes them either: the Backups view
+/// and the prune skip hidden folders and the temp sweep matches `.tmp-` only. The Config Doctor
+/// lists them and, when a person clicks, `move` carries them into the merged folder. Nothing is
+/// deleted: a rename within the workspaces folder, never a copy.
+enum HalfCopiedBackups {
+
+    struct Folder: Equatable, Sendable {
+        /// The hidden name on disk.
+        let name: String
+        /// Bytes of the regular files in it; nil when it holds more entries than `maxEntriesSized`.
+        let bytes: Int64?
+        /// When it last changed (status-change time, as the staging sweep judges age).
+        let changed: Date
+    }
+
+    /// What a Doctor row lists and a click acts on: `move` compares the whole list, so a folder
+    /// that grew, appeared or went between the two is refused.
+    struct Found: Equatable, Sendable {
+        let folders: [Folder]
+        /// The sum of every folder's size; nil when any is unknown.
+        var totalBytes: Int64? {
+            folders.reduce(Int64?.some(0)) { sum, folder in
+                guard let sum, let bytes = folder.bytes else { return nil }
+                return sum + bytes
+            }
+        }
+    }
+
+    struct Moved: Equatable, Sendable {
+        /// The hidden names that are now in the merged folder.
+        let moved: [String]
+        /// Names that stayed where they were, each with why.
+        let stayed: [Stayed]
+        /// The folder the moved ones are in.
+        let destination: URL
+    }
+
+    struct Stayed: Equatable, Sendable {
+        let name: String
+        let reason: String
+    }
+
+    enum MoveError: Error, Equatable {
+        /// The list differs from the one shown.
+        case changedSinceShown
+        /// No workspace folder, no backups folder or no merged folder to move into.
+        case unavailable(String)
+        /// The folder this move would create is already there.
+        case destinationExists
+    }
+
+    /// A folder changed within this long may still be written by a merge another Mac's older
+    /// build is running on shared storage, so it is not listed.
+    static let minimumAge: TimeInterval = 3600
+
+    /// Most entries of one folder the size count reads.
+    static let maxEntriesSized = 20_000
+
+    /// The listed folders, or nil when there are none or the folder cannot be judged (it cannot
+    /// be listed, or holds more hidden names than a sweep reads).
+    static func find(profile: String, now: Date = Date()) -> Found? {
+        guard let backups = BackupMaintenance.backupsRoot(for: profile),
+              let staged = AtomicInstall.stagedFolders(in: backups) else { return nil }
+        let folders = staged.compactMap { url -> Folder? in
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else { return nil }
+            let changed = AtomicInstall.stagingAgeStamp(info)
+            guard now.timeIntervalSince(changed) >= minimumAge else { return nil }
+            return Folder(name: url.lastPathComponent, bytes: size(of: url), changed: changed)
+        }.sorted { $0.name < $1.name }
+        return folders.isEmpty ? nil : Found(folders: folders)
+    }
+
+    /// Moves each folder of `shown` to `<workspaces>/_merged/<workspace>-half-copies-<stamp>/`,
+    /// its name without the leading dot so Finder lists it. A folder that cannot move (a link on
+    /// the way, a name already taken, another volume) stays where it is and is named in the
+    /// result; the rest still move. Throws before moving anything when the list changed since it
+    /// was shown or the destination cannot be made.
+    static func move(profile: String, shown: Found, now: Date = Date()) throws -> Moved {
+        guard let id = WorkspaceID(profile),
+              let backups = BackupMaintenance.backupsRoot(for: profile) else {
+            throw MoveError.unavailable(L("this workspace has no backups folder"))
+        }
+        guard find(profile: profile, now: now) == shown else { throw MoveError.changedSinceShown }
+        let destination = try mergedFolder(for: id, now: now)
+        var moved: [String] = []
+        var stayed: [Stayed] = []
+        for folder in shown.folders {
+            let source = backups.appendingPathComponent(folder.name, isDirectory: true)
+            let target = destination.appendingPathComponent(String(folder.name.dropFirst()),
+                                                            isDirectory: true)
+            do {
+                try WorkspaceMergeExecutor.requireNoLinkedAncestor(source)
+                try AtomicInstall.installExclusive(source, at: target)
+                moved.append(folder.name)
+            } catch {
+                stayed.append(Stayed(name: folder.name, reason: reason(of: error)))
+            }
+        }
+        // An empty folder this call made is not a record of anything.
+        if moved.isEmpty { rmdir(destination.path) }
+        AppLogger.event(.collect, .notice,
+                        "half-copied backups moved: \(moved.count), stayed: \(stayed.count)")
+        return Moved(moved: moved, stayed: stayed, destination: destination)
+    }
+
+    private static func mergedFolder(for id: WorkspaceID, now: Date) throws -> URL {
+        let mergedRoot: URL
+        do {
+            mergedRoot = try WorkspacePaths.confinedFolder(
+                ["_merged"], under: ProfileService.workspacesRoot())
+            try WorkspacePaths.makeOwnerOnlyFolder(mergedRoot)
+        } catch {
+            throw MoveError.unavailable(reason(of: error))
+        }
+        let stamp = WorkspaceMergePlan.stampFormatter.string(from: now)
+        let folder = mergedRoot.appendingPathComponent(
+            "\(id.pathComponent)-half-copies-\(stamp)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(
+                at: folder, withIntermediateDirectories: false,
+                attributes: [.posixPermissions: 0o700])
+        } catch let error as CocoaError where error.code == .fileWriteFileExists {
+            throw MoveError.destinationExists
+        } catch {
+            throw MoveError.unavailable(reason(of: error))
+        }
+        return folder
+    }
+
+    /// Regular-file bytes under `folder`, links counted as nothing and never followed. Nil
+    /// ("unknown", never a smaller number) when an entry cannot be read or there are too many.
+    private static func size(of folder: URL) -> Int64? {
+        var failed = false
+        guard let entries = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+            options: [], errorHandler: { _, _ in failed = true; return false }) else { return nil }
+        var total: Int64 = 0
+        var read = 0
+        for case let url as URL in entries {
+            read += 1
+            if read > maxEntriesSized { return nil }
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            else { return nil }
+            guard values.isRegularFile == true else { continue }
+            guard let bytes = values.fileSize else { return nil }
+            total += Int64(bytes)
+        }
+        return failed ? nil : total
+    }
+
+    private static func reason(of error: Error) -> String {
+        if let posix = error as? POSIXError {
+            switch posix.code {
+            case .EEXIST: return L("a folder with that name is already in the merged folder")
+            case .EXDEV: return L("it is on another volume than the merged folder")
+            default: return String(cString: strerror(posix.code.rawValue))
+            }
+        }
+        return error.englishDescription
+    }
+}
