@@ -26,10 +26,35 @@ struct CompliancePostureView: View {
     /// A snapshot to draw instead of reading one, for a state the demo data does not reach.
     private let pinned: CompliancePostureService.Snapshot?
     private let pinnedConfigUnreadable: Bool
+    private let pinnedBaselines: [MSCPComplianceService.BaselineResult]
 
-    init(pinned: CompliancePostureService.Snapshot? = nil, configUnreadable: Bool = false) {
+    init(
+        pinned: CompliancePostureService.Snapshot? = nil, configUnreadable: Bool = false,
+        baselines: [MSCPComplianceService.BaselineResult] = []
+    ) {
         self.pinned = pinned
         pinnedConfigUnreadable = configUnreadable
+        pinnedBaselines = baselines
+    }
+
+    /// What the body draws under the banners. A failed `security` read stops the claims that
+    /// need it (the control-gap bands, coverage and per-OS cards), not the mSCP baseline
+    /// results, which come from `ea-results` and the config's baselines.
+    enum Shown: Equatable {
+        /// The read failed and no baseline was evaluated: the error card alone.
+        case failure
+        /// The read failed and the baselines were evaluated: a banner over their donuts.
+        case baselinesOnly
+        case empty
+        case figures
+    }
+
+    static func shown(
+        snapshot: CompliancePostureService.Snapshot,
+        baselines: [MSCPComplianceService.BaselineResult]
+    ) -> Shown {
+        if snapshot.loadError != nil { return baselines.isEmpty ? .failure : .baselinesOnly }
+        return snapshot.totalDevices == 0 && baselines.isEmpty ? .empty : .figures
     }
 
     /// A failed read has no dates, so "never collected" would sit beside the card that says the
@@ -112,18 +137,19 @@ struct CompliancePostureView: View {
             proxyNoteCard
         }
 
-        if let failure = snapshot.loadError {
-            Card(padding: 24) {
-                ErrorStateView(
-                    title: L("Couldn't read compliance data"),
-                    message: CompliancePostureService.text(for: failure),
-                    remedy: failure.remedyTab,
-                    retry: { reloads += 1 }
-                )
-            }
-        } else if snapshot.totalDevices == 0 && mscpResults.isEmpty {
+        switch (Self.shown(snapshot: snapshot, baselines: mscpResults), snapshot.loadError) {
+        case (.failure, let failure?):
+            ReadFailureCard(
+                title: L("Couldn't read compliance data"),
+                text: CompliancePostureService.text(for: failure), remedy: failure.remedyTab,
+                retry: { reloads += 1 })
+        case (.baselinesOnly, let failure?):
+            PartialReadBanner(
+                text: CompliancePostureService.text(for: failure), retry: { reloads += 1 })
+            mscpBaselineDonuts
+        case (.empty, _):
             emptyState
-        } else {
+        default:
             // Show mSCP baseline donuts when available, otherwise proxy bands
             if !mscpResults.isEmpty {
                 mscpBaselineDonuts
@@ -156,7 +182,7 @@ struct CompliancePostureView: View {
         let source = dataSource
         if let pinned {
             snapshot = pinned
-            mscpResults = []
+            mscpResults = pinnedBaselines
             mscpUnreadable = false
             mscpConfigUnreadable = pinnedConfigUnreadable
             loadedSource = source
@@ -898,6 +924,13 @@ struct ControlGapRow: View {
 /// A config.yaml that could not be read, so the data folder is not known: the card names it.
 #Preview("Compliance Posture: failed read names config.yaml") {
     pagePreview(CompliancePostureView(pinned: .failed(.configUnreadable)))
+}
+/// The security read failed and the baselines evaluated: the warning over their donuts, with
+/// the proxy-dependent cards left out.
+#Preview("Compliance Posture: security read failed, baselines evaluated") {
+    pagePreview(CompliancePostureView(
+        pinned: .failed(.damaged("security_2026-12-20.json")),
+        baselines: DemoData.complianceBaselineResults))
 }
 /// Both at once, as for a linked config.yaml: the error card alone, with no note about a view
 /// that stands in.

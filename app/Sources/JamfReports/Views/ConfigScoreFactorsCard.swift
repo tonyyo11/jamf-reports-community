@@ -22,7 +22,27 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         case config
         /// The collected data: the file reads, so the list is right and only the shares are not.
         case data
+        /// The `security` snapshot alone: the FileVault, SIP, Firewall and Gatekeeper shares are
+        /// unknown, and every factor read from another snapshot keeps its share.
+        case security
+
+        /// Whether the shares that are shown were counted under the saved fleet scope and the
+        /// stale rule, so the scope footnote and the check-in row's rule still say true things.
+        var leavesOtherSharesStanding: Bool { self == .security }
     }
+
+    /// Whether the row for `factor` takes its share from the snapshot `unread` names.
+    func isUnread(_ factor: SecurityScoreFactor) -> Bool {
+        switch unread {
+        case nil: false
+        case .config?, .data?: true
+        case .security?: factor.kind.control != nil
+        }
+    }
+
+    /// The scope footnote and the stale rule describe shares that were counted, so they show
+    /// unless every share is unknown.
+    var sharesWereCounted: Bool { unread?.leavesOtherSharesStanding ?? true }
 
     /// Off the main actor: it reads config.yaml and the snapshots.
     static func load(profile: String) -> ScoreFactorsSnapshot {
@@ -79,10 +99,13 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         snapshot.measures = SecurityPostureService.measures(
             for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config,
             computerDates: dates)
-        snapshot.scopeNote = posture.scopeNote
-        // A file that was there and did not read leaves no share to show; "No data yet" is for
-        // a folder with nothing in it.
-        if posture.loadError != nil { snapshot.unread = .data }
+        // A failed security read leaves the other sources' shares counted over every Mac (the
+        // recount needs the security rows), so the footnote says the scope could not be applied.
+        snapshot.scopeNote = posture.loadError == nil ? posture.scopeNote : unreadScope
+        // A file that was there and did not read leaves no share to show for the factors that
+        // read it; "No data yet" is for a folder with nothing in it. The data folder itself
+        // read (the guard above), so only the security snapshot is unread.
+        if posture.loadError != nil { snapshot.unread = .security }
         return snapshot
     }
 }
@@ -186,7 +209,8 @@ struct ScoreFactorsCard: View {
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
-        } else {
+        }
+        if snapshot.sharesWereCounted {
             ScopeFootnote(note: snapshot.scopeNote)
         }
         if let saveFailure {
@@ -261,6 +285,8 @@ struct ScoreFactorsCard: View {
             L("config.yaml could not be read, so the shares and the Unmanaged devices setting are not shown and the factors cannot be edited until it can.")
         case .data:
             L("The collected data could not be read, so the shares are not shown.")
+        case .security:
+            L("The security snapshot could not be read, so the FileVault, SIP, Firewall and Gatekeeper shares are not shown.")
         }
     }
 
@@ -291,10 +317,11 @@ struct ScoreFactorsCard: View {
     }
 
     /// The factor's name. With config.yaml or the data folder unread no stale rule was applied,
-    /// so the checked-in row names none ("Checked in recently") rather than the default's.
+    /// so the checked-in row names none ("Checked in recently") rather than the default's. An
+    /// unread `security` snapshot leaves the rule applied: the check-in share does not read it.
     static func label(of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot) -> String {
         factor.label(
-            staleDays: snapshot.unread == nil ? snapshot.staleDays : nil,
+            staleDays: snapshot.sharesWereCounted ? snapshot.staleDays : nil,
             staleBasis: snapshot.staleBasis)
     }
 
@@ -325,9 +352,10 @@ struct ScoreFactorsCard: View {
         default:
             break
         }
-        // Data that is there and could not be read is not "no data yet".
+        // Data that is there and could not be read is not "no data yet", but only for the
+        // factors that read it: a Secure Boot row beside an unread security snapshot has none.
         guard let measure = snapshot.measures[factor.key], let share = measure.share else {
-            return snapshot.unread == nil ? L("No data yet") : L("Could not be read")
+            return snapshot.isUnread(factor) ? L("Could not be read") : L("No data yet")
         }
         // Over half the Macs left out: the share is of the few that reported, and a row that
         // said "100% of Macs pass" over a fleet that mostly said nothing would read as a pass.
@@ -572,6 +600,26 @@ func scoreFactorsPreview(
                 passing: 18, evaluated: 20, notReported: 81, macs: 101),
         ]),
         factors: [osCurrent, SecurityScoreFactor(.fileVault, weight: 15)])
+}
+/// The security snapshot is damaged: the four rows that read it say so, the patch and check-in
+/// shares stand, Secure Boot says no data yet (no computers snapshot), and the scope footnote
+/// still says the scope could not be applied.
+#Preview("Scoring: security snapshot unread, other shares stand") {
+    let patch = SecurityScoreFactor(.patchCompliance, weight: 10)
+    let checkedIn = SecurityScoreFactor(.checkedIn, weight: 5)
+    return scoreFactorsPreview(
+        ScoreFactorsSnapshot(
+            staleDays: 30,
+            measures: [
+                patch.key: SecurityScoreMeasure(passing: 41, evaluated: 50),
+                checkedIn.key: SecurityScoreMeasure(
+                    passing: 90, evaluated: 100, notReported: 4, macs: 104),
+            ],
+            scopeNote: FleetScopeNote(macsLeftOut: nil), unread: .security),
+        factors: [
+            SecurityScoreFactor(.fileVault, weight: 15), SecurityScoreFactor(.sip, weight: 10),
+            SecurityScoreFactor(.secureBoot, weight: 5), patch, checkedIn,
+        ])
 }
 #Preview("Scoring: collected data unread") {
     scoreFactorsPreview(ScoreFactorsSnapshot(

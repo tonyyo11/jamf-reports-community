@@ -145,11 +145,28 @@ final class ScoreFactorsCardTests: XCTestCase {
 
     func testStatusSaysCouldNotBeReadWhenTheDataOrConfigWasUnreadable() {
         let sip = Factor(.sip, weight: 10)
-        for unread in [ScoreFactorsSnapshot.Unread.config, .data] {
+        for unread in [ScoreFactorsSnapshot.Unread.config, .data, .security] {
             XCTAssertEqual(
                 status(sip, ScoreFactorsSnapshot(unread: unread)), "Could not be read",
                 "unread data is not \"no data yet\" (\(unread))")
         }
+    }
+
+    /// A factor that does not read the `security` snapshot has nothing unread when only that
+    /// snapshot failed; a whole-card state still reads every row as unread.
+    func testAnUnreadSecuritySnapshotLeavesTheOtherFactorsAtNoDataYet() {
+        let secureBoot = Factor(.secureBoot, weight: 10)
+        XCTAssertEqual(
+            status(secureBoot, ScoreFactorsSnapshot(unread: .security)), "No data yet")
+        for unread in [ScoreFactorsSnapshot.Unread.config, .data] {
+            XCTAssertEqual(
+                status(secureBoot, ScoreFactorsSnapshot(unread: unread)), "Could not be read")
+        }
+        let patch = Factor(.patchCompliance, weight: 5)
+        let counted = snapshot(measures: [patch: SecurityScoreMeasure(passing: 1, evaluated: 2)])
+        var snap = counted
+        snap.unread = .security
+        XCTAssertEqual(status(patch, snap), "50.0% of Macs pass")
     }
 
     /// A rule is named only when one was applied: the default's would name a rule the saved
@@ -168,6 +185,11 @@ final class ScoreFactorsCardTests: XCTestCase {
             XCTAssertEqual(
                 Card.label(of: checkedIn, snapshot: snap), "Checked in recently", "\(unread)")
         }
+        var securityUnread = read
+        securityUnread.unread = .security
+        XCTAssertEqual(
+            Card.label(of: checkedIn, snapshot: securityUnread), "Inventoried within 45 days",
+            "the check-in share does not read the security snapshot: its rule was applied")
     }
 
     func testStatusNamesAControlSetToIgnore() {

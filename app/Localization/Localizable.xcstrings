@@ -164734,6 +164734,46 @@
         }
       }
     },
+    "The security snapshot could not be read, so the FileVault, SIP, Firewall and Gatekeeper shares are not shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Security-Snapshot konnte nicht gelesen werden, daher werden die Anteile für FileVault, SIP, Firewall und Gatekeeper nicht angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la instantánea de seguridad, así que no se muestran las proporciones de FileVault, SIP, Firewall y Gatekeeper."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’instantané de sécurité n’a pas pu être lu : les parts de FileVault, SIP, Pare-feu et Gatekeeper ne sont donc pas affichées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo snapshot di sicurezza, quindi le percentuali di FileVault, SIP, Firewall e Gatekeeper non vengono mostrate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セキュリティのスナップショットを読み取れなかったため、FileVault、SIP、ファイアウォール、Gatekeeperの割合は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de segurança, então as parcelas de FileVault, SIP, Firewall e Gatekeeper não são exibidas."
+          }
+        }
+      }
+    },
     "The server did not answer in time. Collect now tries again at once; after two timeouts in a row, automatic runs leave this source to the next day, and to the next week if it keeps timing out. To stop collecting it, turn it off in Data Sources." : {
       "localizations" : {
         "de" : {
