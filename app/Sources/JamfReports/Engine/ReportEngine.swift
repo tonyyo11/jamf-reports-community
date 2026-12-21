@@ -6453,6 +6453,10 @@ enum ReportEngineError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noCachedData(let dir):
+            // A snapshot the read refused is not a missing one: collecting again will not fix it.
+            if let refused = BoundedFile.refusalSummary {
+                return "No cached jamf-cli data could be read in \(dir.path): \(refused)."
+            }
             return "No cached jamf-cli data found in \(dir.path). Run 'collect' first."
         case .reportFolderUnavailable(let profile):
             return "No usable report folder for profile '\(ConfigSchema.displayText(profile))': "
