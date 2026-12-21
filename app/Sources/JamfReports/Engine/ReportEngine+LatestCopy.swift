@@ -73,7 +73,8 @@ extension ReportEngine {
             (latest, folder) = try openLatest(in: reports, profile: profile)
         } catch {
             let why = error is WorkspacePaths.PathError
-                ? "\(WorkspacePaths.latestFolderName) is not used: " + WorkspacePaths.refusal(of: error)
+                ? "\(WorkspacePaths.latestFolderName) is not used: "
+                    + WorkspacePaths.refusal(of: error)
                 : error.englishDescription
             warnLatest(why, onLine: onLine)
             return
@@ -113,7 +114,8 @@ extension ReportEngine {
     /// It is made when absent, owner-only inside the workspace and at the default mode in a shared
     /// `output_dir` (`WorkspacePaths.createFolder`), as the archive folder is. A link is refused
     /// (`O_NOFOLLOW`, and `latestFolder` before it), and so is a folder another user owns or
-    /// anyone can write to, since that user could plant links in it.
+    /// anyone can write to, since that user could plant links in it. The owner check covers local
+    /// accounts only: on a synced or shared volume every peer's entry shows this user's id.
     private static func openLatest(in reports: URL, profile: String) throws -> (URL, Int32) {
         let latest = try WorkspacePaths.latestFolder(in: reports)
         try WorkspacePaths.createFolder(latest, inside: ProfileService.workspaceURL(for: profile))
@@ -167,7 +169,7 @@ extension ReportEngine {
         guard directory >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { close(directory) }
         try copyCSVFiles(of: source, into: directory, root: root)
-        // The folder installed is the one written to.
+        // A swap of the staging folder before this point is refused; the install below is by path.
         var held = stat(), named = stat()
         guard fstat(directory, &held) == 0,
               fstatat(folder, stagingName, &named, AT_SYMLINK_NOFOLLOW) == 0,
@@ -215,7 +217,8 @@ extension ReportEngine {
                 "a folder of that name already holds more than CSV files; move it aside first"
             case .stagingFolderChanged: "the staging folder changed while it was being written"
             case .notYoursOrOpenToAll:
-                "\(WorkspacePaths.latestFolderName) belongs to another user or is writable by everyone"
+                "\(WorkspacePaths.latestFolderName) belongs to another user "
+                    + "or is writable by everyone"
             }
         }
     }
