@@ -45371,7 +45371,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BENCHMARKS Y REGLAS"
+            "value" : "REFERENCIAS DE CONTROL Y REGLAS"
           }
         },
         "fr" : {
@@ -47545,7 +47545,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reglas de benchmark con fallos nuevos"
+            "value" : "Reglas de referencia de control con fallos nuevos"
           }
         },
         "fr" : {
@@ -48105,7 +48105,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consulte los resultados de benchmarks de cumplimiento obtenidos por la API de Platform de jamf-cli."
+            "value" : "Consulte los resultados de las referencias de control de cumplimiento obtenidos por la API de Platform de jamf-cli."
           }
         },
         "fr" : {
@@ -53629,7 +53629,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recopile este espacio de trabajo para listar sus benchmarks de cumplimiento y obtener los resultados de reglas y dispositivos de cada uno."
+            "value" : "Recopile este espacio de trabajo para listar sus referencias de control de cumplimiento y obtener los resultados de reglas y dispositivos de cada una."
           }
         },
         "fr" : {
@@ -55161,7 +55161,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benchmark de cumplimiento"
+            "value" : "Referencia de control de cumplimiento"
           }
         },
         "fr" : {
@@ -55201,7 +55201,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Línea base de Benchmark de cumplimiento"
+            "value" : "Línea base de la referencia de control de cumplimiento"
           }
         },
         "fr" : {
@@ -55441,7 +55441,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benchmark de cumplimiento"
+            "value" : "Referencia de control de cumplimiento"
           }
         },
         "fr" : {
@@ -55481,7 +55481,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benchmarks de cumplimiento"
+            "value" : "Referencias de control de cumplimiento"
           }
         },
         "fr" : {
@@ -74702,7 +74702,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Títulos exactos, con distinción de mayúsculas. Si está vacío, se recopilan todos los benchmarks."
+            "value" : "Títulos exactos, con distinción de mayúsculas. Si está vacío, se recopilan todas las referencias de control."
           }
         },
         "fr" : {
@@ -101606,7 +101606,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asigne en Configuración su atributo de extensión de lista de fallos de cumplimiento (compliance.failures_list_column) o recopile Compliance Benchmarks con un perfil de Jamf Platform API."
+            "value" : "Asigne en Configuración su atributo de extensión de lista de fallos de cumplimiento (compliance.failures_list_column) o recopile las referencias de control con un perfil de Jamf Platform API."
           }
         },
         "fr" : {
@@ -166335,7 +166335,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La integración de Jamf Account de este perfil es de nivel de tenant, y Jamf Account no ofrece el permiso de Compliance Benchmarks en ese nivel, así que la recopilación omite los benchmarks. Cree una integración de nivel de entorno de plataforma y cambie este perfil a ella con Actualizar credenciales en Fuentes de datos."
+            "value" : "La integración de Jamf Account de este perfil es de nivel de tenant, y Jamf Account no ofrece el permiso de Compliance Benchmarks en ese nivel, así que la recopilación omite las referencias de control. Cree una integración de nivel de entorno de plataforma y cambie este perfil a ella con Actualizar credenciales en Fuentes de datos."
           }
         },
         "fr" : {
@@ -191085,7 +191085,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "no se puede recopilar ningún benchmark de platform.compliance_benchmarks"
+            "value" : "no se puede recopilar ninguna referencia de control de platform.compliance_benchmarks"
           }
         },
         "fr" : {
@@ -191125,7 +191125,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "no se puede recopilar ningún benchmark de platform.compliance_benchmarks: "
+            "value" : "no se puede recopilar ninguna referencia de control de platform.compliance_benchmarks: "
           }
         },
         "fr" : {
