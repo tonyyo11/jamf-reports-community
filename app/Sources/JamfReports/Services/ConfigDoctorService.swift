@@ -68,11 +68,14 @@ enum ConfigDoctorService {
     ) -> DoctorReport {
         var config: ReportConfig?
         var parseError: String?
+        var parseHint: String? = yamlLocationHint
         do {
             let url = try ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot)
             config = try ConfigLoader.load(from: url)
         } catch let error as ConfigLoader.LoadError {
             parseError = error.keyPathDetail ?? ConfigLoader.screenText(for: error)
+            // A reason with no key to point at carries its repair in its own sentence.
+            if error.keyPathDetail == nil { parseHint = nil }
         } catch {
             parseError = error.localizedDescription
         }
@@ -86,7 +89,8 @@ enum ConfigDoctorService {
             config: config,
             parseError: parseError,
             eaCoverageNames: eaNames,
-            eaDefinitionNames: eaSnapshot?.definitions.compactMap(\.name) ?? []
+            eaDefinitionNames: eaSnapshot?.definitions.compactMap(\.name) ?? [],
+            parseHint: parseHint
         )
         rows += unknownKeyRows(profile: profile, workspaceRoot: workspaceRoot)
         rows += readerRows(profile: profile, workspaceRoot: workspaceRoot)
@@ -201,6 +205,11 @@ enum ConfigDoctorService {
                 """))]
     }
 
+    /// The hint for a config.yaml that fails at a key: the detail names where.
+    static var yamlLocationHint: String {
+        L("Fix the YAML at the location above, or restore defaults in Config.")
+    }
+
     // MARK: - Pure evaluator (test seam)
 
     /// Pure evaluation over already-loaded inputs. Order: parse → custom EAs → structural →
@@ -210,7 +219,8 @@ enum ConfigDoctorService {
         config: ReportConfig?,
         parseError: String?,
         eaCoverageNames: [String],
-        eaDefinitionNames: [String] = []
+        eaDefinitionNames: [String] = [],
+        parseHint: String? = yamlLocationHint
     ) -> [DoctorRow] {
         if let parseError {
             return [DoctorRow(
@@ -218,7 +228,7 @@ enum ConfigDoctorService {
                 severity: .fail,
                 title: L("Config could not be parsed"),
                 detail: parseError,
-                hint: L("Fix the YAML at the location above, or restore defaults in Config.")
+                hint: parseHint
             )]
         }
         guard let config else { return [] }

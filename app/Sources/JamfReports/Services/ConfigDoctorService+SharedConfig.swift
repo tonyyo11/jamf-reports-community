@@ -6,6 +6,8 @@ extension ConfigDoctorService {
     /// pinned (`SharedConfigPin`), with a Confirm button per changed key. Never `.fail`: the
     /// run it describes already used the safe values, and a scheduled run must not turn red
     /// for it. A pin that cannot be read has no per-key answer, so it gets one Confirm all.
+    /// A config.yaml that cannot be read has no row here: nothing can be confirmed, and the
+    /// `config.parse` row says why.
     static func sharedConfigRows(
         profile: String, appSupport: URL = AppSupport.directory()
     ) -> [DoctorRow] {
@@ -14,7 +16,7 @@ extension ConfigDoctorService {
     }
 
     private static func driftRows(_ check: SharedConfigPin.Check) -> [DoctorRow] {
-        guard !check.drifts.isEmpty else { return [] }
+        guard !check.drifts.isEmpty, check.unreadableConfig == nil else { return [] }
         let unreadable = check.pinned == nil
         let items = check.drifts.map { drift in
             // Hidden characters or a value past the display limit make the shown text differ from

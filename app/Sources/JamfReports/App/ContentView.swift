@@ -122,6 +122,8 @@ struct ContentView: View {
                             automationIssues: workspace.automationHealthIssues,
                             isRemediating: workspace.isRemediatingFreshness,
                             sharedConfigKeys: AutomationHealthModel.shared.sharedConfigKeys,
+                            sharedConfigUnreadable:
+                                AutomationHealthModel.shared.sharedConfigUnreadable,
                             firstSightReviewKeys:
                                 AutomationHealthModel.shared.firstSightReviewKeys,
                             automationFolderRefused:

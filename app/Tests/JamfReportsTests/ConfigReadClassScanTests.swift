@@ -94,8 +94,9 @@ final class ConfigReadClassScanTests: XCTestCase {
             2, "Lists values the decoder did not use as written: none for a file that cannot"
                 + " be read."),
         "Services/SharedConfigPin.swift": Site(
-            3, "A file the full decode rejects falls to the pin's own reader; a read that "
-                + "fails answers nil (no pin, no digest)."),
+            2, "Text this Mac wrote (`current(fromYAML:)`) that does not parse confirms "
+                + "nothing; a digest read that fails answers nil (no digest). The file's own "
+                + "read keeps its reason (`reading`)."),
         "Services/TrendStore+StaleRecount.swift": Site(
             1, "A file that does not load leaves the history as recorded (the site's "
                 + "comment); nothing is logged."),

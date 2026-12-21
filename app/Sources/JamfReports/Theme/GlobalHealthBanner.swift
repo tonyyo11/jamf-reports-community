@@ -18,6 +18,8 @@ struct GlobalHealthBanner: View {
     let isRemediating: Bool
     /// Shared-config keys waiting for a Confirm on this Mac (`SharedConfigPin`).
     var sharedConfigKeys: [String] = []
+    /// Why config.yaml cannot be read, when that is why every key waits (nothing to confirm).
+    var sharedConfigUnreadable: String?
     /// Shared-config keys this Mac took at first sight and uses now, waiting for one
     /// acknowledgement in Config Doctor.
     var firstSightReviewKeys: [String] = []
@@ -50,7 +52,8 @@ struct GlobalHealthBanner: View {
             )
         } else if let headline = Self.headline(
             freshness: freshnessIssues, automation: automationIssues,
-            sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
+            sharedConfig: sharedConfigKeys, sharedConfigUnreadable: sharedConfigUnreadable,
+            firstSightReview: firstSightReviewKeys,
             automationFolderRefused: automationFolderRefused, attention: attentionItems
         ) {
             banner(
@@ -257,6 +260,7 @@ struct GlobalHealthBanner: View {
         freshness: [DataFreshnessIssue],
         automation: [AutomationHealthIssue],
         sharedConfig: [String] = [],
+        sharedConfigUnreadable: String? = nil,
         firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
         attention: [AttentionItem] = []
@@ -277,6 +281,14 @@ struct GlobalHealthBanner: View {
         }
         // Below failing collects, above everything else: background runs on this Mac are using
         // safe values (a default report folder, no webhook) until it is confirmed.
+        if !sharedConfig.isEmpty, let sharedConfigUnreadable {
+            return Headline(
+                icon: "lock.trianglebadge.exclamationmark",
+                tone: .warn,
+                text: L("config.yaml could not be read"),
+                detail: L("\(sharedConfigUnreadable) Until it reads, runs on this Mac use the safe value for every shared setting.")
+            )
+        }
         if !sharedConfig.isEmpty {
             let named = withOverflow(
                 sharedConfig.prefix(maxNamedKinds).joined(separator: ", "),
@@ -457,6 +469,34 @@ private extension AttentionItem {
             code: code, message: message, firstSeen: Date(), lastSeen: Date(), count: 1,
             profile: "Acme", runLog: nil)
     }
+}
+
+#Preview("config.yaml could not be read") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        sharedConfigKeys: ["notify.url", "output.output_dir", "retention.mode"],
+        sharedConfigUnreadable: ConfigLoader.screenText(
+            for: ConfigLoader.LoadError.linked(
+                URL(fileURLWithPath: "/workspace/config.yaml"), hard: false)),
+        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// The longest reason, in German for its length (a preview shows English).
+#Preview("config.yaml could not be read, German text") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [], isRemediating: false,
+        sharedConfigKeys: ["notify.url"],
+        sharedConfigUnreadable: "config.yaml ist kein UTF-8-Text, oder dieser Mac durfte sie "
+            + "nicht lesen; deshalb wurde sie nicht gelesen. Stellen Sie eine Kopie der Datei "
+            + "wieder her, oder verwenden Sie in Konfiguration „Standardkonfiguration "
+            + "wiederherstellen…“.",
+        onOpenAutomation: {}, onOpenConfigDoctor: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Held keys with a review waiting") {
