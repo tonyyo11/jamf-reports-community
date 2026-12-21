@@ -102,6 +102,15 @@ final class ChartsConfigStoreTests: XCTestCase {
             "The chart and HTML report settings were saved, but the display setting was not: refused")
     }
 
+    /// A partial apply says what was kept, so a "Save failed" lead would contradict it.
+    func testTheBannerLeadsWithSaveFailedOnlyWhenNothingWasSaved() {
+        struct Refused: LocalizedError { var errorDescription: String? { "refused" } }
+        let partial = CustomizeView.PartialApply(htmlKept: true, underlying: Refused())
+        let text = partial.errorDescription ?? ""
+        XCTAssertEqual(CustomizeView.bannerText(partial, reason: text), text)
+        XCTAssertEqual(CustomizeView.bannerText(Refused(), reason: "refused"), "Save failed: refused")
+    }
+
     /// An error with nothing saved is not a partial apply, and the screen adopts nothing.
     func testApplyRefusedAtTheFirstWriteAdoptsNothing() throws {
         let workspace = WorkspaceStore(demoMode: true)

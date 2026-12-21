@@ -143,6 +143,19 @@ final class PolicyHealthUnreadableTests: XCTestCase {
         XCTAssertEqual(PolicyProfileView.content(of: .empty, .profiles), .empty)
     }
 
+    /// A file that is there and did not read has no date, so a "never" chip would sit beside the
+    /// banner that says it could not be read.
+    func testAnUnreadFileGetsNoNeverChip() throws {
+        let made = try fixture()
+        XCTAssertEqual(
+            PolicyProfileView.expectedFreshnessKinds(PolicyHealthService.load(profile: profile)),
+            ["policy-status", "profile-status"])
+        try Data("{ not json".utf8).write(to: made.policy)
+        XCTAssertEqual(
+            PolicyProfileView.expectedFreshnessKinds(PolicyHealthService.load(profile: profile)),
+            ["profile-status"])
+    }
+
     func testBothFilesDamagedLeavesNothingToShowAndAFailure() throws {
         let made = try fixture()
         try Data("{ not json".utf8).write(to: made.policy)

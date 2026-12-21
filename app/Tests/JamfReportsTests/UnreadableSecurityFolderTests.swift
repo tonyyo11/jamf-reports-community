@@ -144,11 +144,8 @@ final class UnreadableSecurityFolderTests: XCTestCase {
             + "Firewall, Gatekeeper and each security agent) are not shown.")
     }
 
-    /// The agent share divides by the security snapshot's Mac count: with the snapshot unread the
-    /// same measure would divide by the Macs that report the agent (3 of 4, not 3 of 10) and read
-    /// higher than the fleet it counts. The row says it could not be read instead of showing it.
-    func testADamagedSecurityFileDropsTheAgentShareThatNeedsItsMacCount() throws {
-        let made = try fixture()
+    /// A Falcon agent factor beside a sip one, and 4 Macs of which 3 report Falcon connected.
+    private func writeFalconRows(_ made: Fixture) throws {
         try """
             security_agents:
               - name: Falcon
@@ -168,6 +165,14 @@ final class UnreadableSecurityFolderTests: XCTestCase {
         }
         _ = try GoldenFleetWorkspace.writeEAResults(
             dataDir: made.dataDir, at: Date().addingTimeInterval(-3600), rows: rows)
+    }
+
+    /// The agent share divides by the security snapshot's Mac count: with the snapshot unread the
+    /// same measure would divide by the Macs that report the agent (3 of 4, not 3 of 10) and read
+    /// higher than the fleet it counts. The row says it could not be read instead of showing it.
+    func testADamagedSecurityFileDropsTheAgentShareThatNeedsItsMacCount() throws {
+        let made = try fixture()
+        try writeFalconRows(made)
         let agent = SecurityScoreFactor(.agent, weight: 5, target: "Falcon")
 
         let intact = ScoreFactorsSnapshot.load(profile: profile)
@@ -185,6 +190,47 @@ final class UnreadableSecurityFolderTests: XCTestCase {
             ScoreFactorsCard.status(
                 of: agent, snapshot: damaged, policy: .default, format: .standard),
             "Could not be read")
+    }
+
+    /// No security snapshot at all is "no data yet" for the controls, and the agent share would
+    /// divide by the 4 Macs that report Falcon, so it reads 75% of a fleet nobody counted.
+    func testNoSecuritySnapshotLeavesTheAgentShareWithNoDataYet() throws {
+        let made = try fixture()
+        try writeFalconRows(made)
+        try FileManager.default.removeItem(at: made.securityDir)
+        let loaded = ScoreFactorsSnapshot.load(profile: profile)
+        XCTAssertNil(loaded.unread, "an empty folder is not an unread one")
+        XCTAssertNil(loaded.measures["agent:falcon"])
+        XCTAssertEqual(
+            ScoreFactorsCard.status(
+                of: .init(.agent, weight: 5, target: "Falcon"), snapshot: loaded,
+                policy: .default, format: .standard),
+            "No data yet")
+    }
+
+    /// With the security snapshot unread, the controls and the agent are dropped, so the factors
+    /// that did read would score over a smaller whole than the saved list's: no part is shown.
+    func testNoPartOfTheScoreIsShownBesideAFactorThatDidNotRead() throws {
+        let sip = SecurityScoreFactor(.sip, weight: 10)
+        let patch = SecurityScoreFactor(.patchCompliance, weight: 5)
+        let checkedIn = SecurityScoreFactor(.checkedIn, weight: 5)
+        let measure = SecurityScoreMeasure(passing: 4, evaluated: 5)
+        var snapshot = ScoreFactorsSnapshot(
+            measures: [patch.key: measure, checkedIn.key: measure])
+        var policy = SecurityControlPolicy.default
+        policy.scoreFactors = [sip, patch, checkedIn]
+        let all = [sip, patch, checkedIn]
+        XCTAssertEqual(
+            ScoreFactorsCard.scoringWeight(all, snapshot: snapshot, policy: policy),
+            [patch.key: 5, checkedIn.key: 5], "nothing unread: the two that have data score")
+        snapshot.unread = .security
+        XCTAssertEqual(
+            ScoreFactorsCard.scoringWeight(all, snapshot: snapshot, policy: policy), [:])
+        policy.scoreFactors = [patch, checkedIn]
+        XCTAssertEqual(
+            ScoreFactorsCard.scoringWeight([patch, checkedIn], snapshot: snapshot, policy: policy),
+            [patch.key: 5, checkedIn.key: 5],
+            "the list holds no factor that reads the security snapshot")
     }
 
     /// The other sources' shares are counted over every Mac when the security rows that recount

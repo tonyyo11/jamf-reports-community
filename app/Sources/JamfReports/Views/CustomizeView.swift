@@ -103,7 +103,7 @@ struct CustomizeView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
                     .font(.system(size: 13))
-                Text("Save failed: \(err)")
+                Text(err)
                     .font(.footnote)
                     .foregroundStyle(Theme.Text.primary)
                 Spacer()
@@ -341,10 +341,12 @@ struct CustomizeView: View {
                 try? await Task.sleep(for: .seconds(2))
                 applySaved = false
             } catch {
+                let cause = (error as? PartialApply)?.underlying ?? error
                 AppLogger.ui.warning(
-                    "CustomizeView: save failed: \(error.englishDescription, privacy: .private)"
+                    "CustomizeView: save failed: \(cause.englishDescription, privacy: .private)"
                 )
-                saveError = Self.settle(error, options: chartOptions, in: workspace)
+                saveError = Self.bannerText(
+                    error, reason: Self.settle(error, options: chartOptions, in: workspace))
             }
         }
     }
@@ -365,6 +367,12 @@ extension CustomizeView {
                 ? L("The chart and HTML report settings were saved, but the display setting was not: \(reason)")
                 : L("The chart options were saved, but the HTML report and display settings were not: \(reason)")
         }
+    }
+
+    /// The banner's line. A partial apply says what was kept, so a "Save failed" lead would
+    /// contradict it.
+    static func bannerText(_ error: Error, reason: String) -> String {
+        error is PartialApply ? reason : L("Save failed: \(reason)")
     }
 
     /// What the screen takes from a failed Apply: for a partial one, the display format as it

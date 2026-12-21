@@ -107,6 +107,11 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
             let needsSecurity = Set(
                 candidates.filter { $0.kind.readsSecuritySnapshot }.map(\.key))
             snapshot.measures = snapshot.measures.filter { !needsSecurity.contains($0.key) }
+        } else if posture.wholeFleetMacs == nil, posture.fleetCounts.totalDevices == 0 {
+            // No security snapshot collected: the agent share would divide by the Macs that
+            // report it, so the row says "No data yet" like the controls beside it.
+            let agents = Set(candidates.filter { $0.kind == .agent }.map(\.key))
+            snapshot.measures = snapshot.measures.filter { !agents.contains($0.key) }
         }
         return snapshot
     }
@@ -317,9 +322,12 @@ struct ScoreFactorsCard: View {
     ) -> [String: Double] {
         let counted = Set(policy.resolvedScoreFactors(
             agents: snapshot.agents, baselines: snapshot.baselines).map(\.key))
+        let weighted = factors.filter { counted.contains($0.key) && $0.weight > 0 }
+        // A factor that would score but did not read leaves the others' parts as shares of a
+        // smaller whole than the score's, so no row shows one.
+        guard !weighted.contains(where: snapshot.isUnread) else { return [:] }
         var weights: [String: Double] = [:]
-        for factor in factors where counted.contains(factor.key) && factor.weight > 0
-            && snapshot.measures[factor.key]?.share != nil {
+        for factor in weighted where snapshot.measures[factor.key]?.share != nil {
             weights[factor.key] = factor.weight
         }
         return weights

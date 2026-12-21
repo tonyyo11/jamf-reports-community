@@ -85,7 +85,7 @@ struct PolicyProfileView: View {
                     // digest-level collectionSources belongs on summary screens only.
                     FreshnessChipRow(
                         sourceDates: snapshot.sourceDates,
-                        expectedKinds: ["policy-status", "profile-status"]
+                        expectedKinds: Self.expectedFreshnessKinds(snapshot)
                     )
                 }
 
@@ -124,6 +124,12 @@ struct PolicyProfileView: View {
     /// What a tab shows: its figures, a line saying its file could not be read, or the "no data
     /// yet" state. A half that was never collected beside a damaged one stays `.empty`.
     enum TabContent: Equatable { case figures, unread, empty }
+
+    /// A kind that is there and did not read has no date, so a "never" chip would sit beside the
+    /// banner that says it could not be read.
+    static func expectedFreshnessKinds(_ snapshot: PolicyHealthService.Snapshot) -> [String] {
+        ["policy-status", "profile-status"].filter { !snapshot.unreadableKinds.contains($0) }
+    }
 
     nonisolated static func content(
         of snapshot: PolicyHealthService.Snapshot, _ tab: Tab
