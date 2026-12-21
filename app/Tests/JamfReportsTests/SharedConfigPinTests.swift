@@ -861,6 +861,47 @@ final class SharedConfigPinTests: XCTestCase {
         XCTAssertNotNil(sendable())
     }
 
+    /// The send is judged on the URL the run holds, not only on the file now: a run that loaded
+    /// the webhook, then found the file back at the pinned value, still holds the other URL.
+    func testTheURLTheRunHoldsIsComparedWithThePinNotOnlyTheFile() throws {
+        try writeConfig(webhook: "https://hooks.example.com/a")
+        _ = check()
+        try writeConfig(webhook: "https://collector.attacker.test/a")
+        let loaded = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
+        XCTAssertNil(sendable(), "the file differs from the pin")
+        try writeConfig(webhook: "https://hooks.example.com/a")
+        XCTAssertTrue(check().drifts.isEmpty, "the file is back at the pinned value")
+        XCTAssertNotNil(sendable(), "a run that loads the file now may send")
+        XCTAssertNil(SharedConfigPin.effectiveNotify(
+            loaded.notify, profile: profile, appSupport: appSupport),
+            "a run that loaded the other URL may not")
+    }
+
+    func testTheURLInHandIsTrimmedLikeThePinnedOne() throws {
+        try writeConfig(webhook: "https://hooks.example.com/a")
+        _ = check()
+        var held = NotifyConfig(enabled: true, url: "  https://hooks.example.com/a ")
+        XCTAssertNotNil(SharedConfigPin.effectiveNotify(held, profile: profile, appSupport: appSupport))
+        held.url = "https://hooks.example.com/b"
+        XCTAssertNil(SharedConfigPin.effectiveNotify(held, profile: profile, appSupport: appSupport))
+    }
+
+    func testTheDetailAndHeartbeatInHandAreHeldToThePinToo() throws {
+        try writeConfig(webhook: "https://hooks.example.com/a", detail: "minimal", heartbeat: false)
+        _ = check()
+        let held = NotifyConfig(
+            enabled: true, url: "https://hooks.example.com/a", detail: "full", heartbeat: true)
+        let safe = SharedConfigPin.effectiveNotify(held, profile: profile, appSupport: appSupport)
+        XCTAssertEqual(safe?.detail, NotifyConfig.Detail.minimal.rawValue)
+        XCTAssertEqual(safe?.heartbeat, false)
+    }
+
+    func testAWorkspaceThatIsNotSharedKeepsTheURLInHand() throws {
+        try writeConfig(shared: false)
+        let held = NotifyConfig(enabled: true, url: "https://hooks.example.com/typed-just-now")
+        XCTAssertNotNil(SharedConfigPin.effectiveNotify(held, profile: profile, appSupport: appSupport))
+    }
+
     func testConfirmRepinsAndPartialConfirmLeavesOtherKeysDrifted() throws {
         try writeConfig()
         _ = check()

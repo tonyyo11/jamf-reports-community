@@ -1243,9 +1243,11 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         return safe
     }
 
-    /// `notify` as this Mac may use it: nil when the webhook host differs from the pinned one
-    /// (no send), `minimal` detail when the detail level changed, and the pinned heartbeat
-    /// setting when that changed.
+    /// `notify` as this Mac may use it: nil when the webhook differs from the pinned one (no
+    /// send), `minimal` detail when the detail level changed, and the pinned heartbeat setting
+    /// when that changed. Each is judged on the value `notify` holds as well as on the file as
+    /// it is now, since a run holds its config for minutes and the file can be back at the
+    /// pinned value by the time the card is sent.
     static func effectiveNotify(
         _ notify: NotifyConfig?, profile: String, appSupport: URL = AppSupport.directory()
     ) -> NotifyConfig? {
@@ -1256,6 +1258,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if result.isDrifted(.notifyHeartbeat) {
             safe.heartbeat = result.pinned?.notifyHeartbeat ?? false
         }
+        guard let pin = result.pinned else { return safe }
+        let url = safe.resolvedURL
+        guard pin.notifyURLHash == (url.isEmpty ? "" : sha256Hex(url)) else { return nil }
+        let detail = (safe.detail ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        if (detail.isEmpty ? "full" : detail) != pin.notifyDetail {
+            safe.detail = NotifyConfig.Detail.minimal.rawValue
+        }
+        if (safe.heartbeat ?? false) != pin.notifyHeartbeat { safe.heartbeat = pin.notifyHeartbeat }
         return safe
     }
 
