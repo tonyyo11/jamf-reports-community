@@ -86,12 +86,15 @@ enum ProBackup {
 
     /// `place` is `BackupMaintenance.sharedStorageDescription`; nil means local storage.
     /// `decodeFailure` is set when config.yaml cannot be read: the choice is then unknown, and
-    /// unknown never sends Jamf Pro configuration to shared storage.
+    /// unknown never sends Jamf Pro configuration to shared storage. `scheduleListUnreadable`
+    /// is asked only when the workspace's backup history could have decided: an unreadable
+    /// schedule list reads as no history, and the skip then says so.
     static func plan(
         setting: Setting,
         place: String?,
         decodeFailure: String? = nil,
         hasScheduledHistory: () -> Bool,
+        scheduleListUnreadable: () -> Bool = { false },
         graceRunsUsed: () -> Int
     ) -> Plan {
         guard let place else { return .run }
@@ -112,8 +115,18 @@ enum ProBackup {
                 kind: .awaitingConfirmation)
         case .notChosen:
             let left = BackupMaintenance.graceRunsBeforeAsking - graceRunsUsed()
-            if left > 0, hasScheduledHistory() {
-                return .runWhileAsking(place: place, runsLeft: left)
+            if left > 0 {
+                if hasScheduledHistory() {
+                    return .runWhileAsking(place: place, runsLeft: left)
+                }
+                // Held either way: nothing goes to shared storage on a guess. The line says
+                // why, since the choice asked for is not what would have let this run.
+                if scheduleListUnreadable() {
+                    return .skip(
+                        reason: "schedules.json could not be read, so the backups that ran on "
+                            + "this Mac are not known; " + syncedStorageReason(place: place),
+                        kind: .asking)
+                }
             }
             return .skip(reason: syncedStorageReason(place: place), kind: .asking)
         }
