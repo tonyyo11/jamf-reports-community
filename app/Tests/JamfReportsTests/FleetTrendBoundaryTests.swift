@@ -152,6 +152,10 @@ final class FleetTrendBoundaryTests: XCTestCase {
         XCTAssertEqual(
             model.definitionBreaks.filter { $0.metric == .securityScore }.map(\.date),
             ["2026-12-03"])
+        let line = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Security Score" })
+        XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")],
+                       "set up: the line carries the break, so the loop below has one to check")
         assertEveryBreakIsDrawn(model)
     }
 
