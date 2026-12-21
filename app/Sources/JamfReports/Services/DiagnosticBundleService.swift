@@ -1316,7 +1316,7 @@ enum DiagnosticBundleService {
     private static func collectWorkspaceTree(
         root: URL, name: String, into staging: URL, redactor: DiagnosticRedactor?
     ) throws -> [ManifestEntry] {
-        var content = buildWorkspaceTree(root: root, name: name, maxDepth: 3)
+        var content = buildWorkspaceTree(root: root, name: name, maxDepth: 3, redactor: redactor)
         if let redactor { content = redactor.redactText(content) }
         try writeText(content, to: staging.appendingPathComponent("workspace_tree.txt"))
         return [.file(
@@ -1476,20 +1476,26 @@ enum DiagnosticBundleService {
     /// Build a depth-capped indented tree. Line 1 is the workspace basename
     /// only — never an absolute path. Files are sorted; dirs sorted for
     /// determinism. Mirrors the Python `_bundle_collect_workspace_tree` shape.
-    static func buildWorkspaceTree(root: URL, name: String, maxDepth: Int) -> String {
+    static func buildWorkspaceTree(
+        root: URL, name: String, maxDepth: Int, redactor: DiagnosticRedactor? = nil
+    ) -> String {
         var lines = ["\(name)/"]
-        walkTree(root, depth: 0, maxDepth: maxDepth, lines: &lines)
+        walkTree(root, depth: 0, maxDepth: maxDepth, lines: &lines, redactor: redactor)
         return lines.joined(separator: "\n")
     }
 
     /// A name from the data folder, which another Mac writes, as one line: a break in it would
-    /// otherwise start a forged line in the tree.
-    private static func treeName(_ name: String) -> String {
-        ConfigSchema.fullDisplayText(name).text
+    /// otherwise start a forged line in the tree. Redacted as written first: with the break
+    /// stripped, `Jane\nPrivateLaptop` reads `JanePrivateLaptop`, which a seed for the name no
+    /// longer matches. The caller's pass over the whole tree still catches a seed that holds no
+    /// break.
+    private static func treeName(_ name: String, redactor: DiagnosticRedactor?) -> String {
+        ConfigSchema.fullDisplayText(redactor?.redactText(name) ?? name).text
     }
 
     private static func walkTree(
-        _ dir: URL, depth: Int, maxDepth: Int, lines: inout [String]
+        _ dir: URL, depth: Int, maxDepth: Int, lines: inout [String],
+        redactor: DiagnosticRedactor?
     ) {
         let keys: [URLResourceKey] = [.isDirectoryKey]
         guard let contents = try? FileManager.default.contentsOfDirectory(
@@ -1503,20 +1509,22 @@ enum DiagnosticBundleService {
         let files = contents.filter { !isDir($0) }
             .map { $0.lastPathComponent }.sorted()
         for file in files {
-            lines.append(String(repeating: "  ", count: depth + 1) + treeName(file))
+            lines.append(
+                String(repeating: "  ", count: depth + 1) + treeName(file, redactor: redactor))
         }
         for child in dirs {
             let childDepth = depth + 1
             if childDepth > maxDepth { continue }
             lines.append(String(repeating: "  ", count: childDepth)
-                + treeName(child.lastPathComponent) + "/")
+                + treeName(child.lastPathComponent, redactor: redactor) + "/")
             // A CSV folder's file names are EA names, which the config reduction removes.
             if ReportLibrary.isCSVFolder(child) {
                 let count = (try? FileManager.default.contentsOfDirectory(atPath: child.path).count) ?? 0
                 lines.append(String(repeating: "  ", count: childDepth + 1) + "\(count) files")
                 continue
             }
-            walkTree(child, depth: childDepth, maxDepth: maxDepth, lines: &lines)
+            walkTree(
+                child, depth: childDepth, maxDepth: maxDepth, lines: &lines, redactor: redactor)
         }
     }
 
