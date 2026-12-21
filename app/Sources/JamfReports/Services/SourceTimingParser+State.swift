@@ -36,12 +36,18 @@ extension SourceTimingParser {
         let hostAndPath = halves[0]
         let host = hostAndPath.prefix { $0 != "/" }
         guard !host.isEmpty else { return nil }
-        var segments = hostAndPath.dropFirst(host.count).split(
-            separator: "/", omittingEmptySubsequences: true)
+        // An empty value stays, so nothing after it is read as a word; the slashes at both ends
+        // are not values.
+        var segments = Array(hostAndPath.dropFirst(host.count)
+            .split(separator: "/", omittingEmptySubsequences: false)
+            .drop(while: \.isEmpty).reversed().drop(while: \.isEmpty).reversed())
         let base = basePaths
             .filter { !$0.isEmpty && segments.starts(with: $0.map { Substring($0) }) }
             .max { $0.count < $1.count }
-        segments.removeFirst(base?.count ?? 0)
+        // A profile URL that holds the Classic root itself keeps it.
+        let root = segments.firstIndex(of: Substring(classicRoot)) ?? segments.count
+        segments.removeFirst(min(base?.count ?? 0, root))
+        segments = Array(segments.drop(while: \.isEmpty))
         var page: Int?
         var pageSize: Int?
         for pair in (halves.count > 1 ? halves[1] : "").split(separator: "&") {
@@ -101,10 +107,12 @@ extension SourceTimingParser {
             in: all, cut: cut, segments: segments, start: start)
         var parts: [String] = []
         var previous = ""
+        var afterGap = false
         for (index, segment) in segments.enumerated() {
+            if segment.isEmpty { afterGap = true }
             let classicValue = index != anchor
                 && valueRoots.contains { index - $0 >= 3 && (index - $0) % 2 == 1 }
-            let keep = !classicValue && !selectorSegments.contains(previous)
+            let keep = !afterGap && !classicValue && !selectorSegments.contains(previous)
                 && segment.count <= maxWordLength
                 && (isPlainWord(segment) || isVersion(segment) || segment == classicRoot)
             parts.append(keep ? String(segment) : "{id}")
