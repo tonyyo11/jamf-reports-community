@@ -581,8 +581,13 @@ extension WorkspaceStore {
                     wantsTicker: wantsTicker)
         }.value
         // A later request or a profile switch overtook this read: what it found is for
-        // something else, and the newer request publishes its own.
-        guard request == healthRequests, profile == self.profile else { return }
+        // something else, and the newer request publishes its own. The foreground and periodic
+        // checks remediate on what is published once this returns, and the newer pass has not
+        // published its freshness yet, so this call reads it for them.
+        guard request == healthRequests, profile == self.profile else {
+            if readsFreshness { await refreshDataFreshness() }
+            return
+        }
         tickerStatus = evaluated.status
         self.schedules = Self.withLastRuns(
             self.schedules, evaluated.lastRuns, splitDay: evaluated.tickState.splitDay,

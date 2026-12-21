@@ -741,6 +741,26 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(attempted, "the remediation that follows the pass acts on a fresh result")
     }
 
+    /// The foreground and periodic checks remediate on what is published, and the pass that
+    /// overtook this one has not published its own freshness when this call returns, so the call
+    /// reads it itself.
+    func testAnOvertakenPassStillReadsFreshnessBeforeItReturns() async throws {
+        try StateFileStore(directory: WorkspacePaths.stateDir(for: "alpha"))
+            .record(.landed, report: "overview", at: Date())
+        let gate = RegistrationGate()
+        let store = makeStore(registrar: StatusGateRegistrar(gate: gate))
+        AutomationHealthModel.shared.freshnessIssues = []
+        addTeardownBlock { AutomationHealthModel.shared.freshnessIssues = [] }
+        let pass = Task { @MainActor in await store.refreshAutomationHealth() }
+        try await waitUntil { gate.hasStarted }
+        store.healthRequests += 1
+        gate.release()
+
+        await pass.value
+
+        XCTAssertFalse(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+    }
+
     /// The pass that follows a registration reads the clock again: the first pass's value is
     /// from before the registration, and here a day nobody has reached.
     func testTheCheckAfterAHandOverTakesAFreshClock() async throws {
@@ -810,6 +830,22 @@ private final class SettlingRegistrar: TickerRegistrar, @unchecked Sendable {
         lock.withLock { current = .enabled }
     }
 
+    func unregister() throws {}
+    func openLoginItems() {}
+}
+
+/// Reads as enabled once the gate lets the status read go.
+private final class StatusGateRegistrar: TickerRegistrar, @unchecked Sendable {
+    private let gate: RegistrationGate
+
+    init(gate: RegistrationGate) { self.gate = gate }
+
+    var status: TickerStatus {
+        gate.holdHere()
+        return .enabled
+    }
+
+    func register() throws {}
     func unregister() throws {}
     func openLoginItems() {}
 }
