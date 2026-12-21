@@ -227,18 +227,18 @@ enum ChangeLogFacts {
         }
         let departments = reader.lookup(inputs.departments, decode: DayReader.proRows)
         let buildings = reader.lookup(inputs.buildings, decode: DayReader.proRows)
-        // A computers file that read and held no Macs is the day's whole list, the one a partial
-        // collect or a site-limited login writes: compliance-only rows do not bring Macs back
-        // into it, or the day would compare as a day with devices (or as not comparable).
         let merger = DeviceInventoryService.records(
-            computerRows: computers, complianceRows: computers.isEmpty ? [] : compliance,
-            snapshotDate: day.snapshotDate,
+            computerRows: computers, complianceRows: compliance, snapshotDate: day.snapshotDate,
             locations: LocationNames.Maps(
                 departments: LocationNames.idToName(departments.rows),
                 buildings: LocationNames.idToName(buildings.rows)),
             computersSource: day.files.file.lastPathComponent,
             complianceSource: complianceFile.lastPathComponent)
-        let entries = merger.records.map { record in
+        // The Macs the computers file lists, as the management readers and the drift read them:
+        // a computers file with none (a partial collect, a site-limited login) is a day with no
+        // Macs whatever the compliance list names, and compliance rows only enrich the Macs it
+        // lists, so one day's extra compliance-only Macs never read as a different identifier kind.
+        let entries = merger.computersRecords.map { record in
             Entry(
                 device: FleetDeviceConverters.device(
                     mac: record, collected: day.snapshotDate, policy: policy,

@@ -41,9 +41,8 @@ enum ManagementReport {
             let key = rowKey(dates), id = merger.records[index].id
             if let known = owners[key], known != id { shared.insert(key) } else { owners[key] = id }
         }
-        let ofComputers = Set(merger.computerRecordIndex.compactMap { $0 })
         return Merged(
-            records: merger.records.indices.filter(ofComputers.contains).map { merger.records[$0] },
+            records: merger.computersRecords,
             owners: owners.filter { !shared.contains($0.key) })
     }
 

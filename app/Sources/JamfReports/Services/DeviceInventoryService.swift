@@ -1201,6 +1201,14 @@ struct DeviceRecordMerger {
     }
 
     private(set) var records: [DeviceInventoryRecord] = []
+    /// The records of the Macs the `computers` file lists, in `records` order. A Mac only the
+    /// compliance list names is not one of them: it has no inventory fields, and the readers
+    /// that count or compare Macs by the computers file (the management shares, the Change Log)
+    /// leave it out, so a day's Macs do not depend on what the compliance list adds.
+    var computersRecords: [DeviceInventoryRecord] {
+        let ofComputers = Set(computerRecordIndex.compactMap { $0 })
+        return records.indices.filter(ofComputers.contains).map { records[$0] }
+    }
     /// Rows left out per source file because nothing told which Mac they described.
     private(set) var leftOutRows: [String: Int] = [:]
     private var identifierIndex: [DeviceIdentifier: [String: Holders]] = [:]

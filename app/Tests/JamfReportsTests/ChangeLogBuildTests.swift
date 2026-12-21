@@ -546,6 +546,26 @@ final class ChangeLogBuildTests: XCTestCase {
         }
     }
 
+    /// The day's Macs are the ones its devices file lists: compliance rows that name other Macs
+    /// bring none into the day, so one listed Mac and three compliance-only ones on the middle day
+    /// is the same day as the days around it, not three Macs that joined and left.
+    func testComplianceOnlyMacsOnOneDayAreNotMacsOfThatDay() async throws {
+        let space = try makeSpace()
+        try macDay(days[0], try macRows(1...1), in: space)
+        try place(try macRows(1...1), kind: "computers", day: days[1], in: space)
+        try place((7...9).map { ["id": "\($0)", "name": "Other-Mac-\($0)", "managed": true] },
+                  kind: "device-compliance", day: days[1], in: space)
+        try macDay(days[2], try macRows(1...1), in: space)
+
+        try await route(space)
+
+        let written = try dayLines(space)
+        XCTAssertEqual(written.map(\.st), [.baseline, .compared, .compared])
+        XCTAssertEqual(written.dropFirst().map(\.left), [0, 0])
+        XCTAssertEqual(written.dropFirst().map(\.joined), [0, 0])
+        XCTAssertEqual(written.dropFirst().map(\.large), [false, false])
+    }
+
     /// A source whose list is empty every day has nothing to compare and nothing to flag.
     func testAMacFileThatIsEmptyEveryDayIsNeverALargeChange() async throws {
         let space = try makeSpace()
