@@ -70,17 +70,34 @@ final class ConfigDoctorHalfCopiedBackupsTests: XCTestCase {
     }
 
     func testTheToastSaysOnlyWhatTheResultShows() {
-        let destination = root
-        let all = HalfCopiedBackups.Moved(moved: ["a", "b"], stayed: [], destination: destination!)
-        XCTAssertEqual(AuditView.halfCopyToast(all, of: 2).message,
-                       "Moved 2 folders to the merged folder")
+        let destination = root.appendingPathComponent("team-half-copies-20261221-120000")
+        let all = HalfCopiedBackups.Moved(moved: ["a", "b"], stayed: [], destination: destination)
+        XCTAssertEqual(
+            AuditView.halfCopyToast(all, of: 2).message,
+            "Moved 2 folders into team-half-copies-20261221-120000 in the merged folder")
         let some = HalfCopiedBackups.Moved(
             moved: ["a"], stayed: [.init(name: "b", reason: "it is on another volume")],
-            destination: destination!)
+            destination: destination)
         let toast = AuditView.halfCopyToast(some, of: 2)
         XCTAssertEqual(
             toast.message,
-            "Moved 1 of 2. Stayed where it was: b (it is on another volume)")
+            "Moved 1 of 2 folders into team-half-copies-20261221-120000 in the merged folder. "
+                + "Stayed where it was: b (it is on another volume)")
         XCTAssertEqual(toast.style, .warning)
+        let many = HalfCopiedBackups.Moved(
+            moved: [], stayed: [.init(name: "a", reason: "x"), .init(name: "b", reason: "y")],
+            destination: destination)
+        XCTAssertTrue(AuditView.halfCopyToast(many, of: 2).message
+            .hasSuffix("2 stayed where they were, starting with a (x)"))
+    }
+
+    func testTheDialogTitleCarriesTheCountAndSizeAndTheMessageSaysNothingIsDeleted() {
+        let one = HalfCopiedBackups.Found(folders: [.init(name: ".a.tmp-1", bytes: 2048, changed: Date())])
+        XCTAssertTrue(AuditView.halfCopyTitle(one).hasPrefix("Move 1 hidden folder ("))
+        let unknown = HalfCopiedBackups.Found(folders: [
+            .init(name: ".a.tmp-1", bytes: nil, changed: Date()),
+            .init(name: ".b.tmp-2", bytes: 1, changed: Date())])
+        XCTAssertEqual(AuditView.halfCopyTitle(unknown), "Move 2 hidden folders to the merged folder?")
+        XCTAssertTrue(AuditView.halfCopyMessage.hasPrefix("Nothing is deleted."))
     }
 }

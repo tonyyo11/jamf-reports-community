@@ -19739,52 +19739,6 @@
         }
       }
     },
-    "%lld hidden folders (%@)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld versteckte Ordner (%@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld hidden folders (%2$@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld carpetas ocultas (%@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dossiers masqués (%@)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld cartelle nascoste (%@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "非表示のフォルダ %lld 個 (%@)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pastas ocultas (%@)"
-          }
-        }
-      }
-    },
     "%lld hidden folders, %@" : {
       "localizations" : {
         "de" : {
@@ -31595,46 +31549,6 @@
         }
       }
     },
-    "1 hidden folder (%@)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 versteckter Ordner (%@)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 carpeta oculta (%@)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 dossier masqué (%@)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 cartella nascosta (%@)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "非表示のフォルダ 1 個 (%@)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 pasta oculta (%@)"
-          }
-        }
-      }
-    },
     "1 hidden folder, %@" : {
       "localizations" : {
         "de" : {
@@ -35704,6 +35618,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Um espaço de trabalho é um local próprio de cada instância do Jamf, que contém configuração, snapshots, relatórios gerados e logs de automação."
+          }
+        }
+      }
+    },
+    "A workspace merge in an earlier version of the app copied backups into this workspace and stopped partway; these hidden folders are what it left. The button moves them, every file intact, into a new folder inside the merged folder beside your workspaces, where you can check them and delete them yourself." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Workspace-Zusammenführung in einer früheren Version der App hat Backups in diesen Workspace kopiert und ist auf halbem Weg stehen geblieben; diese versteckten Ordner hat sie hinterlassen. Die Taste verschiebt sie mit allen Dateien in einen neuen Ordner im zusammengeführten Ordner neben Ihren Workspaces, wo Sie sie prüfen und selbst löschen können."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una fusión de espacios de trabajo de una versión anterior de la app copió copias de seguridad en este espacio de trabajo y se detuvo a medias; estas carpetas ocultas son lo que dejó. El botón las mueve, con todos sus archivos, a una carpeta nueva dentro de la carpeta fusionada junto a sus espacios de trabajo, donde puede revisarlas y eliminarlas usted."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fusion d’espaces de travail d’une version antérieure de l’app a copié des sauvegardes dans cet espace de travail et s’est arrêtée en cours de route ; ces dossiers cachés sont ce qu’elle a laissé. Le bouton les déplace, avec tous leurs fichiers, dans un nouveau dossier à l’intérieur du dossier fusionné, à côté de vos espaces de travail, où vous pouvez les vérifier et les supprimer vous-même."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un’unione di workspace di una versione precedente dell’app ha copiato backup in questo workspace e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai tuoi workspace, dove puoi controllarle ed eliminarle tu stesso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以前のバージョンのアプリで行ったワークスペースのマージが、このワークスペースにバックアップをコピーする途中で止まり、これらの非表示フォルダが残りました。ボタンを押すと、すべてのファイルをそのまま、ワークスペースの隣にあるマージ先フォルダ内の新しいフォルダへ移動します。そこで確認し、ご自身で削除できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma mesclagem de workspaces de uma versão anterior do app copiou backups para este workspace e parou no meio; estas pastas ocultas são o que ela deixou. O botão as move, com todos os arquivos, para uma nova pasta dentro da pasta mesclada ao lado dos seus workspaces, onde você pode verificá-las e excluí-las por conta própria."
           }
         }
       }
@@ -41606,46 +41560,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Um endereço https:// com um host; um /api no final é removido"
-          }
-        }
-      }
-    },
-    "An older build's workspace merge copied backups into this workspace and stopped partway. These hidden folders are what it had staged: nothing reads or removes them, and only folders untouched for an hour are listed. Move keeps every file: the folders go into a new folder inside the merged folder beside your workspaces, where you can check them and delete them yourself." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Zusammenführung eines älteren Builds hat Backups in diesen Arbeitsbereich kopiert und ist auf halbem Weg stehen geblieben. Diese versteckten Ordner hatte sie bereitgestellt: Nichts liest oder entfernt sie, und aufgelistet werden nur Ordner, die seit einer Stunde unverändert sind. „Verschieben“ behält jede Datei: Die Ordner kommen in einen neuen Ordner innerhalb des zusammengeführten Ordners neben Ihren Arbeitsbereichen, wo Sie sie prüfen und selbst löschen können."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La fusión de una compilación anterior copió copias de seguridad a este espacio de trabajo y se detuvo a medias. Estas carpetas ocultas son lo que había preparado: nada las lee ni las elimina, y solo se listan las carpetas sin cambios desde hace una hora. Mover conserva todos los archivos: las carpetas pasan a una carpeta nueva dentro de la carpeta fusionada junto a sus espacios de trabajo, donde puede revisarlas y eliminarlas usted mismo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La fusion d’une version plus ancienne a copié des sauvegardes dans cet espace de travail avant de s’arrêter en cours de route. Ces dossiers masqués sont ce qu’elle avait préparé : rien ne les lit ni ne les supprime, et seuls les dossiers inchangés depuis une heure sont listés. Déplacer conserve tous les fichiers : les dossiers vont dans un nouveau dossier à l’intérieur du dossier fusionné, à côté de vos espaces de travail, où vous pouvez les vérifier et les supprimer vous-même."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’unione di una build precedente ha copiato dei backup in questo spazio di lavoro e si è fermata a metà. Queste cartelle nascoste sono ciò che aveva preparato: nulla le legge o le rimuove, e sono elencate solo le cartelle non modificate da un’ora. Sposta conserva tutti i file: le cartelle vanno in una nuova cartella dentro la cartella unita accanto ai suoi spazi di lavoro, dove può controllarle ed eliminarle da sé."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以前のビルドのワークスペースのマージが、このワークスペースにバックアップをコピーする途中で止まりました。これらの非表示フォルダは、そのときに用意されたものです。読み取りも削除もされず、1 時間以上変更されていないフォルダだけが一覧に表示されます。「移動」はすべてのファイルを保持します。フォルダは、ワークスペースの隣にあるマージ先フォルダ内の新しいフォルダに移動されるので、確認してからご自身で削除できます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A mesclagem de uma versão anterior copiou backups para este espaço de trabalho e parou no meio. Estas pastas ocultas são o que ela havia preparado: nada as lê nem as remove, e só são listadas as pastas sem alterações há uma hora. Mover mantém todos os arquivos: as pastas vão para uma nova pasta dentro da pasta mesclada ao lado dos seus espaços de trabalho, onde você pode conferi-las e excluí-las por conta própria."
           }
         }
       }
@@ -105283,6 +105197,172 @@
         }
       }
     },
+    "Move %lld hidden folders (%@) to the merged folder?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld versteckte Ordner (%2$@) in den zusammengeführten Ordner verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Move %1$lld hidden folders (%2$@) to the merged folder?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Mover %1$lld carpetas ocultas (%2$@) a la carpeta fusionada?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer %1$lld dossiers cachés (%2$@) vers le dossier fusionné ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spostare %1$lld cartelle nascoste (%2$@) nella cartella unita?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示フォルダ %1$lld 個(%2$@)をマージ先フォルダへ移動しますか?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover %1$lld pastas ocultas (%2$@) para a pasta mesclada?"
+          }
+        }
+      }
+    },
+    "Move %lld hidden folders to the merged folder?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld versteckte Ordner in den zusammengeführten Ordner verschieben?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Mover %lld carpetas ocultas a la carpeta fusionada?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer %lld dossiers cachés vers le dossier fusionné ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spostare %lld cartelle nascoste nella cartella unita?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示フォルダ %lld 個をマージ先フォルダへ移動しますか?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover %lld pastas ocultas para a pasta mesclada?"
+          }
+        }
+      }
+    },
+    "Move 1 hidden folder (%@) to the merged folder?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 versteckten Ordner (%@) in den zusammengeführten Ordner verschieben?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Mover 1 carpeta oculta (%@) a la carpeta fusionada?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer 1 dossier caché (%@) vers le dossier fusionné ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spostare 1 cartella nascosta (%@) nella cartella unita?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示フォルダ 1 個(%@)をマージ先フォルダへ移動しますか?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover 1 pasta oculta (%@) para a pasta mesclada?"
+          }
+        }
+      }
+    },
+    "Move 1 hidden folder to the merged folder?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 versteckten Ordner in den zusammengeführten Ordner verschieben?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Mover 1 carpeta oculta a la carpeta fusionada?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer 1 dossier caché vers le dossier fusionné ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spostare 1 cartella nascosta nella cartella unita?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示フォルダ 1 個をマージ先フォルダへ移動しますか?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover 1 pasta oculta para a pasta mesclada?"
+          }
+        }
+      }
+    },
     "Move any export you still need elsewhere, then delete the folder." : {
       "localizations" : {
         "de" : {
@@ -105403,214 +105483,180 @@
         }
       }
     },
-    "Move these folders to the merged folder?" : {
+    "Moved %lld folders into %@ in the merged folder" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Ordner in den zusammengeführten Ordner verschieben?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Mover estas carpetas a la carpeta fusionada?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déplacer ces dossiers dans le dossier fusionné ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spostare queste cartelle nella cartella unita?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "これらのフォルダをマージ先フォルダに移動しますか？"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mover estas pastas para a pasta mesclada?"
-          }
-        }
-      }
-    },
-    "Moved %lld folders to the merged folder" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Ordner in den zusammengeführten Ordner verschoben"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld carpetas movidas a la carpeta fusionada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dossiers déplacés dans le dossier fusionné"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld cartelle spostate nella cartella unita"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個のフォルダをマージ先フォルダに移動しました"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pastas movidas para a pasta mesclada"
-          }
-        }
-      }
-    },
-    "Moved %lld of %lld. %lld stayed where they were; the first: %@ (%@)" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld von %2$lld verschoben. %3$lld sind geblieben, wo sie waren; der erste: %4$@ (%5$@)"
+            "value" : "%1$lld Ordner nach %2$@ im zusammengeführten Ordner verschoben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moved %1$lld of %2$lld. %3$lld stayed where they were; the first: %4$@ (%5$@)"
+            "value" : "Moved %1$lld folders into %2$@ in the merged folder"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Movidas %1$lld de %2$lld. %3$lld se quedaron donde estaban; la primera: %4$@ (%5$@)"
+            "value" : "%1$lld carpetas movidas a %2$@ en la carpeta fusionada"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld déplacés sur %2$lld. %3$lld sont restés où ils étaient ; le premier : %4$@ (%5$@)"
+            "value" : "%1$lld dossiers déplacés vers %2$@ dans le dossier fusionné"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spostate %1$lld su %2$lld. %3$lld sono rimaste dove erano; la prima: %4$@ (%5$@)"
+            "value" : "%1$lld cartelle spostate in %2$@ nella cartella unita"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld 個中 %1$lld 個を移動しました。%3$lld 個は元の場所に残っています。最初の1個: %4$@(%5$@)"
+            "value" : "フォルダ %1$lld 個をマージ先フォルダ内の %2$@ へ移動しました"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld movidas. %3$lld ficaram onde estavam; a primeira: %4$@ (%5$@)"
+            "value" : "%1$lld pastas movidas para %2$@ na pasta mesclada"
           }
         }
       }
     },
-    "Moved %lld of %lld. Stayed where it was: %@ (%@)" : {
+    "Moved %lld of %lld folders into %@ in the merged folder. %lld stayed where they were, starting with %@ (%@)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld von %2$lld verschoben. Geblieben, wo er war: %3$@ (%4$@)"
+            "value" : "%1$lld von %2$lld Ordnern nach %3$@ im zusammengeführten Ordner verschoben. %4$lld sind geblieben, wo sie waren, zuerst %5$@ (%6$@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moved %1$lld of %2$lld. Stayed where it was: %3$@ (%4$@)"
+            "value" : "Moved %1$lld of %2$lld folders into %3$@ in the merged folder. %4$lld stayed where they were, starting with %5$@ (%6$@)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Movidas %1$lld de %2$lld. Se quedó donde estaba: %3$@ (%4$@)"
+            "value" : "Movidas %1$lld de %2$lld carpetas a %3$@ en la carpeta fusionada. %4$lld se quedaron donde estaban, empezando por %5$@ (%6$@)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld déplacés sur %2$lld. Resté où il était : %3$@ (%4$@)"
+            "value" : "%1$lld dossiers sur %2$lld déplacés vers %3$@ dans le dossier fusionné. %4$lld sont restés où ils étaient, à commencer par %5$@ (%6$@)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spostate %1$lld su %2$lld. Rimasta dove era: %3$@ (%4$@)"
+            "value" : "Spostate %1$lld cartelle su %2$lld in %3$@ nella cartella unita. %4$lld sono rimaste dove erano, a cominciare da %5$@ (%6$@)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld 個中 %1$lld 個を移動しました。元の場所に残っています: %3$@(%4$@)"
+            "value" : "フォルダ %2$lld 個中 %1$lld 個をマージ先フォルダ内の %3$@ へ移動しました。%4$lld 個は元の場所に残っています(最初は %5$@: %6$@)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld movidas. Ficou onde estava: %3$@ (%4$@)"
+            "value" : "%1$lld de %2$lld pastas movidas para %3$@ na pasta mesclada. %4$lld ficaram onde estavam, começando por %5$@ (%6$@)"
           }
         }
       }
     },
-    "Moved 1 folder to the merged folder" : {
+    "Moved %lld of %lld folders into %@ in the merged folder. Stayed where it was: %@ (%@)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 Ordner in den zusammengeführten Ordner verschoben"
+            "value" : "%1$lld von %2$lld Ordnern nach %3$@ im zusammengeführten Ordner verschoben. Geblieben, wo er war: %4$@ (%5$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Moved %1$lld of %2$lld folders into %3$@ in the merged folder. Stayed where it was: %4$@ (%5$@)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 carpeta movida a la carpeta fusionada"
+            "value" : "Movidas %1$lld de %2$lld carpetas a %3$@ en la carpeta fusionada. Se quedó donde estaba: %4$@ (%5$@)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 dossier déplacé dans le dossier fusionné"
+            "value" : "%1$lld dossiers sur %2$lld déplacés vers %3$@ dans le dossier fusionné. Resté où il était : %4$@ (%5$@)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 cartella spostata nella cartella unita"
+            "value" : "Spostate %1$lld cartelle su %2$lld in %3$@ nella cartella unita. Rimasta dove era: %4$@ (%5$@)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 個のフォルダをマージ先フォルダに移動しました"
+            "value" : "フォルダ %2$lld 個中 %1$lld 個をマージ先フォルダ内の %3$@ へ移動しました。元の場所に残っています: %4$@(%5$@)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 pasta movida para a pasta mesclada"
+            "value" : "%1$lld de %2$lld pastas movidas para %3$@ na pasta mesclada. Ficou onde estava: %4$@ (%5$@)"
+          }
+        }
+      }
+    },
+    "Moved 1 folder into %@ in the merged folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Ordner nach %@ im zusammengeführten Ordner verschoben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 carpeta movida a %@ en la carpeta fusionada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dossier déplacé vers %@ dans le dossier fusionné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 cartella spostata in %@ nella cartella unita"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダ 1 個をマージ先フォルダ内の %@ へ移動しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 pasta movida para %@ na pasta mesclada"
           }
         }
       }
@@ -118245,46 +118291,6 @@
         }
       }
     },
-    "Not moved · %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht verschoben · %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No movidas · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non déplacés · %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non spostate · %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移動できませんでした · %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não movidas · %@"
-          }
-        }
-      }
-    },
     "Not moved: %@" : {
       "localizations" : {
         "de" : {
@@ -119915,42 +119921,42 @@
         }
       }
     },
-    "Nothing is deleted: the folders move into a new folder inside the merged folder beside your workspaces, with the leading dot taken off each name so Finder lists them. Nothing in them is read or changed. A folder that cannot move stays where it is and the row still lists it." : {
+    "Nothing is deleted. The folders move into a new folder inside the merged folder beside your workspaces, with the leading dot taken off each name so Finder lists them. A folder that cannot move stays where it is and the row still lists it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wird gelöscht: Die Ordner kommen in einen neuen Ordner innerhalb des zusammengeführten Ordners neben Ihren Arbeitsbereichen, bei jedem Namen ohne den führenden Punkt, damit der Finder sie anzeigt. Nichts darin wird gelesen oder geändert. Ein Ordner, der sich nicht verschieben lässt, bleibt, wo er ist, und die Zeile listet ihn weiterhin auf."
+            "value" : "Es wird nichts gelöscht. Die Ordner werden in einen neuen Ordner im zusammengeführten Ordner neben Ihren Workspaces verschoben; der führende Punkt wird vom Namen entfernt, damit der Finder sie anzeigt. Ein Ordner, der sich nicht verschieben lässt, bleibt, wo er ist, und die Zeile listet ihn weiter auf."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se elimina nada: las carpetas pasan a una carpeta nueva dentro de la carpeta fusionada junto a sus espacios de trabajo, con el punto inicial quitado de cada nombre para que Finder las muestre. No se lee ni se cambia nada de su contenido. Una carpeta que no se pueda mover se queda donde está y la fila la sigue listando."
+            "value" : "No se elimina nada. Las carpetas se mueven a una carpeta nueva dentro de la carpeta fusionada junto a sus espacios de trabajo, sin el punto inicial en cada nombre para que el Finder las muestre. Una carpeta que no se puede mover se queda donde está y la fila la sigue mostrando."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n’est supprimé : les dossiers vont dans un nouveau dossier à l’intérieur du dossier fusionné, à côté de vos espaces de travail, avec le point initial retiré de chaque nom pour que le Finder les affiche. Rien de leur contenu n’est lu ni modifié. Un dossier qui ne peut pas être déplacé reste où il est et la ligne le liste toujours."
+            "value" : "Rien n’est supprimé. Les dossiers sont déplacés dans un nouveau dossier à l’intérieur du dossier fusionné, à côté de vos espaces de travail, sans le point initial de chaque nom pour que le Finder les affiche. Un dossier qui ne peut pas être déplacé reste où il est et la ligne le liste toujours."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non viene eliminato nulla: le cartelle vanno in una nuova cartella dentro la cartella unita accanto ai suoi spazi di lavoro, con il punto iniziale tolto da ogni nome perché il Finder le mostri. Nulla del loro contenuto viene letto o modificato. Una cartella che non può essere spostata resta dove è e la riga la elenca ancora."
+            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai tuoi workspace, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も削除されません。フォルダは、ワークスペースの隣にあるマージ先フォルダ内の新しいフォルダに移動され、Finder に表示されるよう各名前の先頭のドットが外されます。中身は読み取りも変更もされません。移動できないフォルダは元の場所に残り、この行に引き続き表示されます。"
+            "value" : "何も削除されません。フォルダは、ワークスペースの隣にあるマージ先フォルダ内の新しいフォルダへ移動します。Finder に表示されるよう、各名前の先頭のドットは外します。移動できなかったフォルダはそのまま残り、行には引き続き表示されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada é excluído: as pastas vão para uma nova pasta dentro da pasta mesclada ao lado dos seus espaços de trabalho, com o ponto inicial removido de cada nome para que o Finder as mostre. Nada do conteúdo é lido nem alterado. Uma pasta que não puder ser movida fica onde está e a linha continua listando-a."
+            "value" : "Nada é excluído. As pastas são movidas para uma nova pasta dentro da pasta mesclada ao lado dos seus workspaces, sem o ponto inicial de cada nome para que o Finder as liste. Uma pasta que não puder ser movida fica onde está e a linha continua a listá-la."
           }
         }
       }
@@ -195990,6 +195996,46 @@
         }
       }
     },
+    "permission was denied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Berechtigung wurde verweigert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se denegó el permiso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’autorisation a été refusée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’autorizzazione è stata negata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "権限がありませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a permissão foi negada"
+          }
+        }
+      }
+    },
     "points at %@" : {
       "localizations" : {
         "de" : {
@@ -198868,6 +198914,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "o app os ignora"
+          }
+        }
+      }
+    },
+    "the backups folder could not be listed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Backup-Ordner konnte nicht aufgelistet werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se pudo listar la carpeta de copias de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le dossier de sauvegardes n’a pas pu être listé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è stato possibile elencare la cartella di backup"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップフォルダの内容を一覧できませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não foi possível listar a pasta de backups"
           }
         }
       }

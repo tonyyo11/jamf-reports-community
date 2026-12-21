@@ -244,9 +244,83 @@ final class HalfCopiedBackupsTests: XCTestCase {
         let result = try HalfCopiedBackups.move(profile: profile, shown: shown, now: later)
         XCTAssertEqual(result.moved, [free])
         XCTAssertEqual(result.stayed.map(\.name), [stuck])
-        XCTAssertFalse(result.stayed[0].reason.isEmpty)
+        XCTAssertEqual(result.stayed[0].reason, "permission was denied")
         XCTAssertTrue(fm.fileExists(atPath: backups.appendingPathComponent(stuck).path))
         XCTAssertFalse(fm.fileExists(atPath: backups.appendingPathComponent(free).path))
+    }
+
+    /// The checks that guard each rename run on what is on disk at that moment, after the list was
+    /// compared: a peer who swaps a folder in between is what they are for.
+    func testABackupsFolderSwappedForALinkJustBeforeTheMoveMovesNothing() throws {
+        let hidden = try halfCopy("scheduled-1")
+        let shown = try found()
+        let away = root.appendingPathComponent("away", isDirectory: true)
+        try fm.createDirectory(at: away, withIntermediateDirectories: true)
+        let result = try HalfCopiedBackups.move(
+            profile: profile, shown: shown, now: later) { _ in
+            try? self.fm.moveItem(at: self.backups, to: away.appendingPathComponent("backups"))
+            try? self.fm.createSymbolicLink(
+                at: self.backups, withDestinationURL: away.appendingPathComponent("backups"))
+        }
+        XCTAssertTrue(result.moved.isEmpty)
+        XCTAssertEqual(result.stayed.map(\.name), [hidden])
+        XCTAssertTrue(fm.fileExists(
+            atPath: away.appendingPathComponent("backups/\(hidden)").path), "left where it was")
+    }
+
+    func testAMergedFolderSwappedForALinkJustBeforeTheMoveMovesNothing() throws {
+        let hidden = try halfCopy("scheduled-1")
+        let shown = try found()
+        let when = later
+        let away = root.appendingPathComponent("away", isDirectory: true)
+        try fm.createDirectory(at: away, withIntermediateDirectories: true)
+        let made = root.appendingPathComponent("_merged").appendingPathComponent(
+            "OnPrem-half-copies-\(WorkspaceMergePlan.stampFormatter.string(from: when))")
+        let result = try HalfCopiedBackups.move(profile: profile, shown: shown, now: when) { _ in
+            try? self.fm.removeItem(at: made)
+            try? self.fm.createSymbolicLink(at: made, withDestinationURL: away)
+        }
+        XCTAssertTrue(result.moved.isEmpty)
+        XCTAssertEqual(result.stayed.map(\.name), [hidden])
+        XCTAssertTrue(try fm.contentsOfDirectory(atPath: away.path).isEmpty, "nothing went through it")
+        XCTAssertTrue(fm.fileExists(atPath: backups.appendingPathComponent(hidden).path))
+    }
+
+    func testAFolderSwappedForAFileOrALinkJustBeforeTheMoveStays() throws {
+        let one = try halfCopy("scheduled-1")
+        let two = try halfCopy("scheduled-2")
+        let shown = try found()
+        let away = root.appendingPathComponent("away", isDirectory: true)
+        try fm.createDirectory(at: away, withIntermediateDirectories: true)
+        let result = try HalfCopiedBackups.move(
+            profile: profile, shown: shown, now: later) { source in
+            try? self.fm.removeItem(at: source)
+            if source.lastPathComponent == one {
+                try? "x".write(to: source, atomically: true, encoding: .utf8)
+            } else {
+                try? self.fm.createSymbolicLink(at: source, withDestinationURL: away)
+            }
+        }
+        XCTAssertTrue(result.moved.isEmpty)
+        XCTAssertEqual(Set(result.stayed.map(\.name)), [one, two])
+        XCTAssertEqual(Set(result.stayed.map(\.reason)), ["it is no longer a folder"])
+        XCTAssertTrue(try fm.contentsOfDirectory(atPath: away.path).isEmpty)
+    }
+
+    /// A folder that cannot be listed has not changed since the row was shown, and is not a
+    /// workspace with none: the click says why it cannot go on.
+    func testABackupsFolderThatCannotBeListedIsNotAnEmptyListAndTheMoveSaysSo() throws {
+        try halfCopy("scheduled-1")
+        let shown = try found()
+        chmod(backups.path, 0)
+        defer { chmod(backups.path, 0o700) }
+        XCTAssertNil(HalfCopiedBackups.find(profile: profile, now: later))
+        XCTAssertThrowsError(try HalfCopiedBackups.move(profile: profile, shown: shown, now: later)) {
+            guard case .unavailable(let why)? = $0 as? HalfCopiedBackups.MoveError else {
+                return XCTFail("unexpected error \($0)")
+            }
+            XCTAssertEqual(why, "the backups folder could not be listed")
+        }
     }
 
     func testWhenNothingMovesNoEmptyFolderIsLeftBehind() throws {

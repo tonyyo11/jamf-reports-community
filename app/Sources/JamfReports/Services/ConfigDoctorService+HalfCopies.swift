@@ -35,7 +35,7 @@ extension ConfigDoctorService {
             severity: .suggest,
             title: L("Half-copied backups from an older merge"),
             detail: lines.joined(separator: "\n"),
-            hint: L("An older build's workspace merge copied backups into this workspace and stopped partway. These hidden folders are what it had staged: nothing reads or removes them, and only folders untouched for an hour are listed. Move keeps every file: the folders go into a new folder inside the merged folder beside your workspaces, where you can check them and delete them yourself."),
+            hint: L("A workspace merge in an earlier version of the app copied backups into this workspace and stopped partway; these hidden folders are what it left. The button moves them, every file intact, into a new folder inside the merged folder beside your workspaces, where you can check them and delete them yourself."),
             action: .moveHalfCopiedBackups(profile: profile, found))
     }
 }

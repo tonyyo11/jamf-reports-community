@@ -448,7 +448,7 @@ struct AuditView: View {
             Text(Self.treatAsSharedMessage(pending.shown))
         }
         .confirmationDialog(
-            L("Move these folders to the merged folder?"),
+            pendingHalfCopies.map { Self.halfCopyTitle($0.found) } ?? "",
             isPresented: Binding(
                 get: { pendingHalfCopies != nil },
                 set: { if !$0 { pendingHalfCopies = nil } }),
@@ -457,7 +457,7 @@ struct AuditView: View {
             Button(L("Move")) { runHalfCopyMove(pending) }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
-            Text(Self.halfCopyMessage(pending.found))
+            Text(Self.halfCopyMessage)
         }
     }
 
@@ -626,7 +626,7 @@ struct AuditView: View {
                     message: L("Not moved: \(ConfigSchema.displayText(reason))"), style: .warning)
             } catch {
                 workspace.toast = Toast(
-                    message: L("Not moved · \(ConfigSchema.displayText(error.localizedDescription))"),
+                    message: L("Not moved: \(ConfigSchema.displayText(error.localizedDescription))"),
                     style: .danger)
             }
             loadDoctorReport()
@@ -635,11 +635,12 @@ struct AuditView: View {
 
     /// Says only what the result shows: how many moved, and how many stayed with the first reason.
     nonisolated static func halfCopyToast(_ result: HalfCopiedBackups.Moved, of total: Int) -> Toast {
+        let into = ConfigSchema.displayText(result.destination.lastPathComponent)
         guard let first = result.stayed.first else {
             return Toast(
                 message: result.moved.count == 1
-                    ? L("Moved 1 folder to the merged folder")
-                    : L("Moved \(result.moved.count) folders to the merged folder"),
+                    ? L("Moved 1 folder into \(into) in the merged folder")
+                    : L("Moved \(result.moved.count) folders into \(into) in the merged folder"),
                 style: .success)
         }
         let stayed = result.stayed.count
@@ -647,22 +648,25 @@ struct AuditView: View {
         let reason = ConfigSchema.displayText(first.reason)
         return Toast(
             message: stayed == 1
-                ? L("Moved \(result.moved.count) of \(total). Stayed where it was: \(which) (\(reason))")
-                : L("Moved \(result.moved.count) of \(total). \(stayed) stayed where they were; the first: \(which) (\(reason))"),
+                ? L("Moved \(result.moved.count) of \(total) folders into \(into) in the merged folder. Stayed where it was: \(which) (\(reason))")
+                : L("Moved \(result.moved.count) of \(total) folders into \(into) in the merged folder. \(stayed) stayed where they were, starting with \(which) (\(reason))"),
             style: .warning)
     }
 
-    nonisolated static func halfCopyMessage(_ found: HalfCopiedBackups.Found) -> String {
+    /// The confirmation's title: what moves, with its size when it is known.
+    nonisolated static func halfCopyTitle(_ found: HalfCopiedBackups.Found) -> String {
         let count = found.folders.count
         let size = found.totalBytes.map { FileDisplay.size($0) }
-        let what: String
         switch (count == 1, size) {
-        case (true, let size?): what = L("1 hidden folder (\(size))")
-        case (true, nil): what = L("1 hidden folder")
-        case (false, let size?): what = L("\(count) hidden folders (\(size))")
-        case (false, nil): what = L("\(count) hidden folders")
+        case (true, let size?): return L("Move 1 hidden folder (\(size)) to the merged folder?")
+        case (true, nil): return L("Move 1 hidden folder to the merged folder?")
+        case (false, let size?): return L("Move \(count) hidden folders (\(size)) to the merged folder?")
+        case (false, nil): return L("Move \(count) hidden folders to the merged folder?")
         }
-        return what + "\n\n" + L("Nothing is deleted: the folders move into a new folder inside the merged folder beside your workspaces, with the leading dot taken off each name so Finder lists them. Nothing in them is read or changed. A folder that cannot move stays where it is and the row still lists it.")
+    }
+
+    nonisolated static var halfCopyMessage: String {
+        L("Nothing is deleted. The folders move into a new folder inside the merged folder beside your workspaces, with the leading dot taken off each name so Finder lists them. A folder that cannot move stays where it is and the row still lists it.")
     }
 
     /// Runs one answer to a shared-config row off the main actor, says how it went, and reloads
@@ -2772,10 +2776,12 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
 #Preview("Config Doctor, half-copied backups, the confirmation's text and a partial result") {
     let result = HalfCopiedBackups.Moved(
         moved: [".scheduled-1.tmp-0"], stayed: [.init(name: ".scheduled-2.tmp-1",
-                                                      reason: "Permission denied")],
-        destination: URL(fileURLWithPath: "/workspaces/_merged/team-reports-half-copies"))
+                                                      reason: L("permission was denied"))],
+        destination: URL(
+            fileURLWithPath: "/workspaces/_merged/team-reports-half-copies-20261221-120000"))
     return VStack(alignment: .leading, spacing: 16) {
-        Text(AuditView.halfCopyMessage(halfCopyPreviewFolders(3)))
+        Text(AuditView.halfCopyTitle(halfCopyPreviewFolders(3))).font(.headline)
+        Text(AuditView.halfCopyMessage)
         Text(AuditView.halfCopyToast(result, of: 2).message)
             .foregroundStyle(Theme.Colors.fgMuted)
     }
