@@ -105483,94 +105483,94 @@
         }
       }
     },
-    "Moved %lld of %lld. %lld stayed where they were; the first: %@" : {
+    "Moved %lld of %lld. %lld stayed where they were; the first: %@ (%@)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld von %2$lld verschoben. %3$lld sind geblieben, wo sie waren; der erste Grund: %4$@"
+            "value" : "%1$lld von %2$lld verschoben. %3$lld sind geblieben, wo sie waren; der erste: %4$@ (%5$@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moved %1$lld of %2$lld. %3$lld stayed where they were; the first: %4$@"
+            "value" : "Moved %1$lld of %2$lld. %3$lld stayed where they were; the first: %4$@ (%5$@)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Movidas %1$lld de %2$lld. %3$lld se quedaron donde estaban; la primera razón: %4$@"
+            "value" : "Movidas %1$lld de %2$lld. %3$lld se quedaron donde estaban; la primera: %4$@ (%5$@)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld déplacés sur %2$lld. %3$lld sont restés où ils étaient ; le premier motif : %4$@"
+            "value" : "%1$lld déplacés sur %2$lld. %3$lld sont restés où ils étaient ; le premier : %4$@ (%5$@)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spostate %1$lld su %2$lld. %3$lld sono rimaste dove erano; il primo motivo: %4$@"
+            "value" : "Spostate %1$lld su %2$lld. %3$lld sono rimaste dove erano; la prima: %4$@ (%5$@)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld 個中 %1$lld 個を移動しました。%3$lld 個は元の場所に残っています。最初の理由: %4$@"
+            "value" : "%2$lld 個中 %1$lld 個を移動しました。%3$lld 個は元の場所に残っています。最初の1個: %4$@(%5$@)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld movidas. %3$lld ficaram onde estavam; o primeiro motivo: %4$@"
+            "value" : "%1$lld de %2$lld movidas. %3$lld ficaram onde estavam; a primeira: %4$@ (%5$@)"
           }
         }
       }
     },
-    "Moved %lld of %lld. 1 stayed where it was: %@" : {
+    "Moved %lld of %lld. Stayed where it was: %@ (%@)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld von %2$lld verschoben. 1 ist geblieben, wo er war: %3$@"
+            "value" : "%1$lld von %2$lld verschoben. Geblieben, wo er war: %3$@ (%4$@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Moved %1$lld of %2$lld. 1 stayed where it was: %3$@"
+            "value" : "Moved %1$lld of %2$lld. Stayed where it was: %3$@ (%4$@)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Movidas %1$lld de %2$lld. 1 se quedó donde estaba: %3$@"
+            "value" : "Movidas %1$lld de %2$lld. Se quedó donde estaba: %3$@ (%4$@)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld déplacés sur %2$lld. 1 est resté où il était : %3$@"
+            "value" : "%1$lld déplacés sur %2$lld. Resté où il était : %3$@ (%4$@)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spostate %1$lld su %2$lld. 1 è rimasta dove era: %3$@"
+            "value" : "Spostate %1$lld su %2$lld. Rimasta dove era: %3$@ (%4$@)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%2$lld 個中 %1$lld 個を移動しました。1 個は元の場所に残っています: %3$@"
+            "value" : "%2$lld 個中 %1$lld 個を移動しました。元の場所に残っています: %3$@(%4$@)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld movidas. 1 ficou onde estava: %3$@"
+            "value" : "%1$lld de %2$lld movidas. Ficou onde estava: %3$@ (%4$@)"
           }
         }
       }
@@ -188566,6 +188566,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "é um rótulo de automação reservado que o app agora executa por conta própria"
+          }
+        }
+      }
+    },
+    "it is no longer a folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "es ist kein Ordner mehr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ya no es una carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ce n’est plus un dossier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non è più una cartella"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダではなくなりました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não é mais uma pasta"
           }
         }
       }

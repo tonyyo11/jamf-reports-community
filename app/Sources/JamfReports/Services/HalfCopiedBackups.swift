@@ -60,18 +60,29 @@ enum HalfCopiedBackups {
     /// Most entries of one folder the size count reads.
     static let maxEntriesSized = 20_000
 
+    /// Most entries the size counts read in one `find`, across every folder: past it a folder's
+    /// size is unknown, so a peer cannot make one Doctor load walk millions of entries.
+    static let totalEntryBudget = 100_000
+
     /// The listed folders, or nil when there are none or the folder cannot be judged (it cannot
     /// be listed, or holds more hidden names than a sweep reads).
-    static func find(profile: String, now: Date = Date()) -> Found? {
+    static func find(
+        profile: String, now: Date = Date(), entryBudget: Int = totalEntryBudget
+    ) -> Found? {
         guard let backups = BackupMaintenance.backupsRoot(for: profile),
               let staged = AtomicInstall.stagedFolders(in: backups) else { return nil }
-        let folders = staged.compactMap { url -> Folder? in
-            var info = stat()
-            guard lstat(url.path, &info) == 0 else { return nil }
-            let changed = AtomicInstall.stagingAgeStamp(info)
-            guard now.timeIntervalSince(changed) >= minimumAge else { return nil }
-            return Folder(name: url.lastPathComponent, bytes: size(of: url), changed: changed)
-        }.sorted { $0.name < $1.name }
+        var budget = entryBudget
+        let folders = staged.sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .compactMap { url -> Folder? in
+                var info = stat()
+                guard lstat(url.path, &info) == 0 else { return nil }
+                // A folder's own change time does not move when a file deep inside is written,
+                // so the newest one the size walk meets counts too.
+                let walk = size(of: url, budget: &budget)
+                let changed = max(AtomicInstall.stagingAgeStamp(info), walk.newest ?? .distantPast)
+                guard now.timeIntervalSince(changed) >= minimumAge else { return nil }
+                return Folder(name: url.lastPathComponent, bytes: walk.bytes, changed: changed)
+            }
         return folders.isEmpty ? nil : Found(folders: folders)
     }
 
@@ -95,6 +106,13 @@ enum HalfCopiedBackups {
                                                             isDirectory: true)
             do {
                 try WorkspaceMergeExecutor.requireNoLinkedAncestor(source)
+                // The merged folder is peer-writable too: a link swapped in for it after it
+                // was made must not take the folder somewhere else.
+                try WorkspaceMergeExecutor.requireNoLinkedAncestor(target)
+                var info = stat()
+                guard lstat(source.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else {
+                    throw POSIXError(.ENOTDIR)
+                }
                 try AtomicInstall.installExclusive(source, at: target)
                 moved.append(folder.name)
             } catch {
@@ -132,25 +150,37 @@ enum HalfCopiedBackups {
         return folder
     }
 
-    /// Regular-file bytes under `folder`, links counted as nothing and never followed. Nil
-    /// ("unknown", never a smaller number) when an entry cannot be read or there are too many.
-    private static func size(of folder: URL) -> Int64? {
+    /// Regular-file bytes under `folder` and the newest change time of anything in it, links
+    /// counted as nothing and never followed. The bytes are nil ("unknown", never a smaller
+    /// number) when an entry cannot be read or `budget` or `maxEntriesSized` runs out.
+    private static func size(
+        of folder: URL, budget: inout Int
+    ) -> (bytes: Int64?, newest: Date?) {
         var failed = false
-        guard let entries = FileManager.default.enumerator(
-            at: folder, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
-            options: [], errorHandler: { _, _ in failed = true; return false }) else { return nil }
+        var exhausted = false
+        var newest: Date?
         var total: Int64 = 0
         var read = 0
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .attributeModificationDateKey]
+        guard let entries = FileManager.default.enumerator(
+            at: folder, includingPropertiesForKeys: keys, options: [],
+            errorHandler: { _, _ in failed = true; return false }) else { return (nil, nil) }
         for case let url as URL in entries {
             read += 1
-            if read > maxEntriesSized { return nil }
-            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            else { return nil }
+            budget -= 1
+            if read > maxEntriesSized || budget < 0 { exhausted = true; break }
+            guard let values = try? url.resourceValues(forKeys: Set(keys)) else {
+                failed = true
+                continue
+            }
+            if let changed = values.attributeModificationDate, changed > newest ?? .distantPast {
+                newest = changed
+            }
             guard values.isRegularFile == true else { continue }
-            guard let bytes = values.fileSize else { return nil }
+            guard let bytes = values.fileSize else { failed = true; continue }
             total += Int64(bytes)
         }
-        return failed ? nil : total
+        return (failed || exhausted ? nil : total, newest)
     }
 
     private static func reason(of error: Error) -> String {
@@ -158,6 +188,7 @@ enum HalfCopiedBackups {
             switch posix.code {
             case .EEXIST: return L("a folder with that name is already in the merged folder")
             case .EXDEV: return L("it is on another volume than the merged folder")
+            case .ENOTDIR: return L("it is no longer a folder")
             default: return String(cString: strerror(posix.code.rawValue))
             }
         }

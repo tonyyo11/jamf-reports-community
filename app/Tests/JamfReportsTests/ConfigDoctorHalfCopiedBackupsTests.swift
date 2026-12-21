@@ -78,7 +78,9 @@ final class ConfigDoctorHalfCopiedBackupsTests: XCTestCase {
             moved: ["a"], stayed: [.init(name: "b", reason: "it is on another volume")],
             destination: destination!)
         let toast = AuditView.halfCopyToast(some, of: 2)
-        XCTAssertEqual(toast.message, "Moved 1 of 2. 1 stayed where it was: it is on another volume")
+        XCTAssertEqual(
+            toast.message,
+            "Moved 1 of 2. Stayed where it was: b (it is on another volume)")
         XCTAssertEqual(toast.style, .warning)
     }
 }

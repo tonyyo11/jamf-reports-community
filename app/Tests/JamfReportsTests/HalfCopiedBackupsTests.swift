@@ -79,6 +79,28 @@ final class HalfCopiedBackupsTests: XCTestCase {
         XCTAssertNil(list.totalBytes)
     }
 
+    func testAFileWrittenDeepInsideCountsAsAChange() throws {
+        let hidden = try halfCopy("scheduled-1")
+        let nested = backups.appendingPathComponent(hidden).appendingPathComponent("a/b/c")
+        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+        try "x".write(to: nested.appendingPathComponent("f"), atomically: true, encoding: .utf8)
+        // The top folder looks two hours old; what is inside it was written just now.
+        AtomicInstall.$stagingAgeStamp.withValue({ _ in Date().addingTimeInterval(-7200) }) {
+            XCTAssertNil(HalfCopiedBackups.find(profile: profile, now: Date()))
+            XCTAssertNotNil(HalfCopiedBackups.find(profile: profile, now: later))
+        }
+    }
+
+    func testOneEntryBudgetIsSharedAcrossFolders() throws {
+        try halfCopy("scheduled-1", files: ["a": "1", "b": "2"])
+        try halfCopy("scheduled-2", files: ["a": "1", "b": "2"])
+        let list = try XCTUnwrap(
+            HalfCopiedBackups.find(profile: profile, now: later, entryBudget: 3))
+        XCTAssertEqual(list.folders.count, 2, "both still listed")
+        XCTAssertNotNil(list.folders[0].bytes)
+        XCTAssertNil(list.folders[1].bytes, "past the budget a size is unknown")
+    }
+
     func testOnlyTheStagedShapeIsListed() throws {
         let real = try halfCopy("scheduled-1")
         // The backup recorder's own staging has no name before the marker.

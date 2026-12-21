@@ -623,10 +623,11 @@ struct AuditView: View {
                     style: .warning)
             } catch HalfCopiedBackups.MoveError.unavailable(let reason) {
                 workspace.toast = Toast(
-                    message: L("Not moved: \(reason)"), style: .warning)
+                    message: L("Not moved: \(ConfigSchema.displayText(reason))"), style: .warning)
             } catch {
                 workspace.toast = Toast(
-                    message: L("Not moved · \(error.localizedDescription)"), style: .danger)
+                    message: L("Not moved · \(ConfigSchema.displayText(error.localizedDescription))"),
+                    style: .danger)
             }
             loadDoctorReport()
         }
@@ -642,11 +643,12 @@ struct AuditView: View {
                 style: .success)
         }
         let stayed = result.stayed.count
+        let which = ConfigSchema.displayText(first.name)
         let reason = ConfigSchema.displayText(first.reason)
         return Toast(
             message: stayed == 1
-                ? L("Moved \(result.moved.count) of \(total). 1 stayed where it was: \(reason)")
-                : L("Moved \(result.moved.count) of \(total). \(stayed) stayed where they were; the first: \(reason)"),
+                ? L("Moved \(result.moved.count) of \(total). Stayed where it was: \(which) (\(reason))")
+                : L("Moved \(result.moved.count) of \(total). \(stayed) stayed where they were; the first: \(which) (\(reason))"),
             style: .warning)
     }
 
