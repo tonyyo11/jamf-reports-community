@@ -39,16 +39,21 @@ struct ErrorStateView: View {
             primaryAction: retry.map {
                 EmptyStateAction(label: L("Retry"), icon: "arrow.clockwise", action: $0)
             },
-            secondaryAction: remedy.map { tab in
-                EmptyStateAction(label: L("Open \(tab.label)"), icon: tab.sfSymbol) {
-                    Self.open(tab)
-                }
-            }
+            secondaryAction: remedyAction
         )
     }
 
+    /// The button beside Retry: the one `body` draws, so a test that fires it tests the card.
+    var remedyAction: EmptyStateAction? {
+        remedy.map { tab in
+            EmptyStateAction(label: L("Open \(tab.label)"), icon: tab.sfSymbol) {
+                Self.open(tab)
+            }
+        }
+    }
+
     /// Test seam: fire the remedy action without a rendered button.
-    @MainActor func invokeRemedyForTesting() { remedy.map(Self.open) }
+    @MainActor func invokeRemedyForTesting() { remedyAction?.action() }
 
     /// Test seam: fire the retry action without a rendered button.
     @MainActor func invokeRetryForTesting() { retry?() }

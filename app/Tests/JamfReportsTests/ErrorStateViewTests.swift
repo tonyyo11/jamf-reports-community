@@ -32,4 +32,12 @@ final class ErrorStateViewTests: XCTestCase {
         ErrorStateView(title: "Failed", message: "x").invokeRemedyForTesting()
         XCTAssertNil(opened)
     }
+
+    /// The seam fires the action the card's button holds, so its label and screen are tested
+    /// too: a button wired to another tab fails here.
+    func test_remedyActionNamesItsScreen() {
+        let card = ErrorStateView(title: "Failed", message: "x", remedy: .sources)
+        XCTAssertEqual(card.remedyAction?.label, "Open \(Tab.sources.label)")
+        XCTAssertNil(ErrorStateView(title: "Failed", message: "x").remedyAction)
+    }
 }

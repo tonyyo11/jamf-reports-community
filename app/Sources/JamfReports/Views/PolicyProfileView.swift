@@ -89,36 +89,27 @@ struct PolicyProfileView: View {
                     )
                 }
 
-                switch selectedTab {
-                case .policies:
-                    if snapshot.summary == nil && snapshot.findings.isEmpty {
-                        // "No policy data yet" would be false for a snapshot that is there.
-                        if snapshot.unreadableKinds.contains("policy-status") {
-                            unreadHalfCard(L("The policy snapshot could not be read, so there are no policy figures to show."))
-                        } else {
-                            policyEmptyState
-                        }
-                    } else {
-                        policyKpiGrid
-                        if !snapshot.findings.isEmpty {
-                            findingsCard
-                        }
+                switch (selectedTab, Self.content(of: snapshot, selectedTab)) {
+                case (.policies, .figures):
+                    policyKpiGrid
+                    if !snapshot.findings.isEmpty {
+                        findingsCard
                     }
-                case .profiles:
-                    if !snapshot.hasProfileData {
-                        if snapshot.unreadableKinds.contains("profile-status") {
-                            unreadHalfCard(L("The profile snapshot could not be read, so there are no profile figures to show."))
-                        } else {
-                            profileEmptyState
-                        }
+                case (.policies, .unread):
+                    unreadHalfCard(L("The policy snapshot could not be read, so there are no policy figures to show."))
+                case (.policies, .empty):
+                    policyEmptyState
+                case (.profiles, .figures):
+                    profileKpiGrid
+                    if snapshot.profiles.isEmpty {
+                        profileHealthyCard
                     } else {
-                        profileKpiGrid
-                        if snapshot.profiles.isEmpty {
-                            profileHealthyCard
-                        } else {
-                            profileStatusCard
-                        }
+                        profileStatusCard
                     }
+                case (.profiles, .unread):
+                    unreadHalfCard(L("The profile snapshot could not be read, so there are no profile figures to show."))
+                case (.profiles, .empty):
+                    profileEmptyState
                 }
             }
         }
@@ -128,6 +119,20 @@ struct PolicyProfileView: View {
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
         }
+    }
+
+    /// What a tab shows: its figures, a line saying its file could not be read, or the "no data
+    /// yet" state. A half that was never collected beside a damaged one stays `.empty`.
+    enum TabContent: Equatable { case figures, unread, empty }
+
+    nonisolated static func content(
+        of snapshot: PolicyHealthService.Snapshot, _ tab: Tab
+    ) -> TabContent {
+        let (hasFigures, kind) = tab == .policies
+            ? (snapshot.summary != nil || !snapshot.findings.isEmpty, "policy-status")
+            : (snapshot.hasProfileData, "profile-status")
+        if hasFigures { return .figures }
+        return snapshot.unreadableKinds.contains(kind) ? .unread : .empty
     }
 
     /// What a tab says when the half it shows could not be read.

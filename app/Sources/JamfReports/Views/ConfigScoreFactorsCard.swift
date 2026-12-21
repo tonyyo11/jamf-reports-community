@@ -562,6 +562,17 @@ func scoreFactorsPreview(
             SecurityScoreFactor(.fileVault, weight: 15),
         ])
 }
+/// macOS current read on 20 of 101 Macs, the other 81 could not be judged: the row says "of
+/// judged Macs pass; 81 of 101 could not be judged" instead of blaming the Macs.
+#Preview("Scoring: most Macs could not be judged for one control") {
+    let osCurrent = SecurityScoreFactor(.osCurrent, weight: 10)
+    return scoreFactorsPreview(
+        ScoreFactorsSnapshot(measures: [
+            osCurrent.key: SecurityScoreMeasure(
+                passing: 18, evaluated: 20, notReported: 81, macs: 101),
+        ]),
+        factors: [osCurrent, SecurityScoreFactor(.fileVault, weight: 15)])
+}
 #Preview("Scoring: collected data unread") {
     scoreFactorsPreview(ScoreFactorsSnapshot(
         baselines: ["cis_lvl1"], scopeNote: FleetScopeNote(macsLeftOut: nil), unread: .data))

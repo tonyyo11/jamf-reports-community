@@ -126,6 +126,23 @@ final class PolicyHealthUnreadableTests: XCTestCase {
         XCTAssertFalse(snapshot.hasProfileData)
     }
 
+    /// The screen's decision per tab: the damaged half says so, the half with figures shows
+    /// them, the half never collected stays the "no data yet" state.
+    func testEachTabShowsFiguresAnUnreadLineOrTheEmptyState() throws {
+        let made = try fixture()
+        try Data("{ not json".utf8).write(to: made.policy)
+        let damaged = PolicyHealthService.load(profile: profile)
+        XCTAssertEqual(PolicyProfileView.content(of: damaged, .policies), .unread)
+        XCTAssertEqual(PolicyProfileView.content(of: damaged, .profiles), .figures)
+
+        try FileManager.default.removeItem(at: made.profiles)
+        let policyOnlyDamaged = PolicyHealthService.load(profile: profile)
+        XCTAssertEqual(PolicyProfileView.content(of: policyOnlyDamaged, .profiles), .empty)
+
+        XCTAssertEqual(PolicyProfileView.content(of: .empty, .policies), .empty)
+        XCTAssertEqual(PolicyProfileView.content(of: .empty, .profiles), .empty)
+    }
+
     func testBothFilesDamagedLeavesNothingToShowAndAFailure() throws {
         let made = try fixture()
         try Data("{ not json".utf8).write(to: made.policy)
