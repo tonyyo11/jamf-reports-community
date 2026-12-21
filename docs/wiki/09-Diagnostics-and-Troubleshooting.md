@@ -36,8 +36,9 @@ holds the one before it, or none): per call the method, a path with ids replaced
 `page` and `page-size` values, the status, times and sizes, never the server name or any other query
 value. A path keeps only what follows the server's last API root, and each product has its own: Jamf Pro
 `/api`, `/uapi` and `/JSSResource`; Jamf School `/api`; Jamf Protect `/app` and `/graphql`, so a
-Protect path starts at its last `/app` or `/graphql` word; Security Cloud `/risk`, or, for a call
-with no root such as `/v1/login`, its last version (a `/risk` right before that version is kept). A
+Protect path starts at its last `/app` or `/graphql` word; Security Cloud starts at its last
+version, keeping a `/risk` right before it (`/v1/login`, `/risk/v2/devices`), and a call with no
+version starts at its last `/risk`. A
 word that is another product's root, in front of the API, belongs to the server and is dropped, and
 a call with none of its product's roots is stored as `/{id}`. A lowercase word after the root that is
 not an id stays as it is. Each command that was started also names the jamf-cli
