@@ -404,7 +404,10 @@ private final class Builder {
             throw WorkspaceMergePlan.PlanError.unreadable(
                 area: "reports", reason: "the target's reports folder was refused")
         }
-        try addRule7(.reports, srcDir, tgtDir, try Self.recursive(srcDir))
+        // `Latest` is a copy of files already listed under their dated names.
+        let latest = WorkspacePaths.latestFolderName + "/"
+        try addRule7(
+            .reports, srcDir, tgtDir, try Self.recursive(srcDir).filter { !$0.hasPrefix(latest) })
     }
 
     private func noteOutside(_ workspace: URL) throws {

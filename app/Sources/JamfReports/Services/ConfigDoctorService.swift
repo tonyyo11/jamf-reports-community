@@ -1426,6 +1426,9 @@ extension ConfigDoctorService {
             workspace?.appendingPathComponent("snapshots/summaries", isDirectory: true),
             workspace?.appendingPathComponent("automation", isDirectory: true),
             try? WorkspacePaths.outputDir(for: profile),
+            // `output.latest_copy` writes the same names from every Mac that runs.
+            (try? WorkspacePaths.outputDir(for: profile))?
+                .appendingPathComponent(WorkspacePaths.latestFolderName, isDirectory: true),
         ].compactMap { $0 }
         let conflicts = scanRoots.flatMap { CloudStorage.conflictCopies(in: $0) }
 

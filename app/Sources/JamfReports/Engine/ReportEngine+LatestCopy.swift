@@ -14,10 +14,9 @@ extension ReportEngine {
     /// the name `output.timestamp_outputs: false` would have given the file. A name with no stamp
     /// comes back as it was.
     static func latestCopyName(of name: String) -> String {
-        let folder = isCSVFolderName(name)
         let stem: String
         let tail: String
-        if folder {
+        if isCSVFolderName(name) {
             stem = String(name.dropLast(csvFolderSuffix.count))
             tail = csvFolderSuffix
         } else {
@@ -30,60 +29,72 @@ extension ReportEngine {
         return String(stem[..<stamp.range.lowerBound]) + tail
     }
 
-    /// Copies the files of `artifacts` that sit in the workspace's reports folder into `Latest`
-    /// there, each beside its old copy and then swapped in (`AtomicInstall`), a CSV folder as a
-    /// whole. A copy that cannot be made is one `[warn]` line naming it and never `[partial]`,
-    /// as for a CSV folder that was not written: the dated files are on disk and a retry would
-    /// not change why. A file outside the reports folder (an explicit `--output` elsewhere) is
-    /// not copied.
-    @discardableResult
+    /// True for a name the generate steps give a report (`<prefix>_report_<profile>`, a School
+    /// report or the inventory CSV), so a file a person named in a save panel is not copied.
+    private static func isGeneratedReportName(_ name: String) -> Bool {
+        let stem = isCSVFolderName(name)
+            ? String(name.dropLast(csvFolderSuffix.count))
+            : URL(fileURLWithPath: name).deletingPathExtension().lastPathComponent
+        return ExportNaming.reportNameParts(stem) != nil
+    }
+
+    /// Copies the generated files of `artifacts` that sit in the workspace's reports folder into
+    /// `Latest` there, each staged beside its old copy and then swapped in (`AtomicInstall`), a
+    /// CSV folder as a whole. A copy that cannot be made is one `[warn]` line naming it and never
+    /// `[partial]`, as for a CSV folder that was not written: the dated files are on disk and a
+    /// retry would not change why. Files written outside the reports folder (an explicit
+    /// `--output` elsewhere, a folder chosen on the Generate sheet) are not copied, and one
+    /// `[warn]` line says how many.
     static func writeLatestCopy(
         artifacts: [URL], config: ReportConfig?, profile: String,
         now: Date, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
-    ) -> Int {
-        guard config?.output?.writesLatestCopy == true, !artifacts.isEmpty else { return 0 }
+    ) {
+        guard config?.output?.writesLatestCopy == true, !artifacts.isEmpty else { return }
         // The run already warned if `output_dir` was refused; the folder it fell back to is used.
         guard let reports = WorkspacePaths.reportsDir(for: profile, onLine: nil) else {
             warnLatest("the workspace has no reports folder", onLine: onLine)
-            return 0
+            return
         }
         let here = reports.standardizedFileURL.path
-        let mine = artifacts.filter { $0.deletingLastPathComponent().standardizedFileURL.path == here }
-        guard !mine.isEmpty else { return 0 }
+        let beside = artifacts.filter {
+            $0.deletingLastPathComponent().standardizedFileURL.path == here
+        }
+        if beside.count < artifacts.count {
+            warnLatest(
+                "\(artifacts.count - beside.count) file(s) of this run were written outside the "
+                    + "reports folder and are not copied", onLine: onLine)
+        }
+        let named = beside.map { (source: $0, name: latestCopyName(of: $0.lastPathComponent)) }
+            .filter { isGeneratedReportName($0.name) }
+        guard !named.isEmpty else { return }
         let latest: URL
+        let folder: Int32
         do {
-            latest = try WorkspacePaths.latestFolder(in: reports)
-            try makeLatestFolder(latest)
+            (latest, folder) = try openLatest(in: reports, profile: profile)
         } catch {
             let why = error is WorkspacePaths.PathError
-                ? "\(WorkspacePaths.latestFolderName) is not used: "
-                    + WorkspacePaths.refusal(of: error)
+                ? "\(WorkspacePaths.latestFolderName) is not used: " + WorkspacePaths.refusal(of: error)
                 : error.englishDescription
             warnLatest(why, onLine: onLine)
-            return 0
+            return
         }
+        defer { close(folder) }
         AtomicInstall.removeStaleStaging(in: latest, now: now, scope: .workspace)
-        var written = 0
-        var used: Set<String> = []
-        for source in mine {
-            let name = latestCopyName(of: source.lastPathComponent)
-            guard used.insert(name).inserted else {
-                warnLatest("\(name): another file of this run has that name", onLine: onLine)
-                continue
-            }
+        let written = named.filter { item in
             do {
-                try installLatest(source, as: name, in: latest, root: reports)
-                written += 1
+                try installLatest(
+                    item.source, as: item.name, in: latest, folder: folder, root: reports)
+                return true
             } catch {
-                warnLatest("\(name): \(error.englishDescription)", onLine: onLine)
+                warnLatest("\(item.name): \(error.englishDescription)", onLine: onLine)
+                return false
             }
-        }
+        }.count
         if written > 0 {
             onLine?(.init(timestamp: Date(), level: .ok,
-                          text: "[ok] latest copy written: \(written) "
-                              + "item\(written == 1 ? "" : "s") in \(WorkspacePaths.latestFolderName)"))
+                          text: "[ok] latest copy written: \(written) of \(named.count) files and "
+                              + "folders in \(WorkspacePaths.latestFolderName)"))
         }
-        return written
     }
 
     private static func warnLatest(
@@ -98,31 +109,41 @@ extension ReportEngine {
         }
     }
 
-    /// `Latest` as a real folder: made when absent, an error when something else is there.
-    private static func makeLatestFolder(_ latest: URL) throws {
+    /// `Latest` as a real folder this user owns, open as a descriptor every copy is made through.
+    /// It is made when absent, owner-only inside the workspace and at the default mode in a shared
+    /// `output_dir` (`WorkspacePaths.createFolder`), as the archive folder is. A link is refused
+    /// (`O_NOFOLLOW`, and `latestFolder` before it), and so is a folder another user owns or
+    /// anyone can write to, since that user could plant links in it.
+    private static func openLatest(in reports: URL, profile: String) throws -> (URL, Int32) {
+        let latest = try WorkspacePaths.latestFolder(in: reports)
+        try WorkspacePaths.createFolder(latest, inside: ProfileService.workspaceURL(for: profile))
+        let descriptor = open(latest.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         var info = stat()
-        if lstat(latest.path, &info) == 0 {
-            guard (info.st_mode & S_IFMT) == S_IFDIR else { throw POSIXError(.ENOTDIR) }
-            return
+        guard fstat(descriptor, &info) == 0, info.st_uid == getuid(),
+              info.st_mode & S_IWOTH == 0 else {
+            close(descriptor)
+            throw LatestCopyError.notYoursOrOpenToAll
         }
-        try FileManager.default.createDirectory(
-            at: latest, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        return (latest, descriptor)
     }
 
     /// One file or CSV folder, staged in `Latest` and swapped in at `name`.
-    private static func installLatest(_ source: URL, as name: String, in latest: URL, root: URL) throws {
+    private static func installLatest(
+        _ source: URL, as name: String, in latest: URL, folder: Int32, root: URL
+    ) throws {
         let final = latest.appendingPathComponent(name)
-        // shortcut: `Latest` was checked once above; a peer that swaps it for a link between that
-        // check and the swap sends this one file there. Upgrade with a descriptor-relative write.
         if isCSVFolderName(source.lastPathComponent) {
-            try installLatestFolder(source, at: final, root: root)
+            try installLatestFolder(source, at: final, folder: folder, root: root)
             return
         }
+        // The staged file is created through `folder`; the swap below is by path, so a `Latest`
+        // replaced by a link after it was opened finds no staged file there and fails.
         let staged = AtomicInstall.stagedURL(for: final)
         do {
-            try BoundedFile.copy(from: source, to: staged, inside: root)
-            var info = stat()
-            if lstat(source.path, &info) == 0 { chmod(staged.path, info.st_mode & 0o777) }
+            try BoundedFile.copy(
+                from: source, toName: staged.lastPathComponent, inFolder: folder, inside: root,
+                keepingMode: true)
             try AtomicInstall.install(staged, at: final)
         } catch {
             AtomicInstall.discard(staged)
@@ -130,46 +151,71 @@ extension ReportEngine {
         }
     }
 
-    private static func installLatestFolder(_ source: URL, at final: URL, root: URL) throws {
+    private static func installLatestFolder(
+        _ source: URL, at final: URL, folder: Int32, root: URL
+    ) throws {
         // A folder the run wrote holds only CSV files; one that holds more is not copied.
         guard Workbook.holdsOnlyCSVFiles(source) else { throw LatestCopyError.notAFolderOfCSVFiles }
         let staging = AtomicInstall.stagedURL(for: final, isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        let stagingName = staging.lastPathComponent
+        guard mkdirat(folder, stagingName, 0o700) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
         var installed = false
         defer { if !installed { AtomicInstall.discard(staging) } }
-        // The listing is capped as `holdsOnlyCSVFiles` and the Reports list cap theirs, and each
-        // file is read through `BoundedFile.copy`, which refuses a link.
-        guard let entries = FileManager.default.enumerator(
-            at: source, includingPropertiesForKeys: nil,
-            options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles])
-        else { throw LatestCopyError.notAFolderOfCSVFiles }
-        var read = 0
-        for case let entry as URL in entries where entry.pathExtension == "csv" {
-            read += 1
-            guard read <= ReportLibrary.maxFolderEntriesRead else {
-                throw LatestCopyError.notAFolderOfCSVFiles
-            }
-            let copy = staging.appendingPathComponent(entry.lastPathComponent)
-            try BoundedFile.copy(from: entry, to: copy, inside: root)
-        }
+        let directory = openat(folder, stagingName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard directory >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { close(directory) }
+        try copyCSVFiles(of: source, into: directory, root: root)
+        // The folder installed is the one written to.
+        var held = stat(), named = stat()
+        guard fstat(directory, &held) == 0,
+              fstatat(folder, stagingName, &named, AT_SYMLINK_NOFOLLOW) == 0,
+              held.st_ino == named.st_ino, held.st_dev == named.st_dev
+        else { throw LatestCopyError.stagingFolderChanged }
         do {
-            try AtomicInstall.install(staging, at: final, replacingFolderIf: Workbook.holdsOnlyCSVFiles)
+            try AtomicInstall.install(
+                staging, at: final, replacingFolderIf: Workbook.holdsOnlyCSVFiles)
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
             throw LatestCopyError.folderNotReplaced
         }
         installed = true
     }
 
+    /// Each `.csv` of `source` copied into the open folder `directory`. The listing is capped as
+    /// `holdsOnlyCSVFiles` and the Reports list cap theirs, and each file is read through
+    /// `BoundedFile.copy`, which refuses a link.
+    private static func copyCSVFiles(of source: URL, into directory: Int32, root: URL) throws {
+        guard let entries = FileManager.default.enumerator(
+            at: source, includingPropertiesForKeys: nil,
+            options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles])
+        else { throw LatestCopyError.notAFolderOfCSVFiles }
+        var read = 0
+        for case let entry as URL in entries where entry.pathExtension.lowercased() == "csv" {
+            read += 1
+            guard read <= ReportLibrary.maxFolderEntriesRead else {
+                throw LatestCopyError.notAFolderOfCSVFiles
+            }
+            try BoundedFile.copy(
+                from: entry, toName: entry.lastPathComponent, inFolder: directory, inside: root,
+                keepingMode: true)
+        }
+    }
+
     private enum LatestCopyError: Error, LocalizedError {
         case notAFolderOfCSVFiles
         case folderNotReplaced
+        case stagingFolderChanged
+        case notYoursOrOpenToAll
 
         var errorDescription: String? {
             switch self {
             case .notAFolderOfCSVFiles: "the CSV folder holds more than CSV files"
             case .folderNotReplaced:
                 "a folder of that name already holds more than CSV files; move it aside first"
+            case .stagingFolderChanged: "the staging folder changed while it was being written"
+            case .notYoursOrOpenToAll:
+                "\(WorkspacePaths.latestFolderName) belongs to another user or is writable by everyone"
             }
         }
     }

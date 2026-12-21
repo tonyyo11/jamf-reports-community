@@ -48,12 +48,20 @@ final class LatestCopyTests: XCTestCase {
         var all: [URL] { [workbook, html, pdf, csvFolder] }
     }
 
+    /// The time stamp the writers give a file made `day` days after a fixed start.
+    private func stamp(day: Int = 0) -> String {
+        ExportNaming.timestamp(Date(timeIntervalSince1970: 1_793_264_400 + Double(day) * 86_400))
+    }
+
+    private var proStem: String {
+        ExportNaming.stem(for: .xlsx, profile: profile, schoolMode: false)
+    }
+
     private func layOutRun(
-        stem: String = "jamf_report_latest-copy", stamp: String? = "2026-12-01_090000",
-        tag: String, in folder: URL? = nil
+        stem: String? = nil, day: Int = 0, stamped: Bool = true, tag: String, in folder: URL? = nil
     ) throws -> Run {
         let dir = folder ?? reports!
-        let base = stamp.map { "\(stem)_\($0)" } ?? stem
+        let base = stamped ? "\(stem ?? proStem)_\(stamp(day: day))" : (stem ?? proStem)
         let run = Run(
             workbook: dir.appendingPathComponent("\(base).xlsx"),
             html: dir.appendingPathComponent("\(base).html"),
@@ -154,29 +162,38 @@ final class LatestCopyTests: XCTestCase {
             try String(contentsOf: csv.appendingPathComponent("Devices.csv"), encoding: .utf8),
             "d-pro\n")
         XCTAssertTrue(FileManager.default.fileExists(atPath: run.csvFolder.path))
-        XCTAssertTrue(lines.all.contains { $0.hasPrefix("[ok] latest copy written: 4 items") },
+        XCTAssertTrue(
+            lines.all.contains { $0.hasPrefix("[ok] latest copy written: 4 of 4 files and folders") },
                       "\(lines.all)")
         XCTAssertFalse(lines.all.contains { $0.contains("[partial]") })
         // The dated files and their manifest are what the run wrote, with or without the copy.
         XCTAssertEqual(
             try names(in: reports).filter { $0.hasSuffix(".manifest.json") },
-            ["jamf_report_latest-copy_2026-12-01_090000.manifest.json"])
+            ["\(proStem)_\(stamp()).manifest.json"])
     }
 
     func testASchoolWorkbookAndItsCSVFolderGetTheSchoolNames() async throws {
-        let run = try layOutRun(stem: "jamf_school_report_latest-copy", tag: "school")
-        _ = await seal(Run(workbook: run.workbook, html: run.html, pdf: run.pdf,
-                           csvFolder: run.csvFolder), try config())
-        XCTAssertTrue(
-            try names(in: latest).contains("jamf_school_report_latest-copy.xlsx"))
+        let run = try layOutRun(
+            stem: ExportNaming.stem(
+                for: .xlsx, profile: "acme.example.com", schoolMode: true), tag: "school")
+        _ = await seal(run, try config())
+        XCTAssertEqual(try names(in: latest), [
+            "jamf_school_report_acme.example.com.html", "jamf_school_report_acme.example.com.pdf",
+            "jamf_school_report_acme.example.com.xlsx", "jamf_school_report_acme.example.com_csv",
+        ])
         XCTAssertEqual(
-            try names(in: latest.appendingPathComponent("jamf_school_report_latest-copy_csv")),
+            try names(in: latest.appendingPathComponent("jamf_school_report_acme.example.com_csv")),
             ["Devices.csv", "Overview.csv"])
     }
 
     func testACustomFilePrefixKeepsItsPrefix() async throws {
-        let run = try layOutRun(stem: "acme_report_latest-copy", tag: "prefix")
+        let run = try layOutRun(
+            stem: ExportNaming.stem(
+                for: .xlsx, profile: profile, schoolMode: false, prefix: "acme"), tag: "prefix")
         _ = await seal(run, try config("file_prefix: acme\nlatest_copy: true"))
+        XCTAssertEqual(
+            ReportEngine.latestCopyName(of: "acme_report_latest-copy_\(stamp()).xlsx"),
+            "acme_report_latest-copy.xlsx", "the stamp the writers give is the one stripped")
         XCTAssertEqual(try names(in: latest), [
             "acme_report_latest-copy.html", "acme_report_latest-copy.pdf",
             "acme_report_latest-copy.xlsx", "acme_report_latest-copy_csv",
@@ -184,7 +201,7 @@ final class LatestCopyTests: XCTestCase {
     }
 
     func testWithTimestampsOffTheNamesAreAlreadyFixedAndTheCopyIsStillMade() async throws {
-        let run = try layOutRun(stamp: nil, tag: "fixed")
+        let run = try layOutRun(stamped: false, tag: "fixed")
         _ = await seal(run, try config("timestamp_outputs: false\nlatest_copy: true"))
         XCTAssertEqual(try names(in: latest), [
             "jamf_report_latest-copy.html", "jamf_report_latest-copy.pdf",
@@ -193,9 +210,9 @@ final class LatestCopyTests: XCTestCase {
     }
 
     func testASecondRunReplacesTheCopyAndNeverAddsToIt() async throws {
-        let first = try layOutRun(stamp: "2026-12-01_090000", tag: "one")
+        let first = try layOutRun(day: 0, tag: "one")
         _ = await seal(first, try config())
-        let second = try layOutRun(stamp: "2026-12-02_090000", tag: "two")
+        let second = try layOutRun(day: 1, tag: "two")
         _ = await seal(second, try config())
         let kept = try names(in: latest)
         XCTAssertEqual(kept.count, 4, "\(kept)")
@@ -224,7 +241,65 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: latest.path))
         XCTAssertFalse(FileManager.default.fileExists(
             atPath: elsewhere.appendingPathComponent("Latest").path))
+        let warnings = lines.all.filter { $0.hasPrefix(ReportEngine.latestCopyFailureMarker) }
+        XCTAssertEqual(warnings.count, 1, "\(lines.all)")
+        XCTAssertTrue(try XCTUnwrap(warnings.first).contains("4 file(s)"), "\(warnings)")
+        XCTAssertTrue(try XCTUnwrap(warnings.first).contains("outside the reports folder"))
+    }
+
+    func testAFileNamedInASavePanelIsNotCopied() async throws {
+        let run = try layOutRun(tag: "named")
+        let typed = reports.appendingPathComponent("Q4 board.pdf")
+        try Data("board".utf8).write(to: typed)
+        let lines = Lines()
+        await ReportEngine.sealRun(
+            artifacts: run.all + [typed], config: try config(), profile: profile, onLine: lines.add)
+        let copied = try names(in: latest)
+        XCTAssertFalse(copied.contains("Q4 board.pdf"), "\(copied)")
+        XCTAssertEqual(copied.count, 4)
         XCTAssertFalse(lines.all.contains { $0.hasPrefix(ReportEngine.latestCopyFailureMarker) })
+    }
+
+    func testACopyKeepsTheModeAndModificationTimeOfItsSource() async throws {
+        let run = try layOutRun(tag: "mode")
+        let when = Date(timeIntervalSince1970: 1_700_000_000)
+        for (file, mode) in [(run.workbook, 0o644), (run.html, 0o600), (run.pdf, 0o640)] {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: mode, .modificationDate: when], ofItemAtPath: file.path)
+        }
+        _ = await seal(run, try config())
+        for (file, mode) in [("xlsx", 0o644), ("html", 0o600), ("pdf", 0o640)] {
+            let copy = latest.appendingPathComponent("\(proStem).\(file)")
+            let attributes = try FileManager.default.attributesOfItem(atPath: copy.path)
+            XCTAssertEqual(attributes[.posixPermissions] as? Int, mode, file)
+            XCTAssertEqual(
+                (attributes[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0,
+                when.timeIntervalSince1970, accuracy: 1, file)
+        }
+    }
+
+    func testAFolderOtherUsersCanWriteIsNotUsedAsLatest() async throws {
+        try FileManager.default.createDirectory(
+            at: latest, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o777])
+        chmod(latest.path, 0o777)
+        let run = try layOutRun(tag: "open")
+        let lines = await seal(run, try config())
+        XCTAssertEqual(try names(in: latest), [])
+        XCTAssertEqual(
+            lines.all.filter { $0.hasPrefix(ReportEngine.latestCopyFailureMarker) }.count, 1,
+            "\(lines.all)")
+        for file in run.all { XCTAssertTrue(FileManager.default.fileExists(atPath: file.path)) }
+    }
+
+    func testACSVFileWithACapitalExtensionIsCopiedToo() async throws {
+        let run = try layOutRun(tag: "caps")
+        try FileManager.default.moveItem(
+            at: run.csvFolder.appendingPathComponent("Devices.csv"),
+            to: run.csvFolder.appendingPathComponent("Devices.CSV"))
+        let lines = await seal(run, try config())
+        XCTAssertEqual(
+            try names(in: latest.appendingPathComponent("\(proStem)_csv")),
+            ["Devices.CSV", "Overview.csv"], "\(lines.all)")
     }
 
     // MARK: - A refused or failed copy
@@ -272,6 +347,9 @@ final class LatestCopyTests: XCTestCase {
             try String(contentsOf: latest.appendingPathComponent("jamf_report_latest-copy.xlsx"),
                        encoding: .utf8), "fail xlsx")
         XCTAssertEqual(try names(in: heldCSV), ["notes.txt"], "a person's folder is left whole")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: latest.path)
+                .filter { $0.hasPrefix(".") }, [], "a failed copy leaves no staging entry")
         XCTAssertFalse(lines.all.contains { $0.contains("[partial]") })
         for file in run.all { XCTAssertTrue(FileManager.default.fileExists(atPath: file.path)) }
     }
@@ -292,9 +370,17 @@ final class LatestCopyTests: XCTestCase {
 
     // MARK: - Kept out of
 
+    func testConfigDoctorLooksForConflictCopiesInLatest() throws {
+        try FileManager.default.createDirectory(at: latest, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: latest.appendingPathComponent("\(proStem) (conflicted copy).xlsx"))
+        let inputs = ConfigDoctorService.cloudStorageInputs(profile: profile)
+        XCTAssertEqual(inputs.conflictCopies, ["\(proStem) (conflicted copy).xlsx"])
+    }
+
+
     func testTheReportsListAndTheArchiveSweepIgnoreLatest() async throws {
-        let old = try layOutRun(stamp: "2026-11-01_090000", tag: "old")
-        let new = try layOutRun(stamp: "2026-12-01_090000", tag: "new")
+        let old = try layOutRun(day: -30, tag: "old")
+        let new = try layOutRun(day: 0, tag: "new")
         _ = await seal(new, try config())
         XCTAssertTrue(FileManager.default.fileExists(atPath: latest.path))
 
@@ -306,11 +392,85 @@ final class LatestCopyTests: XCTestCase {
         let archive = workspace.appendingPathComponent("Generated Reports/archive", isDirectory: true)
         ReportEngine(config: try config(), dataDir: workspace).archiveOldRuns(
             outputDir: reports, archiveDir: archive,
-            stem: "jamf_report_latest-copy", keep: 1)
+            stem: proStem, keep: 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: old.workbook.path), "the old run moved")
         XCTAssertTrue(FileManager.default.fileExists(atPath: new.workbook.path))
         XCTAssertEqual(try names(in: latest).count, 4, "the copy is neither counted nor moved")
         XCTAssertTrue(FileManager.default.fileExists(
             atPath: latest.appendingPathComponent("jamf_report_latest-copy.xlsx").path))
+    }
+}
+
+/// The callers of `sealRun` with the key on, from a `config.yaml` on disk: the names the real
+/// writers give their files are the ones the copy strips and recognises.
+@MainActor
+final class LatestCopyCallerTests: XCTestCase {
+
+    private let profile = "latestcaller"
+    private var root: URL!
+    private var reports: URL!
+    private var latest: URL { reports.appendingPathComponent("Latest", isDirectory: true) }
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-latest-caller-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent(profile, isDirectory: true)
+        reports = workspace.appendingPathComponent("Generated Reports", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func writeConfig(_ text: String) throws {
+        try text.write(
+            to: root.appendingPathComponent("\(profile)/config.yaml"),
+            atomically: true, encoding: .utf8)
+    }
+
+    private func names(in folder: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { !$0.hasPrefix(".") }.sorted()
+    }
+
+    private let on = "html:\n  with_workbook: true\noutput:\n  csv_folder: true\n  latest_copy: true\n"
+
+    private func assertLatestHoldsTheRun() throws {
+        let stem = "jamf_report_\(profile)"
+        XCTAssertEqual(
+            try names(in: latest), ["\(stem).html", "\(stem).xlsx", "\(stem)_csv"],
+            "the manifest is not copied")
+        let dated = try names(in: reports).first { $0.hasSuffix(".xlsx") }
+        XCTAssertEqual(
+            try Data(contentsOf: latest.appendingPathComponent("\(stem).xlsx")),
+            try Data(contentsOf: reports.appendingPathComponent(try XCTUnwrap(dated))))
+        XCTAssertGreaterThan(try names(in: latest.appendingPathComponent("\(stem)_csv")).count, 0)
+        XCTAssertEqual(try names(in: reports).filter { $0.hasSuffix(".xlsx") }, [try XCTUnwrap(dated)],
+                       "the dated workbook stays")
+    }
+
+    func testTheGUIGenerateCopiesTheWorkbookItsHTMLAndItsCSVFolder() async throws {
+        try writeConfig(on)
+        let result = await CLIBridge().generateAll(
+            types: [.xlsx], outputDir: nil, profile: profile, onLine: { _ in })
+        XCTAssertEqual(result.succeeded, [.xlsx])
+        try assertLatestHoldsTheRun()
+    }
+
+    func testTheCLIGenerateCopiesTheSameSet() async throws {
+        try writeConfig(on)
+        try await Generate.parse(["--profile", profile]).run()
+        try assertLatestHoldsTheRun()
+    }
+
+    func testTheGUIGenerateWithTheKeyOffWritesNoLatestFolder() async throws {
+        try writeConfig("html:\n  with_workbook: true\noutput:\n  csv_folder: true\n")
+        let result = await CLIBridge().generateAll(
+            types: [.xlsx], outputDir: nil, profile: profile, onLine: { _ in })
+        XCTAssertEqual(result.succeeded, [.xlsx])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: latest.path))
     }
 }
