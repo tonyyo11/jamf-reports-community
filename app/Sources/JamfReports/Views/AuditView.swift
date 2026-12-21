@@ -2550,15 +2550,9 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     .preferredColorScheme(.dark)
 }
 
-#Preview("Config Doctor, treat as shared, nothing held, with the dialog text") {
+#Preview("Config Doctor, treat as shared, nothing held, and the pinned-here row") {
     let workspace = URL(fileURLWithPath: "/workspace")
     let shown = SharedConfigPin.TreatAsShared(held: [], review: [])
-    let held = SharedConfigPin.TreatAsShared(
-        held: [SharedConfigPin.Drift(
-            key: .brandingLogoPath, pinned: "", current: "/Library/Branding/logo.png",
-            pinnedIsNote: true)],
-        review: [SharedConfigPin.ReviewEntry(
-            key: .notifyURL, current: "hooks.example.com (a1b2c3d4)", currentToken: "a1b2c3d4")])
     return Card(padding: 0) {
         VStack(alignment: .leading, spacing: 0) {
             DoctorRowView(
@@ -2566,10 +2560,6 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
                     shown, profile: "team-reports", workspace: workspace),
                 onAction: { _ in })
             DoctorRowView(row: ConfigDoctorService.pinnedHereRow(), onAction: { _ in })
-            Text(AuditView.treatAsSharedMessage(held))
-                .font(.callout)
-                .padding(16)
-                .frame(maxWidth: 420, alignment: .leading)
         }
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
@@ -2577,6 +2567,21 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     .padding(.vertical)
     .background(Theme.Colors.winBG)
     .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, treat as shared, the confirmation's text") {
+    let held = SharedConfigPin.TreatAsShared(
+        held: [SharedConfigPin.Drift(
+            key: .brandingLogoPath, pinned: "", current: "/Library/Branding/logo.png",
+            pinnedIsNote: true)],
+        review: [SharedConfigPin.ReviewEntry(
+            key: .notifyURL, current: "hooks.example.com (a1b2c3d4)", currentToken: "a1b2c3d4")])
+    return Text(AuditView.treatAsSharedMessage(held))
+        .font(.callout)
+        .padding(20)
+        .frame(width: 440, alignment: .leading)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Config Doctor, treat as shared, German text") {
