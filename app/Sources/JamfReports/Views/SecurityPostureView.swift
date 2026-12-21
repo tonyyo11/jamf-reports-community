@@ -976,14 +976,26 @@ struct ScoreBreakdownList: View {
         .preferredColorScheme(.dark)
 }
 
-/// The whole screen with SIP read on 1 of the fleet's Macs: the note under the score ring's
-/// breakdown, in the hero card beside the ring.
+/// The whole screen with SIP read on 1 of the fleet's Macs (the tile, the action counts and the
+/// score's note agree): the note sits under the SIP row of the breakdown in the hero card.
 #Preview("Security Posture: SIP reported by one Mac") {
-    var snapshot = DemoData.securityPostureSnapshot
-    let sip = SecurityScoreFactor(.sip, weight: 10).key
-    snapshot.scoreMeasures[sip] = SecurityScoreMeasure(
-        passing: 1, evaluated: 1, notReported: snapshot.totalDevices - 1,
-        macs: snapshot.totalDevices)
+    let demo = DemoData.securityPostureSnapshot
+    let total = demo.totalDevices
+    var controls = demo.fleetCounts.controls
+    controls[.sip] = SecurityFleetCounts.Control(
+        level: .fail, on: 1, fail: 0, warning: 0, notReported: total - 1)
+    var measures = demo.scoreMeasures
+    measures[SecurityScoreFactor(.sip, weight: 10).key] = SecurityScoreMeasure(
+        passing: 1, evaluated: 1, notReported: total - 1, macs: total)
+    let snapshot = SecurityPostureService.Snapshot(
+        totalDevices: total, fileVaultEncrypted: demo.fileVaultEncrypted, sipEnabled: 1,
+        firewallEnabled: demo.firewallEnabled, gatekeeperEnabled: demo.gatekeeperEnabled,
+        osVersions: demo.osVersions, sourceFile: nil, snapshotDate: demo.snapshotDate,
+        fleetCounts: SecurityFleetCounts(
+            totalDevices: total, controls: controls,
+            fileVaultOffHardwareEncrypted: demo.fleetCounts.fileVaultOffHardwareEncrypted),
+        scoreFactors: demo.scoreFactors, scoreMeasures: measures, staleDays: demo.staleDays,
+        exposure: demo.exposure)
     return SecurityPostureView(pinned: snapshot)
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
