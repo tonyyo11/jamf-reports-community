@@ -10,20 +10,32 @@ final class ChecklistClassScanTests: XCTestCase {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Sources/JamfReports", isDirectory: true)
 
-    /// Matches per Swift file under `folder`, comment lines dropped as `PercentFormatTests` does.
+    private static let rawFileRead =
+        #"Data\(contentsOf|String\(contentsOf|contents\(atPath|contentsOfDirectory"#
+    private static let ownFlagMembership =
+        #"BinaryMissing\.(managed|isUnmanaged)\([^)]*managedState|keeps\(managedText"#
+    private static let managedOffReading = #"\.reading\(\.managed, *\.off\)"#
+    private static let literalFont = #"\.font\(\.system\(size:"#
+    private static let literalColorOrRadius = #"Color\(hex:|cornerRadius: *[0-9]"#
+
+    /// The matches of `pattern` in `source`, comment lines dropped as `PercentFormatTests` does.
+    /// The scan and its fixtures call this one function.
+    static func hits(_ pattern: String, in source: String) throws -> Int {
+        let text = source.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.drop { $0 == " " }.hasPrefix("//") }
+            .joined(separator: "\n")
+        return try NSRegularExpression(pattern: pattern)
+            .numberOfMatches(in: text, range: NSRange(location: 0, length: text.utf16.count))
+    }
+
+    /// Matches per Swift file under `folder`.
     private func counts(_ pattern: String, in folder: String = "") throws -> [String: Int] {
-        let regex = try NSRegularExpression(pattern: pattern)
         let root = Self.sources.appendingPathComponent(folder, isDirectory: true)
         let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: root.path))
         var found: [String: Int] = [:]
         for case let relative as String in walker where relative.hasSuffix(".swift") {
             let file = root.appendingPathComponent(relative)
-            let text = try String(contentsOf: file, encoding: .utf8)
-                .split(separator: "\n", omittingEmptySubsequences: false)
-                .filter { !$0.drop { $0 == " " }.hasPrefix("//") }
-                .joined(separator: "\n")
-            let hits = regex.numberOfMatches(
-                in: text, range: NSRange(location: 0, length: text.utf16.count))
+            let hits = try Self.hits(pattern, in: String(contentsOf: file, encoding: .utf8))
             if hits > 0 { found[folder.isEmpty ? relative : "\(folder)/\(relative)"] = hits }
         }
         return found
@@ -42,8 +54,7 @@ final class ChecklistClassScanTests: XCTestCase {
     /// Class 5: a workspace read without `BoundedFile` follows links and pipes and has no size cap.
     func testNoRawFileReadAppearsOutsideTheBaseline() throws {
         assertNoGrowth(
-            try counts(
-                #"Data\(contentsOf|String\(contentsOf|contents\(atPath|contentsOfDirectory"#),
+            try counts(Self.rawFileRead),
             ChecklistScanBaselines.rawFileReads,
             "read a workspace file through BoundedFile or confinedFolder (class 5)")
     }
@@ -53,12 +64,11 @@ final class ChecklistClassScanTests: XCTestCase {
     /// reading, to decide who is left out brings back the two-rules split.
     func testNoScreenLeavesAMacOutByTheRecordsOwnFlag() throws {
         assertNoGrowth(
-            try counts(
-                #"BinaryMissing\.(managed|isUnmanaged)\([^)]*managedState|keeps\(managedText"#),
+            try counts(Self.ownFlagMembership),
             ChecklistScanBaselines.ownFlagMembership,
             "ask UnmanagedKeys through FleetScope.partition(_:keys:) or keeps(_:keys:)")
         assertNoGrowth(
-            try counts(#"\.reading\(\.managed, *\.off\)"#),
+            try counts(Self.managedOffReading),
             ChecklistScanBaselines.managedOffReadings,
             "membership is FleetScope.keptPredicate, not the Managed-off reading")
     }
@@ -66,11 +76,58 @@ final class ChecklistClassScanTests: XCTestCase {
     /// Class 20: fonts, colors and radii come from `Theme`, so one change reaches every screen.
     func testNoLiteralFontColorOrRadiusAppearsInViews() throws {
         assertNoGrowth(
-            try counts(#"\.font\(\.system\(size:"#, in: "Views"),
+            try counts(Self.literalFont, in: "Views"),
             ChecklistScanBaselines.literalFonts, "use Theme.Fonts (class 20)")
         assertNoGrowth(
-            try counts(#"Color\(hex:|cornerRadius: *[0-9]"#, in: "Views"),
+            try counts(Self.literalColorOrRadius, in: "Views"),
             ChecklistScanBaselines.literalColorsAndRadii,
             "use Theme.Colors and the radii in Theme.Metrics (class 20)")
+    }
+
+    // MARK: - Fixtures: assertNoGrowth only fails above a baseline, so a pattern that matched
+    // nothing would pass every test above.
+
+    func testEachPatternMatchesAKnownBadLine() throws {
+        let bad: [(String, String)] = [
+            (Self.rawFileRead, "let d = try Data(contentsOf: url)"),
+            (Self.rawFileRead, "let s = try String(contentsOf: url, encoding: .utf8)"),
+            (Self.rawFileRead, "let d = FileManager.default.contents(atPath: path)"),
+            (Self.rawFileRead, "let l = try fm.contentsOfDirectory(at: dir)"),
+            (Self.ownFlagMembership, "BinaryMissing.isUnmanaged(r, managedState: row.managed)"),
+            (Self.ownFlagMembership, "rows.filter { scope.keeps(managedText: $0.managed) }"),
+            (Self.managedOffReading, "if row.reading(.managed, .off) { skip() }"),
+            (Self.literalFont, "Text(x).font(.system(size: 12, weight: .medium))"),
+            (Self.literalColorOrRadius, "Rectangle().fill(Color(hex: 0x111827))"),
+            (Self.literalColorOrRadius, "RoundedRectangle(cornerRadius: 8)"),
+        ]
+        for (pattern, line) in bad {
+            XCTAssertEqual(try Self.hits(pattern, in: line), 1, line)
+        }
+    }
+
+    func testEachPatternPassesAKnownGoodLine() throws {
+        let good: [(String, String)] = [
+            (Self.rawFileRead, "let d = try BoundedFile.read(url, limit: limit)"),
+            (Self.ownFlagMembership, "let kept = FleetScope.partition(rows, keys: keys)"),
+            (Self.managedOffReading, "if row.reading(.managed, .on) { count += 1 }"),
+            (Self.literalFont, "Text(x).font(Theme.Fonts.mono(12))"),
+            (Self.literalFont, "Text(x).font(.callout)"),
+            (Self.literalColorOrRadius, "Rectangle().fill(Theme.Colors.fg)"),
+            (Self.literalColorOrRadius, "RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius)"),
+        ]
+        for (pattern, line) in good {
+            XCTAssertEqual(try Self.hits(pattern, in: line), 0, line)
+        }
+    }
+
+    /// A comment that quotes the call is not the call; an indented one is dropped too.
+    func testACommentLineIsNotAHit() throws {
+        let source = """
+            // let d = try Data(contentsOf: url)
+                /// `Color(hex:)` is the literal spelling
+            let d = try Data(contentsOf: url)
+            """
+        XCTAssertEqual(try Self.hits(Self.rawFileRead, in: source), 1)
+        XCTAssertEqual(try Self.hits(Self.literalColorOrRadius, in: source), 0)
     }
 }
