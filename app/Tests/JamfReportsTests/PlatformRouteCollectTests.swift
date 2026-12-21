@@ -394,7 +394,7 @@ final class PlatformRouteCollectTests: XCTestCase {
         let environment = EnvironmentProfiles(
             jamfPro: "x", platform: "x", source: .profilesBlock)
         XCTAssertEqual(environment.platformRoute(workspace: ws, platformPinAllows: false),
-                       .unavailable(EnvironmentProfiles.heldPlatformReason))
+                       .unavailable(.held))
         let own = EnvironmentProfiles(jamfPro: ws, platform: ws, source: .profilesBlock)
         XCTAssertEqual(own.platformRoute(workspace: ws, platformPinAllows: false), .profile(ws))
     }

@@ -203,7 +203,7 @@ final class ProfilesConfigWriterTests: XCTestCase {
         let after = try environment()
         XCTAssertNil(after.platform)
         XCTAssertEqual(after.platformRoute(workspace: ws, platformPinAllows: true),
-                       .unavailable(EnvironmentProfiles.noPlatformReason))
+                       .unavailable(.noProfile))
         XCTAssertNil(after.refusal(workspace: ws))
     }
 

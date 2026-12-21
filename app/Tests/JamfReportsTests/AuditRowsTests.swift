@@ -150,16 +150,15 @@ final class AuditRowsTests: XCTestCase {
     /// A Platform profile that is named and unusable here (invalid, or changed by a peer and not
     /// confirmed) is not "no findings"; only no Platform profile at all leaves nothing to run.
     func testAnUnusablePlatformProfileMakesThePlatformChecksUnknown() {
-        for reason in [EnvironmentProfiles.invalidPlatformReason,
-                       EnvironmentProfiles.heldPlatformReason] {
+        for reason in [PlatformUnavailable.invalidName, .held] {
             XCTAssertEqual(
                 AuditRows.platformSource(
                     route: .unavailable(reason), workspace: "example", collectSkip: []),
-                .unknown, reason)
+                .unknown, reason.reason)
         }
         XCTAssertEqual(
             AuditRows.platformSource(
-                route: .unavailable(EnvironmentProfiles.noPlatformReason),
+                route: .unavailable(.noProfile),
                 workspace: "example", collectSkip: []),
             .inAudit)
     }
@@ -177,7 +176,7 @@ final class AuditRowsTests: XCTestCase {
         XCTAssertTrue(PlatformRoute.profile("example-platform").runsSeparately(from: "example"))
         XCTAssertFalse(PlatformRoute.profile("example").runsSeparately(from: "example"))
         XCTAssertFalse(PlatformRoute.workspaceProfile.runsSeparately(from: "example"))
-        XCTAssertFalse(PlatformRoute.unavailable("none").runsSeparately(from: "example"))
+        XCTAssertFalse(PlatformRoute.unavailable(.noProfile).runsSeparately(from: "example"))
     }
 
     /// A Platform API workspace (both slots its own profile) and one with no block take no

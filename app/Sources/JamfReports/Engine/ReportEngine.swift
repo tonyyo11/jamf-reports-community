@@ -2742,7 +2742,7 @@ struct ReportEngine: Sendable {
         var platformAuth: ProfileAuthMethod.Resolved?
         switch platformRoute(environment: environment, workspace: workspace) {
         case .workspaceProfile: break
-        case .unavailable(let reason): run.unavailable = reason
+        case .unavailable(let reason): run.unavailable = reason.reason
         case .profile(let named) where named == profile: break
         case .profile(let named):
             run.profile = named

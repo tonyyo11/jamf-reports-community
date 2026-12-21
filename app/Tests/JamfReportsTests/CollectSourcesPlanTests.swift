@@ -339,9 +339,9 @@ final class CollectSourcesPlanTests: XCTestCase {
         XCTAssertEqual(orgLevel.auth?.authMethod, "oauth2")
         XCTAssertEqual(orgLevel.unavailable, EnvironmentProfiles.organizationLevelPlatformReason)
         let gone = EnvironmentProfiles.platformInputs(
-            route: .unavailable("why"), workspace: "ws", workspaceAuth: own, resolve: resolve)
+            route: .unavailable(.held), workspace: "ws", workspaceAuth: own, resolve: resolve)
         XCTAssertEqual(gone.auth?.authMethod, "oauth2")
-        XCTAssertEqual(gone.unavailable, "why")
+        XCTAssertEqual(gone.unavailable, EnvironmentProfiles.heldPlatformReason)
         XCTAssertEqual(asked, ["ws-API"])
     }
 

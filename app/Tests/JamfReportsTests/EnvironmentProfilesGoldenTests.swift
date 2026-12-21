@@ -178,7 +178,7 @@ final class EnvironmentProfilesGoldenTests: XCTestCase {
         let cases: [(old: String, kind: ProfilesConfigWriter.NewWorkspace, auth: String,
                      product: JamfCLIProduct, platform: PlatformRoute?)] = [
             ("pro-oauth", .init(), "oauth2", .pro,
-             .unavailable(EnvironmentProfiles.noPlatformReason)),
+             .unavailable(.noProfile)),
             ("pro-platform", .init(platform: true), "platform", .pro, .profile(workspace)),
             // A Jamf School environment never reads the platform slot.
             ("school-primary", .init(school: true), "apikey", .school, nil),

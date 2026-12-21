@@ -305,14 +305,36 @@ enum PlatformRoute: Equatable, Sendable {
     case workspaceProfile
     /// The `platform` slot's profile.
     case profile(String)
-    /// The block leaves them out; the text is the `[skip]` and `[plan]` reason.
-    case unavailable(String)
+    /// The block leaves them out, for the reason named (its text is the `[skip]` and `[plan]`
+    /// line's).
+    case unavailable(PlatformUnavailable)
 
     /// They run as another profile than `workspace`'s own, so that profile's checks (the Platform
     /// part of `pro audit`) are not in the workspace profile's answers.
     func runsSeparately(from workspace: String) -> Bool {
         if case .profile(let named) = self { return named != workspace }
         return false
+    }
+}
+
+/// Why a `profiles:` block leaves the Platform kinds out. A case, not its sentence: a screen that
+/// must tell "no Platform profile at all" from "one that is named and unusable" asks the case.
+enum PlatformUnavailable: Equatable, Sendable {
+    /// The block names no Platform profile.
+    case noProfile
+    /// `profiles.platform` is not a usable profile name.
+    case invalidName
+    /// A peer changed `profiles.platform` in the shared config.yaml and this Mac has not
+    /// confirmed it.
+    case held
+
+    /// The `[skip]` and `[plan]` sentence; English, it is logged.
+    var reason: String {
+        switch self {
+        case .noProfile: EnvironmentProfiles.noPlatformReason
+        case .invalidName: EnvironmentProfiles.invalidPlatformReason
+        case .held: EnvironmentProfiles.heldPlatformReason
+        }
     }
 }
 
@@ -333,7 +355,7 @@ extension EnvironmentProfiles {
     ) -> (auth: ProfileAuthMethod.Resolved?, unavailable: String?) {
         switch route {
         case .workspaceProfile: return (workspaceAuth, nil)
-        case .unavailable(let reason): return (workspaceAuth, reason)
+        case .unavailable(let reason): return (workspaceAuth, reason.reason)
         case .profile(let named):
             guard named != workspace else { return (workspaceAuth, nil) }
             let auth = resolve(named)
@@ -349,12 +371,12 @@ extension EnvironmentProfiles {
     /// the Jamf Pro slot, which the same file could set to match.
     func platformRoute(workspace: String, platformPinAllows: Bool) -> PlatformRoute {
         guard source == .profilesBlock else { return .workspaceProfile }
-        guard let platform else { return .unavailable(Self.noPlatformReason) }
+        guard let platform else { return .unavailable(.noProfile) }
         guard ProfileService.isValid(platform) else {
-            return .unavailable(Self.invalidPlatformReason)
+            return .unavailable(.invalidName)
         }
         guard platformPinAllows || platform == workspace else {
-            return .unavailable(Self.heldPlatformReason)
+            return .unavailable(.held)
         }
         return .profile(platform)
     }
