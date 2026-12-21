@@ -51,7 +51,7 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
         XCTAssertEqual(lines.all, [
             "[warn] the ea-results snapshot is 3 MB, over the 2 MB this Mac reads: "
-                + "the tabs that use it are left out",
+                + "its data is left out of the tabs",
         ])
 
         BoundedFile.resetSizeRefusals()
@@ -123,7 +123,7 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         try fm.createDirectory(at: newest, withIntermediateDirectories: true)
         let skip = "[skip] iBeacons: the school-ibeacons snapshot was not read: %@; left out"
         let warn = "[warn] the school-ibeacons snapshot was not read: %@: "
-            + "the tabs that use it are left out"
+            + "its data is left out of the tabs"
 
         // A refusal an earlier report left behind, which this report must not repeat.
         let stale = data.appendingPathComponent("stale-kind/stale-kind_20260101T000000.json")
@@ -178,7 +178,7 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         ReportEngine.reportSizeRefusals(artifact: "tabs", onLine: lines.add)
         XCTAssertEqual(lines.all, [
             "[warn] the policy-status snapshot was not read: not a regular file: "
-                + "the tabs that use it are left out",
+                + "its data is left out of the tabs",
         ])
     }
 
@@ -221,7 +221,7 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         }
         XCTAssertEqual(lines.all, [
             "[warn] the policy-status snapshot was not read: not a regular file: "
-                + "the tabs that use it are left out",
+                + "its data is left out of the tabs",
         ])
     }
 

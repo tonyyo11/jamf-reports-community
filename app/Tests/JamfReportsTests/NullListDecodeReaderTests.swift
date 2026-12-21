@@ -275,7 +275,8 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
             return ReportEngine(config: ReportConfig().withDefaults(), dataDir: dir)
                 .osAdoptionBarData(summaries: [day]) != nil
         }
-        XCTAssertEqual(try chartExists("null"), try chartExists("[]"))
+        XCTAssertFalse(try chartExists("null"))
+        XCTAssertFalse(try chartExists("[]"))
     }
 
     func testTheExtensionAttributeSheetsDoNotWarnForANullDefinitionList() throws {

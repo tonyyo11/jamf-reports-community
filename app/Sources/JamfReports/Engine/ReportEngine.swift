@@ -3318,21 +3318,19 @@ struct ReportEngine: Sendable {
         artifact: String, clearsWhenNone: Bool = true,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
-        for other in BoundedFile.allOtherRefusals {
-            let text = "[warn] \(other.sentence): the \(artifact) that use it are left out"
+        // The data is omitted; a tab that also reads other snapshots may still be written.
+        func warn(_ sentence: String) {
+            let text = "[warn] \(sentence): its data is left out of the \(artifact)"
             AppLogger.report.warning("\(text, privacy: .private)")
             onLine?(.init(timestamp: Date(), level: .warn, text: text))
         }
+        for other in BoundedFile.allOtherRefusals { warn(other.sentence) }
         let refusals = BoundedFile.allSizeRefusals
         guard !refusals.isEmpty else {
             if clearsWhenNone { AttentionLog.clear(.snapshotTooLarge) }
             return
         }
-        for refusal in refusals {
-            let text = "[warn] \(refusal.sentence): the \(artifact) that use it are left out"
-            AppLogger.report.warning("\(text, privacy: .private)")
-            onLine?(.init(timestamp: Date(), level: .warn, text: text))
-        }
+        for refusal in refusals { warn(refusal.sentence) }
         let kinds = refusals.map(\.kind).joined(separator: ", ")
         AttentionLog.raise(
             .snapshotTooLarge,
