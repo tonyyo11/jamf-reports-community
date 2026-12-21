@@ -108,12 +108,16 @@ final class NullListMobileReaderTests: NullListSnapshotCase {
 /// stays unreadable.
 final class NullListScanReaderTests: NullListSnapshotCase {
 
-    func testTheDuplicateSerialsTableReadsANullFileAsNoDuplicates() throws {
+    /// `duplicate-serials` has no captured empty form, and "no duplicates" is a verdict the screen
+    /// states: a `null` file is an unreadable one, `[]` the answer with no duplicates.
+    func testTheDuplicateSerialsTableDoesNotReadANullFileAsNoDuplicates() throws {
         try save("duplicate-serials", "null")
-        let snapshot = DuplicateSerialService.load(dataDir: dataDir)
-        XCTAssertFalse(snapshot.readFailed, "no duplicates is not a failed read")
-        XCTAssertTrue(snapshot.isDetected)
-        XCTAssertEqual(snapshot.groups.count, 0)
+        XCTAssertTrue(DuplicateSerialService.load(dataDir: dataDir).readFailed)
+        try save("duplicate-serials", "[]", stamp: "20261202T060000")
+        let clean = DuplicateSerialService.load(dataDir: dataDir)
+        XCTAssertFalse(clean.readFailed)
+        XCTAssertTrue(clean.isDetected)
+        XCTAssertEqual(clean.groups.count, 0)
     }
 
     func testTheDDMCountReadsANullComputersListAsNoComputers() throws {
@@ -410,9 +414,10 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
         XCTAssertNil(SecurityRiskRow.rows(from: Data("nul".utf8)))
     }
 
-    /// The Analyze Groups list is jamf-cli's stdout, saved as printed: `null` is an analysis that
-    /// found no unused group, which is a count of 0, where an unreadable file is no count.
-    func testANullGroupAnalysisIsAnAnalysisThatFoundNothingUnused() throws {
+    /// The Analyze Groups list is jamf-cli's stdout, saved as printed, with no captured empty
+    /// form: `[]` is an analysis that found no unused group (a count of 0), and `null` is a file
+    /// nobody can read, which gives no count, never "nothing unused".
+    func testANullGroupAnalysisIsNotAnAnalysisThatFoundNothingUnused() throws {
         let groups = try file("classic-computer-groups", "[]")
         let null = GroupInventoryService.load(
             searchesURL: nil, computerGroupsURL: groups, mobileGroupsURL: nil,
@@ -421,7 +426,7 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
             searchesURL: nil, computerGroupsURL: groups, mobileGroupsURL: nil,
             analysisURL: try file("group-tools-analyze", "[]"))
         XCTAssertEqual(empty.unusedGroupCount, 0)
-        XCTAssertEqual(null.unusedGroupCount, empty.unusedGroupCount)
+        XCTAssertNil(null.unusedGroupCount)
     }
 }
 

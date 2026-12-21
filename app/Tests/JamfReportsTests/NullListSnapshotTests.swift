@@ -59,6 +59,70 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
         try save("computers", "nul")
         XCTAssertThrowsError(try dashboard().loadLatestJSON(names: ["computers"]))
     }
+
+    /// The kinds whose empty list is `[]`: the app writes the file, or saves the command's empty
+    /// answer as `[]`. A `null` there is a damaged file, so the loader refuses it as it did before
+    /// `null` read as no rows, and its sheet fails instead of showing a clean scan. The same
+    /// bytes are refused by the readers of these kinds (`PatchStatusService`, the scan services).
+    func testTheLoaderRefusesANullFileOfAKindTheAppWrites() throws {
+        for kind in ReportEngine.emptyIsNeverNullKinds.sorted() {
+            try save(kind, "null")
+            XCTAssertThrowsError(
+                try dashboard().loadLatestJSON(names: [kind]), "\(kind): null is not no rows")
+            try save(kind, "[]", stamp: "20261202T060000")
+            XCTAssertEqual(
+                (try dashboard().loadLatestJSON(names: [kind]) as? [Any])?.count, 0,
+                "\(kind): [] is no rows")
+        }
+    }
+
+    /// The five kinds the layer-32 review named, and the two a failed check scan and an audit save,
+    /// are all in the set: a kind added to the app's writers joins it or is argued out of it here.
+    func testTheKindsTheAppWritesAreInTheStrictSet() {
+        XCTAssertEqual(
+            ReportEngine.emptyIsNeverNullKinds,
+            ["patch-device-failures", "update-device-failures", "ddm-device-status",
+             "mdm-command-health", "compliance-devices", "compliance-rules", "audit",
+             ReportEngine.platformAuditKind])
+    }
+
+    func testTheTypedLoaderRefusesANullFileOfAKindTheAppWrites() throws {
+        for kind in ReportEngine.emptyIsNeverNullKinds.sorted() {
+            try save(kind, "null")
+            XCTAssertNil(
+                try dashboard().loadLatestTyped(names: [kind], as: [DeviceComplianceRow].self),
+                "\(kind): null is not no rows")
+        }
+    }
+
+    /// The scan the HTML report reads: a `null` patch or update failures file is a damaged one,
+    /// named as unreadable, not a scan that found no failures.
+    func testTheHtmlFailureScansNameANullFileAsUnreadable() throws {
+        try save("patch-device-failures", "null")
+        try save("update-device-failures", "null")
+        let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.patchFailures.isEmpty)
+        XCTAssertEqual(Set(inputs.unreadableFailureScans), ["patch", "update"])
+    }
+
+    /// The tab says the scan could not be read, as it does for a file a read refused, and shows no
+    /// failure rows.
+    func testTheWorkbookSaysTheFailureScansCouldNotBeReadForANullFile() throws {
+        try save("patch-device-failures", "null")
+        try save("update-device-failures", "null")
+        let workbook = Workbook()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: workbook)
+        try dash.writePatchFailures()
+        try dash.writeUpdateFailures()
+        for sheet in ["Patch Failures", "Update Failures"] {
+            let cells = (workbook.sheet(named: sheet)?.dedupedCells ?? []).compactMap {
+                if case let .string(text) = $0.value { return text } else { return nil }
+            }
+            XCTAssertTrue(cells.contains(CoreDashboard.scanUnreadableText), sheet)
+        }
+    }
 }
 
 /// The readers that take a saved list as a fact: the fleet sides, the scope keys, the site check

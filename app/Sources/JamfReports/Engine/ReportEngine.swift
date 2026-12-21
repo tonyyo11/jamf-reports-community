@@ -2166,6 +2166,21 @@ struct ReportEngine: Sendable {
     /// The kinds `pro audit` writes; with no findings it prints nothing and exits 0.
     static let auditKinds: Set<String> = ["audit", platformAuditKind]
 
+    /// Kinds whose empty list is `[]`, never `null`: the app writes the file (the failure scans,
+    /// the per-device scan, the merged benchmark payload) or saves the command's empty answer as
+    /// `[]` (`auditPayload`). A saved `null` there is a damaged or unfinished file, so no reader
+    /// takes it as no rows or as checks that completed with no findings.
+    static let emptyIsNeverNullKinds: Set<String> = auditKinds.union([
+        "patch-device-failures", "update-device-failures", "ddm-device-status",
+        "mdm-command-health", "compliance-devices", "compliance-rules",
+    ])
+
+    /// `data` for a decode of the list a snapshot of `kinds` holds: a `null` file reads as no rows
+    /// except for a kind in `emptyIsNeverNullKinds`, which keeps its bytes and fails the decode.
+    static func listBytes(_ data: Data, kinds: [String]) -> Data {
+        kinds.contains(where: emptyIsNeverNullKinds.contains) ? data : data.nullAsEmptyList
+    }
+
     /// Kinds Jamf Account cannot grant a tenant-level Platform API integration: it offers neither
     /// the Compliance Benchmarks nor the Blueprints permission at that level.
     static let environmentLevelKinds: Set<String> = [

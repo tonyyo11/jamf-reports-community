@@ -252,7 +252,7 @@ extension HtmlReport {
             rows("App status", ["app-status"]), uniqueKey: "unique_apps")
         inputs.deviceCompliance = complianceRows()
         /// A failure scan's rows. An empty list is no failures; a file there that cannot be
-        /// read, or is not a list of rows, is named in `unreadableFailureScans` instead, beside
+        /// read, holds `null` or is not a list of rows, is named in `unreadableFailureScans`, beside
         /// the rows another file of the same scan holds.
         func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
             var unreadable = false
@@ -263,8 +263,7 @@ extension HtmlReport {
                       let object = try? JSONSerialization.jsonObject(
                         with: data, options: .fragmentsAllowed)
                 else { unreadable = true; continue }
-                // jamf-cli prints `null` for an empty list.
-                if object is NSNull { continue }
+                // The app writes `[]` for a clean scan, so `null` is a damaged file, not no failures.
                 guard let parsed = object as? [[String: Any]] else { unreadable = true; continue }
                 guard !parsed.isEmpty else { continue }
                 sources.append(
@@ -281,12 +280,14 @@ extension HtmlReport {
                 scan: "update"))
         inputs.auditFindings = rows("Audit", ["audit-findings", "audit"])
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
-            // Not `rows`: an empty list is the checks all passing, not a missing snapshot.
+            // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
+            // file is neither: the empty answer is `[]`, so `null` is not read.
             let kind = ReportEngine.platformAuditKind
             if let url = newestSnapshotURL(kind: kind),
                let data = BoundedFile.readLogged(url, inside: dataDir),
                let platform = (try? JSONSerialization.jsonObject(
-                   with: data, options: .fragmentsAllowed)).flatMap(ReportEngine.recordRows(of:)) {
+                   with: data, options: .fragmentsAllowed))
+                    .flatMap({ $0 is NSNull ? nil : ReportEngine.recordRows(of: $0) }) {
                 sources.append(.init(
                     label: "Platform audit checks", kind: kind,
                     date: FileManager.snapshotDate(of: url)))

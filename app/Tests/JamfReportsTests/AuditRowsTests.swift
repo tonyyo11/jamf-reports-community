@@ -313,15 +313,18 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertFalse(try auditSheet().contains(AuditRows.platformNotReadNote))
     }
 
-    /// jamf-cli prints `null` for a list with no rows: the same answer as `[]`.
-    func testASavedNullIsTheChecksAllPassing() throws {
+    /// The Platform audit's empty answer is `[]`. A saved `null` is a file nobody can read, so it
+    /// is said as not read in the HTML report and the workbook, never as the checks all passing.
+    func testASavedNullIsNotTheChecksAllPassing() throws {
         let dir = dataDir.appendingPathComponent(ReportEngine.platformAuditKind, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try Data("null".utf8).write(to: dir.appendingPathComponent(
             "\(ReportEngine.platformAuditKind)_20261201T060000.json"))
         let inputs = try htmlInputs()
-        XCTAssertFalse(inputs.platformAuditNotRead)
+        XCTAssertTrue(inputs.platformAuditNotRead)
+        XCTAssertNil(inputs.platformAuditStamp)
         XCTAssertEqual(inputs.auditFindings.count, 1)
+        XCTAssertTrue(try auditSheet().contains(AuditRows.platformNotReadNote))
     }
 
     func testPlatformRowsJoinTheFindings() throws {
