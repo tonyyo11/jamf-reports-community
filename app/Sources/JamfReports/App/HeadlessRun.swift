@@ -1117,6 +1117,11 @@ private func configRefusalLine(_ error: Error) -> String {
 /// masked as a shared log is (the home folder's user name, a host, an address) before it is
 /// escaped; no profile is seeded, because the profile and workspace names are what the person
 /// reads `check` for.
+private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
+    let shared = LogRedactor.redactedForSharing(text, profile: nil)
+    CLIRun.write(CLIRun.terminalSafe(shared) + "\n", to: stream)
+}
+
 /// `jamf-reports treat-as-shared`: lists what this Mac's first pin for a workspace that looks
 /// local would hold, and saves it only with `apply`. Nothing in config.yaml changes.
 func runTreatAsShared(
@@ -1137,6 +1142,14 @@ func runTreatAsShared(
         return 1
     }
     guard let shown else {
+        // A pin file that exists but cannot be read is not "already pinned": say so and fail.
+        if SharedConfigPin.check(profile: profile, appSupport: appSupport, persist: false)
+            .pinned == nil {
+            checkLine("[error] This Mac's pin for \(ConfigSchema.displayText(profile)) cannot be "
+                + "read, so nothing was changed. `jamf-reports check --profile \(profile)` says "
+                + "why.", to: .standardError)
+            return 1
+        }
         checkLine("[ok] This Mac already pins \(ConfigSchema.displayText(profile)); nothing to do.")
         return 0
     }
@@ -1160,11 +1173,6 @@ func runTreatAsShared(
     checkLine("[ok] \(ConfigSchema.displayText(profile)) is pinned on this Mac. Held values "
         + "wait for a Confirm in Config Doctor.")
     return 0
-}
-
-private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
-    let shared = LogRedactor.redactedForSharing(text, profile: nil)
-    CLIRun.write(CLIRun.terminalSafe(shared) + "\n", to: stream)
 }
 
 /// Render a `DoctorReport` as `check` output and turn it into an exit code.

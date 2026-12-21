@@ -35,30 +35,37 @@ extension ConfigDoctorService {
         if check.isLocal {
             guard let shown = try? SharedConfigPin.previewTreatAsShared(
                 profile: profile, appSupport: appSupport) else { return [] }
-            return [treatAsSharedRow(shown, workspace: workspace)]
+            return [treatAsSharedRow(shown, profile: profile, workspace: workspace)]
         }
         guard check.pinned != nil,
               !CloudStorage.isSharedStorage(workspace),
               ConfigLoader.sharedWorkspaceSwitch(workspace: workspace) != .enabled
         else { return [] }
-        return [DoctorRow(
+        return [pinnedHereRow()]
+    }
+
+    /// The row for a pin on a folder the app does not see as shared.
+    static func pinnedHereRow() -> DoctorRow {
+        DoctorRow(
             id: "shared_config.pinned_here",
             severity: .pass,
             title: L("Pinned on this Mac, though the folder is not seen as shared"),
             detail: L("This Mac pins this workspace's config.yaml, so a changed value that matters waits for your Confirm. The app does not see the folder as shared: the pin came from treating it as shared, or from a time it looked shared. It stays pinned on this Mac."),
-            hint: nil)]
+            hint: nil)
     }
 
     /// The row for a workspace this Mac does not pin and the app does not see as shared.
-    static func treatAsSharedRow(_ shown: SharedConfigPin.TreatAsShared, workspace: URL) -> DoctorRow {
+    static func treatAsSharedRow(
+        _ shown: SharedConfigPin.TreatAsShared, profile: String, workspace: URL
+    ) -> DoctorRow {
         DoctorRow(
             id: "shared_config.treat_as_shared",
             severity: .pass,
-            title: L("Not treated as a shared workspace on this Mac"),
-            detail: ([L("The app does not see this folder as shared, so a change to config.yaml by someone else takes effect on the next run. If other people write to it in a way the app cannot detect (File Sharing from this Mac, a sync tool that leaves no marker), treat it as shared: this Mac then holds what it holds the first time it sees a shared workspace.")]
+            title: L("Optional: treat this workspace as shared on this Mac"),
+            detail: ([L("The app does not see this folder as shared, so a change to config.yaml by someone else takes effect on the next run. If other people write to it in a way the app cannot detect (File Sharing from this Mac, a sync tool that leaves no marker), treat it as shared: this Mac then keeps its own copy of the values that matter and asks you to Confirm a change before using it.")]
                 + treatAsSharedLines(shown, workspace: workspace)).joined(separator: "\n\n"),
             hint: L("It stays pinned on this Mac once saved. config.yaml is not changed and nothing is confirmed; a changed value waits for your Confirm."),
-            action: .treatAsShared(shown))
+            action: .treatAsShared(profile: profile, shown))
     }
 
     /// What saving would hold, then what it keeps in use, each key with its value and where a
@@ -67,14 +74,14 @@ extension ConfigDoctorService {
         _ shown: SharedConfigPin.TreatAsShared, workspace: URL
     ) -> [String] {
         let held = shown.held.map {
-            ([$0.key.rawValue, L("  held: \(sharedConfigValue($0.current))")]
+            ([$0.key.rawValue, L("  in config.yaml: \(sharedConfigValue($0.current))")]
                 + landsLine(of: $0.key, current: $0.current, workspace: workspace))
                 .joined(separator: "\n")
         }
         let review = shown.review.map { reviewText($0, workspace: workspace) }
         var lines: [String] = []
         if !held.isEmpty {
-            lines.append(L("Held until you confirm it, so every run and screen on this Mac uses the safe value:"))
+            lines.append(L("Held until you Confirm. Until then every screen, report and run on this Mac uses the safe value for the key (the workspace's Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no logo, and so on):"))
             lines += held
         }
         if !review.isEmpty {

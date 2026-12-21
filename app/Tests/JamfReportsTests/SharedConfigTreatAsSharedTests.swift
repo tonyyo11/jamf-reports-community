@@ -115,6 +115,18 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertFalse(storeExists)
     }
 
+    func testAValueTheListsDoNotShowChangedBetweenShowingAndSavingIsRefusedToo() throws {
+        try write("output:\n  file_prefix: \"team\"\n")
+        let shown = try XCTUnwrap(preview())
+        XCTAssertTrue(shown.held.isEmpty && shown.review.isEmpty, "nothing listed for this key")
+        try write("output:\n  file_prefix: \"other\"\n")
+        XCTAssertThrowsError(try SharedConfigPin.treatAsShared(
+            profile: profile, shown: shown, appSupport: appSupport)) {
+            XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown)
+        }
+        XCTAssertFalse(storeExists)
+    }
+
     func testAWorkspaceThisMacAlreadyPinsHasNothingToTreat() throws {
         try write("shared_workspace:\n  enabled: true\n")
         _ = SharedConfigPin.check(profile: profile, appSupport: appSupport)
@@ -148,7 +160,10 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertTrue(row.detail.contains(Key.brandingLogoPath.rawValue))
         XCTAssertTrue(row.detail.contains(Key.notifyURL.rawValue))
         XCTAssertFalse(row.detail.contains("hooks.example.com/a"), "the webhook is never shown")
-        guard case .treatAsShared(let shown)? = row.action else { return XCTFail("no action") }
+        guard case .treatAsShared(let named, let shown)? = row.action else {
+            return XCTFail("no action")
+        }
+        XCTAssertEqual(named, profile, "the action names the workspace the row was built for")
         XCTAssertEqual(shown.held.map(\.key), [.brandingLogoPath])
         XCTAssertFalse(storeExists, "showing the row saves nothing")
     }
@@ -186,6 +201,17 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertTrue(storeExists)
         XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 0,
                        "already pinned is not an error")
+    }
+
+    func testTheCommandSaysAPinItCannotReadIsNotAlreadyPinned() throws {
+        try write(try proConfig())
+        let store = try XCTUnwrap(
+            SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport))
+        try fileManager.createDirectory(
+            at: store.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("not a pin".utf8).write(to: store)
+        XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 1)
+        XCTAssertEqual(try Data(contentsOf: store), Data("not a pin".utf8), "left as it was")
     }
 
     func testTheCommandRefusesAConfigThatCannotBeReadAndSavesNothing() {

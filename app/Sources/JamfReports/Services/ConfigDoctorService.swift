@@ -39,7 +39,7 @@ enum DoctorAction: Sendable, Equatable {
     case reduceAccountNames(profile: String)
     /// Save this Mac's first pin for a workspace that looks local, after a confirmation, only
     /// while what it would hold is still what the row listed (`SharedConfigPin.treatAsShared`).
-    case treatAsShared(SharedConfigPin.TreatAsShared)
+    case treatAsShared(profile: String, SharedConfigPin.TreatAsShared)
 }
 
 /// The full result of a config-doctor run, with per-severity counts.
@@ -1110,6 +1110,8 @@ struct CloudStorageInputs: Sendable {
     var sharedStorageOf: @Sendable (URL) -> CloudStorage.SharedStorage? = {
         CloudStorage.provider(for: $0).map { .provider($0) }
     }
+    /// The volume's own `volumeIsLocal` value; nil when it cannot be asked.
+    var volumeIsLocalOf: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume
 }
 
 extension ConfigDoctorService {
@@ -1195,7 +1197,8 @@ extension ConfigDoctorService {
     /// report modes that say nothing about who can write, so say so instead of staying silent.
     private static func ownershipUncheckedRows(_ inputs: CloudStorageInputs) -> [DoctorRow] {
         let path = inputs.workspaceRoot.path
-        guard WorkspaceRootStore.skipsOwnershipChecks(path) else { return [] }
+        guard WorkspaceRootStore.skipsOwnershipChecks(
+            path, volumeIsLocal: inputs.volumeIsLocalOf) else { return [] }
         return [DoctorRow(
             id: "cloud.root_ownership_unchecked",
             severity: .warn,

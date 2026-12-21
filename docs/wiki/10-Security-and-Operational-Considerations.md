@@ -309,7 +309,7 @@ turn pinning off on a Mac that already pinned, and that setting is itself pinned
 a network volume and the marker files of Syncthing, Nextcloud, ownCloud and Resilio. A folder
 other people reach another way, such as File Sharing from this Mac or a sync tool that leaves no
 marker, looks local, so nothing is pinned there. Before a second Mac or person writes to it, use
-Config Doctor's "Treat this workspace as shared on this Mac…" button (or
+Config Doctor's "Treat as shared…" button, on the row titled "Optional: treat this workspace as shared on this Mac" (or
 `jamf-reports treat-as-shared --profile <name>`, which lists what would be held and saves only
 with `--apply`). It saves this Mac's first pin: `config.yaml` is not changed, nothing is
 confirmed, and the pin stays on this Mac. Each Mac that reaches the folder does this for itself,

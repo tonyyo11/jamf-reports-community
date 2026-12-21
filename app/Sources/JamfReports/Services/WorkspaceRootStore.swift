@@ -226,15 +226,26 @@ enum WorkspaceRootStore {
     /// about who can read the folder, so the checks below would only produce false refusals.
     /// Case-insensitive, like the deny-list: APFS is, by default. A mount under `/Volumes` or a
     /// File Provider folder is found by its path, and any other volume that is not local (NFS or
-    /// autofs elsewhere) by asking the volume. Shared storage as such is not the test: a sync
-    /// tool's folder and iCloud Desktop & Documents are local, with real owners and modes.
+    /// autofs elsewhere) by asking the volume for its own `volumeIsLocal` value. A folder that
+    /// exists on a volume that cannot be asked is not shown to be local, so its checks are
+    /// skipped too and the Doctor says so. Shared storage as such is not the test: a sync tool's folder and iCloud Desktop
+    /// & Documents are local, with real owners and modes.
     static func skipsOwnershipChecks(
         _ path: String,
         volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume
     ) -> Bool {
-        let folded = path.lowercased()
+        // Where a link leads, as `validate` already passes it, so the Doctor's unresolved path
+        // gets the same answer as the save did.
+        let resolved = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        let folded = resolved.path.lowercased()
         if folded.hasPrefix("/volumes/") || folded.contains("/library/cloudstorage/") { return true }
-        return volumeIsLocal(URL(fileURLWithPath: path).resolvingSymlinksInPath()) == false
+        switch volumeIsLocal(resolved) {
+        case true?: return false
+        case false?: return true
+        // A folder that is not there has no owner to check, and `validate` says it is missing.
+        // One that is there but whose volume cannot be asked is not shown to be local.
+        case nil: return FileManager.default.fileExists(atPath: resolved.path)
+        }
     }
 
     /// Why a folder's owner or permissions make it unfit to hold fleet data, or nil.

@@ -244,7 +244,7 @@ struct AuditView: View {
     // Config Doctor (EPIC #182) — third "Config" segment.
     @State private var doctorReport: DoctorReport?
     /// The save the confirmation dialog asks about; set by the Config Doctor row's button.
-    @State private var pendingTreatAsShared: SharedConfigPin.TreatAsShared?
+    @State private var pendingTreatAsShared: PendingTreatAsShared?
 
     /// `selectedTab` lets a preview open the Hygiene tab.
     init(selectedTab: Int = 0) { _selectedTab = State(initialValue: selectedTab) }
@@ -440,11 +440,11 @@ struct AuditView: View {
             L("Treat this workspace as shared on this Mac?"),
             isPresented: treatAsSharedConfirmation, titleVisibility: .visible,
             presenting: pendingTreatAsShared
-        ) { shown in
-            Button(L("Treat as shared")) { runTreatAsShared(shown) }
+        ) { pending in
+            Button(L("Treat as shared")) { runTreatAsShared(pending) }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(Self.treatAsSharedMessage)
+        } message: { pending in
+            Text(Self.treatAsSharedMessage(pending.shown))
         }
     }
 
@@ -578,23 +578,27 @@ struct AuditView: View {
             }
         case .reduceAccountNames(let profile):
             Task { await workspace.requestAccountNameReduce(profile: profile) }
-        case .treatAsShared(let shown):
-            pendingTreatAsShared = shown
+        case .treatAsShared(let profile, let shown):
+            pendingTreatAsShared = PendingTreatAsShared(profile: profile, shown: shown)
         }
     }
 
     /// Runs one answer to a shared-config row off the main actor, says how it went, and reloads
     /// the Doctor and the banner.
     private func answerSharedConfig(
-        success: String, _ answer: @escaping @Sendable () throws -> Void
+        success: String,
+        changed: String = L("Not confirmed: the value changed since this row was shown"),
+        _ answer: @escaping @Sendable () throws -> Void
     ) {
         Task {
             do {
                 try await Task.detached { try answer() }.value
                 workspace.toast = Toast(message: success, style: .success)
             } catch SharedConfigPin.ConfirmError.changedSinceShown {
+                workspace.toast = Toast(message: changed, style: .warning)
+            } catch SharedConfigPin.ConfirmError.alreadyPinned {
                 workspace.toast = Toast(
-                    message: L("Not confirmed: the value changed since this row was shown"),
+                    message: L("Nothing to do: this Mac already pins this workspace"),
                     style: .warning)
             } catch SharedConfigPin.ConfirmError.configUnreadable {
                 workspace.toast = Toast(
@@ -639,7 +643,22 @@ struct AuditView: View {
         return L("This cannot be undone. It removes account names and purchasing details from the saved computer, mobile device, app and profile status and enrollment snapshots in \(folder), which other Macs read, from the copies retention moved to the workspace's archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared iPad users, the management account's name, real names, phone numbers, positions, rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and purchasing details (on Macs, all but the PO date). The assigned user's username and email stay. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached.")
     }
 
-    nonisolated static let treatAsSharedMessage = L("This Mac will hold what the row lists until you confirm it, and will hold any later change to a pinned value too. It stays pinned on this Mac: there is no way back from the app. config.yaml is not changed and nothing is confirmed.")
+    /// The dialog's text, from the lists the row showed: what is held, what stays in use for a
+    /// review, and the two facts that do not change (it stays pinned, nothing is written).
+    nonisolated static func treatAsSharedMessage(_ shown: SharedConfigPin.TreatAsShared) -> String {
+        var lines = [L("This stays pinned on this Mac: there is no way back from the app. config.yaml is not changed and nothing is confirmed.")]
+        if !shown.held.isEmpty {
+            lines.append(L("Held until you Confirm: \(shown.held.map(\.key.rawValue).joined(separator: ", "))"))
+        }
+        if !shown.review.isEmpty {
+            lines.append(L("Kept in use and listed for review: \(shown.review.map(\.key.rawValue).joined(separator: ", "))"))
+        }
+        if shown.held.isEmpty && shown.review.isEmpty {
+            lines.append(L("Nothing in config.yaml is held now."))
+        }
+        lines.append(L("A later change to a pinned value waits for your Confirm."))
+        return lines.joined(separator: "\n\n")
+    }
 
     private var treatAsSharedConfirmation: Binding<Bool> {
         Binding(
@@ -647,13 +666,22 @@ struct AuditView: View {
             set: { if !$0 { pendingTreatAsShared = nil } })
     }
 
-    /// The confirmation's button: saves the pin for the workspace shown, only while what it would
-    /// hold is still what the row listed.
-    private func runTreatAsShared(_ shown: SharedConfigPin.TreatAsShared) {
-        let profile = workspace.profile
-        answerSharedConfig(success: L("This workspace is now pinned on this Mac")) {
-            try SharedConfigPin.treatAsShared(profile: profile, shown: shown)
+    /// The confirmation's button: saves the pin for the workspace the row was built for, even if
+    /// another workspace is open by now, and only while what it would hold is still what the row
+    /// listed.
+    private func runTreatAsShared(_ pending: PendingTreatAsShared) {
+        answerSharedConfig(
+            success: L("This workspace is now pinned on this Mac"),
+            changed: L("Not saved: what would be held changed since this row was shown. Check the row, then try again")
+        ) {
+            try SharedConfigPin.treatAsShared(profile: pending.profile, shown: pending.shown)
         }
+    }
+
+    /// What the "Treat as shared" confirmation was opened for.
+    struct PendingTreatAsShared: Equatable {
+        let profile: String
+        let shown: SharedConfigPin.TreatAsShared
     }
 
     private var accountNameReduceConfirmation: Binding<Bool> {
@@ -2318,7 +2346,7 @@ private struct DoctorRowView: View {
         case .acknowledgeFirstSightReview(let entries):
             entries.count > 1 ? L("Confirm all") : L("Confirm")
         case .reduceAccountNames: L("Remove account names…")
-        case .treatAsShared: L("Treat this workspace as shared on this Mac…")
+        case .treatAsShared: L("Treat as shared…")
         }
     }
 
@@ -2511,7 +2539,8 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     let workspace = URL(fileURLWithPath: "/workspace")
     return Card(padding: 0) {
         DoctorRowView(
-            row: ConfigDoctorService.treatAsSharedRow(shown, workspace: workspace),
+            row: ConfigDoctorService.treatAsSharedRow(
+                shown, profile: "team-reports", workspace: workspace),
             onAction: { _ in })
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
@@ -2519,6 +2548,61 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     .padding(.vertical)
     .background(Theme.Colors.winBG)
     .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, treat as shared, nothing held, with the dialog text") {
+    let workspace = URL(fileURLWithPath: "/workspace")
+    let shown = SharedConfigPin.TreatAsShared(held: [], review: [])
+    let held = SharedConfigPin.TreatAsShared(
+        held: [SharedConfigPin.Drift(
+            key: .brandingLogoPath, pinned: "", current: "/Library/Branding/logo.png",
+            pinnedIsNote: true)],
+        review: [SharedConfigPin.ReviewEntry(
+            key: .notifyURL, current: "hooks.example.com (a1b2c3d4)", currentToken: "a1b2c3d4")])
+    return Card(padding: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            DoctorRowView(
+                row: ConfigDoctorService.treatAsSharedRow(
+                    shown, profile: "team-reports", workspace: workspace),
+                onAction: { _ in })
+            DoctorRowView(row: ConfigDoctorService.pinnedHereRow(), onAction: { _ in })
+            Text(AuditView.treatAsSharedMessage(held))
+                .font(.callout)
+                .padding(16)
+                .frame(maxWidth: 420, alignment: .leading)
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, treat as shared, German text") {
+    let row = DoctorRow(
+        id: "shared_config.treat_as_shared", severity: .pass,
+        title: "Optional: Diesen Arbeitsbereich auf diesem Mac als geteilt behandeln",
+        detail: "Die App erkennt diesen Ordner nicht als geteilt, daher gilt eine Änderung an "
+            + "config.yaml durch jemand anderen ab dem nächsten Lauf. Wenn andere Personen auf "
+            + "eine Weise darauf schreiben, die die App nicht erkennen kann (Dateifreigabe von "
+            + "diesem Mac, ein Synchronisierungswerkzeug ohne Markierung), behandeln Sie ihn als "
+            + "geteilt: Dieser Mac behält dann eine eigene Kopie der wichtigen Werte und bittet "
+            + "Sie, eine Änderung zu bestätigen, bevor sie verwendet wird.\n\n"
+            + "Zurückgehalten, bis Sie bestätigen:\n\nbranding.logo_path\n"
+            + "  in config.yaml: \"/Library/Branding/logo.png\"\n"
+            + "  Ziel:    /Library/Branding/logo.png (außerhalb dieses Arbeitsbereichs)",
+        hint: "Nach dem Speichern bleibt die Fixierung auf diesem Mac bestehen. config.yaml wird "
+            + "nicht geändert und nichts wird bestätigt; ein geänderter Wert wartet auf Ihre "
+            + "Bestätigung.",
+        action: .treatAsShared(
+            profile: "team-reports", SharedConfigPin.TreatAsShared(held: [], review: [])))
+    return Card(padding: 0) { DoctorRowView(row: row, onAction: { _ in }) }
+        .padding(.horizontal, Theme.Metrics.pagePadH)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .padding(.vertical)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
 }
 
 /// The row `ConfigDoctorService.run` builds for a config.yaml that does not read: the reason in

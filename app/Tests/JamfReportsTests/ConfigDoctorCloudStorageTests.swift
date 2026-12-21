@@ -65,6 +65,20 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         XCTAssertTrue(row?.detail.contains("/Volumes/Reports/Jamf-Reports") == true)
     }
 
+    func testAVolumeThatIsNotShownToBeLocalGetsTheOwnershipRow() {
+        for locality in [false, nil] as [Bool?] {
+            var input = inputs(workspace: local(""), rootIsCustom: true)
+            input.volumeIsLocalOf = { _ in locality }
+            let rows = ConfigDoctorService.evaluateCloudStorage(input)
+            XCTAssertEqual(rows.first { $0.id == "cloud.root_ownership_unchecked" }?.severity,
+                           .warn, "locality \(String(describing: locality))")
+        }
+        var onLocalDisk = inputs(workspace: local(""), rootIsCustom: true)
+        onLocalDisk.volumeIsLocalOf = { _ in true }
+        XCTAssertNil(ConfigDoctorService.evaluateCloudStorage(onLocalDisk)
+            .first { $0.id == "cloud.root_ownership_unchecked" })
+    }
+
     func testHomeRootHasNoOwnershipRow() {
         let rows = ConfigDoctorService.evaluateCloudStorage(
             inputs(workspace: local(""), rootIsCustom: true))

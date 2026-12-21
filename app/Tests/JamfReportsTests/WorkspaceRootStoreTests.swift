@@ -263,11 +263,27 @@ final class WorkspaceRootStoreTests: XCTestCase {
         let nfs = "/Users/a/Sync/Jamf-Reports"
         XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(nfs, volumeIsLocal: { _ in false }))
         XCTAssertFalse(WorkspaceRootStore.skipsOwnershipChecks(nfs, volumeIsLocal: { _ in true }))
-        XCTAssertFalse(WorkspaceRootStore.skipsOwnershipChecks(nfs, volumeIsLocal: { _ in nil }))
+        XCTAssertFalse(WorkspaceRootStore.skipsOwnershipChecks(nfs, volumeIsLocal: { _ in nil }),
+                       "a folder that is not there has no owner to check")
+        let here = NSTemporaryDirectory()
+        XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(here, volumeIsLocal: { _ in nil }),
+                      "a folder that is there, on a volume that cannot be asked, is not shown local")
         XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(
             "/Volumes/Disk/Jamf-Reports", volumeIsLocal: { _ in true }))
         XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(
             "/Users/a/Library/CloudStorage/Box-Box/JR", volumeIsLocal: { _ in true }))
+    }
+
+    func testALinkIsFollowedBeforeThePathPrefixIsTested() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "jrc-own-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        let target = base.appendingPathComponent("Library/CloudStorage/Box-Box", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let link = base.appendingPathComponent("reports")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        defer { try? FileManager.default.removeItem(at: base) }
+        XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(
+            link.path, volumeIsLocal: { _ in true }))
     }
 
     func testAFolderAnotherAccountOwnsIsRefusedOnLocalStorageButNotOnANonLocalVolume() throws {

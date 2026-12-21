@@ -985,6 +985,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     struct TreatAsShared: Sendable, Equatable {
         let held: [Drift]
         let review: [ReviewEntry]
+        /// The whole pin that would be saved, so a value the lists do not show (a collect-skip
+        /// list, a file prefix, a relative folder) that changes before the save is refused too.
+        /// Nil only for a preview screen built without one.
+        var pin: SharedConfigPin?
     }
 
     /// The first pin of a workspace the app does not see as shared (File Sharing from this Mac, a
@@ -1022,7 +1026,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             profile: profile, appSupport: appSupport, persist: false, treatingAsShared: true)
         if first.unreadableConfig != nil { throw ConfirmError.configUnreadable }
         guard let pin = first.pinned else { return nil }
-        return (pin, TreatAsShared(held: first.drifts, review: first.review))
+        return (pin, TreatAsShared(held: first.drifts, review: first.review, pin: pin))
     }
 
     /// Clears the first-sight review entries a person was shown, one acknowledgement for all of
