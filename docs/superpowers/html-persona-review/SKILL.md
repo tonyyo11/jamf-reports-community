@@ -109,7 +109,7 @@ and only the SVG and XML namespace names pass there), or made a call whose input
 not an object, or did not write every `findings-*.json` the run folder holds (an empty or unrelated
 transcript, or a run folder that holds a persona's file the transcript never wrote). The names are
 searched after the transcript's JSON `\u` escapes and `%XX` escapes are decoded; an address is
-matched as written. A JavaScript string escape inside a script's text (`\b`, `\x62`, `\u0062`) is
+matched as written. A JavaScript string escape inside a script's text (`\x62`, `\u0062`, `\142`) is
 not decoded. Not caught: a name or an address built by string concatenation or written with such an
 escape, a script's `//host`, `localhost:port` or `data:` address, and a navigation to the folder
 that holds the key (the served folder does not hold it; whether the browser tool loads `file:`
