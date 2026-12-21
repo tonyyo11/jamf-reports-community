@@ -239,7 +239,8 @@ final class WorkspaceStore {
     var policyOperationsInFlight = 0
     /// When the count last left 0. The hold ends `policyOperationHoldLimit` after it: a
     /// registration that never answers is itself "Automation is off", and must not keep the
-    /// card back for the rest of the run.
+    /// card back for the rest of the run. The same limit is how long `applyAutomationPolicy`
+    /// waits for its own step; it is read when that wait starts.
     var policyOperationsSince: Date?
     var policyOperationHoldLimit: TimeInterval = 60
     /// What the last registration or unregistration of the background item acted on: whether
