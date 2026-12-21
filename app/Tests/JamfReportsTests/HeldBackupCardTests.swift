@@ -73,6 +73,19 @@ final class HeldBackupCardTests: XCTestCase {
         XCTAssertNil(ProBackup.cardValue(profile: local))
     }
 
+    /// A card is built for a shared workspace this Mac has not seen yet, from the tick: it reads
+    /// what a backup would do and leaves the first pin to the run that is meant to write it.
+    func testReadingTheSourceForAWorkspaceNeverSeenPinsNothing() throws {
+        let profile = "held-unseen"
+        let folder = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try (shared + notify + optIn).write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        XCTAssertFalse(SharedConfigPin.hasPin(profile: profile))
+        XCTAssertEqual(ProBackup.currentSkipKind(profile: profile), .awaitingConfirmation)
+        XCTAssertFalse(SharedConfigPin.hasPin(profile: profile), "the card pinned the workspace")
+    }
+
     func testTheTextIsFixedAndNamesNoPathNoWorkspaceAndNoDecodeError() throws {
         let texts = held.compactMap(\.cardText)
         XCTAssertEqual(Set(texts).count, 3)

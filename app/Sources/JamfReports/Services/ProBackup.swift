@@ -166,7 +166,8 @@ enum ProBackup {
     static func currentSkipKind(profile: String) -> SkipKind? {
         let read = readConfig(profile: profile)
         guard let choice = syncedStorageChoice(
-                profile: profile, config: read.config, decodeFailure: read.failure),
+                profile: profile, config: read.config, decodeFailure: read.failure,
+                persist: false),
               case .skip(_, let kind) = plan(
                 setting: choice.setting, place: choice.place, decodeFailure: read.failure,
                 hasScheduledHistory: {
@@ -182,16 +183,19 @@ enum ProBackup {
         currentSkipKind(profile: profile)?.cardText
     }
 
+    /// `persist` false reads the pins without writing a first or upgraded one, for a screen or
+    /// card that only describes what a backup would do.
     static func syncedStorageChoice(
         profile: String, config: ReportConfig?, decodeFailure: String? = nil,
-        appSupport: URL = AppSupport.directory()
+        appSupport: URL = AppSupport.directory(), persist: Bool = true
     ) -> SyncedStorageChoice? {
         let detected = ProfileProductType.detect(
             from: config, profile: profile, appSupport: appSupport)
         guard detected.type == .jamfPro,
               !EnvironmentProfiles.resolve(
                 config: config, workspace: profile, appSupport: appSupport)
-                .isConfirmedProtectOnly(workspace: profile, appSupport: appSupport),
+                .isConfirmedProtectOnly(
+                    workspace: profile, appSupport: appSupport, persist: persist),
               let workspace = ProfileService.workspaceURL(for: profile),
               let place = BackupMaintenance.sharedStorageDescription(
                 workspace.appendingPathComponent("backups", isDirectory: true),
@@ -202,7 +206,8 @@ enum ProBackup {
             place: place,
             setting: decodeFailure != nil ? .configUnreadable
                 : SharedConfigPin.proBackupSetting(
-                config?.backup?.proOnSyncedStorage, profile: profile, appSupport: appSupport))
+                config?.backup?.proOnSyncedStorage, profile: profile, appSupport: appSupport,
+                persist: persist))
     }
 }
 
