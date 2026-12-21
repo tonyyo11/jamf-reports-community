@@ -239,7 +239,8 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         record.excludedWorkspaces = [src, tgt]
         try store.save([record])
         let plan = try WorkspaceMergePlan.make(
-            source: src, target: tgt, root: root, schedules: store.load(), policy: AutomationPolicy())
+            source: src, target: tgt, root: root, schedules: try store.read(),
+            policy: AutomationPolicy())
         XCTAssertEqual(plan.keepTargetExcludedInSchedules, ["l.all"])
         var d = deps()
         d.retargetSchedules = { try store.retarget(from: $0, to: $1, keepTargetIn: $2) }
@@ -247,12 +248,12 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         let j = WorkspaceMergeJournal(plan: plan, done: 0)
         do { try await WorkspaceMergeExecutor.run(j, deps: d, stopAfter: index + 1) }
         catch is CancellationError {}
-        XCTAssertEqual(store.load().first?.excludedWorkspaces, [tgt])
+        XCTAssertEqual(try store.read().first?.excludedWorkspaces, [tgt])
         var again = j
         again.done = index
         do { try await WorkspaceMergeExecutor.run(again, deps: d, stopAfter: 1) }
         catch is CancellationError {}
-        XCTAssertEqual(store.load().first?.excludedWorkspaces, [tgt])
+        XCTAssertEqual(try store.read().first?.excludedWorkspaces, [tgt])
     }
 
     func testCopiedStatusFileCarriesNoAttentionItems() async throws {
@@ -397,7 +398,7 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
             """
         try store.save(JSONDecoder().decode([ScheduleRecord].self, from: Data(json.utf8)))
         try store.retarget(from: src, to: tgt, keepTargetIn: ["l.all"])
-        let records = store.load()
+        let records = try store.read()
         let one = try XCTUnwrap(records.first { $0.label == "l.one" })
         XCTAssertEqual(one.workspace, tgt)
         let all = try XCTUnwrap(records.first { $0.label == "l.all" })
@@ -440,7 +441,7 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
             try store.retarget(
                 from: src, to: tgt,
                 keepTargetIn: before.excludesBoth(src, tgt) ? ["l.all"] : [])
-            XCTAssertEqual(store.load().first?.excludedWorkspaces, after, "\(before)")
+            XCTAssertEqual(try store.read().first?.excludedWorkspaces, after, "\(before)")
         }
     }
 

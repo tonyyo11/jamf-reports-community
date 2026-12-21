@@ -97,7 +97,7 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
 
         await store.applyAutomationPolicy()
 
-        XCTAssertEqual(ScheduleStore().load().map(\.label), [label])
+        XCTAssertEqual(try ScheduleStore().read().map(\.label), [label])
         XCTAssertEqual(registrar.registerCalls, 1)
         XCTAssertEqual(registrar.unregisterCalls, 0)
         XCTAssertFalse(ranOnMain.withLock { $0 }, "the import runs off the main actor")
@@ -122,6 +122,35 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         _ = await (first, second)
         XCTAssertEqual(imports.withLock { $0 }, 1)
         XCTAssertNil(store.legacyImportTask, "a later call starts its own import")
+    }
+
+    /// A guard: with the store unreadable the hand-built plist is not imported, and it is not
+    /// among what the import removes, which is only the managed plists the policy owns.
+    func testAnUnreadableStoreLeavesTheHandBuiltPlistOutOfTheRemoval() throws {
+        try prepare()
+        try FileManager.default.createDirectory(
+            at: ScheduleStore().url, withIntermediateDirectories: false)
+        func legacy(_ label: String) -> Schedule {
+            Schedule(
+                name: "m", profile: "alpha", schedule: "Daily 06:00", cadence: "custom",
+                mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+                enabled: true, launchAgentLabel: label)
+        }
+        let managed = try XCTUnwrap(ManagedAutomation.reservedLabels.sorted().first)
+        let handBuilt = "\(LaunchAgentWriter.labelPrefix).alpha.nightly"
+        let removed = OSAllocatedUnfairLock(initialState: [String]())
+
+        WorkspaceStore.importLegacySchedulesIfNeeded(
+            installed: { ([legacy(managed), legacy(handBuilt)], []) },
+            remove: { labels in
+                removed.withLock { $0 = labels }
+                return LaunchAgentService.ConsolidationRemovalResult(
+                    removed: labels, rejected: [], archiveDir: nil, notifyLabels: [])
+            },
+            log: { _ in })
+
+        XCTAssertEqual(removed.withLock { $0 }, [managed])
+        XCTAssertFalse(AppSupport.defaults.bool(forKey: ScheduleImport.defaultsKey), "tries again")
     }
 
     /// L51: the import's removal of managed plists is one line with its counts.

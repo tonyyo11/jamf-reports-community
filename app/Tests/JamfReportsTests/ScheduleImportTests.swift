@@ -62,7 +62,7 @@ final class ScheduleImportTests: XCTestCase {
         let result = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults, installed: { ([listed], []) })
         XCTAssertEqual(result?.refused.count, 1)
-        XCTAssertTrue(store.load().isEmpty)
+        XCTAssertTrue(try store.read().isEmpty)
     }
 
     func testRunIfNeededImportsOnceAndSetsTheFlag() throws {
@@ -77,11 +77,39 @@ final class ScheduleImportTests: XCTestCase {
         let first = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults, installed: { ([user], []) })
         XCTAssertEqual(first?.imported.count, 1)
-        XCTAssertEqual(store.load().map(\.label), ["\(prefix).alpha.nightly"])
+        XCTAssertEqual(try store.read().map(\.label), ["\(prefix).alpha.nightly"])
 
         let second = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults, installed: { ([user], []) })
         XCTAssertNil(second, "a second launch must not re-import")
+    }
+
+    /// A store that cannot be read is not an empty one: the import writes nothing over it and
+    /// leaves the flag unset, so the next launch tries again.
+    func testRunIfNeededLeavesAnUnreadableStoreAloneAndTriesAgain() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let store = ScheduleStore(url: dir.appendingPathComponent("schedules.json"))
+        try store.save([try XCTUnwrap(ScheduleRecord(
+            schedule: schedule("\(prefix).alpha.keep", profile: "alpha")))])
+        let before = try Data(contentsOf: store.url)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: store.url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: store.url.path)
+        }
+        let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
+
+        _ = ScheduleImport.runIfNeeded(
+            store: store, defaults: defaults,
+            installed: { ([self.schedule("\(self.prefix).alpha.nightly", profile: "alpha")], []) })
+
+        XCTAssertFalse(defaults.bool(forKey: ScheduleImport.defaultsKey), "tries again")
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o600], ofItemAtPath: store.url.path)
+        XCTAssertEqual(try Data(contentsOf: store.url), before)
     }
 
     func testRunIfNeededNeverOverwritesAnExistingRecord() throws {
@@ -98,7 +126,7 @@ final class ScheduleImportTests: XCTestCase {
         _ = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults,
             installed: { ([self.schedule("\(self.prefix).alpha.nightly", profile: "alpha")], []) })
-        XCTAssertEqual(store.load().first?.enabled, false)
+        XCTAssertEqual(try store.read().first?.enabled, false)
     }
 
     @MainActor

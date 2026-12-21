@@ -603,6 +603,79 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
+    /// A directory where `schedules.json` should be: the store exists and cannot be read.
+    private func makeScheduleStoreUnreadable() throws {
+        let url = ScheduleStore().url
+        try FileManager.default.removeItem(at: url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+    }
+
+    /// A store that cannot be read does not say that no hand-built schedule wants the item: the
+    /// apply leaves it registered, and counts as no registration step.
+    func testAnApplyWithAnUnreadableScheduleStoreLeavesTheBackgroundItemAlone() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        try makeScheduleStoreUnreadable()
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(registrar.status, .enabled)
+        XCTAssertFalse(store.appliedWantsTicker, "no step was taken")
+    }
+
+    /// An upgrade whose store is unreadable at launch, with the item already registered: the
+    /// launch pass neither unregisters it nor reports it off, and the tick runs managed
+    /// schedules only (`RunTickTests`).
+    func testALaunchPassWithAnUnreadableStoreAndARegisteredItemChangesNothing() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        try makeScheduleStoreUnreadable()
+
+        await store.applyAutomationPolicy()
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(registrar.registerCalls, 0)
+        XCTAssertEqual(registrar.status, .enabled)
+        XCTAssertFalse(issueKinds.contains(.tickerDisabled))
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// A file that does not decode is also not "no schedules": the apply leaves the item
+    /// registered and the file where it is (a writer moves it aside, a reader never does).
+    func testAnApplyWithACorruptScheduleStoreLeavesTheItemAndTheFileAlone() async throws {
+        let registrar = StubTickerRegistrar(status: .enabled)
+        let store = makeStore(registrar: registrar)
+        let url = ScheduleStore().url
+        try Data("not json".utf8).write(to: url)
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.unregisterCalls, 0)
+        XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "not moved aside")
+    }
+
+    /// A guard for the one above: the step that could not decide is not a step taken, so once
+    /// the file reads again the hand-over registers an item that is wanted and unregistered.
+    func testAnItemLeftAloneForAnUnreadableStoreIsRegisteredOnceItReads() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        let url = ScheduleStore().url
+        let saved = try Data(contentsOf: url)
+        try makeScheduleStoreUnreadable()
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(registrar.registerCalls, 0)
+
+        try FileManager.default.removeItem(at: url)
+        try saved.write(to: url)
+        await store.refreshAutomationHealth()
+
+        try await waitUntil { registrar.registerCalls == 1 }
+    }
+
     /// The apply is the same kind of step: it used to decide before it joined the queue.
     func testAnApplyQueuedBehindSlowWorkActsOnThePolicyAsItIsWhenItRuns() async throws {
         try scheduleNothing()

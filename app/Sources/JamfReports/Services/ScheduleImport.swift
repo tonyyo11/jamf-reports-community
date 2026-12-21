@@ -68,9 +68,18 @@ enum ScheduleImport {
         guard !defaults.bool(forKey: key) else { return nil }
         let found = installed()
         let result = plan(installed: found.schedules, unparseable: found.unparseable)
-        let existing = Set(store.load().map(\.label))
-        var failed = false
-        for record in result.imported where !existing.contains(record.label) {
+        // A store that cannot be read is not an empty one: nothing is written, and the flag
+        // stays unset so the next launch retries.
+        let existing: Set<String>?
+        do {
+            existing = Set(try store.readForUpdate().map(\.label))
+        } catch {
+            existing = nil
+            AppLogger.schedule.error(
+                "import skipped: \(error.englishDescription, privacy: .private)")
+        }
+        var failed = existing == nil
+        for record in result.imported where existing?.contains(record.label) == false {
             do {
                 try store.upsert(record)
             } catch {

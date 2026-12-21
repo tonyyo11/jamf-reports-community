@@ -193,7 +193,7 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
     static func make(
         source: String, target: String, now: Date = Date(),
         root: URL = ProfileService.workspacesRoot(),
-        schedules: [ScheduleRecord] = ScheduleStore().load(),
+        schedules stored: [ScheduleRecord]? = nil,
         policy: AutomationPolicy = .current()
     ) throws -> WorkspaceMergePlan {
         guard let sourceID = WorkspaceID(source) else { throw PlanError.noWorkspace(source) }
@@ -210,6 +210,14 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
             if FileManager.isLink(folder) {
                 throw PlanError.unreadable(area: id.name, reason: "it is a symbolic link")
             }
+        }
+        let schedules: [ScheduleRecord]
+        do {
+            schedules = try stored ?? ScheduleStore().read()
+        } catch let failure as ScheduleStore.ReadFailure {
+            // Which schedules exclude both workspaces is part of the plan; guessing none
+            // would let the merge drop an exclusion the schedule relies on.
+            throw PlanError.unreadable(area: "schedules.json", reason: failure.reason)
         }
         let stamp = Self.stampFormatter.string(from: now)
         let merged = root.appendingPathComponent("_merged", isDirectory: true)

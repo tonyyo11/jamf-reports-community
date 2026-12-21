@@ -76,6 +76,21 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
         XCTAssertEqual(text, "[warn] ticker: Login Items did not answer in 1 s")
     }
 
+    /// `schedules list` prints the line after its table: an unreadable store is named, where it
+    /// used to read as "nothing is scheduled" and stay silent.
+    func testTheWakeCheckLineNamesAStoreThatCannotBeRead() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-unreadable-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+
+        let text = TickerWakeCheck.text(
+            registrar: StubTickerRegistrar(status: .enabled), storeURL: url, blocked: nil,
+            policy: AutomationPolicy())
+
+        XCTAssertTrue(text.hasPrefix("[warn] ticker: enabled; schedules.json cannot be read"), text)
+    }
+
     func testTheWakeCheckLineStillReportsAStatusThatAnswers() {
         let text = TickerWakeCheck.text(
             registrar: StubTickerRegistrar(status: .enabled), waitingUpTo: 5, state: TickState(),

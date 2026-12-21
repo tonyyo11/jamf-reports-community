@@ -274,6 +274,38 @@ final class RunTickTests: XCTestCase {
         XCTAssertFalse(TickEnvironment.storedPolicy().isManaged)
     }
 
+    /// The schedules a Run now marker names are in the store. With the store unreadable they are
+    /// not in the list, and that must not read as "no schedule carries this marker".
+    func testAnUnreadableStoreKeepsTheRunNowMarkersAndRunsNothingHandBuilt() async throws {
+        let ran = Counter()
+        let env = try environment(perform: { run in
+            ran.add(run.schedule.launchAgentLabel ?? "")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        try TickRunner.requestRunNow(label: label, dir: env.markerDir)
+        // A workspace with a config is one the record is written to.
+        try Data("jamf_cli:\n  profile: alpha\n".utf8).write(to: root
+            .appendingPathComponent("Jamf-Reports/alpha/config.yaml"))
+        let url = env.scheduleStore.url
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+
+        let exit = await runTick(arguments: ["--tick"], environment: env)
+
+        XCTAssertEqual(exit, 0)
+        XCTAssertTrue(ran.values.isEmpty)
+        XCTAssertEqual(TickRunner.pendingRunNowLabels(dir: env.markerDir), [label])
+        let run = try XCTUnwrap(RunHistoryService.list(profile: "alpha").first)
+        XCTAssertEqual(run.name, "Background item")
+        let text = RunHistoryService.loadLog(run.logURL).map(\.text)
+        XCTAssertTrue(text.contains { $0.hasPrefix("[error] tick: schedules.json cannot be read") },
+                      "\(text)")
+        XCTAssertFalse(text.contains { $0.contains(url.path) }, "no path in the record")
+    }
+
     func testAHeldLockExitsQueuedKeepsTheMarkerAndRunsNothing() async throws {
         let ran = Counter()
         let env = try environment(perform: { _ in

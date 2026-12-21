@@ -305,10 +305,14 @@ extension WorkspaceStore {
 
     /// `wantsTicker` for the policy and the schedule store as they are now. Reads files: call it
     /// off the main actor. A registration step reads it next to the Login Items call, so a
-    /// policy turned off while the step waited in the queue is what the step acts on.
-    nonisolated static func currentWantsTicker() -> Bool {
-        wantsTicker(
-            policy: AutomationPolicy.current(), hasHandBuilt: !ScheduleStore().load().isEmpty)
+    /// policy turned off while the step waited in the queue is what the step acts on. Nil when
+    /// the store cannot be read and the policy alone does not decide: whether a hand-built
+    /// schedule wants the item is unknown, and no step may act as if none does.
+    nonisolated static func currentWantsTicker() -> Bool? {
+        let policy = AutomationPolicy.current()
+        if policy.isManaged { return true }
+        guard let stored = ScheduleStore().readLogged() else { return nil }
+        return wantsTicker(policy: policy, hasHandBuilt: !stored.isEmpty)
     }
 
     /// The one-time legacy-plist import, plus the unasked-for removal of the
@@ -343,7 +347,12 @@ extension WorkspaceStore {
         waitingUpTo seconds: TimeInterval = LoginItemsCall.limit
     ) {
         importLegacySchedulesIfNeeded()
-        guard currentWantsTicker() else { return }
+        guard let wants = currentWantsTicker() else {
+            fputs("[warn] schedules.json cannot be read; leaving the background item as it is\n",
+                stderr)
+            return
+        }
+        guard wants else { return }
         // Runs before most commands, so a Login Items call that never answers must not hold
         // them all: stop waiting and let the command go on.
         let answered: Void? = LoginItemsCall.run(within: seconds) {
@@ -497,7 +506,11 @@ extension WorkspaceStore {
         // the Login Items service — never on the main actor.
         let outcome = await Task.detached(priority: .utility) {
             () -> (status: TickerStatus, wants: Bool, acted: Bool) in
-            let wants = Self.currentWantsTicker()
+            // Unknown (the store cannot be read): leave the item as it is, and report no step
+            // taken, so the hand-over still registers once the file reads again.
+            guard let wants = Self.currentWantsTicker() else {
+                return (registrar.status, false, false)
+            }
             do {
                 if wants {
                     // Read here, next to the call: the user's choice in Login Items is never
@@ -590,7 +603,9 @@ extension WorkspaceStore {
             }
             // With nothing scheduled an unregistered ticker is not a fault.
             let policy = AutomationPolicy.current()
-            let stored = ScheduleStore().load()
+            // An unreadable store lists nothing here and wants nothing: no `.tickerDisabled`
+            // and no hand-over registration come from a file nobody could read (logged).
+            let stored = ScheduleStore().loadOrEmpty()
             let wantsTicker = Self.wantsTicker(policy: policy, hasHandBuilt: !stored.isEmpty)
             let tickState = TickState.load()
             let every = LaunchAgentService.healthInputs(

@@ -172,7 +172,7 @@ struct SchoolOverviewView: View {
             read: {
                 let loaded = SchoolFleetService.load(profile: profile)
                 let scanOff = ReportEngine.schoolScanTurnedOff(profile: profile)
-                let hasAgent = ScheduleStore().load().map { $0.toSchedule() }
+                let hasAgent = ScheduleStore().loadOrEmpty().map { $0.toSchedule() }
                     .contains { $0.profile == profile }
                 let policy = AutomationPolicy.current()
                 let scheduled = scheduleCovered(

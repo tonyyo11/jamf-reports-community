@@ -72,8 +72,14 @@ enum TickerWakeCheck {
         }
         let modified = (try? FileManager.default.attributesOfItem(atPath: storeURL.path))?[
             .modificationDate] as? Date
+        let stored: [ScheduleRecord]
+        do {
+            stored = try ScheduleStore(url: storeURL).read()
+        } catch {
+            return "[warn] ticker: \(status.rawValue); \(error.englishDescription)"
+        }
         let wants = WorkspaceStore.wantsTicker(
-            policy: policy, hasHandBuilt: !ScheduleStore(url: storeURL).load().isEmpty)
+            policy: policy, hasHandBuilt: !stored.isEmpty)
         return line(
             status: status, state: state, storeModified: modified, now: now,
             blocked: blocked, wantsTicker: wants)

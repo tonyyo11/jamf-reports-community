@@ -237,7 +237,7 @@ struct OverviewView: View {
         // awareness, including ones the operator had excluded; this restores
         // the disjunct scoped to non-excluded profiles only.)
         let scheduled = await Task.detached(priority: .utility) {
-            let hasAgent = ScheduleStore().load()
+            let hasAgent = ScheduleStore().loadOrEmpty()
                 .map { $0.toSchedule() }
                 .contains { $0.profile == profile }
             let policy = AutomationPolicy.current()

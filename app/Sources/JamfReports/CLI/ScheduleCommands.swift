@@ -5,6 +5,12 @@ import Foundation
 /// stored in `ScheduleStore`. Managed schedules (from Automation) are not
 /// stored records and are not editable here.
 struct Schedules: AsyncParsableCommand {
+    /// The stored schedules, or the command stops with the reason: a file that cannot be read
+    /// must not read as "no schedules" and a label that is not there.
+    static func storedRecords() -> [ScheduleRecord] {
+        do { return try ScheduleStore().read() } catch { CLIRun.fail(error.englishDescription) }
+    }
+
     static let configuration = CommandConfiguration(
         abstract: "List, add, remove, or run hand-built schedules "
             + "(managed ones come from Automation).",
@@ -14,8 +20,8 @@ struct Schedules: AsyncParsableCommand {
     struct List: AsyncParsableCommand {
         static let configuration = CommandConfiguration(abstract: "List stored schedules.")
         func run() async throws {
-            let records = ScheduleStore().load()
             defer { TickerWakeCheck.report() }
+            let records = Schedules.storedRecords()
             if records.isEmpty { print("no hand-built schedules"); return }
             let discovered = records.contains(where: \.allWorkspaces)
                 ? ProfileService.discoverLocal() : []
@@ -187,7 +193,7 @@ struct Schedules: AsyncParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Remove a schedule by label.")
         @Argument(help: "Full label as printed by `schedules list`.") var label: String
         func run() async throws {
-            guard ScheduleStore().load().contains(where: { $0.label == label }) else {
+            guard Schedules.storedRecords().contains(where: { $0.label == label }) else {
                 CLIRun.fail("no schedule with label '\(label)'")
             }
             try ScheduleStore().remove(label: label)
@@ -202,6 +208,8 @@ struct Schedules: AsyncParsableCommand {
             // Reject an unknown label here rather than spawning a tick that
             // would silently find nothing due and exit 0 — a typo must read as
             // a typo, not as a successful run.
+            // An unreadable store would read as "no such label"; say why instead.
+            _ = Schedules.storedRecords()
             let profiles = ProfileService.discoverLocal()
             let baseProfile = ManagedAutomation.managedBaseProfile(
                 profiles: profiles, policy: AutomationPolicy.current())

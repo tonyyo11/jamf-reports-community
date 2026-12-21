@@ -640,7 +640,7 @@ final class WorkspaceStore {
         baseProfile: String?
     ) -> [Schedule] {
         let managed = ManagedAutomation.desiredSchedules(for: policy, baseProfile: baseProfile)
-        let handBuilt = store.load().map { $0.toSchedule() }
+        let handBuilt = store.loadOrEmpty().map { $0.toSchedule() }
             .sorted { ($0.launchAgentLabel ?? "") < ($1.launchAgentLabel ?? "") }
         return managed + handBuilt
     }
@@ -855,7 +855,7 @@ final class WorkspaceStore {
         // permanent, so data only a collect or backup writes keeps it too.
         guard !Self.workspaceHoldsCollectedData(profile: demoProfile) else { return nil }
         let store = ScheduleStore()
-        let all = store.load()
+        let all = store.loadOrEmpty()
         let kept = all.filter { $0.workspace != demoProfile }
         let removedAgents = all.count - kept.count
         if removedAgents > 0 {

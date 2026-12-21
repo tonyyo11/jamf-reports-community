@@ -125,13 +125,16 @@ func runTick(
     let profiles = environment.profiles()
     let base = ManagedAutomation.managedBaseProfile(profiles: profiles, policy: policy)
     let managed = ManagedAutomation.desiredSchedules(for: policy, baseProfile: base)
-    let handBuilt = environment.scheduleStore.load().map { $0.toSchedule() }
+    // Nil when the store cannot be read: only the managed schedules run this wake.
+    let stored = environment.scheduleStore.readLogged()
+    let handBuilt = (stored ?? []).map { $0.toSchedule() }
         .sorted { ($0.launchAgentLabel ?? "") < ($1.launchAgentLabel ?? "") }
     let schedules = managed + handBuilt
     // A marker no schedule carries can never run: drop it now, as the old
-    // read-and-delete did. The rest are cleared one by one as their runs start.
+    // read-and-delete did. The rest are cleared one by one as their runs start. With the
+    // store unreadable the schedules a marker names are not in the list, so none is dropped.
     let known = Set(schedules.compactMap(\.launchAgentLabel))
-    for label in runNowLabels.subtracting(known) {
+    for label in runNowLabels.subtracting(known) where stored != nil {
         TickRunner.clearRunNowMarker(label: label, dir: environment.markerDir)
     }
 
@@ -149,6 +152,11 @@ func runTick(
     saveLastTick(state, to: environment.stateURL)
     let failures = TickFailureLog(profiles: profiles)
     defer { failures.finish() }
+    if stored == nil {
+        let message = "schedules.json cannot be read; hand-built schedules did not run this wake"
+        reportTickError(message)
+        failures.recordInEveryWorkspace(message)
+    }
     // One request for the runs, the gaps between them and the digest after them; a wake with
     // nothing due asks for none.
     if !due.isEmpty { RunActivity.begin("Scheduled run") }
