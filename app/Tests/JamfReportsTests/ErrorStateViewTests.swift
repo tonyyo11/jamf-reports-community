@@ -17,4 +17,19 @@ final class ErrorStateViewTests: XCTestCase {
         v.invokeRetryForTesting()
         XCTAssertTrue(fired)
     }
+
+    /// The button beside Retry opens the screen through `.navigateToTab`, as every other jump
+    /// does, and a card with no remedy offers none.
+    func test_remedyOpensItsScreen() {
+        var opened: String?
+        let observer = NotificationCenter.default.addObserver(
+            forName: .navigateToTab, object: nil, queue: nil
+        ) { note in opened = note.userInfo?["tab"] as? String }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        ErrorStateView(title: "Failed", message: "x", remedy: .sources).invokeRemedyForTesting()
+        XCTAssertEqual(opened, Tab.sources.rawValue)
+        opened = nil
+        ErrorStateView(title: "Failed", message: "x").invokeRemedyForTesting()
+        XCTAssertNil(opened)
+    }
 }

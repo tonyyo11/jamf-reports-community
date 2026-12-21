@@ -81,7 +81,7 @@ struct SecurityPostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read security data"),
                     message: SecurityPostureService.text(for: failure),
-                    commands: failure.errorCommands,
+                    remedy: failure.remedyTab,
                     retry: { reloads += 1 }
                 )
             }

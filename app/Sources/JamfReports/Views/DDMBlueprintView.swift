@@ -802,7 +802,7 @@ private struct DDMUnreadableCard: View {
                 title: L("Couldn't read DDM data"),
                 message: failure.map(DDMBlueprintService.text(for:))
                     ?? L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
-                commands: failure?.errorCommands ?? [],
+                remedy: failure?.remedyTab,
                 retry: retry)
         }
     }

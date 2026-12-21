@@ -117,7 +117,7 @@ struct CompliancePostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read compliance data"),
                     message: CompliancePostureService.text(for: failure),
-                    commands: failure.errorCommands,
+                    remedy: failure.remedyTab,
                     retry: { reloads += 1 }
                 )
             }

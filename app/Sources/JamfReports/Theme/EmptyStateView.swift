@@ -9,6 +9,7 @@ struct EmptyStateView: View {
     let message: String
     let commands: [String]
     let primaryAction: EmptyStateAction?
+    let secondaryAction: EmptyStateAction?
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -33,13 +34,15 @@ struct EmptyStateView: View {
         title: String,
         message: String,
         commands: [String] = [],
-        primaryAction: EmptyStateAction? = nil
+        primaryAction: EmptyStateAction? = nil,
+        secondaryAction: EmptyStateAction? = nil
     ) {
         self.icon = icon
         self.title = title
         self.message = message
         self.commands = commands
         self.primaryAction = primaryAction
+        self.secondaryAction = secondaryAction
     }
 
     /// Convenience initializer for SF Symbol icons
@@ -48,13 +51,15 @@ struct EmptyStateView: View {
         title: String,
         message: String,
         commands: [String] = [],
-        primaryAction: EmptyStateAction? = nil
+        primaryAction: EmptyStateAction? = nil,
+        secondaryAction: EmptyStateAction? = nil
     ) {
         self.icon = Image(systemName: systemImage)
         self.title = title
         self.message = message
         self.commands = commands
         self.primaryAction = primaryAction
+        self.secondaryAction = secondaryAction
     }
 
     var body: some View {
@@ -106,14 +111,23 @@ struct EmptyStateView: View {
                 .padding(.top, 4)
             }
 
-            if let primaryAction = primaryAction {
+            if primaryAction != nil || secondaryAction != nil {
                 HStack {
-                    PNPButton(
-                        title: primaryAction.label,
-                        icon: primaryAction.icon,
-                        style: .gold,
-                        action: primaryAction.action
-                    )
+                    if let primaryAction {
+                        PNPButton(
+                            title: primaryAction.label,
+                            icon: primaryAction.icon,
+                            style: .gold,
+                            action: primaryAction.action
+                        )
+                    }
+                    if let secondaryAction {
+                        PNPButton(
+                            title: secondaryAction.label,
+                            icon: secondaryAction.icon,
+                            action: secondaryAction.action
+                        )
+                    }
                     Spacer()
                 }
                 .padding(.top, 4)

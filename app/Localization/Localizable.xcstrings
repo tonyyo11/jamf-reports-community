@@ -132773,46 +132773,6 @@
         }
       }
     },
-    "Re-run collection from Data Sources, then Refresh." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Führen Sie die Erfassung in „Datenquellen“ erneut aus und aktualisieren Sie dann."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuelva a ejecutar la recopilación desde Fuentes de datos y después actualice."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Relancez la collecte depuis Sources de données, puis actualisez."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eseguire di nuovo la raccolta da Origini dati, quindi Aggiorna."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データソースから収集を再実行し、更新してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Execute a coleta novamente em Fontes de dados e depois atualize."
-          }
-        }
-      }
-    },
     "Re-run setup with the us, eu or apac api.jamfcloud.com host (jamf-cli platform setup --profile-name <profile>), or set url: in the profile." : {
       "localizations" : {
         "de" : {

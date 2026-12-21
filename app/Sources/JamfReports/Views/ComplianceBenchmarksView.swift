@@ -571,7 +571,7 @@ private struct BenchmarksUnreadableCard: View {
             ErrorStateView(
                 title: L("Couldn't read compliance benchmarks"),
                 message: ComplianceBenchmarksService.text(for: failure),
-                commands: failure.errorCommands,
+                remedy: failure.remedyTab,
                 retry: retry)
         }
     }

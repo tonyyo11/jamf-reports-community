@@ -1,7 +1,7 @@
 import Foundation
 
 /// Why a posture screen (Security or Compliance) could not read its newest snapshot. A case, not
-/// the sentence: the error card offers "Re-run collection" by the case, and the sentence is each
+/// the sentence: the error card offers "Open Data Sources" by the case, and the sentence is each
 /// service's own `text(for:)`, so a reworded or translated sentence cannot change what the card
 /// does.
 enum PostureReadFailure: Equatable, Sendable {
@@ -30,8 +30,7 @@ enum PostureReadFailure: Equatable, Sendable {
         }
     }
 
-    /// The commands under an error card for this failure: the repair a person can do, if any.
-    var errorCommands: [String] {
-        rerunCollectionHelps ? [L("Re-run collection from Data Sources, then Refresh.")] : []
-    }
+    /// The screen an error card offers beside Retry: Data Sources, where collection is re-run,
+    /// when that repairs the failure.
+    var remedyTab: Tab? { rerunCollectionHelps ? .sources : nil }
 }
