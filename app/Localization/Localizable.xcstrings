@@ -8969,48 +8969,48 @@
         }
       }
     },
-    "%@ of judged Macs pass; %lld of %lld could not be judged" : {
+    "%@ of judged Macs pass; %lld of %lld Macs could not be judged" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ der beurteilten Macs bestehen; %2$lld von %3$lld konnten nicht beurteilt werden"
+            "value" : "%1$@ der beurteilten Macs bestehen; %2$lld von %3$lld Macs konnten nicht beurteilt werden"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of judged Macs pass; %2$lld of %3$lld could not be judged"
+            "state" : "translated",
+            "value" : "%1$@ of judged Macs pass; %2$lld of %3$lld Macs could not be judged"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ de los Mac evaluados aprueban; %2$lld de %3$lld no se pudieron evaluar"
+            "value" : "%1$@ de los Mac evaluados aprueban; %2$lld de %3$lld Mac no se pudieron evaluar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ des Mac évalués réussissent ; %2$lld sur %3$lld n’ont pas pu être évalués"
+            "value" : "%1$@ des Mac évalués réussissent ; %2$lld Mac sur %3$lld n’ont pas pu être évalués"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ dei Mac valutati superano; %2$lld su %3$lld non hanno potuto essere valutati"
+            "value" : "%1$@ dei Mac valutati superano; %2$lld su %3$lld Mac non hanno potuto essere valutati"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "評価できたMacの%1$@が合格、%2$lld/%3$lld台は評価不能"
+            "value" : "評価できたMacの%1$@が合格、%3$lld台のMacのうち%2$lld台は評価不能"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ dos Macs avaliados passam; %2$lld de %3$lld não puderam ser avaliados"
+            "value" : "%1$@ dos Macs avaliados passam; %2$lld de %3$lld Macs não puderam ser avaliados"
           }
         }
       }
@@ -9055,48 +9055,48 @@
         }
       }
     },
-    "%@ of reporting Macs pass; %lld of %lld did not report" : {
+    "%@ of reporting Macs pass; %lld of %lld Macs did not report" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ der meldenden Macs bestehen; %2$lld von %3$lld haben nichts gemeldet"
+            "value" : "%1$@ der meldenden Macs bestehen; %2$lld von %3$lld Macs haben nichts gemeldet"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of reporting Macs pass; %2$lld of %3$lld did not report"
+            "state" : "translated",
+            "value" : "%1$@ of reporting Macs pass; %2$lld of %3$lld Macs did not report"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ de los Mac que informaron aprueban; %2$lld de %3$lld no informaron"
+            "value" : "%1$@ de los Mac que informaron aprueban; %2$lld de %3$lld Mac no informaron"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ des Mac ayant signalé réussissent ; %2$lld sur %3$lld n’ont pas signalé"
+            "value" : "%1$@ des Mac ayant signalé réussissent ; %2$lld Mac sur %3$lld n’ont pas signalé"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ dei Mac che hanno riportato superano; %2$lld su %3$lld non hanno riportato"
+            "value" : "%1$@ dei Mac che hanno riportato superano; %2$lld su %3$lld Mac non hanno riportato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "報告したMacの%1$@が合格、%2$lld/%3$lld台は未報告"
+            "value" : "報告したMacの%1$@が合格、%3$lld台のMacのうち%2$lld台は未報告"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ dos Macs que reportaram passam; %2$lld de %3$lld não reportaram"
+            "value" : "%1$@ dos Macs que reportaram passam; %2$lld de %3$lld Macs não reportaram"
           }
         }
       }
@@ -22217,7 +22217,7 @@
         }
       }
     },
-    "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that were" : {
+    "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that were judged" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22227,8 +22227,8 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld of %2$lld Macs could not be judged for %3$@, so %4$@ is of the %5$lld that were"
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld Macs could not be judged for %3$@, so %4$@ is of the %5$lld that were judged"
           }
         },
         "es" : {

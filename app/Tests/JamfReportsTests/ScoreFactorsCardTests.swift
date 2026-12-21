@@ -103,7 +103,7 @@ final class ScoreFactorsCardTests: XCTestCase {
             sip: SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101)])
         XCTAssertEqual(
             status(sip, mostly),
-            "100.0% of reporting Macs pass; 100 of 101 did not report")
+            "100.0% of reporting Macs pass; 100 of 101 Macs did not report")
         // A rule's verdict, not a value the Mac withheld: the OS feed may lack its version.
         for kind in [SecurityScoreFactor.Kind.osCurrent, .xprotectCurrent, .secureBoot,
                      .bootstrapToken, .checkedIn] {
@@ -113,7 +113,7 @@ final class ScoreFactorsCardTests: XCTestCase {
                     passing: 1, evaluated: 1, notReported: 100, macs: 101)])
             XCTAssertEqual(
                 status(factor, verdicts),
-                "100.0% of judged Macs pass; 100 of 101 could not be judged", "\(kind)")
+                "100.0% of judged Macs pass; 100 of 101 Macs could not be judged", "\(kind)")
         }
         let some = snapshot(measures: [
             sip: SecurityScoreMeasure(passing: 4, evaluated: 7, notReported: 3, macs: 10)])

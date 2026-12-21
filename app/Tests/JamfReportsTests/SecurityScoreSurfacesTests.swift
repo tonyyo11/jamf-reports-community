@@ -170,7 +170,7 @@ final class SecurityScoreSurfacesTests: XCTestCase {
                 factor: SecurityScoreFactor(kind, weight: 10), measure: silent, share: 100)
             XCTAssertEqual(
                 ScoreBreakdownList.unreportedNote(judged, label: "OS", format: .standard),
-                "100 of 101 Macs could not be judged for OS, so 100.0% is of the 1 that were",
+                "100 of 101 Macs could not be judged for OS, so 100.0% is of the 1 that were judged",
                 "\(kind): the Macs may have reported; the rule could not judge them")
         }
         let half = SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 5, macs: 10)

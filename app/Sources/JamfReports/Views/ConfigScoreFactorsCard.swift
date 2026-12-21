@@ -334,9 +334,9 @@ struct ScoreFactorsCard: View {
         if measure.mostlyUnreported {
             let (shown, left, macs) = (format.text(share), measure.notReported, measure.macs)
             if factor.kind.judgesEachMac {
-                return L("\(shown) of judged Macs pass; \(left) of \(macs) could not be judged")
+                return L("\(shown) of judged Macs pass; \(left) of \(macs) Macs could not be judged")
             }
-            return L("\(shown) of reporting Macs pass; \(left) of \(macs) did not report")
+            return L("\(shown) of reporting Macs pass; \(left) of \(macs) Macs did not report")
         }
         return L("\(format.text(share)) of Macs pass")
     }
@@ -563,7 +563,7 @@ func scoreFactorsPreview(
         ])
 }
 /// macOS current read on 20 of 101 Macs, the other 81 could not be judged: the row says "of
-/// judged Macs pass; 81 of 101 could not be judged" instead of blaming the Macs.
+/// judged Macs pass; 81 of 101 Macs could not be judged" instead of blaming the Macs.
 #Preview("Scoring: most Macs could not be judged for one control") {
     let osCurrent = SecurityScoreFactor(.osCurrent, weight: 10)
     return scoreFactorsPreview(
