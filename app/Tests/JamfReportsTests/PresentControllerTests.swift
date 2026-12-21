@@ -323,6 +323,23 @@ final class PresentControllerTests: XCTestCase {
                 .excludesUnmanaged, true)
     }
 
+    /// An inventory summary jamf-cli printed as `null` is a summary with no rows, the same as `[]`,
+    /// not one nobody can read: the slides' OS step then says there are no rows, not that none
+    /// was collected.
+    func testASavedNullInventorySummaryIsNoRowsInTheLoad() throws {
+        let folder = try workspace(config: "")
+        let kind = folder.appendingPathComponent(
+            "jamf-cli-data/inventory-summary", isDirectory: true)
+        try FileManager.default.createDirectory(at: kind, withIntermediateDirectories: true)
+        let file = kind.appendingPathComponent("inventory-summary_20261201T060000.json")
+        try Data("null".utf8).write(to: file)
+        let load = PresentController.load(profile: "present-test", isSchool: false)
+        XCTAssertEqual(load.inventoryRows?.count, 0)
+        try Data("[]".utf8).write(to: file)
+        let again = PresentController.load(profile: "present-test", isSchool: false)
+        XCTAssertEqual(again.inventoryRows?.count, 0)
+    }
+
     func testTheLoadsScopeReplacesTheOpeningOneBeforeTheSnapshotIsMade() async throws {
         var withScope: PresentLoad = Self.load()
         withScope.scope = FleetScope(excludesUnmanaged: true)
