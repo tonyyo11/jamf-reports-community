@@ -15,21 +15,58 @@ struct UntranslatedTernaryScanTests {
             .appendingPathComponent("Sources/JamfReports")
         let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)
         var found: [String] = []
+        var scanned = 0
         while let url = enumerator?.nextObject() as? URL {
             guard url.pathExtension == "swift" else { continue }
-            let text = Array(try String(contentsOf: url, encoding: .utf8))
-            for opener in Self.openers {
-                for argument in Self.arguments(of: opener, in: text) {
-                    guard let arms = Self.ternaryArms(argument) else { continue }
-                    let literals = arms.map(Self.textLiteral)
-                    let isLiteral = arms.map { $0.first == "\"" }
-                    if (literals[0] && !isLiteral[1]) || (literals[1] && !isLiteral[0]) {
-                        found.append("\(url.lastPathComponent): \(String(argument.prefix(90)))")
-                    }
+            scanned += 1
+            found += Self.offenders(
+                in: try String(contentsOf: url, encoding: .utf8), file: url.lastPathComponent)
+        }
+        #expect(scanned > 200, "the scan found no sources")
+        #expect(found.isEmpty, "wrap the literal arm in L(\"…\"): \(found)")
+    }
+
+    /// The calls in `source` whose ternary leaves a literal arm unwrapped. The scan and its
+    /// fixtures call this one function.
+    private static func offenders(in source: String, file: String) -> [String] {
+        let text = Array(source)
+        var found: [String] = []
+        for opener in openers {
+            for argument in arguments(of: opener, in: text) {
+                guard let arms = ternaryArms(argument) else { continue }
+                let literals = arms.map(textLiteral)
+                let isLiteral = arms.map { $0.first == "\"" }
+                if (literals[0] && !isLiteral[1]) || (literals[1] && !isLiteral[0]) {
+                    found.append("\(file): \(String(argument.prefix(90)))")
                 }
             }
         }
-        #expect(found.isEmpty, "wrap the literal arm in L(\"…\"): \(found)")
+        return found
+    }
+
+    // Fixtures: a scan that matches nothing would pass the test above.
+
+    @Test func theScanFlagsAKnownBadTernaryUnderEveryOpener() {
+        for opener in Self.openers {
+            let bad = "view\(opener)shown ? \"Hide the panel\" : name)"
+            #expect(Self.offenders(in: bad, file: "Bad.swift").count == 1, "\(opener)")
+            let flipped = "view\(opener)shown ? name : \"Show the panel\")"
+            #expect(Self.offenders(in: flipped, file: "Bad.swift").count == 1, "\(opener)")
+        }
+    }
+
+    @Test func theScanPassesKnownGoodTernaries() {
+        let good = [
+            ".help(shown ? L(\"Hide the panel\") : name)",
+            ".help(shown ? \"Hide the panel\" : \"Show the panel\")",
+            ".help(shown ? \"\" : name)",
+            ".accessibilityLabel(on ? name : \"—\")",
+            ".help(name)",
+            "// .help(shown ? \"Hide the panel\" : name)",
+        ]
+        for line in good {
+            #expect(Self.offenders(in: line, file: "Good.swift").isEmpty, "\(line)")
+        }
     }
 
     /// The text between the parentheses of every call that opens with `opener`.
