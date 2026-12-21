@@ -333,7 +333,7 @@ final class FleetChangeSummaryTests: XCTestCase {
         XCTAssertTrue(off.left.isEmpty && off.joined.isEmpty)
     }
 
-    func testTheDigestNamesLeftScopeOnlyUnderTheScope() {
+    func testTheDigestNamesLeftScopeOnlyUnderTheScope() throws {
         var changes = counts
         changes.leftScope = 2
         changes.enteredScope = 0
@@ -343,9 +343,10 @@ final class FleetChangeSummaryTests: XCTestCase {
         changes.scope = nil
         changes.leftScope = nil
         changes.enteredScope = nil
-        let off = ScheduledRunSignals.changesText(FleetChangeSummary(computers: changes))
-        XCTAssertFalse(off?.contains("scope") == true, off ?? "nil")
-        XCTAssertFalse(off?.contains("not measured") == true, "no phantom unmeasured counts")
+        let off = try XCTUnwrap(
+            ScheduledRunSignals.changesText(FleetChangeSummary(computers: changes)))
+        XCTAssertFalse(off.contains("scope"), off)
+        XCTAssertFalse(off.contains("not measured"), "no phantom unmeasured counts")
     }
 
     func testOverLimitBaselineIsUnreadable() throws {

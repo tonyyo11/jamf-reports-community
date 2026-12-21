@@ -628,8 +628,8 @@ struct MobileFleetService: Sendable {
         }
         let snapshotDate = sourceFile.flatMap(FileManager.snapshotDate(of:))
 
-        // Per-kind freshness for the chip row, based on file presence — honest
-        // even when a kind's own decode failed (see PatchStatusService).
+        // Per-kind freshness for the chip row, from a file that is there — honest even when a
+        // kind's own decode failed (see PatchStatusService). A stamp that lies reads as no date.
         var sourceDates: [String: Date] = [:]
         for (kind, url) in [
             (deviceKind, listURL),
