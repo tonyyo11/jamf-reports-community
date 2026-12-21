@@ -133,7 +133,7 @@ struct AutomationPolicy: Codable, Sendable, Equatable {
 
     /// Read the current policy straight from `UserDefaults` — for non-View
     /// callers (e.g. the ticker) that can't use `@AppStorage`.
-    static func current(defaults: UserDefaults = .standard) -> AutomationPolicy {
+    static func current(defaults: UserDefaults = AppSupport.defaults) -> AutomationPolicy {
         guard let raw = defaults.string(forKey: storageKey) else { return AutomationPolicy() }
         return parse(raw)
     }

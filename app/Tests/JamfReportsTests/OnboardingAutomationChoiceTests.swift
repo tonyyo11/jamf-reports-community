@@ -25,7 +25,7 @@ final class OnboardingAutomationChoiceTests: XCTestCase {
             .write(to: workspace.appendingPathComponent("config.yaml"))
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
 
-        let defaults = UserDefaults.standard
+        let defaults = AppSupport.defaults
         let savedPolicy = defaults.object(forKey: AutomationPolicy.storageKey)
         let savedImport = defaults.object(forKey: ScheduleImport.defaultsKey)
         defaults.set(true, forKey: ScheduleImport.defaultsKey)
@@ -39,7 +39,7 @@ final class OnboardingAutomationChoiceTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
             defaults.set(savedPolicy, forKey: AutomationPolicy.storageKey)
             defaults.set(savedImport, forKey: ScheduleImport.defaultsKey)
-            defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+            UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
         }
         _ = useTemporaryTickLock()
         let registrar = StubTickerRegistrar()

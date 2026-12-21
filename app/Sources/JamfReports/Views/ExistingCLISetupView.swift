@@ -489,7 +489,7 @@ struct ExistingCLISetupView: View {
         Task {
             flow.recordLearnedURLs()
             if flow.enableAutomation {
-                UserDefaults.standard.set(
+                AppSupport.defaults.set(
                     flow.configuredPolicy().serialize(), forKey: AutomationPolicy.storageKey
                 )
                 await workspace.applyAutomationPolicy()

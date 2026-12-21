@@ -24,7 +24,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
             .write(to: workspace.appendingPathComponent("config.yaml"),
                    atomically: true, encoding: .utf8)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
-        let defaults = UserDefaults.standard
+        let defaults = AppSupport.defaults
         let savedImport = defaults.object(forKey: ScheduleImport.defaultsKey)
         let savedPolicy = defaults.object(forKey: AutomationPolicy.storageKey)
         defaults.set(true, forKey: ScheduleImport.defaultsKey)
@@ -187,7 +187,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
     private func writeManagedPolicy() {
         var policy = AutomationPolicy()
         policy.isManaged = true
-        UserDefaults.standard.set(policy.serialize(), forKey: AutomationPolicy.storageKey)
+        AppSupport.defaults.set(policy.serialize(), forKey: AutomationPolicy.storageKey)
     }
 
     private var issueKinds: [AutomationHealthIssue.Kind] {
@@ -575,7 +575,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
 
         await store.refreshAutomationHealth()
         XCTAssertEqual(store.policyOperationsInFlight, 1, "the pass handed over")
-        UserDefaults.standard.removeObject(forKey: AutomationPolicy.storageKey)
+        AppSupport.defaults.removeObject(forKey: AutomationPolicy.storageKey)
         held.release.set()
         try await waitUntil { store.policyOperationsInFlight == 0 }
         await store.refreshAutomationHealth()
@@ -597,7 +597,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
 
         let applying = Task { @MainActor in await store.applyAutomationPolicy() }
         try await waitUntil { store.tickerQueue != held.task }
-        UserDefaults.standard.removeObject(forKey: AutomationPolicy.storageKey)
+        AppSupport.defaults.removeObject(forKey: AutomationPolicy.storageKey)
         held.release.set()
         await applying.value
 

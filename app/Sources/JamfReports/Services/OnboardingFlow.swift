@@ -1186,7 +1186,7 @@ final class OnboardingFlow {
         saveWebhook(in: workspaceStore)
         let base = AutomationPolicy.current()
         guard automation.enabled, !base.isManaged else { return }
-        UserDefaults.standard.set(
+        AppSupport.defaults.set(
             automation.applied(to: base).serialize(), forKey: AutomationPolicy.storageKey)
         await workspaceStore.applyAutomationPolicy()
         workspaceStore.warnIfTickerNeedsApproval()

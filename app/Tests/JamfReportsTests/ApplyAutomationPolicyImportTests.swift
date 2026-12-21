@@ -15,7 +15,7 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         agents = FileManager.default.temporaryDirectory
             .appendingPathComponent("apply-import-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
-        let defaults = UserDefaults.standard
+        let defaults = AppSupport.defaults
         let savedPolicy = defaults.object(forKey: AutomationPolicy.storageKey)
         let savedImport = defaults.object(forKey: ScheduleImport.defaultsKey)
         defaults.removeObject(forKey: AutomationPolicy.storageKey)
@@ -34,6 +34,47 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
     /// A first launch after an upgrade from before 2.8, with only a hand-built legacy plist:
     /// the import fills the store before `wantsTicker` reads it, so the item is registered.
     func testAFirstLaunchWithOnlyLegacyPlistsKeepsTheBackgroundItemRegistered() async throws {
+        try await firstLaunchWithOnlyLegacyPlists(beforeTheApply: {})
+    }
+
+    /// Every `swift test` on a Mac shares one preferences domain (the test tool's), so a second
+    /// run in another checkout can set the "import done" flag between this test's setup and its
+    /// apply. The flag this test reads is its own, so the other run changes nothing.
+    func testAnotherTestProcessSettingTheImportFlagDoesNotSkipTheImport() async throws {
+        try await firstLaunchWithOnlyLegacyPlists(beforeTheApply: {
+            try self.setInTheSharedDomainFromAnotherProcess(ScheduleImport.defaultsKey)
+        })
+    }
+
+    /// The preferences a test reads for the policy and the import flag are the process's own, and
+    /// they start with the import done: a test that omits the agents folder cannot read or
+    /// remove the real one.
+    func testATestProcessReadsItsOwnPreferencesWithTheImportAlreadyDone() {
+        XCTAssertFalse(AppSupport.defaults === UserDefaults.standard)
+        XCTAssertTrue(AppSupport.defaults.bool(forKey: ScheduleImport.defaultsKey))
+    }
+
+    /// `defaults write` in a child process, as a second test run would, then waits until this
+    /// process sees it in `UserDefaults.standard`; the value is put back afterwards.
+    private func setInTheSharedDomainFromAnotherProcess(_ key: String) throws {
+        let domain = try XCTUnwrap(Bundle.main.bundleIdentifier)
+        let standard = UserDefaults.standard
+        let saved = standard.object(forKey: key)
+        addTeardownBlock { standard.set(saved, forKey: key) }
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+        child.arguments = ["write", domain, key, "-bool", "true"]
+        try child.run()
+        child.waitUntilExit()
+        XCTAssertEqual(child.terminationStatus, 0)
+        let deadline = Date().addingTimeInterval(5)
+        while !standard.bool(forKey: key), Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
+        XCTAssertTrue(standard.bool(forKey: key), "the child's write reached the shared domain")
+    }
+
+    private func firstLaunchWithOnlyLegacyPlists(
+        beforeTheApply: () throws -> Void
+    ) async throws {
         try prepare()
         let label = "\(LaunchAgentWriter.labelPrefix).alpha.daily-report"
         try PropertyListSerialization.data(fromPropertyList: [
@@ -57,6 +98,7 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
             WorkspaceStore.importLegacySchedulesIfNeeded(
                 installed: { LaunchAgentService.installedLegacy(in: agents) })
         }
+        try beforeTheApply()
 
         await store.applyAutomationPolicy()
 

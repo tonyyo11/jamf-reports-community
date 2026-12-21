@@ -39,6 +39,24 @@ enum AppSupport {
             "Library/Application Support/JamfReports", isDirectory: true)
     }
 
+    /// The preferences the app and its tick share on one Mac: the stored automation policy and
+    /// the schedule-import flag. `UserDefaults.standard` in the app. A test process gets a file
+    /// of its own in the temporary folder, because every `swift test` on a Mac shares the test
+    /// tool's preferences domain and a run in another checkout could set a flag under a test
+    /// that is running (only a suite named by an absolute path keeps its file out of the
+    /// user's Preferences folder). `nonisolated(unsafe)`: UserDefaults is documented
+    /// thread-safe, but the SDK has not marked it Sendable.
+    nonisolated(unsafe) static let defaults: UserDefaults = {
+        guard NSClassFromString("XCTestCase") != nil else { return .standard }
+        let path = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-defaults-\(UUID().uuidString)").path
+        guard let suite = UserDefaults(suiteName: path) else { return .standard }
+        // A Mac that has launched the app has run the legacy import. A test that wants it clears
+        // the flag and names its own agents folder, so none reads or removes the real one.
+        suite.set(true, forKey: ScheduleImport.defaultsKey)
+        return suite
+    }()
+
     /// One per test process, so state written early in a run is read back later in it.
     private static let testProcessDirectory = FileManager.default.temporaryDirectory
         .appendingPathComponent("jrc-app-support-\(UUID().uuidString)", isDirectory: true)
