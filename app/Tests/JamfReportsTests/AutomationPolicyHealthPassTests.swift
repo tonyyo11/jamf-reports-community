@@ -653,6 +653,33 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         await applying.value
     }
 
+    /// The hold on the "Automation is off" card is for the registration, not the legacy import
+    /// before it: a slow import must not use the limit up and let a pass send the card while the
+    /// registration is still out.
+    func testASlowImportDoesNotUseUpTheHoldOnTheCard() async throws {
+        let importGate = RegistrationGate()
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        addTeardownBlock { importGate.release(); gate.release() }
+        store.importLegacySchedules = { importGate.holdHere() }
+        // Long enough that a pass on a busy machine still falls inside the hold, short enough to
+        // be used up by the import.
+        store.policyOperationHoldLimit = 2
+        let applying = Task { @MainActor in await store.applyAutomationPolicy() }
+        try await waitUntil { importGate.hasStarted }
+        try await Task.sleep(for: .milliseconds(2300))
+        importGate.release()
+        try await waitUntil { gate.hasStarted }
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(store.policyOperationsInFlight, 1, "the registration is still out")
+        XCTAssertTrue(WebhookCapture.posted.isEmpty, "the card waits for the registration")
+        gate.release()
+        await applying.value
+    }
+
     /// The limit is read when the wait starts: a test or a later change that sets it to 0 does
     /// not end a wait that began with 30 seconds.
     func testTheWaitKeepsTheLimitItStartedWith() async throws {

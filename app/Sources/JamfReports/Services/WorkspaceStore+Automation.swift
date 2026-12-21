@@ -378,6 +378,10 @@ extension WorkspaceStore {
         legacyImportTask = importing
         await importing.value
         if legacyImportTask == importing { legacyImportTask = nil }
+        // The hold on the "Automation is off" card is for the registration: a slow import must
+        // not use its limit up. Restarted only while this call is the one operation counted,
+        // so a step that is stuck cannot be held longer by the applies that follow it.
+        if policyOperationsInFlight == 1 { policyOperationsSince = Date() }
         let step = queueRegistration(.apply)
         if await Self.finished(step, within: policyOperationHoldLimit) {
             endTickerOperation()
