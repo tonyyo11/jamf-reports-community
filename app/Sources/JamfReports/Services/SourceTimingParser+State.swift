@@ -82,23 +82,28 @@ extension SourceTimingParser {
     /// (`/JSSResource/policies/category/<name>`), so the position decides there, whatever the
     /// selector word is. With a `start` the path is cut there first and only what follows is read,
     /// the Classic root being the one the cut begins at; then the 16-segment cap applies.
+    ///
+    /// The root word the cut or the position rule starts at can itself be a value (a group named
+    /// `api`). A Classic root in front of it, an odd distance of three or more away, would make it
+    /// one, and the values after it run on from that root, so they are `{id}` too
+    /// (`classicValueRoots`). That reading costs a server path that holds a `JSSResource`
+    /// word a stored word, never a name.
     static func templated(_ all: [Substring], start: PathStart? = nil) -> String {
         var segments = all
+        var cut = 0
         if let start, !all.isEmpty {
             guard let index = start.index(in: all) else { return "/{id}" }
+            cut = index
             // One more than the cap is all `templated` reads, so a very long line is not walked.
             segments = Array(all[index...].prefix(maxSegments + 1))
         }
-        let root: Int?
-        if start == nil {
-            root = segments.lastIndex { $0 == classicRoot }
-        } else {
-            root = segments.first.flatMap { $0 == classicRoot ? 0 : nil }
-        }
+        let (valueRoots, anchor) = classicValueRoots(
+            in: all, cut: cut, segments: segments, start: start)
         var parts: [String] = []
         var previous = ""
         for (index, segment) in segments.enumerated() {
-            let classicValue = root.map { index - $0 >= 3 && (index - $0) % 2 == 1 } ?? false
+            let classicValue = index != anchor
+                && valueRoots.contains { index - $0 >= 3 && (index - $0) % 2 == 1 }
             let keep = !classicValue && !selectorSegments.contains(previous)
                 && segment.count <= maxWordLength
                 && (isPlainWord(segment) || isVersion(segment) || segment == classicRoot)
@@ -107,6 +112,26 @@ extension SourceTimingParser {
         }
         if parts.count > maxSegments { parts = Array(parts.prefix(maxSegments)) + ["{id}"] }
         return "/" + parts.joined(separator: "/")
+    }
+
+    /// The words the Classic position rule counts from, as places in `segments` (the path from
+    /// `cut`), and the place of the word the cut or the rule starts at, which is never read as a
+    /// value of its own. The rule counts from the Classic root the path starts at (the last one
+    /// with no `start`) and from every Classic root in front of that word at an odd distance of
+    /// three or more, since the word could be a value of that root.
+    private static func classicValueRoots(
+        in all: [Substring], cut: Int, segments: [Substring], start: PathStart?
+    ) -> (roots: [Int], anchor: Int?) {
+        let own: Int? = start == nil
+            ? segments.lastIndex { $0 == classicRoot }
+            : segments.first.flatMap { $0 == classicRoot ? 0 : nil }
+        let anchor = start == nil ? own : (segments.isEmpty ? nil : 0)
+        var roots = own.map { [$0] } ?? []
+        if let anchor, anchor + cut >= 3, start?.roots.contains(classicRoot) ?? true {
+            roots += stride(from: anchor + cut - 3, through: 0, by: -2)
+                .filter { all[$0] == classicRoot }.map { $0 - cut }
+        }
+        return (roots, anchor)
     }
 
     private static func isPlainWord(_ segment: Substring) -> Bool {
