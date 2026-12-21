@@ -21,6 +21,10 @@ struct DDMBlueprintService: Sendable {
         let blueprintsSourceFile: URL?
         let declarationsSourceFile: URL?
         let snapshotDate: Date?
+        /// Set when a read that should have happened did not: a data folder the path rules
+        /// refuse, a linked kind folder, or a file that does not decode. Not the same fact as
+        /// "no snapshots yet", which leaves this nil. Rows that did read are kept beside it.
+        var loadError: PostureReadFailure?
 
         struct Blueprint: Sendable, Equatable, Identifiable {
             let name: String
@@ -111,32 +115,71 @@ struct DDMBlueprintService: Sendable {
             declarationsSourceFile: nil,
             snapshotDate: nil
         )
+
+        static func failed(_ failure: PostureReadFailure) -> Snapshot {
+            Snapshot(blueprints: [], declarations: [], blueprintsSourceFile: nil,
+                     declarationsSourceFile: nil, snapshotDate: nil, loadError: failure)
+        }
+    }
+
+    /// The sentence the error card and the partial-read banner show for `failure`.
+    static func text(for failure: PostureReadFailure) -> String {
+        switch failure {
+        case .configUnreadable:
+            L("Couldn't read the latest blueprint snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
+        case .folderNotUsed:
+            L("Couldn't read the latest blueprint snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+        case .damaged(let name):
+            L("Couldn't read the latest blueprint snapshot — \(name) may be corrupt.")
+        case .unreadable:
+            L("Couldn't read the latest blueprint snapshot.")
+        }
     }
 
     /// Returns the newest DDM and blueprint snapshot for `profile`.
     /// Returns `.empty` when neither dataset has been collected — the
     /// expected state pre-first-collect or on a tenant without Platform
-    /// API access. The view renders its locked or empty state.
+    /// API access. The view renders its locked or empty state. A data folder the path rules
+    /// refuse, a linked kind folder or a file that does not decode is a read that did not
+    /// happen, so it comes back in `loadError`, not as `.empty`.
     static func load(profile: String) -> Snapshot {
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return .empty
+        guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let dir)?: return load(dataDir: dir)
+        case .failure(let refusal)?: return .failed(PostureReadFailure(refusal))
+        case nil: return .failed(.folderNotUsed)
         }
-        return load(dataDir: dir)
     }
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
         let blueprintsDir = dir.appendingPathComponent("blueprint-status", isDirectory: true)
         let declarationsDir = dir.appendingPathComponent("ddm-status", isDirectory: true)
-        let blueprintsURL = FileManager.newestJSONFile(in: blueprintsDir)
-        let declarationsURL = FileManager.newestJSONFile(in: declarationsDir)
-        return load(blueprintsURL: blueprintsURL, declarationsURL: declarationsURL)
+        // A kind folder the rules refuse is not read, and the other kind still is.
+        let blueprintsRefused = FileManager.isUnreadableSnapshotFolder(blueprintsDir)
+        let declarationsRefused = FileManager.isUnreadableSnapshotFolder(declarationsDir)
+        var snapshot = load(
+            blueprintsURL: blueprintsRefused ? nil : FileManager.newestJSONFile(in: blueprintsDir),
+            declarationsURL: declarationsRefused
+                ? nil : FileManager.newestJSONFile(in: declarationsDir))
+        if blueprintsRefused || declarationsRefused { snapshot.loadError = .folderNotUsed }
+        return snapshot
     }
 
-    /// Test seam.
+    /// Test seam. A file that is there and does not decode names itself in `loadError`; the
+    /// other file's rows are kept, so the screen shows what it has and says what it lacks.
     static func load(blueprintsURL: URL?, declarationsURL: URL?) -> Snapshot {
-        let blueprints = blueprintsURL.flatMap(decodeBlueprints) ?? []
-        let declarations = declarationsURL.flatMap(decodeDeclarations) ?? []
+        var damaged: String?
+        func rows<Row>(_ url: URL?, _ decode: (URL) -> [Row]?) -> [Row] {
+            guard let url else { return [] }
+            guard let decoded = decode(url) else {
+                damaged = damaged ?? ConfigSchema.displayText(url.lastPathComponent)
+                return []
+            }
+            return decoded
+        }
+        let blueprints = rows(blueprintsURL, decodeBlueprints(at:))
+        let declarations = rows(declarationsURL, decodeDeclarations(at:))
         // The filename stamp, not the mtime: a sync provider re-stamps mtimes when
         // it downloads, which made an old snapshot read as fresh.
         let dates = [blueprintsURL, declarationsURL]
@@ -147,7 +190,8 @@ struct DDMBlueprintService: Sendable {
             declarations: declarations,
             blueprintsSourceFile: blueprintsURL,
             declarationsSourceFile: declarationsURL,
-            snapshotDate: dates.max()
+            snapshotDate: dates.max(),
+            loadError: damaged.map { .damaged($0) }
         )
     }
 
