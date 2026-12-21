@@ -344,6 +344,36 @@ final class ConfigServiceTests: XCTestCase {
         XCTAssertNotNil(mapping.value(for: "thresholds"))
     }
 
+    /// The switch writes `latest_copy` only when it is on or the file already had the key, so a
+    /// hand-edited file gains no line from a save that never touched it.
+    func testLatestCopyIsWrittenOnlyWhenOnOrAlreadyInTheFile() throws {
+        let root = try temporaryWorkspaceRoot()
+        let profile = "latest-copy-\(UUID().uuidString.lowercased())"
+        try writeConfig("output:\n  output_dir: Generated Reports\n", profile: profile, root: root)
+        let loaded = try ConfigService.load(profile: profile, workspaceRoot: root)
+        XCTAssertFalse(loaded.state.latestCopy)
+
+        _ = try ConfigService.save(
+            profile: profile, state: loaded.state, existingDocument: loaded.document,
+            workspaceRoot: root)
+        XCTAssertFalse(try savedText(profile: profile, root: root).contains("latest_copy"))
+
+        var on = loaded.state
+        on.latestCopy = true
+        _ = try ConfigService.save(
+            profile: profile, state: on, existingDocument: loaded.document, workspaceRoot: root)
+        XCTAssertTrue(try savedText(profile: profile, root: root).contains("latest_copy: true"))
+        let again = try ConfigService.load(profile: profile, workspaceRoot: root)
+        XCTAssertTrue(again.state.latestCopy)
+
+        var off = again.state
+        off.latestCopy = false
+        _ = try ConfigService.save(
+            profile: profile, state: off, existingDocument: again.document, workspaceRoot: root)
+        XCTAssertTrue(try savedText(profile: profile, root: root).contains("latest_copy: false"),
+                      "an explicit key stays, as false")
+    }
+
     private func savedText(profile: String, root: URL) throws -> String {
         try String(
             contentsOf: ConfigService.configURL(for: profile, workspaceRoot: root),

@@ -59188,6 +59188,46 @@
         }
       }
     },
+    "Copied into the %@ folder, named without the date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird in den Ordner %@ kopiert, Name ohne Datum"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se copia en la carpeta %@, con el nombre sin la fecha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copié dans le dossier %@, nom sans la date"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiato nella cartella %@, con il nome senza data"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日付なしの名前で %@ フォルダにコピーされます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiado para a pasta %@, com o nome sem a data"
+          }
+        }
+      }
+    },
     "Copied name" : {
       "localizations" : {
         "de" : {
@@ -93700,6 +93740,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TI escolar, gerentes de laboratório, administradores de sistemas educacionais"
+          }
+        }
+      }
+    },
+    "Keep a copy with a fixed name for dashboards and scripts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Kopie mit festem Namen für Dashboards und Skripte behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener una copia con nombre fijo para paneles y scripts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver une copie à nom fixe pour les tableaux de bord et les scripts"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantieni una copia con nome fisso per dashboard e script"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダッシュボードやスクリプト向けに、固定名のコピーを保持する"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter uma cópia com nome fixo para painéis e scripts"
           }
         }
       }
