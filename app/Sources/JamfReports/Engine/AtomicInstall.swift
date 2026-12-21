@@ -17,14 +17,15 @@ enum AtomicInstall {
     static func install(
         _ staged: URL, at final: URL, replacingFolderIf replaceable: (URL) -> Bool = { _ in false }
     ) throws {
-        if isRealFolder(final) {
-            guard isRealFolder(staged) else { throw POSIXError(.EISDIR) }
-            // shortcut: checked, then swapped; a peer adding a file in between loses it.
-            guard replaceable(final) else { throw POSIXError(.ENOTEMPTY) }
-        }
         var lastError: Int32 = EEXIST
         for _ in 0..<2 {
             let exists = isEntry(final)
+            // Each pass: a folder that appeared at `final` since the last one is checked too.
+            if exists, isRealFolder(final) {
+                guard isRealFolder(staged) else { throw POSIXError(.EISDIR) }
+                // shortcut: checked, then swapped; a peer adding a file in between loses it.
+                guard replaceable(final) else { throw POSIXError(.ENOTEMPTY) }
+            }
             let flags = UInt32(exists ? RENAME_SWAP : RENAME_EXCL)
             if renamex_np(staged.path, final.path, flags) == 0 {
                 if exists { discard(staged) }

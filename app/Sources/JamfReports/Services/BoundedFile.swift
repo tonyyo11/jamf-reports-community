@@ -308,21 +308,52 @@ enum BoundedFile {
     /// opens it: a link at any component below `root` and a second hard link are refused. Exactly
     /// the size `fstat` gave at open is copied, and a source whose size or modification time moved
     /// meanwhile is refused; the copy takes the source's modification time, which readers that
-    /// rank files by age depend on. A failed copy leaves no `destination`.
-    static func copy(from source: URL, to destination: URL, inside root: URL) throws {
+    /// rank files by age depend on. `keepingMode` also gives the copy the source's permission
+    /// bits, read from the open source and set on the open copy, never by path. A failed copy
+    /// leaves no `destination`.
+    static func copy(
+        from source: URL, to destination: URL, inside root: URL, keepingMode: Bool = false
+    ) throws {
+        try copyFile(
+            from: source, inside: root, keepingMode: keepingMode,
+            create: {
+                open(destination.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            },
+            remove: { unlink(destination.path) })
+    }
+
+    /// As `copy(from:to:inside:)`, but the new file is `name` in the folder open as `folder`, made
+    /// with `openat`: swapping the folder's path for a link after it was opened cannot send the
+    /// copy elsewhere. `name` is one path component.
+    static func copy(
+        from source: URL, toName name: String, inFolder folder: Int32, inside root: URL,
+        keepingMode: Bool = false
+    ) throws {
+        guard !name.isEmpty, !name.contains("/") else { throw CopyFailure.cannotWrite(EINVAL) }
+        try copyFile(
+            from: source, inside: root, keepingMode: keepingMode,
+            create: {
+                openat(folder, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+            },
+            remove: { unlinkat(folder, name, 0) })
+    }
+
+    private static func copyFile(
+        from source: URL, inside root: URL, keepingMode: Bool,
+        create: () -> Int32, remove: () -> Int32
+    ) throws {
         let input = try openRegular(source, followSymlinks: false, inside: root)
         defer { close(input) }
         var before = stat()
         guard fstat(input, &before) == 0 else { throw Failure.unreadable(errno) }
         afterCopyOpen()
-        let output = open(
-            destination.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        let output = create()
         guard output >= 0 else { throw CopyFailure.cannotWrite(errno) }
         var finished = false
         var closed = false
         defer {
             if !closed { close(output) }
-            if !finished { unlink(destination.path) }
+            if !finished { _ = remove() }
         }
         var buffer = [UInt8](repeating: 0, count: 1_048_576)
         var remaining = Int(max(before.st_size, 0))
@@ -343,6 +374,9 @@ enum BoundedFile {
               after.st_ctimespec.tv_sec == before.st_ctimespec.tv_sec,
               after.st_ctimespec.tv_nsec == before.st_ctimespec.tv_nsec
         else { throw CopyFailure.changedWhileCopying }
+        if keepingMode, fchmod(output, before.st_mode & 0o777) != 0 {
+            throw CopyFailure.cannotWrite(errno)
+        }
         var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), before.st_mtimespec]
         guard futimens(output, &times) == 0 else { throw CopyFailure.cannotWrite(errno) }
         // A share can report a failed write only at close.
