@@ -37778,7 +37778,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir referencia"
+            "value" : "Añadir referencia de control"
           }
         },
         "fr" : {
@@ -135168,7 +135168,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitar referencia"
+            "value" : "Quitar referencia de control"
           }
         },
         "fr" : {
@@ -135209,7 +135209,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitar referencia %@"
+            "value" : "Quitar referencia de control %@"
           }
         },
         "fr" : {
