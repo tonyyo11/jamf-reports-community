@@ -167,7 +167,9 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
         var report = try fixtureReport()
         report.now = date("2026-12-20T12:00:00Z")
         let inputs = report.loadInputs(for: Set(SectionID.allCases))
-        XCTAssertEqual(inputs.staleSources.map(\.kind), ["security"])
+        // The mobile list carries the same April stamp; it used to be judged by the copy's
+        // modification time and so never flagged.
+        XCTAssertEqual(inputs.staleSources.map(\.kind), ["security", "mobile-devices-list"])
         let older = try XCTUnwrap(
             report.headerFacts(inputs, profile: "").first { $0.label == "Older data" })
         XCTAssertTrue(older.value.hasPrefix("Security report, Apr 13, 2026"), older.value)
@@ -205,6 +207,35 @@ final class HtmlReportPersonaFixesTests: XCTestCase {
             XCTAssertEqual(kinds.contains("patch-device-failures"), flagged, "\(daysOld) days")
             XCTAssertTrue(kinds.contains("security"), "the refresh-tier source is still judged by the limit")
         }
+    }
+
+    /// The mobile source's date comes from the stamp in its file name, as every other source's
+    /// does, so a sync that rewrote the file's modification time neither hides an old snapshot
+    /// nor flags a recent one.
+    func testAMobileSnapshotIsJudgedByItsStampNotByItsModificationTime() throws {
+        var report = try fixtureReport()
+        report.now = date("2026-12-20T12:00:00Z")
+        let folder = report.dataDir.appendingPathComponent("mobile-devices-list")
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { $0.contains("_2026-04-13T") }.sorted()
+        let kept = try Data(contentsOf: folder.appendingPathComponent(try XCTUnwrap(names.last)))
+        // The fixture is stamped April 13 and was just copied, so its modification time is new.
+        XCTAssertTrue(
+            report.loadInputs(for: [.mobileFleet]).staleSources.map(\.kind)
+                .contains("mobile-devices-list"))
+
+        for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+        let recent = folder.appendingPathComponent(
+            "mobile-devices-list_\(GoldenFleetClock.stamp(report.now.addingTimeInterval(-86_400))).json")
+        try kept.write(to: recent)
+        try FileManager.default.setAttributes(
+            [.modificationDate: report.now.addingTimeInterval(-86_400 * 60)],
+            ofItemAtPath: recent.path)
+        let inputs = report.loadInputs(for: [.mobileFleet])
+        XCTAssertTrue(inputs.sources.contains { $0.kind == "mobile-devices-list" })
+        XCTAssertFalse(inputs.staleSources.map(\.kind).contains("mobile-devices-list"))
     }
 
     func testStaleSourcesAreListedOldestFirstAndTheHeaderCountsTheRest() throws {
