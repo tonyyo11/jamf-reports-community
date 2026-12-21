@@ -960,11 +960,15 @@ struct ScoreBreakdownList: View {
 }
 
 /// SIP read on 1 of 101 Macs: its row carries the note that the share is of the one that
-/// reported; FileVault, read on 98, does not.
+/// reported; FileVault, read on 98, does not. macOS current judged on 20: a rule's verdict, so
+/// the note says "could not be judged" for the other 81.
 #Preview("Score breakdown: most Macs did not report one control") {
     let parts: [SecurityScore.Part] = [
         .init(factor: SecurityScoreFactor(.sip, weight: 10),
               measure: SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101),
+              share: 100),
+        .init(factor: SecurityScoreFactor(.osCurrent, weight: 10),
+              measure: SecurityScoreMeasure(passing: 20, evaluated: 20, notReported: 81, macs: 101),
               share: 100),
         .init(factor: SecurityScoreFactor(.fileVault, weight: 15),
               measure: SecurityScoreMeasure(passing: 95, evaluated: 98, notReported: 3, macs: 101),
