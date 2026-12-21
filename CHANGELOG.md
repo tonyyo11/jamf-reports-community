@@ -313,6 +313,7 @@ versions in this repository map to git tags.
 ### Fixed
 - DDM Blueprints says "Couldn't read DDM data" when the data folder is not used or a snapshot file is damaged, instead of "No DDM snapshots yet" or "Platform API profile required". Data that was read still shows, and a readable folder with nothing in it keeps both of those screens.
 - Compliance Benchmarks says "Couldn't read compliance benchmarks" when the data folder is not used, a benchmark folder is a link or a snapshot file is damaged, instead of "No compliance snapshots yet". A damaged file keeps the other file's rows and names itself in a note above them. The Overview's top failing rules card says the read failed instead of asking you to collect Compliance Benchmarks.
+- The score breakdown on Security Posture says how many Macs did not report a control when most of them did not, under that row, so a 100% over one reporting Mac no longer reads as a pass.
 - Spanish: the add and remove buttons for a compliance benchmark use the full term "referencia de control", as the rest of the screen does.
 - An agent's coverage on the Overview no longer rounds onto the 80% line it is judged against: 79.6% at whole-number precision now shows one decimal, in the card, the detail tile and the spoken label, instead of "80%" in a warn colour under "Coverage below 80%".
 - Audit no longer says a duplicate-serials or MDM command health snapshot "exists but couldn't be read" when the data folder was refused before any file was looked for. The line now says the data couldn't be read and why it may be.

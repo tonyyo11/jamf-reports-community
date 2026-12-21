@@ -152,4 +152,17 @@ final class SecurityScoreSurfacesTests: XCTestCase {
         XCTAssertEqual(ScoreBreakdownList.points(36.04), "36.0 pts")
         XCTAssertEqual(ScoreBreakdownList.points(0), "0.0 pts")
     }
+
+    /// A share of the few Macs that reported is not a statement about the fleet: the row says
+    /// so past the one threshold the report and the Scoring card use, and not before it.
+    func testTheBreakdownNotesAShareOfTheFewThatReported() {
+        let silent = SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101)
+        XCTAssertEqual(
+            ScoreBreakdownList.unreportedNote(silent),
+            "100 of 101 Macs did not report, so the share above is of those that did")
+        let half = SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 5, macs: 10)
+        XCTAssertNil(ScoreBreakdownList.unreportedNote(half), "exactly half is not most")
+        let patch = SecurityScoreMeasure(passing: 9, evaluated: 10)
+        XCTAssertNil(ScoreBreakdownList.unreportedNote(patch), "a unit that is not a Mac")
+    }
 }

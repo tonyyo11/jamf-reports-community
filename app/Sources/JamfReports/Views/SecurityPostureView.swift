@@ -864,6 +864,14 @@ struct ScoreBreakdownList: View {
                     Text(Self.points(score.points(of: part)))
                         .gridColumnAlignment(.trailing)
                 }
+                if let note = Self.unreportedNote(part.measure) {
+                    GridRow {
+                        Text(note)
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .gridCellColumns(3)
+                    }
+                }
             }
         }
         .font(.footnote.monospacedDigit())
@@ -872,6 +880,14 @@ struct ScoreBreakdownList: View {
     }
 
     static func percent(_ share: Double, format: PercentFormat) -> String { format.text(share) }
+
+    /// Over half the Macs left out: the share above is of the few that reported, and a bare
+    /// 100% over a fleet that mostly said nothing would read as a pass (the Scoring card's rule).
+    static func unreportedNote(_ measure: SecurityScoreMeasure) -> String? {
+        guard measure.mostlyUnreported else { return nil }
+        let (left, macs) = (measure.notReported, measure.macs)
+        return L("\(left) of \(macs) Macs did not report, so the share above is of those that did")
+    }
 
     static func points(_ value: Double) -> String { String(format: "%.1f pts", value) }
 }
@@ -927,6 +943,26 @@ struct ScoreBreakdownList: View {
     SecurityPostureView(pinned: .failed(.configUnreadable))
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// SIP read on 1 of 101 Macs: its row carries the note that the share is of the one that
+/// reported; FileVault, read on 98, does not.
+#Preview("Score breakdown: most Macs did not report one control") {
+    let parts: [SecurityScore.Part] = [
+        .init(factor: SecurityScoreFactor(.sip, weight: 10),
+              measure: SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101),
+              share: 100),
+        .init(factor: SecurityScoreFactor(.fileVault, weight: 15),
+              measure: SecurityScoreMeasure(passing: 95, evaluated: 98, notReported: 3, macs: 101),
+              share: 96.9),
+    ]
+    return ScoreBreakdownList(
+        score: SecurityScore(value: 98.7, grade: .aPlus, parts: parts, missing: []),
+        staleDays: nil)
+        .padding()
+        .frame(width: 360)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
