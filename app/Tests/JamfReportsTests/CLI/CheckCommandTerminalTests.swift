@@ -77,6 +77,39 @@ final class CheckCommandTerminalTests: XCTestCase {
                       "the forged text is there, as a continuation of the row: \(shown)")
     }
 
+    /// A path in a row's detail names the account's home folder, and `check` output is pasted
+    /// into issues. The user name is masked as it is in a shared log; the rest of the line (the
+    /// profile and workspace names an operator reads it for) is kept.
+    func testAHomePathInACheckLineIsMaskedLikeASharedLog() throws {
+        let rows = DoctorReport(rows: [DoctorRow(
+            id: "path.test", severity: .warn, title: "Data folder",
+            detail: "/Users/jdoe.admin/Jamf-Reports/acme-prod/jamf-cli-data is empty",
+            hint: "look in /Users/jdoe.admin/Jamf-Reports/acme-prod")])
+        let pipe = Pipe()
+        _ = printDoctorReport(rows, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let shown = String(decoding: try XCTUnwrap(try pipe.fileHandleForReading.readToEnd()),
+                           as: UTF8.self)
+        XCTAssertFalse(shown.contains("jdoe"), shown)
+        XCTAssertTrue(shown.contains("/Users/user-"), shown)
+        XCTAssertTrue(shown.contains("/Jamf-Reports/acme-prod/jamf-cli-data is empty"), shown)
+    }
+
+    /// The masking is in the one writer every `check` line passes, not in each line that
+    /// happens to name a path: the three lines that print `configURL.path` and `dataDir.path`
+    /// and every row's detail share it.
+    func testTheCheckLineWriterMasksTheHomePath() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/HeadlessRun.swift"),
+            encoding: .utf8)
+        let writer = try XCTUnwrap(source.range(of: "private func checkLine("))
+        let body = source[writer.lowerBound...].prefix(600)
+        XCTAssertTrue(body.contains("LogRedactor.redactedForSharing("), String(body))
+    }
+
     func testZeroWidthAndTagCharactersAreWrittenOutToo() {
         XCTAssertEqual(CLIRun.terminalSafe("a\u{200B}b\u{FEFF}c\u{2060}d\u{061C}e"),
                        "a\\u200bb\\ufeffc\\u2060d\\u061ce")

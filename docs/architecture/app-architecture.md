@@ -548,7 +548,8 @@ one), `collect`
 (`CollectRouter.run`, after `runRefusal`, so School collects School and a Protect-enabled
 Pro or School workspace also collects Protect),
 `backup`/`device` (`CLIBridge`, MainActor hop), `scaffold` (`ScaffoldService`),
-`check`/`school-check` (the `runCheck`/`runSchoolCheck` helpers in `HeadlessRun.swift`),
+`check`/`school-check` (the `runCheck`/`runSchoolCheck` helpers in `HeadlessRun.swift`; every line
+is masked as a shared log, with no profile seeded, then escaped for the terminal, in `checkLine`),
 `capabilities` (`CapabilityService` + `DefaultCLIExecutor`), `diagnostic-bundle`
 (`DiagnosticBundleService`), and
 `schedules` (2.8.0; `ScheduleStore`/`TickRunner` — `list`/`add`/`remove`/`run`
