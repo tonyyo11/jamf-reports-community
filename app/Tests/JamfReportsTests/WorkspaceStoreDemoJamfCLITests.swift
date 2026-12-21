@@ -23,13 +23,13 @@ final class WorkspaceStoreDemoJamfCLITests: XCTestCase {
     /// The demo the operator chose (Settings, or the first-launch chooser).
     private func chooseDemo() {
         let key = WorkspaceStore.forceDemoModeKey
-        let saved = UserDefaults.standard.object(forKey: key) as? Bool
-        UserDefaults.standard.set(true, forKey: key)
+        let saved = AppSupport.defaults.object(forKey: key) as? Bool
+        AppSupport.defaults.set(true, forKey: key)
         addTeardownBlock {
             if let saved {
-                UserDefaults.standard.set(saved, forKey: key)
+                AppSupport.defaults.set(saved, forKey: key)
             } else {
-                UserDefaults.standard.removeObject(forKey: key)
+                AppSupport.defaults.removeObject(forKey: key)
             }
         }
     }

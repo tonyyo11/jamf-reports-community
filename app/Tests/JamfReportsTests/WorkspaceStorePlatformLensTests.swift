@@ -17,16 +17,16 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        savedCards = UserDefaults.standard.string(forKey: WorkspaceStore.scoreCardsKey)
+        savedCards = AppSupport.defaults.string(forKey: WorkspaceStore.scoreCardsKey)
     }
 
     override func tearDown() {
-        UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
         // The score-card selection persists to UserDefaults; put back what a test found.
         if let savedCards {
-            UserDefaults.standard.set(savedCards, forKey: WorkspaceStore.scoreCardsKey)
+            AppSupport.defaults.set(savedCards, forKey: WorkspaceStore.scoreCardsKey)
         } else {
-            UserDefaults.standard.removeObject(forKey: WorkspaceStore.scoreCardsKey)
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.scoreCardsKey)
         }
         super.tearDown()
     }
@@ -174,16 +174,16 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
 
     func testNothingIsWrittenToUserDefaults() {
         let store = demoStore()
-        let before = Set(UserDefaults.standard.dictionaryRepresentation().keys)
+        let before = Set(AppSupport.defaults.dictionaryRepresentation().keys)
 
         chooseIPadOS(in: store)
         store.platformLens = .iOS
         store.revalidateLens(platforms: [.macOS], for: store.profile)
 
-        let added = Set(UserDefaults.standard.dictionaryRepresentation().keys)
+        let added = Set(AppSupport.defaults.dictionaryRepresentation().keys)
             .subtracting(before)
         XCTAssertEqual(added, [])
-        XCTAssertNil(UserDefaults.standard.object(forKey: "platformLens"))
+        XCTAssertNil(AppSupport.defaults.object(forKey: "platformLens"))
     }
 
     // MARK: - Demo fleets
@@ -245,7 +245,7 @@ final class WorkspaceStorePlatformLensTests: XCTestCase {
     // MARK: - The lens never edits the stored score cards (spec 2.3)
 
     private func scoreCardsString() -> String? {
-        UserDefaults.standard.string(forKey: WorkspaceStore.scoreCardsKey)
+        AppSupport.defaults.string(forKey: WorkspaceStore.scoreCardsKey)
     }
 
     func testSettingTheLensNeverEditsTheStoredSelection() {

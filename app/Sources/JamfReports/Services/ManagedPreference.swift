@@ -5,7 +5,7 @@ import Foundation
 enum ManagedPreference {
     static var note: String { L("Set by your organization's configuration profile") }
 
-    static func isForced(_ key: String, defaults: UserDefaults = .standard) -> Bool {
+    static func isForced(_ key: String, defaults: UserDefaults = AppSupport.defaults) -> Bool {
         defaults.objectIsForced(forKey: key)
     }
 }

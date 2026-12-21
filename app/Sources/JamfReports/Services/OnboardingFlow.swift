@@ -1178,7 +1178,7 @@ final class OnboardingFlow {
         if workspaceStore.demoMode && profileName.trimmed != DemoData.org.profile {
             workspaceStore.setDemoMode(false)
         } else {
-            UserDefaults.standard.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
             workspaceStore.reloadFromDisk()
         }
         guard !workspaceStore.demoMode else { return }

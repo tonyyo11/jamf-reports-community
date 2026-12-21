@@ -911,7 +911,7 @@ extension ProfileService {
     /// - Returns: The stored scope, or `.limited` if absent or the slug is invalid.
     static func scope(
         for profileSlug: String,
-        store: UserDefaults = .standard
+        store: UserDefaults = AppSupport.defaults
     ) -> APIScope {
         guard isValid(profileSlug) else { return .limited }
         guard let raw = store.string(forKey: scopeKey(for: profileSlug)),
@@ -929,7 +929,7 @@ extension ProfileService {
     static func setScope(
         _ scope: APIScope,
         for profileSlug: String,
-        store: UserDefaults = .standard
+        store: UserDefaults = AppSupport.defaults
     ) {
         guard isValid(profileSlug) else { return }
         store.set(scope.rawValue, forKey: scopeKey(for: profileSlug))

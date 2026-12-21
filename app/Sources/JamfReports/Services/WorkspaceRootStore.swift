@@ -76,7 +76,7 @@ enum WorkspaceRootStore {
     /// second, empty history beside the real one. The path is returned as
     /// configured and `ConfigDoctorService` reports why nothing can be read.
     static func current(
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = AppSupport.defaults,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> URL {
         #if DEBUG
@@ -88,7 +88,7 @@ enum WorkspaceRootStore {
         // CLI cannot send a test run to their real workspaces. A test that checks resolution
         // passes its own preferences suite. In every build: a release-configuration test build
         // has no variable above, and must still never reach the real root.
-        if NSClassFromString("XCTestCase") != nil, defaults === UserDefaults.standard {
+        if NSClassFromString("XCTestCase") != nil, defaults === AppSupport.defaults {
             return testProcessRoot
         }
 
@@ -192,7 +192,7 @@ enum WorkspaceRootStore {
     }
 
     /// True when the operator has moved the root off its default.
-    static func isCustomised(defaults: UserDefaults = .standard) -> Bool {
+    static func isCustomised(defaults: UserDefaults = AppSupport.defaults) -> Bool {
         guard let stored = defaults.string(forKey: defaultsKey), !stored.isEmpty else {
             return false
         }
@@ -281,7 +281,7 @@ enum WorkspaceRootStore {
     @discardableResult
     static func set(
         _ url: URL?,
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = AppSupport.defaults,
         fileManager: FileManager = .default
     ) throws -> URL {
         guard !ManagedPreference.isForced(defaultsKey, defaults: defaults) else {

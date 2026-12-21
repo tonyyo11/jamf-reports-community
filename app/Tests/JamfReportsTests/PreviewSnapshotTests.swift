@@ -96,8 +96,8 @@ final class PreviewSnapshotTests: XCTestCase {
     /// so the "Not shown here" lines under the last section are in the frame.
     func testOverviewNotShownHere() throws {
         let key = WorkspaceStore.overviewLayoutKey
-        let saved = UserDefaults.standard.string(forKey: key)
-        defer { UserDefaults.standard.set(saved, forKey: key) }
+        let saved = AppSupport.defaults.string(forKey: key)
+        defer { AppSupport.defaults.set(saved, forKey: key) }
         let workspace = WorkspaceStore(demoMode: true)
         workspace.overviewLayout = OverviewLayout(hidden: [.topFailingRules, .recentActivity])
         // A hosting window, as LocalizationLayoutTests draws tabs: ImageRenderer leaves a

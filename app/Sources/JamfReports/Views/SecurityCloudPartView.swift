@@ -274,7 +274,7 @@ struct SecurityCloudPartView: View {
         if loadedSource != source { loadedSource = nil; gate = nil }
         let (profile, demo) = (workspace.profile, workspace.demoMode)
         let version = workspace.jamfCLIVersion
-        let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
+        let skipExpensive = AppSupport.defaults.bool(forKey: "skipExpensiveCollections")
         guard let read = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: {

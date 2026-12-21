@@ -121,12 +121,14 @@ struct AttentionItem: Codable, Sendable, Equatable {
 enum AttentionDismissals {
     static let key = "dismissedAttentionItems"
 
-    static func isDismissed(_ item: AttentionItem, in defaults: UserDefaults = .standard) -> Bool {
+    static func isDismissed(
+        _ item: AttentionItem, in defaults: UserDefaults = AppSupport.defaults
+    ) -> Bool {
         (defaults.dictionary(forKey: key)?[id(item)] as? Double)
             == item.firstSeen.timeIntervalSince1970
     }
 
-    static func dismiss(_ items: [AttentionItem], in defaults: UserDefaults = .standard) {
+    static func dismiss(_ items: [AttentionItem], in defaults: UserDefaults = AppSupport.defaults) {
         var stored = defaults.dictionary(forKey: key) ?? [:]
         for item in items { stored[id(item)] = item.firstSeen.timeIntervalSince1970 }
         defaults.set(stored, forKey: key)

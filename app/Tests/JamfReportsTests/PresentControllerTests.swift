@@ -243,7 +243,7 @@ final class PresentControllerTests: XCTestCase {
         let controller = controller(hasSummary: true)
         let workspace = liveWorkspace()
         let sharedRange = workspace.trendStore.currentRange
-        let savedRange = UserDefaults.standard.string(forKey: "defaultTrendRange")
+        let savedRange = AppSupport.defaults.string(forKey: "defaultTrendRange")
         controller.open(workspace: workspace)
         await controller.startTask?.value
         let session = try XCTUnwrap(controller.session)
@@ -251,7 +251,7 @@ final class PresentControllerTests: XCTestCase {
         session.metric = session.snapshot?.trendMetrics.last
         XCTAssertEqual(session.snapshot?.store.currentRange, session.range)
         XCTAssertEqual(workspace.trendStore.currentRange, sharedRange)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: "defaultTrendRange"), savedRange)
+        XCTAssertEqual(AppSupport.defaults.string(forKey: "defaultTrendRange"), savedRange)
     }
 
     func testAProfileChangeEndsTheSessionAndKeepsTheCover() async {

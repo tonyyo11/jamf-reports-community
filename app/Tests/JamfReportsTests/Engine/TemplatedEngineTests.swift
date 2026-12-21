@@ -369,11 +369,11 @@ final class TemplatedEngineTests: XCTestCase {
     @MainActor
     func testGenerateSheetStateCustomRoundTripWithNonEmptySelection() {
         // Seed the persisted key, clean it up in every exit path.
-        UserDefaults.standard.set(
+        AppSupport.defaults.set(
             SheetID.executiveSummary.rawValue,
             forKey: GenerateSheetState.customSheetsKey
         )
-        defer { UserDefaults.standard.removeObject(forKey: GenerateSheetState.customSheetsKey) }
+        defer { AppSupport.defaults.removeObject(forKey: GenerateSheetState.customSheetsKey) }
 
         let state = GenerateSheetState()
         state.selectedTemplateID = "custom"

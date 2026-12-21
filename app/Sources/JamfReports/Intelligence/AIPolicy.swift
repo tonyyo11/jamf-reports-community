@@ -15,7 +15,7 @@ enum AIPolicy: String, Sendable {
 
     /// nil when the key is absent. Any value other than `off` or `onDevice` reads as `off`, so
     /// a typo never turns AI on.
-    static func current(defaults: UserDefaults = .standard) -> AIPolicy? {
+    static func current(defaults: UserDefaults = AppSupport.defaults) -> AIPolicy? {
         guard let raw = defaults.object(forKey: defaultsKey) else { return nil }
         if let text = raw as? String, let policy = AIPolicy(rawValue: text) { return policy }
         let shown = ConfigSchema.displayText(String(describing: raw))
@@ -38,12 +38,12 @@ enum AIPolicy: String, Sendable {
     }
 
     /// Settings' AI switches are locked while the policy turns AI off.
-    static func locksSettings(defaults: UserDefaults = .standard) -> Bool {
+    static func locksSettings(defaults: UserDefaults = AppSupport.defaults) -> Bool {
         current(defaults: defaults) == .off
     }
 
     /// The line Settings shows under its AI controls, nil when no policy is set.
-    static func settingsNote(defaults: UserDefaults = .standard) -> String? {
+    static func settingsNote(defaults: UserDefaults = AppSupport.defaults) -> String? {
         let forced = ManagedPreference.isForced(defaultsKey, defaults: defaults)
         switch current(defaults: defaults) {
         case nil: return nil

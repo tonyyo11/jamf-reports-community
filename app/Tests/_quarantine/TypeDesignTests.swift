@@ -169,7 +169,7 @@ final class TypeDesignTests: XCTestCase {
         AppVersionState.markCurrentVersionSeen()
         XCTAssertEqual(AppVersionState.lastSeenVersion, AppVersionState.currentVersion)
         // Reset so other tests aren't affected
-        UserDefaults.standard.removeObject(forKey: "lastSeenAppVersion")
+        AppSupport.defaults.removeObject(forKey: "lastSeenAppVersion")
     }
 
     // MARK: - P10-C-37: ConfigSecurityAgent stable id

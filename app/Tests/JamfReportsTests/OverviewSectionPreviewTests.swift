@@ -12,11 +12,11 @@ final class OverviewSectionPreviewTests: XCTestCase {
     private var savedLayout: String?
 
     override func setUp() async throws {
-        savedLayout = UserDefaults.standard.string(forKey: WorkspaceStore.overviewLayoutKey)
+        savedLayout = AppSupport.defaults.string(forKey: WorkspaceStore.overviewLayoutKey)
     }
 
     override func tearDown() async throws {
-        UserDefaults.standard.set(savedLayout, forKey: WorkspaceStore.overviewLayoutKey)
+        AppSupport.defaults.set(savedLayout, forKey: WorkspaceStore.overviewLayoutKey)
     }
 
     /// Distinct colours in the hosted frame; a blank or background-only frame has one or two.

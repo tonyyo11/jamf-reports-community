@@ -259,7 +259,8 @@ extension PresentSettings {
     /// The settings Present reads once, on the main actor, when it opens.
     @MainActor
     static func capture(
-        _ workspace: WorkspaceStore, defaults: UserDefaults = .standard, now: Date = Date()
+        _ workspace: WorkspaceStore, defaults: UserDefaults = AppSupport.defaults,
+        now: Date = Date()
     ) -> PresentSettings {
         PresentSettings(
             layout: workspace.overviewLayout, products: workspace.environmentProducts,

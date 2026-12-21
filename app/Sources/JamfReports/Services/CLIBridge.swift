@@ -755,7 +755,7 @@ try await ReportEngine.schoolGenerateReport(
         // backs the @AppStorage in SettingsView, so this is a direct read.
         // Scheduled collects run from HeadlessRun.swift and pass skipExpensive=false
         // unconditionally — the toggle only affects manual GUI refreshes.
-        let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
+        let skipExpensive = AppSupport.defaults.bool(forKey: "skipExpensiveCollections")
         // Read again: a first collect had no config.yaml before `ensureWorkspace` wrote one.
         let config = try await Self.routingConfigOffMain(profile: profile, onLine: onLine)
         do {

@@ -38,7 +38,7 @@ enum WorkspaceMigration {
     /// workspace root each invocation.
     @discardableResult
     static func runIfNeeded(
-        defaults: UserDefaults = .standard,
+        defaults: UserDefaults = AppSupport.defaults,
         version: String = currentAppVersion()
     ) -> Bool {
         if defaults.string(forKey: sentinelKey) == version {
@@ -72,8 +72,8 @@ enum WorkspaceMigration {
     /// recorded before the run, and a day that cannot be recorded skips it.
     @discardableResult
     static func runIfNeededAtMostDaily(
-        day: String, defaults: UserDefaults = .standard, version: String = currentAppVersion(),
-        triedURL: URL = triedURL()
+        day: String, defaults: UserDefaults = AppSupport.defaults,
+        version: String = currentAppVersion(), triedURL: URL = triedURL()
     ) -> Bool {
         guard defaults.string(forKey: sentinelKey) != version else { return false }
         let tried = (try? BoundedFile.read(triedURL, limit: 64, followSymlinks: false))
@@ -125,7 +125,8 @@ enum WorkspaceMigration {
     /// should use `runIfNeeded` so we don't walk the workspace on every launch.
     @discardableResult
     static func run(
-        defaults: UserDefaults = .standard, defaultRoot: URL = WorkspaceRootStore.defaultRoot,
+        defaults: UserDefaults = AppSupport.defaults,
+        defaultRoot: URL = WorkspaceRootStore.defaultRoot,
         lookup: (URL) -> ConfigLoader.Lookup = ConfigLoader.lookup,
         isSharedStorage: (URL) -> Bool = { ConfigService.sharedForLinkRefusal($0) }
     ) -> RunResult {

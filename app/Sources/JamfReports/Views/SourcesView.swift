@@ -959,7 +959,7 @@ struct SourcesView: View {
     private func reloadSourcesPlan() {
         let profile = workspace.profile
         let version = workspace.jamfCLIVersion
-        let skipExpensive = UserDefaults.standard.bool(forKey: "skipExpensiveCollections")
+        let skipExpensive = AppSupport.defaults.bool(forKey: "skipExpensiveCollections")
         let ticket = planReads.begin()
         Task {
             let read = await Task.detached(priority: .userInitiated) {

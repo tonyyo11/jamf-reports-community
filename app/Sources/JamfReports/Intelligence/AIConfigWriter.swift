@@ -35,7 +35,7 @@ enum AIConfigWriter {
 
     @discardableResult
     static func save(
-        _ config: AIConfig, profile: String, defaults: UserDefaults = .standard,
+        _ config: AIConfig, profile: String, defaults: UserDefaults = AppSupport.defaults,
         ifBlockUnchangedFrom base: ConfigBlockBase? = nil
     ) throws -> (stamp: ConfigFileStamp, report: ConfigSaveReport, block: YAMLCodec.YAMLValue?) {
         guard ProfileService.isValid(profile) else { throw WriteError.invalidProfile(profile) }

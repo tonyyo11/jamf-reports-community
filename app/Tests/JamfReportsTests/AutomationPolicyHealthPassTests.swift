@@ -410,7 +410,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
     }
 
     func testLeavingDemoModeWithAutomationOnRegistersTheItem() async throws {
-        let defaults = UserDefaults.standard
+        let defaults = AppSupport.defaults
         let savedForced = defaults.object(forKey: WorkspaceStore.forceDemoModeKey)
         addTeardownBlock { defaults.set(savedForced, forKey: WorkspaceStore.forceDemoModeKey) }
         writeManagedPolicy()
