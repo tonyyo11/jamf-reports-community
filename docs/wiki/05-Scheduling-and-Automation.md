@@ -193,6 +193,12 @@ profile's HTML report beside the workbook, and the schedule's artifacts list bot
 report fails, the run still succeeds and is not marked Partial; its log has one
 `[warn] HTML report not written` line.
 
+With `output.latest_copy: true` the modes that generate also copy each file the run made into the
+`Latest` folder inside the reports folder, named without the date. The schedule's artifacts list
+only the dated files; a copy that cannot be made is one `[warn] latest copy not written` line and
+the run is not marked Partial. A file held open by a sync provider or a spreadsheet app can still
+leave a conflict copy, which the app cannot prevent.
+
 > A legacy schedule imported from before run modes existed omits a mode and defaults to
 > `jamf-cli-only`. The meaning of `jamf-cli-only` later narrowed to "generate from cache,
 > no collect," so a very old imported schedule that used to collect-then-generate now only

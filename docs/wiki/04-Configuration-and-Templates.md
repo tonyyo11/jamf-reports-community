@@ -425,6 +425,14 @@ Reports and still move to the archive as new runs replace them.
 `output.csv_folder: true` (default off) also writes one CSV per workbook tab into a
 `<workbook name>_csv` folder beside every workbook, including a scheduled run's; the Generate
 sheet's **CSV folder** format and `jamf-reports generate --csv-folder` do it for one run.
+`output.latest_copy: true` (default off; Config › Output) also copies each file a run made
+(the workbook, its CSV folder, HTML and PDF) into a `Latest` folder inside the reports folder,
+named without the date and time (`jamf_report_<profile>.xlsx`, `…_csv`), so a dashboard or
+script can open one name that never changes. A copy is replaced by the next run that writes that
+kind of file, the dated files are not touched, and `Latest` stays out of Reports, the archive,
+`keep_latest_runs` and the manifest. A `Latest` that is a link, or a copy that cannot be made, is
+a `[warn]` line in the run log and never fails the run. A file held open by a sync provider or a
+spreadsheet app can still leave a conflict copy, which the app cannot prevent.
 Every run also writes `<name>.manifest.json`, the size and SHA-256 of each file it made, and
 `jamf-reports verify` checks it. `output.timestamp_authority` (default empty) is an `https://`
 address of an RFC 3161 time-stamp authority: when set, each manifest's SHA-256 is sent there
