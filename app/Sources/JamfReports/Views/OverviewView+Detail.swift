@@ -598,7 +598,12 @@ extension OverviewView {
             benchmarkLabel: workspace.complianceBenchmarkLabel,
             edrAgentName: workspace.edrAgentName,
             complianceIsProxy: complianceIsProxy,
-            staleDays: workspace.configState.staleRule.days)
+            // The rule the newest day was counted under, as the tile's own title reads it
+            // (`ScoreCardFigures.make`), so the hover help, the accessibility label and the
+            // drill-down header never name another day count than the tile.
+            staleDays: Self.countedStaleRule(
+                in: trendStore.filteredSummaries, configured: workspace.configState.staleRule,
+                demoMode: workspace.demoMode).days)
     }
 
     /// The demo fleet's compliance is a benchmark's; a live one reads its newest summary.
