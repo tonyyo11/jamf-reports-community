@@ -619,23 +619,34 @@ final class TableSortWiringTests: XCTestCase {
     /// was kept (the older of two sorts could then overwrite the newer one).
     func testASortCancelledWhileItsResultWaitsForTheMainActorIsDropped() async {
         let rows = [3, 1, 2]
+        let began = expectation(description: "the sort reads its first key")
+        let go = DispatchSemaphore(value: 0)
         let keysRead = DispatchSemaphore(value: 0)
         let reads = LockedCounter()
         let value: @Sendable (Int, String) -> SortValue? = { n, _ in
             // The sort reads each row's key once, then only compares: the last read means the
-            // sort is about to end.
-            if reads.increment() == rows.count { keysRead.signal() }
+            // sort is about to end. It waits for the test at the first read, so the test knows
+            // the sort is running off the main actor before it takes the main actor.
+            let read = reads.increment()
+            if read == 1 {
+                began.fulfill()
+                _ = go.wait(timeout: .now() + 10)
+            }
+            if read == rows.count { keysRead.signal() }
             return .number(Double(n))
         }
         let task = Task {
             await SortedRows<Int>.built(source: rows, by: TableSort(column: "n"), value: value)
         }
-        await Task.yield()  // the task starts its sort and gives the main actor back
+        // Suspends until the task has run and its sort has started: nothing here depends on
+        // which of the two the executor picks first.
+        await fulfillment(of: [began], timeout: 10)
         // The sort ends meanwhile, and its result waits for the main actor, which this test
         // keeps until it awaits the task: it cancels first.
-        let started = Self.waitBlocking(keysRead)
+        go.signal()
+        let finished = Self.waitBlocking(keysRead)
         task.cancel()
-        XCTAssertTrue(started, "the sort started")
+        XCTAssertTrue(finished, "the sort read every key")
         let result = await task.value
         XCTAssertNil(result)
         XCTAssertEqual(reads.value, rows.count, "the sort ran: its result was dropped, not skipped")
