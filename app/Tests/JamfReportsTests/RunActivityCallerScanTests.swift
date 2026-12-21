@@ -1,0 +1,104 @@
+import XCTest
+
+/// A run that goes without asking the Mac to stay awake: no one seam covers every run, so
+/// `RunActivity` is asked at the holds (`CLIBridge.beginHold`, `TickLock.holdingForRun`), the
+/// tick and `backupRun`. A collect or a `holdingForRun` caller that sits inside none of them
+/// would let the Mac doze off partway. A count must equal its baseline: above it, put the new
+/// site inside one of those holds and add it here with the hold that covers it; below it,
+/// lower the baseline in the same change, so a removed site cannot come back unnoticed.
+final class RunActivityCallerScanTests: XCTestCase {
+    private static let sources = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+
+    private static let collect = #"CollectRouter\s*\.\s*run\s*\("#
+    /// Not the declaration (`func holdingForRun(`), only a call.
+    private static let hold = #"(?<!func )holdingForRun\s*\("#
+
+    /// The calls of `pattern` in `source`, comments left out.
+    static func calls(_ pattern: String, in source: String) throws -> Int {
+        let text = source.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { !$0.drop { $0 == " " }.hasPrefix("//") }
+            .joined(separator: "\n")
+        return try NSRegularExpression(pattern: pattern)
+            .numberOfMatches(in: text, range: NSRange(location: 0, length: text.utf16.count))
+    }
+
+    /// Per file: the calls, and the hold that covers them.
+    private static let collects: [String: (count: Int, hold: String)] = [
+        "App/HeadlessRun.swift":
+            (1, "A scheduled run: the tick's due run or `--scheduled-run`, in `holdingForRun`."),
+        "CLI/ReportCommands.swift":
+            (1, "The collect command, inside `CLIRun.exclusively`, which is `holdingForRun`."),
+        "Services/CLIBridge.swift":
+            (1, "The GUI collect, inside `holdingTickLock(purpose: .collect)`."),
+        "Services/WorkspaceStore+Automation.swift":
+            (2, "The remediation and catch-up collects, each inside `holdingTickLock`."),
+    ]
+
+    private static let holds: [String: (count: Int, hold: String)] = [
+        "App/Tick.swift": (1, "`runScheduleExclusively`, naming a \"Scheduled run\"."),
+        "CLI/JamfReportsCLI.swift": (1, "`CLIRun.exclusively`, naming a \"Command-line run\"."),
+    ]
+
+    private func counts(of pattern: String) throws -> [String: Int] {
+        let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: Self.sources.path))
+        var found: [String: Int] = [:]
+        for case let relative as String in walker where relative.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: Self.sources.appendingPathComponent(relative), encoding: .utf8)
+            let hits = try Self.calls(pattern, in: text)
+            if hits > 0 { found[relative] = hits }
+        }
+        return found
+    }
+
+    private func assertAtBaseline(
+        _ found: [String: Int], _ sites: [String: (count: Int, hold: String)], seam: String
+    ) {
+        let baseline = sites.mapValues(\.count)
+        XCTAssertFalse(found.isEmpty, "the scan found no \(seam): the path or pattern is broken")
+        let above = found.filter { $0.value > baseline[$0.key] ?? 0 }
+            .map { "\($0.key): \($0.value) (baseline \(baseline[$0.key] ?? 0))" }.sorted()
+        XCTAssertTrue(
+            above.isEmpty,
+            "a new \(seam) call must sit inside a hold that asks RunActivity, then be added "
+                + "here with that hold:\n" + above.joined(separator: "\n"))
+        let below = baseline.filter { found[$0.key, default: 0] < $0.value }
+            .map { "\($0.key): \(found[$0.key, default: 0]) (baseline \($0.value))" }.sorted()
+        XCTAssertTrue(
+            below.isEmpty,
+            "a \(seam) call was removed: lower its baseline:\n" + below.joined(separator: "\n"))
+    }
+
+    func testTheCountingFindsACallAndLeavesCommentsAndTheDeclaration() throws {
+        let hits = [
+            ("try await CollectRouter.run(workspace: w)", 1),
+            ("try await CollectRouter\n    .run(workspace: w)", 1),
+            ("let a = CollectRouter.run(x)\nlet b = CollectRouter.run (y)", 2),
+        ]
+        for (fixture, expected) in hits {
+            XCTAssertEqual(try Self.calls(Self.collect, in: fixture), expected, fixture)
+        }
+        XCTAssertEqual(
+            try Self.calls(Self.hold, in: "try await lock.holdingForRun(limit: l) { 1 }"), 1)
+        let misses = [
+            "// try await CollectRouter.run(workspace: w)",
+            "    /// `CollectRouter.run(` is the seam",
+            "CollectRouter.runRefusal(profile: p)",
+        ]
+        for fixture in misses {
+            XCTAssertEqual(try Self.calls(Self.collect, in: fixture), 0, fixture)
+        }
+        let declaration = "    func holdingForRun<T: Sendable>(\n        limit: Int"
+        XCTAssertEqual(try Self.calls(Self.hold, in: declaration), 0)
+    }
+
+    func testEveryCollectIsInsideAHoldThatAsksForAwake() throws {
+        assertAtBaseline(try counts(of: Self.collect), Self.collects, seam: "CollectRouter.run")
+    }
+
+    func testEveryHoldingForRunCallerNamesItsRun() throws {
+        assertAtBaseline(try counts(of: Self.hold), Self.holds, seam: "holdingForRun")
+    }
+}
