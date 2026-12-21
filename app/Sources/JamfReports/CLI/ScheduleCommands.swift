@@ -208,8 +208,9 @@ struct Schedules: AsyncParsableCommand {
             // Reject an unknown label here rather than spawning a tick that
             // would silently find nothing due and exit 0 — a typo must read as
             // a typo, not as a successful run.
-            // An unreadable store would read as "no such label"; say why instead.
-            _ = Schedules.storedRecords()
+            // An unreadable store would read as "no such label"; say why instead. A managed
+            // schedule is not in the store, and the tick runs it either way.
+            if !ManagedAutomation.owns(label) { _ = Schedules.storedRecords() }
             let profiles = ProfileService.discoverLocal()
             let baseProfile = ManagedAutomation.managedBaseProfile(
                 profiles: profiles, policy: AutomationPolicy.current())

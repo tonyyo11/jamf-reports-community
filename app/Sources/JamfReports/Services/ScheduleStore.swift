@@ -94,10 +94,31 @@ struct ScheduleStore: Sendable {
 
     struct ReadFailure: LocalizedError, Equatable {
         enum Cause: Equatable { case unreadable, undecodable }
-        let cause: Cause
-        /// Fixed English words: never the path or the system's own message.
-        let reason: String
-        var errorDescription: String? { "schedules.json cannot be read: \(reason)" }
+        /// Why the bytes could not be had; nil when they were, and are not schedule data.
+        let failure: BoundedFile.Failure?
+
+        var cause: Cause { failure == nil ? .undecodable : .unreadable }
+
+        /// Fixed English words for a log line, a run record or the terminal: never the path or
+        /// the system's own message.
+        var reason: String { failure?.refusalReason ?? "it is not valid schedule data" }
+
+        /// What a screen shows, in the app's language: the reason and what to do. The CLI prints
+        /// it through `englishDescription`, so it reads the same there in English.
+        var errorDescription: String? {
+            let text: String
+            switch failure {
+            case .notRegular?: text = L("schedules.json is not a regular file, so it was not read.")
+            case .tooLarge?:
+                text = L("schedules.json is larger than the app reads, so it was not read.")
+            case .unreadable(let code)? where code == ELOOP || code == EMLINK:
+                text = L("schedules.json is a link, or has another hard link, so it was not read.")
+            case .unreadable?: text = L("schedules.json could not be opened, so it was not read.")
+            case nil: text = L("schedules.json is not valid schedule data, so it was not read.")
+            }
+            let repair = L("Restore a copy of the file.")
+            return L("\(text) \(repair)")
+        }
     }
 
     static var defaultURL: URL { AppSupport.directory().appendingPathComponent("schedules.json") }
@@ -113,12 +134,12 @@ struct ScheduleStore: Sendable {
         } catch BoundedFile.Failure.unreadable(ENOENT) {
             return []
         } catch let failure as BoundedFile.Failure {
-            throw ReadFailure(cause: .unreadable, reason: failure.refusalReason)
+            throw ReadFailure(failure: failure)
         }
         do {
             return try JSONDecoder().decode([ScheduleRecord].self, from: data)
         } catch {
-            throw ReadFailure(cause: .undecodable, reason: "it is not valid schedule data")
+            throw ReadFailure(failure: nil)
         }
     }
 

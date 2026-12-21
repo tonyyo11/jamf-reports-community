@@ -131,9 +131,10 @@ final class ScheduleStoreTests: XCTestCase {
         // The Schedules screen's save-failed alert shows `localizedDescription`.
         XCTAssertThrowsError(try store.upsert(record)) {
             XCTAssertEqual(($0 as? ScheduleStore.ReadFailure)?.cause, .unreadable)
-            XCTAssertTrue(
-                $0.localizedDescription.hasPrefix("schedules.json cannot be read: "),
-                $0.localizedDescription)
+            XCTAssertEqual(
+                $0.localizedDescription,
+                "schedules.json could not be opened, so it was not read. "
+                    + "Restore a copy of the file.")
             XCTAssertFalse($0.localizedDescription.contains(url.path), "no path")
         }
         XCTAssertThrowsError(try store.remove(label: record.label))

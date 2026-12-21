@@ -112,6 +112,26 @@ final class ScheduleImportTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store.url), before)
     }
 
+    /// With nothing to import the store is not read for update: that read sets a corrupt file
+    /// aside, and the registration step after the import would then find no file and unregister
+    /// the background item.
+    func testRunIfNeededLeavesACorruptStoreWhereItIsWhenThereIsNothingToImport() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let store = ScheduleStore(url: dir.appendingPathComponent("schedules.json"))
+        try Data("not json".utf8).write(to: store.url)
+        let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
+
+        _ = ScheduleImport.runIfNeeded(
+            store: store, defaults: defaults, installed: { ([], []) })
+
+        XCTAssertEqual(try Data(contentsOf: store.url), Data("not json".utf8), "not moved aside")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path).count, 1)
+        XCTAssertTrue(defaults.bool(forKey: ScheduleImport.defaultsKey), "nothing left to retry")
+    }
+
     func testRunIfNeededNeverOverwritesAnExistingRecord() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

@@ -198958,6 +198958,206 @@
         }
       }
     },
+    "schedules.json could not be opened, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json konnte nicht geöffnet werden und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json no se pudo abrir, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json n’a pas pu être ouvert ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile aprire schedules.json, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json を開けなかったため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível abrir o schedules.json, então ele não foi lido."
+          }
+        }
+      }
+    },
+    "schedules.json is a link, or has another hard link, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json ist ein Link oder hat einen weiteren Hardlink und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json es un enlace o tiene otro enlace físico, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json est un lien ou possède un autre lien physique ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json è un link o ha un altro collegamento fisico, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json はリンクであるか、別のハードリンクがあるため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O schedules.json é um link ou tem outro link físico, então não foi lido."
+          }
+        }
+      }
+    },
+    "schedules.json is larger than the app reads, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json ist größer, als die App liest, und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json es más grande de lo que la app lee, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json est plus volumineux que ce que l’app lit ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json è più grande di quanto l’app legga, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json がアプリの読み込める大きさを超えているため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O schedules.json é maior do que o app lê, então não foi lido."
+          }
+        }
+      }
+    },
+    "schedules.json is not a regular file, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json ist keine reguläre Datei und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json no es un archivo normal, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json n’est pas un fichier ordinaire ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json non è un file normale, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json は通常のファイルではないため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O schedules.json não é um arquivo comum, então não foi lido."
+          }
+        }
+      }
+    },
+    "schedules.json is not valid schedule data, so it was not read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json enthält keine gültigen Zeitplandaten und wurde deshalb nicht gelesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json no contiene datos de programación válidos, así que no se leyó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json ne contient pas de données de planification valides ; il n’a donc pas été lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json non contiene dati di pianificazione validi, quindi non è stato letto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json に有効なスケジュールデータがないため、読み込まれませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O schedules.json não contém dados de agendamento válidos, então não foi lido."
+          }
+        }
+      }
+    },
     "school_cli.profile names %@, not this workspace's profile. The app collects Jamf Pro for this workspace and does not use that Jamf School profile here. Jamf School needs its own workspace." : {
       "localizations" : {
         "de" : {

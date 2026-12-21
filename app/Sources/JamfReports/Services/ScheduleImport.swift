@@ -70,13 +70,17 @@ enum ScheduleImport {
         let result = plan(installed: found.schedules, unparseable: found.unparseable)
         // A store that cannot be read is not an empty one: nothing is written, and the flag
         // stays unset so the next launch retries.
-        let existing: Set<String>?
-        do {
-            existing = Set(try store.readForUpdate().map(\.label))
-        } catch {
-            existing = nil
-            AppLogger.schedule.error(
-                "import skipped: \(error.englishDescription, privacy: .private)")
+        // With nothing to import the store is not touched: `readForUpdate` sets a corrupt file
+        // aside, and the registration step that follows would find no file and unregister.
+        var existing: Set<String>? = []
+        if !result.imported.isEmpty {
+            do {
+                existing = Set(try store.readForUpdate().map(\.label))
+            } catch {
+                existing = nil
+                AppLogger.schedule.error(
+                    "import skipped: \(error.englishDescription, privacy: .private)")
+            }
         }
         var failed = existing == nil
         for record in result.imported where existing?.contains(record.label) == false {

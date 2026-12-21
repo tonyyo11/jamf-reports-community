@@ -88,7 +88,8 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
             registrar: StubTickerRegistrar(status: .enabled), storeURL: url, blocked: nil,
             policy: AutomationPolicy())
 
-        XCTAssertTrue(text.hasPrefix("[warn] ticker: enabled; schedules.json cannot be read"), text)
+        XCTAssertTrue(
+            text.hasPrefix("[warn] ticker: enabled; schedules.json is not a regular file"), text)
     }
 
     func testTheWakeCheckLineStillReportsAStatusThatAnswers() {
