@@ -14,6 +14,12 @@ struct GroupsView: View {
     @State private var wholeFleetNote: FleetScopeNote?
     /// The searches table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is unsorted.
     @AppStorage("tableSort.groups.searches") private var searchesSortRaw = ""
+    /// What demo mode shows; a preview passes another to draw a state demo data lacks.
+    private let demoSnapshot: GroupInventoryService.Snapshot
+
+    init(demoSnapshot: GroupInventoryService.Snapshot = DemoData.groupInventory) {
+        self.demoSnapshot = demoSnapshot
+    }
 
     var body: some View {
         PageScaffold {
@@ -28,6 +34,11 @@ struct GroupsView: View {
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("groups"))
+            } else if let failure = snapshot.loadError, !snapshot.isDetected {
+                ReadFailureCard(
+                    title: L("Couldn't read group data"),
+                    text: GroupInventoryService.text(for: failure),
+                    remedy: failure.remedyTab) { reloads += 1 }
             } else {
                 // Shared StaleDataBanner surfaces snapshot freshness above the main content.
                 // Suppressed in demo mode (the demo dataset is intentionally static and
@@ -36,18 +47,29 @@ struct GroupsView: View {
                     CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
                 }
 
+                if let failure = snapshot.loadError {
+                    PartialReadBanner(
+                        text: GroupInventoryService.text(for: failure), retry: { reloads += 1 })
+                }
                 if !snapshot.isDetected {
                     emptyState
                 } else {
                     summaryTiles
-                    GroupTableCard(
-                        title: L("Computer Groups"), emptyText: L("No computer groups found."),
-                        groups: snapshot.classicComputerGroups, platform: .computer,
-                        snapshot: snapshot)
-                    GroupTableCard(
-                        title: L("Mobile Device Groups"), emptyText: L("No mobile device groups found."),
-                        groups: snapshot.classicMobileGroups, platform: .mobile,
-                        snapshot: snapshot)
+                    // Beside a failure an empty list may be the file that could not be read, so
+                    // its card is left out: "No computer groups found." would be false.
+                    if !unread(snapshot.classicComputerGroupCount) {
+                        GroupTableCard(
+                            title: L("Computer Groups"), emptyText: L("No computer groups found."),
+                            groups: snapshot.classicComputerGroups, platform: .computer,
+                            snapshot: snapshot)
+                    }
+                    if !unread(snapshot.classicMobileGroupCount) {
+                        GroupTableCard(
+                            title: L("Mobile Device Groups"),
+                            emptyText: L("No mobile device groups found."),
+                            groups: snapshot.classicMobileGroups, platform: .mobile,
+                            snapshot: snapshot)
+                    }
                     if !snapshot.advancedMobileSearches.isEmpty {
                         advancedSearchesCard
                     }
@@ -91,7 +113,7 @@ struct GroupsView: View {
         // The demo profile's name could match a real workspace on this Mac;
         // demo mode never reads one.
         guard !workspace.demoMode else {
-            snapshot = DemoData.groupInventory
+            snapshot = demoSnapshot
             loadedSource = source
             return
         }
@@ -136,13 +158,19 @@ struct GroupsView: View {
             EqualHeightTileGrid(minTileWidth: 200) {
                 StatTile(
                     label: L("Computer Groups"),
-                    value: "\(snapshot.classicComputerGroupCount)",
-                    sub: L("\(snapshot.classicComputerSmartGroupCount) smart, \(snapshot.classicComputerStaticGroupCount) static"),
+                    value: unread(snapshot.classicComputerGroupCount)
+                        ? "—" : "\(snapshot.classicComputerGroupCount)",
+                    sub: unread(snapshot.classicComputerGroupCount)
+                        ? L("Could not be read")
+                        : L("\(snapshot.classicComputerSmartGroupCount) smart, \(snapshot.classicComputerStaticGroupCount) static"),
                     fillsHeight: true)
                 StatTile(
                     label: L("Mobile Device Groups"),
-                    value: "\(snapshot.classicMobileGroupCount)",
-                    sub: L("\(snapshot.classicMobileSmartGroupCount) smart, \(snapshot.classicMobileStaticGroupCount) static"),
+                    value: unread(snapshot.classicMobileGroupCount)
+                        ? "—" : "\(snapshot.classicMobileGroupCount)",
+                    sub: unread(snapshot.classicMobileGroupCount)
+                        ? L("Could not be read")
+                        : L("\(snapshot.classicMobileSmartGroupCount) smart, \(snapshot.classicMobileStaticGroupCount) static"),
                     fillsHeight: true)
                 StatTile(
                     label: L("Empty Groups"),
@@ -165,6 +193,10 @@ struct GroupsView: View {
             tileActions
         }
     }
+
+    /// A count of 0 beside a failed read may be the file that could not be read, so it shows a
+    /// dash and its card is left out instead of claiming there are none.
+    private func unread(_ count: Int) -> Bool { count == 0 && snapshot.loadError != nil }
 
     private var unusedCaption: String {
         guard let date = snapshot.analysisDate else {
@@ -604,6 +636,24 @@ struct SearchRowWrapper: Identifiable, Sendable {
 }
 #if DEBUG
 #Preview("Groups & Searches") { sortedPagePreview(GroupsView(), sorts: [:], height: 2_000) }
+
+/// The computer group file is damaged and the rest reads: a note above says so, the Computer
+/// Groups tile shows a dash and its card is left out.
+#Preview("Groups & Searches: computer group file unreadable") {
+    let demo = DemoData.groupInventory
+    var partial = GroupInventoryService.Snapshot(
+        advancedMobileSearches: demo.advancedMobileSearches, classicComputerGroups: [],
+        classicMobileGroups: demo.classicMobileGroups, decodedAnySource: true,
+        sourceFile: demo.sourceFile, snapshotDate: demo.snapshotDate)
+    partial.loadError = .damaged("classic-computer-groups_2026-12-20.json")
+    return sortedPagePreview(GroupsView(demoSnapshot: partial), sorts: [:], height: 1_200)
+}
+
+/// Nothing read: the error card, with the way to repair it.
+#Preview("Groups & Searches: folder unreadable") {
+    pagePreview(GroupsView(
+        demoSnapshot: .failed(.damaged("classic-computer-groups_2026-12-20.json"))))
+}
 
 #Preview("Groups & Searches: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)
