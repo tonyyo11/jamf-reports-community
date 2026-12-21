@@ -228,7 +228,8 @@ enum RunHistoryService {
     /// A `[partial]` line in a run's log tail: the one signal Run History and the schedule list
     /// both read. The recorder writes the log; no file a peer can write overrides it.
     static func isPartialRun(logTailText: String) -> Bool {
-        logTailText.contains("[partial]")
+        logTailText.components(separatedBy: "\n")
+            .contains { $0.drop(while: \.isWhitespace).hasPrefix("[partial]") }
     }
 
 }

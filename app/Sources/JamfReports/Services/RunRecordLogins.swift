@@ -47,7 +47,7 @@ struct RunRecordLogins: Sendable {
     func hiding(in line: String) -> String {
         guard !expressions.isEmpty else { return line }
         let marker = line.range(
-            of: #"^\[(?:info|ok|warn|error|fail|fatal|skip|plan|partial|debug)\]"#,
+            of: "^\\[(?:" + DiagnosticRedactor.leadingMarkers + ")\\]",
             options: .regularExpression)
         let start = marker?.upperBound ?? line.startIndex
         let rest = expressions.reduce(String(line[start...])) { text, expression in

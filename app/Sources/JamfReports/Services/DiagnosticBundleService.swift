@@ -364,12 +364,17 @@ final class DiagnosticRedactor {
         let kept = Set(literals.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
             .filter { $0.count >= minLength }
             .sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }
+        // A name that is a log word is left in the `[marker]` a line starts with: Run History
+        // and the failure explainer read it.
         return kept.isEmpty ? nil : mustCompile(
-            "(?<![A-Za-z0-9-])(?:"
+            "(?<![A-Za-z0-9-])(?!(?<=^\\[)(?:" + leadingMarkers + ")\\])(?:"
                 + kept.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
                 + ")(?![A-Za-z0-9-])",
-            [.caseInsensitive])
+            [.caseInsensitive, .anchorsMatchLines])
     }
+
+    /// The `[marker]` words a run log line starts with.
+    static let leadingMarkers = "info|ok|warn|error|fail|fatal|skip|plan|partial|debug"
 
     /// Harvest PII literals from `<dataDir>` JSON and compile per-category
     /// alternation regexes so the same identifiers are redacted from free text

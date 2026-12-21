@@ -22,6 +22,25 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    /// A workspace named like a marker is hidden in the text, not in the `[partial]` marker Run
+    /// History and the explainer read.
+    func testAWorkspaceNamedLikeAMarkerLeavesTheMarkerInSharedText() {
+        let shared = LogRedactor.redactedForSharing(
+            "[partial] partial left a source\n[error] error reading partial", profile: "partial")
+
+        XCTAssertTrue(shared.hasPrefix("[partial] "), shared)
+        XCTAssertTrue(shared.contains("\n[error] "), shared)
+        XCTAssertFalse(shared.contains("] partial left"), shared)
+        XCTAssertFalse(shared.contains("reading partial"), shared)
+    }
+
+    /// Only a marker at the start of its line is a run's marker.
+    func testAPartialMarkerIsReadAtTheStartOfALineOnly() {
+        XCTAssertTrue(RunHistoryService.isPartialRun(logTailText: "x\n  [partial] 1 source"))
+        XCTAssertFalse(RunHistoryService.isPartialRun(
+            logTailText: "[info] the server said [partial] in its message"))
+    }
+
     func testTheTailOfALargeLogStartsAtItsFirstWholeLine() throws {
         let logs = root.appendingPathComponent("tailed/automation/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
