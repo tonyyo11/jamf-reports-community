@@ -222,10 +222,9 @@ extension OverviewView {
                     : L("Report generated · \(suffix)")
                 // A report written without some sheets is on disk and reloads like any other;
                 // only its toast says what is missing.
-                workspace.toast = exit == 0
-                    ? Toast(message: message, style: .success)
-                    : Toast(message: L("Report generated without some sheets · see the run log"),
-                            style: .warning)
+                workspace.toast = Toast.reportWritten(
+                    exit: exit, success: message,
+                    withoutSomeSheets: L("Report generated without some sheets"))
                 workspace.reloadFromDisk()
                 generatedHashes.removeAll()
                 await loadTrendsOffMain()

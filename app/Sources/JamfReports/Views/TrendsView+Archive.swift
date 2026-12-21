@@ -146,10 +146,9 @@ extension TrendsView {
             isArchiving = false
             workspaceStore.globalStatus = nil
             if CLIBridge.reportWasWritten(exit: exit) {
-                workspaceStore.toast = exit == 0
-                    ? Toast(message: L("Archive generated successfully"), style: .success)
-                    : Toast(message: L("Archive generated without some sheets · see the run log"),
-                            style: .warning)
+                workspaceStore.toast = Toast.reportWritten(
+                    exit: exit, success: L("Archive generated successfully"),
+                    withoutSomeSheets: L("Archive generated without some sheets"))
                 // Archive just wrote new files on the same profile — force a
                 // re-scan, off-main like every other load (a sync reload here
                 // was the last surviving main-thread scan).

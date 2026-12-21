@@ -180,12 +180,14 @@ struct GenerateAllResult: Sendable {
 
     var allSucceeded: Bool { failed.isEmpty && partial.isEmpty }
     var anySucceeded: Bool { !succeeded.isEmpty }
+    /// Every type was written, some without all their sheets: a note, not a failure.
+    var onlyPartial: Bool { failed.isEmpty && !partial.isEmpty }
 
     /// The run's exit as `runCollectThenGenerate` carries it: 1 when a type failed, 7 when
     /// every type was written but some without all their sheets, else 0.
     var exitCode: Int32 {
-        if !failed.isEmpty { return 1 }
-        return partial.isEmpty ? 0 : CLIBridge.exitCodePartialFailure
+        if allSucceeded { return 0 }
+        return onlyPartial ? CLIBridge.exitCodePartialFailure : 1
     }
 }
 

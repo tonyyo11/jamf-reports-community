@@ -42840,42 +42840,42 @@
         }
       }
     },
-    "Archive generated without some sheets · see the run log" : {
+    "Archive generated without some sheets" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archiv ohne einige Tabellenblätter erstellt · siehe Laufprotokoll"
+            "value" : "Archiv ohne einige Tabellenblätter erstellt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archivo generado sin algunas hojas · consulte el registro de ejecución"
+            "value" : "Archivo generado sin algunas hojas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archive générée sans certaines feuilles · voir le journal d’exécution"
+            "value" : "Archive générée sans certaines feuilles"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Archivio generato senza alcuni fogli · vedi il log di esecuzione"
+            "value" : "Archivio generato senza alcuni fogli"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一部のシートなしでアーカイブを生成しました · 実行ログを参照"
+            "value" : "一部のシートなしでアーカイブを生成しました"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arquivo gerado sem algumas planilhas · veja o log da execução"
+            "value" : "Arquivo gerado sem algumas planilhas"
           }
         }
       }
@@ -138928,42 +138928,42 @@
         }
       }
     },
-    "Report generated without some sheets · see the run log" : {
+    "Report generated without some sheets" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bericht ohne einige Tabellenblätter erstellt · siehe Laufprotokoll"
+            "value" : "Bericht ohne einige Tabellenblätter erstellt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Informe generado sin algunas hojas · consulte el registro de ejecución"
+            "value" : "Informe generado sin algunas hojas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rapport généré sans certaines feuilles · voir le journal d’exécution"
+            "value" : "Rapport généré sans certaines feuilles"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Report generato senza alcuni fogli · vedi il log di esecuzione"
+            "value" : "Report generato senza alcuni fogli"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一部のシートなしでレポートを生成しました · 実行ログを参照"
+            "value" : "一部のシートなしでレポートを生成しました"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Relatório gerado sem algumas planilhas · veja o log da execução"
+            "value" : "Relatório gerado sem algumas planilhas"
           }
         }
       }
