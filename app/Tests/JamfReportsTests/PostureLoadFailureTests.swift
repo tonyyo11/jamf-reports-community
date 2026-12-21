@@ -23,8 +23,8 @@ final class PostureLoadFailureTests: XCTestCase {
     }
 
     func test_security_failedSnapshot_isDistinctFromEmpty() {
-        let failed = SecurityPostureService.Snapshot.failed("boom")
-        XCTAssertEqual(failed.loadError, "boom")
+        let failed = SecurityPostureService.Snapshot.failed(.damaged("boom"))
+        XCTAssertEqual(failed.loadError, .damaged("boom"))
         XCTAssertNil(SecurityPostureService.Snapshot.empty.loadError)
         XCTAssertNotEqual(failed, .empty)
     }
@@ -36,8 +36,8 @@ final class PostureLoadFailureTests: XCTestCase {
 
     func test_compliance_failedSnapshot_isDistinctFromEmpty() {
         // Exercises the custom Equatable that must include loadError.
-        let failed = CompliancePostureService.Snapshot.failed("boom")
-        XCTAssertEqual(failed.loadError, "boom")
+        let failed = CompliancePostureService.Snapshot.failed(.damaged("boom"))
+        XCTAssertEqual(failed.loadError, .damaged("boom"))
         XCTAssertNil(CompliancePostureService.Snapshot.empty.loadError)
         XCTAssertNotEqual(failed, .empty)
     }

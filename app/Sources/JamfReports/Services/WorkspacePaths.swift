@@ -113,18 +113,46 @@ enum WorkspacePaths {
             + refusal(of: error, workspace: ProfileService.workspaceURL(for: profile))
     }
 
-    /// `dataDir(for:)`, or nil with one log line naming why, for a reader that then reads
-    /// nothing (never the default folder in place of a refused one). A profile with no
-    /// workspace is not a refusal of `jamf_cli.data_dir`, so it logs nothing.
-    static func dataDirOrLog(for profile: String, category: AppLogger.Category) -> URL? {
+    /// What a refused `dataDir` says about itself: the folder `jamf_cli.data_dir` names breaks a
+    /// path rule, or config.yaml could not be read and so names no folder. The same split
+    /// `refusal(of:)` words, as a case a screen can branch on.
+    enum DataDirRefusal: Error, Equatable, Sendable {
+        case folderNotUsed
+        case configUnreadable
+    }
+
+    static func dataDirRefusalKind(_ error: Error) -> DataDirRefusal {
+        switch error {
+        case PathError.disallowedAbsolutePath, PathError.worldReadableFolder,
+             PathError.resolutionEscaped, PathError.symlinkedSubfolder:
+            .folderNotUsed
+        default:
+            .configUnreadable
+        }
+    }
+
+    /// `dataDir(for:)` for a reader that then reads nothing (never the default folder in place
+    /// of a refused one): the folder, or why not, with one log line naming it. Nil for a profile
+    /// with no workspace, which is not a refusal of `jamf_cli.data_dir` and logs nothing.
+    static func dataDirOrRefusal(
+        for profile: String, category: AppLogger.Category
+    ) -> Result<URL, DataDirRefusal>? {
         do {
-            return try dataDir(for: profile)
+            return .success(try dataDir(for: profile))
         } catch PathError.invalidProfile {
             return nil
         } catch {
             AppLogger.event(category, .notice, dataDirRefusal(error, profile: profile))
+            return .failure(dataDirRefusalKind(error))
+        }
+    }
+
+    /// `dataDirOrRefusal` for a reader that only needs to know there is no folder.
+    static func dataDirOrLog(for profile: String, category: AppLogger.Category) -> URL? {
+        guard case .success(let dir)? = dataDirOrRefusal(for: profile, category: category) else {
             return nil
         }
+        return dir
     }
 
     /// `<output_dir>/archive` by default; honors `output.archive_dir`.

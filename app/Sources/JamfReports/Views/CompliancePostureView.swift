@@ -52,9 +52,9 @@ struct CompliancePostureView: View {
     }
 
     /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
-    static func errorCommands(_ reason: String) -> [String] {
-        reason == CompliancePostureService.unreadableReason
-            ? [] : [L("Re-run collection from Data Sources, then Refresh.")]
+    static func errorCommands(_ failure: PostureReadFailure) -> [String] {
+        failure.rerunCollectionHelps
+            ? [L("Re-run collection from Data Sources, then Refresh.")] : []
     }
 
     var body: some View {
@@ -118,12 +118,12 @@ struct CompliancePostureView: View {
             proxyNoteCard
         }
 
-        if let reason = snapshot.loadError {
+        if let failure = snapshot.loadError {
             Card(padding: 24) {
                 ErrorStateView(
                     title: L("Couldn't read compliance data"),
-                    message: reason,
-                    commands: Self.errorCommands(reason),
+                    message: CompliancePostureService.text(for: failure),
+                    commands: Self.errorCommands(failure),
                     retry: { reloads += 1 }
                 )
             }
@@ -897,13 +897,17 @@ struct ControlGapRow: View {
 /// A folder the app cannot read: the error card alone, with no proxy note above it.
 #Preview("Compliance Posture: folder not readable") {
     pagePreview(CompliancePostureView(
-        pinned: .failed(CompliancePostureService.unreadableReason)))
+        pinned: .failed(.folderNotUsed)))
+}
+/// A config.yaml that could not be read, so the data folder is not known: the card names it.
+#Preview("Compliance Posture: failed read names config.yaml") {
+    pagePreview(CompliancePostureView(pinned: .failed(.configUnreadable)))
 }
 /// Both at once, as for a linked config.yaml: the error card alone, with no note about a view
 /// that stands in.
 #Preview("Compliance Posture: failed read with config.yaml unreadable") {
     pagePreview(CompliancePostureView(
-        pinned: .failed(CompliancePostureService.unreadableReason), configUnreadable: true))
+        pinned: .failed(.folderNotUsed), configUnreadable: true))
 }
 #Preview("Compliance Posture: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

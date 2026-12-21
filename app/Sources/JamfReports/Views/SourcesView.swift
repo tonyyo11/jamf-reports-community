@@ -1140,6 +1140,16 @@ struct SourcesView: View {
             : WorkspaceRootStore.displayPath(profile: workspace.profile, subpath: subpath)
     }
 
+    /// What stands where the data folder's path would, when `dataDir` refused to give one.
+    static func dataFolderNotUsedText(_ refusal: WorkspacePaths.DataDirRefusal) -> String {
+        switch refusal {
+        case .configUnreadable:
+            L("config.yaml could not be read, so the data folder is not known (Config Doctor says why)")
+        case .folderNotUsed:
+            L("jamf_cli.data_dir is not used on this Mac (Config Doctor says why)")
+        }
+    }
+
     private var cliCacheDisplayPath: String {
         if workspace.demoMode { return workspaceDisplayPath(subpath: "jamf-cli-data") + "/" }
         guard let root = WorkspacePathGuard.root(for: workspace.profile) else {
@@ -1147,8 +1157,11 @@ struct SourcesView: View {
                                                   subpath: "jamf-cli-data") + "/"
         }
         // A refused data_dir is named as refused, never shown as the default folder.
-        guard let dataDir = try? WorkspacePaths.dataDir(for: workspace.profile) else {
-            return L("jamf_cli.data_dir is not used on this Mac (Config Doctor says why)")
+        let dataDir: URL
+        do {
+            dataDir = try WorkspacePaths.dataDir(for: workspace.profile)
+        } catch {
+            return Self.dataFolderNotUsedText(WorkspacePaths.dataDirRefusalKind(error))
         }
         let rootPath = root.path
         let dataPath = dataDir.path

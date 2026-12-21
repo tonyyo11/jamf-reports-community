@@ -60,9 +60,9 @@ struct SecurityPostureView: View {
     }
 
     /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
-    static func errorCommands(_ reason: String) -> [String] {
-        reason == SecurityPostureService.unreadableReason
-            ? [] : [L("Re-run collection from Data Sources, then Refresh.")]
+    static func errorCommands(_ failure: PostureReadFailure) -> [String] {
+        failure.rerunCollectionHelps
+            ? [L("Re-run collection from Data Sources, then Refresh.")] : []
     }
 
     @ViewBuilder
@@ -82,12 +82,12 @@ struct SecurityPostureView: View {
             )
         }
 
-        if let reason = snapshot.loadError {
+        if let failure = snapshot.loadError {
             Card(padding: 24) {
                 ErrorStateView(
                     title: L("Couldn't read security data"),
-                    message: reason,
-                    commands: Self.errorCommands(reason),
+                    message: SecurityPostureService.text(for: failure),
+                    commands: Self.errorCommands(failure),
                     retry: { reloads += 1 }
                 )
             }
@@ -920,7 +920,16 @@ struct ScoreBreakdownList: View {
 /// A security folder the app cannot read: the error card, which says so and does not say that
 /// nothing is collected.
 #Preview("Security Posture: security folder not readable") {
-    SecurityPostureView(pinned: .failed(SecurityPostureService.unreadableReason))
+    SecurityPostureView(pinned: .failed(.folderNotUsed))
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// A config.yaml that could not be read: the card names it, not the data folder.
+#Preview("Security Posture: config.yaml not readable") {
+    SecurityPostureView(pinned: .failed(.configUnreadable))
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
         .background(Theme.Colors.winBG)

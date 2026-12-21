@@ -47,7 +47,7 @@ final class CompliancePostureBaselineConfigTests: XCTestCase {
     /// the error card alone, not that card beside notes about a proxy it does not draw.
     func testTheMSCPNotesStayOffAFailedRead() {
         XCTAssertFalse(CompliancePostureView.showsMSCPBanners(
-            .failed(CompliancePostureService.unreadableReason)))
+            .failed(.folderNotUsed)))
         XCTAssertTrue(CompliancePostureView.showsMSCPBanners(.empty))
     }
 
