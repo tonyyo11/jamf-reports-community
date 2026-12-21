@@ -407,8 +407,9 @@ final class LatestCopyTests: XCTestCase {
 final class LatestCopyCallerTests: XCTestCase {
 
     private let profile = "latestcaller"
-    private var root: URL!
-    private var reports: URL!
+    // Swift 6.1 refuses main-actor properties in the nonisolated setUp override.
+    private nonisolated(unsafe) var root: URL!
+    private nonisolated(unsafe) var reports: URL!
     private var latest: URL { reports.appendingPathComponent("Latest", isDirectory: true) }
 
     override func setUpWithError() throws {
