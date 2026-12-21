@@ -253,6 +253,22 @@ struct LocalizationCatalogTests {
         }
     }
 
+    /// "Altro %lld non ha…" is a count with no noun, which Italian does not read as one more Mac.
+    /// Every "N more" line about Macs (no Jamf binary, no usable date, out of contact) names it.
+    @Test func italianCountsOfMoreMacsNameTheMac() {
+        let keys = Self.catalog.map(\.key).filter {
+            let named = $0.contains("Jamf binary") || $0.contains("usable date")
+            return $0.contains("%lld more ha") && named
+                || $0.contains("%lld more is out of contact")
+                || $0.contains("%lld more are out of contact")
+        }
+        #expect(keys.count == 8, "\(keys)")
+        for key in keys {
+            let italian = Self.catalog.first { $0.key == key }?.units["it"]?.first?.value ?? ""
+            #expect(italian.contains(" Mac "), "\(key): \(italian)")
+        }
+    }
+
     @Test func noXMLEntitiesOrPlaceholdersInTranslations() {
         var problems: [String] = []
         for entry in Self.translatable {

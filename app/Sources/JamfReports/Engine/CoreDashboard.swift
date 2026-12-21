@@ -1239,7 +1239,7 @@ struct CoreDashboard: Sendable {
         let (mobileRows, mobileLeftOut) = keptMobile(everyMobileRow)
         let profileRows = normalizeMobileProfiles()
         guard !everyMobileRow.isEmpty || !profileRows.isEmpty else {
-            throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
+            throw noMobileRows(sheet: "Mobile Fleet Summary")
         }
 
         let ws = workbook.addSheet("Mobile Fleet Summary")
@@ -1271,6 +1271,10 @@ struct CoreDashboard: Sendable {
             if summary.managed != nil, summary.managementUnknown > 0 {
                 summaryPairs.insert(("Management State Unknown", summary.managementUnknown), at: 3)
             }
+        }
+        if everyMobileRow.isEmpty, mobileListUnreadable(
+            sheet: "Mobile Fleet Summary", outcome: "its device figures are left out") {
+            summaryPairs.append(("Mobile Device List", "List could not be read"))
         }
         if !profileRows.isEmpty {
             summaryPairs.append(("Mobile Config Profiles (List)", profileRows.count))
@@ -1343,9 +1347,7 @@ struct CoreDashboard: Sendable {
 
     func writeMobileInventory() throws {
         let everyRow = normalizeMobileInventory()
-        guard !everyRow.isEmpty else {
-            throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
-        }
+        guard !everyRow.isEmpty else { throw noMobileRows(sheet: "Mobile Inventory") }
         let (rows, leftOut) = keptMobile(everyRow)
 
         let staleThreshold = config.thresholds?.resolvedStaleDays ?? 30
@@ -1968,6 +1970,33 @@ struct CoreDashboard: Sendable {
             among: newestPerKind, inside: dataDir) else { return [] }
         SnapshotManifest.verify(snapshot: source.url, data: source.data)
         return source.devices
+    }
+
+    /// Whether a mobile device file is on disk and could not be read, which the sheets say
+    /// beside what they leave out, with a `[warn]` line, instead of "no cached snapshot".
+    /// `MobileFleetService` decides, so the Audit card, the HTML report and the sheets agree on
+    /// what unreadable means; it looks in the kind folders only, so a file in the
+    /// underscore-named folder or flat in the data folder, which the sheets also read, still
+    /// reads as no snapshot, as before.
+    private func mobileListUnreadable(sheet: String, outcome: String) -> Bool {
+        guard MobileFleetService.load(dataDir: dataDir).inventoryUnreadable else { return false }
+        let line = "[warn] \(sheet): the mobile device list could not be read; \(outcome)."
+        if let onLine {
+            onLine(.init(timestamp: Date(), level: .warn, text: line))
+        } else {
+            print("  " + line)
+        }
+        return true
+    }
+
+    /// The error that skips a mobile sheet with no rows to write. A list over the size limit
+    /// keeps the message that names its size (`noCachedData`), not the general one.
+    private func noMobileRows(sheet: String) -> CoreDashboardError {
+        let missing = CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
+        if BoundedFile.sizeRefusal(forAnyOf: ["mobile-devices-list"]) != nil { return missing }
+        return mobileListUnreadable(sheet: sheet, outcome: "the sheet was skipped")
+            ? .nothingToShow("The mobile device list could not be read")
+            : missing
     }
 
     /// Normalize mobile device records from the inventory rows, joined to the devices-list
@@ -3000,9 +3029,7 @@ struct CoreDashboard: Sendable {
 
     func writeMobileSupervisionStatus() throws {
         let everyRow = normalizeMobileInventory()
-        guard !everyRow.isEmpty else {
-            throw CoreDashboardError.noCachedData(names: ["mobile-devices-list"])
-        }
+        guard !everyRow.isEmpty else { throw noMobileRows(sheet: "Mobile Supervision Status") }
         let mobileRows = keptMobile(everyRow).kept
 
         var perFamily: [String: (total: Int, supervised: Int, unsupervised: Int)] = [:]
@@ -3083,7 +3110,7 @@ struct CoreDashboard: Sendable {
             if platform == "macOS" { return macosCounts }
             return SOFAFeedService.mobileFeeds.first {
                 SOFAFeedService.platformLabels[$0] == platform
-            }.map { mobileCounts[$0] ?? [:] }
+            }.flatMap { feed in mobileCounts.map { $0[feed] ?? [:] } }
         }
 
         // Collect family majors per platform to detect EOL devices.
@@ -3167,11 +3194,16 @@ struct CoreDashboard: Sendable {
     }
 
     /// {SOFA feed slug: {osVersion: count}} from the cached mobile inventory; the feed is the
-    /// one `MobileSummary.device` judges the device against.
-    private func mobileOSCounts() -> [String: [String: Int]] {
+    /// one `MobileSummary.device` judges the device against. nil when the mobile list could not
+    /// be read: the rows then show a dash, not 0 devices on the latest release.
+    private func mobileOSCounts() -> [String: [String: Int]]? {
         var counts: [String: [String: Int]] = [:]
-        let kept = fleetScope.partition(
-            loadMobileInventoryRows(), managed: MobileSummary.managedFlag(of:)).kept
+        let rows = loadMobileInventoryRows()
+        if rows.isEmpty, mobileListUnreadable(
+            sheet: "OS Currency", outcome: "its mobile device counts are left out") {
+            return nil
+        }
+        let kept = fleetScope.partition(rows, managed: MobileSummary.managedFlag(of:)).kept
         for item in kept {
             let ver = item.general?.osVersion ?? ""
             guard OSVersionName.isMeasured(ver),

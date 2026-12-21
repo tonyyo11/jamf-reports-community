@@ -241,8 +241,9 @@ detail, Present's cards, the HTML report's stale sentence, At a glance tile and 
 words `DailySummary.countedRule(orElse:)`, the rule that day recorded; the configured rule only
 for a day that records none, and in demo mode. The
 Offline Outreach tiers use `StaleDeviceService.Tier.tier(forAge:flagged:)`, the same call the
-Executive Summary's tiers make; it returns no tier for an unaged Mac, and the screen counts those
-Macs apart (`Snapshot.undatedDevices`, outside `totalDevices` and the tiles, named in the subtitle,
+Executive Summary's tiers make; it returns no tier for an unaged Mac the source does not flag
+stale (a flagged one with no counted date is Offline and stays in `totalDevices`; a date in the
+future is in no tier flagged or not), and the screen counts the Macs in no tier apart (`Snapshot.undatedDevices`, outside `totalDevices` and the tiles, named in the subtitle,
 and given the CSV's Stale Tier `Not counted`), so Recent is exactly the Macs `StaleRule.isActive` gives. `DeviceComplianceRow.isBinaryMissing` reads the `computers` managed
 text first and the row's own flag second, as the Devices record does.
 

@@ -1128,7 +1128,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld altro non ha il binario Jamf ed è elencato in Dispositivi sotto Binario mancante."
+            "value" : "%@ %lld altro Mac non ha il binario Jamf ed è elencato in Dispositivi sotto Binario mancante."
           }
         },
         "ja" : {
@@ -1174,7 +1174,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %lld altri non hanno il binario Jamf e sono elencati in Dispositivi sotto Binario mancante."
+            "value" : "%@ %lld altri Mac non hanno il binario Jamf e sono elencati in Dispositivi sotto Binario mancante."
           }
         },
         "ja" : {
@@ -20928,7 +20928,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri %lld sono senza contatto e senza binario Jamf e sono elencati sotto quel motivo."
+            "value" : "%lld altri Mac sono senza contatto e senza binario Jamf e sono elencati sotto quel motivo."
           }
         },
         "ja" : {
@@ -20968,7 +20968,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altro %lld non ha il binario Jamf ed è elencato sotto quel motivo."
+            "value" : "%lld altro Mac non ha il binario Jamf ed è elencato sotto quel motivo."
           }
         },
         "ja" : {
@@ -21008,7 +21008,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altro %lld non ha una data utilizzabile e non rientra in nessuna fascia."
+            "value" : "%lld altro Mac non ha una data utilizzabile e non rientra in nessuna fascia."
           }
         },
         "ja" : {
@@ -21048,7 +21048,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri %lld non hanno il binario Jamf e sono elencati sotto quel motivo."
+            "value" : "%lld altri Mac non hanno il binario Jamf e sono elencati sotto quel motivo."
           }
         },
         "ja" : {
@@ -21088,7 +21088,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri %lld non hanno una data utilizzabile e non rientrano in nessuna fascia."
+            "value" : "%lld altri Mac non hanno una data utilizzabile e non rientrano in nessuna fascia."
           }
         },
         "ja" : {
@@ -21128,7 +21128,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altro %lld è senza contatto e senza binario Jamf ed è elencato sotto quel motivo."
+            "value" : "%lld altro Mac è senza contatto e senza binario Jamf ed è elencato sotto quel motivo."
           }
         },
         "ja" : {
@@ -161224,6 +161224,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os cartões de métricas que você escolher abaixo, cada um com sua variação."
+          }
+        }
+      }
+    },
+    "The mobile device list could not be read, so no findings are shown. Collect again to replace it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der Mobilgeräte konnte nicht gelesen werden; daher werden keine Befunde angezeigt. Erfassen Sie erneut, um sie zu ersetzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la lista de dispositivos móviles, así que no se muestra ningún hallazgo. Recopile de nuevo para reemplazarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des appareils mobiles n’a pas pu être lue ; aucun constat n’est donc affiché. Collectez à nouveau pour la remplacer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’elenco dei dispositivi mobili, quindi non viene mostrato alcun rilevamento. Raccolga di nuovo per sostituirlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モバイルデバイスの一覧を読み取れなかったため、検出事項は表示されません。もう一度収集すると置き換えられます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de dispositivos móveis, então nenhum achado é exibido. Colete novamente para substituí-la."
           }
         }
       }

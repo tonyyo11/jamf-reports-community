@@ -327,13 +327,20 @@ extension RecordedFleetScope {
     /// compares counts, not which devices (the marker lists none): a swap of equally many
     /// left-out devices passes, so keeping an earlier share is allowed, not proven right. Two
     /// days with no marker count the same (both whole fleet); one without does not.
+    ///
+    /// `ignoringMacs` leaves the Mac comparison out, for a share the day keeps because this run
+    /// could not read `computers` (`computersUnreadable`): no Mac is placed, so the earlier
+    /// share is the day's only one. The mobile counts, when `mobile`, are still compared. The
+    /// share then stands beside this run's marker although it was counted under the morning's;
+    /// that is accepted, since dropping it is what the run could not replace.
     static func sameDevicesLeftOut(
-        _ one: RecordedFleetScope?, _ other: RecordedFleetScope?, mobile: Bool
+        _ one: RecordedFleetScope?, _ other: RecordedFleetScope?, mobile: Bool,
+        ignoringMacs: Bool = false
     ) -> Bool {
         guard let one, let other else { return one == nil && other == nil }
-        return one.macsLeftOut == other.macsLeftOut
+        return (ignoringMacs || one.macsLeftOut == other.macsLeftOut
             && (one.macsUnknown ?? 0) == (other.macsUnknown ?? 0)
-            && Set(one.unreadableSources ?? []) == Set(other.unreadableSources ?? [])
+            && Set(one.unreadableSources ?? []) == Set(other.unreadableSources ?? []))
             && (!mobile || one.mobileLeftOut == other.mobileLeftOut
                 && (one.mobileUnknown ?? 0) == (other.mobileUnknown ?? 0))
     }
@@ -344,6 +351,11 @@ extension RecordedFleetScope {
         guard scopesMobile, let mobileLeftOut else { return false }
         let split = scope.partition(devices, managed: MobileSummary.managedFlag(of:))
         return mobileLeftOut == split.leftOut && (mobileUnknown ?? 0) == split.unknown
+    }
+
+    /// The day could not read `computers`, so finalize left the matches out for it.
+    var computersUnreadable: Bool {
+        unreadableSources?.contains(UnmanagedKeys.Source.computers.rawValue) == true
     }
 
     /// Whether `keys` leave out the Macs this marker says the day left out: the same count left
