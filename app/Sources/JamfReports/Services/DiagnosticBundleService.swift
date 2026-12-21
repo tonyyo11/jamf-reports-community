@@ -339,7 +339,7 @@ final class DiagnosticRedactor {
     }
 
     /// Any of `literals` (`minLength` characters or more), in any case, not inside a longer name.
-    private static func boundedLiteralRegex(
+    static func boundedLiteralRegex(
         _ literals: [String], minLength: Int = minSeedLen
     ) -> NSRegularExpression? {
         let kept = Set(literals.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })

@@ -311,6 +311,7 @@ versions in this repository map to git tags.
 - The experimental Jamf Protect deep dive (the Kill-Chain Stage card and the per-device alert timeline) and its Settings switch; links to and hidden-screen settings for Security Posture and Jamf Protect keep working.
 - The Computers, Device Lookup, Mobile Devices and Jamf School Devices screens, replaced by Devices and each device's page. Some of what they showed has no new home: the list of snapshot files Computers read (each reading names its source and date instead), the Collect-now banner and freshness chips (the list shows the date of each source, and Refresh rereads them), the session-only "Stale after days" stepper (the stale rule in config is unchanged), Copy User Email, the risk colour key, Device Lookup's "Open Computers in Jamf Pro" button, Mobile Devices' configuration profile table (the workbook's Mobile Config Profiles tab keeps it), its managed-app count and prestage name per device, its version chart with Export PNG (Fleet shows the versions), and its Activation Lock share. Searching Jamf School devices by model or OS no longer works.
 ### Fixed
+- Run records now hide the login names of a workspace's other products (Protect, Platform, Security Cloud, School), whatever their length.
 - Shared logs and diagnostic bundles also hide a login this Mac pinned that config.yaml no longer names.
 - A config.yaml that does not load is told by its reason, not its path, in run records and failure cards.
 - The diagnostic bundle redacts the names of log and summary files in its file list.
