@@ -33912,46 +33912,6 @@
         }
       }
     },
-    "A duplicate-serials snapshot exists but couldn't be read — see Settings → Logging for the collect warning." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Snapshot für doppelte Seriennummern ist vorhanden, konnte aber nicht gelesen werden — siehe Einstellungen → Protokollierung für die Erfassungswarnung."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe una instantánea de duplicate-serials pero no se ha podido leer: consulte Ajustes → Registro para ver la advertencia de recopilación."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un instantané duplicate-serials existe mais n’a pas pu être lu — consultez Réglages → Journalisation pour l’avertissement de collecte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esiste uno snapshot dei numeri di serie duplicati ma non è stato possibile leggerlo: vedere Impostazioni → Log per l’avviso di raccolta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "duplicate-serialsのスナップショットはありますが、読み取れませんでした — 収集の警告は“設定”→“ログ”を参照してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe um snapshot de números de série duplicados, mas não foi possível lê-lo — consulte Ajustes → Logging para ver o aviso da coleta."
-          }
-        }
-      }
-    },
     "A finding's count is the objects it affects, as its check name says (devices, policies, ...). Counts of different checks do not add up." : {
       "localizations" : {
         "de" : {
@@ -41096,46 +41056,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Um endereço https:// com um host; um /api no final é removido"
-          }
-        }
-      }
-    },
-    "An mdm-command-health snapshot exists but couldn't be read — see Settings → Logging." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein mdm-command-health-Snapshot ist vorhanden, konnte aber nicht gelesen werden — siehe Einstellungen → Protokollierung."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe una instantánea de mdm-command-health pero no se ha podido leer: consulte Ajustes → Registro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un instantané mdm-command-health existe mais n’a pas pu être lu — consultez Réglages → Journalisation."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esiste uno snapshot mdm-command-health ma non è stato possibile leggerlo — vedere Impostazioni → Log."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mdm-command-healthスナップショットはありますが、読み込めませんでした。設定 → ログを確認してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe um snapshot de mdm-command-health, mas não foi possível lê-lo — consulte Ajustes → Logging."
           }
         }
       }
@@ -62157,6 +62077,46 @@
         }
       }
     },
+    "Couldn't read the duplicate-serials data — its folder is not used or the file is damaged. See Settings → Logging for the collect warning." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten für doppelte Seriennummern konnten nicht gelesen werden — der Ordner wird nicht verwendet oder die Datei ist beschädigt. Siehe Einstellungen → Protokollierung für die Erfassungswarnung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de duplicate-serials: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données duplicate-serials — son dossier n’est pas utilisé ou le fichier est endommagé. Consultez Réglages → Journalisation pour l’avertissement de collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati dei numeri di serie duplicati: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log per l’avviso di raccolta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "duplicate-serialsのデータを読み込めませんでした — フォルダが使用されていないか、ファイルが破損しています。収集の警告は“設定”→“ログ”を参照してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging para ver o aviso da coleta."
+          }
+        }
+      }
+    },
     "Couldn't read the latest compliance snapshot — %@ may be corrupt." : {
       "localizations" : {
         "de" : {
@@ -62473,6 +62433,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de segurança mais recente."
+          }
+        }
+      }
+    },
+    "Couldn't read the mdm-command-health data — its folder is not used or the file is damaged. See Settings → Logging." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die mdm-command-health-Daten konnten nicht gelesen werden — der Ordner wird nicht verwendet oder die Datei ist beschädigt. Siehe Einstellungen → Protokollierung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de mdm-command-health: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données mdm-command-health — son dossier n’est pas utilisé ou le fichier est endommagé. Consultez Réglages → Journalisation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati mdm-command-health: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mdm-command-healthのデータを読み込めませんでした — フォルダが使用されていないか、ファイルが破損しています。設定 → ログを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de mdm-command-health — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging."
           }
         }
       }

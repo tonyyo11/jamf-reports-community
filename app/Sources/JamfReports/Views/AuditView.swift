@@ -892,7 +892,7 @@ struct AuditView: View {
     @ViewBuilder
     private var duplicateSerialsSection: some View {
         if duplicateSerials.readFailed {
-            Text("A duplicate-serials snapshot exists but couldn't be read — see Settings → Logging for the collect warning.")
+            Text("Couldn't read the duplicate-serials data — its folder is not used or the file is damaged. See Settings → Logging for the collect warning.")
                 .font(.caption)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
         } else if !duplicateSerials.isDetected {
@@ -939,7 +939,7 @@ struct AuditView: View {
     @ViewBuilder
     private var commandHealthSection: some View {
         if commandHealth.readFailed {
-            Text("An mdm-command-health snapshot exists but couldn't be read — see Settings → Logging.")
+            Text("Couldn't read the mdm-command-health data — its folder is not used or the file is damaged. See Settings → Logging.")
                 .font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
         } else if commandHealth.isDetected {
             Card(padding: 0) {

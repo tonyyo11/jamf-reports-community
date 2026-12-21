@@ -7,6 +7,21 @@ import XCTest
 final class DataFolderRefusalTests: XCTestCase {
     private let profile = "refuseddataprof"
 
+    /// A refused folder fails before any file is looked for, so the Audit banner for a failed
+    /// read cannot say a snapshot "exists": that claim holds for neither a refused folder nor
+    /// (always) a damaged file.
+    func testTheAuditBannersForAFailedReadClaimNoSnapshot() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/AuditView.swift"),
+            encoding: .utf8)
+        XCTAssertFalse(source.contains("snapshot exists but couldn't be read"))
+        XCTAssertTrue(source.contains("Couldn't read the duplicate-serials data"))
+        XCTAssertTrue(source.contains("Couldn't read the mdm-command-health data"))
+    }
+
     private func workspace(dataDir: String) throws -> URL {
         let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("JRC-Refused-\(UUID().uuidString)", isDirectory: true)
