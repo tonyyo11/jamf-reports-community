@@ -636,3 +636,18 @@ extension OverviewView {
         )
     }
 }
+
+#if DEBUG
+#Preview("Overview detail: metric") { overviewDetailPreview(.metric(.fileVault)) }
+#Preview("Overview detail: macOS Distribution") { overviewDetailPreview(.osDistribution) }
+#Preview("Overview detail: Top Failing Rules") { overviewDetailPreview(.failingRules) }
+#Preview("Overview detail: Security Agent") {
+    overviewDetailPreview(.securityAgent("CrowdStrike Falcon"))
+}
+#Preview("Overview detail: Recent Activity") { overviewDetailPreview(.recentActivity) }
+
+@MainActor
+private func overviewDetailPreview(_ destination: OverviewDrillDown) -> some View {
+    pagePreview(OverviewView(previewing: destination))
+}
+#endif
