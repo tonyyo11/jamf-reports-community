@@ -1587,10 +1587,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// nil when `folder` is the one config.yaml names.
     static func outputFolderNote(profile: String, folder: URL) -> String? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return nil }
-        if let reason = check(profile: profile, persist: false).unreadableConfig {
-            return "Saved in the workspace's \(WorkspacePaths.generatedReportsDirName) folder: "
-                + "\(ConfigLoader.unreadableText(for: reason))."
-        }
+        // The cached answer first: an export that landed where config.yaml says reads nothing more.
         let overrides = pathOverrides(workspace: workspace)
         let key: String
         if overrides.outputDir {
@@ -1601,8 +1598,13 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         } else {
             return nil
         }
-        return "Saved in the workspace's \(WorkspacePaths.generatedReportsDirName) folder: "
-            + "\(key) changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)."
+        let folderName = WorkspacePaths.generatedReportsDirName
+        // A config.yaml that cannot be read holds every key, so it lands here too: say that, not
+        // that a key changed. A toast, so in the app's language.
+        if let reason = check(profile: profile, persist: false).unreadableConfig {
+            return L("Saved in the workspace's \(folderName) folder. \(ConfigLoader.screenReason(for: reason))")
+        }
+        return L("Saved in the workspace's \(folderName) folder: \(key) changed in the shared config.yaml, not confirmed on this Mac (Config Doctor).")
     }
 
     /// The safe value `WorkspacePaths` reads in place of config.yaml's, or nil for the file's.

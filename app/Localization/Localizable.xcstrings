@@ -142845,6 +142845,98 @@
         }
       }
     },
+    "Saved in the workspace's %@ folder. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Ordner „%@“ des Arbeitsbereichs gespeichert. %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved in the workspace's %1$@ folder. %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en la carpeta “%@” del espacio de trabajo. %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré dans le dossier « %@ » de l’espace de travail. %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato nella cartella '%@' dello spazio di lavoro. %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの %@ フォルダに保存しました。%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo na pasta ‘%@’ do espaço de trabalho. %@"
+          }
+        }
+      }
+    },
+    "Saved in the workspace's %@ folder: %@ changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Ordner „%@“ des Arbeitsbereichs gespeichert: %@ wurde in der gemeinsamen config.yaml geändert und auf diesem Mac nicht bestätigt (Config Doctor)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved in the workspace's %1$@ folder: %2$@ changed in the shared config.yaml, not confirmed on this Mac (Config Doctor)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en la carpeta “%@” del espacio de trabajo: %@ cambió en el config.yaml compartido y no se confirmó en este Mac (Config Doctor)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré dans le dossier « %@ » de l’espace de travail : %@ a changé dans le config.yaml partagé, sans confirmation sur ce Mac (Config Doctor)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato nella cartella '%@' dello spazio di lavoro: %@ è cambiato nel config.yaml condiviso e non è stato confermato su questo Mac (Config Doctor)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの %@ フォルダに保存しました。%@ が共有の config.yaml で変更されており、この Mac では確認されていません (Config Doctor)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo na pasta ‘%@’ do espaço de trabalho: %@ mudou no config.yaml compartilhado e não foi confirmado neste Mac (Config Doctor)."
+          }
+        }
+      }
+    },
     "Saved on this Mac for the next diagnostic bundle" : {
       "localizations" : {
         "de" : {

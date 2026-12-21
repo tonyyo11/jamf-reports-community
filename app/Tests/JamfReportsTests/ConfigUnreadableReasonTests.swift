@@ -638,13 +638,35 @@ final class ConfigUnreadableReasonTests: XCTestCase {
 
     // MARK: - The export note
 
+    /// The note is a toast, so it is the reason in the app's language (`screenReason`), not the
+    /// English the log and the terminal print.
     func testTheExportNoteSaysTheFileCouldNotBeReadNotThatAKeyNeedsConfirming() throws {
+        let folder = workspace.appendingPathComponent("Generated Reports")
+        for shape in shapes {
+            try? fileManager.removeItem(at: appSupport)
+            try fileManager.createDirectory(at: appSupport, withIntermediateDirectories: true)
+            try pinWhileReadable()
+            try plant(shape)
+            let note = try XCTUnwrap(
+                SharedConfigPin.outputFolderNote(profile: profile, folder: folder), "\(shape)")
+            XCTAssertEqual(
+                note, "Saved in the workspace's Generated Reports folder. " + shape.reason,
+                "\(shape)")
+            XCTAssertFalse(note.contains(shape.english), "\(shape): the log's English")
+            XCTAssertFalse(note.contains("not confirmed"), "\(shape): \(note)")
+            assertNoPath(note, "\(shape)")
+        }
+    }
+
+    /// A readable config.yaml whose changed key is not a folder key says nothing about the
+    /// folder, and neither does a clean workspace.
+    func testTheExportNoteStaysQuietUnlessAFolderKeyIsHeld() throws {
+        let folder = workspace.appendingPathComponent("Generated Reports")
         try pinWhileReadable()
-        try plant(.notYAML)
-        let note = try XCTUnwrap(SharedConfigPin.outputFolderNote(
-            profile: profile, folder: workspace.appendingPathComponent("Generated Reports")))
-        XCTAssertTrue(note.contains(Shape.notYAML.english), note)
-        XCTAssertFalse(note.contains("not confirmed"), note)
-        assertNoPath(note, "note")
+        XCTAssertNil(SharedConfigPin.outputFolderNote(profile: profile, folder: folder))
+        try readable.replacingOccurrences(of: "/a", with: "/b")
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        XCTAssertEqual(check(persist: false).drifts.map(\.key), [.notifyURL])
+        XCTAssertNil(SharedConfigPin.outputFolderNote(profile: profile, folder: folder))
     }
 }
