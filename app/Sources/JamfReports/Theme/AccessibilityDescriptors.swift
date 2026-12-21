@@ -120,6 +120,13 @@ struct MultiLineChartDescriptor: AXChartDescriptorRepresentable {
 
 // MARK: - Sector / Donut Chart Descriptor
 
+/// A device count as spoken: two whole strings, so a count of one reads "1 device" (a suffix on
+/// the number would read "1 devices" and could not be translated as a plural).
+func deviceCountText(_ value: Double) -> String {
+    guard let count = wholeInt(value) else { return descriptorNumber(value) }
+    return count == 1 ? L("\(count) device") : L("\(count) devices")
+}
+
 /// For pie and donut charts — e.g. macOS distribution.
 struct SectorChartDescriptor: AXChartDescriptorRepresentable {
     struct Slice {
@@ -127,13 +134,21 @@ struct SectorChartDescriptor: AXChartDescriptorRepresentable {
         let value: Double
     }
     let title: String
+    /// A suffix for a figure that has one ("%"); a count with a noun sets `valueText` instead.
     let unit: String
+    /// Prints a whole value with its unit, replacing the number and the `unit` suffix.
+    var valueText: (@Sendable (Double) -> String)?
     let slices: [Slice]
     var percentFormat: PercentFormat = .standard
 
     /// The number as printed; a "%" unit goes through the workspace's format.
     private func number(_ value: Double) -> String {
         unit == "%" ? percentFormat.numberText(value) : descriptorNumber(value)
+    }
+
+    /// One value as spoken, with its unit.
+    private func spoken(_ value: Double) -> String {
+        valueText?(value) ?? "\(number(value))\(unit)"
     }
 
     func makeChartDescriptor() -> AXChartDescriptor {
@@ -146,7 +161,7 @@ struct SectorChartDescriptor: AXChartDescriptorRepresentable {
             title: unit.isEmpty ? L("Count") : unit,
             range: 0...max(maxVal * 1.1, 1.0),
             gridlinePositions: []
-        ) { "\(self.number($0))\(self.unit)" }
+        ) { self.spoken($0) }
 
         let series = AXDataSeriesDescriptor(
             name: title,
@@ -154,7 +169,7 @@ struct SectorChartDescriptor: AXChartDescriptorRepresentable {
             dataPoints: slices.map { AXDataPoint(x: $0.label, y: $0.value) }
         )
         let summary = slices
-            .map { "\($0.label): \(number($0.value))\(unit)" }
+            .map { "\($0.label): \(spoken($0.value))" }
             .joined(separator: "; ")
 
         return AXChartDescriptor(
@@ -175,7 +190,14 @@ struct BarDistributionChartDescriptor: AXChartDescriptorRepresentable {
     }
     let title: String
     let unit: String
+    /// Prints a whole value with its unit, replacing the number and the `unit` suffix.
+    var valueText: (@Sendable (Double) -> String)?
     let bars: [Bar]
+
+    /// One value as spoken, with its unit.
+    private func spoken(_ value: Double) -> String {
+        valueText?(value) ?? ((wholeInt(value).map(String.init) ?? "—") + unit)
+    }
 
     func makeChartDescriptor() -> AXChartDescriptor {
         let xAxis = AXCategoricalDataAxisDescriptor(
@@ -187,7 +209,7 @@ struct BarDistributionChartDescriptor: AXChartDescriptorRepresentable {
             title: L("Count"),
             range: 0...max(maxVal * 1.1, 1.0),
             gridlinePositions: []
-        ) { (wholeInt($0).map(String.init) ?? "—") + self.unit }
+        ) { self.spoken($0) }
 
         let series = AXDataSeriesDescriptor(
             name: title,
@@ -195,7 +217,7 @@ struct BarDistributionChartDescriptor: AXChartDescriptorRepresentable {
             dataPoints: bars.map { AXDataPoint(x: $0.label, y: $0.value) }
         )
         let summary = bars
-            .map { "\($0.label): \(wholeInt($0.value).map(String.init) ?? "—")\(unit)" }
+            .map { "\($0.label): \(spoken($0.value))" }
             .joined(separator: "; ")
 
         return AXChartDescriptor(

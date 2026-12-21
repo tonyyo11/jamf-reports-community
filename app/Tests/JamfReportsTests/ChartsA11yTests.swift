@@ -96,6 +96,22 @@ final class ChartsA11yTests: XCTestCase {
         XCTAssertTrue(summary.contains("Sonoma"), "Summary must mention Sonoma slice")
     }
 
+    /// A count with a noun is spoken as two whole strings: one is "1 device", never "1 devices".
+    func testSectorChartDescriptorSpeaksADeviceCountWithItsPlural() {
+        let descriptor = SectorChartDescriptor(
+            title: "Bands", unit: "", valueText: deviceCountText,
+            slices: [.init(label: "Compliant", value: 1), .init(label: "Failing", value: 2)])
+        let ax = descriptor.makeChartDescriptor()
+
+        XCTAssertEqual(ax.summary, "Compliant: 1 device; Failing: 2 devices")
+        let bars = BarDistributionChartDescriptor(
+            title: "Values", unit: "", valueText: deviceCountText,
+            bars: [.init(label: "Yes", value: 1), .init(label: "No", value: 3)])
+        XCTAssertEqual(bars.makeChartDescriptor().summary, "Yes: 1 device; No: 3 devices")
+        XCTAssertEqual(deviceCountText(0), "0 devices")
+        XCTAssertEqual(deviceCountText(.nan), "nan", "a value that is no count is not rounded")
+    }
+
     /// BarDistributionChartDescriptor must produce a descriptor with isContinuous=false
     /// and the correct bar count.
     func testBarDistributionChartDescriptorWiring() {

@@ -478,7 +478,8 @@ struct ExtensionAttributesView: View {
                     .accessibilityChartDescriptor(
                         BarDistributionChartDescriptor(
                             title: L("Value distribution for \(eaName) extension attribute"),
-                            unit: L(" devices"),
+                            unit: "",
+                            valueText: deviceCountText,
                             bars: distribution.top.map { item in
                                 BarDistributionChartDescriptor.Bar(
                                     label: item.value,
