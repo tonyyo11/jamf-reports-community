@@ -455,7 +455,9 @@ extension WorkspaceStore {
     /// it otherwise, and publishes the status read after. Reached only through
     /// `queueRegistration`, which `applyAutomationPolicy` and the health pass's hand-over
     /// share, so neither has its own copy. A throw is logged, not rethrown: the status read
-    /// says what is left, and either way the step has acted on what it was asked.
+    /// says what is left, and either way the step has acted on what it was asked. It does not
+    /// look at demo mode: a step queued while live is the live apply's, and skipping its
+    /// unregister would leave an item nothing removes later.
     private func alignTicker(_ mode: RegistrationMode) async {
         let registrar = tickerRegistrar
         // register/unregister and the status read are blocking XPC calls into
