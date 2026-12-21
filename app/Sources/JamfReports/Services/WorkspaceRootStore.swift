@@ -224,10 +224,17 @@ enum WorkspaceRootStore {
 
     /// Network and File Provider mounts map owners, modes and ACLs in ways that say nothing
     /// about who can read the folder, so the checks below would only produce false refusals.
-    /// Case-insensitive, like the deny-list: APFS is, by default.
-    static func skipsOwnershipChecks(_ path: String) -> Bool {
+    /// Case-insensitive, like the deny-list: APFS is, by default. A mount under `/Volumes` or a
+    /// File Provider folder is found by its path, and any other volume that is not local (NFS or
+    /// autofs elsewhere) by asking the volume. Shared storage as such is not the test: a sync
+    /// tool's folder and iCloud Desktop & Documents are local, with real owners and modes.
+    static func skipsOwnershipChecks(
+        _ path: String,
+        volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume
+    ) -> Bool {
         let folded = path.lowercased()
-        return folded.hasPrefix("/volumes/") || folded.contains("/library/cloudstorage/")
+        if folded.hasPrefix("/volumes/") || folded.contains("/library/cloudstorage/") { return true }
+        return volumeIsLocal(URL(fileURLWithPath: path).resolvingSymlinksInPath()) == false
     }
 
     /// Why a folder's owner or permissions make it unfit to hold fleet data, or nil.
@@ -235,8 +242,11 @@ enum WorkspaceRootStore {
     /// A root under another account's folder keeps that owner's mode or an inheritable ACL,
     /// which the 0700 hardener on the workspace folders cannot override. `uid` is a parameter
     /// so a test can stand in for a different account.
-    static func ownershipProblem(atPath path: String, uid: uid_t = getuid()) -> Validation? {
-        guard !skipsOwnershipChecks(path) else { return nil }
+    static func ownershipProblem(
+        atPath path: String, uid: uid_t = getuid(),
+        volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume
+    ) -> Validation? {
+        guard !skipsOwnershipChecks(path, volumeIsLocal: volumeIsLocal) else { return nil }
         var info = stat()
         guard stat(path, &info) == 0 else { return nil }
         if info.st_uid != uid { return .notOwned }

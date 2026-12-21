@@ -1101,9 +1101,12 @@ struct CloudStorageInputs: Sendable {
     let otherHosts: [SharedWorkspace.HostActivity]
     let claim: SharedWorkspace.Claim?
     let now: Date
-    /// The provider syncing a folder. Path-only by default so the rules stay pure; the gather
-    /// passes `CloudStorage.syncProvider`, which also finds iCloud Desktop & Documents.
-    var providerOf: @Sendable (URL) -> CloudStorage.Provider? = { CloudStorage.provider(for: $0) }
+    /// Why a folder counts as shared with other Macs. Path-only by default so the rules stay pure;
+    /// the gather passes `CloudStorage.sharedStorage`, which also finds iCloud Desktop & Documents,
+    /// a network volume and a sync tool's marker folder.
+    var sharedStorageOf: @Sendable (URL) -> CloudStorage.SharedStorage? = {
+        CloudStorage.provider(for: $0).map { .provider($0) }
+    }
 }
 
 extension ConfigDoctorService {
@@ -1173,8 +1176,8 @@ extension ConfigDoctorService {
             )]
         case .ok:
             guard inputs.rootIsCustom else { return ownershipUncheckedRows(inputs) }
-            let provider = inputs.providerOf(inputs.workspaceRoot)
-            let where_ = provider.map { L("on \($0.displayName)") } ?? L("at a custom location")
+            let storage = inputs.sharedStorageOf(inputs.workspaceRoot)
+            let where_ = storage.map { L("on \($0.displayName)") } ?? L("at a custom location")
             return [DoctorRow(
                 id: "cloud.root",
                 severity: .pass,
@@ -1203,7 +1206,7 @@ extension ConfigDoctorService {
 
     private static func workspaceShapeRows(_ inputs: CloudStorageInputs) -> [DoctorRow] {
         guard let workspace = inputs.workspace,
-              let provider = inputs.providerOf(workspace) else { return [] }
+              let storage = inputs.sharedStorageOf(workspace) else { return [] }
 
         // The genuinely risky state: the folder syncs to other people's Macs
         // but nothing is coordinating writes to it.
@@ -1223,10 +1226,10 @@ extension ConfigDoctorService {
         return [DoctorRow(
             id: "cloud.workspace",
             severity: .pass,
-            title: L("Shared workspace on \(provider.displayName)"),
+            title: L("Shared workspace on \(storage.displayName)"),
             detail: L("Several Macs can report against these tenants and build one shared history. \(collectSpacing(inputs.minCollectInterval)) Each run is announced with a short claim so two machines do not collect at once."),
             hint: nil
-        )] + privacyRow(provider: provider)
+        )] + privacyRow(storage: storage)
     }
 
     /// Phrase the configured spacing as the number an operator set, not the key
@@ -1242,12 +1245,12 @@ extension ConfigDoctorService {
     /// Always paired with an enabled shared workspace. Coordination solves
     /// collisions; it does nothing about who can read the folder, and that is
     /// the part an operator has to decide deliberately.
-    private static func privacyRow(provider: CloudStorage.Provider) -> [DoctorRow] {
+    private static func privacyRow(storage: CloudStorage.SharedStorage) -> [DoctorRow] {
         [DoctorRow(
             id: "cloud.privacy",
             severity: .suggest,
             title: L("Everyone with folder access can read raw fleet data"),
-            detail: L("Raw snapshots under jamf-cli-data/ and the files in automation/logs/ hold device serials, usernames and email addresses in clear text, and config.yaml holds any webhook URL you have configured. \(provider.displayName) shares those with everyone the folder is shared with; the file permissions this Mac sets are not carried across."),
+            detail: L("Raw snapshots under jamf-cli-data/ and the files in automation/logs/ hold device serials, usernames and email addresses in clear text, and config.yaml holds any webhook URL you have configured. \(storage.displayName) shares those with everyone the folder is shared with; the file permissions this Mac sets are not carried across."),
             hint: L("Confirm the folder is shared only with people cleared to see device-level inventory. To share findings more widely, keep the workspace private and point output.output_dir at a second, wider folder so only finished reports are published.")
         )]
     }
@@ -1367,31 +1370,31 @@ extension ConfigDoctorService {
 
     private static func publishTargetRows(_ inputs: CloudStorageInputs) -> [DoctorRow] {
         var rows: [DoctorRow] = []
-        let workspaceProvider = inputs.workspace.flatMap(inputs.providerOf)
-        let outputProvider = inputs.outputDir.flatMap(inputs.providerOf)
-        let archiveProvider = inputs.archiveDir.flatMap(inputs.providerOf)
+        let workspaceStorage = inputs.workspace.flatMap(inputs.sharedStorageOf)
+        let outputStorage = inputs.outputDir.flatMap(inputs.sharedStorageOf)
+        let archiveStorage = inputs.archiveDir.flatMap(inputs.sharedStorageOf)
 
-        if workspaceProvider == nil, let provider = outputProvider {
+        if workspaceStorage == nil, let storage = outputStorage {
             rows.append(DoctorRow(
                 id: "cloud.output",
                 severity: .pass,
-                title: L("Reports publish to \(provider.displayName)"),
-                detail: L("Generated reports are written to \(provider.displayName) while the workspace stays on local disk — the narrowest way to share output, since only finished reports leave this Mac."),
+                title: L("Reports publish to \(storage.displayName)"),
+                detail: L("Generated reports are written to \(storage.displayName) while the workspace stays on local disk — the narrowest way to share output, since only finished reports leave this Mac."),
                 hint: nil
             ))
         }
 
-        if workspaceProvider == nil, outputProvider == nil, let provider = archiveProvider {
+        if workspaceStorage == nil, outputStorage == nil, let storage = archiveStorage {
             rows.append(DoctorRow(
                 id: "cloud.archive",
                 severity: .warn,
-                title: L("Report archive is on \(provider.displayName), reports are not"),
-                detail: L("output.archive_dir points at \(provider.displayName) but output.output_dir does not, so rotated reports leave the machine while current ones stay behind — the opposite of what most people intend."),
+                title: L("Report archive is on \(storage.displayName), reports are not"),
+                detail: L("output.archive_dir points at \(storage.displayName) but output.output_dir does not, so rotated reports leave the machine while current ones stay behind — the opposite of what most people intend."),
                 hint: L("Point output.output_dir at the shared folder too, or set archive_dir back to a local path.")
             ))
         }
 
-        if workspaceProvider != nil || inputs.backupsDir.flatMap(inputs.providerOf) != nil {
+        if workspaceStorage != nil || inputs.backupsDir.flatMap(inputs.sharedStorageOf) != nil {
             rows.append(DoctorRow(
                 id: "cloud.backups",
                 severity: .suggest,
@@ -1470,7 +1473,7 @@ extension ConfigDoctorService {
             otherHosts: coordinating ? SharedWorkspace.otherHosts(profile: profile) : [],
             claim: coordinating ? SharedWorkspace.readClaim(profile: profile) : nil,
             now: Date(),
-            providerOf: { CloudStorage.syncProvider(for: $0) }
+            sharedStorageOf: { CloudStorage.sharedStorage(for: $0) }
         )
     }
 }

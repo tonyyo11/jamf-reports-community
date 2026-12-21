@@ -106,7 +106,9 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         XCTAssertNil(ConfigDoctorService.evaluateCloudStorage(synced)
             .first { $0.id == "cloud.workspace" })
         let documents = "\(home)/Documents/"
-        synced.providerOf = { $0.path.hasPrefix(documents) ? .iCloudDesktopAndDocuments : nil }
+        synced.sharedStorageOf = {
+            $0.path.hasPrefix(documents) ? .provider(.iCloudDesktopAndDocuments) : nil
+        }
         let rows = ConfigDoctorService.evaluateCloudStorage(synced)
         XCTAssertEqual(rows.first { $0.id == "cloud.workspace" }?.title,
                        "Shared workspace on iCloud Desktop & Documents")
@@ -117,19 +119,48 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
             workspace: local("prod"),
             output: URL(fileURLWithPath: "\(home)/Documents/Reports"),
             rootIsCustom: true)
-        publish.providerOf = synced.providerOf
+        publish.sharedStorageOf = synced.sharedStorageOf
         XCTAssertEqual(ConfigDoctorService.evaluateCloudStorage(publish)
             .first { $0.id == "cloud.output" }?.title,
             "Reports publish to iCloud Desktop & Documents")
         var root = inputs(workspace: URL(fileURLWithPath: "\(home)/Documents/JR/prod"),
                           rootIsCustom: true)
-        root.providerOf = synced.providerOf
+        root.sharedStorageOf = synced.sharedStorageOf
         XCTAssertEqual(ConfigDoctorService.evaluateCloudStorage(root)
             .first { $0.id == "cloud.root" }?.title,
             "Workspace is on iCloud Desktop & Documents")
         XCTAssertFalse(rows.contains {
             $0.title.contains("OneDrive") || $0.detail.contains("OneDrive")
         })
+    }
+
+    /// NFS or autofs outside `/Volumes` and a folder a sync tool marks name no provider, but they
+    /// are shared storage: the rows come from `CloudStorage.sharedStorage`, not from a provider.
+    func testANetworkVolumeAndASyncMarkerFolderGetTheSharedWorkspaceRows() {
+        let storages: [(CloudStorage.SharedStorage, String)] = [
+            (.networkVolume, "a network volume"),
+            (.syncMarker(".stfolder"), "a folder a sync tool manages"),
+        ]
+        for (storage, name) in storages {
+            var shared = inputs(
+                workspace: local("prod"), output: local("prod/Generated Reports"),
+                backups: local("prod/backups"), rootIsCustom: true, coordinationEnabled: true)
+            shared.sharedStorageOf = { _ in storage }
+            let rows = ConfigDoctorService.evaluateCloudStorage(shared)
+            XCTAssertEqual(rows.first { $0.id == "cloud.workspace" }?.title,
+                           "Shared workspace on \(name)", name)
+            XCTAssertNotNil(rows.first { $0.id == "cloud.privacy" }, name)
+            XCTAssertNotNil(rows.first { $0.id == "cloud.backups" }, name)
+            XCTAssertEqual(rows.first { $0.id == "cloud.root" }?.title,
+                           "Workspace is on \(name)", name)
+        }
+    }
+
+    func testAnUnsharedWorkspaceHasNoSharedWorkspaceRows() {
+        let rows = ConfigDoctorService.evaluateCloudStorage(inputs(
+            workspace: local("prod"), backups: local("prod/backups"), coordinationEnabled: true))
+        XCTAssertNil(rows.first { $0.id == "cloud.workspace" })
+        XCTAssertNil(rows.first { $0.id == "cloud.privacy" })
     }
 
     func testSharedWorkspaceWithoutCoordinationWarns() {

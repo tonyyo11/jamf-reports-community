@@ -255,6 +255,30 @@ final class WorkspaceRootStoreTests: XCTestCase {
         XCTAssertFalse(WorkspaceRootStore.skipsOwnershipChecks("/Users/a/Volumes/x"))
     }
 
+    /// The skip is a gate: it follows where the owner and mode are meaningless (a mount under
+    /// `/Volumes`, a File Provider mount, a volume that is not local), not where a folder is
+    /// shared. A sync-marker folder and iCloud Desktop & Documents sit on local storage with real
+    /// owners, so their checks stay. A local disk under `/Volumes` is skipped as before.
+    func testAVolumeThatIsNotLocalSkipsTheOwnershipChecksWherever() {
+        let nfs = "/Users/a/Sync/Jamf-Reports"
+        XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(nfs, volumeIsLocal: { _ in false }))
+        XCTAssertFalse(WorkspaceRootStore.skipsOwnershipChecks(nfs, volumeIsLocal: { _ in true }))
+        XCTAssertFalse(WorkspaceRootStore.skipsOwnershipChecks(nfs, volumeIsLocal: { _ in nil }))
+        XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(
+            "/Volumes/Disk/Jamf-Reports", volumeIsLocal: { _ in true }))
+        XCTAssertTrue(WorkspaceRootStore.skipsOwnershipChecks(
+            "/Users/a/Library/CloudStorage/Box-Box/JR", volumeIsLocal: { _ in true }))
+    }
+
+    func testAFolderAnotherAccountOwnsIsRefusedOnLocalStorageButNotOnANonLocalVolume() throws {
+        let root = try makeRoot("nfs", mode: 0o700)
+        let other = getuid() &+ 1
+        XCTAssertEqual(WorkspaceRootStore.ownershipProblem(
+            atPath: root.path, uid: other, volumeIsLocal: { _ in true }), .notOwned)
+        XCTAssertNil(WorkspaceRootStore.ownershipProblem(
+            atPath: root.path, uid: other, volumeIsLocal: { _ in false }))
+    }
+
     /// A stored root that now fails is still the root, so nothing is read from a second,
     /// empty one; the Doctor row explains it.
     func testAStoredRootThatFailsOwnershipIsStillReturnedOnRead() throws {
