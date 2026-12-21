@@ -54,6 +54,62 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
             contentsOf: staging.appendingPathComponent("workspace_tree.txt"), encoding: .utf8)
     }
 
+    /// The manifest paths a redacted bundle gives a log and a summary of these names.
+    private func stagedPaths(
+        log: String, summary: String, seeds: [String: String] = [:]
+    ) throws -> [String] {
+        let root = try makeDir()
+        let logs = root.appendingPathComponent("automation/logs", isDirectory: true)
+        let summaries = root.appendingPathComponent("snapshots/computers/summaries", isDirectory: true)
+        for dir in [logs, summaries] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        try Data("x\n".utf8).write(to: logs.appendingPathComponent(log))
+        try Data("{}".utf8).write(to: summaries.appendingPathComponent(summary))
+        let redactor = DiagnosticRedactor()
+        if !seeds.isEmpty {
+            let seedDir = try makeDir()
+            try JSONSerialization.data(withJSONObject: [seeds])
+                .write(to: seedDir.appendingPathComponent("computers.json"))
+            XCTAssertEqual(redactor.seedFromWorkspace(seedDir), seeds.count)
+        }
+        let sources = DiagnosticBundleService.Sources(
+            workspaceName: root.lastPathComponent, workspaceRoot: root,
+            logsDir: logs, summariesDir: summaries,
+            configURL: root.appendingPathComponent("config.yaml"),
+            dataDir: root.appendingPathComponent("jamf-cli-data"))
+        let entries = try DiagnosticBundleService.stageFiles(
+            sources: sources, into: try makeDir(), redactor: redactor, options: .init(),
+            now: Date())
+        return entries.map(\.path).filter { $0.hasPrefix("logs/") || $0.hasPrefix("summaries/") }
+    }
+
+    func testASeededNameInALogOrSummaryNameIsNotInTheManifest() throws {
+        let paths = try stagedPaths(
+            log: "JanePrivateLaptop.log", summary: "summary_JanePrivateLaptop.json",
+            seeds: ["computerName": "JanePrivateLaptop"])
+        XCTAssertEqual(paths.count, 2, "\(paths)")
+        XCTAssertFalse(paths.contains { $0.contains("PrivateLaptop") }, "\(paths)")
+    }
+
+    func testALogOrSummaryNameWithAHiddenCharacterIsAPlaceholder() throws {
+        let paths = try stagedPaths(
+            log: "Jane\u{202E}PrivateLaptop.log", summary: "summary_Jane\nPrivateLaptop.json",
+            seeds: ["computerName": "JanePrivateLaptop", "userName": "Jane"])
+        XCTAssertEqual(paths.count, 2, "\(paths)")
+        for part in ["Jane", "PrivateLaptop", "\u{202E}", "\n"] {
+            XCTAssertFalse(paths.contains { $0.contains(part) }, "\(part) in \(paths)")
+        }
+    }
+
+    /// An app-made log name carries a label and a time stamp, which no rule rewrites.
+    func testAnAppLogNameIsKeptAsItIs() throws {
+        let name = "com.github.tonyyo11.jamf-reports-community.acme.cli-collect."
+            + "20261221T224426.log"
+        let paths = try stagedPaths(log: name, summary: "summary_2026-12-21T224426.json")
+        XCTAssertEqual(paths.sorted(), ["logs/" + name, "summaries/summary_2026-12-21T224426.json"])
+    }
+
     /// Nothing in `parts` is on a line below the root's own (the temporary folder's name).
     private func assertNone(_ parts: [String], in tree: String, _ message: String = "") {
         let listed = tree.components(separatedBy: "\n").dropFirst().joined(separator: "\n")

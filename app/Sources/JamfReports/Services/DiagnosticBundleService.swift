@@ -1134,7 +1134,7 @@ enum DiagnosticBundleService {
             .prefix(limit)
         var entries: [ManifestEntry] = []
         for url in summaries {
-            let arcname = "summaries/\(url.lastPathComponent)"
+            let arcname = "summaries/" + entryName(url.lastPathComponent, redactor: redactor)
             if isSymlink(url) {
                 entries.append(.skipped(path: arcname, reason: "symlink — skipped"))
                 continue
@@ -1453,6 +1453,16 @@ enum DiagnosticBundleService {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url, options: .atomic)
+    }
+
+    /// A data-folder name as a redacted bundle's entry and manifest carry it: one placeholder for
+    /// a name with a hidden character (see `treeName`), else the name through the text rules.
+    private static func entryName(_ name: String, redactor: DiagnosticRedactor?) -> String {
+        guard let redactor else { return name }
+        if ConfigSchema.hasHiddenCharacters(name) {
+            return redactor.placeholderText(for: name, category: "file")
+        }
+        return redactor.redactText(name)
     }
 
     private static func relativePath(of url: URL, under base: URL) -> String {
