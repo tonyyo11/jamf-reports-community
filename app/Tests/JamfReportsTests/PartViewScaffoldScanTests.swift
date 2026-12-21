@@ -30,7 +30,7 @@ final class PartViewScaffoldScanTests: XCTestCase {
     }
 
     private static let sheetPattern =
-        #"\.sheet\([^{]*\{\s*(?:NavigationStack \{\s*)?(?:if [^{]*\{\s*)?(\w+)\("#
+        #"\.sheet\([^{]*\{\s*(?:\w+ in\s*)?(?:NavigationStack \{\s*)?(?:if [^{]*\{\s*)?(\w+)\("#
 
     /// The views the `.sheet(` calls in `text` present.
     static func presentedSheets(in text: String) throws -> [String] {
@@ -101,6 +101,8 @@ final class PartViewScaffoldScanTests: XCTestCase {
         XCTAssertEqual(try Self.presentedSheets(in: stacked), ["GenerateSheet"])
         let guarded = ".sheet(item: $picked) {\n    if let report {\n        RunDetailSheet(report)"
         XCTAssertEqual(try Self.presentedSheets(in: guarded), ["RunDetailSheet"])
+        let named = ".sheet(item: $picked) { item in\n    RunDetailSheet(item)\n}"
+        XCTAssertEqual(try Self.presentedSheets(in: named), ["RunDetailSheet"], "item in")
         let popover = ".popover(isPresented: $show) {\n    FilterPopover(a)\n}"
         XCTAssertEqual(try Self.presentedSheets(in: popover), [])
     }

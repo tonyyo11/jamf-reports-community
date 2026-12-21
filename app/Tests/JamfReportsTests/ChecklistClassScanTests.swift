@@ -45,6 +45,10 @@ final class ChecklistClassScanTests: XCTestCase {
         _ found: [String: Int], _ baseline: [String: Int], _ advice: String,
         file: StaticString = #filePath, line: UInt = #line
     ) {
+        // A tree walk that found nothing passes the growth check below on its own.
+        XCTAssertFalse(found.isEmpty && !baseline.isEmpty,
+                       "the scan found no file where the baseline lists \(baseline.count)",
+                       file: file, line: line)
         let grown = found.filter { $0.value > baseline[$0.key, default: 0] }
             .map { "\($0.key): \($0.value) (baseline \(baseline[$0.key, default: 0]))" }.sorted()
         XCTAssertTrue(grown.isEmpty, "\(advice)\n" + grown.joined(separator: "\n"),
