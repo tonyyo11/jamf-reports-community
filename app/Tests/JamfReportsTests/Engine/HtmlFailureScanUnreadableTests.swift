@@ -2,7 +2,8 @@ import XCTest
 @testable import JamfReports
 
 /// A failure scan whose file is there but cannot be read is said in the HTML report; an empty
-/// scan and no scan are not, and neither reads as the other.
+/// scan and no scan are not, and neither reads as the other. The app writes `[]` for an empty
+/// scan, so a saved `null` is not one.
 @MainActor
 final class HtmlFailureScanUnreadableTests: XCTestCase {
     private func report(_ files: [String: String]) throws -> HtmlReport {
@@ -26,7 +27,7 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
     }
 
     func testAnAbsentOrEmptyScanIsNotUnreadable() throws {
-        for files in [[:], ["patch-device-failures": "[]"], ["patch-device-failures": "null"]] {
+        for files in [[:], ["patch-device-failures": "[]"]] {
             let report = try report(files)
             let inputs = report.loadInputs(for: [.recentFailures])
             XCTAssertTrue(inputs.unreadableFailureScans.isEmpty, "\(files)")
@@ -36,7 +37,7 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
     }
 
     func testAScanThatCannotBeParsedOrIsNotAListIsSaidNotListedAsNone() throws {
-        for text in ["not json", #"{"a": 1}"#, "[1, 2]"] {
+        for text in ["not json", #"{"a": 1}"#, "[1, 2]", "null"] {
             let report = try report(["patch-device-failures": text])
             let inputs = report.loadInputs(for: [.recentFailures])
             XCTAssertEqual(inputs.unreadableFailureScans, ["patch"], text)
