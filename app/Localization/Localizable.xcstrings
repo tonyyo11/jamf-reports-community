@@ -61957,6 +61957,46 @@
         }
       }
     },
+    "Couldn't read DDM data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DDM-Daten konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de DDM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données DDM"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati DDM"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DDMデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de DDM"
+          }
+        }
+      }
+    },
     "Couldn't read Jamf Security Cloud data" : {
       "localizations" : {
         "de" : {
@@ -160350,6 +160390,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de dados indicada em config.yaml não é usada neste Mac; o Config Doctor explica o motivo"
+          }
+        }
+      }
+    },
+    "The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Datenordner wird nicht verwendet oder eine Snapshot-Datei ist beschädigt, daher konnte kein DDM-Status angezeigt werden. Siehe Einstellungen → Protokollierung für die Erfassungswarnung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de datos no se usa o un archivo de instantánea está dañado, por lo que no se ha podido mostrar el estado de DDM. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de données n’est pas utilisé ou un fichier d’instantané est endommagé, donc aucun état DDM n’a pu être affiché. Consultez Réglages → Journalisation pour l’avertissement de collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella dei dati non è usata o un file snapshot è danneggiato, quindi non è stato possibile mostrare lo stato DDM. Vedere Impostazioni → Log per l’avviso di raccolta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データフォルダが使用されていないか、スナップショットファイルが破損しているため、DDMの状態を表示できませんでした。収集の警告は“設定”→“ログ”を参照してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta de dados não é usada ou um arquivo de snapshot está danificado, então não foi possível mostrar o status de DDM. Consulte Ajustes → Logging para ver o aviso da coleta."
           }
         }
       }

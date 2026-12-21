@@ -61,6 +61,21 @@ final class DataFolderRefusalTests: XCTestCase {
     /// A refused data folder is a read that did not happen: the three loaders that own an
     /// unreadable state say so, instead of "nothing detected", and the fleet DDM count is
     /// unknown, not zero. A profile with no workspace has collected nothing.
+    func testARefusedFolderRoutesDDMBlueprintsToUnreadableNotToLockedOrEmpty() throws {
+        _ = try workspace(dataDir: "/etc")
+        let unreadable = DDMBlueprintView.deviceDataUnreadable(
+            DDMDeviceStatusService.load(profile: profile),
+            fleetCounts: DDMDeviceStatusService.fleetDDMCounts(profile: profile))
+        XCTAssertTrue(unreadable)
+        for platform in [false, true] {
+            XCTAssertEqual(
+                DDMBlueprintView.decideLockState(
+                    isDemoMode: false, platformAvailable: platform, hasPlatformData: false,
+                    hasDeviceData: false, ddmEnabledCount: 0, hasDeviceSnapshot: false,
+                    deviceUnreadable: unreadable), .unreadable, "platform: \(platform)")
+        }
+    }
+
     func testRefusedDataFolderReadsAsUnreadableNotAsNothingDetected() throws {
         _ = try workspace(dataDir: "/etc")
         XCTAssertTrue(DuplicateSerialService.load(profile: profile).readFailed)
