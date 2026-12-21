@@ -3778,6 +3778,46 @@
         }
       }
     },
+    "%@ changed while it was being copied" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat sich während des Kopierens geändert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cambió mientras se copiaba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a changé pendant la copie"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è cambiato durante la copia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はコピー中に変更されました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mudou enquanto era copiado"
+          }
+        }
+      }
+    },
     "%@ checked" : {
       "localizations" : {
         "de" : {
@@ -41574,42 +41614,42 @@
         }
       }
     },
-    "Any backups it held were not copied; they stay in that folder." : {
+    "Any backups it held stay in that folder." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Backups, die er enthielt, wurden nicht kopiert; sie bleiben in diesem Ordner."
+            "value" : "Backups, die er enthielt, bleiben in diesem Ordner."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las copias de seguridad que contenía no se copiaron; permanecen en esa carpeta."
+            "value" : "Las copias de seguridad que contenía permanecen en esa carpeta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les sauvegardes qu’il contenait n’ont pas été copiées ; elles restent dans ce dossier."
+            "value" : "Les sauvegardes qu’il contenait restent dans ce dossier."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I backup che conteneva non sono stati copiati; restano in quella cartella."
+            "value" : "I backup che conteneva restano in quella cartella."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "含まれていたバックアップはコピーされておらず、そのフォルダに残っています。"
+            "value" : "含まれていたバックアップは、そのフォルダに残ります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os backups que ela continha não foram copiados; eles permanecem nessa pasta."
+            "value" : "Os backups que ela continha permanecem nessa pasta."
           }
         }
       }
