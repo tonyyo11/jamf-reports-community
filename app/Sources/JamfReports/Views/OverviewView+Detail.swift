@@ -240,7 +240,7 @@ extension OverviewView {
             // left the tile without a caption shorter than its neighbour; the grid gives
             // the row one height, three across at the minimum width (3 x 180 + 2 x 12).
             EqualHeightTileGrid(minTileWidth: 180, spacing: Theme.Metrics.detailTileGap) {
-                StatTile(label: L("Coverage"), value: percentFormat.text(agent.pct),
+                StatTile(label: L("Coverage"), value: agent.coverageText(percentFormat),
                          fillsHeight: true)
                 StatTile(label: L("Installed"), value: "\(agent.installed)",
                          sub: fleet > 0 ? L("of \(fleet) Macs") : L("Macs"),
@@ -255,7 +255,7 @@ extension OverviewView {
                     detailProgressRow(
                         label: agent.displayName,
                         value: agent.pct,
-                        trailing: percentFormat.text(agent.pct),
+                        trailing: agent.coverageText(percentFormat),
                         color: agent.isAtRisk ? Theme.Colors.warn : Theme.Colors.ok
                     )
                     Divider().background(Theme.Colors.hairline)
