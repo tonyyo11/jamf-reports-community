@@ -2,9 +2,10 @@ import XCTest
 @testable import JamfReports
 
 /// A Compliance Benchmarks read that did not happen (a refused data folder, a linked kind
-/// folder, a damaged file) is not "no snapshots yet" and not "Platform API profile required":
-/// the loader says so in `loadError` and the screen's state machine routes it to the error card
-/// (review checklist class 16; the DDM Blueprints card is the model).
+/// folder, a damaged file) is not "no snapshots yet": the loader says so in `loadError` and the
+/// screen's state machine routes it to the error card, after the Platform gate, which is the
+/// true answer without a Platform profile (review checklist class 16; DDM Blueprints is the
+/// model, with its gate after the card because its device scan works on any profile).
 @MainActor
 final class ComplianceBenchmarksUnreadableTests: XCTestCase {
     private let profile = "unreadablebenchprof"
@@ -47,10 +48,8 @@ final class ComplianceBenchmarksUnreadableTests: XCTestCase {
 
     private func state(_ snapshot: ComplianceBenchmarksService.Snapshot, platform: Bool = true)
         -> ComplianceBenchmarksView.LockState {
-        ComplianceBenchmarksView.decideLockState(
-            isDemoMode: false, platformAvailable: platform,
-            hasData: snapshot.totalRules > 0 || snapshot.totalDevices > 0,
-            unreadable: snapshot.loadError != nil)
+        ComplianceBenchmarksView.lockState(
+            for: snapshot, isDemoMode: false, platformAvailable: platform)
     }
 
     func testAFolderThatReadsIsNotAFailure() throws {
@@ -84,7 +83,52 @@ final class ComplianceBenchmarksUnreadableTests: XCTestCase {
         let real = made.dataDir.appendingPathComponent("elsewhere", isDirectory: true)
         try FileManager.default.moveItem(at: made.rulesDir, to: real)
         try FileManager.default.createSymbolicLink(at: made.rulesDir, withDestinationURL: real)
-        XCTAssertEqual(ComplianceBenchmarksService.load(profile: profile).loadError, .folderNotUsed)
+        let snapshot = ComplianceBenchmarksService.load(profile: profile)
+        XCTAssertEqual(snapshot.loadError, .folderNotUsed)
+        XCTAssertTrue(snapshot.rules.isEmpty, "the linked folder is not read")
+        XCTAssertEqual(snapshot.totalDevices, 1, "the other kind folder still is")
+        XCTAssertEqual(state(snapshot), .unlockedWithData)
+    }
+
+    /// With the devices folder linked, the rules still load, which is all the Overview's
+    /// failing-rules card reads.
+    func testALinkedDevicesFolderKeepsTheRules() throws {
+        let made = try fixture()
+        let real = made.dataDir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.moveItem(at: made.devicesDir, to: real)
+        try FileManager.default.createSymbolicLink(at: made.devicesDir, withDestinationURL: real)
+        let snapshot = ComplianceBenchmarksService.load(profile: profile)
+        XCTAssertEqual(snapshot.loadError, .folderNotUsed)
+        XCTAssertEqual(snapshot.totalRules, 1)
+        XCTAssertTrue(snapshot.devices.isEmpty)
+    }
+
+    func testBothKindFoldersLinkedLeavesTheErrorCard() throws {
+        let made = try fixture()
+        let elsewhere = made.dataDir.appendingPathComponent("elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        for dir in [made.rulesDir, made.devicesDir] {
+            try FileManager.default.removeItem(at: dir)
+            try FileManager.default.createSymbolicLink(at: dir, withDestinationURL: elsewhere)
+        }
+        let snapshot = ComplianceBenchmarksService.load(profile: profile)
+        XCTAssertEqual(snapshot.loadError, .folderNotUsed)
+        XCTAssertEqual(state(snapshot), .unreadable)
+    }
+
+    /// The file name comes from a folder a peer can write; the sentence shows it as display
+    /// text, with no control character in it.
+    func testADamagedFilesNameIsShownAsDisplayText() throws {
+        let made = try fixture()
+        let name = "compliance-rules_2026-12-01\u{1B}[31m.json"
+        let url = made.rulesDir.appendingPathComponent(name)
+        try Data("{ not json".utf8).write(to: url)
+        let snapshot = ComplianceBenchmarksService.load(rulesURL: url, devicesURL: nil)
+        guard case .damaged(let shown)? = snapshot.loadError else {
+            return XCTFail("a damaged file names itself: \(String(describing: snapshot.loadError))")
+        }
+        XCTAssertFalse(shown.unicodeScalars.contains { $0.value < 0x20 }, shown)
+        XCTAssertTrue(shown.hasPrefix("compliance-rules_2026-12-01"), shown)
     }
 
     /// A file that is there and does not decode names itself; the other file's rows still show.
@@ -153,6 +197,29 @@ final class ComplianceBenchmarksUnreadableTests: XCTestCase {
     }
 
     // MARK: Overview
+
+    func testTheOverviewSaysTheDataFolderIsNotUsedNotThatTheWorkspaceIsNotSetUp() async throws {
+        _ = try fixture(dataDir: "/etc")
+        let data = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.topFailingRules, .osDistribution])
+        for section in [OverviewSection.topFailingRules, .osDistribution] {
+            let reason = data.unavailable[section]?.reason ?? ""
+            XCTAssertTrue(reason.contains("data folder"), "\(section): \(reason)")
+            XCTAssertFalse(reason.contains("isn't set up"), "\(section): \(reason)")
+        }
+    }
+
+    /// Through the loader, not a hand-built snapshot: a damaged compliance-rules file reaches
+    /// the card as a read that failed.
+    func testADamagedRulesFileReachesTheOverviewCardThroughTheLoader() async throws {
+        let made = try fixture()
+        try Data("{ not json".utf8).write(to: made.rules)
+        let data = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.topFailingRules])
+        let reason = data.unavailable[.topFailingRules]?.reason ?? ""
+        XCTAssertTrue(reason.contains(made.rules.lastPathComponent), reason)
+        XCTAssertFalse(reason.contains("Platform API profile"), reason)
+    }
 
     /// The Overview's failing-rules card read `.rules` only, so a failed read said "collect
     /// Compliance Benchmarks with a Platform API profile".

@@ -201,13 +201,15 @@ struct ComplianceBenchmarksService: Sendable {
     static func load(dataDir dir: URL) -> Snapshot {
         let rulesDir = dir.appendingPathComponent("compliance-rules", isDirectory: true)
         let devicesDir = dir.appendingPathComponent("compliance-devices", isDirectory: true)
-        if FileManager.isUnreadableSnapshotFolder(rulesDir)
-            || FileManager.isUnreadableSnapshotFolder(devicesDir) {
-            return .failed(.folderNotUsed)
-        }
-        let rulesURL = FileManager.newestJSONFile(in: rulesDir)
-        let devicesURL = FileManager.newestJSONFile(in: devicesDir)
-        return load(rulesURL: rulesURL, devicesURL: devicesURL)
+        // A kind folder the rules refuse is not read, and the other kind still is: the Overview's
+        // failing-rules card needs the rules alone, so a linked devices folder must not blank it.
+        let rulesRefused = FileManager.isUnreadableSnapshotFolder(rulesDir)
+        let devicesRefused = FileManager.isUnreadableSnapshotFolder(devicesDir)
+        var snapshot = load(
+            rulesURL: rulesRefused ? nil : FileManager.newestJSONFile(in: rulesDir),
+            devicesURL: devicesRefused ? nil : FileManager.newestJSONFile(in: devicesDir))
+        if rulesRefused || devicesRefused { snapshot.loadError = .folderNotUsed }
+        return snapshot
     }
 
     /// Test seam. A file that is there and does not decode names itself in `loadError`; rows

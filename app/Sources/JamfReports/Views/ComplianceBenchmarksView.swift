@@ -71,13 +71,21 @@ struct ComplianceBenchmarksView: View {
     /// View state machine. Exposed for unit tests so they can verify the
     /// gating logic without inspecting SwiftUI body output.
     var lockState: LockState {
-        ComplianceBenchmarksView.decideLockState(
-            isDemoMode: workspace.demoMode,
-            platformAvailable: platformAvailable,
+        ComplianceBenchmarksView.lockState(
+            for: snapshot, isDemoMode: workspace.demoMode,
+            platformAvailable: platformAvailable, tenantLevel: platformTenantLevel)
+    }
+
+    /// What the screen reads out of a snapshot for the state machine; the tests call it too, so
+    /// a field the view stops passing fails them.
+    static func lockState(
+        for snapshot: ComplianceBenchmarksService.Snapshot,
+        isDemoMode: Bool, platformAvailable: Bool, tenantLevel: Bool = false
+    ) -> LockState {
+        decideLockState(
+            isDemoMode: isDemoMode, platformAvailable: platformAvailable,
             hasData: snapshot.totalRules > 0 || snapshot.totalDevices > 0,
-            tenantLevel: platformTenantLevel,
-            unreadable: snapshot.loadError != nil
-        )
+            tenantLevel: tenantLevel, unreadable: snapshot.loadError != nil)
     }
 
     /// Pure state-machine function. Inputs:
@@ -121,16 +129,29 @@ struct ComplianceBenchmarksView: View {
                 BenchmarksUnreadableCard(failure: failure) { reloads += 1 }
             }
         case .unlockedWithData:
-            if let failure = snapshot.loadError {
-                InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
-                    Text(ComplianceBenchmarksService.text(for: failure))
-                }
-            }
+            if let failure = snapshot.loadError { partialReadBanner(failure) }
             if snapshot.benchmarks.count > 1 { benchmarkPicker }
-            ruleAggregateCard
-            // The aggregate card says no rule has a result; a list of empty bars would repeat it.
-            if shown.hasRuleResults { ruleDistributionCard }
-            deviceTableCard
+            // Beside a failure an empty half may be the half that could not be read, so its card
+            // is left out: "0 rules" and "no device has reported" would be false.
+            let partial = snapshot.loadError != nil
+            if !(partial && shown.rules.isEmpty) {
+                ruleAggregateCard
+                // The aggregate card says no rule has a result; empty bars would repeat it.
+                if shown.hasRuleResults { ruleDistributionCard }
+            }
+            if !(partial && shown.devices.isEmpty) { deviceTableCard }
+        }
+    }
+
+    private func partialReadBanner(_ failure: PostureReadFailure) -> some View {
+        InlineBanner(
+            icon: "exclamationmark.triangle.fill", tone: .warn,
+            action: InlineBannerAction(label: L("Retry"), icon: "arrow.clockwise") { reloads += 1 }
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ComplianceBenchmarksService.text(for: failure))
+                Text("Showing what could be read.")
+            }
         }
     }
 
@@ -562,6 +583,15 @@ private struct BenchmarksUnreadableCard: View {
     pagePreview(
         BenchmarksUnreadableCard(failure: .damaged("compliance-rules_2026-12-20.json"), retry: {})
             .padding(Theme.Metrics.cardPad))
+}
+/// One file damaged: the rules that read are shown under the banner, and the devices card, whose
+/// file did not, is left out rather than showing "0 devices".
+#Preview("Compliance Benchmarks: one file unreadable") {
+    let demo = DemoData.complianceBenchmarksSnapshot
+    return pagePreview(ComplianceBenchmarksView(demoSnapshot: .init(
+        rules: demo.rules, devices: [], rulesSourceFile: nil, devicesSourceFile: nil,
+        snapshotDate: demo.snapshotDate,
+        loadError: .damaged("compliance-devices_2026-12-20.json"))))
 }
 #Preview("Compliance Benchmarks: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

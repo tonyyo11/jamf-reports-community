@@ -152138,6 +152138,46 @@
         }
       }
     },
+    "Showing what could be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angezeigt wird, was gelesen werden konnte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestra lo que se pudo leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichage de ce qui a pu être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene mostrato ciò che è stato possibile leggere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取れた内容を表示しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando o que foi possível ler."
+          }
+        }
+      }
+    },
     "Shown top to bottom beneath the page header and any banners." : {
       "localizations" : {
         "de" : {
@@ -182891,6 +182931,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)"
+          }
+        }
+      }
+    },
+    "config.yaml could not be read, so the data folder is not known; Config Doctor says why" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher ist der Datenordner unbekannt; Config Doctor nennt den Grund"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml, por lo que no se conoce la carpeta de datos; Config Doctor indica el motivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu, le dossier de données est donc inconnu ; Config Doctor indique pourquoi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml, quindi la cartella dati non è nota; Config Doctor ne indica il motivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み取れないため、データフォルダが不明です。理由は Config Doctor で確認できます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então a pasta de dados não é conhecida; o Config Doctor explica o motivo"
           }
         }
       }
