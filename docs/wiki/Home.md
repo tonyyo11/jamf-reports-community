@@ -20,7 +20,7 @@ unattended runs, and tracks fleet health — all from a GUI. Read these pages in
 - [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates) — `config.yaml`, custom EAs, report templates
 - [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation) — run modes and the bundled background item
 - [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust) — metric alerts and the automation dead-man switch
-- [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends) — snapshots and the Trends screen
+- [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends) — the daily snapshot a background schedule takes, and the Trends screen
 - [Patch Velocity](https://github.com/tonyyo11/jamf-reports-community/wiki/06b-Patch-Velocity) — adoption speed and days-behind tracking
 - [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports) — start/end/change figures for a quarter or any window
 - [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line) — the included `jamf-reports` CLI for scripting

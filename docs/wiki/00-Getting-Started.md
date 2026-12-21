@@ -81,7 +81,9 @@ full detail on each:
    later from the Data Sources screen. Jamf School uses its own workspace.
 7. **First report** — for Jamf Pro, the app collects a snapshot (refresh and inventory
    data, not the per-device scans) and then generates a first report, so the dashboards
-   have data to show. For Jamf School, this step only generates.
+   have data to show. For Jamf School, this step only generates. After that, with **Keep data
+   fresh automatically** left on in setup, the daily Freshness schedule takes the snapshot in the
+   background, with the app closed (see [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation)).
 
 ## 6. Your first collect and report
 
