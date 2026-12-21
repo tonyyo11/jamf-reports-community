@@ -273,9 +273,8 @@ enum LogRedactor {
 
     /// Every workspace folder under the workspaces root, as typed and in its path and label forms.
     static func localWorkspaceNameForms() -> [String] {
-        let folders = (try? FileManager.default.contentsOfDirectory(
-            at: ProfileService.workspacesRoot(), includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles])) ?? []
+        let folders = (try? ProfileService.rootEntries(
+            of: ProfileService.workspacesRoot(), options: [.skipsHiddenFiles])) ?? []
         // Only a folder with a config.yaml is a workspace; a data folder is not a name to hide.
         // Other workspaces' names are hidden only from 4 characters, and never a word the logs
         // use themselves (`test`, `partial`, `warn`, ...), so such a workspace name does not mask

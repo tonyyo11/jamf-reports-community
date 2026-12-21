@@ -344,15 +344,27 @@ enum ProfileService {
         return ConfigLoader.isPresent(config)
     }
 
+    /// The entries directly under the workspaces folder `root`. `contentsOfDirectory(at:)` fails
+    /// (Cocoa 256) on a URL that is itself a link to a folder, and a workspaces folder may be one
+    /// (a synced or team folder reached through a link), so the folder behind the link is listed
+    /// and each entry is rebuilt under `root` as given: a caller's link checks and messages still
+    /// see the folder's own spelling. Every listing of the workspaces folder goes through here
+    /// (`LinkedWorkspacesRootListingTests` scans for one that does not).
+    static func rootEntries(
+        of root: URL, options: FileManager.DirectoryEnumerationOptions = []
+    ) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(
+            at: root.resolvingSymlinksInPath(), includingPropertiesForKeys: nil, options: options
+        ).map { root.appendingPathComponent($0.lastPathComponent) }
+    }
+
     /// Profiles of the workspace folders under `root` (holding a `config.yaml`) that no
     /// jamf-cli profile names. Compared by folder key: on a case-insensitive volume a
     /// folder spelled unlike a profile is still that profile's folder. A folder whose config
     /// names another owner (`EnvironmentProfiles.namedOwner`) is a copy (Finder's `prod copy`),
     /// not a workspace of its own.
     static func localOnlyWorkspaces(under root: URL, cliNames: [String]) -> [String] {
-        guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
-        ) else {
+        guard let entries = try? rootEntries(of: root, options: [.skipsHiddenFiles]) else {
             return []
         }
         let claimed = Set(cliNames.map(ProfileName.folderKey))

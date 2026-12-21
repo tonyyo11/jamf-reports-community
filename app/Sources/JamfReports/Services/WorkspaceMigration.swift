@@ -270,11 +270,7 @@ enum WorkspaceMigration {
     private static func discoverProfiles(
         under root: URL, lookup: (URL) -> ConfigLoader.Lookup
     ) throws -> Discovery {
-        let entries = try FileManager.default.contentsOfDirectory(
-            at: root,
-            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles]
-        )
+        let entries = try ProfileService.rootEntries(of: root, options: [.skipsHiddenFiles])
         var found = Discovery()
         for url in entries {
             let name = url.lastPathComponent
