@@ -27,14 +27,16 @@ final class ConfigUnreadableReasonTests: XCTestCase {
             }
         }
 
-        /// What to do, as the Doctor row's hint and `check --json`'s `fix` say it.
+        /// What to do, as the Doctor row's hint and `check --json`'s `fix` say it. A missing file
+        /// has no Restore default button to point at: the Config screen shows none for it.
         var repair: String {
             switch self {
+            case .missing: return "Restore a copy of the file."
             case .tooLarge:
                 return "Restore a smaller copy of the file, or use Restore default config in Config."
             case .symbolicLink: return "Replace the link with a copy of the file."
             case .hardLink: return "Replace it with a copy of the file that nothing else links to."
-            case .missing, .folder, .notYAML, .notUTF8, .notReadable:
+            case .folder, .notYAML, .notUTF8, .notReadable:
                 return "Restore a copy of the file, or use Restore default config in Config."
             }
         }
@@ -282,6 +284,21 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         let parse = try XCTUnwrap(doctorRows().first { $0.id == "config.parse" })
         XCTAssertEqual(parse.detail, detail)
         XCTAssertEqual(parse.hint, "Fix the YAML at the location above, or restore defaults in Config.")
+    }
+
+    /// The Config screen's recovery card, which holds the Restore default config button, shows
+    /// for a config.yaml that is there and does not load (`refreshEngineParseStatus` asks
+    /// `isPresent`, an `lstat`), and not for one that is absent. A repair names the button only
+    /// for a file the card shows.
+    func testARepairNamesRestoreDefaultOnlyWhereTheConfigScreenShowsIt() throws {
+        for shape in shapes {
+            try plant(shape)
+            let cardShows = ConfigLoader.isPresent(configURL)
+            XCTAssertEqual(cardShows, shape != .missing, "\(shape)")
+            XCTAssertFalse(
+                shape.repair.contains("Restore default config") && !cardShows,
+                "\(shape): the repair points at a button the screen does not show")
+        }
     }
 
     // MARK: - check --json

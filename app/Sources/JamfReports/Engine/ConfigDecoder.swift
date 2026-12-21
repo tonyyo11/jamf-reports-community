@@ -1628,7 +1628,8 @@ enum ConfigLoader {
     /// wrong and what to do about it, in the app's language, and never a path (the loader's own
     /// text for a missing, oversized, unreadable or not-a-file config.yaml names it, and a
     /// screenshot carries it). nil for a decode error that names a key and for any other error,
-    /// which show their own text.
+    /// which show their own text. A missing file's repair leaves out Restore default config: the
+    /// Config screen shows its recovery card only for a file that is there.
     static func screenParts(for error: Error) -> (reason: String, repair: String)? {
         switch error as? LoadError {
         case .linked(_, let hard)?:
@@ -1639,7 +1640,7 @@ enum ConfigLoader {
                    L("Replace the link with a copy of the file."))
         case .fileNotFound?:
             return (L("config.yaml is missing, so it was not read."),
-                    L("Restore a copy of the file, or use Restore default config in Config."))
+                    L("Restore a copy of the file."))
         case .fileTooLarge?:
             return (L("config.yaml is larger than the app reads, so it was not read."),
                     L("Restore a smaller copy of the file, or use Restore default config in Config."))
