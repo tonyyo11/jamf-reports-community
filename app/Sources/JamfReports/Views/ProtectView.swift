@@ -54,6 +54,15 @@ struct ProtectView: View {
         workspace.environmentProducts.has(.protect)
     }
 
+    /// The collect-now banner and the freshness chips say when the data was fetched. A failed
+    /// read has no date, so beside its error card they would say "never fetched" and offer a
+    /// collect that cannot repair a folder the app refuses.
+    static func showsFreshness(
+        _ snapshot: ProtectDashboardService.Snapshot, connected: Bool, demoMode: Bool
+    ) -> Bool {
+        !demoMode && connected && snapshot.loadError == nil
+    }
+
     var body: some View {
         PageScaffold {
             PageHeader(
@@ -80,7 +89,8 @@ struct ProtectView: View {
                 // Shared StaleDataBanner surfaces snapshot freshness above the main content.
                 // Suppressed in demo mode (the demo dataset is intentionally static and
                 // not user-perceivably "stale"). Renders nothing when source is .fresh.
-                if !workspace.demoMode && protectConnected {
+                if Self.showsFreshness(
+                    snapshot, connected: protectConnected, demoMode: workspace.demoMode) {
                     CollectNowBanner(source: snapshot.cacheSource, tiers: [.refresh])
                     // A tenant that doesn't run Protect at all has no expected
                     // kinds — every one of them would render a false-alarm "never"

@@ -82,6 +82,16 @@ final class ProtectDashboardUnreadableTests: XCTestCase {
         XCTAssertFalse(snapshot.isDetected)
     }
 
+    /// A refused folder has no snapshot date, which reads as "never fetched": the banner that
+    /// says so, with a Collect button, must not sit over the card that says why.
+    func testNoFreshnessBannerBesideAFailedRead() {
+        let failed = ProtectDashboardService.Snapshot.failed(.folderNotUsed)
+        XCTAssertFalse(ProtectView.showsFreshness(failed, connected: true, demoMode: false))
+        XCTAssertTrue(ProtectView.showsFreshness(.empty, connected: true, demoMode: false))
+        XCTAssertFalse(ProtectView.showsFreshness(.empty, connected: false, demoMode: false))
+        XCTAssertFalse(ProtectView.showsFreshness(.empty, connected: true, demoMode: true))
+    }
+
     func testEveryFailureHasASentenceThatNamesTheProtectSnapshot() {
         let cases: [PostureReadFailure] = [
             .configUnreadable, .folderNotUsed, .damaged("protect-computers_2026-12-20.json"),
