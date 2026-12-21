@@ -175,7 +175,7 @@ struct StaleDeviceService: Sendable {
     /// `staleDays` is the configured `thresholds.stale_device_days` (default 30);
     /// tier boundaries scale from it, and a Mac's tier follows its stale age under
     /// `staleBasis` (`StaleRule`). `dataCollectedDate` should be the source-file
-    /// mtime from `DeviceInventoryService` so that `cacheSource` reflects collection
+    /// date from `DeviceInventoryService` so that `cacheSource` reflects collection
     /// time, not device activity time. `scope` leaves unmanaged Macs out of the tiers after the
     /// Macs with no binary are counted from every record; the left-out Macs are in
     /// `macsLeftOut` and stay in the Devices list. `keys` are the ones the summary leaves Macs

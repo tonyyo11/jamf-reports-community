@@ -18,17 +18,29 @@ final class StampFirstFreshnessTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private let stamp = "2026-04-13T121845000000"
+    /// One stamp per kind, so a date taken from the wrong file does not match.
+    private let stamps = [
+        "patch-status": "2026-04-13T120100000000",
+        "patch-device-failures": "2026-04-13T120200000000",
+        "policy-status": "2026-04-13T120300000000",
+        "profile-status": "2026-04-13T120400000000",
+        "update-status": "2026-04-13T120500000000",
+        "update-device-failures": "2026-04-13T120600000000",
+        "security": "2026-04-13T120700000000",
+        "ea-results": "2026-04-13T120800000000",
+        "computer-extension-attributes": "2026-04-13T120900000000",
+    ]
 
-    /// A fixture copied into the folder under a stamped name.
+    /// A fixture copied into the folder under its own stamped name.
     private func stamped(_ kind: String) throws -> URL {
-        let url = folder.appendingPathComponent("\(kind)_\(stamp).json")
+        let url = folder.appendingPathComponent("\(kind)_\(try XCTUnwrap(stamps[kind])).json")
         try TestFixtures.copyFile(TestFixtures.dir("jamf-cli-data/\(kind)/\(kind).json"), to: url)
         return url
     }
 
     private func expected(_ kind: String) throws -> Date {
-        try XCTUnwrap(CloudStorage.snapshotTimestamp(stem: "\(kind)_\(stamp)"))
+        let stamp = try XCTUnwrap(stamps[kind])
+        return try XCTUnwrap(CloudStorage.snapshotTimestamp(stem: "\(kind)_\(stamp)"))
     }
 
     private func assertIsTheStamp(

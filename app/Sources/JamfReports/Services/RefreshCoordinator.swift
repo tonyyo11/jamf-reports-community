@@ -2,7 +2,7 @@ import Foundation
 
 /// Coordinates per-profile, per-tier snapshot refreshes.
 ///
-/// Checks snapshot staleness on the filesystem (mtime of the newest file in
+/// Checks snapshot staleness on the filesystem (the stamp in the name of the newest file in
 /// `jamf-cli-data/<tier-probe-kind>/`) and triggers a `.refresh`-tier collect
 /// when the data is older than the active preset's cadence × 1.5 (ADR Q1).
 /// Coalesces concurrent requests so a `.refresh` already in flight is never
@@ -67,7 +67,7 @@ final class RefreshCoordinator {
     /// - `tier` is not `.refresh` (only the refresh tier is wired — see type doc).
     /// - A refresh for this profile+tier is already in progress.
     /// - Backoff is active due to consecutive failures.
-    /// - Data is fresh (newest snapshot mtime is within the staleness threshold).
+    /// - Data is fresh (the newest snapshot's date is within the staleness threshold).
     @discardableResult
     func refreshIfStale(profile: String, tier: CollectionTier) -> Task<Void, Never>? {
         guard ProfileService.isValid(profile) else { return nil }
@@ -213,10 +213,9 @@ final class RefreshCoordinator {
                     return true
                 }
 
-                let newest = entries
-                    .filter { $0.pathExtension == "json" }
-                    .compactMap(FileManager.snapshotDate(of:))
-                    .max()
+                // The pickers' own rule: no manifest, conflict copy or `.partial`, the stamp first.
+                let newest = FileManager.newestSnapshotDate(
+                    among: entries.filter { $0.pathExtension == "json" })
 
                 guard let newest else { return true }
                 return Date().timeIntervalSince(newest) >= threshold

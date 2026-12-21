@@ -337,6 +337,10 @@ final class RefreshCoordinatorOutcomeTests: XCTestCase {
         try Data("[]".utf8).write(to: old)
         var isStale = await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
         XCTAssertTrue(isStale, "an April stamp, however recently the file was written")
+        // The manifest is written after every snapshot and is never one itself.
+        try Data("{}".utf8).write(to: devices.appendingPathComponent(SnapshotManifest.fileName))
+        isStale = await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
+        XCTAssertTrue(isStale, "a fresh manifest beside an old snapshot is not a fresh snapshot")
         let recent = devices.appendingPathComponent(
             "school-devices_\(GoldenFleetClock.stamp(Date())).json")
         try Data("[]".utf8).write(to: recent)

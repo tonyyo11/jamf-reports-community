@@ -54,7 +54,7 @@ struct SnapshotArchiveService {
     private func family(from directory: URL, root: URL) -> SnapshotFamily {
         let files = snapshotFiles(in: directory, root: root)
         let name = directory.lastPathComponent
-        let latest = files.compactMap(\.mtime).max()
+        let latest = FileManager.newestSnapshotDate(among: files.map(\.url))
         let bytes = files.reduce(Int64(0)) { $0 + $1.size }
         return SnapshotFamily(
             name: name,
@@ -72,31 +72,27 @@ struct SnapshotArchiveService {
     /// showed 0 / Zero KB forever because only `.csv` was counted.
     private static let snapshotExtensions: Set<String> = ["csv", "json"]
 
-    private func snapshotFiles(in directory: URL, root: URL) -> [(url: URL, size: Int64, mtime: Date?)] {
+    private func snapshotFiles(in directory: URL, root: URL) -> [(url: URL, size: Int64)] {
         guard let enumerator = fileManager.enumerator(
             at: directory,
-            includingPropertiesForKeys: [
-                .contentModificationDateKey,
-                .fileSizeKey,
-                .isRegularFileKey,
-            ],
+            includingPropertiesForKeys: [.fileSizeKey, .isRegularFileKey],
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else {
             return []
         }
 
-        var files: [(url: URL, size: Int64, mtime: Date?)] = []
+        var files: [(url: URL, size: Int64)] = []
         for case let candidate as URL in enumerator {
             guard Self.snapshotExtensions.contains(candidate.pathExtension.lowercased()),
                   let validated = WorkspacePathGuard.validate(candidate, under: root),
                   let values = try? validated.resourceValues(
-                    forKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
+                    forKeys: [.fileSizeKey, .isRegularFileKey]
                   ),
                   values.isRegularFile == true,
                   let size = values.fileSize else {
                 continue
             }
-            files.append((validated, Int64(size), values.contentModificationDate))
+            files.append((validated, Int64(size)))
         }
         return files
     }
