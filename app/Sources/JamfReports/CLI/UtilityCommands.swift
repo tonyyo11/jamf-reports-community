@@ -247,10 +247,16 @@ struct CheckJSON: Encodable {
     let findings: [Finding]
 
     /// The document `check --json` prints for a Doctor report: its failures, warnings and
-    /// suggestions with a fix each, and the verdict.
+    /// suggestions with a fix each, and the verdict. The text a row carries is masked as a
+    /// `check` line is (the home folder's user name, a host, an address; no profile seeded), since
+    /// a CI log or an issue keeps this document too. `id` is the key a script reads and stays as
+    /// it is; the encoder escapes control characters, so nothing here needs `terminalSafe`.
     static func document(profile: String, report: DoctorReport) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        func shared(_ text: String) -> String {
+            LogRedactor.redactedForSharing(text, profile: nil)
+        }
         let payload = CheckJSON(
             profile: profile,
             passed: report.failCount == 0,
@@ -263,7 +269,8 @@ struct CheckJSON: Encodable {
                 .map {
                     Finding(
                         id: $0.id, severity: $0.severity.rawValue,
-                        title: $0.title, detail: $0.detail, fix: $0.hint
+                        title: shared($0.title), detail: shared($0.detail),
+                        fix: $0.hint.map(shared)
                     )
                 }
         )

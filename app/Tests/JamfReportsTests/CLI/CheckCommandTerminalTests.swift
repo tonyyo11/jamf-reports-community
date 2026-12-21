@@ -95,6 +95,34 @@ final class CheckCommandTerminalTests: XCTestCase {
         XCTAssertTrue(shown.contains("/Jamf-Reports/acme-prod/jamf-cli-data is empty"), shown)
     }
 
+    /// `check --json` is kept by a CI log and pasted into issues as the text is, so a finding's
+    /// title, detail and fix mask the home folder's user name the same way. The key a script
+    /// reads (`id`), the profile and the workspace names an operator reads it for stay.
+    func testAHomePathInACheckJSONFindingIsMaskedLikeACheckLine() throws {
+        let report = DoctorReport(rows: [
+            DoctorRow(
+                id: "path.test", severity: .warn, title: "Folder /Users/jdoe.admin/Reports",
+                detail: "/Users/jdoe.admin/Jamf-Reports/acme-prod/jamf-cli-data is empty",
+                hint: "look in /Users/jdoe.admin/Jamf-Reports/acme-prod"),
+            DoctorRow(id: "plain.test", severity: .suggest, title: "T", detail: "d", hint: nil),
+        ])
+        let text = try CheckJSON.document(profile: "acme-prod", report: report)
+        XCTAssertFalse(text.contains("jdoe"), text)
+        let object = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        XCTAssertEqual(object["profile"] as? String, "acme-prod")
+        let findings = try XCTUnwrap(object["findings"] as? [[String: Any]])
+        let first = try XCTUnwrap(findings.first)
+        XCTAssertEqual(first["id"] as? String, "path.test")
+        for key in ["title", "detail", "fix"] {
+            XCTAssertTrue((first[key] as? String)?.contains("/Users/user-") == true, "\(key)")
+        }
+        XCTAssertTrue(
+            (first["detail"] as? String)?.contains("/Jamf-Reports/acme-prod/jamf-cli-data is empty")
+                == true, "the workspace name stays")
+        XCTAssertTrue(findings[1]["fix"] is NSNull, "no repair stays null")
+    }
+
     /// The masking is in the one writer every `check` line passes, not in each line that
     /// happens to name a path: the three lines that print `configURL.path` and `dataDir.path`
     /// and every row's detail share it.
