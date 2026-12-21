@@ -1639,6 +1639,13 @@ struct CoreDashboard: Sendable {
         let gapDays = config.contactGapDays
         let now = self.now
         let (scope, keys) = (macScope, macKeys)
+        // Each Mac's dates and Jamf-binary state as the Management Health card and the HTML
+        // report's follow-up list read them: a check-in only `device-compliance` carries keeps a
+        // Mac off "Jamf binary missing". The Management Health tab has said any left-out rows.
+        let found = ManagementReport.Interventions(
+            merged: ManagementReport.merged(
+                computers: computers, compliance: managementCompliance(), now: now, onLine: nil),
+            health: nil)
         struct Entry {
             let name: String
             let serial: String
@@ -1650,12 +1657,13 @@ struct CoreDashboard: Sendable {
             let binaryMissing: Bool
         }
         let entries: [Entry] = computers.compactMap { item in
-            let dates = ComputerDates(item: item)
+            let facts = found.facts(of: item)
+            let dates = facts.dates
             let inputs = StaleInputs(
-                checkIn: dates.checkIn, inventory: dates.inventory, contact: dates.contact,
-                carriesDates: true)
+                checkInDays: facts.checkInDays, checkIn: dates.checkIn,
+                inventory: dates.inventory, contact: dates.contact, carriesDates: true)
             let age = overdueRule.age(of: inputs, now: now)
-            let binaryMissing = BinaryMissing.isMissing(computer: item)
+            let binaryMissing = facts.binaryMissing
             // A Mac with no Jamf binary is unmanaged by definition and stays: that finding is
             // not a figure the scope counts. Any other left-out Mac is out of the list.
             if !binaryMissing,

@@ -439,6 +439,9 @@ extension HtmlReport {
             inputs.keptDeviceCompliance = inputs.deviceCompliance.filter {
                 keepsComplianceRow($0, run: run)
             }
+            // The row's own flag decides, as `Interventions.facts` clears a Mac but never adds
+            // one: a row kept here that the merged Mac has checked in is listed by its findings
+            // or not at all. The scope's count (`unmanagedNoBinaryCount`) reads the row too.
             inputs.interventionComputers = inputs.computers.filter {
                 keepsMac($0, run: run) || BinaryMissing.isMissing(computer: $0)
             }

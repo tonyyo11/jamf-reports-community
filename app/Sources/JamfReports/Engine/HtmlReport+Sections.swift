@@ -180,17 +180,20 @@ extension HtmlReport {
         computers.compactMap { item -> (item: [String: Any], age: StaleAge)? in
             let facts = interventions.facts(of: item)
             guard !facts.binaryMissing,
-                  let age = staleRuleAge(facts.dates, now: now), isStale(age) else { return nil }
+                  let age = staleRuleAge(facts.dates, checkInDays: facts.checkInDays, now: now),
+                  isStale(age) else { return nil }
             return (item, age)
         }.sorted { $0.age > $1.age }
     }
 
     /// The stale rule's age of a Mac, whether or not it is past the threshold.
-    private func staleRuleAge(_ dates: ComputerDates, now: Date) -> StaleAge? {
+    private func staleRuleAge(
+        _ dates: ComputerDates, checkInDays: Int? = nil, now: Date
+    ) -> StaleAge? {
         config.staleRule.age(
             of: StaleInputs(
-                checkIn: dates.checkIn, inventory: dates.inventory, contact: dates.contact,
-                carriesDates: true),
+                checkInDays: checkInDays, checkIn: dates.checkIn, inventory: dates.inventory,
+                contact: dates.contact, carriesDates: true),
             now: now)
     }
 
@@ -266,7 +269,7 @@ extension HtmlReport {
         let rows = perMac.compactMap { entry -> InterventionMac? in
             let item = entry.item
             let facts = interventions.facts(of: item)
-            let age = staleRuleAge(facts.dates, now: now)
+            let age = staleRuleAge(facts.dates, checkInDays: facts.checkInDays, now: now)
             if facts.binaryMissing {
                 return InterventionMac(
                     item: item, age: age, isStale: false, gap: nil,

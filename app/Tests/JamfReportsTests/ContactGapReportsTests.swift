@@ -52,13 +52,16 @@ final class ContactGapReportsTests: XCTestCase {
 
     private let both = "thresholds:\n  stale_basis: [check_in, inventory]\n"
 
-    private func dashboard(_ yaml: String, computers: [[String: Any]]?) throws -> CoreDashboard {
+    private func dashboard(
+        _ yaml: String, computers: [[String: Any]]?, moreCompliance: [[String: Any]] = []
+    ) throws -> CoreDashboard {
         let root = GoldenFleetWorkspace.freshRoot()
         roots.append(root)
         let dataDir = root.appendingPathComponent("data", isDirectory: true)
         let anchor = GoldenFleetClock.anchorNoon()
         try GoldenFleetWorkspace.writeSnapshot(
-            kind: "device-compliance", dataDir: dataDir, at: anchor, rows: compliance)
+            kind: "device-compliance", dataDir: dataDir, at: anchor,
+            rows: compliance + moreCompliance)
         if let computers {
             try GoldenFleetWorkspace.writeSnapshot(
                 kind: "computers", dataDir: dataDir, at: anchor, rows: computers)
@@ -136,6 +139,25 @@ final class ContactGapReportsTests: XCTestCase {
 
         let row = try XCTUnwrap(try detail(dash).first { $0["Name"] == "Mac-5" })
         XCTAssertEqual(row["Reason"], "Jamf binary missing")
+    }
+
+    /// The list reads each Mac as the Management Health card and the HTML report do: a Mac Jamf
+    /// lists as unmanaged with no check-in of its own, whose check-in `device-compliance` carries,
+    /// has the binary and is not listed.
+    func testCheckInHealthKeepsAMacWhoseComplianceRowCarriesItsCheckInOffTheBinaryList() throws {
+        var placeholder = computer(5, checkIn: nil, inventory: 3, contact: nil)
+        var general = placeholder["general"] as? [String: Any] ?? [:]
+        general["remoteManagement"] = ["managed": false]
+        placeholder["general"] = general
+        let alone = try dashboard("", computers: computers + [placeholder])
+        try alone.writeCheckinHealth()
+        XCTAssertEqual(try detail(alone).first { $0["Name"] == "Mac-5" }?["Reason"],
+                       "Jamf binary missing", "set up: with no compliance row it is missing")
+
+        let dated = try dashboard(
+            "", computers: computers + [placeholder], moreCompliance: [complianceRow(5, days: 2)])
+        try dated.writeCheckinHealth()
+        XCTAssertNil(try detail(dated).first { $0["Name"] == "Mac-5" })
     }
 
     func testCheckInHealthListsTheMacsWithTheirThreeDatesAndTheGap() throws {

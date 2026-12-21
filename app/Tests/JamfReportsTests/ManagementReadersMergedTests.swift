@@ -371,7 +371,10 @@ final class ManagementReadersMergedTests: XCTestCase {
             }
         }
         XCTAssertEqual(calls["ManagementReport.health("], 3, "the workbook, HTML report, summary")
-        XCTAssertEqual(calls["ManagementReport.merged("], 1, "the HTML report")
+        XCTAssertEqual(
+            calls["ManagementReport.merged("], 2,
+            "the HTML report, and the workbook's contact list (the Management Health tab says "
+                + "what the merge left out)")
         XCTAssertEqual(calls["managementSummaryFigures("], 1, "the finalize call")
     }
 
@@ -676,6 +679,41 @@ final class ManagementReadersMergedTests: XCTestCase {
             folder: "jamf-cli-data"))
         XCTAssertEqual(reasons(dated), ["MDM profile expired"])
         XCTAssertEqual(dated.1.binaryMissingCount, 0)
+    }
+
+    /// The merge only clears "Jamf binary missing", never adds it: a row with no managed flag of
+    /// its own that only `device-compliance` calls unmanaged stays out of it, as the scope's
+    /// counts and the Outreach filter read the row. The count and the list agree on it.
+    func testAFlagLessRowOnlyComplianceCallsUnmanagedIsNotJamfBinaryMissing() throws {
+        var row = mac(9, profile: 400, approved: true)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["lastCheckIn"] = NSNull()
+        general["managed"] = nil
+        general["remoteManagement"] = nil
+        row["general"] = general
+        let pair = try inputs(try dataDir(
+            [mac(1, profile: 400, approved: true), row],
+            compliance: [complianceRow(9, managed: false)], folder: "jamf-cli-data"))
+        XCTAssertEqual(pair.1.binaryMissingCount, 0)
+        let reasons = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions).map(\.reason)
+        XCTAssertFalse(reasons.contains("Jamf binary missing"), "\(reasons)")
+    }
+
+    /// A Mac `device-compliance` dates only by its own day count is checked in 3 days ago, not
+    /// never: it is neither missing nor overdue, so only its management finding is listed.
+    func testAComplianceDayCountIsTheMacsCheckInAgeInTheFollowUpList() throws {
+        var compliance = complianceRow(9, managed: true)
+        compliance["days_since_contact"] = "3"
+        let pair = try inputs(try dataDir(
+            [mac(1, profile: 400, approved: true), neverInventoriedMac(9)],
+            compliance: [compliance], folder: "jamf-cli-data"))
+        XCTAssertEqual(pair.1.binaryMissingCount, 0)
+        XCTAssertEqual(pair.1.staleMacCount, 0, "3 days, not never")
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertEqual(macs.map(\.reason), ["MDM profile expired"])
+        XCTAssertEqual(macs.map(\.isStale), [false])
     }
 
     /// The day's marker says whether the compliance snapshot completed the Macs: one that was

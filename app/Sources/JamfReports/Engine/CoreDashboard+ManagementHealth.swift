@@ -52,7 +52,7 @@ extension CoreDashboard {
     /// The newest `device-compliance` rows, which complete the Macs' dates and flags as on the
     /// card. None when the report was not collected; none, with a line in the run's log, when it
     /// is there and does not read as a list.
-    private func managementCompliance() -> [[String: Any]] {
+    func managementCompliance() -> [[String: Any]] {
         do {
             if let rows = ReportEngine.snapshotRows(
                 object: try loadLatestJSON(names: Self.complianceKinds)) { return rows }

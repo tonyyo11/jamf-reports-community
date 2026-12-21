@@ -190,27 +190,36 @@ enum ManagementReport {
             self.records = records
         }
 
-        /// What the follow-up list reads of a raw row: its dates and whether the Jamf binary is
-        /// missing.
+        /// What the follow-up list reads of a raw row: its dates, the count of days since the
+        /// check-in that `device-compliance` gives a Mac whose row has no check-in of its own,
+        /// and whether the Jamf binary is missing.
         struct RowFacts {
             let dates: ComputerDates
+            let checkInDays: Int?
             let binaryMissing: Bool
         }
 
-        /// The row's Mac as the Management Health card counts it: the merged record's dates and
-        /// Jamf-binary state when a record claims the row, so a check-in only `device-compliance`
-        /// carries keeps the Mac off "Jamf binary missing" and lets its findings list it; the
-        /// row's own when none does.
+        /// The row's Mac as the Management Health card counts it: the merged record's dates when
+        /// a record claims the row, so a check-in only `device-compliance` carries keeps the Mac
+        /// off "Jamf binary missing" and lets its findings list it. The merge can only clear that
+        /// state: the row's own flag still says whether the Mac is unmanaged, so a flag-less row
+        /// that only `device-compliance` calls unmanaged is not binary missing here, as the scope
+        /// counts and the Outreach filter read it (`SummaryScopeRun`).
         func facts(of item: [String: Any]) -> RowFacts {
             var dates = ComputerDates(item: item)
+            let missingOnTheRow = BinaryMissing.isMissing(computer: item)
             guard let id = owners[ManagementReport.rowKey(dates)], let record = records[id] else {
-                return RowFacts(
-                    dates: dates, binaryMissing: BinaryMissing.isMissing(computer: item))
+                return RowFacts(dates: dates, checkInDays: nil, binaryMissing: missingOnTheRow)
             }
+            // A row that dates its own check-in is aged from that date, as before; the count
+            // is only for the Mac whose check-in `device-compliance` alone carries.
+            let ownCheckIn = dates.checkIn != nil
             dates.checkIn = record.checkInDate
             dates.inventory = record.inventoryDate
             dates.contact = record.contactDate
-            return RowFacts(dates: dates, binaryMissing: record.isBinaryMissing)
+            return RowFacts(
+                dates: dates, checkInDays: ownCheckIn ? nil : record.daysSinceContact,
+                binaryMissing: missingOnTheRow && record.isBinaryMissing)
         }
 
         init(merged: Merged, health: ManagementHealth?) {
