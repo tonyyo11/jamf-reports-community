@@ -426,13 +426,18 @@ Reports and still move to the archive as new runs replace them.
 `<workbook name>_csv` folder beside every workbook, including a scheduled run's; the Generate
 sheet's **CSV folder** format and `jamf-reports generate --csv-folder` do it for one run.
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
-(the workbook, its CSV folder, HTML and PDF) into a `Latest` folder inside the reports folder,
-named without the date and time (`jamf_report_<profile>.xlsx`, `…_csv`), so a dashboard or
-script can open one name that never changes. A copy is replaced by the next run that writes that
-kind of file, the dated files are not touched, and `Latest` stays out of Reports, the archive,
-`keep_latest_runs` and the manifest. A `Latest` that is a link, or a copy that cannot be made, is
-a `[warn]` line in the run log and never fails the run. A file held open by a sync provider or a
-spreadsheet app can still leave a conflict copy, which the app cannot prevent.
+(the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`
+folder inside the reports folder, without the date and time in the name
+(`jamf_report_<profile>.xlsx`, `…_csv`), so a dashboard or script can open one name that never
+changes. A run replaces the copies of the files it wrote and leaves the others, so `Latest` can
+hold files from different runs, and an ad-hoc run with another template replaces the copy of the
+same name. The dated files are not touched, `Latest` stays out of Reports, the archive,
+`keep_latest_runs` and the manifest, and a file you named yourself in a save panel, or wrote
+outside the reports folder, is not copied. A `Latest` that is a link or belongs to another user,
+or a copy that cannot be made, is a `[warn]` line in the run log and never fails the run. A file
+held open by a sync provider or a spreadsheet app, or several Macs writing one synced reports
+folder, can still leave a conflict copy, which the app cannot prevent; Config Doctor looks for
+them in `Latest` as in the reports folder. A copy keeps its source's modification time.
 Every run also writes `<name>.manifest.json`, the size and SHA-256 of each file it made, and
 `jamf-reports verify` checks it. `output.timestamp_authority` (default empty) is an `https://`
 address of an RFC 3161 time-stamp authority: when set, each manifest's SHA-256 is sent there

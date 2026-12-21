@@ -931,14 +931,17 @@ output:
   # write it for one run.
   csv_folder: false
 
-  # After a run's files are written, also copy each one into a Latest folder inside the reports
-  # folder, named without the date and time (jamf_report_prod.xlsx, jamf_report_prod.html,
-  # jamf_report_prod_csv), so a dashboard or script can open one name that never changes. The
-  # dated files are not touched, and every run replaces the copies. Latest is left out of the
-  # Reports list, archive_dir, keep_latest_runs and the run manifest. A file written outside the
-  # reports folder is not copied. A file held open by a sync provider or a spreadsheet app can
-  # still leave a conflict copy, which the app cannot prevent. Off by default; Config > Output
-  # edits it.
+  # After a run's files are written, also copy each one the app named (the workbook, its
+  # CSV folder, the HTML and PDF formats and the inventory CSV) into a Latest folder inside
+  # the reports folder, without the date and time in the name (jamf_report_prod.xlsx,
+  # jamf_report_prod.html, jamf_report_prod_csv), so a dashboard or script can open one name
+  # that never changes. The dated files are not touched. A run replaces the copies of the
+  # files it wrote and leaves the others, whichever template made them. Latest is left out of
+  # the Reports list, archive_dir, keep_latest_runs and the run manifest, and a file you
+  # named yourself in a save panel is not copied. A file written outside the reports folder
+  # is not copied, and the run log says so. Several Macs writing one synced output_dir, or a
+  # file held open by a sync provider or a spreadsheet app, can still leave a conflict copy,
+  # which the app cannot prevent. Off by default; Config > Output edits it.
   latest_copy: false
 
   # Every workbook or Generate run also writes <name>.manifest.json beside its files,
