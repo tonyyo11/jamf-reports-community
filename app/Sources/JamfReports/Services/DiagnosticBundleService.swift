@@ -247,7 +247,8 @@ final class DiagnosticRedactor {
 
     private static let planProfileRE = mustCompile(#"(\[plan\] profile )(\S.*?)( — collecting)"#)
     private static let planPlatformRE = mustCompile(
-        #"(\[plan\] Platform API kinds run as )(\S[^\n]*?)([ \t]*$)"#, [.anchorsMatchLines])
+        "(" + NSRegularExpression.escapedPattern(for: ReportEngine.platformRunsAsPlanPrefix)
+            + #")(\S[^\n]*?)([ \t]*$)"#, [.anchorsMatchLines])
 
     /// Recursively redact a JSON value (from `JSONSerialization`): sensitive keys
     /// become `REDACTED_<UPPER>`, PII keys become placeholders, strings are

@@ -833,8 +833,12 @@ launch failure was not started as the login, whether the launcher refused the na
 for a name `ProfileService.isValid` refuses, and in a file saved before the field, which reads as unknown,
 never as the workspace's login. The bundle
 replaces it with a `login-` placeholder when it redacts, and `LogRedactor.workspaceNameSeeds` adds every
-login the file names (`SourceTimingService.loginForms`, two characters and up, a log word included), so a
-run log that is copied, exported or bundled hides it as it hides the workspace name. A saved file whose `wallSeconds` or `throttleWaitSeconds`
+login the file names (`SourceTimingService.loginForms`, two characters and up, a log word such as `warn`
+left out as the config seed leaves it out, so no `[warn]` marker turns into a placeholder), so a
+run log that is copied, exported or bundled hides it as it hides the workspace name. The two plan lines
+that print a login (`[plan] profile <login> — collecting …` and `ReportEngine.platformRunsAsPlanPrefix`)
+are also masked by their shape in `DiagnosticRedactor.redactText`, with the workspace placeholder, so
+a login no seed holds (the Platform login, a workspace never timed, a replaced result) is hidden there too. A saved file whose `wallSeconds` or `throttleWaitSeconds`
 is negative, not finite or over a day (the calls' millisecond times are not checked), or
 whose login `ProfileService.isValid` refuses, reads as
 unreadable (`SourceTiming.isWithinBounds`); a run whose record is out of bounds keeps the last

@@ -633,9 +633,29 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         }
         XCTAssertNotNil(
             lines[3].range(
-                of: #"^\[plan\] Platform API kinds run as workspace-[0-9a-f]{8}$"#,
+                of: "^" + NSRegularExpression.escapedPattern(
+                    for: ReportEngine.platformRunsAsPlanPrefix) + "workspace-[0-9a-f]{8}$",
                 options: .regularExpression), lines[3])
         XCTAssertEqual(lines[4].hasPrefix("[error] workspace-"), true, "the seed hides it elsewhere")
+        // One placeholder per name: a seeded login reads the same on the plan line and elsewhere.
+        XCTAssertEqual(
+            lines[2].split(separator: " ")[2], lines[4].dropFirst("[error] ".count).prefix(18),
+            "the plan line and the seed use one placeholder")
+    }
+
+    /// The mask reads the lines the engine writes (`collectPlanLines`), also after CRLF and for a
+    /// login with spaces, and leaves a line it does not recognise to the seeds.
+    func testThePlanLineMaskReadsTheEnginesOwnLines() {
+        let engine = ReportEngine.collectPlanLines(profile: "Two Words", running: ["computers"])
+        let text = (engine + ["\(ReportEngine.platformRunsAsPlanPrefix)Plat Form"])
+            .joined(separator: "\r\n")
+        let masked = DiagnosticRedactor().redactText(text)
+        XCTAssertFalse(masked.contains("Two Words"), masked)
+        XCTAssertFalse(masked.contains("Plat Form"), masked)
+        XCTAssertTrue(masked.contains("— collecting 1 source"), masked)
+        XCTAssertEqual(
+            masked.components(separatedBy: "\r\n").count,
+            text.components(separatedBy: "\r\n").count, "line breaks kept")
     }
 
     /// The seam every copy and export of a log goes through seeds the logins of the saved result
