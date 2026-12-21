@@ -539,7 +539,7 @@ prints an error and exits non-zero instead of opening the app; `-psn_…`, `-NS�
 
 The CLI lives in `Sources/JamfReports/CLI/` and uses `swift-argument-parser`
 (the second and only other dependency, after ZIPFoundation). `JamfReportsCLI`
-is the `AsyncParsableCommand` root; each of the 12 subcommands is a thin shell
+is the `AsyncParsableCommand` root; each of the 13 subcommands is a thin shell
 over an already-tested engine entry point — `generate`/`html`
 (`ReportEngine.generate`, which `generate` follows with `writeHTMLWithWorkbook` and
 `sealRun`, and `generateHTML`; `generate` routes a Jamf School workspace to
