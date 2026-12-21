@@ -410,6 +410,40 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         XCTAssertEqual(shown.text, "Shared config needs confirming on this Mac")
     }
 
+    /// The Jamf Pro backup held back by the same file is the entry that sent the operator here;
+    /// beside it, or beside a stale or failing source, the strip still never offers a Confirm.
+    func testTheStripSaysNoConfirmBesideTheBackupEntryOrADataIssue() throws {
+        try pinWhileReadable()
+        try plant(.symbolicLink)
+        let state = WorkspaceStore.sharedConfigBanner(check: check())
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        let backup = AttentionItem(
+            code: .proBackupChoiceNeeded, message: ProBackup.unreadableChoiceMessage,
+            firstSeen: date, lastSeen: date, count: 1, profile: profile, runLog: nil)
+        func issue(_ kind: DataFreshnessIssue.Kind) -> DataFreshnessIssue {
+            DataFreshnessIssue(
+                snapshotKind: "security", tier: .refresh, kind: kind,
+                lastSuccess: date, consecutiveFailures: kind == .failing ? 3 : 0, lastFailure: nil)
+        }
+        for freshness in [[], [issue(.stale)], [issue(.failing)]] {
+            let shown = try XCTUnwrap(GlobalHealthBanner.headline(
+                freshness: freshness, automation: [], sharedConfig: state.held,
+                sharedConfigUnreadable: state.unreadable, attention: [backup]))
+            let words = "\(shown.text) \(shown.detail ?? "")".lowercased()
+            XCTAssertFalse(words.contains("confirm"), words)
+            if freshness.isEmpty || freshness.first?.kind == .stale {
+                XCTAssertEqual(shown.text, "config.yaml could not be read")
+            }
+            let action = GlobalHealthBanner.primaryAction(
+                freshness: freshness, canCollect: true, sharedConfig: state.held,
+                attention: [backup])
+            XCTAssertFalse(action.label.lowercased().contains("confirm"), "\(action)")
+            XCTAssertFalse(GlobalHealthBanner.attentionLeads(
+                freshness: freshness, sharedConfig: state.held, automationFolderRefused: false,
+                attention: [backup]), "the held entry ranks above the attention one")
+        }
+    }
+
     // MARK: - A Confirm pressed after the file broke
 
     func testAConfirmShownBeforeTheFileBrokeSaysItCouldNotBeRead() throws {
