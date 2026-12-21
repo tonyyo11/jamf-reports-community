@@ -161772,6 +161772,86 @@
         }
       }
     },
+    "The chart and HTML report settings were saved, but the display setting was not: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einstellungen für Diagramme und HTML-Bericht wurden gesichert, die Anzeigeeinstellung jedoch nicht: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se guardaron los ajustes de gráficos y del informe HTML, pero no el ajuste de visualización: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les réglages des graphiques et du rapport HTML ont été enregistrés, mais pas le réglage de l’affichage : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le impostazioni dei grafici e del report HTML sono state salvate, ma non quella della visualizzazione: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グラフとHTMLレポートの設定は保存されましたが、表示の設定は保存されませんでした: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As configurações de gráficos e do relatório HTML foram salvas, mas a configuração de exibição não foi: %@"
+          }
+        }
+      }
+    },
+    "The chart options were saved, but the HTML report and display settings were not: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Diagrammoptionen wurden gesichert, die Einstellungen für HTML-Bericht und Anzeige jedoch nicht: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se guardaron las opciones de gráficos, pero no los ajustes del informe HTML ni de la visualización: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les options de graphiques ont été enregistrées, mais pas les réglages du rapport HTML ni de l’affichage : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le opzioni dei grafici sono state salvate, ma non le impostazioni del report HTML e della visualizzazione: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グラフのオプションは保存されましたが、HTMLレポートと表示の設定は保存されませんでした: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As opções de gráficos foram salvas, mas as configurações do relatório HTML e de exibição não foram: %@"
+          }
+        }
+      }
+    },
     "The collected data could not be read, so the shares are not shown." : {
       "localizations" : {
         "de" : {

@@ -344,15 +344,47 @@ struct CustomizeView: View {
                 AppLogger.ui.warning(
                     "CustomizeView: save failed: \(error.englishDescription, privacy: .private)"
                 )
-                saveError = error.localizedDescription
+                saveError = Self.settle(error, options: chartOptions, in: workspace)
             }
         }
     }
 }
 
 extension CustomizeView {
+    /// An Apply that failed after an earlier write was kept: charts are written first, then the
+    /// HTML switch, then the display setting. What was written stays on disk, so the message
+    /// says so and the screen adopts it (`settle`) instead of reporting that nothing was saved.
+    struct PartialApply: LocalizedError {
+        /// The HTML report switch was written too; only the display setting failed.
+        let htmlKept: Bool
+        let underlying: Error
+
+        var errorDescription: String? {
+            let reason = underlying.localizedDescription
+            return htmlKept
+                ? L("The chart and HTML report settings were saved, but the display setting was not: \(reason)")
+                : L("The chart options were saved, but the HTML report and display settings were not: \(reason)")
+        }
+    }
+
+    /// What the screen takes from a failed Apply: for a partial one, the display format as it
+    /// now is on disk and the chart options that were written, so the live screens match the
+    /// file; the text for the banner either way.
+    @MainActor
+    static func settle(
+        _ error: Error, options: ChartsOptions, in workspace: WorkspaceStore
+    ) -> String {
+        if error is PartialApply {
+            workspace.reloadPercentFormat()
+            workspace.applyChartOptions(options)
+        }
+        return error.localizedDescription
+    }
+
     /// Writes this screen's options, charts first. Each write's note reaches `noting` as soon
-    /// as it is made, so a failed later write does not lose an earlier write's note.
+    /// as it is made, so a failed later write does not lose an earlier write's note. A failure
+    /// after the charts were written throws `PartialApply`; one at the first write, where nothing
+    /// was saved, throws as it is.
     nonisolated static func writeOptions(
         _ chartOptions: ChartsOptions, withWorkbook: Bool, percentDecimals: Int,
         profile: String, noting: (ProfileSaveNote) -> Void
@@ -360,16 +392,22 @@ extension CustomizeView {
         let charts = try ChartsConfigWriter.save(chartOptions, profile: profile)
         var lines = [charts.report.statusLine].compactMap { $0 }
         if let saved = charts.report.note(for: profile) { noting(saved) }
-        let html = try HTMLReportConfigWriter.save(withWorkbook: withWorkbook, profile: profile)
-        if let line = html.report.statusLine {
-            lines.append(line)
-            noting(ProfileSaveNote(profile: profile, line: lines.joined(separator: " ")))
-        }
-        let display = try DisplayConfigWriter.save(
-            percentDecimals: percentDecimals, profile: profile)
-        if let line = display.report.statusLine {
-            lines.append(line)
-            noting(ProfileSaveNote(profile: profile, line: lines.joined(separator: " ")))
+        var htmlKept = false
+        do {
+            let html = try HTMLReportConfigWriter.save(withWorkbook: withWorkbook, profile: profile)
+            htmlKept = true
+            if let line = html.report.statusLine {
+                lines.append(line)
+                noting(ProfileSaveNote(profile: profile, line: lines.joined(separator: " ")))
+            }
+            let display = try DisplayConfigWriter.save(
+                percentDecimals: percentDecimals, profile: profile)
+            if let line = display.report.statusLine {
+                lines.append(line)
+                noting(ProfileSaveNote(profile: profile, line: lines.joined(separator: " ")))
+            }
+        } catch {
+            throw PartialApply(htmlKept: htmlKept, underlying: error)
         }
     }
 }
