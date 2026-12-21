@@ -39,7 +39,7 @@ extension ReportEngine {
     @discardableResult
     static func writeLatestCopy(
         artifacts: [URL], config: ReportConfig?, profile: String,
-        now: Date = Date(), onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+        now: Date, onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> Int {
         guard config?.output?.writesLatestCopy == true, !artifacts.isEmpty else { return 0 }
         // The run already warned if `output_dir` was refused; the folder it fell back to is used.

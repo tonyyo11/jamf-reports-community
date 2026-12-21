@@ -31,7 +31,8 @@ extension ReportEngine {
             artifacts: artifacts, config: config, profile: profile, now: now,
             session: session, appSupport: appSupport, onLine: onLine)
         // After the manifest step, whether or not it wrote: the dated files are on disk either way.
-        writeLatestCopy(artifacts: artifacts, config: config, profile: profile, onLine: onLine)
+        writeLatestCopy(
+            artifacts: artifacts, config: config, profile: profile, now: now, onLine: onLine)
         return manifest
     }
 
