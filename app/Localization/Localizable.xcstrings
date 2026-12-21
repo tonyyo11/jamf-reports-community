@@ -9009,6 +9009,52 @@
         }
       }
     },
+    "%@ of reporting Macs pass; %lld of %lld did not report" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ der meldenden Macs bestehen; %2$lld von %3$lld haben nichts gemeldet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of reporting Macs pass; %2$lld of %3$lld did not report"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de los Mac que informaron aprueban; %2$lld de %3$lld no informaron"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ des Mac ayant signalé réussissent ; %2$lld sur %3$lld n’ont pas signalé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dei Mac che hanno riportato superano; %2$lld su %3$lld non hanno riportato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "報告したMacの%1$@が合格、%2$lld/%3$lld台は未報告"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dos Macs que reportaram passam; %2$lld de %3$lld não reportaram"
+          }
+        }
+      }
+    },
     "%@ of score" : {
       "localizations" : {
         "de" : {

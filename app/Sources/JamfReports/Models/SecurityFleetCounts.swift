@@ -111,7 +111,9 @@ struct SecurityFleetCounts: Sendable, Equatable {
         let left = counts.level == .ignore ? 0 : counts.notReported
         let counted = totalDevices - left
             - (control == .fileVault ? fileVaultNotCountedByHardware : 0)
-        return SecurityScoreMeasure(passing: counts.on + counts.warning, evaluated: counted)
+        return SecurityScoreMeasure(
+            passing: counts.on + counts.warning, evaluated: counted,
+            notReported: left, macs: totalDevices)
     }
 
     /// The summary's percentage for `control`: the on share of every Mac, as before, with the
