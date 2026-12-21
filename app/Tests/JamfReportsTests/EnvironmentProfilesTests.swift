@@ -39,13 +39,13 @@ final class EnvironmentProfilesTests: XCTestCase {
     func testABlockWithoutAPlatformSlotLeavesThePlatformKindsOut() throws {
         let environment = try resolve("profiles:\n  jamf_pro: ws\n")
         XCTAssertEqual(environment.platformRoute(workspace: ws, platformPinAllows: true),
-                       .unavailable(EnvironmentProfiles.noPlatformReason))
+                       .unavailable(.noProfile))
     }
 
     func testAHeldPlatformSlotLeavesThePlatformKindsOut() throws {
         let environment = try resolve("profiles:\n  jamf_pro: ws\n  platform: ws-API\n")
         XCTAssertEqual(environment.platformRoute(workspace: ws, platformPinAllows: false),
-                       .unavailable(EnvironmentProfiles.heldPlatformReason))
+                       .unavailable(.held))
     }
 
     /// D18 holds only another profile: the writer's seed names the workspace's own, and a peer
@@ -59,7 +59,7 @@ final class EnvironmentProfilesTests: XCTestCase {
         let environment = EnvironmentProfiles(
             jamfPro: ws, platform: "ws\u{07}API", source: .profilesBlock)
         XCTAssertEqual(environment.platformRoute(workspace: ws, platformPinAllows: true),
-                       .unavailable(EnvironmentProfiles.invalidPlatformReason))
+                       .unavailable(.invalidName))
     }
 
     func testProtectEnabledNamesItsLogin() throws {

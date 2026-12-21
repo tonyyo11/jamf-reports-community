@@ -100,7 +100,8 @@ final class PeerFileTextRoutingTests: XCTestCase {
     func testASecurityFileThatDoesNotDecodeIsNamedOnOneLine() throws {
         let profile = "peertextsecurity"
         try hostileSecurityFile(profile)
-        let reason = try XCTUnwrap(SecurityPostureService.load(profile: profile).loadError)
+        let reason = SecurityPostureService.text(
+            for: try XCTUnwrap(SecurityPostureService.load(profile: profile).loadError))
         XCTAssertTrue(reason.contains("forged"), "the file is the one named: \(reason)")
         XCTAssertTrue(isOneLine(reason), reason)
     }
@@ -108,7 +109,8 @@ final class PeerFileTextRoutingTests: XCTestCase {
     func testACompliancePostureFileThatDoesNotDecodeIsNamedOnOneLine() throws {
         let profile = "peertextcompliance"
         try hostileSecurityFile(profile)
-        let reason = try XCTUnwrap(CompliancePostureService.load(profile: profile).loadError)
+        let reason = CompliancePostureService.text(
+            for: try XCTUnwrap(CompliancePostureService.load(profile: profile).loadError))
         XCTAssertTrue(reason.contains("forged"), "the file is the one named: \(reason)")
         XCTAssertTrue(isOneLine(reason), reason)
     }

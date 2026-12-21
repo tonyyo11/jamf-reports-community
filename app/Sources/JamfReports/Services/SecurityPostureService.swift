@@ -30,7 +30,7 @@ struct SecurityPostureService: Sendable {
         var hasTotal = true
         /// Non-nil only when a snapshot file existed but could not be read/decoded —
         /// a true failure, distinct from `.empty` (no data collected yet).
-        var loadError: String? = nil
+        var loadError: PostureReadFailure? = nil
         /// The counts under the workspace's policy: P0/P1, the score and the tiles' sub-lines.
         var fleetCounts: SecurityFleetCounts = .empty
         /// Every Mac's counts, for P0 and P1 (a product's own counts); nil unless the scope
@@ -85,9 +85,9 @@ struct SecurityPostureService: Sendable {
         )
 
         /// A true read/decode failure (file present but unreadable), distinct from `.empty`.
-        static func failed(_ reason: String) -> Snapshot {
+        static func failed(_ failure: PostureReadFailure) -> Snapshot {
             var s = empty
-            s.loadError = reason
+            s.loadError = failure
             return s
         }
     }
@@ -97,8 +97,18 @@ struct SecurityPostureService: Sendable {
         case decodeFailed(String)
     }
 
-    static var unreadableReason: String {
-        L("Couldn't read the latest security snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+    /// The sentence the error card shows for `failure`.
+    static func text(for failure: PostureReadFailure) -> String {
+        switch failure {
+        case .configUnreadable:
+            L("Couldn't read the latest security snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
+        case .folderNotUsed:
+            L("Couldn't read the latest security snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+        case .damaged(let reason):
+            L("Couldn't read the latest security snapshot — \(reason).")
+        case .unreadable:
+            L("Couldn't read the latest security snapshot.")
+        }
     }
 
     /// Returns the newest snapshot for `profile`. Returns `.empty` (not throws)
@@ -111,12 +121,15 @@ struct SecurityPostureService: Sendable {
         // refuse, a linked kind folder or a newest entry that is not a regular file is a read
         // that did not happen, which the screen says (class 16).
         guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return .failed(unreadableReason)
+        let dir: URL
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let folder)?: dir = folder
+        case .failure(let refusal)?: return .failed(PostureReadFailure(refusal))
+        case nil: return .failed(.folderNotUsed)
         }
         let securityDir = dir.appendingPathComponent("security", isDirectory: true)
         if FileManager.isUnreadableSnapshotFolder(securityDir) {
-            return .failed(unreadableReason)
+            return .failed(.folderNotUsed)
         }
         guard let newest = FileManager.newestJSONFile(in: securityDir) else {
             return .empty
@@ -153,9 +166,9 @@ struct SecurityPostureService: Sendable {
             snapshot.staleBasis = staleRule.applied(computers: dates).basis
             return snapshot
         } catch let LoadError.decodeFailed(reason) {
-            return .failed(L("Couldn't read the latest security snapshot — \(reason)."))
+            return .failed(.damaged(reason))
         } catch {
-            return .failed(L("Couldn't read the latest security snapshot."))
+            return .failed(.unreadable)
         }
     }
 

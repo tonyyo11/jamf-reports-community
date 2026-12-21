@@ -9009,6 +9009,52 @@
         }
       }
     },
+    "%@ of reporting Macs pass; %lld of %lld did not report" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ der meldenden Macs bestehen; %2$lld von %3$lld haben nichts gemeldet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of reporting Macs pass; %2$lld of %3$lld did not report"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de los Mac que informaron aprueban; %2$lld de %3$lld no informaron"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ des Mac ayant signalé réussissent ; %2$lld sur %3$lld n’ont pas signalé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dei Mac che hanno riportato superano; %2$lld su %3$lld non hanno riportato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "報告したMacの%1$@が合格、%2$lld/%3$lld台は未報告"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dos Macs que reportaram passam; %2$lld de %3$lld não reportaram"
+          }
+        }
+      }
+    },
     "%@ of score" : {
       "localizations" : {
         "de" : {
@@ -33866,46 +33912,6 @@
         }
       }
     },
-    "A duplicate-serials snapshot exists but couldn't be read — see Settings → Logging for the collect warning." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Snapshot für doppelte Seriennummern ist vorhanden, konnte aber nicht gelesen werden — siehe Einstellungen → Protokollierung für die Erfassungswarnung."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe una instantánea de duplicate-serials pero no se ha podido leer: consulte Ajustes → Registro para ver la advertencia de recopilación."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un instantané duplicate-serials existe mais n’a pas pu être lu — consultez Réglages → Journalisation pour l’avertissement de collecte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esiste uno snapshot dei numeri di serie duplicati ma non è stato possibile leggerlo: vedere Impostazioni → Log per l’avviso di raccolta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "duplicate-serialsのスナップショットはありますが、読み取れませんでした — 収集の警告は“設定”→“ログ”を参照してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe um snapshot de números de série duplicados, mas não foi possível lê-lo — consulte Ajustes → Logging para ver o aviso da coleta."
-          }
-        }
-      }
-    },
     "A finding's count is the objects it affects, as its check name says (devices, policies, ...). Counts of different checks do not add up." : {
       "localizations" : {
         "de" : {
@@ -37772,7 +37778,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir referencia"
+            "value" : "Añadir referencia de control"
           }
         },
         "fr" : {
@@ -41050,46 +41056,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Um endereço https:// com um host; um /api no final é removido"
-          }
-        }
-      }
-    },
-    "An mdm-command-health snapshot exists but couldn't be read — see Settings → Logging." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein mdm-command-health-Snapshot ist vorhanden, konnte aber nicht gelesen werden — siehe Einstellungen → Protokollierung."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe una instantánea de mdm-command-health pero no se ha podido leer: consulte Ajustes → Registro."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un instantané mdm-command-health existe mais n’a pas pu être lu — consultez Réglages → Journalisation."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esiste uno snapshot mdm-command-health ma non è stato possibile leggerlo — vedere Impostazioni → Log."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mdm-command-healthスナップショットはありますが、読み込めませんでした。設定 → ログを確認してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existe um snapshot de mdm-command-health, mas não foi possível lê-lo — consulte Ajustes → Logging."
           }
         }
       }
@@ -61991,6 +61957,46 @@
         }
       }
     },
+    "Couldn't read DDM data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DDM-Daten konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de DDM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données DDM"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati DDM"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DDMデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de DDM"
+          }
+        }
+      }
+    },
     "Couldn't read Jamf Security Cloud data" : {
       "localizations" : {
         "de" : {
@@ -62111,6 +62117,46 @@
         }
       }
     },
+    "Couldn't read the duplicate-serials data — its folder is not used or the file is damaged. See Settings → Logging for the collect warning." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten für doppelte Seriennummern konnten nicht gelesen werden — der Ordner wird nicht verwendet oder die Datei ist beschädigt. Siehe Einstellungen → Protokollierung für die Erfassungswarnung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de duplicate-serials: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données duplicate-serials — son dossier n’est pas utilisé ou le fichier est endommagé. Consultez Réglages → Journalisation pour l’avertissement de collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati dei numeri di serie duplicati: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log per l’avviso di raccolta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "duplicate-serialsのデータを読み込めませんでした — フォルダが使用されていないか、ファイルが破損しています。収集の警告は“設定”→“ログ”を参照してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging para ver o aviso da coleta."
+          }
+        }
+      }
+    },
     "Couldn't read the latest compliance snapshot — %@ may be corrupt." : {
       "localizations" : {
         "de" : {
@@ -62147,6 +62193,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de conformidade mais recente — %@ pode estar corrompido."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest compliance snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Compliance-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de cumplimiento: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de conformité — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di conformità: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のコンプライアンススナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de conformidade mais recente — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
           }
         }
       }
@@ -62191,6 +62277,46 @@
         }
       }
     },
+    "Couldn't read the latest compliance snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Compliance-Snapshot konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de cumplimiento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de conformité."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di conformità."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のコンプライアンススナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de conformidade mais recente."
+          }
+        }
+      }
+    },
     "Couldn't read the latest security snapshot — %@." : {
       "localizations" : {
         "de" : {
@@ -62227,6 +62353,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de segurança mais recente — %@."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest security snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Sicherheits-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de seguridad: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de sécurité — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のセキュリティスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de segurança mais recente — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
           }
         }
       }
@@ -62307,6 +62473,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de segurança mais recente."
+          }
+        }
+      }
+    },
+    "Couldn't read the mdm-command-health data — its folder is not used or the file is damaged. See Settings → Logging." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die mdm-command-health-Daten konnten nicht gelesen werden — der Ordner wird nicht verwendet oder die Datei ist beschädigt. Siehe Einstellungen → Protokollierung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de mdm-command-health: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données mdm-command-health — son dossier n’est pas utilisé ou le fichier est endommagé. Consultez Réglages → Journalisation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati mdm-command-health: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mdm-command-healthのデータを読み込めませんでした — フォルダが使用されていないか、ファイルが破損しています。設定 → ログを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de mdm-command-health — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging."
           }
         }
       }
@@ -135002,7 +135208,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitar referencia"
+            "value" : "Quitar referencia de control"
           }
         },
         "fr" : {
@@ -135043,7 +135249,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitar referencia %@"
+            "value" : "Quitar referencia de control %@"
           }
         },
         "fr" : {
@@ -160188,6 +160394,46 @@
         }
       }
     },
+    "The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Datenordner wird nicht verwendet oder eine Snapshot-Datei ist beschädigt, daher konnte kein DDM-Status angezeigt werden. Siehe Einstellungen → Protokollierung für die Erfassungswarnung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de datos no se usa o un archivo de instantánea está dañado, por lo que no se ha podido mostrar el estado de DDM. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de données n’est pas utilisé ou un fichier d’instantané est endommagé, donc aucun état DDM n’a pu être affiché. Consultez Réglages → Journalisation pour l’avertissement de collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella dei dati non è usata o un file snapshot è danneggiato, quindi non è stato possibile mostrare lo stato DDM. Vedere Impostazioni → Log per l’avviso di raccolta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データフォルダが使用されていないか、スナップショットファイルが破損しているため、DDMの状態を表示できませんでした。収集の警告は“設定”→“ログ”を参照してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta de dados não é usada ou um arquivo de snapshot está danificado, então não foi possível mostrar o status de DDM. Consulte Ajustes → Logging para ver o aviso da coleta."
+          }
+        }
+      }
+    },
     "The deployment failure critical level (%lld%%) is below the default warning level (%lld%%)." : {
       "localizations" : {
         "de" : {
@@ -181483,42 +181729,82 @@
         }
       }
     },
-    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. The Config tab says what is wrong with the file." : {
+    "config.yaml could not be read, so the data folder is not known (Config Doctor says why)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Der Tab Konfiguration zeigt, was mit der Datei nicht stimmt."
+            "value" : "config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. La pestaña Configuración indica qué le pasa al archivo."
+            "value" : "No se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. L’onglet Config indique ce qui ne va pas dans le fichier."
+            "value" : "config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. La scheda Config indica cosa non va nel file."
+            "value" : "Non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。ファイルの問題は構成タブで確認できます。"
+            "value" : "config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. A aba Config mostra o que há de errado com o arquivo."
+            "value" : "Não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)"
+          }
+        }
+      }
+    },
+    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Config Doctor nennt den Grund."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. Config Doctor indica el motivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. Config Doctor indique pourquoi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. Config Doctor ne indica il motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。理由は Config Doctor で確認できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. O Config Doctor explica o motivo."
           }
         }
       }

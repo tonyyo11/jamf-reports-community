@@ -7,6 +7,21 @@ import XCTest
 final class DataFolderRefusalTests: XCTestCase {
     private let profile = "refuseddataprof"
 
+    /// A refused folder fails before any file is looked for, so the Audit banner for a failed
+    /// read cannot say a snapshot "exists": that claim holds for neither a refused folder nor
+    /// (always) a damaged file.
+    func testTheAuditBannersForAFailedReadClaimNoSnapshot() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/AuditView.swift"),
+            encoding: .utf8)
+        XCTAssertFalse(source.contains("snapshot exists but couldn't be read"))
+        XCTAssertTrue(source.contains("Couldn't read the duplicate-serials data"))
+        XCTAssertTrue(source.contains("Couldn't read the mdm-command-health data"))
+    }
+
     private func workspace(dataDir: String) throws -> URL {
         let root = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("JRC-Refused-\(UUID().uuidString)", isDirectory: true)
@@ -46,6 +61,21 @@ final class DataFolderRefusalTests: XCTestCase {
     /// A refused data folder is a read that did not happen: the three loaders that own an
     /// unreadable state say so, instead of "nothing detected", and the fleet DDM count is
     /// unknown, not zero. A profile with no workspace has collected nothing.
+    func testARefusedFolderRoutesDDMBlueprintsToUnreadableNotToLockedOrEmpty() throws {
+        _ = try workspace(dataDir: "/etc")
+        let unreadable = DDMBlueprintView.deviceDataUnreadable(
+            DDMDeviceStatusService.load(profile: profile),
+            fleetCounts: DDMDeviceStatusService.fleetDDMCounts(profile: profile))
+        XCTAssertTrue(unreadable)
+        for platform in [false, true] {
+            XCTAssertEqual(
+                DDMBlueprintView.decideLockState(
+                    isDemoMode: false, platformAvailable: platform, hasPlatformData: false,
+                    hasDeviceData: false, ddmEnabledCount: 0, hasDeviceSnapshot: false,
+                    deviceUnreadable: unreadable), .unreadable, "platform: \(platform)")
+        }
+    }
+
     func testRefusedDataFolderReadsAsUnreadableNotAsNothingDetected() throws {
         _ = try workspace(dataDir: "/etc")
         XCTAssertTrue(DuplicateSerialService.load(profile: profile).readFailed)

@@ -25,11 +25,14 @@ struct DDMBlueprintView: View {
         !workspace.demoMode && workspace.environmentProducts.has(.platform)
     }
 
-    /// Tri-state lock decision the view's body switches on.
+    /// Lock decision the view's body switches on. `unreadable` is a read that did not happen
+    /// (a refused or damaged data folder), told apart from "no snapshots yet" and from the
+    /// Platform gate, which the same read would otherwise be counted as.
     enum LockState: Equatable {
         case locked
         case unlockedNoData
         case unlockedWithData
+        case unreadable
     }
 
     var body: some View {
@@ -70,7 +73,16 @@ struct DDMBlueprintView: View {
             hasDeviceData: !deviceSnapshot.records.isEmpty,
             // An unreadable computers file (nil) unlocks nothing: only a count can.
             ddmEnabledCount: fleetCounts?.enabled ?? 0,
-            hasDeviceSnapshot: deviceSnapshot.isDetected)
+            hasDeviceSnapshot: deviceSnapshot.isDetected,
+            deviceUnreadable: Self.deviceDataUnreadable(deviceSnapshot, fleetCounts: fleetCounts))
+    }
+
+    /// The per-device scan or the inventory it counts against could not be read: a `nil`
+    /// count is an unreadable computers file or a refused folder, never zero DDM-enabled Macs.
+    nonisolated static func deviceDataUnreadable(
+        _ snapshot: DDMDeviceStatusService.Snapshot, fleetCounts: (enabled: Int, total: Int)?
+    ) -> Bool {
+        snapshot.readFailed || fleetCounts == nil
     }
 
     /// Four inputs can unlock the screen: the Platform blueprint snapshot
@@ -79,15 +91,18 @@ struct DDMBlueprintView: View {
     /// least one Mac (any profile — "the scan has not run yet" is empty, not
     /// locked), and a per-device scan snapshot that ran and found nothing to
     /// report (an empty result is still a result). Locked only when none of
-    /// them exists.
+    /// them exists. Data that was read still shows; with none, an unreadable
+    /// per-device read says so instead of counting as no snapshot or as the
+    /// Platform gate.
     nonisolated static func decideLockState(
         isDemoMode: Bool, platformAvailable: Bool,
         hasPlatformData: Bool, hasDeviceData: Bool, ddmEnabledCount: Int,
-        hasDeviceSnapshot: Bool
+        hasDeviceSnapshot: Bool, deviceUnreadable: Bool = false
     ) -> LockState {
         if isDemoMode { return hasPlatformData ? .unlockedWithData : .unlockedNoData }
         let platformPath = platformAvailable
         if hasDeviceData || (platformPath && hasPlatformData) { return .unlockedWithData }
+        if deviceUnreadable { return .unreadable }
         if platformPath || ddmEnabledCount > 0 || hasDeviceSnapshot { return .unlockedNoData }
         return .locked
     }
@@ -101,6 +116,8 @@ struct DDMBlueprintView: View {
             lockedCard
         case .unlockedNoData:
             unlockedEmptyCard
+        case .unreadable:
+            DDMUnreadableCard(retry: { reloads += 1 })
         case .unlockedWithData:
             headerStrip
             if !workspace.demoMode, let line = DeviceScanCoverage.line(scanProgress?.ddm) {
@@ -751,7 +768,26 @@ enum DeviceScanCoverage {
     }
 }
 
+/// The screen when the per-device DDM read did not happen. One sentence names both causes,
+/// since the folder the path rules refuse and a damaged file read the same way here.
+private struct DDMUnreadableCard: View {
+    let retry: @MainActor () -> Void
+
+    var body: some View {
+        Card(padding: 24) {
+            ErrorStateView(
+                title: L("Couldn't read DDM data"),
+                message: L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
+                retry: retry)
+        }
+    }
+}
+
 #if DEBUG
+#Preview("DDM Blueprints: unreadable") {
+    pagePreview(DDMUnreadableCard(retry: {}).padding(Theme.Metrics.cardPad))
+}
+
 #Preview("DDM Blueprints: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true

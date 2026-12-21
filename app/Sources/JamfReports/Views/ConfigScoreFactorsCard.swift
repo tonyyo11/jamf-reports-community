@@ -326,8 +326,14 @@ struct ScoreFactorsCard: View {
             break
         }
         // Data that is there and could not be read is not "no data yet".
-        guard let share = snapshot.measures[factor.key]?.share else {
+        guard let measure = snapshot.measures[factor.key], let share = measure.share else {
             return snapshot.unread == nil ? L("No data yet") : L("Could not be read")
+        }
+        // Over half the Macs left out: the share is of the few that reported, and a row that
+        // said "100% of Macs pass" over a fleet that mostly said nothing would read as a pass.
+        if measure.mostlyUnreported {
+            let (shown, left, macs) = (format.text(share), measure.notReported, measure.macs)
+            return L("\(shown) of reporting Macs pass; \(left) of \(macs) did not report")
         }
         return L("\(format.text(share)) of Macs pass")
     }
@@ -537,6 +543,20 @@ func scoreFactorsPreview(
             SecurityScoreFactor(.fileVault, weight: 15),
             SecurityScoreFactor(.agent, weight: 10, target: "Falcon"),
             SecurityScoreFactor(.mscp, weight: 10),
+        ])
+}
+/// SIP read on 1 of 101 Macs, FileVault on 98: the first row says its share is of the few that
+/// reported, the second reads as it always did.
+#Preview("Scoring: most Macs did not report one control") {
+    scoreFactorsPreview(
+        ScoreFactorsSnapshot(measures: [
+            "sip": SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101),
+            "filevault": SecurityScoreMeasure(
+                passing: 95, evaluated: 98, notReported: 3, macs: 101),
+        ]),
+        factors: [
+            SecurityScoreFactor(.sip, weight: 10),
+            SecurityScoreFactor(.fileVault, weight: 15),
         ])
 }
 #Preview("Scoring: collected data unread") {

@@ -1113,9 +1113,13 @@ private func configRefusalLine(_ error: Error) -> String {
 /// and the data folder, which a peer on a shared workspace can write, so the line goes through
 /// the writer that makes text safe for a terminal. Escaped for a pipe or a file too: `check`
 /// is read by a person, and a `check | tee log` or a captured log reaches a terminal later; a
-/// script reads its exit code, not its text.
+/// script reads its exit code, not its text. The line is also pasted into issues, so it is
+/// masked as a shared log is (the home folder's user name, a host, an address) before it is
+/// escaped; no profile is seeded, because the profile and workspace names are what the person
+/// reads `check` for.
 private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
-    CLIRun.write(CLIRun.terminalSafe(text) + "\n", to: stream)
+    let shared = LogRedactor.redactedForSharing(text, profile: nil)
+    CLIRun.write(CLIRun.terminalSafe(shared) + "\n", to: stream)
 }
 
 /// Render a `DoctorReport` as `check` output and turn it into an exit code.

@@ -94,6 +94,37 @@ final class ScoreFactorsCardTests: XCTestCase {
         XCTAssertEqual(status(sip, third), "33.3% of Macs pass")
     }
 
+    /// More than half the Macs left out: the share is of the few that reported, and the row
+    /// says so beside the count, as the Compliance and Security Posture screens do, instead of
+    /// "100% of Macs pass" over a fleet that mostly said nothing.
+    func testStatusSaysWhenMostMacsDidNotReport() {
+        let sip = Factor(.sip, weight: 10)
+        let mostly = snapshot(measures: [
+            sip: SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101)])
+        XCTAssertEqual(
+            status(sip, mostly),
+            "100.0% of reporting Macs pass; 100 of 101 did not report")
+        let some = snapshot(measures: [
+            sip: SecurityScoreMeasure(passing: 4, evaluated: 7, notReported: 3, macs: 10)])
+        XCTAssertEqual(status(sip, some), "57.1% of Macs pass", "3 of 10 is not most of the fleet")
+        let half = snapshot(measures: [
+            sip: SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 5, macs: 10)])
+        XCTAssertEqual(status(sip, half), "100.0% of Macs pass", "exactly half is not most")
+    }
+
+    /// The row asks the measure, which asks the one threshold the report's tiles use, so the
+    /// native controls agree with `SecurityFleetCounts.mostlyUnreported(_:)` by construction.
+    func testAMeasureAsksTheSharedThreshold() {
+        for (notReported, macs) in [(0, 0), (1, 1), (5, 10), (6, 10), (100, 101)] {
+            XCTAssertEqual(
+                SecurityScoreMeasure(passing: 0, evaluated: 0, notReported: notReported, macs: macs)
+                    .mostlyUnreported,
+                SecurityFleetCounts.mostlyUnreported(notReported: notReported, of: macs))
+        }
+        XCTAssertFalse(SecurityScoreMeasure(passing: 1, evaluated: 2).mostlyUnreported,
+                       "a measure that counts no Mac out is never mostly unreported")
+    }
+
     func testStatusSaysNoDataYetWithoutAShare() {
         let sip = Factor(.sip, weight: 10)
         XCTAssertEqual(status(sip), "No data yet")
@@ -298,18 +329,20 @@ final class ScoreFactorsCardTests: XCTestCase {
         XCTAssertEqual(loaded.agents, ["Falcon"])
         XCTAssertEqual(loaded.baselines, ["Baseline A", "Baseline B"])
         XCTAssertEqual(loaded.staleDays, 45)
-        XCTAssertEqual(loaded.measures["sip"], SecurityScoreMeasure(passing: 10, evaluated: 10))
+        XCTAssertEqual(loaded.measures["sip"],
+                       SecurityScoreMeasure(passing: 10, evaluated: 10, notReported: 0, macs: 10))
         XCTAssertEqual(loaded.measures["filevault"],
-                       SecurityScoreMeasure(passing: 9, evaluated: 10),
+                       SecurityScoreMeasure(passing: 9, evaluated: 10, notReported: 0, macs: 10),
                        "FileVault is measured though the list holds only SIP")
         XCTAssertEqual(loaded.measures["agent:falcon"],
                        SecurityScoreMeasure(passing: 3, evaluated: 10))
-        XCTAssertEqual(loaded.measures["mscp"], SecurityScoreMeasure(passing: 1, evaluated: 4),
+        XCTAssertEqual(loaded.measures["mscp"],
+                       SecurityScoreMeasure(passing: 1, evaluated: 4, notReported: 0, macs: 4),
                        "the first baseline: only mac-0 has no failures")
         XCTAssertEqual(loaded.measures["mscp:baseline a"],
-                       SecurityScoreMeasure(passing: 1, evaluated: 4))
+                       SecurityScoreMeasure(passing: 1, evaluated: 4, notReported: 0, macs: 4))
         XCTAssertEqual(loaded.measures["mscp:baseline b"],
-                       SecurityScoreMeasure(passing: 4, evaluated: 4))
+                       SecurityScoreMeasure(passing: 4, evaluated: 4, notReported: 0, macs: 4))
         XCTAssertNil(loaded.measures["secure_boot"]?.share, "no computers snapshot")
     }
 

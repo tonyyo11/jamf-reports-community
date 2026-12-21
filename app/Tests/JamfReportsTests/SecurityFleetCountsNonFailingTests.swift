@@ -130,7 +130,7 @@ final class SecurityFleetCountsNonFailingTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(fleet.nonFailingPct(.fileVault)), 5.0 / 7.0 * 100,
                        accuracy: 0.001)
         XCTAssertEqual(fleet.scoreMeasure(for: .fileVault),
-                       SecurityScoreMeasure(passing: 5, evaluated: 7))
+                       SecurityScoreMeasure(passing: 5, evaluated: 7, notReported: 0, macs: 10))
         // Other controls keep the whole fleet.
         XCTAssertEqual(try XCTUnwrap(fleet.nonFailingPct(.sip)), 100, accuracy: 0.001)
     }

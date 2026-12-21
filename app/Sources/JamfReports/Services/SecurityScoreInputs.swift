@@ -222,7 +222,8 @@ enum SecurityScoreInputs {
         guard let rows else { return nil }
         let verdicts = rows.compactMap(passes)
         return SecurityScoreMeasure(
-            passing: verdicts.filter { $0 }.count, evaluated: verdicts.count)
+            passing: verdicts.filter { $0 }.count, evaluated: verdicts.count,
+            notReported: rows.count - verdicts.count, macs: rows.count)
     }
 
     /// The named baseline, or the first one.
@@ -237,7 +238,9 @@ enum SecurityScoreInputs {
               let result = MSCPComplianceService.evaluate(rows: rows, baselines: [baseline]).first,
               result.devicesWithData > 0
         else { return nil }
-        return SecurityScoreMeasure(passing: result.passCount, evaluated: result.devicesWithData)
+        return SecurityScoreMeasure(
+            passing: result.passCount, evaluated: result.devicesWithData,
+            notReported: result.noDataCount, macs: result.totalDevices)
     }
 
     /// Over the whole fleet, so a Mac with no value counts as not connected; no data when no

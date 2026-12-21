@@ -85,8 +85,24 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(fleet.nonFailingPct(.sip)), 100, accuracy: 0.001)
         // Out of the score's SIP share too: the one Mac that reported is on.
         XCTAssertEqual(fleet.scoreMeasure(for: .sip),
-                       SecurityScoreMeasure(passing: 1, evaluated: 1))
+                       SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101))
         XCTAssertEqual(SecurityScoreTestSupport.score(fleet).value, 100, accuracy: 0.001)
+    }
+
+    /// The score's measure and the tile ask one threshold: for every control and at every
+    /// level, the measure says "mostly unreported" exactly when the fleet's own check does.
+    func testTheScoreMeasureAndTheControlRowAgreeOnMostlyUnreported() throws {
+        for level in [SecurityControlLevel.fail, .warning, .ignore] {
+            let policy = SecurityControlPolicy(sip: level)
+            let fleet = try counts(dummyLikeReport(), policy: policy)
+            for control in SecurityControl.allCases {
+                XCTAssertEqual(
+                    fleet.scoreMeasure(for: control)?.mostlyUnreported ?? false,
+                    fleet.mostlyUnreported(control), "\(control) at \(level)")
+            }
+            XCTAssertEqual(fleet.mostlyUnreported(.sip), level != .ignore,
+                           "100 of 101 Macs did not report SIP; not counted at ignore")
+        }
     }
 
     func testOnlyMacsMeasuredOffAreFailures() throws {
@@ -102,7 +118,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         // 4 of the 7 Macs that reported.
         XCTAssertEqual(try XCTUnwrap(fleet.nonFailingPct(.sip)), 400.0 / 7, accuracy: 0.001)
         XCTAssertEqual(fleet.scoreMeasure(for: .sip),
-                       SecurityScoreMeasure(passing: 4, evaluated: 7))
+                       SecurityScoreMeasure(passing: 4, evaluated: 7, notReported: 3, macs: 10))
     }
 
     /// At warning the measured-off Macs warn, the others are still not reported, and the
@@ -117,7 +133,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         XCTAssertEqual(fleet.controls[.sip],
                        Control(level: .warning, on: 4, fail: 0, warning: 3, notReported: 3))
         XCTAssertEqual(fleet.scoreMeasure(for: .sip),
-                       SecurityScoreMeasure(passing: 7, evaluated: 7))
+                       SecurityScoreMeasure(passing: 7, evaluated: 7, notReported: 3, macs: 10))
     }
 
     /// With every Mac measured nothing is unreported: the same counts as the summary alone.
@@ -205,7 +221,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
                        Control(level: .ignore, on: 1, fail: 0, warning: 0, notReported: 100))
         XCTAssertEqual(fleet.p0NotReported, 0, "SIP is not counted, so P0 leaves out nothing")
         XCTAssertEqual(fleet.scoreMeasure(for: .sip),
-                       SecurityScoreMeasure(passing: 1, evaluated: 101))
+                       SecurityScoreMeasure(passing: 1, evaluated: 101, notReported: 0, macs: 101))
         let score = SecurityScoreTestSupport.score(fleet, policy: policy)
         XCTAssertFalse(score.missing.contains { $0.kind == .sip })
         XCTAssertFalse(score.available.contains { $0.kind == .sip })
@@ -242,7 +258,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         // 7 Macs reported; the 2 warned ones are not failing.
         XCTAssertEqual(try XCTUnwrap(fleet.nonFailingPct(.fileVault)), 100, accuracy: 0.001)
         XCTAssertEqual(fleet.scoreMeasure(for: .fileVault),
-                       SecurityScoreMeasure(passing: 7, evaluated: 7))
+                       SecurityScoreMeasure(passing: 7, evaluated: 7, notReported: 3, macs: 10))
     }
 
     /// At ignore the two moved Macs leave the share and the three that did not report leave
@@ -254,7 +270,7 @@ final class SecurityFleetNotReportedTests: XCTestCase {
                        Control(level: .fail, on: 5, fail: 0, warning: 0, notReported: 3))
         XCTAssertEqual(fleet.fileVaultOffHardwareEncrypted, 2)
         XCTAssertEqual(fleet.scoreMeasure(for: .fileVault),
-                       SecurityScoreMeasure(passing: 5, evaluated: 5))
+                       SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 3, macs: 10))
         XCTAssertEqual(try XCTUnwrap(fleet.nonFailingPct(.fileVault)), 100, accuracy: 0.001)
     }
 

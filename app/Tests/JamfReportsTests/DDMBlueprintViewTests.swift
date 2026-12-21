@@ -34,6 +34,50 @@ final class DDMBlueprintViewTests: XCTestCase {
             hasDeviceSnapshot: deviceSnapshot)
     }
 
+    private func decide(unreadable: Bool, platform: Bool = false, platformData: Bool = false,
+                        deviceData: Bool = false, enabled: Int = 0,
+                        deviceSnapshot: Bool = false) -> DDMBlueprintView.LockState {
+        DDMBlueprintView.decideLockState(
+            isDemoMode: false, platformAvailable: platform,
+            hasPlatformData: platformData, hasDeviceData: deviceData, ddmEnabledCount: enabled,
+            hasDeviceSnapshot: deviceSnapshot, deviceUnreadable: unreadable)
+    }
+
+    /// An unreadable per-device read is neither "no snapshots yet" nor the Platform gate.
+    func testAnUnreadableReadIsNeitherNoSnapshotsNorLocked() {
+        XCTAssertEqual(decide(unreadable: true), .unreadable,
+                       "no Platform profile and nothing read: not 'Platform API profile required'")
+        XCTAssertEqual(decide(unreadable: true, platform: true), .unreadable,
+                       "a Platform profile and nothing read: not 'No DDM snapshots yet'")
+        XCTAssertEqual(decide(unreadable: true, enabled: 6, deviceSnapshot: true), .unreadable)
+    }
+
+    /// Data that was read still shows, and a readable folder keeps both earlier outcomes.
+    func testReadDataStillUnlocksAndAReadableEmptyKeepsThePlatformGate() {
+        XCTAssertEqual(decide(unreadable: true, deviceData: true), .unlockedWithData)
+        XCTAssertEqual(decide(unreadable: true, platform: true, platformData: true),
+                       .unlockedWithData)
+        XCTAssertEqual(decide(unreadable: false), .locked, "the Platform gate stands")
+        XCTAssertEqual(decide(unreadable: false, platform: true), .unlockedNoData)
+    }
+
+    func testDemoModeIsNeverUnreadable() {
+        XCTAssertEqual(
+            DDMBlueprintView.decideLockState(
+                isDemoMode: true, platformAvailable: false, hasPlatformData: false,
+                hasDeviceData: false, ddmEnabledCount: 0, hasDeviceSnapshot: false,
+                deviceUnreadable: true), .unlockedNoData)
+    }
+
+    func testTheUnreadableInputComesFromTheSnapshotOrANilCount() {
+        let none: (enabled: Int, total: Int)? = (0, 0)
+        XCTAssertFalse(DDMBlueprintView.deviceDataUnreadable(.empty, fleetCounts: none),
+                       "never collected is not a failed read")
+        XCTAssertTrue(DDMBlueprintView.deviceDataUnreadable(.unreadable, fleetCounts: none))
+        XCTAssertTrue(DDMBlueprintView.deviceDataUnreadable(.empty, fleetCounts: nil),
+                      "an unreadable computers file is unknown, not zero")
+    }
+
     func testLockedOnlyWhenNoInputExists() {
         XCTAssertEqual(decide(platform: false), .locked)
         XCTAssertEqual(decide(platform: true), .unlockedNoData,

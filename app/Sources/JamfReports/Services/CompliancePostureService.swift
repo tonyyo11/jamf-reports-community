@@ -23,7 +23,7 @@ struct CompliancePostureService: Sendable {
         let snapshotDate: Date?
         /// Non-nil only when a snapshot file existed but could not be read/decoded —
         /// a true failure, distinct from `.empty` (no data collected yet).
-        var loadError: String? = nil
+        var loadError: PostureReadFailure? = nil
         /// The policy the gaps were counted under; the posture insight words warnings by it.
         var policy: SecurityControlPolicy = .default
 
@@ -79,15 +79,25 @@ struct CompliancePostureService: Sendable {
         )
 
         /// A true read/decode failure (file present but unreadable), distinct from `.empty`.
-        static func failed(_ reason: String) -> Snapshot {
+        static func failed(_ failure: PostureReadFailure) -> Snapshot {
             var s = empty
-            s.loadError = reason
+            s.loadError = failure
             return s
         }
     }
 
-    static var unreadableReason: String {
-        L("Couldn't read the latest compliance snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+    /// The sentence the error card shows for `failure`.
+    static func text(for failure: PostureReadFailure) -> String {
+        switch failure {
+        case .configUnreadable:
+            L("Couldn't read the latest compliance snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
+        case .folderNotUsed:
+            L("Couldn't read the latest compliance snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+        case .damaged(let name):
+            L("Couldn't read the latest compliance snapshot — \(name) may be corrupt.")
+        case .unreadable:
+            L("Couldn't read the latest compliance snapshot.")
+        }
     }
 
     /// Load the newest security report and derive a compliance snapshot.
@@ -95,19 +105,19 @@ struct CompliancePostureService: Sendable {
     static func load(profile: String) -> Snapshot {
         // As `SecurityPostureService.load`: a read that did not happen is not "no snapshot yet".
         guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
-        let unreadable = Snapshot.failed(unreadableReason)
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return unreadable
+        let dir: URL
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let folder)?: dir = folder
+        case .failure(let refusal)?: return .failed(PostureReadFailure(refusal))
+        case nil: return .failed(.folderNotUsed)
         }
         let securityDir = dir.appendingPathComponent("security", isDirectory: true)
-        if FileManager.isUnreadableSnapshotFolder(securityDir) { return unreadable }
+        if FileManager.isUnreadableSnapshotFolder(securityDir) { return .failed(.folderNotUsed) }
         guard let newest = FileManager.newestJSONFile(in: securityDir) else { return .empty }
         let policy = SecurityPolicyConfigLoader.load(profile: profile)
         let hardware = HardwareEncryption.index(dataDir: dir, for: policy)
         guard let snapshot = decode(at: newest, policy: policy, hardware: hardware) else {
-            let name = ConfigSchema.displayText(newest.lastPathComponent)
-            return .failed(
-                L("Couldn't read the latest compliance snapshot — \(name) may be corrupt."))
+            return .failed(.damaged(ConfigSchema.displayText(newest.lastPathComponent)))
         }
         return snapshot
     }

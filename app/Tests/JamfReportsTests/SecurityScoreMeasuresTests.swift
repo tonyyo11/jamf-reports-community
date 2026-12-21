@@ -131,7 +131,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
             computer(secureBoot: false), computer(secureBoot: nil),
         ])
         let result = try measures([Factor(.secureBoot, weight: 5)], sources: sources)
-        XCTAssertEqual(result["secure_boot"], Measure(passing: 2, evaluated: 3),
+        XCTAssertEqual(result["secure_boot"],
+                       Measure(passing: 2, evaluated: 3, notReported: 1, macs: 4),
                        "the Mac that reports no level is left out, not failing")
     }
 
@@ -141,7 +142,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
             computer(bootstrap: nil), computer(bootstrap: nil),
         ])
         let result = try measures([Factor(.bootstrapToken, weight: 5)], sources: sources)
-        XCTAssertEqual(result["bootstrap_token"], Measure(passing: 1, evaluated: 3))
+        XCTAssertEqual(result["bootstrap_token"],
+                       Measure(passing: 1, evaluated: 3, notReported: 2, macs: 5))
     }
 
     func testAFactorOnTheComputersSnapshotHasNoDataWithoutOne() throws {
@@ -178,7 +180,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
                 computer(os: "14.8"), computer(os: nil),
             ], sofa: sofa)
         let result = try measures([Factor(.osCurrent, weight: 15)], sources: sources)
-        XCTAssertEqual(result["os_current"], Measure(passing: 2, evaluated: 3))
+        XCTAssertEqual(result["os_current"],
+                       Measure(passing: 2, evaluated: 3, notReported: 2, macs: 5))
     }
 
     func testOSCurrentFollowsTheFactorsGraceDays() throws {
@@ -187,10 +190,12 @@ final class SecurityScoreMeasuresTests: XCTestCase {
             sofa: sofa)
         // 5 days of grace: 26.7.1 is required.
         let short = try measures([Factor(.osCurrent, weight: 1, graceDays: 5)], sources: sources)
-        XCTAssertEqual(short["os_current"], Measure(passing: 1, evaluated: 3))
+        XCTAssertEqual(short["os_current"],
+                       Measure(passing: 1, evaluated: 3, notReported: 0, macs: 3))
         // 365 days: every release is inside the grace period, so every Mac is current.
         let long = try measures([Factor(.osCurrent, weight: 1, graceDays: 365)], sources: sources)
-        XCTAssertEqual(long["os_current"], Measure(passing: 3, evaluated: 3))
+        XCTAssertEqual(long["os_current"],
+                       Measure(passing: 3, evaluated: 3, notReported: 0, macs: 3))
     }
 
     func testOSCurrentHasNoDataWithoutTheSOFAFeedOrTheComputersSnapshot() throws {
@@ -211,10 +216,12 @@ final class SecurityScoreMeasuresTests: XCTestCase {
                 computer(xprotect: nil),
             ], sofa: sofa)
         let byDefault = try measures([Factor(.xprotectCurrent, weight: 5)], sources: sources)
-        XCTAssertEqual(byDefault["xprotect_current"], Measure(passing: 3, evaluated: 3))
+        XCTAssertEqual(byDefault["xprotect_current"],
+                       Measure(passing: 3, evaluated: 3, notReported: 1, macs: 4))
         let strict = try measures(
             [Factor(.xprotectCurrent, weight: 5, graceDays: 3)], sources: sources)
-        XCTAssertEqual(strict["xprotect_current"], Measure(passing: 1, evaluated: 3))
+        XCTAssertEqual(strict["xprotect_current"],
+                       Measure(passing: 1, evaluated: 3, notReported: 1, macs: 4))
     }
 
     func testXProtectCurrentHasNoDataWhenTheFeedHasNoXProtect() throws {
@@ -284,7 +291,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
     func testCheckedInUsesTheStaleRuleAndLeavesOutRowsWithNoUsableDate() throws {
         let sources = Sources(complianceRows: try complianceRows)
         let result = try measures([Factor(.checkedIn, weight: 5)], sources: sources)
-        XCTAssertEqual(result["checked_in"], Measure(passing: 2, evaluated: 4))
+        XCTAssertEqual(result["checked_in"],
+                       Measure(passing: 2, evaluated: 4, notReported: 2, macs: 6))
     }
 
     /// The factor is the Active card's verdict: active Macs pass, stale Macs fail, and a Mac
@@ -299,7 +307,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
             """)
         let result = try measures(
             [Factor(.checkedIn, weight: 5)], sources: Sources(complianceRows: rows))
-        XCTAssertEqual(result["checked_in"], Measure(passing: 1, evaluated: 3))
+        XCTAssertEqual(result["checked_in"],
+                       Measure(passing: 1, evaluated: 3, notReported: 2, macs: 5))
     }
 
     func testCheckedInLeavesOutAMacWithNoJamfBinaryAndAgreesWithTheCardsCount() throws {
@@ -320,7 +329,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
         let result = try measures(
             [Factor(.checkedIn, weight: 5)],
             sources: Sources(complianceRows: rows, computerDates: index), yaml: yaml)
-        XCTAssertEqual(result["checked_in"], Measure(passing: 1, evaluated: 2),
+        XCTAssertEqual(result["checked_in"],
+                       Measure(passing: 1, evaluated: 2, notReported: 1, macs: 3),
                        "the Mac with a contact date but no Jamf binary is not judged")
         let rule = try ConfigLoader.loadFromString(yaml).staleRule
         let ages = StaleAgeCounts.measure(rows, rule: rule, computers: index, now: now).ages
@@ -339,7 +349,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
         let result = try measures(
             [Factor(.checkedIn, weight: 5)], sources: Sources(complianceRows: rows),
             yaml: "thresholds:\n  stale_basis: [contact]\n  stale_device_days: 21\n")
-        XCTAssertEqual(result["checked_in"], Measure(passing: 2, evaluated: 3))
+        XCTAssertEqual(result["checked_in"],
+                       Measure(passing: 2, evaluated: 3, notReported: 0, macs: 3))
     }
 
     func testCheckedInPassesAtExactlyTheWindowAndFailsOneDayLater() throws {
@@ -349,7 +360,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
             """)
         let result = try measures(
             [Factor(.checkedIn, weight: 5)], sources: Sources(complianceRows: rows))
-        XCTAssertEqual(result["checked_in"], Measure(passing: 1, evaluated: 2),
+        XCTAssertEqual(result["checked_in"],
+                       Measure(passing: 1, evaluated: 2, notReported: 0, macs: 2),
                        "30 days is within a 30-day window; 31 is not")
     }
 
@@ -359,7 +371,8 @@ final class SecurityScoreMeasuresTests: XCTestCase {
             [Factor(.checkedIn, weight: 5)], sources: sources,
             yaml: "thresholds:\n  stale_device_days: 45\n")
         // b (40 days) now passes too; c still fails on the stale flag; d and e are not judged.
-        XCTAssertEqual(result["checked_in"], Measure(passing: 3, evaluated: 4))
+        XCTAssertEqual(result["checked_in"],
+                       Measure(passing: 3, evaluated: 4, notReported: 2, macs: 6))
     }
 
     func testCheckedInHasNoDataWithoutDeviceComplianceRows() throws {
@@ -461,14 +474,15 @@ final class SecurityScoreMeasuresTests: XCTestCase {
         let result = try measures(
             [Factor(.mscp, weight: 10)], sources: Sources(eaRows: try baselineRows()),
             yaml: Self.agentYAML)
-        XCTAssertEqual(result["mscp"], Measure(passing: 2, evaluated: 4))
+        XCTAssertEqual(result["mscp"], Measure(passing: 2, evaluated: 4, notReported: 0, macs: 4))
     }
 
     func testMSCPWithANameScoresThatBaselineIgnoringCase() throws {
         let result = try measures(
             [Factor(.mscp, weight: 10, target: "baseline b")],
             sources: Sources(eaRows: try baselineRows()), yaml: Self.agentYAML)
-        XCTAssertEqual(result["mscp:baseline b"], Measure(passing: 4, evaluated: 4))
+        XCTAssertEqual(result["mscp:baseline b"],
+                       Measure(passing: 4, evaluated: 4, notReported: 0, macs: 4))
     }
 
     func testMSCPHasNoDataForAnUnknownBaselineNoBaselinesOrNoRowsForTheColumn() throws {
@@ -497,10 +511,12 @@ final class SecurityScoreMeasuresTests: XCTestCase {
             Factor(.firewall, weight: 10), Factor(.gatekeeper, weight: 5),
         ]
         let result = try measures(factors, fleet: counts)
-        XCTAssertEqual(result["filevault"], Measure(passing: 8, evaluated: 10))
-        XCTAssertEqual(result["sip"], Measure(passing: 10, evaluated: 10),
+        XCTAssertEqual(result["filevault"],
+                       Measure(passing: 8, evaluated: 10, notReported: 0, macs: 10))
+        XCTAssertEqual(result["sip"], Measure(passing: 10, evaluated: 10, notReported: 0, macs: 10),
                        "a warning is not a gap, so it passes")
-        XCTAssertEqual(result["firewall"], Measure(passing: 10, evaluated: 10))
+        XCTAssertEqual(result["firewall"],
+                       Measure(passing: 10, evaluated: 10, notReported: 0, macs: 10))
         XCTAssertNil(result["gatekeeper"], "the report carries no Gatekeeper count")
         XCTAssertTrue(try measures(factors, fleet: nil).isEmpty, "no security report")
     }

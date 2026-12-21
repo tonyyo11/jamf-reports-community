@@ -114,8 +114,11 @@ final class SecurityFleetCountsTests: XCTestCase {
         SecurityScoreTestSupport.score(fleet, policy: policy)
     }
 
-    private func measure(_ passing: Int, of evaluated: Int) -> SecurityScoreMeasure {
-        SecurityScoreMeasure(passing: passing, evaluated: evaluated)
+    private func measure(
+        _ passing: Int, of evaluated: Int, notReported: Int = 0, macs: Int = 0
+    ) -> SecurityScoreMeasure {
+        SecurityScoreMeasure(
+            passing: passing, evaluated: evaluated, notReported: notReported, macs: macs)
     }
 
     private func controls(_ yaml: String) throws -> SecurityControlPolicy {
@@ -144,10 +147,14 @@ final class SecurityFleetCountsTests: XCTestCase {
         XCTAssertEqual(fleet.p0NotReported, 0)
         XCTAssertEqual(fleet.p1, 1)
         XCTAssertEqual(fleet.fileVaultOffHardwareEncrypted, 0)
-        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault), measure(100, of: 101))
-        XCTAssertEqual(fleet.scoreMeasure(for: .sip), measure(1, of: 101))
-        XCTAssertEqual(fleet.scoreMeasure(for: .firewall), measure(0, of: 101))
-        XCTAssertEqual(fleet.scoreMeasure(for: .gatekeeper), measure(100, of: 101))
+        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault),
+                       measure(100, of: 101, notReported: 0, macs: 101))
+        XCTAssertEqual(fleet.scoreMeasure(for: .sip),
+                       measure(1, of: 101, notReported: 0, macs: 101))
+        XCTAssertEqual(fleet.scoreMeasure(for: .firewall),
+                       measure(0, of: 101, notReported: 0, macs: 101))
+        XCTAssertEqual(fleet.scoreMeasure(for: .gatekeeper),
+                       measure(100, of: 101, notReported: 0, macs: 101))
         // (99.01 x 15 + 0.99 x 10 + 0 x 10 + 99.01 x 5) / 40 = 1990.1 / 40 = 49.75
         XCTAssertEqual(score(fleet, .default).value, 49.8, accuracy: 0.001)
 
@@ -216,7 +223,8 @@ final class SecurityFleetCountsTests: XCTestCase {
             Control(level: .warning, on: 1, fail: 0, warning: 0, notReported: 100),
             "the 100 Macs that did not report SIP are not warnings either")
         XCTAssertEqual(fleet.p0, 1 + 101, "FileVault and Firewall only")
-        XCTAssertEqual(fleet.scoreMeasure(for: .sip), measure(1, of: 1),
+        XCTAssertEqual(fleet.scoreMeasure(for: .sip),
+                       measure(1, of: 1, notReported: 100, macs: 101),
                        "the one Mac that reported")
         // (99.01 x 15 + 100 x 10 + 0 x 10 + 99.01 x 5) / 40 = 2980.2 / 40 = 74.5
         XCTAssertEqual(score(fleet, policy).value, 74.5, accuracy: 0.001)
@@ -319,7 +327,8 @@ final class SecurityFleetCountsTests: XCTestCase {
                        Control(level: .fail, on: 1, fail: 1, warning: 3))
         XCTAssertEqual(fleet.fileVaultOffHardwareEncrypted, 3)
         XCTAssertEqual(fleet.p0, 1)
-        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault), measure(4, of: 5),
+        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault),
+                       measure(4, of: 5, notReported: 0, macs: 5),
                        "a share of the whole fleet")
     }
 
@@ -348,7 +357,8 @@ final class SecurityFleetCountsTests: XCTestCase {
                        Control(level: .fail, on: 1, fail: 1, warning: 0))
         XCTAssertEqual(fleet.fileVaultOffHardwareEncrypted, 3)
         XCTAssertEqual(fleet.p0, 1)
-        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault), measure(1, of: 2))
+        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault),
+                       measure(1, of: 2, notReported: 0, macs: 5))
     }
 
     /// Not counted means not counted in the score either: FileVault's share is the same as
@@ -409,7 +419,8 @@ final class SecurityFleetCountsTests: XCTestCase {
                        Control(level: .warning, on: 1, fail: 3, warning: 1))
         XCTAssertEqual(fleet.fileVaultOffHardwareEncrypted, 0)
         XCTAssertEqual(fleet.p0, 3)
-        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault), measure(2, of: 5),
+        XCTAssertEqual(fleet.scoreMeasure(for: .fileVault),
+                       measure(2, of: 5, notReported: 0, macs: 5),
                        "a share of the whole fleet")
     }
 

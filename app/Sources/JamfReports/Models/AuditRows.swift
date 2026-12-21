@@ -39,7 +39,7 @@ enum AuditRows {
     ) -> PlatformSource {
         // No Platform profile at all leaves nothing to run; one that is named and unusable is
         // not "no findings".
-        if case .unavailable(let why) = route, why != EnvironmentProfiles.noPlatformReason {
+        if case .unavailable(let why) = route, why != .noProfile {
             return .unknown
         }
         guard route.runsSeparately(from: workspace) else { return .inAudit }

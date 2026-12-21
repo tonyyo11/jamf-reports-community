@@ -310,6 +310,17 @@ struct SecurityAgent: Identifiable, Sendable {
     /// One rule for both, so the bar and the flag agree; no config key sets it.
     static let atRiskBelow: Double = 80
     var isAtRisk: Bool { pct < Self.atRiskBelow }
+
+    /// The coverage as the Overview prints it beside `atRiskBelow`: one more decimal when
+    /// rounding would land on the line the card compares it with (79.6 never reads "80%").
+    func coverageText(_ format: PercentFormat) -> String {
+        format.text(pct, beside: Self.atRiskBelow)
+    }
+
+    /// `coverageText` without the sign, for a spoken label that adds "%".
+    func coverageNumberText(_ format: PercentFormat) -> String {
+        format.numberText(pct, beside: Self.atRiskBelow)
+    }
 }
 
 // MARK: - Compliance bands

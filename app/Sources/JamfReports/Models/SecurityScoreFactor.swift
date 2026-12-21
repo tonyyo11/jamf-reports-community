@@ -208,6 +208,24 @@ struct SecurityScoreFactor: Sendable, Hashable {
 struct SecurityScoreMeasure: Sendable, Equatable {
     let passing: Int
     let evaluated: Int
+    /// The Macs the factor left out because they did not report it, of `macs`, the Macs it was
+    /// asked of. Both 0 where the unit is not a Mac or nobody is left out (patch compliance;
+    /// an agent, which counts a silent Mac as not connected).
+    let notReported: Int
+    let macs: Int
+
+    init(passing: Int, evaluated: Int, notReported: Int = 0, macs: Int = 0) {
+        self.passing = passing
+        self.evaluated = evaluated
+        self.notReported = notReported
+        self.macs = macs
+    }
+
+    /// More than half the Macs did not report, so `share` is of the few that did: the one
+    /// threshold the report's tiles and the app's control rows use.
+    var mostlyUnreported: Bool {
+        SecurityFleetCounts.mostlyUnreported(notReported: notReported, of: macs)
+    }
 
     /// 0–100; nil when nothing could be judged.
     var share: Double? {
