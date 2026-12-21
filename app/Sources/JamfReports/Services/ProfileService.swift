@@ -348,8 +348,9 @@ enum ProfileService {
     /// (Cocoa 256) on a URL that is itself a link to a folder, and a workspaces folder may be one
     /// (a synced or team folder reached through a link), so the folder behind the link is listed
     /// and each entry is rebuilt under `root` as given: a caller's link checks and messages still
-    /// see the folder's own spelling. Every listing of the workspaces folder goes through here
-    /// (`LinkedWorkspacesRootListingTests` scans for one that does not).
+    /// see the folder's own spelling. Every URL listing of the workspaces folder goes through here
+    /// (`LinkedWorkspacesRootListingTests` scans for one that does not); the two listings by path
+    /// (`workspaceFolders(matching:)`, `SharedConfigPin.profiles`) follow a link already.
     static func rootEntries(
         of root: URL, options: FileManager.DirectoryEnumerationOptions = []
     ) throws -> [URL] {

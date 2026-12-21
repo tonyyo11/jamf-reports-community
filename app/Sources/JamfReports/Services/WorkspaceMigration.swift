@@ -52,6 +52,8 @@ enum WorkspaceMigration {
         } else {
             let list = result.rootUnlistable
                 ? "workspaces folder not listed"
+                : result.rootLinkedToSharedStorage
+                ? "workspaces folder is a link into shared storage"
                 : (result.failedProfiles + result.skippedProfiles).joined(separator: ", ")
             AppLogger.collect.error(
                 "WorkspaceMigration: sentinel NOT stamped — failures: \(list, privacy: .private)"
@@ -109,9 +111,12 @@ enum WorkspaceMigration {
         var skippedProfiles: [String] = []
         /// The workspaces folder is there but could not be listed, so nothing was swept.
         var rootUnlistable = false
+        /// The workspaces folder is a link into shared storage, which a peer could repoint:
+        /// nothing was swept, as a config save is refused there.
+        var rootLinkedToSharedStorage = false
 
         var allSucceeded: Bool {
-            !rootUnlistable && skippedProfiles.isEmpty && profiles.allSatisfy { $0.succeeded }
+            !rootUnlistable && !rootLinkedToSharedStorage && skippedProfiles.isEmpty && profiles.allSatisfy { $0.succeeded }
         }
         var failedProfiles: [String] { profiles.filter { !$0.succeeded }.map { $0.profile } }
     }
@@ -121,13 +126,22 @@ enum WorkspaceMigration {
     @discardableResult
     static func run(
         defaults: UserDefaults = .standard, defaultRoot: URL = WorkspaceRootStore.defaultRoot,
-        lookup: (URL) -> ConfigLoader.Lookup = ConfigLoader.lookup
+        lookup: (URL) -> ConfigLoader.Lookup = ConfigLoader.lookup,
+        isSharedStorage: (URL) -> Bool = { ConfigService.sharedForLinkRefusal($0) }
     ) -> RunResult {
         let root = ProfileService.workspacesRoot()
         // `fileExists` answers false for a lookup that failed as well as for no folder.
         guard ConfigLoader.lookup(root) != .absent else {
             AppLogger.collect.info("WorkspaceMigration: workspaces root absent — skipping")
             return RunResult(profiles: [])
+        }
+        // The sweep writes (chmod, a marker, `mdutil`) wherever the root leads; a link a peer could
+        // repoint is refused here as it is for a config save.
+        do {
+            try ConfigService.rejectLinkedWorkspacesFolder(
+                for: "permission sweep", under: root, isSharedStorage: isSharedStorage)
+        } catch {
+            return RunResult(profiles: [], rootLinkedToSharedStorage: true)
         }
         let found: Discovery
         do {

@@ -63,9 +63,62 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
     func testTheMaintenanceSweepListsTheRootBehindALink() {
         useRoot(link)
         let result = WorkspaceMigration.run(
-            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!)
+            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            isSharedStorage: { _ in false })
         XCTAssertFalse(result.rootUnlistable, "the sweep was never recorded as done and reran")
         XCTAssertEqual(result.profiles.map(\.profile).sorted(), ["alpha", "bravo"])
+    }
+
+    /// A root link that sits in or leads to shared storage is one a peer could repoint, so the sweep
+    /// (it chmods, drops a marker and turns indexing off) stops there, as a config save does. It
+    /// does not count as done: it is the state the sweep was in before the root could be listed.
+    func testTheSweepWritesNothingThroughARootLinkIntoSharedStorage() throws {
+        useRoot(link)
+        let marker = real.appendingPathComponent("alpha/.metadata_never_index")
+        // Only the folder the link leads to counts as shared: the temp folder's own links
+        // (/var, /tmp) must not be what refuses.
+        let target = real.resolvingSymlinksInPath().path
+        let result = WorkspaceMigration.run(
+            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            isSharedStorage: { $0.resolvingSymlinksInPath().path == target })
+        XCTAssertTrue(result.profiles.isEmpty)
+        XCTAssertTrue(result.rootLinkedToSharedStorage)
+        XCTAssertFalse(result.allSucceeded)
+        XCTAssertFalse(fileManager.fileExists(atPath: marker.path), "nothing was written")
+        XCTAssertEqual(result.tightened, 0)
+    }
+
+    /// The same root link with storage that is not shared is swept: the refusal is about where the
+    /// link leads, not that there is a link.
+    func testTheSweepStillRunsThroughARootLinkThatLeadsToLocalStorage() throws {
+        useRoot(link)
+        let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true).path
+        let result = WorkspaceMigration.run(
+            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            isSharedStorage: { $0.resolvingSymlinksInPath().path == elsewhere })
+        XCTAssertFalse(result.rootLinkedToSharedStorage)
+        XCTAssertEqual(result.profiles.map(\.profile).sorted(), ["alpha", "bravo"])
+    }
+
+    /// C-13 on the rebuilt URLs: a link planted inside a linked root still reports itself as a
+    /// link, so neither discovery nor the sweep follows it to a folder outside the root.
+    func testALinkEntryUnderALinkedRootIsStillNeverFollowed() throws {
+        let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true)
+        try fileManager.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try "profiles:\n  jamf_pro: evil\n".write(
+            to: elsewhere.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        try fileManager.createSymbolicLink(
+            at: real.appendingPathComponent("evil"), withDestinationURL: elsewhere)
+        XCTAssertEqual(
+            ProfileService.localOnlyWorkspaces(under: link, cliNames: []).sorted(),
+            ["alpha", "bravo"])
+        useRoot(link)
+        let result = WorkspaceMigration.run(
+            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            isSharedStorage: { _ in false })
+        XCTAssertEqual(result.profiles.map(\.profile).sorted(), ["alpha", "bravo"])
+        XCTAssertFalse(
+            fileManager.fileExists(atPath: elsewhere.appendingPathComponent(".metadata_never_index").path))
     }
 
     func testTheDoctorFindsTheOtherWorkspacesThroughALink() throws {
@@ -102,13 +155,16 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
         // The backups folder's own listing is `root` there: a folder inside one workspace, where a
         // link is refused by design.
         var hits: [String] = []
+        var visited = 0
         for case let url as URL in walker
         where url.pathExtension == "swift" && url.lastPathComponent != "BackupMaintenance.swift" {
+            visited += 1
             let text = try String(contentsOf: url, encoding: .utf8)
             if pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil {
                 hits.append(url.lastPathComponent)
             }
         }
+        XCTAssertGreaterThan(visited, 100, "the scan found the sources")
         XCTAssertEqual(hits, [], "list the root through ProfileService.rootEntries")
     }
 }
