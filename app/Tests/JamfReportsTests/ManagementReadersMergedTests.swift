@@ -552,6 +552,111 @@ final class ManagementReadersMergedTests: XCTestCase {
         ])
     }
 
+    // MARK: - One compliance snapshot
+
+    /// The two spellings and both layouts a compliance snapshot can be saved under, newest
+    /// first by filename stamp: `older` is at `dayOffset` -1 days, `newer` today.
+    private func complianceDir(
+        older: [[String: Any]], newer: [[String: Any]], newerSpelling: String = "device_compliance"
+    ) throws -> URL {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dir = try dataDir(rows)
+        let today = GoldenFleetClock.anchorNoon()
+        let yesterday = GoldenFleetClock.timestamp(
+            dayOffset: -1, hour: 12, minute: 0, relativeTo: today)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "device-compliance", dataDir: dir, at: yesterday, rows: older)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: newerSpelling, dataDir: dir, at: today, rows: newer)
+        return dir
+    }
+
+    /// The workbook, the HTML report and the daily summary choose the newest compliance snapshot
+    /// the same way: newest by stamp across both spellings, and an empty newest list is the
+    /// answer, not a reason to read an older one. Mac 9 is dated only by the older snapshot, so
+    /// none of the three completes it.
+    func testAnEmptyNewestComplianceSnapshotIsTheAnswerInEveryReader() throws {
+        let dating = [complianceRow(9, lastContact: iso(days: -1), managed: true)]
+        let dir = try complianceDir(older: dating, newer: [])
+
+        let all = try sheet(dir)
+        XCTAssertEqual(all.first { $0[0] == "MDM profile expired" },
+                       [0: "MDM profile expired", 1: "0", 2: "1", 3: "Gap"], "the workbook")
+        let pair = try inputs(dir)
+        XCTAssertEqual(pair.1.deviceCompliance.count, 0, "the HTML report reads the empty list")
+        XCTAssertEqual(pair.1.management?.managedCount, 1, "the HTML report")
+        let figures = ReportEngine.managementSummaryFigures(
+            dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+            maxCacheAgeHours: 0, now: Date(), onLine: nil)
+        XCTAssertEqual(
+            figures?.management?.mdmProfileNotExpired, Share(met: 1, of: 1), "the summary")
+    }
+
+    /// The other way round: the newest snapshot dates Mac 9 and the older one, in the other
+    /// spelling, does not; every reader completes it.
+    func testTheNewestComplianceSnapshotOfEitherSpellingCompletesTheMacsInEveryReader() throws {
+        let dating = [complianceRow(9, lastContact: iso(days: -1), managed: true)]
+        let dir = try complianceDir(older: [], newer: dating)
+
+        let all = try sheet(dir)
+        XCTAssertEqual(all.first { $0[0] == "MDM profile expired" },
+                       [0: "MDM profile expired", 1: "1", 2: "2", 3: "Gap"], "the workbook")
+        XCTAssertEqual(try inputs(dir).1.management?.managedCount, 2, "the HTML report")
+        let figures = ReportEngine.managementSummaryFigures(
+            dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+            maxCacheAgeHours: 0, now: Date(), onLine: nil)
+        XCTAssertEqual(
+            figures?.management?.mdmProfileNotExpired, Share(met: 1, of: 2), "the summary")
+    }
+
+    /// A flat `<kind>_<stamp>.json` file beside the data folder is a compliance snapshot too, as
+    /// the workbook and the HTML report read it; the summary reads it and applies the age rule to
+    /// the file it chose: past the limit it counts the Macs from `computers` alone.
+    func testTheSummaryReadsAFlatComplianceSnapshotUnderTheAgeRule() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dir = try dataDir(rows)
+        let threeDaysAgo = GoldenFleetClock.timestamp(
+            dayOffset: -3, hour: 12, minute: 0, relativeTo: GoldenFleetClock.anchorNoon())
+        try GoldenFleetWorkspace.writeJSON(
+            [complianceRow(9, lastContact: iso(days: -4), managed: true)],
+            to: dir.appendingPathComponent(
+                "device-compliance_\(GoldenFleetClock.stamp(threeDaysAgo)).json"))
+        func summary(limit: Int) -> Share? {
+            ReportEngine.managementSummaryFigures(
+                dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+                maxCacheAgeHours: limit, now: Date(), onLine: nil)?.management?
+                .mdmProfileNotExpired
+        }
+        XCTAssertEqual(summary(limit: 0), Share(met: 1, of: 2), "no limit reads the flat file")
+        XCTAssertEqual(summary(limit: 24), Share(met: 1, of: 1), "past the limit it is not read")
+        XCTAssertEqual(try inputs(dir).1.management?.managedCount, 2, "the HTML report")
+    }
+
+    /// A newest compliance snapshot a read refuses is not "no cached data": the workbook says
+    /// so in the run's log, as the HTML report and the summary do, and counts the Macs from
+    /// `computers` alone.
+    func testTheWorkbookSaysAComplianceSnapshotTheReadRefused() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dir = try dataDir(
+            rows, compliance: [complianceRow(9, lastContact: iso(days: -1), managed: true)])
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        let file = folder.appendingPathComponent(try XCTUnwrap(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .first { $0.hasSuffix(".json") }))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o644], ofItemAtPath: file.path) }
+        let run = RunLog()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dir, workbook: Workbook(),
+            onLine: { run.add($0) }, now: Date())
+        try dash.writeManagementHealth()
+        XCTAssertEqual(run.all.map(\.text).filter { $0.contains("device-compliance") }, [
+            "[warn] Management Health: the device-compliance snapshot could not be read; "
+                + "the Macs are counted from the computers snapshot alone.",
+        ])
+    }
+
     // MARK: - Parity with the card
 
     /// The same rows read as the card reads them (`DeviceInventoryService.records`, one per Mac)

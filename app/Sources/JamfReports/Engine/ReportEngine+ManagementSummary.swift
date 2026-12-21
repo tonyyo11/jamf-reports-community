@@ -93,26 +93,27 @@ extension ManagementSummary {
 }
 
 extension ReportEngine {
-    /// The newest `device-compliance` rows under the age rule `computers` is read by, which
+    /// The newest `device-compliance` rows (`CoreDashboard.newestComplianceSnapshot`, the pick the
+    /// workbook and the HTML report make) under the age rule `computers` is read by, which
     /// complete the Macs' dates and flags as on the card. None when the report was not collected
     /// or is past the limit; none, with a line in the run's log, when it is there and does not
-    /// read as a list.
+    /// read as a list. An empty newest list is the answer, not a reason to read an older one.
     private static func managementCompliance(
         dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> [[String: Any]] {
-        for kind in CoreDashboard.complianceKinds {
-            guard let file = try? latestSnapshotURL(
-                kind: kind, dataDir: dataDir,
-                maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours, now: now)
-            else { continue }
-            guard let rows = snapshotRows(BoundedFile.readSnapshotLogged(file)) else {
-                ManagementReport.noteComplianceUnreadable(onLine: onLine)
-                return []
-            }
-            return rows
+        guard let file = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else { return [] }
+        let kind = CoreDashboard.spelling(of: file, in: CoreDashboard.complianceKinds)
+            ?? CoreDashboard.complianceKinds[0]
+        guard (try? requireWithinCacheAge(
+            file, kind: kind, maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours,
+            now: now)) != nil
+        else { return [] }
+        guard let rows = snapshotRows(BoundedFile.readLogged(file, inside: dataDir)) else {
+            ManagementReport.noteComplianceUnreadable(onLine: onLine)
+            return []
         }
-        return []
+        return rows
     }
 
     /// One `ManagementHealth` over the newest `computers` snapshot and the section snapshots,

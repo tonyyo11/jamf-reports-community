@@ -209,38 +209,40 @@ extension HtmlReport {
             sources.append(.init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
             return url
         }
+        /// The newest snapshot of `kinds`, whichever spelling it is saved under, as rows; an empty
+        /// or unreadable newest file is no rows, not a reason to read an older one.
         func rows(_ label: String, _ kinds: [String]) -> [[String: Any]] {
-            for kind in kinds {
-                guard let url = newestSnapshotURL(kind: kind),
-                      let data = BoundedFile.readLogged(url, inside: dataDir),
-                      let parsed = (try? JSONSerialization.jsonObject(with: data))
-                        as? [[String: Any]], !parsed.isEmpty
-                else { continue }
-                sources.append(
-                    .init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
-                return parsed
-            }
-            return []
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir),
+                  let data = BoundedFile.readLogged(url, inside: dataDir),
+                  let parsed = (try? JSONSerialization.jsonObject(with: data))
+                    as? [[String: Any]], !parsed.isEmpty
+            else { return [] }
+            sources.append(.init(
+                label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
+                date: FileManager.snapshotDate(of: url)))
+            return parsed
         }
 
-        /// `device-compliance` as the workbook and the summary read it: a list or a `results`
+        /// `device-compliance` as the workbook and the summary read it: the newest snapshot of
+        /// either spelling (`CoreDashboard.newestComplianceSnapshot`), a list or a `results`
         /// envelope. A file there that is neither is said in the run's log, not read as no rows.
         func complianceRows() -> [[String: Any]] {
-            for kind in CoreDashboard.complianceKinds {
-                guard let url = newestSnapshotURL(kind: kind) else { continue }
-                guard let found = ReportEngine.snapshotRows(
-                    BoundedFile.readLogged(url, inside: dataDir))
-                else {
-                    ManagementReport.noteComplianceUnreadable(onLine: onLine)
-                    return []
-                }
-                guard !found.isEmpty else { continue }
-                sources.append(.init(
-                    label: "Device compliance", kind: kind,
-                    date: FileManager.snapshotDate(of: url)))
-                return found
+            guard let url = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else {
+                return []
             }
-            return []
+            guard let found = ReportEngine.snapshotRows(
+                BoundedFile.readLogged(url, inside: dataDir))
+            else {
+                ManagementReport.noteComplianceUnreadable(onLine: onLine)
+                return []
+            }
+            guard !found.isEmpty else { return [] }
+            sources.append(.init(
+                label: "Device compliance",
+                kind: CoreDashboard.spelling(of: url, in: CoreDashboard.complianceKinds)
+                    ?? CoreDashboard.complianceKinds[0],
+                date: FileManager.snapshotDate(of: url)))
+            return found
         }
 
         inputs.security = rows("Security report", ["security"])

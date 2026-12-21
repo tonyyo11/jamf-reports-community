@@ -12,17 +12,13 @@ extension HtmlReport {
 
     var fleetScope: FleetScope { FleetScope(config: config) }
 
-    /// The rows of the newest `kinds` snapshot that lists any, `[]` when one was read and listed
-    /// none, nil when none could be read: `rows` returns `[]` for an unreadable file and an empty
-    /// one alike, and the keys must tell them apart.
+    /// The rows of the newest `kinds` snapshot (`CoreDashboard.newestSnapshot`), `[]` when it
+    /// lists none, nil when none could be read: `rows` returns `[]` for an unreadable file and
+    /// an empty one alike, and the keys must tell them apart.
     private func scopeRows(_ kinds: [String]) -> [[String: Any]]? {
-        var sawEmpty = false
-        for kind in kinds {
-            guard let rows = ReportEngine.snapshotRows(loadJSONData(kind: kind)) else { continue }
-            if !rows.isEmpty { return rows }
-            sawEmpty = true
+        CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir).flatMap {
+            ReportEngine.snapshotRows(BoundedFile.readLogged($0, inside: dataDir))
         }
-        return sawEmpty ? [] : nil
     }
 
     /// The run's scope, nil with the switch off. The aggregate and its base come from

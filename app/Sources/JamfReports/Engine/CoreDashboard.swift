@@ -2018,7 +2018,7 @@ struct CoreDashboard: Sendable {
         let newestPerKind = [
             ["mobile-devices-list", "mobile_devices_list"],
             ["mobile-device-inventory-details", "mobile_device_inventory_details"],
-        ].compactMap { FileManager.newestSnapshot(among: snapshotCandidates(names: $0)) }
+        ].compactMap { Self.newestSnapshot(names: $0, dataDir: dataDir) }
         guard let source = MobileFleetService.inventorySource(
             among: newestPerKind, inside: dataDir) else { return [] }
         SnapshotManifest.verify(snapshot: source.url, data: source.data)
@@ -2453,7 +2453,7 @@ struct CoreDashboard: Sendable {
 
     /// The stamp of the scan snapshot the sheet reads, for rows an older build wrote.
     private func scanFileStamp(_ kind: String) -> Date? {
-        FileManager.newestSnapshot(among: snapshotCandidates(names: [kind]))
+        Self.newestSnapshot(names: [kind], dataDir: dataDir)
             .flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0) }
     }
 
@@ -2536,7 +2536,7 @@ struct CoreDashboard: Sendable {
     func protectAgentHealth() -> ProtectAgentHealthLoader.Result? {
         protectAgents.value {
             let names = ["protect-computers"]
-            guard let file = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
+            guard let file = Self.newestSnapshot(names: names, dataDir: dataDir)
             else { return nil }
             guard let data = try? loadLatestJSONData(names: names),
                   let rows = try? JSONDecoder().decode(
@@ -4080,7 +4080,7 @@ struct CoreDashboard: Sendable {
         } else {
             // One ordering rule for every reader: filename stamp first, manifest and
             // sync-conflict copies excluded.
-            guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
+            guard let newest = Self.newestSnapshot(names: names, dataDir: dataDir)
             else { throw CoreDashboardError.noCachedData(names: names) }
             snapshotData.urls.withLock { $0[names] = newest }
             url = newest
@@ -4114,8 +4114,9 @@ struct CoreDashboard: Sendable {
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
-    /// kind's own directory, and flat `<name>_*.json` files beside it.
-    private func snapshotCandidates(names: [String]) -> [URL] {
+    /// kind's own directory, and flat `<name>_*.json` files beside it. The one listing the
+    /// workbook, the HTML report and the daily summary choose a snapshot from.
+    static func snapshotCandidates(names: [String], dataDir: URL) -> [URL] {
         var candidates: [URL] = []
         let fm = FileManager.default
         for name in names {
@@ -4137,6 +4138,28 @@ struct CoreDashboard: Sendable {
             }
         }
         return candidates
+    }
+
+    /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
+    /// and sync-conflict copies excluded), across every spelling and both layouts. An empty
+    /// newest file is the answer: no reader skips it for an older one, so the workbook, the HTML
+    /// report and the daily summary never read two different days of one report.
+    static func newestSnapshot(names: [String], dataDir: URL) -> URL? {
+        FileManager.newestSnapshot(among: snapshotCandidates(names: names, dataDir: dataDir))
+    }
+
+    /// The newest `device-compliance` snapshot, whichever spelling it is saved under.
+    static func newestComplianceSnapshot(dataDir: URL) -> URL? {
+        newestSnapshot(names: complianceKinds, dataDir: dataDir)
+    }
+
+    /// The spelling in `names` that `url` is saved under, in its own folder or as a flat
+    /// `<name>_*.json` file; nil when none.
+    static func spelling(of url: URL, in names: [String]) -> String? {
+        names.first {
+            url.deletingLastPathComponent().lastPathComponent == $0
+                || url.lastPathComponent.hasPrefix($0 + "_")
+        }
     }
 
     /// The parsed newest snapshot, decoded once per file for the whole report.
