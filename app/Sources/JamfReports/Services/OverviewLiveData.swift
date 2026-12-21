@@ -191,7 +191,7 @@ enum OverviewLiveDataLoader {
         data.osVersionCount = built.versions
     }
 
-    private static func loadFailingRules(
+    static func loadFailingRules(
         into data: inout OverviewLiveData,
         benchmarks: ComplianceBenchmarksService.Snapshot,
         baseline: ComplianceBaselineConfig?,
@@ -207,6 +207,13 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let baseline, let listColumn = baseline.failuresListColumn else {
+            // A benchmarks read that failed is not "collect Compliance Benchmarks".
+            if let failure = benchmarks.loadError {
+                data.unavailable[.topFailingRules] = OverviewUnavailable(
+                    reason: ComplianceBenchmarksService.text(for: failure),
+                    remedy: failure.rerunCollectionHelps ? .sources : .config)
+                return
+            }
             data.unavailable[.topFailingRules] = OverviewUnavailable(
                 reason: L("Map your compliance failures-list extension attribute (compliance.failures_list_column) in Config, or collect Compliance Benchmarks with a Jamf Platform API profile."),
                 remedy: .config)

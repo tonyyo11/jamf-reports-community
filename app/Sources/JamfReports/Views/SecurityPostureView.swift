@@ -59,12 +59,6 @@ struct SecurityPostureView: View {
         snapshot.loadError == nil
     }
 
-    /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
-    static func errorCommands(_ failure: PostureReadFailure) -> [String] {
-        failure.rerunCollectionHelps
-            ? [L("Re-run collection from Data Sources, then Refresh.")] : []
-    }
-
     @ViewBuilder
     private var content: some View {
         // Shared StaleDataBanner surfaces snapshot freshness above the main content.
@@ -87,7 +81,7 @@ struct SecurityPostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read security data"),
                     message: SecurityPostureService.text(for: failure),
-                    commands: Self.errorCommands(failure),
+                    commands: failure.errorCommands,
                     retry: { reloads += 1 }
                 )
             }

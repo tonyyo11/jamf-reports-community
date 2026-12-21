@@ -54,12 +54,10 @@ final class PostureReadFailureTests: XCTestCase {
     /// a config.yaml it cannot read (collecting needs it too).
     func testTheRerunHintFollowsTheCase() {
         for failure: PostureReadFailure in [.configUnreadable, .folderNotUsed] {
-            XCTAssertEqual(SecurityPostureView.errorCommands(failure), [], "\(failure)")
-            XCTAssertEqual(CompliancePostureView.errorCommands(failure), [], "\(failure)")
+            XCTAssertEqual(failure.errorCommands, [], "\(failure)")
         }
         for failure: PostureReadFailure in [.damaged("a.json may be corrupt"), .unreadable] {
-            XCTAssertEqual(SecurityPostureView.errorCommands(failure).count, 1, "\(failure)")
-            XCTAssertEqual(CompliancePostureView.errorCommands(failure).count, 1, "\(failure)")
+            XCTAssertEqual(failure.errorCommands.count, 1, "\(failure)")
         }
     }
 

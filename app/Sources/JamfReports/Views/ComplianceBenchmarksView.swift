@@ -40,6 +40,9 @@ struct ComplianceBenchmarksView: View {
         case unlockedWithData
         /// A tenant-level integration, which Jamf Account cannot grant Compliance Benchmarks.
         case needsEnvironmentLevel
+        /// The read did not happen (a refused data folder, a link, a damaged file) and no rows
+        /// survived, which is not "no snapshots yet".
+        case unreadable
     }
 
     var body: some View {
@@ -72,7 +75,8 @@ struct ComplianceBenchmarksView: View {
             isDemoMode: workspace.demoMode,
             platformAvailable: platformAvailable,
             hasData: snapshot.totalRules > 0 || snapshot.totalDevices > 0,
-            tenantLevel: platformTenantLevel
+            tenantLevel: platformTenantLevel,
+            unreadable: snapshot.loadError != nil
         )
     }
 
@@ -83,17 +87,21 @@ struct ComplianceBenchmarksView: View {
     ///   probe for the active profile.
     /// - ``hasData``: any cached rule or device data on disk.
     /// - ``tenantLevel``: the profile's integration is tenant level, so collect skips benchmarks.
+    /// - ``unreadable``: the read failed. Rows that did decode still show; with none, the
+    ///   failure is said before any "nothing collected" state, whatever would explain no data.
     static func decideLockState(
         isDemoMode: Bool,
         platformAvailable: Bool,
         hasData: Bool,
-        tenantLevel: Bool = false
+        tenantLevel: Bool = false,
+        unreadable: Bool = false
     ) -> LockState {
         if isDemoMode {
             return hasData ? .unlockedWithData : .unlockedNoData
         }
         guard platformAvailable else { return .locked }
         if hasData { return .unlockedWithData }
+        if unreadable { return .unreadable }
         return tenantLevel ? .needsEnvironmentLevel : .unlockedNoData
     }
 
@@ -108,7 +116,16 @@ struct ComplianceBenchmarksView: View {
             unlockedEmptyCard
         case .needsEnvironmentLevel:
             environmentLevelCard
+        case .unreadable:
+            if let failure = snapshot.loadError {
+                BenchmarksUnreadableCard(failure: failure) { reloads += 1 }
+            }
         case .unlockedWithData:
+            if let failure = snapshot.loadError {
+                InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+                    Text(ComplianceBenchmarksService.text(for: failure))
+                }
+            }
             if snapshot.benchmarks.count > 1 { benchmarkPicker }
             ruleAggregateCard
             // The aggregate card says no rule has a result; a list of empty bars would repeat it.
@@ -522,8 +539,30 @@ struct ComplianceBenchmarksView: View {
     }
 }
 
+/// The card for a Compliance Benchmarks read that did not happen and left no rows: the same
+/// error state as the posture screens, with the sentence for the case.
+private struct BenchmarksUnreadableCard: View {
+    let failure: PostureReadFailure
+    let retry: @MainActor () -> Void
+
+    var body: some View {
+        Card(padding: 24) {
+            ErrorStateView(
+                title: L("Couldn't read compliance benchmarks"),
+                message: ComplianceBenchmarksService.text(for: failure),
+                commands: failure.errorCommands,
+                retry: retry)
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Compliance Benchmarks") { pagePreview(ComplianceBenchmarksView()) }
+#Preview("Compliance Benchmarks: unreadable") {
+    pagePreview(
+        BenchmarksUnreadableCard(failure: .damaged("compliance-rules_2026-12-20.json"), retry: {})
+            .padding(Theme.Metrics.cardPad))
+}
 #Preview("Compliance Benchmarks: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true
