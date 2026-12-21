@@ -123,15 +123,28 @@ final class ScheduledRunRecorder: Sendable {
     private let started: Date
     private let label: String
 
-    /// Returns nil when the label is not a valid LaunchAgent label, when the
-    /// automation directories cannot be created, or when the log file cannot
-    /// be opened — the run proceeds without recording rather than failing.
-    init?(workspace: URL, label: String, now: Date = Date()) {
+    /// Returns nil when the label is not a valid LaunchAgent label, when the workspace is a link
+    /// into shared storage, when the automation directories cannot be created, or when the log
+    /// file cannot be opened — the run proceeds without recording rather than failing.
+    init?(
+        workspace: URL, label: String, now: Date = Date(),
+        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) {
         // Reject labels that fail the LaunchAgent validation so a
         // caller-side omission cannot write to an attacker-influenced path.
         guard LaunchAgentWriter.isValidLabel(label) else { return nil }
         self.started = now
         self.label = label
+
+        // First, before any folder is made or re-moded: the run's own workspace setup refuses a
+        // linked workspace too, but it runs after this record is opened.
+        do {
+            try WorkspacePaths.rejectLinkedWorkspace(
+                workspace, operation: "run log", isSharedStorage: isSharedStorage)
+        } catch {
+            Self.warnUnrecorded("the workspace is a link into shared storage")
+            return nil
+        }
 
         // A symlinked automation/ or logs/ would send run logs wherever a peer pointed it.
         guard let automationDir = WorkspacePaths.confinedFolderOrWarn(
@@ -419,8 +432,12 @@ final class ScheduledRunRecorder: Sendable {
     }
 
     /// Delete recorder-written run logs beyond the newest `keep`, only `label`'s when given.
-    /// Files not matching the recorder naming pattern are never touched.
-    static func pruneRunLogs(in dir: URL, keep: Int, label: String? = nil) {
+    /// Files not matching the recorder naming pattern are never touched. `sparing` is the log a
+    /// recorder holds open: it is neither counted nor deleted, so a caller that prunes after
+    /// opening it passes `keep - 1`. A peer's log dated ahead of ours cannot push it out.
+    static func pruneRunLogs(
+        in dir: URL, keep: Int, label: String? = nil, sparing: URL? = nil
+    ) {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(
             at: dir,
@@ -431,6 +448,7 @@ final class ScheduledRunRecorder: Sendable {
         let runLogs = entries
             .filter { url in
                 let name = url.lastPathComponent
+                guard name != sparing?.lastPathComponent else { return false }
                 return label.map { isLogName(name, of: $0) } ?? isRecorderLogName(name)
             }
             .sorted { lhs, rhs in

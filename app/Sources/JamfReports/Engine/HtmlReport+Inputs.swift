@@ -190,8 +190,8 @@ extension HtmlReport {
             guard source.kind != "snapshots/summaries", let date = source.date else { return nil }
             let tierHours = DataFreshnessHealth.tier(forKind: source.kind)
                 .map { Int($0.staleAfter / 3600) } ?? 0
-            let cutoff = now.addingTimeInterval(-Double(max(limit, tierHours)) * 3600)
-            return date < cutoff ? (source, date) : nil
+            return TrendStore.within(max(limit, tierHours), from: date, to: now)
+                ? nil : (source, date)
         }
         .sorted { $0.1 < $1.1 }
         .map(\.0)

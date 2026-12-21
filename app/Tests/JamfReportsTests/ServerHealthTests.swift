@@ -190,6 +190,8 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertNotNil(stale(48))
         XCTAssertNil(stale(24 * 30))
         XCTAssertNil(stale(nil), "no limit given reads as current")
+        XCTAssertNil(stale(0), "0 is the keep-forever setting, as everywhere else")
+        XCTAssertNil(stale(-1), "so is any limit below 0")
         let health = ServerHealth.load(dataDir: dir, warningDays: 90, now: later, maxAgeHours: 48)
         XCTAssertTrue(ServerHealth.text(for: health.credentials[0].fact).contains("as of 2026-09-21"))
         XCTAssertTrue(health.expiringCredentials.isEmpty, "not a current warning in the report")

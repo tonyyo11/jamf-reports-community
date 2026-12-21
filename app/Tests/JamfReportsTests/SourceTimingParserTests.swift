@@ -500,6 +500,15 @@ final class SourceTimingParserTests: XCTestCase {
             "/JSSResource/JSSResource/policies/category/{id}")
     }
 
+    /// With no start the root is the last Classic root; a value named like it must not move the
+    /// position rule off the root in front of it.
+    func testAValueNamedLikeTheClassicRootDoesNotMoveThePositionRule() {
+        XCTAssertEqual(
+            SourceTimingParser.target(
+                of: "https://h.example/JSSResource/policies/category/JSSResource/createdBy/jdoe"[...])?.path,
+            "/JSSResource/policies/category/JSSResource/{id}/{id}")
+    }
+
     func testAKeptWordIsCappedAndSoIsThePathDepth() {
         let word64 = String(repeating: "a", count: 64)
         XCTAssertEqual(

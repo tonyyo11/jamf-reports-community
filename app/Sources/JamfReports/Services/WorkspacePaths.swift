@@ -606,6 +606,21 @@ enum WorkspacePaths {
         !ConfigLoader.isPresent(workspace.appendingPathComponent("config.yaml"))
     }
 
+    /// The two refusals a writer into `workspace` starts with: the workspaces folder, or the
+    /// workspace folder itself, is a link into shared storage. Reads follow such a link on
+    /// purpose; a write, a delete or a re-mode through one lands wherever a peer pointed it. A
+    /// writer that runs before `createWorkspaceFolders` (the run recorder, the attention log)
+    /// asks here first, so no mode is changed and nothing is written ahead of the refusal.
+    static func rejectLinkedWorkspace(
+        _ workspace: URL, root: URL? = nil, operation: String,
+        isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
+    ) throws {
+        try ConfigService.rejectLinkedWorkspacesFolder(
+            for: operation, under: root ?? workspace.deletingLastPathComponent())
+        try ConfigService.rejectLinkedWorkspaceFolder(
+            workspace.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)
+    }
+
     /// Makes `workspace` (and `root`, the workspaces folder above it, where onboarding owns it)
     /// and its fixed subfolders owner-only, for every path that creates a workspace. A subfolder
     /// goes through `confinedFolder`, which refuses a link at it as every reader of these names
@@ -618,10 +633,9 @@ enum WorkspacePaths {
         at workspace: URL, root: URL? = nil,
         isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
     ) throws {
-        try ConfigService.rejectLinkedWorkspacesFolder(
-            for: "workspace folder setup", under: root ?? workspace.deletingLastPathComponent())
-        try ConfigService.rejectLinkedWorkspaceFolder(
-            workspace.appendingPathComponent("config.yaml"), isSharedStorage: isSharedStorage)
+        try rejectLinkedWorkspace(
+            workspace, root: root, operation: "workspace folder setup",
+            isSharedStorage: isSharedStorage)
         let attrs: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o700))]
         for url in [root, workspace].compactMap({ $0 }) {
             try FileManager.default.createDirectory(

@@ -303,13 +303,13 @@ extension DeploymentHealth {
     }
 
     /// The snapshot's date when it is no longer current: the kind failed since, or it is older
-    /// than `max_cache_age_hours` (`ServerHealth.staleDate`'s rule).
+    /// than `max_cache_age_hours`, 0 or less meaning forever (`ServerHealth.staleDate`'s rule).
     private static func staleDate(failed: Bool, stamp: Date?, now: Date, maxAgeHours: Int?)
         -> Date? {
         guard let stamp else { return nil }
         if failed { return stamp }
         guard let hours = maxAgeHours else { return nil }
-        return now.timeIntervalSince(stamp) > Double(hours) * 3_600 ? stamp : nil
+        return TrendStore.within(hours, from: stamp, to: now) ? nil : stamp
     }
 
     /// A reduced row, each field read on its own; nil for a row with no id.
