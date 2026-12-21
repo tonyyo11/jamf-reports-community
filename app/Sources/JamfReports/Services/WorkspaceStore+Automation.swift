@@ -1195,10 +1195,10 @@ extension WorkspaceStore {
         return code == 0 || code == TickRunner.queuedExitCode
     }
 
-    /// Post ONE overdue digest per day when any schedule is overdue AND the
-    /// workspace's `notify:` webhook is usable. Reuses the attention-styled
-    /// `sendFailed` path (an overdue run is a run-health failure). Skips entirely
-    /// when the config can't be loaded or the webhook is off.
+    /// Post ONE overdue digest per day (and one "Automation is off" card, on its own stamp)
+    /// when any schedule is overdue AND the workspace's `notify:` webhook is usable. Reuses
+    /// the attention-styled `sendFailed` path (an overdue run is a run-health failure). Skips
+    /// entirely when the config can't be loaded or the webhook is off.
     private func maybeNotifyOverdue(issues: [AutomationHealthIssue], profile: String) async {
         let overdue = issues.filter { $0.kind == .overdue || $0.kind == .tickerDisabled }
         guard !overdue.isEmpty else { return }
@@ -1223,15 +1223,16 @@ extension WorkspaceStore {
               let workspace = ProfileService.workspaceURL(for: profile) else { return }
         // Persisted day marker (not an in-memory static): survives relaunch and
         // is visible to a headless process, so the digest fires at most once per
-        // calendar day across both.
+        // calendar day across both. The "Automation is off" card claims its own day: the tick
+        // never sends it, and an overdue digest earlier in the day must not keep it back.
         let today = Self.dayKeyFormatter.string(from: Date())
-        let marker = DayMarker(name: "overdue-notify")
+        let tickerDisabled = overdue.contains { $0.kind == .tickerDisabled }
+        let marker = DayMarker(name: tickerDisabled ? "ticker-off-notify" : "overdue-notify")
         guard !marker.isStamped(today, in: workspace) else { return }
 
         let facts = Self.overdueFacts(
             detail: notify.resolvedDetail, profile: profile, overdue: overdue
         )
-        let tickerDisabled = overdue.contains { $0.kind == .tickerDisabled }
         let title = tickerDisabled
             ? "Automation is off — background item disabled"
             : "Scheduled run overdue — \(overdue.count) schedule"

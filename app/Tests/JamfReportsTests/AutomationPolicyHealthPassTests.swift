@@ -77,8 +77,9 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         await store.refreshAutomationHealth()
     }
 
+    /// The day the "Automation is off" card claimed; the overdue digest has its own stamp.
     private var stampedDay: String? {
-        DayMarker(name: "overdue-notify").lastStampedDay(in: workspace)
+        DayMarker(name: "ticker-off-notify").lastStampedDay(in: workspace)
     }
 
     /// The registration is held, so the item still reads as not registered: a pass now is
@@ -331,18 +332,33 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(WebhookCapture.posted.isEmpty)
     }
 
-    /// Documents the limit the controller left for its own design: one stamp covers both
-    /// cards, so an overdue digest earlier in the day keeps this card back.
-    func testARealOffIsNotSentOnADayAnOverdueDigestAlreadyClaimed() async throws {
+    /// The two cards claim their own day (d9786078 pinned one shared stamp as a limit): an
+    /// overdue digest earlier today does not keep a real off back, and the off card's stamp
+    /// leaves the digest's untouched.
+    func testARealOffIsSentOnADayAnOverdueDigestAlreadyClaimed() async throws {
         DayMarker(name: "overdue-notify").stamp(day: today, in: workspace)
         let registrar = StubTickerRegistrar(status: .requiresApproval)
         let store = makeStore(registrar: registrar)
 
         await store.refreshAutomationHealth()
 
-        XCTAssertEqual(issueKinds, [.tickerDisabled], "the banner still shows it")
-        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+        XCTAssertEqual(issueKinds, [.tickerDisabled])
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertEqual(stampedDay, today)
         XCTAssertEqual(registrar.registerCalls, 0)
+    }
+
+    /// The other way round: the digest is not kept back by the off card's day.
+    func testAnOverdueDigestIsSentOnADayTheOffCardAlreadyWent() async throws {
+        DayMarker(name: "ticker-off-notify").stamp(day: today, in: workspace)
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
+
+        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+
+        XCTAssertEqual(issueKinds, [.overdue])
+        XCTAssertEqual(WebhookCapture.posted.count, 1)
+        XCTAssertEqual(DayMarker(name: "overdue-notify").lastStampedDay(in: workspace), today)
     }
 
     /// A screen wrote the policy and its debounced apply was cancelled: no call ever runs.

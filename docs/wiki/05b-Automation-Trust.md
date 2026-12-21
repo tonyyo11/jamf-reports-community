@@ -211,7 +211,8 @@ CLI still contributes to the digest — it just cannot itself be measured for ov
 
 The once-per-day marker for the overdue digest is a file in the workspace
 (`overdue-notify`), shared across every wake and the GUI, so the digest is sent at most once
-per calendar day no matter which one notices first.
+per calendar day no matter which one notices first. The app's "Automation is off" card has
+its own marker (`ticker-off-notify`), so it still goes out on a day the digest already has.
 
 ### The honest limitation
 
