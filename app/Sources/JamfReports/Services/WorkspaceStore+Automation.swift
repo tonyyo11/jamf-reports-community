@@ -323,20 +323,30 @@ extension WorkspaceStore {
     /// and no root view: without this, a host driven only by `jamf-reports`
     /// would never import its legacy plists and never register the background
     /// item, so its schedules would sit in the store and never fire.
-    nonisolated static func bootstrapTickerHeadless() {
+    nonisolated static func bootstrapTickerHeadless(
+        registrar: any TickerRegistrar = SMAppServiceRegistrar(),
+        waitingUpTo seconds: TimeInterval = LoginItemsCall.limit
+    ) {
         importLegacySchedulesIfNeeded()
         guard currentWantsTicker() else { return }
-        let registrar = SMAppServiceRegistrar()
-        // requiresApproval means the operator already made a Login Items
-        // choice — the GUI banner is where that gets surfaced, not here.
-        guard registrar.status != .requiresApproval else { return }
-        do {
-            try registrar.register()
-        } catch {
-            fputs(
-                "[warn] could not register the background item: "
-                    + "\(error.englishDescription)\n",
-                stderr)
+        // Runs before most commands, so a Login Items call that never answers must not hold
+        // them all: stop waiting and let the command go on.
+        let answered: Void? = LoginItemsCall.run(within: seconds) {
+            // requiresApproval means the operator already made a Login Items
+            // choice — the GUI banner is where that gets surfaced, not here.
+            guard registrar.status != .requiresApproval else { return }
+            do {
+                try registrar.register()
+            } catch {
+                fputs(
+                    "[warn] could not register the background item: "
+                        + "\(error.englishDescription)\n",
+                    stderr)
+            }
+        }
+        if answered == nil {
+            fputs("[warn] the background item did not answer in \(Int(seconds)) s; "
+                + "going on without it\n", stderr)
         }
     }
 
