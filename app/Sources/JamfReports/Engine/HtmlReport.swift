@@ -937,6 +937,15 @@ struct HtmlReport: Sendable {
         return FileManager.newestSnapshot(among: candidates)
     }
 
+    /// The newest `kind` snapshot holds only `null`. Only for a kind whose empty answer is `[]`,
+    /// where `null` is a damaged file: the report says it was not read, not that it found nothing.
+    func newestSnapshotHoldsNull(kind: String) -> Bool {
+        guard let url = newestSnapshotURL(kind: kind),
+              let data = BoundedFile.readLogged(url, inside: dataDir) else { return false }
+        return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
+            .map { $0 is NSNull } ?? false
+    }
+
     /// The `security` snapshot's counts under the workspace's policy (the same fleet the
     /// workbook and summary.json grade by; nil without a decodable summary section) and the
     /// Macs behind its P0 gaps, from one decode.

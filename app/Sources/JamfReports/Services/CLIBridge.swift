@@ -103,7 +103,8 @@ final class CLIBridge {
     }
 
     struct CachedJSONSnapshot: Sendable {
-        /// The file's bytes; a file holding `null` (an empty list) reads as `[]`.
+        /// The file's bytes as saved: a file holding `null` is returned as `null`, which no list
+        /// decode accepts, so a caller says it was not read.
         let data: Data
         /// When it was collected: the filename stamp, else the file's modification time.
         let modified: Date

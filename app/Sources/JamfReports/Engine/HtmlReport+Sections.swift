@@ -449,13 +449,14 @@ extension HtmlReport {
     /// still read.
     func buildAuditEvidence(
         auditFindings: [[String: Any]], platformNotRead: Bool = false,
-        platformStamp: AuditRows.PlatformStamp? = nil
+        platformStamp: AuditRows.PlatformStamp? = nil, auditNotRead: Bool = false
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         guard !auditFindings.isEmpty else {
-            return .omitted(platformNotRead
-                ? "no audit findings in the snapshot; the Platform API checks were not read"
-                : "no audit findings in the snapshot")
+            var why = "no audit findings in the snapshot"
+            if auditNotRead { why += "; the audit snapshot was not read" }
+            if platformNotRead { why += "; the Platform API checks were not read" }
+            return .omitted(why)
         }
 
         // Group by severity, preserving severity display order
@@ -513,6 +514,9 @@ extension HtmlReport {
 
         if platformNotRead {
             parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.platformNotReadNote))</p>", at: 0)
+        }
+        if auditNotRead {
+            parts.insert("<p class=\"note\">\(f.escapeHTML(AuditRows.auditNotReadNote))</p>", at: 0)
         }
         if let platformStamp {
             parts.insert("<p class=\"note\">\(f.escapeHTML(platformStamp.note))</p>", at: 0)

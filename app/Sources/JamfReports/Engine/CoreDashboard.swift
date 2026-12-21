@@ -649,7 +649,7 @@ struct CoreDashboard: Sendable {
             where newestSnapshotUnreadable(names: names) {
             writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
             return
-        } catch CoreDashboardError.nullNotAList {
+        } catch is SnapshotHoldsNullError {
             writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
             return
         }
@@ -772,7 +772,7 @@ struct CoreDashboard: Sendable {
             where newestSnapshotUnreadable(names: names) {
             writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
             return
-        } catch CoreDashboardError.nullNotAList {
+        } catch is SnapshotHoldsNullError {
             writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
             return
         }
@@ -4157,12 +4157,14 @@ struct CoreDashboard: Sendable {
 
     /// A saved snapshot's tree. A `null` file reads as no rows, as `[]` does, except for a kind
     /// whose empty list is never `null` (`ReportEngine.emptyIsNeverNullKinds`): there it is the
-    /// damaged file it is, and throws as it did before `null` read as no rows.
+    /// damaged file it is. It throws a `SnapshotHoldsNullError`, which is not `SheetSkippable`, so
+    /// a sheet that does not catch it fails the sheet and the run is partial, as for any file that
+    /// does not parse.
     private static func parseSnapshot(_ data: Data, kinds: [String]) throws -> Any {
         let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
         guard object is NSNull else { return object }
         guard !kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains) else {
-            throw CoreDashboardError.nullNotAList(names: kinds)
+            throw SnapshotHoldsNullError(names: kinds)
         }
         return [Any]()
     }
@@ -4440,8 +4442,6 @@ struct CoreDashboard: Sendable {
 
 enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
     case noCachedData(names: [String])
-    /// The newest snapshot of a kind whose empty list is `[]` holds `null`: a damaged file.
-    case nullNotAList(names: [String])
     case protectDisabled
     /// No server-health source has landed, so the tab would hold only refusals.
     case noServerHealthData
@@ -4463,9 +4463,17 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
                 return "\(refusal); left out"
             }
             return "No cached jamf-cli snapshot found for: \(names.joined(separator: ", "))"
-        case .nullNotAList(let names):
-            return "The newest \(names.first ?? "?") snapshot holds null instead of a list; left out"
         }
+    }
+}
+
+/// The newest snapshot of a kind whose empty list is `[]` holds `null`: a damaged file. Not a
+/// `CoreDashboardError`, which is `SheetSkippable`: a skipped sheet is an info line, and this
+/// is a failure to say.
+struct SnapshotHoldsNullError: Error, LocalizedError {
+    let names: [String]
+    var errorDescription: String? {
+        "The newest \(names.first ?? "?") snapshot holds null instead of a list"
     }
 }
 

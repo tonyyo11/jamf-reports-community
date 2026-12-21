@@ -2,11 +2,12 @@ import XCTest
 @testable import JamfReports
 
 /// A command can print `null` for an empty list (captured for Jamf School; Jamf Pro's computer
-/// list printed `[]`, so each command is its own case). A list reader treats a saved `null` as
-/// no rows, as it treats `[]`; a reader of an object or of a file the app wrote keeps it
-/// unreadable. Foundation refuses a top-level `null` unless `.fragmentsAllowed` is passed, so
-/// each test here saves the bytes `null` and reads them back the way a screen or a collect
-/// does.
+/// list printed `[]`, so each command is its own case). A listing reader of a command with no
+/// capture still treats a saved `null` as no rows, as it treats `[]`, until a registry of the
+/// commands captured printing it replaces that default; a reader of an object, of an audit or
+/// of a file the app wrote keeps it unreadable. Foundation refuses a top-level `null` unless
+/// `.fragmentsAllowed` is passed, so each test here saves the bytes `null` and reads them back
+/// the way a screen or a collect does.
 class NullListSnapshotCase: XCTestCase {
 
     fileprivate var root: URL!
@@ -68,7 +69,12 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
         for kind in ReportEngine.emptyIsNeverNullKinds.sorted() {
             try save(kind, "null")
             XCTAssertThrowsError(
-                try dashboard().loadLatestJSON(names: [kind]), "\(kind): null is not no rows")
+                try dashboard().loadLatestJSON(names: [kind]), "\(kind): null is not no rows"
+            ) { error in
+                XCTAssertTrue(error is SnapshotHoldsNullError, "\(kind): \(error)")
+                // A skipped sheet is an info line; a damaged file is a failed sheet.
+                XCTAssertFalse(error is SheetSkippable, "\(kind): \(error)")
+            }
             try save(kind, "[]", stamp: "20261202T060000")
             XCTAssertEqual(
                 (try dashboard().loadLatestJSON(names: [kind]) as? [Any])?.count, 0,
@@ -92,6 +98,59 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
             XCTAssertNil(
                 try dashboard().loadLatestTyped(names: [kind], as: [DeviceComplianceRow].self),
                 "\(kind): null is not no rows")
+            try save(kind, "[]", stamp: "20261202T060000")
+            XCTAssertEqual(
+                try dashboard().loadLatestTyped(names: [kind], as: [DeviceComplianceRow].self)?
+                    .count, 0, "\(kind): [] is no rows")
+        }
+    }
+
+    /// The Audit Summary tab: a `null` newest audit fails the sheet (a partial run) instead of
+    /// reading as an audit that found nothing or leaving the tab out with an info line.
+    func testANullAuditFailsTheAuditSummaryTab() throws {
+        try save("audit", "null")
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: Workbook())
+        XCTAssertThrowsError(try dash.writeAuditSummary()) { error in
+            XCTAssertFalse(error is SheetSkippable, "\(error)")
+        }
+    }
+
+    /// The HTML audit section says a `null` newest audit was not read, and shows no findings; an
+    /// audit that saved `[]` is a clean audit and carries no such note.
+    func testTheHtmlAuditNamesANullAuditAsNotRead() throws {
+        try save("audit", "null")
+        let report = HtmlReport(config: try ConfigLoader.loadFromString(""), dataDir: dataDir)
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.auditNotRead)
+        XCTAssertTrue(inputs.auditFindings.isEmpty)
+        XCTAssertEqual(
+            report.buildAuditEvidence(auditFindings: [], auditNotRead: true).omission,
+            "no audit findings in the snapshot; the audit snapshot was not read")
+        let findings: [[String: Any]] = [["name": "No FileVault", "severity": "WARNING"]]
+        XCTAssertTrue(
+            report.buildAuditEvidence(auditFindings: findings, auditNotRead: true).html
+                .contains(AuditRows.auditNotReadNote))
+
+        try save("audit", "[]", stamp: "20261202T060000")
+        let clean = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertFalse(clean.auditNotRead)
+    }
+
+    /// The Devices table's patch-failure source: `null` is a damaged file named in the load's
+    /// warnings, not a scan with no failures; `[]` is a clean scan.
+    func testTheDevicesPatchFailureReaderRefusesANullFile() throws {
+        let file = dataDir.appendingPathComponent("patch-device-failures_20261201T060000.json")
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        for (text, reads) in [("null", false), ("[]", true)] {
+            try Data(text.utf8).write(to: file)
+            var merger = DeviceRecordMerger()
+            var warnings: [String] = []
+            XCTAssertEqual(
+                DeviceInventoryService.loadPatchFailures(
+                    file, root: dataDir, into: &merger, warnings: &warnings),
+                reads, text)
+            XCTAssertEqual(warnings.isEmpty, reads, "\(text): \(warnings)")
         }
     }
 

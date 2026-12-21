@@ -77,6 +77,11 @@ enum AuditRows {
     static let platformNotReadNote =
         "The Platform API checks are not in these findings: their snapshot is missing or could not be read."
 
+    /// Shown where the newest `pro audit` snapshot holds `null`: its empty answer is `[]`, so the
+    /// file is damaged, not an audit that found nothing.
+    static let auditNotReadNote =
+        "The newest audit snapshot holds null instead of a list, so its findings are not in this report."
+
     /// When the `audit-platform` snapshot was saved, and whether a later run of it failed: a
     /// failed run leaves the old snapshot on disk, so its counts would read as current.
     struct PlatformStamp: Equatable {

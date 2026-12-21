@@ -51,6 +51,8 @@ extension HtmlReport {
         var auditFindings: [[String: Any]] = []
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
+        /// The newest `audit` snapshot holds `null`, not the `[]` an empty audit saves.
+        var auditNotRead = false
         /// When the Platform checks were saved, and whether a later run failed.
         var platformAuditStamp: AuditRows.PlatformStamp?
         var eaRows: [EAResultRow]?
@@ -279,6 +281,7 @@ extension HtmlReport {
                 "Update device failures", ["update-device-failures", "update-failures"],
                 scan: "update"))
         inputs.auditFindings = rows("Audit", ["audit-findings", "audit"])
+        inputs.auditNotRead = newestSnapshotHoldsNull(kind: "audit")
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
             // file is neither: the empty answer is `[]`, so `null` is not read.

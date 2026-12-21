@@ -102,10 +102,10 @@ final class NullListMobileReaderTests: NullListSnapshotCase {
     }
 }
 
-/// Health Audit and the per-device scan: the lists jamf-cli prints (`duplicate-serials`, the
-/// `computers` list the scan reads) take `null` as no rows. The scan's own kinds are written by
-/// the app from an encoder, which prints `[]`, so a `null` there is not jamf-cli's empty list and
-/// stays unreadable.
+/// Health Audit and the per-device scan: the `computers` list the scan reads takes `null` as no
+/// rows, as every listing of a command with no capture does. `duplicate-serials` is a verdict
+/// with no captured empty form, and the scan's own kinds are written by the app from an encoder,
+/// which prints `[]`: a `null` in either is unreadable.
 final class NullListScanReaderTests: NullListSnapshotCase {
 
     /// `duplicate-serials` has no captured empty form, and "no duplicates" is a verdict the screen
@@ -277,6 +277,12 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
         }
         XCTAssertFalse(try chartExists("null"))
         XCTAssertFalse(try chartExists("[]"))
+        // Control: with no inventory summary at all the fallback bar draws, so the two above are
+        // a chart that was refused, not one that never draws.
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        XCTAssertNotNil(
+            ReportEngine(config: ReportConfig().withDefaults(), dataDir: dataDir)
+                .osAdoptionBarData(summaries: [day]))
     }
 
     func testTheExtensionAttributeSheetsDoNotWarnForANullDefinitionList() throws {

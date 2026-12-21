@@ -252,7 +252,8 @@ extension HtmlReport {
             return buildAuditEvidence(
                 auditFindings: inputs.auditFindings,
                 platformNotRead: inputs.platformAuditNotRead,
-                platformStamp: inputs.platformAuditStamp)
+                platformStamp: inputs.platformAuditStamp,
+                auditNotRead: inputs.auditNotRead)
         case .patchBar:
             return buildPatchChart(patchStatus: inputs.patchStatus)
         case .patchQueue: return buildPatchQueue(patchStatus: inputs.patchStatus)
