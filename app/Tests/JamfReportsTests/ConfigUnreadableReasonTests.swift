@@ -565,6 +565,54 @@ final class ConfigUnreadableReasonTests: XCTestCase {
             try environmentCard(result).rows.filter(\.pinNeedsConfirming).map(\.slot), [.protect])
     }
 
+    // MARK: - Other screens that say why a config.yaml did not read
+
+    /// The From config.yaml tab is the active workspace's own file: the reason and the repair,
+    /// and no path (the loader's own text for these names it).
+    func testTheFromFileTabSaysWhyWithoutAPath() throws {
+        for shape in shapes where ![.missing, .notYAML].contains(shape) {
+            try plant(shape)
+            guard case .unavailable(let text) = ConfigFileReading.read(at: configURL) else {
+                XCTFail("\(shape): nothing to show"); continue
+            }
+            XCTAssertEqual(text, shape.screen, "\(shape)")
+            assertNoPath(text, "\(shape)")
+        }
+    }
+
+    /// A merge names ANOTHER workspace's file. Restore default config restores the one open in
+    /// the app, so the sentence gives the reason alone, with the workspace's name and no path.
+    func testAMergeNamesWhyAnotherWorkspacesConfigDidNotReadAndOffersNoRestore() throws {
+        for shape in [Shape.tooLarge, .notUTF8] {
+            for name in ["Cloud", "OnPrem"] {
+                let folder = root.appendingPathComponent(name, isDirectory: true)
+                try? fileManager.removeItem(at: folder)
+                try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+                try "".write(
+                    to: folder.appendingPathComponent("config.yaml"), atomically: true,
+                    encoding: .utf8)
+            }
+            let source = root.appendingPathComponent("Cloud/config.yaml")
+            try? fileManager.removeItem(at: source)
+            switch shape {
+            case .tooLarge:
+                try Data(repeating: 0x23, count: ConfigLoader.maxConfigBytes + 1).write(to: source)
+            default: try Data([0xFF, 0xFE, 0xFD, 0x00]).write(to: source)
+            }
+            XCTAssertThrowsError(
+                try WorkspaceMergePlan.make(source: "Cloud", target: "OnPrem", root: root),
+                "\(shape)"
+            ) { error in
+                guard case WorkspaceMergePlan.PlanError.unreadable(let area, let reason) = error
+                else { return XCTFail("\(shape): \(error)") }
+                XCTAssertEqual(area, "config", "\(shape)")
+                XCTAssertEqual(reason, "Cloud/config.yaml: " + shape.reason, "\(shape)")
+                XCTAssertFalse(reason.contains("Restore default"), "\(shape): \(reason)")
+                assertNoPath(reason, "\(shape)")
+            }
+        }
+    }
+
     // MARK: - A Confirm pressed after the file broke
 
     func testAConfirmShownBeforeTheFileBrokeSaysItCouldNotBeRead() throws {

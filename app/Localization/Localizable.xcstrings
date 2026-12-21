@@ -181471,46 +181471,6 @@
         }
       }
     },
-    "config.yaml could not be read: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido leer config.yaml: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile leggere config.yaml: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yamlを読み取れませんでした: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível ler o config.yaml: %@"
-          }
-        }
-      }
-    },
     "config.yaml could not be read; Jamf Pro is not backed up here (%@). Fix the file in Config Doctor, then choose." : {
       "localizations" : {
         "de" : {
