@@ -1117,6 +1117,51 @@ private func configRefusalLine(_ error: Error) -> String {
 /// masked as a shared log is (the home folder's user name, a host, an address) before it is
 /// escaped; no profile is seeded, because the profile and workspace names are what the person
 /// reads `check` for.
+/// `jamf-reports treat-as-shared`: lists what this Mac's first pin for a workspace that looks
+/// local would hold, and saves it only with `apply`. Nothing in config.yaml changes.
+func runTreatAsShared(
+    profile: String, apply: Bool, appSupport: URL = AppSupport.directory()
+) -> Int32 {
+    guard ProfileService.isValid(profile), let workspace = ProfileService.workspaceURL(for: profile)
+    else {
+        checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
+                  to: .standardError)
+        return 1
+    }
+    let shown: SharedConfigPin.TreatAsShared?
+    do {
+        shown = try SharedConfigPin.previewTreatAsShared(profile: profile, appSupport: appSupport)
+    } catch {
+        checkLine("[error] config.yaml cannot be read, so there is nothing to pin. "
+            + "`jamf-reports check --profile \(profile)` says why.", to: .standardError)
+        return 1
+    }
+    guard let shown else {
+        checkLine("[ok] This Mac already pins \(ConfigSchema.displayText(profile)); nothing to do.")
+        return 0
+    }
+    checkLine(ConfigDoctorService.treatAsSharedLines(shown, workspace: workspace)
+        .joined(separator: "\n\n"))
+    guard apply else {
+        checkLine("Nothing was saved. Run again with --apply to pin this workspace on this Mac: "
+            + "config.yaml is not changed, nothing is confirmed, and the pin stays.")
+        return 0
+    }
+    do {
+        try SharedConfigPin.treatAsShared(profile: profile, shown: shown, appSupport: appSupport)
+    } catch SharedConfigPin.ConfirmError.changedSinceShown {
+        checkLine("[error] What would be held changed while this ran; nothing was saved. "
+            + "Run it again.", to: .standardError)
+        return 1
+    } catch {
+        checkLine("[error] The pin was not saved: \(error.englishDescription)", to: .standardError)
+        return 1
+    }
+    checkLine("[ok] \(ConfigSchema.displayText(profile)) is pinned on this Mac. Held values "
+        + "wait for a Confirm in Config Doctor.")
+    return 0
+}
+
 private func checkLine(_ text: String, to stream: FileHandle = .standardOutput) {
     let shared = LogRedactor.redactedForSharing(text, profile: nil)
     CLIRun.write(CLIRun.terminalSafe(shared) + "\n", to: stream)

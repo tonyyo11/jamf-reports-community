@@ -37,6 +37,9 @@ enum DoctorAction: Sendable, Equatable {
     /// Remove account names from the workspace's saved snapshots, after a confirmation
     /// (`WorkspaceStore.requestAccountNameReduce`).
     case reduceAccountNames(profile: String)
+    /// Save this Mac's first pin for a workspace that looks local, after a confirmation, only
+    /// while what it would hold is still what the row listed (`SharedConfigPin.treatAsShared`).
+    case treatAsShared(SharedConfigPin.TreatAsShared)
 }
 
 /// The full result of a config-doctor run, with per-severity counts.

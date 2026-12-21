@@ -169,6 +169,21 @@ struct Check: AsyncParsableCommand {
     }
 }
 
+struct TreatAsSharedCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "treat-as-shared",
+        abstract: "Pin a workspace's config.yaml on this Mac as shared, for a folder other people "
+            + "reach in a way the app cannot detect. Lists what it would hold; saves only with "
+            + "--apply.")
+    @Option(help: "Workspace profile slug.") var profile: String
+    @Flag(help: "Save the pin. Without it, only the list is printed.") var apply = false
+
+    func run() async throws {
+        CLIRun.requireValidProfile(profile)
+        Foundation.exit(runTreatAsShared(profile: profile, apply: apply))
+    }
+}
+
 /// `jamf-reports verify <stem>.manifest.json`: read-only, so it takes no lock and no profile.
 struct Verify: AsyncParsableCommand {
     static let configuration = CommandConfiguration(

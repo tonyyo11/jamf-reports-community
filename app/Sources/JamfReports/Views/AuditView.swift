@@ -243,6 +243,8 @@ struct AuditView: View {
 
     // Config Doctor (EPIC #182) — third "Config" segment.
     @State private var doctorReport: DoctorReport?
+    /// The save the confirmation dialog asks about; set by the Config Doctor row's button.
+    @State private var pendingTreatAsShared: SharedConfigPin.TreatAsShared?
 
     /// `selectedTab` lets a preview open the Hygiene tab.
     init(selectedTab: Int = 0) { _selectedTab = State(initialValue: selectedTab) }
@@ -434,6 +436,16 @@ struct AuditView: View {
         } message: { pending in
             Text(Self.accountNameReduceMessage(pending))
         }
+        .confirmationDialog(
+            L("Treat this workspace as shared on this Mac?"),
+            isPresented: treatAsSharedConfirmation, titleVisibility: .visible,
+            presenting: pendingTreatAsShared
+        ) { shown in
+            Button(L("Treat as shared")) { runTreatAsShared(shown) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(Self.treatAsSharedMessage)
+        }
     }
 
     private var header: some View {
@@ -566,6 +578,8 @@ struct AuditView: View {
             }
         case .reduceAccountNames(let profile):
             Task { await workspace.requestAccountNameReduce(profile: profile) }
+        case .treatAsShared(let shown):
+            pendingTreatAsShared = shown
         }
     }
 
@@ -623,6 +637,23 @@ struct AuditView: View {
             ? L("this workspace's data folder")
             : ConfigSchema.fullDisplayText(pending.dataFolder).text
         return L("This cannot be undone. It removes account names and purchasing details from the saved computer, mobile device, app and profile status and enrollment snapshots in \(folder), which other Macs read, from the copies retention moved to the workspace's archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared iPad users, the management account's name, real names, phone numbers, positions, rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and purchasing details (on Macs, all but the PO date). The assigned user's username and email stay. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached.")
+    }
+
+    nonisolated static let treatAsSharedMessage = L("This Mac will hold what the row lists until you confirm it, and will hold any later change to a pinned value too. It stays pinned on this Mac: there is no way back from the app. config.yaml is not changed and nothing is confirmed.")
+
+    private var treatAsSharedConfirmation: Binding<Bool> {
+        Binding(
+            get: { pendingTreatAsShared != nil },
+            set: { if !$0 { pendingTreatAsShared = nil } })
+    }
+
+    /// The confirmation's button: saves the pin for the workspace shown, only while what it would
+    /// hold is still what the row listed.
+    private func runTreatAsShared(_ shown: SharedConfigPin.TreatAsShared) {
+        let profile = workspace.profile
+        answerSharedConfig(success: L("This workspace is now pinned on this Mac")) {
+            try SharedConfigPin.treatAsShared(profile: profile, shown: shown)
+        }
     }
 
     private var accountNameReduceConfirmation: Binding<Bool> {
@@ -2287,6 +2318,7 @@ private struct DoctorRowView: View {
         case .acknowledgeFirstSightReview(let entries):
             entries.count > 1 ? L("Confirm all") : L("Confirm")
         case .reduceAccountNames: L("Remove account names…")
+        case .treatAsShared: L("Treat this workspace as shared on this Mac…")
         }
     }
 
@@ -2461,6 +2493,26 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     return Card(padding: 0) {
         DoctorRowView(
             row: firstSightPreviewRow([(url, ""), (logo, note)]), onAction: { _ in })
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+#Preview("Config Doctor, treat this workspace as shared") {
+    let logo = SharedConfigPin.Drift(
+        key: .brandingLogoPath, pinned: "", current: "\"/Library/Branding/logo.png\"",
+        currentToken: "/Library/Branding/logo.png", pinnedIsNote: true)
+    let url = SharedConfigPin.ReviewEntry(
+        key: .notifyURL, current: "\"hooks.example.com (a1b2c3d4)\"", currentToken: "a1b2c3d4")
+    let shown = SharedConfigPin.TreatAsShared(held: [logo], review: [url])
+    let workspace = URL(fileURLWithPath: "/workspace")
+    return Card(padding: 0) {
+        DoctorRowView(
+            row: ConfigDoctorService.treatAsSharedRow(shown, workspace: workspace),
+            onAction: { _ in })
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

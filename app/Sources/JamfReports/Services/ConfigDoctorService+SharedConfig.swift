@@ -20,6 +20,68 @@ extension ConfigDoctorService {
             return [parseRow(detail: text.detail, hint: text.hint)]
         }
         return driftRows(check) + firstSightReviewRows(check)
+            + treatAsSharedRows(check, profile: profile, appSupport: appSupport)
+    }
+
+    /// A workspace the app does not see as shared and this Mac holds no pin for gets one `.pass`
+    /// row that lists what "Treat this workspace as shared on this Mac" would hold and carries
+    /// the button; a `.pass` row keeps it out of `check --json` and the warning count. Once saved,
+    /// a pin on a folder the app still does not see as shared gets a row saying it stays pinned
+    /// on this Mac, so the state is not invisible.
+    private static func treatAsSharedRows(
+        _ check: SharedConfigPin.Check, profile: String, appSupport: URL
+    ) -> [DoctorRow] {
+        guard let workspace = check.workspace, check.unreadableConfig == nil else { return [] }
+        if check.isLocal {
+            guard let shown = try? SharedConfigPin.previewTreatAsShared(
+                profile: profile, appSupport: appSupport) else { return [] }
+            return [treatAsSharedRow(shown, workspace: workspace)]
+        }
+        guard check.pinned != nil,
+              !CloudStorage.isSharedStorage(workspace),
+              ConfigLoader.sharedWorkspaceSwitch(workspace: workspace) != .enabled
+        else { return [] }
+        return [DoctorRow(
+            id: "shared_config.pinned_here",
+            severity: .pass,
+            title: L("Pinned on this Mac, though the folder is not seen as shared"),
+            detail: L("This Mac pins this workspace's config.yaml, so a changed value that matters waits for your Confirm. The app does not see the folder as shared: the pin came from treating it as shared, or from a time it looked shared. It stays pinned on this Mac."),
+            hint: nil)]
+    }
+
+    /// The row for a workspace this Mac does not pin and the app does not see as shared.
+    static func treatAsSharedRow(_ shown: SharedConfigPin.TreatAsShared, workspace: URL) -> DoctorRow {
+        DoctorRow(
+            id: "shared_config.treat_as_shared",
+            severity: .pass,
+            title: L("Not treated as a shared workspace on this Mac"),
+            detail: ([L("The app does not see this folder as shared, so a change to config.yaml by someone else takes effect on the next run. If other people write to it in a way the app cannot detect (File Sharing from this Mac, a sync tool that leaves no marker), treat it as shared: this Mac then holds what it holds the first time it sees a shared workspace.")]
+                + treatAsSharedLines(shown, workspace: workspace)).joined(separator: "\n\n"),
+            hint: L("It stays pinned on this Mac once saved. config.yaml is not changed and nothing is confirmed; a changed value waits for your Confirm."),
+            action: .treatAsShared(shown))
+    }
+
+    /// What saving would hold, then what it keeps in use, each key with its value and where a
+    /// folder lands, in the words of the drift and review rows.
+    static func treatAsSharedLines(
+        _ shown: SharedConfigPin.TreatAsShared, workspace: URL
+    ) -> [String] {
+        let held = shown.held.map {
+            ([$0.key.rawValue, L("  held: \(sharedConfigValue($0.current))")]
+                + landsLine(of: $0.key, current: $0.current, workspace: workspace))
+                .joined(separator: "\n")
+        }
+        let review = shown.review.map { reviewText($0, workspace: workspace) }
+        var lines: [String] = []
+        if !held.isEmpty {
+            lines.append(L("Held until you confirm it, so every run and screen on this Mac uses the safe value:"))
+            lines += held
+        }
+        if !review.isEmpty {
+            lines.append(L("Kept in use, and listed once for you to review:"))
+            lines += review
+        }
+        return lines.isEmpty ? [L("Nothing in config.yaml is held now.")] : lines
     }
 
     private static func driftRows(_ check: SharedConfigPin.Check) -> [DoctorRow] {

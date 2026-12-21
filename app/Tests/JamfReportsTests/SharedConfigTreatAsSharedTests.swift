@@ -135,6 +135,64 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertFalse(storeExists)
     }
 
+    // MARK: - The Config Doctor rows
+
+    private func rows() -> [DoctorRow] {
+        ConfigDoctorService.sharedConfigRows(profile: profile, appSupport: appSupport)
+    }
+
+    func testALocalWorkspaceGetsOnePassRowThatListsWhatItWouldHoldAndCarriesTheAction() throws {
+        try write(try proConfig())
+        let row = try XCTUnwrap(rows().first { $0.id == "shared_config.treat_as_shared" })
+        XCTAssertEqual(row.severity, .pass, "a pass row stays out of check --json and the warn count")
+        XCTAssertTrue(row.detail.contains(Key.brandingLogoPath.rawValue))
+        XCTAssertTrue(row.detail.contains(Key.notifyURL.rawValue))
+        XCTAssertFalse(row.detail.contains("hooks.example.com/a"), "the webhook is never shown")
+        guard case .treatAsShared(let shown)? = row.action else { return XCTFail("no action") }
+        XCTAssertEqual(shown.held.map(\.key), [.brandingLogoPath])
+        XCTAssertFalse(storeExists, "showing the row saves nothing")
+    }
+
+    func testAConfigThatCannotBeReadGetsNoTreatRow() {
+        XCTAssertNil(rows().first { $0.id == "shared_config.treat_as_shared" })
+    }
+
+    func testAfterSavingTheRowSaysItStaysPinnedOnThisMac() throws {
+        try write(try proConfig())
+        try SharedConfigPin.treatAsShared(
+            profile: profile, shown: try XCTUnwrap(preview()), appSupport: appSupport)
+        let after = rows()
+        XCTAssertNil(after.first { $0.id == "shared_config.treat_as_shared" })
+        let row = try XCTUnwrap(after.first { $0.id == "shared_config.pinned_here" })
+        XCTAssertEqual(row.severity, .pass)
+        XCTAssertTrue(row.detail.contains("stays pinned on this Mac"))
+        XCTAssertNotNil(after.first { $0.id == "shared_config.drift" }, "the held logo still waits")
+    }
+
+    func testAWorkspaceThatSaysItIsSharedHasNeitherRow() throws {
+        try write("shared_workspace:\n  enabled: true\n")
+        let all = rows()
+        XCTAssertNil(all.first { $0.id == "shared_config.treat_as_shared" })
+        XCTAssertNil(all.first { $0.id == "shared_config.pinned_here" })
+    }
+
+    // MARK: - The CLI command
+
+    func testTheCommandListsWithoutApplyAndSavesWithIt() throws {
+        try write(try proConfig())
+        XCTAssertEqual(runTreatAsShared(profile: profile, apply: false, appSupport: appSupport), 0)
+        XCTAssertFalse(storeExists)
+        XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 0)
+        XCTAssertTrue(storeExists)
+        XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 0,
+                       "already pinned is not an error")
+    }
+
+    func testTheCommandRefusesAConfigThatCannotBeReadAndSavesNothing() {
+        XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 1)
+        XCTAssertFalse(storeExists)
+    }
+
     // MARK: - One test per product where the config shape differs
 
     func testAJamfSchoolWorkspaceListsItsWebhook() throws {
