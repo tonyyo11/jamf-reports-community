@@ -676,6 +676,8 @@ versions in this repository map to git tags.
 - The Security coverage row's Unmanaged left out figure links to Devices whenever its list holds Macs, including when nothing is left out and a kept Mac's own flag says unmanaged.
 - A Mac row that carries both a top-level ID and a general ID is placed by the same ID in the Unmanaged keys and in Devices; the top-level one is read first, as the dates already did.
 - A scheduled run that cannot write its run log (the account cannot open the workspace's logs folder) now raises a Needs attention item, "This run could not write its run log", where it left no Run History entry and no trace. The next run that records clears it.
+- The HTML report's "Older data" line now judges the mobile devices list by the date in its file name, as it does every other source. A copy re-saved by a sync no longer hides an old list or flags a recent one.
+- The workbook's Compliance Posture sheet now explains "Not counted" under the default security policy too, with a line under the table, not only when a control's grading was changed.
 
 ## [2.12.0] - 2026-11-23
 
