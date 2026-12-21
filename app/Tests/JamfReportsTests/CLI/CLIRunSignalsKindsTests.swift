@@ -108,6 +108,17 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         XCTAssertEqual(outcome.exitCode(passthrough: 0), 7)
     }
 
+    /// The `backup` command's closing path for a Jamf Pro part held back because config.yaml
+    /// could not be read: the line the bridge writes makes the run Partial, exit 7 and a
+    /// `partial` record, though nothing was kept.
+    func testAHeldBackJamfProPartIsPartialAndExits7() async throws {
+        let (outcome, json) = try await finishedBackup(
+            code: 0, keptNothing: true, partialLine: ProBackup.partialLine(for: .unreadable))
+        XCTAssertEqual(outcome, .partial)
+        XCTAssertEqual(json["outcome"] as? String, "partial")
+        XCTAssertEqual(outcome.exitCode(passthrough: 0), 7)
+    }
+
     func testJamfCLIsOwnSevenIsRecordedFailedAndAPassesThrough() async throws {
         let (outcome, json) = try await finishedBackup(code: 7, keptNothing: false)
         XCTAssertEqual(outcome, .failed)

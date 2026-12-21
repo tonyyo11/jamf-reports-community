@@ -2435,8 +2435,8 @@ try await ReportEngine.inventoryCSV(
 
     /// Decides whether this backup includes Jamf Pro (`ProBackup.plan`), logs what that means
     /// and keeps the Needs-attention item in step. Returns the skip when it is skipped. A skip
-    /// is never a failure (no `[error]`); it is Partial only when nobody has decided yet or the
-    /// decision waits for a Confirm.
+    /// is never a failure (no `[error]`); it is Partial only when nobody has decided yet, the
+    /// decision waits for a Confirm, or config.yaml cannot be read.
     /// The Jamf Pro synced-storage decision and what the caller logs with it: the plan, where
     /// the workspace is shared, and why config.yaml did not decode.
     private nonisolated static func proBackupPlan(
@@ -2445,11 +2445,11 @@ try await ReportEngine.inventoryCSV(
         let read = ProBackup.readConfig(profile: profile)
         let config = read.config
         let decodeFailure = read.failure
-        // A config.yaml that does not decode says the folder is shared only through its raw
-        // `shared_workspace.enabled`; the storage and this Mac's pin say it too.
+        // A config.yaml the app cannot read leaves the folder's sharing unknown, and unknown
+        // counts as shared (`plan` then skips); the storage and this Mac's pin say it too.
         let place = BackupMaintenance.sharedStorageDescription(
             backupsRoot, profile: profile, volumeIsLocal: CloudStorage.isOnLocalVolume,
-            unreadableConfigIsShared: false, pinnedIsShared: true)
+            pinnedIsShared: true)
         let setting: ProBackup.Setting = place == nil || decodeFailure != nil ? .notChosen
             : SharedConfigPin.proBackupSetting(
                 config?.backup?.proOnSyncedStorage, profile: profile)
@@ -2479,13 +2479,17 @@ try await ReportEngine.inventoryCSV(
             let full = reason + (detail.map { ": \($0)" } ?? "")
             onLine(.init(timestamp: Date(), level: .warn, text: ProBackup.skipLine(reason: full)))
             if kind.makesRunPartial {
-                onLine(.init(timestamp: Date(), level: .warn, text: ProBackup.partialLine))
+                onLine(.init(timestamp: Date(), level: .warn,
+                             text: ProBackup.partialLine(for: kind)))
             }
-            if kind == .asking {
+            switch kind {
+            case .asking:
                 AttentionLog.raise(
                     .proBackupChoiceNeeded,
                     ProBackup.choiceNeededMessage(place: place, runsLeft: nil))
-            } else {
+            case .unreadable:
+                AttentionLog.raise(.proBackupChoiceNeeded, ProBackup.unreadableChoiceMessage)
+            case .declined, .awaitingConfirmation:
                 AttentionLog.clear(.proBackupChoiceNeeded)
             }
             return ProSkip(reason: reason, isPartial: kind.makesRunPartial)

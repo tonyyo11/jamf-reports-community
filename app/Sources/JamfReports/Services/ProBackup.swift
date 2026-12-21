@@ -43,15 +43,23 @@ enum ProBackup {
 
     /// Why a skipped Jamf Pro part is skipped, which decides what the run says about it.
     enum SkipKind: Sendable, Equatable {
-        /// The operator said no (or config.yaml cannot be read): a decision, so the run is not
-        /// Partial and nothing needs attention.
+        /// The operator said no: a decision, so the run is not Partial and nothing needs
+        /// attention.
         case declined
         /// Not chosen yet: Partial, with a Needs-attention item.
         case asking
         /// The operator wants it but this Mac has not confirmed it: Partial.
         case awaitingConfirmation
+        /// config.yaml cannot be read, so there is no choice to follow: not a decision, so
+        /// Partial with a Needs-attention item that names the file, until it reads again.
+        case unreadable
 
-        var makesRunPartial: Bool { self != .declined }
+        var makesRunPartial: Bool {
+            switch self {
+            case .declined: false
+            case .asking, .awaitingConfirmation, .unreadable: true
+            }
+        }
     }
 
     enum Plan: Equatable {
@@ -82,7 +90,7 @@ enum ProBackup {
             return .skip(
                 reason: "this workspace is \(place), and config.yaml could not be read, so the "
                     + "Jamf Pro backup choice is unknown",
-                kind: .declined)
+                kind: .unreadable)
         case .allowed:
             return .runOnSyncedStorage(place: place)
         case .declined:
@@ -112,8 +120,17 @@ enum ProBackup {
 
     /// The `[partial]` line that makes the run Partial (a skip is not a failure: no `[error]`,
     /// no failure record, and backup mode never retries).
-    static let partialLine =
-        "[partial] Jamf Pro configuration is not backed up; the choice is set in Backups"
+    static func partialLine(for kind: SkipKind) -> String {
+        kind == .unreadable
+            ? "[partial] Jamf Pro configuration is not backed up; config.yaml could not be read"
+            : "[partial] Jamf Pro configuration is not backed up; the choice is set in Backups"
+    }
+
+    /// The Needs-attention text while config.yaml cannot be read. Fixed: the error names a path,
+    /// and stays in the log line.
+    static let unreadableChoiceMessage =
+        "Jamf Pro backups are held back: config.yaml could not be read, so the backup choice "
+        + "is unknown. Repair the file, or run Config Doctor"
 
     static func choiceNeededMessage(place: String, runsLeft: Int?) -> String {
         let tail = runsLeft.map {
@@ -144,7 +161,7 @@ enum ProBackup {
               let place = BackupMaintenance.sharedStorageDescription(
                 workspace.appendingPathComponent("backups", isDirectory: true),
                 profile: profile, volumeIsLocal: CloudStorage.isOnLocalVolume,
-                unreadableConfigIsShared: false, pinnedIsShared: true, appSupport: appSupport)
+                pinnedIsShared: true, appSupport: appSupport)
         else { return nil }
         return SyncedStorageChoice(
             place: place,

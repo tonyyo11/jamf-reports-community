@@ -223,6 +223,18 @@ struct LocalizationCatalogTests {
         #expect(found == 24)
     }
 
+    /// The banner shows a stored attention message through `LShown`, which finds it only by its
+    /// exact English, so rewording `unreadableChoiceMessage` must reword its key too.
+    @Test func theHeldBackJamfProBackupItemIsInTheCatalog() throws {
+        let file = Self.appDirectory.appendingPathComponent("Sources/JamfReports/Services/ProBackup.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let property = try Regex(#"let unreadableChoiceMessage =\s*((?:"[^"]*"(?:\s*\+\s*)?)+)"#)
+        let literal = try Regex(#""([^"]*)""#)
+        let value = try #require(source.firstMatch(of: property)?.output[1].substring)
+        let text = value.matches(of: literal).compactMap { $0.output[1].substring }.joined()
+        #expect(Self.catalog.map(\.key).contains(text), "\(text)")
+    }
+
     private static func japanese(_ keyPrefix: String) -> [String] {
         catalog.filter { $0.key.hasPrefix(keyPrefix) }.compactMap { $0.units["ja"]?.first?.value }
     }
