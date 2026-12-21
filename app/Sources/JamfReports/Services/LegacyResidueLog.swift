@@ -11,12 +11,10 @@ enum LegacyResidueLog {
     static func logsDirectory(
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) -> URL {
-        #if DEBUG
         // A test process never writes the real log (AppSupport gives it a folder of its own).
         if NSClassFromString("XCTestCase") != nil {
             return AppSupport.directory().appendingPathComponent("Logs", isDirectory: true)
         }
-        #endif
         return home.appendingPathComponent("Library/Logs/JamfReports", isDirectory: true)
     }
 

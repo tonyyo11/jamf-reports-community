@@ -64,6 +64,10 @@ private let shownKeys = [
     // English and the banner shows it through `LShown`. Messages with a name or count in them
     // have no fixed English to look up and stay English.
     LK("Jamf Pro backups are held back: config.yaml could not be read, so the backup choice is unknown. Repair the file, or run Config Doctor"),
+    // `ConfigLoader.linkedDetail(hard:)`: the detail of a refused link inside a sentence that
+    // says config.yaml could not be read. A key path from the decoder has no entry and shows as is.
+    LK("the file has another hard link, so the app did not read it; replace it with a copy of the file that nothing else links to"),
+    LK("the file is a link, so the app did not read it; replace the link with a copy of the file"),
 ]
 
 extension Error {

@@ -20,7 +20,8 @@ enum AppSupport {
     /// never write the developer's real store: the schedule records, the tick
     /// stamps and the lock all live here, and a test that took the lock would
     /// block a real ticker wake. A test that sets no root still gets a
-    /// directory of its own rather than the real one.
+    /// directory of its own rather than the real one, in every build: only the
+    /// environment variable is DEBUG-only.
     static func resolved(home: URL) -> URL {
         #if DEBUG
         let environment = ProcessInfo.processInfo.environment
@@ -28,19 +29,17 @@ enum AppSupport {
             return URL(fileURLWithPath: root, isDirectory: true)
                 .appendingPathComponent(".app-support", isDirectory: true)
         }
+        #endif
         if NSClassFromString("XCTestCase") != nil,
            home.standardizedFileURL
                == FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL {
             return testProcessDirectory
         }
-        #endif
         return home.appendingPathComponent(
             "Library/Application Support/JamfReports", isDirectory: true)
     }
 
-    #if DEBUG
     /// One per test process, so state written early in a run is read back later in it.
     private static let testProcessDirectory = FileManager.default.temporaryDirectory
         .appendingPathComponent("jrc-app-support-\(UUID().uuidString)", isDirectory: true)
-    #endif
 }

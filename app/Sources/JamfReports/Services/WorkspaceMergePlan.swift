@@ -115,6 +115,18 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
         }
     }
 
+    /// `url` as the path below the workspaces root, starting at its workspace's folder name
+    /// (`Acme-Platform/jamf-cli-data/computers/c_2026-01-01_000000.json`): the form a refusal
+    /// names a file in, since the same file name sits in both workspaces. Nil when `url` is
+    /// below no workspaces root.
+    static func pathBelowRoot(
+        _ url: URL, root: URL = ProfileService.workspacesRoot()
+    ) -> String? {
+        guard let inside = workspacesRoot(containing: url, root: root) else { return nil }
+        let base = inside.standardizedFileURL.pathComponents.count
+        return url.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")
+    }
+
     /// `path` as a URL when it is absolute, has no `..` and lies strictly below `base` (a
     /// component-wise check: `Jamf-Reports-evil` is not below `Jamf-Reports`), else nil.
     static func confined(_ path: String, under base: URL) -> URL? {
@@ -490,13 +502,11 @@ private final class Builder {
         var info = stat()
         guard lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
               info.st_nlink > 1 else { return }
-        guard let inside = WorkspaceMergePlan.workspacesRoot(containing: url, root: root) else {
+        guard let shown = WorkspaceMergePlan.pathBelowRoot(url, root: root) else {
             let name = ConfigSchema.displayText(url.lastPathComponent)
             throw WorkspaceMergePlan.PlanError.unreadable(
                 area: "files", reason: L("\(name) is not in the workspaces folder"))
         }
-        let base = inside.standardizedFileURL.pathComponents.count
-        let shown = url.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")
         throw WorkspaceMergePlan.PlanError.hardLinked(path: shown)
     }
 

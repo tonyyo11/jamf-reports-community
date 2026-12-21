@@ -391,8 +391,12 @@ slot write, which fails open, because a merge copies one fleet's history into an
 cannot be undone cleanly. A target whose `platform` slot names another profile is refused.
 `WorkspaceMergePlan.make` lists both workspaces and decides every file before anything is written,
 and refuses (unreadable) when either reports folder is refused, a target path has a link or a
-non-file, or a config.yaml cannot be read. One rule for every copy area (snapshots, chart history,
-SOFA, reports, `automation/logs` and `*_status.json`; backups copy the whole folders the target lacks, only the scheduled ones the target's prune would keep of both folders together, since copying every one would make its next scheduled backup remove its own oldest):
+non-file, a config.yaml cannot be read, or a source file a step reads has another hard link
+(`PlanError.hardLinked`, naming the file by its path from the workspace's folder). One rule for
+every copy area (snapshots, chart history, SOFA, reports, `automation/logs` and `*_status.json`;
+backup folders are not copied: they stay in the moved source folder, and a journal from 2.12.0 that
+lists a `.copyFolder` step for one runs it as a log notice and leaves the folder where it is, though
+a 2.12.0 run that had already copied some leaves those copies in the target):
 the target lacks the name, so copy; same name and same SHA-256, so skip; same name with other bytes,
 so keep the target's and copy the source's into the archive. A copied `*_status.json` loses its open attention items (`attention`, `attention_at`), since `AttentionLog` reads the newest file's set and would replace the target's. Of the source's run logs, only those
 among the newest `ScheduledRunRecorder.maxWorkspaceRunLogs` (200) of both folders together (by mtime) are copied,
@@ -410,7 +414,17 @@ files (claim, `hosts/`, day markers, the alert ledger) stay with the source.
 `WorkspaceMergeExecutor` runs inside `CLIBridge.holdingTickLock(purpose: .merge)`
 (`CLIBridgeError.mergeInProgress` for a second one) and also takes the shared-workspace claim on
 both workspaces (operation `merge`, renewed every `claimRenewal`, 5 minutes, while it runs), refusing before any write when
-another Mac holds either. The plan is journaled whole in two files (`WorkspaceMergeJournal`):
+another Mac holds either. It first judges the workspaces folder with `ConfigService.rejectLinkedWorkspacesFolder`
+(`requireSavableRoot`), the function the config save judges it with, since the merge's config steps
+save through it: a folder that is a link into shared storage refuses before
+any claim, journal or file is written, with the save's folder advice and the merge's own ending
+(`ConfigError.mergeDescription`: "nothing was changed ... merge again", or for a Resume with steps done
+"this step did not run ... resume the merge"; the save's "nothing was saved ... save again" is unchanged). A fresh merge writes nothing and leaves no journal; a Resume
+whose journal has no step done is refused the same way (`RunError.notStarted`, no Resume offered); a
+Resume whose journal has steps done stops before its next step as a failed step (`RunError.step`, so the
+sheet keeps its Resume) with the journal and the files as they are, and goes on once the link is fixed.
+Start over is not gated: it moves the two journal files into `_merged` under the same folder. The plan
+is journaled whole in two files (`WorkspaceMergeJournal`):
 `<target>/automation/.merge-plan.json`, written once when a merge starts, compact and read up to
 `BoundedFile.snapshotLimit` (a large workspace plans thousands of steps), and `.merge-journal.json`,
 the step count, the plan file's SHA-256 and the merged folder, saved after every step. Both sit in a
@@ -425,7 +439,11 @@ must lie inside the workspaces root (`WorkspaceMergePlan.requireConfined`, check
 journal is retired or Start over moves files). Steps run in order and
 never re-plan: a quit or a failed step leaves the journal and the Environment card shows a Resume
 banner, and a resume re-reads the journal from disk, refusing (a step error) rather than overwriting
-a target state file or summary that changed after the crash. Copies use
+a target state file or summary that changed after the crash. A step also stops, naming the file
+by its path from the workspace's folder (`WorkspaceMergeExecutor.shown`, one helper for every step
+refusal), when a file it reads gained another hard link or was swapped for a link after planning, a
+state file it replaces is a link, or a `*_status.json` cannot be read; a refusal that comes from a
+link above the file says the path contains a link. Copies use
 `AtomicInstall.installExclusive` and never replace a file; a state replace and a summary fill do
 replace, after archiving the target's file. A copy whose destination the target gained after
 planning (a scheduled collect before Merge, or between a crash and Resume) falls back to the rule

@@ -97,10 +97,11 @@ enum CLIBridgeError: Error, LocalizedError, Equatable, Sendable {
         case .profileCaseConflict(let profile, let owner):
             return L("The workspace folder for '\(profile)' belongs to profile '\(ConfigSchema.displayText(owner))', which differs from it only by letter case, so nothing runs for '\(profile)'. Use '\(ConfigSchema.displayText(owner))', or add this profile again in jamf-cli under a name that differs by more than case.")
         case .configLoadFailed(_, let detail):
-            // Path omitted: may contain the home directory. The detail is a
-            // YAML key path from the decoder, safe to display.
+            // Path omitted: may contain the home directory. The detail is a YAML key path from
+            // the decoder or one of `ConfigLoader.linkedDetail`'s two fixed sentences (which
+            // `LShown` translates), safe to display.
             if let detail {
-                return L("config.yaml could not be parsed — \(detail). Fix it on the Config page, or restore the default config from there.")
+                return L("config.yaml could not be parsed — \(LShown(detail)). Fix it on the Config page, or restore the default config from there.")
             }
             return L("config.yaml could not be parsed — the file may be corrupt. The Config page can restore the default config.")
         case .configWriteRefused(let key, let fix):

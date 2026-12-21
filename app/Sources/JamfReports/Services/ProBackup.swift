@@ -60,6 +60,17 @@ enum ProBackup {
             case .asking, .awaitingConfirmation, .unreadable: true
             }
         }
+
+        /// The fixed English a webhook card carries for a held Jamf Pro part, nil for the
+        /// operator's no. Never a path, a workspace name or the decode error.
+        var cardText: String? {
+            switch self {
+            case .declined: nil
+            case .asking: "Held back: no choice made yet"
+            case .awaitingConfirmation: "Held back: waiting for confirmation on this Mac"
+            case .unreadable: "Held back: config.yaml could not be read"
+            }
+        }
     }
 
     enum Plan: Equatable {
@@ -147,16 +158,44 @@ enum ProBackup {
         let setting: Setting
     }
 
+    /// What a backup of `profile` would do with Jamf Pro right now, read from the inputs the
+    /// backup itself reads (`readConfig`, `syncedStorageChoice`, `plan`) and writing nothing: the
+    /// skip, or nil when Jamf Pro would run, or the workspace holds none to back up. The Needs
+    /// attention item cannot answer this (it clears for `.awaitingConfirmation`) and a backup's
+    /// manifest cannot (it records the operator's no as skipped too, and is as old as its run).
+    static func currentSkipKind(profile: String) -> SkipKind? {
+        let read = readConfig(profile: profile)
+        guard let choice = syncedStorageChoice(
+                profile: profile, config: read.config, decodeFailure: read.failure,
+                persist: false),
+              case .skip(_, let kind) = plan(
+                setting: choice.setting, place: choice.place, decodeFailure: read.failure,
+                hasScheduledHistory: {
+                    BackupMaintenance.hasScheduledJamfProBackup(profile: profile)
+                },
+                graceRunsUsed: { ProBackupGrace.used(profile: profile) })
+        else { return nil }
+        return kind
+    }
+
+    /// The "Jamf Pro backup" fact of the heartbeat and success cards: nil when nothing is held.
+    static func cardValue(profile: String) -> String? {
+        currentSkipKind(profile: profile)?.cardText
+    }
+
+    /// `persist` false reads the pins without writing a first or upgraded one, for a screen or
+    /// card that only describes what a backup would do.
     static func syncedStorageChoice(
         profile: String, config: ReportConfig?, decodeFailure: String? = nil,
-        appSupport: URL = AppSupport.directory()
+        appSupport: URL = AppSupport.directory(), persist: Bool = true
     ) -> SyncedStorageChoice? {
         let detected = ProfileProductType.detect(
             from: config, profile: profile, appSupport: appSupport)
         guard detected.type == .jamfPro,
               !EnvironmentProfiles.resolve(
                 config: config, workspace: profile, appSupport: appSupport)
-                .isConfirmedProtectOnly(workspace: profile, appSupport: appSupport),
+                .isConfirmedProtectOnly(
+                    workspace: profile, appSupport: appSupport, persist: persist),
               let workspace = ProfileService.workspaceURL(for: profile),
               let place = BackupMaintenance.sharedStorageDescription(
                 workspace.appendingPathComponent("backups", isDirectory: true),
@@ -167,7 +206,8 @@ enum ProBackup {
             place: place,
             setting: decodeFailure != nil ? .configUnreadable
                 : SharedConfigPin.proBackupSetting(
-                config?.backup?.proOnSyncedStorage, profile: profile, appSupport: appSupport))
+                config?.backup?.proOnSyncedStorage, profile: profile, appSupport: appSupport,
+                persist: persist))
     }
 }
 

@@ -6347,46 +6347,6 @@
         }
       }
     },
-    "%@ is a link" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ist ein Link"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ es un enlace"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ est un lien"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ è un link"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ はリンクです"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ é um link"
-          }
-        }
-      }
-    },
     "%@ is a managed automation agent — turn off Manage automation to remove it." : {
       "localizations" : {
         "de" : {
@@ -161772,6 +161732,46 @@
         }
       }
     },
+    "The path %@ contains a link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Pfad %@ enthält einen Link"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ruta %@ contiene un enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le chemin %@ contient un lien"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il percorso %@ contiene un link"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パス %@ にリンクが含まれています"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O caminho %@ contém um link"
+          }
+        }
+      }
+    },
     "The per-device scan ran; no Mac in this inventory has Declarative Device Management enabled." : {
       "localizations" : {
         "de" : {
@@ -162676,6 +162676,52 @@
         }
       }
     },
+    "The workspace location %@ is a symbolic link to %@. It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so nothing was changed. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then merge again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Speicherort des Arbeitsbereichs %@ ist ein symbolischer Link auf %@. Er liegt in einem geteilten oder synchronisierten Ordner oder führt zu einem solchen, in dem ein anderer Mac das Ziel ändern könnte. Es wurde daher nichts geändert. Wenn das der gewünschte Ordner ist, wählen Sie ihn in den Einstellungen unter „Speicherort des Arbeitsbereichs“ erneut aus. Andernfalls wählen Sie den gewünschten Ordner. Wenn Ihr Administrator den Speicherort festlegt, bitten Sie ihn, ihn direkt auf den richtigen Ordner zu richten. Führen Sie danach die Zusammenführung erneut aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The workspace location %1$@ is a symbolic link to %2$@. It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so nothing was changed. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then merge again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación del espacio de trabajo %@ es un enlace simbólico a %@. Está en una carpeta compartida o sincronizada, o lleva a una, donde otro Mac podría cambiar su destino, por lo que no se ha cambiado nada. Si esa es la carpeta que quiere, elíjala de nuevo en Ajustes, en Ubicación del espacio de trabajo. Si no, elija la carpeta que desee. Si su administrador define la ubicación, pídale que la apunte directamente a la carpeta correcta. Después, repita la fusión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’emplacement de l’espace de travail %@ est un lien symbolique vers %@. Il se trouve dans un dossier partagé ou synchronisé, ou mène vers un tel dossier, où un autre Mac pourrait modifier sa destination ; rien n’a donc été modifié. S’il s’agit bien du dossier voulu, choisissez-le à nouveau dans Réglages, sous Emplacement de l’espace de travail. Sinon, choisissez le dossier souhaité. Si votre administrateur définit l’emplacement, demandez-lui de l’orienter directement vers le bon dossier. Relancez ensuite la fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La posizione dello spazio di lavoro %@ è un collegamento simbolico a %@. Si trova in una cartella condivisa o sincronizzata, oppure conduce a una, dove un altro Mac potrebbe cambiarne la destinazione, quindi non è stato modificato nulla. Se è la cartella che intende, la scelga di nuovo in Impostazioni, in Posizione dello spazio di lavoro. In caso contrario, scelga la cartella desiderata. Se il suo amministratore imposta la posizione, gli chieda di puntarla direttamente alla cartella giusta. Poi esegua di nuovo l’unione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの場所%@は、%@へのシンボリックリンクです。このリンクは共有または同期されたフォルダ内にあるか、そのようなフォルダを指しており、別のMacがリンク先を変更できるため、何も変更されませんでした。意図したフォルダであれば、「設定」の「ワークスペースの場所」でもう一度選択してください。そうでない場合は、使用したいフォルダを選択してください。管理者が場所を設定している場合は、正しいフォルダを直接指定するよう管理者に依頼してください。その後、もう一度マージしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O local do espaço de trabalho %@ é um link simbólico para %@. Ele está em uma pasta compartilhada ou sincronizada, ou leva a uma, na qual outro Mac poderia alterar o destino, então nada foi alterado. Se essa é a pasta que você quer, escolha-a novamente em Ajustes, em Local do espaço de trabalho. Se não, escolha a pasta desejada. Se o administrador define o local, peça que o aponte diretamente para a pasta correta. Depois, mescle novamente."
+          }
+        }
+      }
+    },
     "The workspace location %@ is a symbolic link to %@. It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so nothing was saved. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then save again." : {
       "localizations" : {
         "de" : {
@@ -162718,6 +162764,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O local do espaço de trabalho %@ é um link simbólico para %@. Ele está em uma pasta compartilhada ou sincronizada, ou leva a uma, na qual outro Mac poderia alterar o destino, então nada foi salvo. Se essa é a pasta que você quer, escolha-a novamente em Ajustes, em Local do espaço de trabalho. Se não, escolha a pasta desejada. Se o administrador define o local, peça que o aponte diretamente para a pasta correta. Depois, salve novamente."
+          }
+        }
+      }
+    },
+    "The workspace location %@ is a symbolic link to %@. It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so this step did not run and nothing more was changed. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then resume the merge." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Speicherort des Arbeitsbereichs %@ ist ein symbolischer Link auf %@. Er liegt in einem geteilten oder synchronisierten Ordner oder führt zu einem solchen, in dem ein anderer Mac das Ziel ändern könnte. Dieser Schritt wurde daher nicht ausgeführt, und es wurde nichts weiter geändert. Wenn das der gewünschte Ordner ist, wählen Sie ihn in den Einstellungen unter „Speicherort des Arbeitsbereichs“ erneut aus. Andernfalls wählen Sie den gewünschten Ordner. Wenn Ihr Administrator den Speicherort festlegt, bitten Sie ihn, ihn direkt auf den richtigen Ordner zu richten. Setzen Sie danach die Zusammenführung fort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The workspace location %1$@ is a symbolic link to %2$@. It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so this step did not run and nothing more was changed. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then resume the merge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación del espacio de trabajo %@ es un enlace simbólico a %@. Está en una carpeta compartida o sincronizada, o lleva a una, donde otro Mac podría cambiar su destino, por lo que este paso no se ha ejecutado y no se ha cambiado nada más. Si esa es la carpeta que quiere, elíjala de nuevo en Ajustes, en Ubicación del espacio de trabajo. Si no, elija la carpeta que desee. Si su administrador define la ubicación, pídale que la apunte directamente a la carpeta correcta. Después, reanude la fusión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’emplacement de l’espace de travail %@ est un lien symbolique vers %@. Il se trouve dans un dossier partagé ou synchronisé, ou mène vers un tel dossier, où un autre Mac pourrait modifier sa destination ; cette étape n’a donc pas été exécutée et rien d’autre n’a été modifié. S’il s’agit bien du dossier voulu, choisissez-le à nouveau dans Réglages, sous Emplacement de l’espace de travail. Sinon, choisissez le dossier souhaité. Si votre administrateur définit l’emplacement, demandez-lui de l’orienter directement vers le bon dossier. Reprenez ensuite la fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La posizione dello spazio di lavoro %@ è un collegamento simbolico a %@. Si trova in una cartella condivisa o sincronizzata, oppure conduce a una, dove un altro Mac potrebbe cambiarne la destinazione, quindi questo passaggio non è stato eseguito e non è stato modificato altro. Se è la cartella che intende, la scelga di nuovo in Impostazioni, in Posizione dello spazio di lavoro. In caso contrario, scelga la cartella desiderata. Se il suo amministratore imposta la posizione, gli chieda di puntarla direttamente alla cartella giusta. Poi riprenda l’unione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースの場所%@は、%@へのシンボリックリンクです。このリンクは共有または同期されたフォルダ内にあるか、そのようなフォルダを指しており、別のMacがリンク先を変更できるため、このステップは実行されず、それ以上の変更はありません。意図したフォルダであれば、「設定」の「ワークスペースの場所」でもう一度選択してください。そうでない場合は、使用したいフォルダを選択してください。管理者が場所を設定している場合は、正しいフォルダを直接指定するよう管理者に依頼してください。その後、マージを再開してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O local do espaço de trabalho %@ é um link simbólico para %@. Ele está em uma pasta compartilhada ou sincronizada, ou leva a uma, na qual outro Mac poderia alterar o destino, então esta etapa não foi executada e nada mais foi alterado. Se essa é a pasta que você quer, escolha-a novamente em Ajustes, em Local do espaço de trabalho. Se não, escolha a pasta desejada. Se o administrador define o local, peça que o aponte diretamente para a pasta correta. Depois, retome a mesclagem."
           }
         }
       }
@@ -194602,6 +194694,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o arquivo"
+          }
+        }
+      }
+    },
+    "the file has another hard link, so the app did not read it; replace it with a copy of the file that nothing else links to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Datei hat einen weiteren Hardlink, deshalb hat die App sie nicht gelesen; ersetzen Sie sie durch eine Kopie, auf die nichts anderes verweist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo tiene otro enlace físico, así que la app no lo leyó; sustitúyalo por una copia del archivo a la que no apunte nada más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier a un autre lien physique, donc l’app ne l’a pas lu ; remplacez-le par une copie du fichier vers laquelle rien d’autre ne pointe"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file ha un altro collegamento fisico, quindi l’app non lo ha letto; lo sostituisca con una copia del file a cui non punti nient’altro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルに別のハードリンクがあるため、アプリは読み込みませんでした。他のどこからもリンクされていないファイルのコピーに置き換えてください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o arquivo tem outro link físico, então o app não o leu; substitua-o por uma cópia do arquivo para a qual nada mais aponte"
+          }
+        }
+      }
+    },
+    "the file is a link, so the app did not read it; replace the link with a copy of the file" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Datei ist ein Link, deshalb hat die App sie nicht gelesen; ersetzen Sie den Link durch eine Kopie der Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo es un enlace, así que la app no lo leyó; sustituya el enlace por una copia del archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier est un lien, donc l’app ne l’a pas lu ; remplacez le lien par une copie du fichier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file è un link, quindi l’app non lo ha letto; sostituisca il link con una copia del file"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルがリンクのため、アプリは読み込みませんでした。リンクをファイルのコピーに置き換えてください"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o arquivo é um link, então o app não o leu; substitua o link por uma cópia do arquivo"
           }
         }
       }

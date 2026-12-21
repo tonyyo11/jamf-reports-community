@@ -19,7 +19,7 @@ struct BackupsView: View {
     @State private var diffRawText = ""
     @State private var diffParseFailed = false
     @State private var diffMode: DiffMode = .summary
-    @State private var backupExitCode: Int32?
+    @State private var backupReading: BackupRunReading?
     @State private var diffExitCode: Int32?
     @State private var diffIncludesProtect = false
     @State private var isRunningBackup = false
@@ -105,7 +105,7 @@ struct BackupsView: View {
     }
 
     private var shouldShowBackupLogBody: Bool {
-        isRunningBackup || !backupOutput.isEmpty || backupExitCode != nil
+        isRunningBackup || !backupOutput.isEmpty || backupReading != nil
     }
 
     var body: some View {
@@ -576,8 +576,8 @@ struct BackupsView: View {
                         Mono(text: L("No output yet."), size: 10.5)
                     }
                     Spacer()
-                    if let backupExitCode {
-                        Pill(text: L("EXIT \(backupExitCode)"), tone: backupExitCode == 0 ? .teal : .danger)
+                    if let backupReading {
+                        BackupRunPill(reading: backupReading)
                     }
                 }
                 .padding(.horizontal, 14)
@@ -737,22 +737,24 @@ struct BackupsView: View {
         let profile = workspace.profile
         let label = backupLabel.trimmingCharacters(in: .whitespacesAndNewlines)
         backupOutput.removeAll()
-        backupExitCode = nil
+        backupReading = nil
         errorMessage = nil
         isRunningBackup = true
+        let honesty = CollectHonestyWatcher()
         Task {
             let exit: Int32
             do {
                 exit = try await bridge.backup(profile: profile, label: label.isEmpty ? nil : label) { line in
+                    honesty.observe(line.text)
                     Task { @MainActor in backupOutput.append(line) }
                 }
             } catch {
-                backupExitCode = -1
+                backupReading = .exit(-1)
                 isRunningBackup = false
                 errorMessage = L("Backup failed: \(error.localizedDescription)")
                 return
             }
-            backupExitCode = exit
+            backupReading = .of(exit: exit, honesty: honesty)
             isRunningBackup = false
             if exit == 0 {
                 backupLabel = ""
@@ -1155,6 +1157,34 @@ private struct DiffGroupView: View {
     }
 }
 
+/// What the Back up now pill says about a finished run. A Jamf Pro part held back exits 0 and
+/// logs a `[partial]` line, so the exit code alone reads it as a success; the CLI records such a
+/// run as Partial, and the screen takes that decision from the same two places
+/// (`CollectHonestyWatcher` over the run's lines, `RunOutcome.backup`) instead of reading text.
+enum BackupRunReading: Equatable {
+    case exit(Int32)
+    case partial
+
+    /// `keptNothing` is false: a backup that stood down for its configuration shows `EXIT 0`, as before.
+    static func of(exit: Int32, honesty: CollectHonestyWatcher) -> BackupRunReading {
+        RunOutcome.backup(code: exit, keptNothing: false, incomplete: honesty.incomplete) == .partial
+            ? .partial : .exit(exit)
+    }
+}
+
+private struct BackupRunPill: View {
+    let reading: BackupRunReading
+
+    var body: some View {
+        switch reading {
+        case .partial:
+            Pill(text: L("PARTIAL"), tone: .warn, icon: "exclamationmark.triangle.fill")
+        case .exit(let code):
+            Pill(text: L("EXIT \(code)"), tone: code == 0 ? .teal : .danger)
+        }
+    }
+}
+
 /// A before → after pair. Short values share a line; when they do not fit (an icon URL ending
 /// in a 64-digit hash) the old value takes its own line and each value shortens in the middle
 /// with the whole text in its tooltip, instead of wrapping to one character per line.
@@ -1198,6 +1228,17 @@ private struct DiffValuePair: View {
 }
 
 #if DEBUG
+#Preview("Backup pill, Partial beside a stood and a failed run") {
+    VStack(alignment: .leading, spacing: 8) {
+        BackupRunPill(reading: .exit(0))
+        BackupRunPill(reading: .partial)
+        BackupRunPill(reading: .exit(1))
+    }
+    .padding(Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth, alignment: .leading)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 #Preview("Backups") { sortedPagePreview(BackupsView(), sorts: [:]) }
 #Preview("Backups, sorted by files") {
     sortedPagePreview(BackupsView(), sorts: ["tableSort.backups": "files:asc"])

@@ -409,6 +409,66 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertTrue(try refused(placed: nil), "a config that names no data folder")
     }
 
+    /// A veto nobody chose says so in one `[warn]` line naming the workspace, with no path; a
+    /// peer that keeps names on purpose has no line (Config Doctor's row names it).
+    func testAVetoNobodyChoseIsWarnedOfByWorkspaceNameAndAChoiceIsNot() throws {
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let keeper = workspace.deletingLastPathComponent().appendingPathComponent("keeper")
+        try FileManager.default.createDirectory(at: keeper, withIntermediateDirectories: true)
+        let shared = dataDir.resolvingSymlinksInPath().standardizedFileURL
+        let config = keeper.appendingPathComponent("config.yaml")
+        func run(
+            mode: ReportEngine.AccountNameReduceMode = .automatic, pinned: Bool = false
+        ) throws -> [String] {
+            let lines = Lines()
+            XCTAssertNil(ReportEngine.reduceAccountNames(
+                workspace: try WorkspaceID(validating: profile), mode: mode, now: now,
+                shouldStop: { true }, stillHolds: { true },
+                gateProbes: .init(home: root, hasPin: { _ in pinned }),
+                dataDirOfWorkspace: { $0.lastPathComponent == "keeper" ? shared
+                    : try? WorkspacePaths.dataDir(workspace: $0) },
+                onLine: lines.add))
+            return lines.all
+        }
+        try "jamf_cli:\n  keep_account_names: true\n".write(
+            to: config, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try run(), [], "a peer that keeps names on purpose")
+
+        try "jamf_cli:\n  keep_account_names: maybe\n".write(
+            to: config, atomically: true, encoding: .utf8)
+        let line = try XCTUnwrap(try run().first)
+        XCTAssertTrue(line.hasPrefix("[warn] account names: not removed"), line)
+        XCTAssertTrue(line.contains("workspace 'keeper'"), line)
+        XCTAssertTrue(line.contains("keep_account_names is neither true nor false"), line)
+        XCTAssertTrue(line.contains("the next collect"), line)
+        XCTAssertFalse(line.contains(root.path), "no path: \(line)")
+        XCTAssertEqual(try run(pinned: true), [],
+                       "shared storage refuses the automatic pass whatever the peer holds")
+        XCTAssertEqual(try run(mode: .operator, pinned: true).count, 1,
+                       "the operator's pass is not gated on storage")
+
+        try FileManager.default.removeItem(at: config)
+        try FileManager.default.createSymbolicLink(
+            atPath: config.path, withDestinationPath: root.appendingPathComponent("gone").path)
+        let linked = try XCTUnwrap(try run(mode: .operator).first)
+        XCTAssertTrue(linked.contains("workspace 'keeper'"), linked)
+        XCTAssertTrue(linked.contains("cannot be read"), linked)
+        XCTAssertTrue(linked.contains("the next Remove account names in Config Doctor"), linked)
+        XCTAssertFalse(linked.contains(root.path), "no path: \(linked)")
+        XCTAssertEqual(try text(file), Self.names, "the veto still holds")
+        XCTAssertEqual(stateFiles, [])
+
+        let silent = Lines()
+        XCTAssertNil(ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+            shouldStop: { true }, stillHolds: { false },
+            gateProbes: .init(home: root, hasPin: { _ in false }),
+            dataDirOfWorkspace: { $0.lastPathComponent == "keeper" ? shared
+                : try? WorkspacePaths.dataDir(workspace: $0) },
+            onLine: silent.add))
+        XCTAssertEqual(silent.all, [], "without the lock the pass says nothing")
+    }
+
     func testA25NothingIsWrittenWithoutTheLock() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
         XCTAssertNil(try reduce(holds: false))

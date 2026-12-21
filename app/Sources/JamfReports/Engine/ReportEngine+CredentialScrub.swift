@@ -115,12 +115,10 @@ extension ReportEngine {
 
     /// `~/Library/LaunchAgents`; a test process reads none unless it passes a folder.
     static var credentialScrubAgentsDir: URL {
-        #if DEBUG
         if NSClassFromString("XCTestCase") != nil {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("jrc-no-launch-agents-\(getpid())")
         }
-        #endif
         return LaunchAgentService.agentsDir
     }
 

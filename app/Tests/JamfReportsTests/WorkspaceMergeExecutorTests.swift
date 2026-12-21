@@ -779,7 +779,9 @@ extension WorkspaceMergeExecutorTests {
         do {
             try await WorkspaceMergeExecutor.run(j, deps: deps())
             XCTFail("a linked source folder must stop the run")
-        } catch WorkspaceMergeExecutor.RunError.step {}
+        } catch WorkspaceMergeExecutor.RunError.step(_, let reason) {
+            XCTAssertEqual(reason, "\(src)/jamf-cli-data/computers is a link")
+        }
         XCTAssertFalse(fm.fileExists(atPath: url(tgt, snap + "c_2026-01-01_000000.json").path))
         XCTAssertFalse(fm.fileExists(atPath: merged(j).appendingPathComponent("archive").path))
     }
@@ -1106,13 +1108,16 @@ extension WorkspaceMergeExecutorTests {
             at: file, to: file.deletingLastPathComponent().appendingPathComponent("zz-second-name"))
     }
 
+    /// The reason the refused step gives, for a test that pins its words.
+    @discardableResult
     private func assertStepRefuses(
         _ j: WorkspaceMergeJournal, line: UInt = #line
-    ) async throws {
+    ) async throws -> String {
         do {
             try await WorkspaceMergeExecutor.run(j, deps: deps())
             XCTFail("the step must refuse", line: line)
-        } catch WorkspaceMergeExecutor.RunError.step {}
+        } catch WorkspaceMergeExecutor.RunError.step(_, let reason) { return reason }
+        return ""
     }
 
     /// The plan checks the link count, but a file can gain a name after it; the copy checks again.
@@ -1120,7 +1125,10 @@ extension WorkspaceMergeExecutorTests {
         let rel = snap + "c_2026-01-01_000000.json"
         let j = try journal()
         try linkSecondName(src, rel)
-        try await assertStepRefuses(j)
+        let reason = try await assertStepRefuses(j)
+        XCTAssertEqual(
+            reason, "\(src)/\(rel) has another hard link",
+            "named by its path from the workspace's folder: both workspaces hold the same name")
         XCTAssertFalse(fm.fileExists(atPath: url(tgt, rel).path))
     }
 
@@ -1164,7 +1172,11 @@ extension WorkspaceMergeExecutorTests {
                 try? FileManager.default.createSymbolicLink(at: kind, withDestinationURL: elsewhere)
             }) { try await WorkspaceMergeExecutor.run(j, deps: deps()) }
             XCTFail("a folder swapped for a link must stop the copy")
-        } catch WorkspaceMergeExecutor.RunError.step {}
+        } catch WorkspaceMergeExecutor.RunError.step(_, let reason) {
+            // The link is the folder above the file, so the text is about the path.
+            XCTAssertEqual(
+                reason, "The path \(src)/\(snap)c_2026-01-01_000000.json contains a link")
+        }
         XCTAssertNotNil(try? fm.destinationOfSymbolicLink(atPath: kind.path))
         XCTAssertFalse(fm.fileExists(atPath: url(tgt, snap + "c_2026-01-01_000000.json").path))
     }

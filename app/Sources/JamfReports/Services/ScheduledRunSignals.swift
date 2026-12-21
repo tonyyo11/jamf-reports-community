@@ -22,7 +22,8 @@ func successFacts(
     sheetFailures: Int,
     products: String? = nil,
     scope: String? = nil,
-    changes: FleetChangeSummary? = nil
+    changes: FleetChangeSummary? = nil,
+    proBackup: String? = nil
 ) -> [WebhookNotifier.Fact] {
     let statusValue = sheetFailures > 0 ? "Partial" : "Success"
     var facts: [WebhookNotifier.Fact] = [
@@ -36,6 +37,7 @@ func successFacts(
     }
     if let artifact { facts.append(.init(label: "Report", value: artifact)) }
     if let products { facts.append(.init(label: "Products", value: products)) }
+    if let proBackup { facts.append(.init(label: "Jamf Pro backup", value: proBackup)) }
     if let scope { facts.append(.init(label: "Scope", value: scope)) }
     if let changes, let text = ScheduledRunSignals.changesText(changes) {
         facts.append(.init(label: "Changes", value: text))
@@ -100,10 +102,11 @@ func alertFacts(
 
 /// Facts for the daily heartbeat card. `full` adds the newest daily summary's date, so the
 /// receiver can see data is current as well as the Mac alive; `minimal` is Profile and Status
-/// only. Never a device count or name. `products` names products, never profiles.
+/// only. Never a device count or name. `products` names products, never profiles. `proBackup`
+/// is `ProBackup.cardValue`: a held Jamf Pro backup, in fixed words.
 func heartbeatFacts(
     detail: NotifyConfig.Detail, profile: String, newestSummaryDay: String?,
-    products: String? = nil
+    products: String? = nil, proBackup: String? = nil
 ) -> [WebhookNotifier.Fact] {
     var facts: [WebhookNotifier.Fact] = [
         .init(label: "Profile", value: profile),
@@ -112,6 +115,7 @@ func heartbeatFacts(
     if detail == .full {
         facts.append(.init(label: "Newest summary", value: newestSummaryDay ?? "none"))
         if let products { facts.append(.init(label: "Products", value: products)) }
+        if let proBackup { facts.append(.init(label: "Jamf Pro backup", value: proBackup)) }
     }
     return facts
 }
@@ -282,7 +286,8 @@ enum ScheduledRunSignals {
             artifact: artifact, sheetFailures: sheetFailures,
             products: EnvironmentProducts.webhookValue(workspace: profile),
             scope: SiteScope.persisted(profile: profile).summary,
-            changes: changes
+            changes: changes,
+            proBackup: notify.resolvedDetail == .full ? ProBackup.cardValue(profile: profile) : nil
         )
         let failure = WebhookNotifier.DeliveryFailure()
         let sent = await WebhookNotifier.send(
@@ -387,7 +392,9 @@ enum ScheduledRunSignals {
             let facts = heartbeatFacts(
                 detail: target.notify.resolvedDetail, profile: target.profile,
                 newestSummaryDay: SummaryJSONParser.newestSummaryDay(profile: target.profile),
-                products: EnvironmentProducts.webhookValue(workspace: target.profile))
+                products: EnvironmentProducts.webhookValue(workspace: target.profile),
+                proBackup: target.notify.resolvedDetail == .full
+                    ? ProBackup.cardValue(profile: target.profile) : nil)
             let failure = WebhookNotifier.DeliveryFailure()
             let outcome = await AttentionLog.recording(profile: target.profile) {
                 let outcome = await marker.sendOnce(

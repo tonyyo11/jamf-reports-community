@@ -92,11 +92,37 @@ enum WorkspaceMergeExecutor {
         }
     }
 
+    /// The merge's last steps save config.yaml through `ConfigService`, which refuses a
+    /// workspaces folder that is a link into shared storage. Judged here, by the same function
+    /// and with its folder advice (the ending is the merge's own), before a claim, the journal or a file is written, so such a merge
+    /// changes nothing. Every Resume comes through here too: a journal with steps done stops
+    /// with its files and journal as they are, and goes on once the link is fixed. With no step
+    /// done the run is refused (the sheet offers no Resume); with steps done it is a failed
+    /// step, so the sheet keeps its Resume.
+    private static func requireSavableRoot(_ start: WorkspaceMergeJournal) throws {
+        guard !start.isFinished else { return }
+        do { try ConfigService.rejectLinkedWorkspacesFolder(for: "workspace merge") } catch {
+            let stepsDone = start.done > 0
+            let reason = reasonText(error, stepsDone: stepsDone)
+            throw stepsDone
+                ? RunError.step(index: start.done, reason: reason)
+                : RunError.notStarted(reason: reason)
+        }
+    }
+
+    /// A refusal as the sheet reads it: the linked-folder one keeps the config save's folder
+    /// advice and ends as a merge does (`ConfigError.mergeDescription`).
+    private static func reasonText(_ error: Error, stepsDone: Bool) -> String {
+        (error as? ConfigService.ConfigError)?.mergeDescription(stepsDone: stepsDone)
+            ?? error.localizedDescription
+    }
+
     private static func runHeld(
         _ start: WorkspaceMergeJournal, deps: Dependencies, stopAfter: Int?,
         progress: @Sendable (Int, Int) -> Void
     ) async throws {
         let plan = start.plan
+        try requireSavableRoot(start)
         do { try plan.requireConfined() } catch {
             throw RunError.notStarted(reason: error.localizedDescription)
         }
@@ -133,7 +159,7 @@ enum WorkspaceMergeExecutor {
             do {
                 try await perform(step, plan: plan, deps: deps)
             } catch {
-                throw RunError.step(index: index, reason: error.localizedDescription)
+                throw RunError.step(index: index, reason: Self.reasonText(error, stepsDone: true))
             }
             // The source's folder is gone; nothing is claimed or released at its old name.
             if step.action == .tail(.moveSource) { held.removeAll { $0 == plan.source } }
@@ -349,7 +375,7 @@ enum WorkspaceMergeExecutor {
                     try place(target, at: archive)
                 } else if !sameBytes(target, archive) {
                     // Changed since the archive copy (after a crash): never replace it unseen.
-                    throw StepError("\(ConfigSchema.displayText(target.lastPathComponent)) changed since the merge began")
+                    throw StepError("\(shown(target)) changed since the merge began")
                 }
             }
             try install(source, over: target)
@@ -357,7 +383,7 @@ enum WorkspaceMergeExecutor {
             guard exists(target) else { break }
             let archive = try required(archive)
             guard !exists(archive) else {
-                throw StepError("the archive already holds \(ConfigSchema.displayText(target.lastPathComponent))")
+                throw StepError("the archive already holds \(shown(target))")
             }
             try requireNoLinkedAncestor(target)
             try requireRegular(target)
@@ -413,7 +439,7 @@ enum WorkspaceMergeExecutor {
             try prepareParent(of: destination)
             try requireNoLinkedAncestor(sourceWS)
             guard !FileManager.isLink(sourceWS) else {
-                throw StepError("\(ConfigSchema.displayText(sourceWS.lastPathComponent)) is a link")
+                throw StepError("\(shown(sourceWS)) is a link")
             }
             // Moved while still claimed; this Mac's claim then leaves the merged folder.
             try FileManager.default.moveItem(at: sourceWS, to: destination)
@@ -470,12 +496,11 @@ enum WorkspaceMergeExecutor {
         // The target is the original (first run) or this output (a rerun); anything else
         // changed after a crash and is not replaced unseen.
         guard isRegular(target), let current = hash(target) else {
-            let name = ConfigSchema.displayText(target.lastPathComponent)
-            throw StepError(L("\(name) could not be read"))
+            throw StepError(L("\(shown(target)) could not be read"))
         }
         guard current == hash(targetArchive)
                 || current == SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined()
-        else { throw StepError("\(ConfigSchema.displayText(target.lastPathComponent)) changed since the merge began") }
+        else { throw StepError("\(shown(target)) changed since the merge began") }
         try requireNoLinkedAncestor(target)
         try AtomicInstall.write(data, to: target)
     }
@@ -545,7 +570,7 @@ enum WorkspaceMergeExecutor {
 
     private static func requireRegular(_ url: URL) throws {
         guard isRegular(url) else {
-            throw StepError("\(ConfigSchema.displayText(url.lastPathComponent)) is not a regular file")
+            throw StepError("\(shown(url)) is not a regular file")
         }
     }
 
@@ -562,7 +587,7 @@ enum WorkspaceMergeExecutor {
         try requireRegular(source)
         if exists(destination) {
             guard sameBytes(destination, source) else {
-                throw StepError("\(ConfigSchema.displayText(destination.lastPathComponent)) already holds other content")
+                throw StepError("\(shown(destination)) already holds other content")
             }
             return
         }
@@ -647,11 +672,22 @@ enum WorkspaceMergeExecutor {
         }
     }
 
-    /// Why a checked read or copy of `url` refused, naming the entry.
-    private static func reason(of error: Error, reading url: URL) -> String {
-        let name = ConfigSchema.fullDisplayText(url.lastPathComponent).text
+    /// `url` as a refusal names it: the path from its workspace's folder, as
+    /// `PlanError.hardLinked` does, because the same file name sits in both workspaces and in
+    /// every kind folder. The last component when `url` is below no workspaces root; whole,
+    /// since `displayText` would cut the file name off a long path.
+    private static func shown(_ url: URL) -> String {
+        ConfigSchema.fullDisplayText(
+            WorkspaceMergePlan.pathBelowRoot(url) ?? url.lastPathComponent).text
+    }
+
+    /// Why a checked read or copy of `url` refused, naming the file by its path. A link refusal
+    /// can come from a folder above the file (`openBelow` refuses a link at any level), so it
+    /// speaks of the path.
+    static func reason(of error: Error, reading url: URL) -> String {
+        let name = shown(url)
         switch error {
-        case BoundedFile.Failure.unreadable(ELOOP): return L("\(name) is a link")
+        case BoundedFile.Failure.unreadable(ELOOP): return L("The path \(name) contains a link")
         case BoundedFile.Failure.unreadable(EMLINK): return L("\(name) has another hard link")
         case BoundedFile.Failure.notRegular: return L("\(name) is not a regular file")
         case BoundedFile.Failure.tooLarge: return L("\(name) is larger than the merge reads")
@@ -664,8 +700,7 @@ enum WorkspaceMergeExecutor {
     /// The workspaces root in the form `url` is written in, for `inside:`.
     private static func root(for url: URL) throws -> URL {
         guard let root = WorkspaceMergePlan.workspacesRoot(containing: url) else {
-            let name = ConfigSchema.fullDisplayText(url.lastPathComponent).text
-            throw StepError(L("\(name) is not in the workspaces folder"))
+            throw StepError(L("\(shown(url)) is not in the workspaces folder"))
         }
         return root
     }
@@ -696,7 +731,7 @@ enum WorkspaceMergeExecutor {
         var current = url.deletingLastPathComponent().standardizedFileURL
         while !stops.contains(current.path) {
             if FileManager.isLink(current) {
-                throw StepError("\(ConfigSchema.displayText(current.lastPathComponent)) is a link")
+                throw StepError("\(shown(current)) is a link")
             }
             current = current.deletingLastPathComponent()
         }

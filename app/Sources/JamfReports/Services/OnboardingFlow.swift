@@ -128,7 +128,7 @@ final class OnboardingFlow {
                 L("\(name) already has a config.yaml, so it was not made a Jamf Protect environment. That config.yaml was left as it is.")
             case .configUnreadable(let name, let detail):
                 if let detail {
-                    L("\(name) already has a config.yaml that cannot be read (\(detail)), so the workspace is not ready. Choose another name, or restore that file first. That config.yaml was left as it is.")
+                    L("\(name) already has a config.yaml that cannot be read (\(LShown(detail))), so the workspace is not ready. Choose another name, or restore that file first. That config.yaml was left as it is.")
                 } else {
                     L("\(name) already has a config.yaml that cannot be read, so the workspace is not ready. Choose another name, or restore that file first. That config.yaml was left as it is.")
                 }

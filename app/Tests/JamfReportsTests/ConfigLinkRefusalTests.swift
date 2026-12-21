@@ -346,4 +346,27 @@ final class ConfigLinkRefusalTests: XCTestCase {
         XCTAssertTrue(row.detail.contains("is a link to another file"), row.detail)
         XCTAssertFalse(row.detail.contains(folder.lastPathComponent), "no path: \(row.detail)")
     }
+
+    /// A screen shows `linkedDetail` inside a localized sentence through `LShown`, which finds it
+    /// by its exact English: the two sentences are catalog keys, in every language, and the key
+    /// path of a decode failure (no entry) is shown as it is.
+    func testTheLinkedDetailsAreCatalogKeysWithEveryTranslation() throws {
+        let catalog = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Localization/Localizable.xcstrings")
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(
+            with: Data(contentsOf: catalog)) as? [String: Any])
+        let strings = try XCTUnwrap(root["strings"] as? [String: [String: Any]])
+        for hard in [true, false] {
+            let detail = ConfigLoader.linkedDetail(hard: hard)
+            let units = try XCTUnwrap(
+                strings[detail]?["localizations"] as? [String: [String: Any]], detail)
+            for language in ["de", "es", "fr", "it", "ja", "pt-BR"] {
+                let unit = units[language]?["stringUnit"] as? [String: String]
+                XCTAssertFalse(unit?["value"]?.isEmpty ?? true, "\(language): \(detail)")
+            }
+        }
+        let keyPath = "conn.host: value has the wrong type"
+        XCTAssertEqual(LShown(keyPath), keyPath)
+    }
 }

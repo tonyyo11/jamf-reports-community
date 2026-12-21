@@ -346,6 +346,24 @@ enum ConfigService {
             }
         }
 
+        /// `linkedWorkspacesFolder` as a workspace merge words it, after "The merge did not start:"
+        /// or "Merge step N did not finish:". A merge saves nothing and is run again, so the
+        /// save's "nothing was saved ... save again" does not fit; the folder advice is the same.
+        /// Nil for any other error.
+        func mergeDescription(stepsDone: Bool) -> String? {
+            guard case .linkedWorkspacesFolder(let link, let target) = self else { return nil }
+            if Localization.isEnglishOnly {
+                return "The workspaces folder is a symbolic link that sits in or leads to a shared "
+                    + "or synced folder, so "
+                    + (stepsDone ? "this step did not run and nothing more was changed."
+                                 : "nothing was changed.")
+            }
+            let (from, to) = (ConfigService.shownPath(link), ConfigService.shownPath(target))
+            return stepsDone
+                ? L("The workspace location \(from) is a symbolic link to \(to). It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so this step did not run and nothing more was changed. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then resume the merge.")
+                : L("The workspace location \(from) is a symbolic link to \(to). It sits in or leads to a shared or synced folder, where another Mac could change what it points to, so nothing was changed. If that is the folder you mean, choose it again in Settings, under Workspace location. If not, choose the folder you want. If your administrator sets the location, ask them to point it at the right folder directly. Then merge again.")
+        }
+
         var errorDescription: String? {
             if Localization.isEnglishOnly, let text = logText { return text }
             return switch self {

@@ -107,9 +107,18 @@ extension ReportEngine {
         progress: (AccountNameReduceRecord) -> Void = { _ in },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> AccountNameReduceRecord? {
-        guard stillHolds(), case .success(let scope) = allowedScope(
+        guard stillHolds() else { return nil }
+        let allowed = allowedScope(
             workspace, mode: mode, workspacesRoot: workspacesRoot, gateProbes: gateProbes,
-            dataDirOfWorkspace: dataDirOfWorkspace) else { return nil }
+            dataDirOfWorkspace: dataDirOfWorkspace)
+        guard case .success(let scope) = allowed else {
+            if case .failure(.sharedFolderKeeps) = allowed {
+                warnOfVeto(
+                    workspace, mode: mode, workspacesRoot: workspacesRoot,
+                    gateProbes: gateProbes, dataDirOfWorkspace: dataDirOfWorkspace, onLine)
+            }
+            return nil
+        }
         let (stateDir, dataDir, targets) = (scope.stateDir, scope.dataDir, scope.targets)
 
         var record = AccountNameReduceRecord(startedAt: now)
@@ -191,8 +200,8 @@ extension ReportEngine {
         case .keep: return .failure(.kept)
         case .notBoolean: return .failure(.notBoolean)
         }
-        guard !anotherWorkspaceKeepsNames(
-            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) else {
+        guard vetoOfAnotherWorkspace(
+            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) == nil else {
             return .failure(.sharedFolderKeeps)
         }
         if mode == .automatic, scope.storage(workspace, probes: gateProbes) != .local {
@@ -275,26 +284,84 @@ extension ReportEngine {
         workspace: WorkspaceID, workspacesRoot: URL = ProfileService.workspacesRoot()
     ) -> Bool {
         reduceScope(workspace, workspacesRoot).map {
-            anotherWorkspaceKeepsNames($0, root: workspacesRoot) {
+            vetoOfAnotherWorkspace($0, root: workspacesRoot) {
                 try? WorkspacePaths.dataDir(workspace: $0)
-            }
+            } != nil
         } ?? false
+    }
+
+    /// Which other workspace vetoes the pass, and why.
+    struct AccountNameReduceVeto: Equatable, Sendable {
+        enum Why: Equatable, Sendable {
+            /// Its `keep_account_names` is true: a choice, which Config Doctor's row names.
+            case keeps
+            /// Its `keep_account_names` is no boolean.
+            case notBoolean
+            /// Its config.yaml cannot be read (a link included).
+            case unreadable
+            /// Its config.yaml cannot be read, or names no data folder the app can use: the
+            /// data folder lookup reads the same file, so the two are not told apart.
+            case noDataFolder
+            /// The workspaces folder cannot be listed, so no workspace is named.
+            case rootUnlistable
+        }
+
+        let workspace: String?
+        let why: Why
+    }
+
+    /// The `[warn]` line for a veto nobody chose, in fixed English: the workspace to repair by
+    /// its folder name, never a path, and nothing of the error. Nil for a peer that keeps names
+    /// on purpose.
+    static func vetoLine(_ veto: AccountNameReduceVeto, next: String) -> String? {
+        let head = "[warn] account names: not removed from saved snapshots, because "
+        let name = veto.workspace.map { "workspace '\(ConfigSchema.displayText($0))'" } ?? ""
+        switch veto.why {
+        case .keeps: return nil
+        case .rootUnlistable:
+            return head + "the workspaces folder could not be listed to check the other "
+                + "workspaces; tried again on \(next)"
+        case .unreadable, .noDataFolder:
+            return head + "\(name) may use the same data folder and its config.yaml cannot be "
+                + "read or names no data folder the app can use; repair it, and \(next) tries "
+                + "again"
+        case .notBoolean:
+            return head + "\(name) uses the same data folder and its keep_account_names is "
+                + "neither true nor false; repair it, and \(next) tries again"
+        }
+    }
+
+    /// Nothing is said on storage the strict gate does not call local: the automatic pass
+    /// refuses there whatever the other workspace does, so repairing it would change nothing.
+    private static func warnOfVeto(
+        _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
+        gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
+        _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        guard let scope = reduceScope(workspace, workspacesRoot),
+              mode != .automatic || scope.storage(workspace, probes: gateProbes) == .local,
+              let veto = vetoOfAnotherWorkspace(
+                scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace),
+              let line = vetoLine(veto, next: mode == .automatic
+                  ? "the next collect" : "the next Remove account names in Config Doctor")
+        else { return }
+        onLine(.init(timestamp: Date(), level: .warn, text: line))
     }
 
     /// Another workspace under `root` whose data folder resolves to this one and whose
     /// `keep_account_names` does not read as absent or false (or whose config.yaml cannot be
     /// read, a dangling link included, or that gives no data folder): the pass would remove names
-    /// that workspace keeps. A root that cannot be listed counts too.
-    private static func anotherWorkspaceKeepsNames(
+    /// that workspace keeps. A root that cannot be listed counts too. The first such workspace.
+    private static func vetoOfAnotherWorkspace(
         _ scope: ReduceScope, root: URL, dataDirOf: (URL) -> URL?
-    ) -> Bool {
+    ) -> AccountNameReduceVeto? {
         func resolved(_ url: URL) -> String {
             url.resolvingSymlinksInPath().standardizedFileURL.path
         }
         let mine = resolved(scope.dataDir)
         guard let entries = FileManager.snapshotFolderEntries(
             in: root.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)
-        else { return true }
+        else { return .init(workspace: nil, why: .rootUnlistable) }
         for entry in entries {
             let folder = URL(fileURLWithPath: resolved(entry), isDirectory: true)
             let config = folder.appendingPathComponent("config.yaml")
@@ -302,15 +369,21 @@ extension ReportEngine {
                   ConfigLoader.isPresent(config) else { continue }
             // A peer config that is there but gives no data folder cannot be told apart from one
             // that shares it, so it keeps names.
-            guard let theirs = dataDirOf(folder) else { return true }
+            let name = entry.lastPathComponent
+            guard let theirs = dataDirOf(folder) else {
+                return .init(workspace: name, why: .noDataFolder)
+            }
             guard resolved(theirs) == mine else { continue }
-            guard let text = try? ConfigLoader.readText(at: config) else { return true }
+            guard let text = try? ConfigLoader.readText(at: config) else {
+                return .init(workspace: name, why: .unreadable)
+            }
             switch ConfigLoader.keepAccountNamesSetting(text: text) {
             case .absent, .notKept: continue
-            case .keep, .notBoolean: return true
+            case .keep: return .init(workspace: name, why: .keeps)
+            case .notBoolean: return .init(workspace: name, why: .notBoolean)
             }
         }
-        return false
+        return nil
     }
 
     /// The retention archive root when it resolves inside the workspace (as the lost-mode pass

@@ -43,8 +43,19 @@ New services and business-logic functions should have a corresponding
   lookup find none, and profile discovery reads no jamf-cli config file. A test that needs one
   injects a stub that is not named `jamf-cli`.
 - A test never touches the real workspaces root, tick lock, schedule store or run-now markers:
-  set `JRC_TEST_WORKSPACES_ROOT` for a workspace root, and the debug build gives each test
-  process its own Application Support folder.
+  set `JRC_TEST_WORKSPACES_ROOT` for a workspace root (a debug build reads it), and under
+  XCTest every build, a release-configuration one included, gives each test process its own
+  workspaces root, Application Support folder, logs home, legacy-cleanup log folder and
+  credential-scrub agents folder when none is set.
+- Not yet unconditional: eleven other XCTest guards compile only in a debug build (a
+  release-configuration test run would take the real path). They are the ones
+  `rg -n -B6 'NSClassFromString\("XCTestCase"\)' app/Sources` shows inside `#if DEBUG`: the
+  three in `Tick` (`perMacCleanup`, `retireLegacyPlist`, `storedPolicy`), `ExecutableLocator.locate`,
+  `JamfCLIInstaller.homebrewLinkedJamfCLI`, `ProfileService.listJamfCLIProfiles` and
+  `defaultConfigFileURL`, `LaunchAgentService.launchctl`, `LegacyResidueCleanup.live`,
+  `ReportEngine.defaultSOFARefresh` and `WorkspaceStore.defaultManualRefreshWait`. Moving them
+  out of `#if DEBUG` is one change, not eleven; until then a release-configuration test build
+  is not a supported way to run the suite (its test target does not compile there either).
 - `swift test --filter <Suite>` runs one suite. Never run two `swift test` at once in one
   checkout.
 - `.githooks/pre-push` runs the CI-parity `swift build --build-tests` once enabled with

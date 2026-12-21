@@ -1245,13 +1245,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// `backup.pro_on_synced_storage` as this Mac may use it, by the same rule. An absent key is
     /// `notChosen`, which is not a no; a true that waits for a Confirm is its own state.
     static func proBackupSetting(
-        _ configured: Bool?, profile: String, appSupport: URL = AppSupport.directory()
+        _ configured: Bool?, profile: String, appSupport: URL = AppSupport.directory(),
+        persist: Bool = true
     ) -> ProBackup.Setting {
         guard let configured else { return .notChosen }
         guard configured else { return .declined }
-        return confirmedTrue(.proBackupOnSyncedStorage, profile: profile, appSupport: appSupport) {
-            $0.proBackupOnSyncedStorage
-        } ? .allowed : .awaitingConfirmation
+        return confirmedTrue(
+            .proBackupOnSyncedStorage, profile: profile, appSupport: appSupport,
+            persist: persist) { $0.proBackupOnSyncedStorage } ? .allowed : .awaitingConfirmation
     }
 
     /// `jamf_cli.keep_account_names` as this Mac may use it, by the same rule: names are kept only
@@ -1318,9 +1319,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// The `pinAllows` shape for a boolean: the pin holds a confirmed true and the key has not
     /// drifted; with no pin, only a local workspace.
     private static func confirmedTrue(
-        _ key: Key, profile: String, appSupport: URL, pinned: (SharedConfigPin) -> Bool
+        _ key: Key, profile: String, appSupport: URL, persist: Bool = true,
+        pinned: (SharedConfigPin) -> Bool
     ) -> Bool {
-        let result = check(profile: profile, appSupport: appSupport)
+        let result = check(profile: profile, appSupport: appSupport, persist: persist)
         guard let pin = result.pinned else { return result.isLocal }
         return !result.isDrifted(key) && pinned(pin)
     }
