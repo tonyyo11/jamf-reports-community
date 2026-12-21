@@ -250,12 +250,14 @@ struct CheckJSON: Encodable {
     /// suggestions with a fix each, and the verdict. The text a row carries is masked as a
     /// `check` line is (the home folder's user name, a host, an address; no profile seeded), since
     /// a CI log or an issue keeps this document too. `id` is the key a script reads and stays as
-    /// it is; the encoder escapes control characters, so nothing here needs `terminalSafe`.
+    /// it is. The encoder escapes only the C0 controls, not a right-to-left override or a
+    /// zero-width character in a name from a peer's file, so the text also goes through
+    /// `terminalSafe` as a `check` line does; its `\uNNNN` text is still valid JSON.
     static func document(profile: String, report: DoctorReport) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         func shared(_ text: String) -> String {
-            LogRedactor.redactedForSharing(text, profile: nil)
+            CLIRun.terminalSafe(LogRedactor.redactedForSharing(text, profile: nil))
         }
         let payload = CheckJSON(
             profile: profile,

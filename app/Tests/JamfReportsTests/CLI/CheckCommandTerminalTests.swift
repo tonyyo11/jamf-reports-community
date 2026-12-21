@@ -123,6 +123,25 @@ final class CheckCommandTerminalTests: XCTestCase {
         XCTAssertTrue(findings[1]["fix"] is NSNull, "no repair stays null")
     }
 
+    /// The JSON encoder escapes ESC and the other C0 controls and nothing more, so a
+    /// right-to-left override in a peer's name would reach the
+    /// terminal raw; each is written out as text, as `check` lines do.
+    func testAHostileNameInACheckJSONFindingIsWrittenOutAsText() throws {
+        let report = DoctorReport(rows: [DoctorRow(
+            id: "ea.test", severity: .warn, title: "EA \(Self.hostile)",
+            detail: "no values for \(Self.hostile)", hint: "check \(Self.hostile)")])
+        let text = try CheckJSON.document(profile: "acme", report: report)
+        for scalar in ["\u{1B}", "\u{07}", "\u{202E}"] {
+            XCTAssertFalse(text.contains(scalar), "a raw control or override character")
+        }
+        let object = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let first = try XCTUnwrap((object["findings"] as? [[String: Any]])?.first)
+        for key in ["title", "detail", "fix"] {
+            XCTAssertTrue((first[key] as? String)?.contains("\\u202e") == true, "\(key)")
+        }
+    }
+
     /// The masking is in the one writer every `check` line passes, not in each line that
     /// happens to name a path: the three lines that print `configURL.path` and `dataDir.path`
     /// and every row's detail share it.
