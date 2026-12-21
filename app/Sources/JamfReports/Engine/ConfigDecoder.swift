@@ -1565,8 +1565,10 @@ enum ConfigLoader {
     static func describeDecodingFailure(_ error: Error) -> String? {
         guard let decoding = error as? DecodingError else { return nil }
         func path(_ keys: [CodingKey]) -> String {
+            // A key is text the file's author typed (a map key can be any text), so each is
+            // cleaned here and every screen, refusal and run record gets the same detail.
             let joined = keys.map { key in
-                key.intValue.map { "[\($0)]" } ?? key.stringValue
+                key.intValue.map { "[\($0)]" } ?? ConfigSchema.displayText(key.stringValue)
             }.joined(separator: ".")
             return joined.replacingOccurrences(of: ".[", with: "[")
         }
