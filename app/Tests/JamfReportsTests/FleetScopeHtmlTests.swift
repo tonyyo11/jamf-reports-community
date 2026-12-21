@@ -215,9 +215,11 @@ final class FleetScopeHtmlTests: XCTestCase {
     func testTheP0SentenceNamesTheSecurityReportOnlyWhenTheHeaderCountsOtherMacs() throws {
         for (yaml, named) in [(on, true), (nil, false)] as [(String?, Bool)] {
             let (report, built) = try inputs(yaml)
-            let text = report.attentionItems(built, shown: Set(SectionID.allCases))
-                .map(\.text).first { $0.contains("P0 security gap") }
-            XCTAssertEqual(text?.contains(" in the security report") == true, named, text ?? "nil")
+            // A missing sentence fails here; a nil would read as "not named" and pass when off.
+            let text = try XCTUnwrap(
+                report.attentionItems(built, shown: Set(SectionID.allCases))
+                    .map(\.text).first { $0.contains("P0 security gap") })
+            XCTAssertEqual(text.contains(" in the security report"), named, text)
         }
     }
 
