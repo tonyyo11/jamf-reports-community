@@ -396,7 +396,11 @@ non-file, a config.yaml cannot be read, or a source file a step reads has anothe
 every copy area (snapshots, chart history, SOFA, reports, `automation/logs` and `*_status.json`;
 backup folders are not copied: they stay in the moved source folder, and a journal from 2.12.0 that
 lists a `.copyFolder` step for one runs it as a log notice and leaves the folder where it is, though
-a 2.12.0 run that had already copied some leaves those copies in the target):
+a 2.12.0 run that had already copied some leaves those copies in the target; the finished sheet of
+such a merge counts the folders the target holds and the folders that stayed, and the hidden
+`.<name>.tmp-<uuid>` half-copies a crash left in the target's backups folder
+(`WorkspaceMergeExecutor.olderBackups(of:)`, read-only: a folder that cannot be listed gives no
+count, and nothing removes a half-copy):
 the target lacks the name, so copy; same name and same SHA-256, so skip; same name with other bytes,
 so keep the target's and copy the source's into the archive. A copied `*_status.json` loses its open attention items (`attention`, `attention_at`), since `AttentionLog` reads the newest file's set and would replace the target's. Of the source's run logs, only those
 among the newest `ScheduledRunRecorder.maxWorkspaceRunLogs` (200) of both folders together (by mtime) are copied,

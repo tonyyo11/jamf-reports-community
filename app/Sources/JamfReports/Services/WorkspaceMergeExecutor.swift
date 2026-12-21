@@ -393,7 +393,8 @@ enum WorkspaceMergeExecutor {
             // A plan from before backups stayed with the moved source folder: this one stays too.
             AppLogger.event(.collect, .notice,
                 "merge: backup folder \(ConfigSchema.displayText(source.lastPathComponent)) "
-                    + "stays in the moved source folder")
+                    + "stays in the moved source folder"
+                    + (exists(target) ? " (this workspace already holds a folder of that name)" : ""))
         case .tail(let tail):
             try await perform(tail, plan: plan, deps: deps)
         }
@@ -699,6 +700,40 @@ enum WorkspaceMergeExecutor {
             return L("a copy of \(name) could not be written: \(String(cString: strerror(code)))")
         default: return "\(name) \(error.englishDescription)"
         }
+    }
+
+    /// What a merge that an older build planned ended with. That build copied each backup folder
+    /// into the target (a `copyFolder` step); this one leaves them in the moved source folder.
+    struct OlderBackups: Equatable, Sendable {
+        /// Listed folders the target now holds: copied by the older build, or its own.
+        var held: Int
+        /// Listed folders that stayed in the moved source folder.
+        var left: Int
+        /// Hidden half-copies (`.<name>.tmp-<uuid>`) a crash left in the target's backups folder.
+        var halfCopies: Int
+    }
+
+    /// Nil when the plan lists no backup folder (every plan this build writes) and when the
+    /// folders cannot be judged: a folder that cannot be listed is unknown, not none.
+    static func olderBackups(of plan: WorkspaceMergePlan) -> OlderBackups? {
+        let steps = plan.steps.filter { $0.action == .copyFolder }
+        guard !steps.isEmpty, (try? plan.requireConfined()) != nil else { return nil }
+        var note = OlderBackups(held: 0, left: 0, halfCopies: 0)
+        for step in steps {
+            let target = URL(fileURLWithPath: step.target)
+            guard (try? requireNoLinkedAncestor(target)) != nil,
+                  let staged = AtomicInstall.stagedFolders(for: target) else { return nil }
+            var info = stat()
+            if lstat(target.path, &info) == 0 {
+                if (info.st_mode & S_IFMT) == S_IFDIR { note.held += 1 } else { note.left += 1 }
+            } else if errno == ENOENT {
+                note.left += 1
+            } else {
+                return nil
+            }
+            note.halfCopies += staged.count
+        }
+        return note
     }
 
     /// The workspaces root in the form `url` is written in, for `inside:`.
