@@ -159,6 +159,7 @@ final class PresentSnapshotTests: XCTestCase {
         // are stale, and three are not counted. The newest day's own counts, not the 30-day ones.
         XCTAssertEqual(active.figure.valueText, "2", "Macs with a date within 14d")
         XCTAssertEqual(stale.figure.valueText, "5")
+        XCTAssertEqual(snap.labels.staleDays, 14, "the trend labels name the counted days too")
     }
 
     func testMobileOnlyDropsChangesAndGetsTheMobileRow() {

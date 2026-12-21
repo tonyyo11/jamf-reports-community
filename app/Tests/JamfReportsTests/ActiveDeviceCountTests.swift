@@ -240,14 +240,23 @@ final class ActiveDeviceCountTests: XCTestCase {
         let hint = try body(
             of: "func detailHint(for", in: try text("Views/OverviewView+Detail.swift"))
         XCTAssertTrue(hint.contains("Self.detailHintText("), "the footnote reads the gated text")
-        let labels = try body(
-            of: "var metricLabelInputs", in: try text("Views/OverviewView+Detail.swift"))
-        XCTAssertTrue(labels.contains("Self.countedStaleRule("),
-                      "the hover help, the accessibility label and the drill-down header name "
-                      + "the counted rule, as the tile does")
-        let present = try text("Models/PresentSnapshotBuilder.swift")
-        XCTAssertTrue(present.contains("newest?.countedRule(orElse: settings.staleRule)"))
-        XCTAssertTrue(present.contains("unaged: demo == nil ? newest?.unagedMacs : nil"))
+    }
+
+    /// The hover help, the accessibility label and the drill-down header name the days the
+    /// latest day was counted under, as the tile does; Present's labels are in
+    /// `PresentSnapshotTests`.
+    func testTheOverviewLabelsNameTheRuleTheLatestDayWasCountedUnder() {
+        let configured = StaleRule(days: 14)
+        let recorded = day(ages: ages)
+        func days(_ summaries: [DailySummary], demo: Bool = false) -> Int? {
+            OverviewView.metricLabelInputs(
+                benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false,
+                summaries: summaries, configured: configured, demoMode: demo).staleDays
+        }
+        XCTAssertEqual(recorded.staleRule?.rule, StaleRule(days: 30), "set up: counted under 30")
+        XCTAssertEqual(days([recorded]), 30)
+        XCTAssertEqual(days([recorded], demo: true), 14, "demo mode words the configured rule")
+        XCTAssertEqual(days([]), 14, "no day takes the configured rule")
     }
 }
 
