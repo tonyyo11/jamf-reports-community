@@ -16,6 +16,22 @@ final class DiagnosticRedactorPathTests: XCTestCase {
         XCTAssertTrue(text.contains("/Jamf/data"), text)
     }
 
+    func testTheWordsAfterACloudFolderNameStay() {
+        let text = DiagnosticRedactor().redactText(
+            "OneDrive-Contoso is offline, retrying: /Users/jdoe/Library/CloudStorage/OneDrive-Contoso"
+                + " is offline\nalso /Users/jdoe/OneDrive - Contoso Corp East/Jamf")
+
+        XCTAssertTrue(text.contains(" is offline\n"), text)
+        XCTAssertFalse(text.contains("Corp East"), text)
+        XCTAssertFalse(text.contains("/Contoso"), text)
+    }
+
+    func testAHomePathWithSomethingInFrontIsNotThisHome() {
+        let text = DiagnosticRedactor(home: "/home/jane").redactText("/mnt/x/home/jane/y")
+
+        XCTAssertEqual(text, "/mnt/x/home/jane/y")
+    }
+
     func testAHomeOutsideUsersIsHidden() {
         let redactor = DiagnosticRedactor(home: "/var/homes/jdoe")
 

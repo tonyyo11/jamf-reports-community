@@ -147,9 +147,12 @@ final class DiagnosticRedactor {
         self.serialRE = Self.mustCompile(#"\b[B-DF-HJ-NP-TV-Z0-9]{10,12}\b"#)
         self.homePathRE = Self.mustCompile(#"(/Users/)([A-Za-z0-9._-]+)"#)
         self.otherHomeRE = home.count < 2 || home.hasPrefix("/Users/") ? nil : Self.mustCompile(
-            NSRegularExpression.escapedPattern(for: home) + #"(?![A-Za-z0-9._-])"#)
+            #"(?<![A-Za-z0-9._-])"# + NSRegularExpression.escapedPattern(for: home)
+                + #"(?![A-Za-z0-9._-])"#)
+        // The name ends at a `/` or before a word that starts lowercase, which is the sentence's.
         self.syncFolderRE = Self.mustCompile(
-            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)([^/"'\n]+)"#)
+            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)"#
+                + #"([^/"'\s]+(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
         // The lookarounds keep a version such as `v1.2.3.4` or `1.2.3.4.5` out of the match.
         self.ipv4RE = Self.mustCompile(
             #"(?<![\w.\-])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"#
@@ -222,12 +225,12 @@ final class DiagnosticRedactor {
         if redactSerials {
             out = replaceMatches(serialRE, in: out) { g in self.placeholder("serial", g[0] ?? "") }
         }
+        out = replaceMatches(syncFolderRE, in: out) { g in
+            (g[1] ?? "") + (g[2] ?? "") + self.placeholder("org", g[3] ?? "")
+        }
         if redactUsernames {
             if let otherHomeRE {
                 out = replaceMatches(otherHomeRE, in: out) { _ in "~" }
-            }
-            out = replaceMatches(syncFolderRE, in: out) { g in
-                (g[1] ?? "") + (g[2] ?? "") + self.placeholder("org", g[3] ?? "")
             }
             out = replaceMatches(homePathRE, in: out) { g in
                 (g[1] ?? "") + self.placeholder("user", g[2] ?? "")
