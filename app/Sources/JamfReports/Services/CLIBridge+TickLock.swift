@@ -148,10 +148,12 @@ extension CLIBridge {
         }
         holdPurpose = purpose
         holdSerial += 1
+        RunActivity.begin(purpose.label)
         return Hold(id: holdSerial, claimed: claimed)
     }
 
     private static func endHold(_ hold: Hold) {
+        RunActivity.end()
         holdPurpose = nil
         guard let claimed = hold.claimed else { return }
         claimed.beats.cancel()

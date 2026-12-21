@@ -243,6 +243,16 @@ scheduled fires, the next wake catches up:
 - `jamf-cli-only` and `backup` schedules only catch up when the missed fire was within the
   **last 15 minutes** — the same rule these modes have always followed.
 
+**Sleep.** A locked screen does not stop a run, but a Mac that is asleep runs nothing and the
+app cannot wake it: the first wake after it comes back catches up as above. A run that has
+started now holds the Mac awake until it ends. It asks macOS not to sleep from idleness, and
+lets go when the run finishes, fails or is stopped, so a Mac that is awake when an overnight run
+starts no longer dozes off partway. The display may still sleep, closing the lid still sleeps the
+Mac, and `pmset -g assertions` lists the request while a run is going. To have an overnight
+schedule start on a Mac that sleeps, schedule a wake as an admin step outside the app, a few
+minutes before the fire (for example `sudo pmset repeat wakeorpoweron MTWRF 05:55:00` for a 06:00
+schedule), and leave the Mac awake long enough for the next five-minute wake to find the run due.
+
 "Run now" (GUI button, or `jamf-reports schedules run <label>`) spawns an immediate,
 one-shot run for that one schedule under the same lock every wake uses. If another run
 holds the lock, the request is queued and the first wake that gets the lock runs it. A

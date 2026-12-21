@@ -75,6 +75,26 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(state.lastTick, now)
     }
 
+    /// A due run holds the Mac awake while it runs, and a wake with nothing due asks for nothing.
+    func testADueRunHoldsTheMacAwakeAndAnIdleWakeAsksForNothing() async throws {
+        let log = recordRunActivity()
+        let during = RunActivityLog()
+        let ran = Counter()
+        let env = try environment(perform: { _ in
+            ran.add("run")
+            during.add(contentsOf: log.values)
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(during.values, ["begin: Scheduled run in progress"])
+        XCTAssertEqual(log.values, ["begin: Scheduled run in progress", "end"])
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+        XCTAssertEqual(ran.values, ["run"], "the second wake had nothing due")
+        XCTAssertEqual(log.values.count, 2, "and asked for nothing")
+    }
+
     /// `lastWake` is the agent's own evidence: a plain wake stamps it, a Run now does not.
     func testOnlyAWakeWithoutNowStampsLastWake() async throws {
         let env = try environment(perform: { _ in

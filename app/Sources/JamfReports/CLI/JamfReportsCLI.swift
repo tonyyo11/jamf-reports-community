@@ -189,7 +189,8 @@ enum CLIRun {
         _ body: () async throws -> T
     ) async throws -> T {
         let giveUp = onGiveUp ?? lockGiveUp(.command, workspaces: { [profile] })
-        guard let result = try await lock.holdingForRun(onGiveUp: giveUp, {
+        guard let result = try await lock.holdingForRun(
+            onGiveUp: giveUp, activity: "Command-line run", {
             // Whatever the body wrote, a failed run included, ends owner-only (a workspace
             // `scaffold` made at 0755 included), as the scheduled path's sweep does.
             do {

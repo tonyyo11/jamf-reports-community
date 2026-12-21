@@ -156,6 +156,9 @@ func runTick(
         clearRunNowMarker: { TickRunner.clearRunNowMarker(label: $0, dir: environment.markerDir) },
         perform: { run in
             hold.touch()
+            // Per due run, so a wake with nothing due never asks the Mac to stay awake.
+            RunActivity.begin("Scheduled run")
+            defer { RunActivity.end() }
             // A due run holds this lock, so a workspace pass inside it may rewrite files.
             return await TickLock.$bodyHold.withValue(hold) {
                 await hold.keepingAlive(
@@ -321,7 +324,9 @@ func runScheduleExclusively(
     onGiveUp: (@Sendable () -> Void)? = nil
 ) async -> ScheduleRunOutcome? {
     let giveUp = onGiveUp ?? lockGiveUp(.scheduledRun, workspaces: { workspaces(of: schedule) })
-    let outcome = await lock.holdingForRun(limit: limit, onGiveUp: giveUp) {
+    let outcome = await lock.holdingForRun(
+        limit: limit, onGiveUp: giveUp, activity: "Scheduled run"
+    ) {
         await runSchedule(schedule, verbose: verbose)
     }
     if outcome == nil {
