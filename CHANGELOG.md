@@ -678,6 +678,7 @@ versions in this repository map to git tags.
 - A scheduled run that cannot write its run log (the account cannot open the workspace's logs folder) now raises a Needs attention item, "This run could not write its run log", where it left no Run History entry and no trace. The next run that records clears it.
 - The HTML report's "Older data" line now judges the mobile devices list by the date in its file name, as it does every other source. A copy re-saved by a sync no longer hides an old list or flags a recent one.
 - The workbook's Compliance Posture sheet now explains "Not counted" under the default security policy too, with a line under the table, not only when a control's grading was changed.
+- The freshness chips on the Patch, Policy, Update, Compliance and Extension Attribute screens, the cache ages on Data Sources and the background refresh's stale check now date a snapshot by the day in its file name, as the HTML report does. A sync that re-saved an old file no longer makes it look new.
 
 ## [2.12.0] - 2026-11-23
 
