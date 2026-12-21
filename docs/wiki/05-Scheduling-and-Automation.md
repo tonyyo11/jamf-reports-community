@@ -247,11 +247,13 @@ scheduled fires, the next wake catches up:
 app cannot wake it: the first wake after it comes back catches up as above. A run that has
 started now holds the Mac awake until it ends. It asks macOS not to sleep from idleness, and
 lets go when the run finishes, fails or is stopped, so a Mac that is awake when an overnight run
-starts no longer dozes off partway. The display may still sleep, closing the lid still sleeps the
-Mac, and `pmset -g assertions` lists the request while a run is going. To have an overnight
-schedule start on a Mac that sleeps, schedule a wake as an admin step outside the app, a few
-minutes before the fire (for example `sudo pmset repeat wakeorpoweron MTWRF 05:55:00` for a 06:00
-schedule), and leave the Mac awake long enough for the next five-minute wake to find the run due.
+starts no longer dozes off partway. The display may still sleep, closing the lid still sleeps a
+laptop that is not on power with an external display, and `pmset -g assertions` lists the
+request while a run is going. To have an overnight schedule start on a Mac that sleeps, schedule
+a wake as an admin step outside the app, a few minutes after the fire (for example
+`sudo pmset repeat wakeorpoweron MTWRF 06:05:00` for a 06:00 schedule), so the first background
+check after the wake finds the run due. `pmset` keeps one repeating schedule, so this replaces
+one set earlier; `pmset -g sched` lists it.
 
 "Run now" (GUI button, or `jamf-reports schedules run <label>`) spawns an immediate,
 one-shot run for that one schedule under the same lock every wake uses. If another run

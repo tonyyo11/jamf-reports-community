@@ -172,14 +172,46 @@ final class RunActivityTests: XCTestCase {
         XCTAssertEqual(log.values, ["begin: Scheduled run in progress", "end"])
     }
 
+    /// A lock file that cannot be written still runs the body, as the tick would not: it is a
+    /// run all the same.
+    func testARunWithAnUnwritableLockFileIsStillHeld() async throws {
+        let log = recordRunActivity()
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent("missing-\(UUID().uuidString)/tick.lock")
+        let result = await TickLock(url: missing).holdingForRun(activity: "Scheduled run") { 7 }
+        XCTAssertEqual(result, 7)
+        XCTAssertEqual(log.values, ["begin: Scheduled run in progress", "end"])
+    }
+
     func testAnIncludedCLICommandNamesItself() async throws {
         let lock = temporaryLock()
         let log = recordRunActivity()
-        try await CLIRun.exclusively(profile: "run-activity", lock: lock) { @Sendable () -> Void in }
+        try await CLIRun.exclusively(
+            profile: "run-activity", lock: lock
+        ) { @Sendable () -> Void in }
         XCTAssertEqual(log.values, ["begin: Command-line run in progress", "end"])
     }
 
     // MARK: - A backup from the Backups screen
+
+    /// The request is already taken when the backup does its work (the product check runs
+    /// inside it), and a backup that then fails ends what it began.
+    func testABackupIsHeldWhileItWorks() async throws {
+        let log = recordRunActivity()
+        let during = RunActivityLog()
+        do {
+            _ = try await CLIBridge().backupRun(
+                profile: "run-activity", label: nil,
+                resolved: { _ in
+                    during.add(contentsOf: log.values)
+                    return nil
+                }
+            ) { _ in }
+            XCTFail("with no jamf-cli the backup must throw")
+        } catch CLIBridgeError.executableNotFound {}
+        XCTAssertEqual(during.values, ["begin: Backup in progress"])
+        XCTAssertEqual(log.values, ["begin: Backup in progress", "end"])
+    }
 
     /// Back up now takes no lock, so it asks on its own, and a backup that fails at once ends
     /// what it began.
@@ -190,6 +222,19 @@ final class RunActivityTests: XCTestCase {
             XCTFail("an invalid profile must throw")
         } catch CLIBridgeError.invalidProfile {}
         XCTAssertEqual(log.values, ["begin: Backup in progress", "end"])
+    }
+}
+
+/// The real backend, once: a smoke run that would trap if the token were ended twice or
+/// kept past a replacement. What macOS shows for it is read with `pmset -g assertions`.
+final class RunActivitySystemBackendTests: XCTestCase {
+    func testTheSystemBackendTakesAndReleasesItsRequest() {
+        let system = RunActivity.Backend.system
+        system.end()
+        system.begin("Test run")
+        system.begin("Test run again")
+        system.end()
+        system.end()
     }
 }
 

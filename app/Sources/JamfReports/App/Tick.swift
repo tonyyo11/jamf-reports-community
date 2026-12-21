@@ -149,6 +149,10 @@ func runTick(
     saveLastTick(state, to: environment.stateURL)
     let failures = TickFailureLog(profiles: profiles)
     defer { failures.finish() }
+    // One request for the runs, the gaps between them and the digest after them; a wake with
+    // nothing due asks for none.
+    if !due.isEmpty { RunActivity.begin("Scheduled run") }
+    defer { if !due.isEmpty { RunActivity.end() } }
     let result = await TickLoop.runDue(
         due, state: state, runNowLabels: runNowLabels, nowLabel: nowLabel,
         clock: environment.clock,
@@ -156,9 +160,6 @@ func runTick(
         clearRunNowMarker: { TickRunner.clearRunNowMarker(label: $0, dir: environment.markerDir) },
         perform: { run in
             hold.touch()
-            // Per due run, so a wake with nothing due never asks the Mac to stay awake.
-            RunActivity.begin("Scheduled run")
-            defer { RunActivity.end() }
             // A due run holds this lock, so a workspace pass inside it may rewrite files.
             return await TickLock.$bodyHold.withValue(hold) {
                 await hold.keepingAlive(

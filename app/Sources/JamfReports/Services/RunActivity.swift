@@ -25,14 +25,20 @@ enum RunActivity {
             let token = Mutex<(any NSObjectProtocol)?>(nil)
             return Backend(
                 begin: { reason in
+                    // The token never leaves the lock, so nothing non-Sendable crosses it. A
+                    // begin over a live token ends that one first rather than leak it.
                     token.withLock {
+                        if let live = $0 { ProcessInfo.processInfo.endActivity(live) }
                         $0 = ProcessInfo.processInfo.beginActivity(
                             options: .idleSystemSleepDisabled, reason: reason)
                     }
                 },
                 end: {
-                    guard let activity = token.withLock({ $0.take() }) else { return }
-                    ProcessInfo.processInfo.endActivity(activity)
+                    token.withLock {
+                        guard let live = $0 else { return }
+                        ProcessInfo.processInfo.endActivity(live)
+                        $0 = nil
+                    }
                 })
         }()
     }
