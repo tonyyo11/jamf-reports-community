@@ -34,9 +34,14 @@ run. No collect starts while it runs. The result stays on this Mac and the next 
 last result that was saved, as `source-timing.json` (if the card says a run was not kept, the bundle
 holds the one before it, or none): per call the method, a path with ids replaced by `{id}`, the integer
 `page` and `page-size` values, the status, times and sizes, never the server name or any other query
-value. A path keeps only what follows the server's last API root (`/api`, `/JSSResource`, and the other
-products' roots; a Security Cloud call has no such root, so its path starts at its last version, such as
-`/v1/login`), and a lowercase word there that is not an id stays as it is. Each command that was started also names the jamf-cli
+value. A path keeps only what follows the server's last API root, and each product has its own: Jamf Pro
+`/api`, `/uapi` and `/JSSResource`; Jamf School `/api`; Jamf Protect `/app` and `/graphql`, so a
+Protect path starts at its last `/app` or `/graphql` word; Security Cloud starts at its last
+version, keeping a `/risk` right before it (`/v1/login`, `/risk/v2/devices`), and a call with no
+version starts at its last `/risk`. A
+word that is another product's root, in front of the API, belongs to the server and is dropped, and
+a call with none of its product's roots is stored as `/{id}`. A lowercase word after the root that is
+not an id stays as it is. Each command that was started also names the jamf-cli
 profile it ran as, shown as a `login-` placeholder when the bundle redacts and as written when it does not;
 a command that was skipped, held or failed to start names none, and neither does a result saved by an
 older version: the profile reads as unknown there.

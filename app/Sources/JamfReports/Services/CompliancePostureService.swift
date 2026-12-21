@@ -164,8 +164,7 @@ struct CompliancePostureService: Sendable {
         }
         let perOSMajor = ComplianceBandingService.bandsByOSMajor(osPairs)
 
-        let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate
+        let mtime = FileManager.snapshotDate(of: url)
         return Snapshot(
             totalDevices: devices.count,
             bands: bands,

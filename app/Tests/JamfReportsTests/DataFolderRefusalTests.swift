@@ -98,6 +98,22 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(profile: profile)?.total, 1)
     }
 
+    /// The Data Sources date and the inventory's collected date are the stamp in the file name,
+    /// and a manifest or a `.partial` file beside it is not a newer snapshot.
+    func testTheNewestSnapshotIsDatedByItsStampAndSkipsAManifest() throws {
+        let workspace = try workspace(dataDir: "jamf-cli-data")
+        let computers = workspace.appendingPathComponent("jamf-cli-data/computers")
+        try Data("{}".utf8).write(to: computers.appendingPathComponent(SnapshotManifest.fileName))
+        try Data("[]".utf8).write(
+            to: computers.appendingPathComponent("computers_20261102T060000.json.partial"))
+        let stamp = try XCTUnwrap(CloudStorage.snapshotTimestamp(stem: "computers_20261101T060000"))
+
+        XCTAssertEqual(
+            SourcesView.newestSnapshots(kinds: ["computers"], profile: profile)["computers"], stamp)
+        let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(inventory.generatedDate, stamp)
+    }
+
     /// The same workspace with the default data folder reads the Mac, so the test above is
     /// about the refusal, not a broken fixture.
     func testTheDefaultDataFolderStillReads() throws {

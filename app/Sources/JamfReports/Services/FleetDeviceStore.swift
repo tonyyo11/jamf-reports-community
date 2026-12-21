@@ -465,7 +465,7 @@ final class FleetDeviceStore {
         } else {
             readJamfPro(into: &facts, dataDir: dataDir, protect: protect)
         }
-        // The loaders date some sources by file modified time; a device's collected date is the
+        // Some loaders date a source by file modified time; a device's collected date is the
         // one its ages are judged at, the snapshot's filename stamp, where there is one.
         for (source, date) in facts.judgedAt { facts.collected[source] = date }
         if let date = facts.judgedAt[.jamfProComputer] { facts.macCollected = date }
@@ -521,7 +521,8 @@ final class FleetDeviceStore {
         }
         if let date = inventory.generatedDate { facts.collected[.jamfProComputer] = date }
 
-        // The filename stamp where there is one; the loader's date is the file's modified time.
+        // The filename stamp where there is one; the loader's date is the same stamp, or the
+        // file's modified time when the name has none.
         let collected = facts.judgedAt[.jamfProMobile] ?? mobile.snapshotDate ?? Date.distantPast
         if let date = mobile.snapshotDate { facts.collected[.jamfProMobile] = date }
         var seen = Set<String>()

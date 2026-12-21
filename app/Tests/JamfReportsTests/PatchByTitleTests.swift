@@ -160,8 +160,12 @@ final class PatchByTitleTests: XCTestCase {
         XCTAssertEqual(reportCalls(), 1, "the report was tried and timed out first")
         XCTAssertTrue(lines.contains { $0.hasPrefix("[fail] patch-status: snapshot could not be") },
                       "\(lines)")
-        XCTAssertNotEqual(
-            store.cause(for: "patch-status")?.hint, FailureCause.snapshotNotWritten(exitCode: 0).hint)
+        // The timeout stands as the one record: its cause, one failure and a streak of one.
+        let cause = try XCTUnwrap(store.cause(for: "patch-status"))
+        XCTAssertTrue(cause.isTimeout, "\(cause)")
+        XCTAssertNotEqual(cause.hint, FailureCause.snapshotNotWritten(exitCode: 0).hint)
+        XCTAssertEqual(store.failures(report: "patch-status")?.count, 1)
+        XCTAssertEqual(store.consecutiveTimeouts(for: "patch-status"), 1)
     }
 
     func testATitleThatDoesNotAnswerLeavesTheSnapshotUnwritten() async throws {

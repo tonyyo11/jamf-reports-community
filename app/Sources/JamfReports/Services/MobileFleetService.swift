@@ -619,31 +619,24 @@ struct MobileFleetService: Sendable {
         let profiles = loadProfiles(from: profilesURL, success: &readSomething)
 
         // Determine source file and date from the most recent of the three
+        // The date a file stands for is its name's stamp, mtime only without one, so a sync
+        // re-stamp cannot make an old snapshot look fresh (`FileManager.snapshotDate`).
         let sourceFiles = [listURL, inventoryURL, profilesURL].compactMap { $0 }
-        let sourceFile = sourceFiles.max { lhs, rhs in
-            let l = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate ?? .distantPast
-            let r = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate ?? .distantPast
-            return l < r
+        let sourceFile = sourceFiles.max {
+            (FileManager.snapshotDate(of: $0) ?? .distantPast)
+                < (FileManager.snapshotDate(of: $1) ?? .distantPast)
         }
+        let snapshotDate = sourceFile.flatMap(FileManager.snapshotDate(of:))
 
-        let snapshotDate = sourceFile.flatMap { url in
-            (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
-        }
-
-        // Per-kind freshness for the chip row, based on file presence — honest
-        // even when a kind's own decode failed (see PatchStatusService).
+        // Per-kind freshness for the chip row, from a file that is there — honest even when a
+        // kind's own decode failed (see PatchStatusService). A stamp that lies reads as no date.
         var sourceDates: [String: Date] = [:]
         for (kind, url) in [
             (deviceKind, listURL),
             ("classic-ios-profiles", profilesURL),
         ] {
             guard let url, FileManager.default.fileExists(atPath: url.path),
-                  let d = (try? url.resourceValues(
-                      forKeys: [.contentModificationDateKey]
-                  ))?.contentModificationDate
+                  let d = FileManager.snapshotDate(of: url)
             else { continue }
             sourceDates[kind] = d
         }

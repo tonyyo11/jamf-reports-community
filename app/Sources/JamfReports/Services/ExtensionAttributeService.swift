@@ -140,8 +140,7 @@ struct ExtensionAttributeService: Sendable {
                     definitions = try JSONDecoder().decode(
                         [ExtensionAttribute].self, from: data.nullAsEmptyList)
                     sourceFile = definitionsURL
-                    snapshotDate = (try? definitionsURL.resourceValues(forKeys: [.contentModificationDateKey]))?
-                        .contentModificationDate
+                    snapshotDate = FileManager.snapshotDate(of: definitionsURL)
                     readSomething = true
                 } catch {
                     AppLogger.collect.warning(
@@ -159,8 +158,7 @@ struct ExtensionAttributeService: Sendable {
                     results = rows
                     if sourceFile == nil {
                         sourceFile = resultsURL
-                        snapshotDate = (try? resultsURL.resourceValues(forKeys: [.contentModificationDateKey]))?
-                            .contentModificationDate
+                        snapshotDate = FileManager.snapshotDate(of: resultsURL)
                     }
                     readSomething = true
                 } else {
@@ -178,15 +176,11 @@ struct ExtensionAttributeService: Sendable {
         // even when a kind's own decode failed (see PatchStatusService).
         var sourceDates: [String: Date] = [:]
         if let definitionsURL, FileManager.default.fileExists(atPath: definitionsURL.path),
-           let d = (try? definitionsURL.resourceValues(
-               forKeys: [.contentModificationDateKey]
-           ))?.contentModificationDate {
+           let d = FileManager.snapshotDate(of: definitionsURL) {
             sourceDates["computer-extension-attributes"] = d
         }
         if let resultsURL, FileManager.default.fileExists(atPath: resultsURL.path),
-           let d = (try? resultsURL.resourceValues(
-               forKeys: [.contentModificationDateKey]
-           ))?.contentModificationDate {
+           let d = FileManager.snapshotDate(of: resultsURL) {
             sourceDates["ea-results"] = d
         }
 

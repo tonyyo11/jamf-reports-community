@@ -138,8 +138,7 @@ struct UpdateStatusService: Sendable {
             merged.scanFailuresUnreadable = true
             // The chip shows the newest file on disk, readable or not.
             merged.sourceDates["update-device-failures"] =
-                (try? failuresURL.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate
+                FileManager.snapshotDate(of: failuresURL)
         }
         return merged
     }
@@ -169,8 +168,7 @@ struct UpdateStatusService: Sendable {
     // MARK: - Internals
 
     private static func decode(failures: UpdateFailuresReport, url: URL) -> Snapshot {
-        let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate
+        let mtime = FileManager.snapshotDate(of: url)
 
         var sourceDates: [String: Date] = [:]
         if let mtime {
@@ -201,8 +199,7 @@ struct UpdateStatusService: Sendable {
     }
 
     private static func decode(status: UpdateStatusReport, url: URL) -> Snapshot {
-        let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate
+        let mtime = FileManager.snapshotDate(of: url)
 
         var sourceDates: [String: Date] = [:]
         if let mtime { sourceDates["update-status"] = mtime }

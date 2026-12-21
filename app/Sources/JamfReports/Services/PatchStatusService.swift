@@ -168,16 +168,13 @@ struct PatchStatusService: Sendable {
             }
         }
 
-        let mtime = (try? titlesURL.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate
+        let mtime = FileManager.snapshotDate(of: titlesURL)
 
         var sourceDates: [String: Date] = [:]
         if let mtime { sourceDates["patch-status"] = mtime }
         if let failuresURL,
            FileManager.default.fileExists(atPath: failuresURL.path),
-           let fmtime = (try? failuresURL.resourceValues(
-               forKeys: [.contentModificationDateKey]
-           ))?.contentModificationDate {
+           let fmtime = FileManager.snapshotDate(of: failuresURL) {
             sourceDates["patch-device-failures"] = fmtime
         }
 

@@ -56,6 +56,48 @@ final class MobileSingleSnapshotTests: XCTestCase {
         XCTAssertEqual(Set(snapshot.sourceDates.keys), ["mobile-devices-list"])
     }
 
+    /// The dates the screen, the HTML report and the fleet store read come from the stamps in the
+    /// file names, so a copy a sync just re-saved keeps its collection day. The file modification
+    /// time here is today, and only the stamp can give October.
+    func testTheDatesFollowTheFileNameStampsNotTheModificationTime() throws {
+        let dir = try dataDir([
+            ("mobile-devices-list", older, Self.sectionsFile),
+            ("classic-ios-profiles", newer, "jamf-cli-data/classic-ios-profiles/classic-ios-profiles.json"),
+        ])
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let snapshot = MobileFleetService.load(dataDir: dir)
+
+        let fifth = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-05T00:00:00Z"))
+        let list = try XCTUnwrap(snapshot.sourceDates["mobile-devices-list"])
+        let profiles = try XCTUnwrap(snapshot.sourceDates["classic-ios-profiles"])
+        XCTAssertEqual(list, CloudStorage.snapshotTimestamp(stem: "mobile-devices-list_\(older)"))
+        XCTAssertEqual(
+            profiles, CloudStorage.snapshotTimestamp(stem: "classic-ios-profiles_\(newer)"))
+        XCTAssertLessThan(list, profiles)
+        XCTAssertLessThan(profiles, fifth, "a modification time would read as today")
+        XCTAssertEqual(snapshot.snapshotDate, profiles, "the newest file's date, by stamp")
+    }
+
+    /// A file with no stamp in its name has only its modification time to give.
+    func testAFileWithNoStampIsDatedByItsModificationTime() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-mobile-unstamped-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let kindDir = dir.appendingPathComponent("mobile-devices-list", isDirectory: true)
+        try FileManager.default.createDirectory(at: kindDir, withIntermediateDirectories: true)
+        let file = kindDir.appendingPathComponent("mobile-devices-list.json")
+        try TestFixtures.copyFile(TestFixtures.dir(Self.flatListFile), to: file)
+        let known = Date(timeIntervalSinceNow: -86_400 * 3)
+        try FileManager.default.setAttributes([.modificationDate: known], ofItemAtPath: file.path)
+
+        let snapshot = MobileFleetService.load(dataDir: dir)
+
+        let date = try XCTUnwrap(snapshot.sourceDates["mobile-devices-list"])
+        XCTAssertEqual(date.timeIntervalSince1970, known.timeIntervalSince1970, accuracy: 2)
+        XCTAssertEqual(snapshot.snapshotDate, date)
+    }
+
     func testPerDeviceFieldsComeFromHardwareSecurityAndUserAndLocation() throws {
         let dir = try dataDir([("mobile-devices-list", sections, Self.sectionsFile)])
         defer { try? FileManager.default.removeItem(at: dir) }

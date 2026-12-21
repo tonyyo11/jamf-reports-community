@@ -82,7 +82,7 @@ enum CollectionTier: String, Sendable, Hashable, CaseIterable, Codable {
     }
 
     /// Snapshot directory name `RefreshCoordinator` probes for staleness: a
-    /// kind `ReportEngine.collect` actually writes, so the mtime probe finds
+    /// kind `ReportEngine.collect` actually writes, so the staleness probe finds
     /// real files. nil for the heavy tiers, which no one kind stands for; the
     /// Overview prompt reads every kind they are expected to collect
     /// (`WorkspaceStore.staleTiers`).

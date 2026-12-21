@@ -185643,7 +185643,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-cli non è riuscito a leggere il profilo %@, quindi il blocco profiles non è stato scritto. Controlla il profilo in jamf-cli, poi riprova."
+            "value" : "jamf-cli non è riuscito a leggere il profilo %@, quindi il blocco profiles non è stato scritto. Controllare il profilo in jamf-cli, quindi riprovare."
           }
         },
         "ja" : {

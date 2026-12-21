@@ -317,6 +317,86 @@ final class RefreshCoordinatorOutcomeTests: XCTestCase {
         XCTAssertFalse(isStale, "a fresh devices snapshot with no overview folder")
     }
 
+    /// How old a snapshot is comes from the stamp in its name: a sync that just re-saved a seven
+    /// week old devices file has a modification time of today and must not hold off a refresh.
+    func testASnapshotIsJudgedByItsStampNotByItsModificationTime() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("refresh-\(UUID().uuidString)", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let workspace = root.appendingPathComponent("district", isDirectory: true)
+        let devices = workspace.appendingPathComponent("jamf-cli-data/school-devices")
+        try FileManager.default.createDirectory(at: devices, withIntermediateDirectories: true)
+        try "school_cli:\n  enabled: true\n".write(
+            to: workspace.appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        let old = devices.appendingPathComponent("school-devices_2026-04-13T090000.json")
+        try Data("[]".utf8).write(to: old)
+        var isStale = await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
+        XCTAssertTrue(isStale, "an April stamp, however recently the file was written")
+        // The manifest is written after every snapshot and is never one itself.
+        try Data("{}".utf8).write(to: devices.appendingPathComponent(SnapshotManifest.fileName))
+        isStale = await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
+        XCTAssertTrue(isStale, "a fresh manifest beside an old snapshot is not a fresh snapshot")
+        let recent = devices.appendingPathComponent(
+            "school-devices_\(GoldenFleetClock.stamp(Date())).json")
+        try Data("[]".utf8).write(to: recent)
+        isStale = await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
+        XCTAssertFalse(isStale, "the newest stamp is today")
+    }
+
+    /// A stamp is the writing Mac's wall time with no zone, so this Mac reads a peer's stamp
+    /// shifted by the difference between their zones: a peer `offset` ahead reads that much
+    /// newer, one behind that much older. The staleness boundary (cadence x 1.5 = 18 hours)
+    /// therefore moves by exactly the offset in either direction, and a collect that has just
+    /// landed reads fresh for any peer within 18 hours of this Mac.
+    func testAPeerInAnotherZoneMovesTheStaleBoundaryByTheOffsetAndNoFurther() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("refresh-\(UUID().uuidString)", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        let overview = root.appendingPathComponent("district/jamf-cli-data/overview")
+        try FileManager.default.createDirectory(at: overview, withIntermediateDirectories: true)
+        let hour: TimeInterval = 3600
+        let threshold = 18 * hour
+
+        /// Stale or not for a snapshot a peer `ahead` seconds east of this Mac wrote `age` ago.
+        func isStale(age: TimeInterval, ahead: TimeInterval) async throws -> Bool {
+            let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(ahead - age))
+            let file = overview.appendingPathComponent("overview_\(stamp).json")
+            try Data("{}".utf8).write(to: file)
+            defer { try? FileManager.default.removeItem(at: file) }
+            return await RefreshCoordinator.dataIsStale(profile: "district", tier: .refresh)
+        }
+
+        // The boundary, half an hour either side, for a peer in this Mac's zone and for peers
+        // 3 and 8 hours behind and ahead.
+        for offset in [0, 3, 8, -3, -8].map({ TimeInterval($0) * hour }) {
+            let boundary = threshold + offset
+            let fresh = try await isStale(age: boundary - hour / 2, ahead: offset)
+            let stale = try await isStale(age: boundary + hour / 2, ahead: offset)
+            XCTAssertFalse(fresh, "\(offset / hour) h ahead: half an hour before its boundary")
+            XCTAssertTrue(stale, "\(offset / hour) h ahead: half an hour after its boundary")
+        }
+
+        // A collect that has just landed, from any peer within 18 hours of this Mac.
+        for offset in [-17, -8, -3, 0, 3, 8, 17].map({ TimeInterval($0) * hour }) {
+            let stale = try await isStale(age: 0, ahead: offset)
+            XCTAssertFalse(stale, "a collect just written by a Mac \(offset / hour) h ahead")
+        }
+        // The limit: a peer 18 hours or more behind reads stale even when it just collected, until
+        // this Mac's own collect lands. The refresh backoff bounds those attempts
+        // (testBackoffStopsRepeatedCollectsThatLeaveDataStale).
+        let behind = try await isStale(age: 0, ahead: -threshold - hour / 2)
+        XCTAssertTrue(behind, "a collect just written by a Mac more than 18 h behind")
+    }
+
     func testBackgroundRefreshHasItsOwnRunHistoryName() {
         XCTAssertEqual(
             RunHistoryService.humanName(from: WorkspaceStore.appRefreshRunLabel),

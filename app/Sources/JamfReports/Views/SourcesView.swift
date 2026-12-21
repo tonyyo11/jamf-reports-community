@@ -1283,18 +1283,15 @@ struct SourcesView: View {
             )
         }
 
-        return candidates.compactMap { candidate in
-            guard ["json", "html"].contains(candidate.pathExtension.lowercased()),
-                  !candidate.lastPathComponent.contains(".partial"),
-                  let validated = WorkspacePathGuard.validate(candidate, under: root),
-                  let values = try? validated.resourceValues(
-                    forKeys: [.contentModificationDateKey, .isRegularFileKey]
-                  ),
-                  values.isRegularFile == true else {
+        let files = candidates.compactMap { candidate -> URL? in
+            guard ["json", "html"].contains(candidate.pathExtension.lowercased()) else {
                 return nil
             }
-            return values.contentModificationDate
+            return WorkspacePathGuard.validate(candidate, under: root)
         }
+        // The pickers' own rule: regular files only, no manifest, conflict copy or `.partial`,
+        // the stamp in the name before the file time.
+        return FileManager.newestSnapshotDate(among: files).map { [$0] } ?? []
     }
 }
 

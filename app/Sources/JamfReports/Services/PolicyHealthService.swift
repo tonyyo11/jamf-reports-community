@@ -130,9 +130,7 @@ struct PolicyHealthService: Sendable {
                     summary = firstReport.summary
                     findings = firstReport.configFindings
                     sourceFile = policyURL
-                    snapshotDate = (try? policyURL.resourceValues(
-                        forKeys: [.contentModificationDateKey]))?
-                        .contentModificationDate
+                    snapshotDate = FileManager.snapshotDate(of: policyURL)
                 } else {
                     AppLogger.collect.info(
                         "PolicyHealthService: failed to decode policy-status file \(policyURL.lastPathComponent, privacy: .private)"
@@ -154,9 +152,7 @@ struct PolicyHealthService: Sendable {
                         // Use profile timestamp if we don't have a policy timestamp
                         if sourceFile == nil {
                             sourceFile = profileURL
-                            snapshotDate = (try? profileURL.resourceValues(
-                                forKeys: [.contentModificationDateKey]))?
-                                .contentModificationDate
+                            snapshotDate = FileManager.snapshotDate(of: profileURL)
                         }
                     } else {
                         AppLogger.collect.info(
@@ -178,15 +174,11 @@ struct PolicyHealthService: Sendable {
         // even when a kind's own decode failed (see PatchStatusService).
         var sourceDates: [String: Date] = [:]
         if let policyURL, FileManager.default.fileExists(atPath: policyURL.path),
-           let d = (try? policyURL.resourceValues(
-               forKeys: [.contentModificationDateKey]
-           ))?.contentModificationDate {
+           let d = FileManager.snapshotDate(of: policyURL) {
             sourceDates["policy-status"] = d
         }
         if let profileURL, FileManager.default.fileExists(atPath: profileURL.path),
-           let d = (try? profileURL.resourceValues(
-               forKeys: [.contentModificationDateKey]
-           ))?.contentModificationDate {
+           let d = FileManager.snapshotDate(of: profileURL) {
             sourceDates["profile-status"] = d
         }
 

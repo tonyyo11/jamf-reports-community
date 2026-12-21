@@ -301,6 +301,7 @@ versions in this repository map to git tags.
 - With notification detail on full, the daily heartbeat and the success card add a "Jamf Pro backup" line when the next backup would hold Jamf Pro back (no choice made yet, waiting for confirmation on this Mac, or config.yaml could not be read), in fixed words with no path. A workspace with nothing held back gets the same cards as before. A backup run that is Partial still posts no success card.
 - When the automatic removal of account names from saved snapshots does not run because another workspace using the same data folder has a `config.yaml` that cannot be read, a `keep_account_names` that is neither true nor false, or no usable data folder, the run log now says so in one warning naming that workspace, with no path. The removal still waits, as before. A workspace that keeps names on purpose adds no warning.
 - The reason a `config.yaml` that is a link or has another hard link was not read is shown in the app's language inside the "could not be parsed" message and the onboarding message that says a kept `config.yaml` cannot be read. The log and run record keep the English text.
+- The workbook's Compliance Posture sheet now explains "Not counted" under the default security policy too, with a line under the table, not only when a control's grading was changed.
 
 ### Removed
 
@@ -676,6 +677,8 @@ versions in this repository map to git tags.
 - The Security coverage row's Unmanaged left out figure links to Devices whenever its list holds Macs, including when nothing is left out and a kept Mac's own flag says unmanaged.
 - A Mac row that carries both a top-level ID and a general ID is placed by the same ID in the Unmanaged keys and in Devices; the top-level one is read first, as the dates already did.
 - A scheduled run that cannot write its run log (the account cannot open the workspace's logs folder) now raises a Needs attention item, "This run could not write its run log", where it left no Run History entry and no trace. The next run that records clears it.
+- The HTML report's "Older data" line now judges the mobile devices list by the date in its file name, as it does every other source. A copy re-saved by a sync no longer hides an old list or flags a recent one.
+- The freshness chips on the Patch, Policy, Update, Compliance and Extension Attribute screens, the cache ages on Data Sources and the background refresh's stale check now date a snapshot by the day in its file name, as the HTML report does. A sync that re-saved an old file no longer makes it look new.
 
 ## [2.12.0] - 2026-11-23
 
