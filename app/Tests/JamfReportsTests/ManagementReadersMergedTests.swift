@@ -657,6 +657,27 @@ final class ManagementReadersMergedTests: XCTestCase {
         ])
     }
 
+    /// A Mac whose `computers` row has no check-in is "Jamf binary missing" on the follow-up list
+    /// until `device-compliance` dates it; once it does, the Mac is one the card counts as
+    /// managed with the Jamf binary, so the list shows its expired profile instead and the
+    /// binary-missing count drops it.
+    func testAComplianceCheckInKeepsAMacOffJamfBinaryMissingAndListsItsFinding() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        func reasons(_ pair: (HtmlReport, HtmlReport.Inputs)) -> [String] {
+            pair.0.interventionMacs(
+                pair.1.computers, now: Date(), interventions: pair.1.interventions).map(\.reason)
+        }
+        let alone = try inputs(try dataDir(rows, folder: "jamf-cli-data"))
+        XCTAssertEqual(reasons(alone), ["Jamf binary missing"])
+        XCTAssertEqual(alone.1.binaryMissingCount, 1)
+
+        let dated = try inputs(try dataDir(
+            rows, compliance: [complianceRow(9, lastContact: iso(days: -1), managed: true)],
+            folder: "jamf-cli-data"))
+        XCTAssertEqual(reasons(dated), ["MDM profile expired"])
+        XCTAssertEqual(dated.1.binaryMissingCount, 0)
+    }
+
     // MARK: - Parity with the card
 
     /// The same rows read as the card reads them (`DeviceInventoryService.records`, one per Mac)

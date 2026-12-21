@@ -350,10 +350,14 @@ extension HtmlReport {
             rowsOnePerMac(rows, interventions: inputs.interventions, now: now)
         }
         let macs = perMac(inputs.macRows)
-        inputs.staleMacCount = staleComputers(macs, now: now).count
-        inputs.binaryMissingCount = binaryMissingComputers(perMac(inputs.computers)).count
-        if run != nil { inputs.keptBinaryMissingCount = binaryMissingComputers(macs).count }
-        inputs.contactGapCounts = contactGapCounts(macs, now: now)
+        let found = inputs.interventions
+        inputs.staleMacCount = staleComputers(macs, now: now, interventions: found).count
+        inputs.binaryMissingCount = binaryMissingComputers(
+            perMac(inputs.computers), interventions: found).count
+        if run != nil {
+            inputs.keptBinaryMissingCount = binaryMissingComputers(macs, interventions: found).count
+        }
+        inputs.contactGapCounts = contactGapCounts(macs, now: now, interventions: found)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {

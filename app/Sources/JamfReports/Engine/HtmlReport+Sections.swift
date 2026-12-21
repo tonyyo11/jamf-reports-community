@@ -174,19 +174,20 @@ extension HtmlReport {
     /// counts has never had it, so it is the oldest of all, unless it is unmanaged and has
     /// never checked in: that is `binaryMissingComputers`, not stale.
     func staleComputers(
-        _ computers: [[String: Any]], now: Date
+        _ computers: [[String: Any]], now: Date,
+        interventions: ManagementReport.Interventions = .none
     ) -> [(item: [String: Any], age: StaleAge)] {
         computers.compactMap { item -> (item: [String: Any], age: StaleAge)? in
-            guard !BinaryMissing.isMissing(computer: item),
-                  let age = staleRuleAge(of: item, now: now), isStale(age) else { return nil }
+            let facts = interventions.facts(of: item)
+            guard !facts.binaryMissing,
+                  let age = staleRuleAge(facts.dates, now: now), isStale(age) else { return nil }
             return (item, age)
         }.sorted { $0.age > $1.age }
     }
 
     /// The stale rule's age of a Mac, whether or not it is past the threshold.
-    private func staleRuleAge(of item: [String: Any], now: Date) -> StaleAge? {
-        let dates = ComputerDates(item: item)
-        return config.staleRule.age(
+    private func staleRuleAge(_ dates: ComputerDates, now: Date) -> StaleAge? {
+        config.staleRule.age(
             of: StaleInputs(
                 checkIn: dates.checkIn, inventory: dates.inventory, contact: dates.contact,
                 carriesDates: true),
@@ -197,9 +198,12 @@ extension HtmlReport {
 
     /// The gap a Mac shows (`ContactGap`), nil when none: the one place the report reads it, so
     /// the attention sentences, the group headline and the intervention list agree.
-    func contactGap(of item: [String: Any], now: Date) -> ContactGap? {
-        guard !BinaryMissing.isMissing(computer: item) else { return nil }
-        let dates = ComputerDates(item: item)
+    func contactGap(
+        of item: [String: Any], now: Date, interventions: ManagementReport.Interventions = .none
+    ) -> ContactGap? {
+        let facts = interventions.facts(of: item)
+        guard !facts.binaryMissing else { return nil }
+        let dates = facts.dates
         return ContactGap.of(
             checkIn: dates.checkIn, inventory: dates.inventory, contact: dates.contact,
             staleDays: config.staleRule.days, gapDays: config.contactGapDays, now: now)
@@ -207,18 +211,23 @@ extension HtmlReport {
 
     /// The Macs MDM reaches whose check-in or inventory lags (`ContactGap`), counted by kind.
     func contactGapCounts(
-        _ computers: [[String: Any]], now: Date
+        _ computers: [[String: Any]], now: Date,
+        interventions: ManagementReport.Interventions = .none
     ) -> [ContactGap: Int] {
         var counts: [ContactGap: Int] = [:]
         for item in computers {
-            if let gap = contactGap(of: item, now: now) { counts[gap, default: 0] += 1 }
+            if let gap = contactGap(of: item, now: now, interventions: interventions) {
+                counts[gap, default: 0] += 1
+            }
         }
         return counts
     }
 
     /// The Macs enrolled but without the Jamf binary (`BinaryMissing`), in snapshot order.
-    func binaryMissingComputers(_ computers: [[String: Any]]) -> [[String: Any]] {
-        computers.filter { BinaryMissing.isMissing(computer: $0) }
+    func binaryMissingComputers(
+        _ computers: [[String: Any]], interventions: ManagementReport.Interventions = .none
+    ) -> [[String: Any]] {
+        computers.filter { interventions.facts(of: $0).binaryMissing }
     }
 
     /// One row of the intervention list: a Mac that is stale under the stale rule, shows a
@@ -251,22 +260,25 @@ extension HtmlReport {
         _ computers: [[String: Any]], now: Date,
         interventions: ManagementReport.Interventions = .none
     ) -> [InterventionMac] {
-        let perMac = interventions.onePerMac(computers) { staleRuleAge(of: $0, now: now) }
+        let perMac = interventions.onePerMac(computers) {
+            staleRuleAge(ComputerDates(item: $0), now: now)
+        }
         let rows = perMac.compactMap { entry -> InterventionMac? in
             let item = entry.item
-            let age = staleRuleAge(of: item, now: now)
-            if BinaryMissing.isMissing(computer: item) {
+            let facts = interventions.facts(of: item)
+            let age = staleRuleAge(facts.dates, now: now)
+            if facts.binaryMissing {
                 return InterventionMac(
                     item: item, age: age, isStale: false, gap: nil,
-                    contact: ComputerDates(item: item).contact, binaryMissing: true)
+                    contact: facts.dates.contact, binaryMissing: true)
             }
             let isStale = age.map(isStale) ?? false
-            let gap = contactGap(of: item, now: now)
+            let gap = contactGap(of: item, now: now, interventions: interventions)
             let findings = entry.owner.flatMap { interventions.findings[$0] } ?? []
             guard isStale || gap != nil || !findings.isEmpty else { return nil }
             return InterventionMac(
                 item: item, age: age, isStale: isStale, gap: gap,
-                contact: ComputerDates(item: item).contact, management: findings)
+                contact: facts.dates.contact, management: findings)
         }
         func rank(_ gap: ContactGap?) -> Int {
             gap.flatMap(ContactGap.allCases.firstIndex(of:)) ?? 0
@@ -291,7 +303,8 @@ extension HtmlReport {
     func rowsOnePerMac(
         _ rows: [[String: Any]], interventions: ManagementReport.Interventions, now: Date
     ) -> [[String: Any]] {
-        interventions.onePerMac(rows) { staleRuleAge(of: $0, now: now) }.map(\.item)
+        interventions.onePerMac(rows) { staleRuleAge(ComputerDates(item: $0), now: now) }
+            .map(\.item)
     }
 
     /// The Macs the "Needs attention" stale, contact-gap and Jamf-binary lines count: stale

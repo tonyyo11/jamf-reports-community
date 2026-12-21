@@ -175,12 +175,42 @@ enum ManagementReport {
         let owners: [String: String]
         /// By record id.
         let findings: [String: [Finding]]
+        /// The merged Macs by record id: their dates and flags are what `device-compliance`
+        /// completed, which the raw `computers` row may lack.
+        let records: [String: DeviceInventoryRecord]
 
         static let none = Interventions(owners: [:], findings: [:])
 
-        init(owners: [String: String], findings: [String: [Finding]]) {
+        init(
+            owners: [String: String], findings: [String: [Finding]],
+            records: [String: DeviceInventoryRecord] = [:]
+        ) {
             self.owners = owners
             self.findings = findings
+            self.records = records
+        }
+
+        /// What the follow-up list reads of a raw row: its dates and whether the Jamf binary is
+        /// missing.
+        struct RowFacts {
+            let dates: ComputerDates
+            let binaryMissing: Bool
+        }
+
+        /// The row's Mac as the Management Health card counts it: the merged record's dates and
+        /// Jamf-binary state when a record claims the row, so a check-in only `device-compliance`
+        /// carries keeps the Mac off "Jamf binary missing" and lets its findings list it; the
+        /// row's own when none does.
+        func facts(of item: [String: Any]) -> RowFacts {
+            var dates = ComputerDates(item: item)
+            guard let id = owners[ManagementReport.rowKey(dates)], let record = records[id] else {
+                return RowFacts(
+                    dates: dates, binaryMissing: BinaryMissing.isMissing(computer: item))
+            }
+            dates.checkIn = record.checkInDate
+            dates.inventory = record.inventoryDate
+            dates.contact = record.contactDate
+            return RowFacts(dates: dates, binaryMissing: record.isBinaryMissing)
         }
 
         init(merged: Merged, health: ManagementHealth?) {
@@ -192,7 +222,10 @@ enum ManagementReport {
                     }
                 }
             }
-            self.init(owners: merged.owners, findings: byID)
+            self.init(
+                owners: merged.owners, findings: byID,
+                records: Dictionary(
+                    merged.records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }))
         }
 
         /// The rows with each Mac once, in the order its first row appears, each with its Mac's
