@@ -532,14 +532,15 @@ final class TickFailureLog {
 
     private func recorder(for profile: String) -> ScheduledRunRecorder? {
         if let open = recorders[profile] { return open }
-        if let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
-            ScheduledRunRecorder.pruneRunLogs(
-                in: logs, keep: Self.keptRecords - 1, label: AutomationHealth.tickerLabel)
-        }
         guard let workspace = ProfileService.workspaceURL(for: profile),
               let recorder = ScheduledRunRecorder(
                   workspace: workspace, label: AutomationHealth.tickerLabel)
         else { return nil }
+        // After the record is open: a workspace the recorder refused loses no log to the prune.
+        if let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
+            ScheduledRunRecorder.pruneRunLogs(
+                in: logs, keep: Self.keptRecords, label: AutomationHealth.tickerLabel)
+        }
         recorders[profile] = recorder
         return recorder
     }

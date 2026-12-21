@@ -516,12 +516,12 @@ extension WorkspaceStore {
         honesty: CollectHonestyWatcher,
         _ run: (@escaping @Sendable (CLIBridge.LogLine) -> Void) async throws -> Int32
     ) async throws -> (exit: Int32, recorded: Bool) {
-        if let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
-            ScheduledRunRecorder.pruneRunLogs(
-                in: logs, keep: keep - 1, label: label)
-        }
         let recorder = ProfileService.workspaceURL(for: profile).flatMap {
             ScheduledRunRecorder(workspace: $0, label: label)
+        }
+        // After the record is open: a workspace the recorder refused loses no log to the prune.
+        if recorder != nil, let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
+            ScheduledRunRecorder.pruneRunLogs(in: logs, keep: keep, label: label)
         }
         if recorder == nil {
             AppLogger.cli.warning(

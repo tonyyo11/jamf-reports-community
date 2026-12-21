@@ -294,6 +294,38 @@ final class ScheduledRunRecorderTests: XCTestCase {
         }
     }
 
+    /// A workspace folder that is a link into shared storage is refused before anything in the
+    /// folder it leads to is made or re-moded; the workspace setup refuses it too, but only
+    /// after the run record is open. On local storage the same link is followed and tightened.
+    func testALinkedWorkspaceOnSharedStorageGetsNoRecorderAndKeepsItsModes() throws {
+        let target = try makeWorkspace()
+        let widerMode: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o755))]
+        let automation = target.appendingPathComponent("automation", isDirectory: true)
+        let logs = automation.appendingPathComponent("logs", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: logs, withIntermediateDirectories: true, attributes: widerMode)
+        try FileManager.default.setAttributes(widerMode, ofItemAtPath: automation.path)
+        let linked = FileManager.default.temporaryDirectory
+            .appendingPathComponent("recorder-link-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: target)
+        addTeardownBlock { try? FileManager.default.removeItem(at: linked) }
+        func mode(_ url: URL) throws -> Int {
+            try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions]
+                as? NSNumber).intValue
+        }
+
+        XCTAssertNil(ScheduledRunRecorder(
+            workspace: linked, label: label, isSharedStorage: { _ in true }))
+        XCTAssertEqual(try mode(automation), 0o755)
+        XCTAssertEqual(try mode(logs), 0o755)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: logs.path), [])
+
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(
+            workspace: linked, label: label, isSharedStorage: { _ in false }))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: recorder.logURL.path))
+        XCTAssertEqual(try mode(logs), 0o700)
+    }
+
     // MARK: - Stale status removal on write failure (Fix 5b)
 
     func testStaleStatusRemovedWhenWriteFails() throws {
