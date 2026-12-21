@@ -47,8 +47,8 @@ struct SourceTiming: Codable, Equatable, Sendable {
         var command: String
         /// The jamf-cli profile the command was started as: the name config.yaml holds for the
         /// row's product (`--profile`), never an account, a URL or a token. Nil for a command
-        /// that was not started and for a file saved before the field existed: unknown, not a
-        /// default login.
+        /// that was not started (skipped, held or a launch failure) and for a file saved before
+        /// the field existed: unknown, not a default login.
         var login: String?
         var outcome: Outcome
         var exitCode: Int?
@@ -145,5 +145,13 @@ struct SourceTiming: Codable, Equatable, Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
+    }
+
+    /// The record in `data` when it is this schema and within the stored bounds, else nil: the
+    /// one test the card, the bundle and the log redactor's seed share for "a file a run wrote".
+    static func validated(from data: Data) -> SourceTiming? {
+        guard let record = try? decoder().decode(SourceTiming.self, from: data),
+              record.schema == schema, record.isWithinBounds else { return nil }
+        return record
     }
 }

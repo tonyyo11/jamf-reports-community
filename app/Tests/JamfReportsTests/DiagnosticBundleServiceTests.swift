@@ -571,6 +571,111 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertTrue(log.contains("routing workspace-"), log)
     }
 
+    /// Saves a Source timing result for `profile` naming `logins`, one command each, and
+    /// removes it at teardown.
+    private func saveTimingResult(logins: [String], profile: String) throws -> URL {
+        let command = SourceTiming.Command(
+            kind: "computers", product: "pro", command: "pro computers list",
+            outcome: .finished, exitCode: 0, wallSeconds: 2, callsSeen: 0, droppedLines: 0,
+            throttleWaitSeconds: nil, approxBytesTotal: 0, nonSuccessCalls: 0,
+            retriedCalls: 0, calls: [])
+        let record = SourceTiming(
+            startedAt: Date(timeIntervalSince1970: 1_800_000_000), jamfCLIVersion: "1.38.0",
+            commands: logins.map { login in
+                var named = command
+                named.login = login
+                return named
+            })
+        let url = try SourceTimingService.fileURL(profile: profile)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try SourceTiming.encoder().encode(record).write(to: url)
+        addTeardownBlock { try? SourceTimingService.remove(profile: profile) }
+        return url
+    }
+
+    /// The plan lines print a login. The config seed leaves out one of under 4 characters or one
+    /// that is a log word, and a workspace nobody timed has no result, so the line is masked by
+    /// position as well; a login the saved result names is a seed for every other line.
+    func testBuildBundleHidesTheLoginsOfThePlanLinesWhateverSeedsHoldThem() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        var sources = workspace.sources
+        sources.cliProfile = "Acme-School"
+        sources.sourceTiming = try saveTimingResult(
+            logins: ["IT", "Ridgeline-Protect"], profile: "Acme-School")
+        try ("[plan] profile IT — collecting protect\n"
+            + "[plan] profile prod — collecting protect\n"
+            + "[plan] profile Ridgeline-Protect — collecting protect\n"
+            + "[plan] Platform API kinds run as Fabrikam-Platform\n"
+            + "[error] Ridgeline-Protect: HTTP 401\n")
+            .write(to: workspace.sources.logsDir.appendingPathComponent("collect.log"),
+                   atomically: true, encoding: .utf8)
+        let outputDir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: outputDir) }
+
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: sources, outputDir: outputDir,
+            profileSlug: "acme-school", options: .init(), now: Date())
+        let extracted = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: extracted) }
+        try unzip(zip, into: extracted)
+
+        let lines = try String(
+            contentsOf: extracted.appendingPathComponent("logs/collect.log"), encoding: .utf8)
+            .split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines.count, 5, "\(lines)")
+        for line in lines.prefix(3) {
+            XCTAssertNotNil(
+                line.range(
+                    of: #"^\[plan\] profile workspace-[0-9a-f]{8} — collecting protect$"#,
+                    options: .regularExpression), line)
+        }
+        XCTAssertNotNil(
+            lines[3].range(
+                of: "^" + NSRegularExpression.escapedPattern(
+                    for: ReportEngine.platformRunsAsPlanPrefix) + "workspace-[0-9a-f]{8}$",
+                options: .regularExpression), lines[3])
+        XCTAssertEqual(lines[4].hasPrefix("[error] workspace-"), true, "the seed hides it elsewhere")
+        // One placeholder per name: a seeded login reads the same on the plan line and elsewhere.
+        XCTAssertEqual(
+            lines[2].split(separator: " ")[2], lines[4].dropFirst("[error] ".count).prefix(18),
+            "the plan line and the seed use one placeholder")
+    }
+
+    /// The mask reads the lines the engine writes (`collectPlanLines`), also after CRLF and for a
+    /// login with spaces, and leaves a line it does not recognise to the seeds.
+    func testThePlanLineMaskReadsTheEnginesOwnLines() {
+        let engine = ReportEngine.collectPlanLines(profile: "Two Words", running: ["computers"])
+        let text = (engine + ["\(ReportEngine.platformRunsAsPlanPrefix)Plat Form"])
+            .joined(separator: "\r\n")
+        let masked = DiagnosticRedactor().redactText(text)
+        XCTAssertFalse(masked.contains("Two Words"), masked)
+        XCTAssertFalse(masked.contains("Plat Form"), masked)
+        XCTAssertTrue(masked.contains("— collecting 1 source"), masked)
+        XCTAssertEqual(
+            masked.components(separatedBy: "\r\n").count,
+            text.components(separatedBy: "\r\n").count, "line breaks kept")
+    }
+
+    /// The seam every copy and export of a log goes through seeds the logins of the saved result
+    /// and masks the plan lines, and leaves a marker alone when a login is named like one.
+    func testASharedLogHidesTheLoginsOfTheSourceTimingResultAndKeepsItsMarkers() throws {
+        _ = try saveTimingResult(logins: ["IT", "warn"], profile: "Acme-School")
+        let shared = LogRedactor.redactedForSharing(
+            "[warn] slow call\n[error] IT: HTTP 401\n[plan] profile warn — collecting protect",
+            profile: "Acme-School", scopeIDs: { _ in [] }, serverHosts: { _ in [] },
+            localWorkspaces: { [] })
+        let lines = shared.split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines[0], "[warn] slow call", "a marker is not a login")
+        XCTAssertTrue(lines[1].hasPrefix("[error] workspace-"), lines[1])
+        XCTAssertTrue(lines[2].hasPrefix("[plan] profile workspace-"), lines[2])
+        let other = LogRedactor.redactedForSharing(
+            "[error] IT: HTTP 401", profile: "Another-One", scopeIDs: { _ in [] },
+            serverHosts: { _ in [] }, localWorkspaces: { [] })
+        XCTAssertEqual(other, "[error] IT: HTTP 401", "another workspace's result seeds nothing")
+    }
+
     /// The bundle's log pass matches `LogRedactor.redactedForSharing`: the log redactor
     /// first, then the bundle redactor.
     func testBuildBundleLogsGetBothRedactionPasses() throws {

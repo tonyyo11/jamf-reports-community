@@ -83,8 +83,9 @@ final class HtmlSummariesFolderTests: XCTestCase {
     }
 
     /// A link above the folder (`snapshots` swapped for one after the folder was checked) is
-    /// refused file by file when the read opens from the folder above `snapshots`; the same
-    /// fixture reads when no root is given, so the empty result is the root's doing.
+    /// refused file by file when the read opens from the workspace, which a read with no root of
+    /// its own now does; the same fixture reads when the root is explicitly nil, so the empty
+    /// result is the root's doing.
     func testAFileBelowALinkedParentIsNotReadFromTheRoot() throws {
         let outside = root.appendingPathComponent("outside-snapshots", isDirectory: true)
         try writeSummary("2026-01-17", in: outside.appendingPathComponent("summaries"))
@@ -92,8 +93,83 @@ final class HtmlSummariesFolderTests: XCTestCase {
             at: workspace.appendingPathComponent("snapshots", isDirectory: true),
             withDestinationURL: outside)
         let dir = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
-        XCTAssertEqual(SummaryJSONParser.parseDirectory(dir).map(\.date), ["2026-01-17"])
+        XCTAssertEqual(
+            SummaryJSONParser.parseDirectory(dir, now: Date(), inside: nil).map(\.date),
+            ["2026-01-17"])
         XCTAssertTrue(SummaryJSONParser.parseDirectory(dir, inside: workspace).isEmpty)
+        XCTAssertTrue(SummaryJSONParser.parseDirectory(dir).isEmpty)
+    }
+
+    /// A history folder deeper than `snapshots` opens its files from the workspace root, so a link
+    /// at any level above the summaries folder is refused; one outside the workspace, which the
+    /// config can opt into, opens from its own parent.
+    func testTheReadsOpenFromTheWorkspaceRootForAFolderInsideIt() throws {
+        try writeConfig("charts:\n  historical_csv_dir: area/history\n")
+        try writeSummary("2026-01-15", in: workspace.appendingPathComponent("area/history/summaries"))
+        let inside = try XCTUnwrap(report(named: true).summariesFolder)
+        XCTAssertEqual(inside.root, workspace.resolvingSymlinksInPath().standardizedFileURL)
+
+        // Under the home folder, which a policy-permitted folder outside the workspace must be.
+        let outside = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent("jrc-hist-\(UUID().uuidString.prefix(8))/history", isDirectory: true)
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: outside.deletingLastPathComponent())
+        }
+        try writeSummary("2026-01-16", in: outside.appendingPathComponent("summaries"))
+        try writeConfig(
+            "output:\n  allow_absolute_paths: true\ncharts:\n  historical_csv_dir: \(outside.path)\n")
+        let away = try XCTUnwrap(report(named: true).summariesFolder)
+        XCTAssertEqual(
+            away.root, outside.resolvingSymlinksInPath().standardizedFileURL)
+        XCTAssertEqual(report(named: true).loadSummarySnapshots().snapshots.map(\.date), ["2026-01-16"])
+    }
+
+    /// Every reader that passes no root takes the workspace the folder sits in; a folder in no
+    /// workspace opens from its own parent, and a read from either still finds its files.
+    func testASummariesReadWithNoRootOpensFromItsWorkspace() throws {
+        let real = workspace.appendingPathComponent("area/history/summaries", isDirectory: true)
+        try writeSummary("2026-01-18", in: real)
+        XCTAssertEqual(
+            WorkspacePaths.readRoot(for: real).resolvingSymlinksInPath(),
+            workspace.resolvingSymlinksInPath())
+        let elsewhere = root.appendingPathComponent("elsewhere/summaries", isDirectory: true)
+        try writeSummary("2026-01-19", in: elsewhere)
+        XCTAssertEqual(
+            WorkspacePaths.readRoot(for: elsewhere).path,
+            elsewhere.deletingLastPathComponent().standardizedFileURL.path)
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(real).map(\.date), ["2026-01-18"])
+        XCTAssertEqual(SummaryJSONParser.parseDirectory(elsewhere).map(\.date), ["2026-01-19"])
+    }
+
+    /// A report reads one history folder: config.yaml edited between its two readers does not
+    /// send the second to another folder, and the next report reads the new one.
+    func testAConfigEditBetweenTheTwoReadersDoesNotChangeTheFolderOfAReport() throws {
+        try writeSummary("2026-01-15", in: workspace.appendingPathComponent("one/summaries"))
+        try writeSummary("2026-01-16", in: workspace.appendingPathComponent("two/summaries"))
+        try writeConfig("charts:\n  historical_csv_dir: one\n")
+        let first = report(named: true)
+        XCTAssertEqual(first.loadDailySummaries().map(\.date), ["2026-01-15"])
+        try writeConfig("charts:\n  historical_csv_dir: two\n")
+        XCTAssertEqual(first.loadSummarySnapshots().snapshots.map(\.date), ["2026-01-15"])
+        XCTAssertEqual(report(named: true).loadSummarySnapshots().snapshots.map(\.date), ["2026-01-16"])
+    }
+
+    /// A refused folder is refused for the whole report, and its warning is written once.
+    func testARefusedFolderIsRefusedAndLoggedOncePerReport() throws {
+        let outside = root.appendingPathComponent("outside-summaries", isDirectory: true)
+        try writeSummary("2026-01-17", in: outside)
+        let snapshots = workspace.appendingPathComponent("snapshots", isDirectory: true)
+        try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: snapshots.appendingPathComponent("summaries", isDirectory: true),
+            withDestinationURL: outside)
+        try writeConfig("")
+        let lines = LockedLines()
+        var named = report(named: true)
+        named.onLine = { lines.append($0.text) }
+        XCTAssertTrue(named.loadDailySummaries().isEmpty)
+        XCTAssertTrue(named.loadSummarySnapshots().snapshots.isEmpty)
+        XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
     }
 
     /// The Trends store falls back to the workspace's own `snapshots/summaries` when the resolver

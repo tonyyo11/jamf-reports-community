@@ -70,8 +70,22 @@ final class SourceTimingServiceTests: XCTestCase {
         XCTAssertEqual(
             result.record.commands.map(\.outcome), [.launchFailed, .skipped, .skipped])
         XCTAssertEqual(
-            result.record.commands.map(\.login), ["lab", nil, nil],
-            "a failed start was still a start as that login; a plan skip and a held login were not")
+            result.record.commands.map(\.login), [nil, nil, nil],
+            "a launch failure, a plan skip and a held login were not started as a login")
+    }
+
+    /// A run that saves because one command measured calls shows the failed one's row too: it
+    /// says the launch failed, so it names no profile it was never started as.
+    func testALaunchFailureNamesNoLoginInARunThatMeasuredAnotherCommand() async throws {
+        _ = useTemporaryTickLock()
+        let executor = StubTimingExecutor(
+            captures: ["scripts": timingCapture(timingCall("/api/v1/scripts"))],
+            failing: ["computers"])
+        let result = try await run(
+            kinds: ["computers", "scripts"], executor: executor,
+            dependencies: timingDependencies(directory: try timingTempFolder()))
+        XCTAssertEqual(result.record.commands.map(\.outcome), [.launchFailed, .finished])
+        XCTAssertEqual(result.record.commands.map(\.login), [nil, "lab"])
     }
 
     /// The stub executor accepts any name, so this is the store's own rule: a name the launcher
@@ -464,7 +478,7 @@ final class SourceTimingServiceTests: XCTestCase {
 
     // MARK: - A removed workspace
 
-    func testForgettingAWorkspaceRemovesItsSavedResultAndNothingElse() async throws {
+    func testRemovingAResultTakesNothingElseInItsFolder() async throws {
         _ = useTemporaryTickLock()
         let folder = try timingTempFolder()
         let dependencies = timingDependencies(directory: folder)
@@ -476,14 +490,14 @@ final class SourceTimingServiceTests: XCTestCase {
             dependencies: dependencies)
         let bundle = folder.appendingPathComponent("bundle.zip")
         try Data("zip".utf8).write(to: bundle)
-        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
+        try SourceTimingService.remove(profile: "lab", dependencies: dependencies)
         XCTAssertEqual(SourceTimingService.load(profile: "lab", dependencies: dependencies), .none)
         XCTAssertTrue(FileManager.default.fileExists(atPath: bundle.path), "a bundle is the user's")
-        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
+        try SourceTimingService.remove(profile: "lab", dependencies: dependencies)
     }
 
-    /// A caller that can run again (a merge's journal step) needs the failure; one that cannot
-    /// (`forget`) logs it. A result that is not there is a removal that worked.
+    /// A caller that can run again (a merge's journal step, a workspace removal) needs the
+    /// failure. A result that is not there is a removal that worked.
     func testRemovingAResultThatCannotBeRemovedThrowsAndAMissingOneDoesNot() async throws {
         _ = useTemporaryTickLock()
         let folder = try timingTempFolder()
@@ -503,7 +517,6 @@ final class SourceTimingServiceTests: XCTestCase {
         }
         XCTAssertThrowsError(try SourceTimingService.remove(
             profile: "lab", dependencies: dependencies))
-        SourceTimingService.forget(profile: "lab", dependencies: dependencies)
         XCTAssertNotEqual(
             SourceTimingService.load(profile: "lab", dependencies: dependencies), .none,
             "the result is still there")
@@ -512,6 +525,33 @@ final class SourceTimingServiceTests: XCTestCase {
         try SourceTimingService.remove(profile: "lab", dependencies: dependencies)
         XCTAssertEqual(SourceTimingService.load(profile: "lab", dependencies: dependencies), .none)
         try SourceTimingService.remove(profile: "lab", dependencies: dependencies)
+    }
+
+    /// A folder gone with its saved result left behind would hand that result, and the login
+    /// names in it, to the next workspace made under the same name. The result goes first, so
+    /// a failure ends the removal with the workspace still there to try again.
+    func testAWorkspaceStaysWhenItsTimingResultCannotBeRemoved() throws {
+        struct Refused: Error {}
+        let root = try timingTempFolder()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        for name in ["stuck", "trashStuck"] {
+            try FileManager.default.createDirectory(
+                at: root.appendingPathComponent(name, isDirectory: true),
+                withIntermediateDirectories: true)
+        }
+        XCTAssertThrowsError(try ProfileService.removeLocalWorkspace(
+            profile: "stuck", forgetTiming: { _ in throw Refused() }))
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("stuck").path), "the workspace is kept")
+        var trashAsked = false
+        XCTAssertThrowsError(try ProfileService.trashLocalWorkspace(
+            profile: "trashStuck", trash: { _ in trashAsked = true },
+            forgetTiming: { _ in throw Refused() }))
+        XCTAssertFalse(trashAsked, "nothing is trashed while its result stays")
+        XCTAssertThrowsError(try ProfileService.removeLocalWorkspace(
+            profile: "never-made", forgetTiming: { _ in throw Refused() }),
+            "a result left by an earlier removal is still one to retire")
     }
 
     func testRemovingAWorkspaceForgetsItsTimingResult() throws {

@@ -108,10 +108,12 @@ another host, and `back` and `forward` pass; script text is matched for `scheme:
 and only the SVG and XML namespace names pass there), or made a call whose input is
 not an object, or did not write every `findings-*.json` the run folder holds (an empty or unrelated
 transcript, or a run folder that holds a persona's file the transcript never wrote). The names are
-searched after `%XX` and `\u` escapes are decoded; an address is matched as written. Not
-caught: a name or an address built by string concatenation, a script's `//host`, `localhost:port`
-or `data:` address, and a navigation to the folder that holds the key (the served folder does not hold
-it; whether the browser tool loads `file:` addresses is open). A score printed with
+searched after the transcript's JSON `\u` escapes and `%XX` escapes are decoded; an address is
+matched as written. A JavaScript string escape inside a script's text (`\x62`, `\u0062`, `\142`) is
+not decoded. Not caught: a name or an address built by string concatenation or written with such an
+escape, a script's `//host`, `localhost:port` or `data:` address, and a navigation to the folder
+that holds the key (the served folder does not hold it; whether the browser tool loads `file:`
+addresses is open). A score printed with
 "transcripts audited: 0" does not count. The check reads the calls the transcript
 records; it does not show the seat was honest about anything else. The key stays in the repository
 because `seed` and `selftest` need it. The shipped prompt is not the scored one: the scored runs

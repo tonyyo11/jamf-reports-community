@@ -191,6 +191,33 @@ final class ProfileServiceTests: XCTestCase {
         }
     }
 
+    /// The saved Source timing result goes with the workspace when no closure is injected:
+    /// the defaults of both removals call `SourceTimingService.remove`.
+    func testBothRemovalsRetireTheSavedSourceTimingResultByDefault() throws {
+        let root = try temporaryWorkspaceRoot()
+        try withTemporaryWorkspaceRoot(root) {
+            let record = SourceTiming(
+                startedAt: Date(timeIntervalSince1970: 1_800_000_000), jamfCLIVersion: "1.38.0",
+                commands: [])
+            for name in ["gone-removed", "gone-trashed"] {
+                let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: name))
+                try FileManager.default.createDirectory(
+                    at: workspace, withIntermediateDirectories: true)
+                let url = try SourceTimingService.fileURL(profile: name)
+                try FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try SourceTiming.encoder().encode(record).write(to: url)
+                addTeardownBlock { try? SourceTimingService.remove(profile: name) }
+                XCTAssertEqual(SourceTimingService.load(profile: name), .result(record))
+            }
+            XCTAssertTrue(try ProfileService.removeLocalWorkspace(profile: "gone-removed"))
+            XCTAssertTrue(try ProfileService.trashLocalWorkspace(
+                profile: "gone-trashed", trash: { try FileManager.default.removeItem(at: $0) }))
+            XCTAssertEqual(SourceTimingService.load(profile: "gone-removed"), .none)
+            XCTAssertEqual(SourceTimingService.load(profile: "gone-trashed"), .none)
+        }
+    }
+
     func testMissingLogIsNotAnError() throws {
         let root = try temporaryWorkspaceRoot()
         try withTemporaryWorkspaceRoot(root) {

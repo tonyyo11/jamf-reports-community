@@ -302,7 +302,10 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             ?? fallbackSummariesDir(for: profile) else {
             return []
         }
-        let patched = resolvingPatch(SummaryJSONParser.parseDirectory(summariesDir, now: now), profile: profile)
+        let patched = resolvingPatch(
+            SummaryJSONParser.parseDirectory(
+                summariesDir, now: now, inside: WorkspacePaths.readRoot(for: summariesDir)),
+            profile: profile)
         return resolvingStale(patched, profile: profile)
     }
 

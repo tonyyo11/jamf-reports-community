@@ -652,6 +652,35 @@ enum WorkspacePaths {
         } ?? false
     }
 
+    /// The folder a read of files in `folder` opens from (`BoundedFile` `inside:`), which refuses a
+    /// link anywhere below it and follows one above it. A folder inside `workspace` opens from the
+    /// workspace root, so a link swapped in at any level under it is refused; one the config put
+    /// outside it (`output.allow_absolute_paths`) opens from its own parent, as far up as it can be
+    /// trusted.
+    static func readRoot(for folder: URL, workspace: URL) -> URL {
+        let root = workspace.resolvingSymlinksInPath().standardizedFileURL
+        return isInside(folder, root: root) ? root : folder.deletingLastPathComponent()
+    }
+
+    /// `readRoot(for:workspace:)` for a caller that holds only the folder: the workspace is the
+    /// folder of the workspaces root that `folder` sits in, named as `folder` spells it (the read
+    /// needs the root to be a prefix of the file's path, and resolving here would break that for a
+    /// caller that holds a linked spelling, which is the case the root exists to refuse). A folder
+    /// in no workspace (the absolute-path opt-in, a test's temporary folder) opens from its own
+    /// parent.
+    static func readRoot(for folder: URL) -> URL {
+        let workspaces = ProfileService.workspacesRoot()
+        let path = folder.standardizedFileURL.pathComponents
+        for base in [workspaces, workspaces.resolvingSymlinksInPath()]
+            .map({ $0.standardizedFileURL.pathComponents })
+        where path.count > base.count + 1 && Array(path.prefix(base.count)) == base {
+            return URL(
+                fileURLWithPath: NSString.path(withComponents: Array(path.prefix(base.count + 1))),
+                isDirectory: true)
+        }
+        return folder.deletingLastPathComponent()
+    }
+
     private static func isInside(_ url: URL, root: URL) -> Bool {
         let path = url.standardizedFileURL.path
         let rootPath = root.standardizedFileURL.path

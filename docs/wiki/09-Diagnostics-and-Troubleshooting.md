@@ -38,7 +38,8 @@ value. A path keeps only what follows the server's last API root (`/api`, `/JSSR
 products' roots; a Security Cloud call has no such root, so its path starts at its last version, such as
 `/v1/login`), and a lowercase word there that is not an id stays as it is. Each command that was started also names the jamf-cli
 profile it ran as, shown as a `login-` placeholder when the bundle redacts and as written when it does not;
-a command that was skipped or held names none.
+a command that was skipped, held or failed to start names none, and neither does a result saved by an
+older version: the profile reads as unknown there.
 
 The headless equivalent is `jamf-reports diagnostic-bundle --profile <profile>` (see
 [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line)) — same redaction, no GUI required.

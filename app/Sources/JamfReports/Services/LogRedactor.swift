@@ -215,11 +215,13 @@ enum LogRedactor {
         profile: String?,
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
-        localWorkspaces: () -> [String] = { localWorkspaceNameForms() }
+        localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
+        savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
     ) -> String {
         redactedForSharing(
             text, profiles: profile.map { [$0] } ?? [],
-            scopeIDs: scopeIDs, serverHosts: serverHosts, localWorkspaces: localWorkspaces)
+            scopeIDs: scopeIDs, serverHosts: serverHosts, localWorkspaces: localWorkspaces,
+            savedLogins: savedLogins)
     }
 
     /// As above for a log that mixes several profiles' lines (the in-app buffer): every
@@ -229,26 +231,32 @@ enum LogRedactor {
         profiles: [String],
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
-        localWorkspaces: () -> [String] = { localWorkspaceNameForms() }
+        localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
+        savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
     ) -> String {
         let redactor = DiagnosticRedactor()
         // Each seed call replaces the last, so hand over every profile's values at once.
         redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
         redactor.seedServerHosts(profiles.flatMap(serverHosts))
         redactor.seedWorkspaceNames(
-            workspaceNameSeeds(profiles: profiles, localWorkspaces: localWorkspaces))
+            workspaceNameSeeds(
+                profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins))
         return redactor.redactText(redact(text))
     }
 
     /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:
     /// each profile's name and logins (`profileNameForms`, a config.yaml the full decode rejects
-    /// included) and every local workspace, since Config Doctor names another one in a run log.
+    /// included), the logins its last Source timing result names (a login config.yaml no longer
+    /// holds, or a short one) and every local workspace, since Config Doctor names another one in
+    /// a run log.
     /// The bundle and `redactedForSharing` seed this list; a caller that redacts a run log's text
     /// any other way asks for it here, with no bundle state. No profile, no seeds.
     static func workspaceNameSeeds(
-        profiles: [String], localWorkspaces: () -> [String] = { localWorkspaceNameForms() }
+        profiles: [String], localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
+        savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
     ) -> [String] {
-        profiles.flatMap { profileNameForms(of: $0) } + (profiles.isEmpty ? [] : localWorkspaces())
+        profiles.flatMap { profileNameForms(of: $0) + savedLogins($0) }
+            + (profiles.isEmpty ? [] : localWorkspaces())
     }
 
     /// Words run logs and their markers are made of; a workspace or host named one is not masked.

@@ -128,17 +128,24 @@ final class PresentControllerTests: XCTestCase {
         private var released = false
         private(set) var loads = 0
         private(set) var schoolFlags: [Bool] = []
+        /// A load that gave up waiting: the test went on without releasing it.
+        private(set) var timedOut = false
         func wait(isSchool: Bool) async {
             loads += 1
             schoolFlags.append(isSchool)
             let end = ContinuousClock.now + .seconds(30)  // bounded: a failed test must not spin
             while !released, ContinuousClock.now < end { await Task.yield() }
+            if !released { timedOut = true }
         }
         func release() { released = true }
     }
 
     private func gated(_ gate: Gate, registry: FakeRegistry = FakeRegistry()) -> PresentController {
-        PresentController(
+        addTeardownBlock {
+            let expired = await gate.timedOut
+            XCTAssertFalse(expired, "a load waited 30 s at the gate")
+        }
+        return PresentController(
             registry: registry, summaryCheck: { _ in true },
             loader: { _, isSchool in
                 await gate.wait(isSchool: isSchool)

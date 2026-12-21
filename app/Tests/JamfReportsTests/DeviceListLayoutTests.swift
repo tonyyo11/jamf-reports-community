@@ -60,9 +60,9 @@ final class DeviceListLayoutTests: XCTestCase {
                               backing: .buffered, defer: false)
         window.contentViewController = controller
         defer { window.contentViewController = nil }
-        let deadline = Date().addingTimeInterval(10)
+        let deadline = ContinuousClock.now + .seconds(10)
         var view: NSTableView?
-        while Date() < deadline {
+        while ContinuousClock.now < deadline {
             host.layoutSubtreeIfNeeded()
             view = Self.tableView(in: host)
             if let view, view.numberOfRows > 0 { break }
@@ -92,9 +92,9 @@ final class DeviceListLayoutTests: XCTestCase {
         defer { window.contentViewController = nil }
 
         // The store loads and the query applies off the main actor: wait for rows on screen.
-        let deadline = Date().addingTimeInterval(30)
+        let deadline = ContinuousClock.now + .seconds(30)
         var table: NSTableView?
-        while Date() < deadline {
+        while ContinuousClock.now < deadline {
             host.layoutSubtreeIfNeeded()
             table = Self.tableView(in: host)
             if let table, table.numberOfRows > 0 { break }

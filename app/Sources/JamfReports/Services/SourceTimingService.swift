@@ -156,7 +156,9 @@ enum SourceTimingService {
                     source, login: login, staleDays: current.staleDays, executor: executor,
                     basePaths: dependencies.basePaths(login),
                     start: .of(source.product), redact: { redactor.redact($0) })
-                timed.login = SourceTiming.storable(login: login)
+                // A launch failure was never started as the login, so its row names none.
+                timed.login = timed.outcome == .launchFailed
+                    ? nil : SourceTiming.storable(login: login)
                 results[source.kind] = timed
             }
             return finish(
@@ -291,7 +293,10 @@ enum SourceTimingService {
             let value = LogRedactor.redactedForSharing(
                 text, profiles: profiles,
                 scopeIDs: { scopeIDs[$0] ?? [] }, serverHosts: { serverHosts[$0] ?? [] },
-                localWorkspaces: { localWorkspaces })
+                localWorkspaces: { localWorkspaces },
+                // The run's own logins are in `profiles`; the last result's file is not read
+                // once per distinct path.
+                savedLogins: { _ in [] })
             cache.withLock { seen[text] = value }
             return value
         }
@@ -339,7 +344,7 @@ enum SourceTimingService {
     }
 
     /// Removes the saved result of `profile`. A missing file is a removal that worked; any other
-    /// failure throws, so a caller that can run again keeps its step open.
+    /// failure throws, so a workspace removal or a merge step that can run again stays open.
     static func remove(profile: String, dependencies: Dependencies = .live) throws {
         do {
             try FileManager.default.removeItem(
@@ -347,17 +352,6 @@ enum SourceTimingService {
         } catch let error as NSError
             where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
             return
-        }
-    }
-
-    /// `remove` for a workspace that is removed, which has no step to run again: a failure is
-    /// logged and the removal stands.
-    static func forget(profile: String, dependencies: Dependencies = .live) {
-        do {
-            try remove(profile: profile, dependencies: dependencies)
-        } catch {
-            AppLogger.event(
-                .collect, .error, "Source timing result not removed: \(error.englishDescription)")
         }
     }
 
@@ -378,10 +372,28 @@ enum SourceTimingService {
         case .failure(let failure):
             return failure == .unreadable(ENOENT) ? .none : .unreadable
         case .success(let data):
-            guard let record = try? SourceTiming.decoder().decode(SourceTiming.self, from: data),
-                  record.schema == SourceTiming.schema, record.isWithinBounds
-            else { return .unreadable }
-            return .result(record)
+            return SourceTiming.validated(from: data).map(Loaded.result) ?? .unreadable
+        }
+    }
+
+    /// Every login `profile`'s saved result names, as typed and in its folder and label forms,
+    /// for the log redactor: a run log prints a login (`[plan] profile <login>`) that config.yaml
+    /// may no longer name and that the config seed leaves out under its 4-character and log-word
+    /// rules, so the two-character rule is the only length rule left. A login that is a log word
+    /// (`warn`, `info`) is left out, as the config seed leaves it out, so no `[warn]` marker
+    /// turns into a placeholder; the plan lines that print a login mask it by position. The file
+    /// is this Mac's own and holds only names the launcher accepted. A file that is not read adds
+    /// nothing (the card and the bundle report it); no read is logged here, since this runs per
+    /// redaction.
+    static func loginForms(profile: String, dependencies: Dependencies = .live) -> [String] {
+        guard let url = try? fileURL(profile: profile, dependencies: dependencies),
+              let data = try? BoundedFile.read(
+                url, limit: BoundedFile.documentLimit, followSymlinks: false),
+              let record = SourceTiming.validated(from: data) else { return [] }
+        return Set(record.commands.compactMap(\.login))
+            .filter { !LogRedactor.commonLogWords.contains($0.lowercased()) }
+            .flatMap {
+            [$0, ProfileName.pathComponent($0), ProfileName.labelComponent($0)]
         }
     }
 
