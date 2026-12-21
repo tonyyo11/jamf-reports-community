@@ -678,6 +678,33 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(dated.1.binaryMissingCount, 0)
     }
 
+    /// The day's marker says whether the compliance snapshot completed the Macs: one that was
+    /// read and lists rows, or none (missing, empty, past the cache limit or unreadable).
+    func testTheSummaryBasisSaysWhetherTheComplianceSnapshotCompletedTheMacs() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dating = [complianceRow(9, lastContact: iso(days: -1), managed: true)]
+        func basis(_ dir: URL, limit: Int = 0, landed: Set<String> = ["computers"]) -> String? {
+            ReportEngine.managementSummaryFigures(
+                dataDir: dir, thresholds: ThresholdsConfig(), landed: landed,
+                maxCacheAgeHours: limit, now: Date(), onLine: nil)?.management?.basis
+        }
+        let completed = ManagementSummary.basis(withCompliance: true)
+        let alone = ManagementSummary.basis(withCompliance: false)
+        XCTAssertEqual(basis(try dataDir(rows, compliance: dating)), completed)
+        XCTAssertEqual(basis(try dataDir(rows)), alone, "none collected")
+        XCTAssertEqual(basis(try dataDir(rows, compliance: [])), alone, "an empty list")
+        XCTAssertNotEqual(completed, alone)
+
+        let old = try dataDir(rows)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "device-compliance", dataDir: old,
+            at: GoldenFleetClock.timestamp(
+                dayOffset: -3, hour: 12, minute: 0, relativeTo: GoldenFleetClock.anchorNoon()),
+            rows: dating)
+        XCTAssertEqual(basis(old, limit: 0), completed)
+        XCTAssertEqual(basis(old, limit: 24), alone, "past the cache limit")
+    }
+
     // MARK: - Parity with the card
 
     /// The same rows read as the card reads them (`DeviceInventoryService.records`, one per Mac)

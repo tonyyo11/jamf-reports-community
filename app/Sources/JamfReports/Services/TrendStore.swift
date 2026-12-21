@@ -892,7 +892,8 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
             }
         case .mdmProfileNotExpired, .userApprovedMdm, .automatedEnrollment, .attested:
             // Written once with the figure: a later change to a rule behind a share bumps
-            // `ManagementSummary.definition`, so two definitions are never compared.
+            // `ManagementSummary.definition`, and a day counted without the compliance snapshot
+            // differs in `basis`, so two measurements are never compared.
             read = { (share(metric, in: $0)?.pctOneDecimal, $0.management?.basis) }
         case .stale: read = { ($0.staleCount.map(Double.init), $0.staleRule?.key) }
         case .activeDevices: read = { ($0.activeDeviceCount.map(Double.init), $0.staleRule?.key) }
