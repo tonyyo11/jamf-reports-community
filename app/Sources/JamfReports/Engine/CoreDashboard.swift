@@ -644,18 +644,9 @@ struct CoreDashboard: Sendable {
 
     func writePatchFailures() throws {
         let names = ["patch-device-failures", "patch_device_failures"]
-        let raw: Any
-        do { raw = try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
-            where newestSnapshotUnreadable(names: names) {
-            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
-            return
-        } catch is SnapshotHoldsNullError {
-            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
-            return
-        }
-        // The app writes `[]` for a clean scan, so `null` was refused above; any other shape is
-        // not a scan.
-        guard raw is [[String: Any]] else {
+        // The app writes `[]` for a clean scan, so `null` is a damaged file, as is any other
+        // shape.
+        guard let raw = try loadScan(names: names), raw is [[String: Any]] else {
             writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
             return
         }
@@ -767,16 +758,7 @@ struct CoreDashboard: Sendable {
 
     func writeUpdateFailures() throws {
         let names = ["update-device-failures", "update_device_failures"]
-        let raw: Any
-        do { raw = try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
-            where newestSnapshotUnreadable(names: names) {
-            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
-            return
-        } catch is SnapshotHoldsNullError {
-            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
-            return
-        }
-        guard raw is [[String: Any]] || raw is [String: Any] else {
+        guard let raw = try loadScan(names: names), Self.isUpdateScan(raw) else {
             writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
             return
         }
@@ -838,6 +820,35 @@ struct CoreDashboard: Sendable {
             ws.write(noData ? Self.noUpdateDataText : "No update failures found.",
                      row: row, col: 0, format: .cell)
         }
+    }
+
+    /// The newest failure scan's tree: nil when the file is there and cannot be used (a read
+    /// refused it, as for a link, or it is not JSON, or it holds `null`), which the tab says;
+    /// `noCachedData` when there is no file, which leaves the tab out.
+    private func loadScan(names: [String]) throws -> Any? {
+        do { return try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
+            where newestSnapshotUnreadable(names: names) {
+            return nil
+        } catch let error as CoreDashboardError {
+            throw error
+        } catch is SnapshotHoldsNullError {
+            AppLogger.collect.warning("\(names[0], privacy: .public) snapshot holds null")
+            return nil
+        } catch {
+            AppLogger.collect.warning("\(names[0], privacy: .public) snapshot is not valid JSON")
+            return nil
+        }
+    }
+
+    /// What `UpdateFailuresReport` takes for a `--scan-failures` document: an envelope with
+    /// `error_devices` or `failed_plans` (null counts), alone or first in a list. Any other
+    /// object, a summary included, is not a scan, so its tab does not read "No update failures
+    /// found."
+    static func isUpdateScan(_ raw: Any) -> Bool {
+        guard let envelope = (raw as? [[String: Any]])?.first ?? (raw as? [String: Any]) else {
+            return false
+        }
+        return envelope["error_devices"] != nil || envelope["failed_plans"] != nil
     }
 
     /// A failure-scan tab when the scan file is there but cannot be read: the title and the

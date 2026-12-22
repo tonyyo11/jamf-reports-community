@@ -110,12 +110,18 @@ struct UpdateStatusService: Sendable {
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
-        load(
+        let failuresDir = dir.appendingPathComponent("update-device-failures", isDirectory: true)
+        // A link or a plain file where the scan folder should be, a folder that cannot be listed,
+        // or a newest entry that is a link is a scan nobody could read, not one never run; the
+        // picker would drop that link and let an older scan stand in for it.
+        let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
+        var snapshot = load(
             statusURL: FileManager.newestJSONFile(
                 in: dir.appendingPathComponent("update-status", isDirectory: true)),
-            failuresURL: FileManager.newestJSONFile(
-                in: dir.appendingPathComponent("update-device-failures", isDirectory: true))
+            failuresURL: scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
         )
+        if scanFolderUnreadable { snapshot.scanFailuresUnreadable = true }
+        return snapshot
     }
 
     /// The summary kind lands twice a day; the `--scan-failures` kind lands
@@ -134,7 +140,9 @@ struct UpdateStatusService: Sendable {
             merged.sourceDates["update-device-failures"] =
                 scan.sourceDates["update-device-failures"]
         }
-        if let failuresURL, scan == nil {
+        // A file in the scan folder that decodes only as a status report (a malformed
+        // `error_devices` does) is not a scan either.
+        if let failuresURL, scan?.scanFailuresAvailable != true {
             merged.scanFailuresUnreadable = true
             // The chip shows the newest file on disk, readable or not.
             merged.sourceDates["update-device-failures"] =

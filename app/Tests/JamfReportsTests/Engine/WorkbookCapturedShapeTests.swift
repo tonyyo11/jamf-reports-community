@@ -159,6 +159,41 @@ final class WorkbookCapturedShapeTests: XCTestCase {
         }
     }
 
+    /// A scan file that is not JSON used to fail its sheet as an unexpected error; both tabs say
+    /// the scan could not be read, as they do for a file a read refused.
+    func testAFailureScanThatIsNotJSONIsSaidOnItsTab() throws {
+        for (tab, kind) in [("Patch Failures", "patch-device-failures"),
+                            ("Update Failures", "update-device-failures")] {
+            let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try Data("not json".utf8)
+                .write(to: dir.appendingPathComponent("\(kind)_20261111T120000.json"))
+            let workbook = Workbook()
+            let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            if tab == "Patch Failures" { try dash.writePatchFailures() } else {
+                try dash.writeUpdateFailures()
+            }
+            XCTAssertTrue(try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText), tab)
+        }
+    }
+
+    /// An update document with neither failure list is a summary, not a scan: its tab does not
+    /// read "No update failures found." The same rule the Updates screen's decoder applies.
+    func testAnUpdateObjectWithoutTheFailureListsIsNotAScan() throws {
+        for document in [["total": 3] as [String: Any], ["unrelated": true], [:]] {
+            try snapshot("update-device-failures", document)
+            let workbook = Workbook()
+            try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+                .writeUpdateFailures()
+            let found = try texts("Update Failures", workbook)
+            XCTAssertTrue(found.contains(CoreDashboard.scanUnreadableText), "\(document)")
+            XCTAssertFalse(found.contains("No update failures found."), "\(document)")
+        }
+        XCTAssertTrue(CoreDashboard.isUpdateScan(["error_devices": NSNull()]))
+        XCTAssertTrue(CoreDashboard.isUpdateScan([["failed_plans": [Any]()]]))
+        XCTAssertFalse(CoreDashboard.isUpdateScan([Any]()), "an empty list is no scan either")
+    }
+
     func testAnUpdateScanOfTheWrongShapeIsSaid() throws {
         try snapshot("update-device-failures", [1, 2])
         let workbook = Workbook()
