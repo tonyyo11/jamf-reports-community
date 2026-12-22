@@ -152,6 +152,20 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertEqual(Set(texts).count, texts.count)
     }
 
+    /// A config.yaml that fails to load can fail after a collect, and a refused folder can
+    /// follow one that saved: neither sentence says when the run stopped or that nothing was
+    /// written. A refused `output.output_dir` only falls back, so it is not named as the cause.
+    func testNeitherSentenceClaimsWhenTheRunStoppedOrThatNothingWasWritten() {
+        XCTAssertEqual(
+            RunFailureCause.configUnreadable.text(operation: "Last run"),
+            "Last run failed: config.yaml could not be read, so the run stopped. "
+                + "Config Doctor says why.")
+        XCTAssertEqual(
+            RunFailureCause.folderRefused.text(operation: "Last run"),
+            "Last run failed: a folder the run uses was refused or cannot be used. "
+                + "Check the workspace folder and the folders set in config.yaml.")
+    }
+
     /// Tony's wording for a rotated secret: say where to check it. A School key and a Protect
     /// login fail the same way, so it names the credentials, not only an API client.
     func testASignInFailureSaysToCheckTheCredentialsInDataSources() {
