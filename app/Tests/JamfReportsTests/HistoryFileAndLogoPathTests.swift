@@ -40,6 +40,12 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         try? fm.removeItem(at: away)
     }
 
+    /// A run that read version counts, which a history point is made of: with none the run adds
+    /// no point.
+    private var measuredOSRows: [[String: Any]] {
+        [["section": "os_version", "os_version": "15.0", "count": 3]]
+    }
+
     private func writeConfig(_ body: String) throws {
         try body.write(to: workspace.appendingPathComponent("config.yaml"),
                        atomically: true, encoding: .utf8)
@@ -83,7 +89,8 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
                                 dataDir: root.appendingPathComponent("elsewhere/data"))
         report.workspace = WorkspaceID(profile)
         _ = report.buildHistorySection(
-            security: [], outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
+            security: measuredOSRows,
+            outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
         XCTAssertTrue(fm.fileExists(atPath: workspace.appendingPathComponent("h.json").path),
                       "history_file is read from the profile's workspace and resolved against it")
     }
@@ -95,7 +102,8 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
                                 dataDir: workspace.appendingPathComponent("jamf-cli-data"))
         report.workspace = WorkspaceID(profile)
         let section = report.buildHistorySection(
-            security: [], outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
+            security: measuredOSRows,
+            outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
         XCTAssertTrue(section.contains("Not enough history yet (1 snapshot). Run again"), section)
     }
 
@@ -108,7 +116,8 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         let now = ISO8601DateFormatter().date(from: "2026-03-01T12:00:00Z")!
         report.now = now
         _ = report.buildHistorySection(
-            security: [], outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
+            security: measuredOSRows,
+            outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
         let text = try String(contentsOf: workspace.appendingPathComponent("h.json"),
                               encoding: .utf8)
         XCTAssertTrue(text.contains(ISO8601Time.string(now)), text)
@@ -121,7 +130,8 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
                                 dataDir: workspace.appendingPathComponent("jamf-cli-data"))
         report.workspace = WorkspaceID(profile)
         _ = report.buildHistorySection(
-            security: [], outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
+            security: measuredOSRows,
+            outputURL: workspace.appendingPathComponent("Generated Reports/r.html"))
         XCTAssertEqual(try fm.attributesOfItem(atPath: workspace.appendingPathComponent(
             "h.json").path)[.posixPermissions] as? Int, 0o600)
     }
@@ -169,7 +179,7 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         var report = HtmlReport(config: try config(),
                                 dataDir: workspace.appendingPathComponent("jamf-cli-data"))
         report.workspace = WorkspaceID(profile)
-        _ = report.buildHistorySection(security: [], outputURL: out)
+        _ = report.buildHistorySection(security: measuredOSRows, outputURL: out)
         XCTAssertFalse(fm.fileExists(atPath: workspace.appendingPathComponent("peer.json").path))
         XCTAssertTrue(fm.fileExists(
             atPath: reports.appendingPathComponent("html_history.json").path))
@@ -177,7 +187,7 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         let drifts = SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts
         XCTAssertEqual(drifts.map(\.key), [.htmlHistoryFile])
         try SharedConfigPin.confirm(profile: profile, drifts: drifts, appSupport: appSupport)
-        _ = report.buildHistorySection(security: [], outputURL: out)
+        _ = report.buildHistorySection(security: measuredOSRows, outputURL: out)
         XCTAssertTrue(fm.fileExists(atPath: workspace.appendingPathComponent("peer.json").path))
     }
 
@@ -346,7 +356,7 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         let out = workspace.appendingPathComponent("Generated Reports/r.html")
         try fm.createDirectory(
             at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
-        _ = report.buildHistorySection(security: [], outputURL: out)
+        _ = report.buildHistorySection(security: measuredOSRows, outputURL: out)
         XCTAssertFalse(fm.fileExists(atPath: workspace.appendingPathComponent("peer.json").path))
     }
 
@@ -414,7 +424,7 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         let big = workspace.appendingPathComponent("h.json")
         try Data(repeating: UInt8(ascii: " "), count: HtmlReport.maxHistoryBytes + 1).write(to: big)
         let (report, out, lines) = try reportWithHistory("h.json")
-        _ = report.buildHistorySection(security: [], outputURL: out)
+        _ = report.buildHistorySection(security: measuredOSRows, outputURL: out)
         XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
         XCTAssertTrue(lines.all[0].contains("is over 8 MB"), "\(lines.all)")
         let size = try fm.attributesOfItem(atPath: big.path)[.size] as? Int
@@ -425,7 +435,7 @@ final class HistoryFileAndLogoPathTests: XCTestCase {
         let fifo = workspace.appendingPathComponent("h.json")
         XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
         let (report, out, lines) = try reportWithHistory("h.json")
-        _ = report.buildHistorySection(security: [], outputURL: out)
+        _ = report.buildHistorySection(security: measuredOSRows, outputURL: out)
         XCTAssertEqual(lines.all.count, 1, "\(lines.all)")
         XCTAssertTrue(lines.all[0].contains("not a regular file"), "\(lines.all)")
     }

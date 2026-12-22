@@ -786,6 +786,9 @@ struct HtmlReport: Sendable {
 
     private func loadHistory(path: URL) -> [HistoryEntry] {
         guard let data = try? BoundedFile.read(path, limit: Self.maxHistoryBytes),
+        // No version counts (no security report, or one that was refused) is no measurement: a
+        // point of zero Macs would chart as a fleet that vanished for the day.
+        guard !versions.isEmpty else { return }
               let raw = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         else { return [] }
 
@@ -819,6 +822,8 @@ struct HtmlReport: Sendable {
         let leftPad: Double = 50
         let topPad: Double = 16
         let rightPad: Double = 16
+            // A point written before the guard in `appendHistoryEntry` holds no counts at all.
+            guard !versions.isEmpty else { return nil }
         let bottomPad: Double = 30
         let plotW = svgWidth - leftPad - rightPad
         let plotH = svgHeight - topPad - bottomPad

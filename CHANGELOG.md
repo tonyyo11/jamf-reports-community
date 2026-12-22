@@ -793,6 +793,7 @@ versions in this repository map to git tags.
 - A Notifications save that was refused (another Mac changed the settings since the card read them) keeps its message when the card reloads for another workspace or you leave the screen, and shows it for the workspace it was made for, until a later save for that workspace goes through.
 - On Customize, the message from a save that landed only in part now shows only for the workspace it was made for, and a reload after another Mac changed the file no longer drops the note about the part that was saved.
 - When `config.yaml` cannot be read, after a partly saved Customize Apply or when the Config screen or another Mac's change reloads it, percentages on the screens keep the format they showed for that workspace instead of switching to one decimal, and Customize's percentage setting shows that format. A different workspace whose file cannot be read still starts at one decimal.
+- The report's Mac count history no longer adds a point of zero Macs when a run read no version counts (a security report that is missing or was refused), and it leaves out zero points an earlier run wrote, so the chart no longer shows the fleet gone for a day.
 
 ## [2.12.0] - 2026-11-23
 
