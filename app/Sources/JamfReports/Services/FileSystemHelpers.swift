@@ -159,7 +159,7 @@ extension FileManager {
         guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) else {
             return false
         }
-        guard let data = BoundedFile.readLogged(url, inside: dataDir),
+        guard let data = BoundedFile.readNewestSnapshotLogged(url, kind: kinds, inside: dataDir),
               let object = try? JSONSerialization.jsonObject(
                 with: data, options: .fragmentsAllowed)
         else { return true }
