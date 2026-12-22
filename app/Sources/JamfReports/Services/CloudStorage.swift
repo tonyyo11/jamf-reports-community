@@ -192,6 +192,16 @@ enum CloudStorage {
             case .detachedVolume: "a mounted volume"
             }
         }
+
+        /// `displayName` for on-screen sentences: a product name stays as it is, a description
+        /// goes through the catalog. Logs and run reasons keep the English `displayName`.
+        var localizedName: String {
+            switch self {
+            case .otherFileProvider: L("a cloud-sync folder")
+            case .detachedVolume: L("a mounted volume")
+            default: displayName
+            }
+        }
     }
 
     /// The sync provider backing `url`, or nil when it is on ordinary local
@@ -226,6 +236,15 @@ enum CloudStorage {
             case .provider(let provider): provider.displayName
             case .networkVolume: "a network volume"
             case .syncMarker: "a folder a sync tool manages"
+            }
+        }
+
+        /// The on-screen form of `displayName`; see `Provider.localizedName`.
+        var localizedName: String {
+            switch self {
+            case .provider(let provider): provider.localizedName
+            case .networkVolume: L("a network volume")
+            case .syncMarker: L("a folder a sync tool manages")
             }
         }
     }

@@ -196,6 +196,41 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         }
     }
 
+    /// A name that describes the storage ("a network volume") is catalog text, so the rows around
+    /// it read in one language; a provider's own name ("Dropbox") is not translated. Pseudo
+    /// localization marks every `L` result, which shows which of the two a row took.
+    func testTheRowsTranslateAStorageDescriptionAndLeaveAProductNameAlone() {
+        func titles(_ storage: CloudStorage.SharedStorage) -> [String] {
+            var shared = inputs(
+                workspace: local("prod"), output: local("prod/Generated Reports"),
+                backups: local("prod/backups"), rootIsCustom: true, coordinationEnabled: true)
+            shared.sharedStorageOf = { _ in storage }
+            return ConfigDoctorService.evaluateCloudStorage(shared).map(\.title)
+        }
+        Localization.$isPseudo.withValue(true) {
+            let network = titles(.networkVolume).joined(separator: "\n")
+            XCTAssertTrue(network.contains("\u{27E6}a network volume\u{27E7}"), network)
+            let marker = titles(.syncMarker(".stfolder")).joined(separator: "\n")
+            XCTAssertTrue(marker.contains("\u{27E6}a folder a sync tool manages\u{27E7}"), marker)
+            let dropbox = titles(.provider(.dropbox)).joined(separator: "\n")
+            XCTAssertTrue(dropbox.contains("Dropbox"), dropbox)
+            XCTAssertFalse(dropbox.contains("\u{27E6}Dropbox\u{27E7}"), dropbox)
+            for provider: CloudStorage.Provider in [.otherFileProvider, .detachedVolume] {
+                XCTAssertTrue(
+                    provider.localizedName.hasPrefix("\u{27E6}"), "\(provider) is a description")
+            }
+            for provider: CloudStorage.Provider in
+                [.oneDrive, .iCloudDrive, .dropbox, .box, .googleDrive, .iCloudDesktopAndDocuments] {
+                XCTAssertEqual(provider.localizedName, provider.displayName, "\(provider)")
+            }
+        }
+        // Outside pseudo localization both spellings agree, so a log line and a row match.
+        for storage: CloudStorage.SharedStorage in
+            [.networkVolume, .syncMarker(".stfolder"), .provider(.otherFileProvider)] {
+            XCTAssertEqual(storage.localizedName, storage.displayName)
+        }
+    }
+
     func testAnUnsharedWorkspaceHasNoSharedWorkspaceRows() {
         let rows = ConfigDoctorService.evaluateCloudStorage(inputs(
             workspace: local("prod"), backups: local("prod/backups"), coordinationEnabled: true))

@@ -2317,7 +2317,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Dieser Bericht wird in einen synchronisierten Ordner geschrieben: %@."
+            "value" : "%@ Dieser Bericht wird in %@ geschrieben, einem synchronisierten Ordner."
           }
         },
         "es" : {
@@ -2341,7 +2341,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ このレポートは同期フォルダの%@に書き込まれます。"
+            "value" : "%@ このレポートは%@（同期フォルダ）に書き込まれます。"
           }
         },
         "pt-BR" : {
@@ -85668,7 +85668,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erstellte Berichte werden nach %@ geschrieben, während der Arbeitsbereich auf der lokalen Festplatte bleibt – die engste Art, Ausgaben zu teilen, da nur fertige Berichte diesen Mac verlassen."
+            "value" : "Erstellte Berichte werden in %@ geschrieben, während der Arbeitsbereich auf der lokalen Festplatte bleibt – die engste Art, Ausgaben zu teilen, da nur fertige Berichte diesen Mac verlassen."
           }
         },
         "es" : {
@@ -87797,7 +87797,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確認するまで保留されます。それまでこのMacのすべての画面、レポート、実行は、そのキーの安全な値（ワークスペースの Generated Reports フォルダ、削除ではなくアーカイブ、Webhook送信なし、Protect収集なし、ロゴなど）を使います。"
+            "value" : "確認するまで保留されます。それまでこのMacのすべての画面、レポート、実行は、そのキーの安全な値（ワークスペースの Generated Reports フォルダ、削除ではなくアーカイブ、Webhook送信なし、Protect収集なし、ロゴなしなど）を使います。"
           }
         },
         "pt-BR" : {
@@ -182644,7 +182644,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El espacio de trabajo es %@"
+            "value" : "El espacio de trabajo está %@"
           }
         },
         "fr" : {
@@ -182662,13 +182662,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースは%@です"
+            "value" : "ワークスペースは%@にあります"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O espaço de trabalho é %@"
+            "value" : "O espaço de trabalho está %@"
           }
         }
       }
@@ -184491,6 +184491,46 @@
         }
       }
     },
+    "a cloud-sync folder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem Cloud-Sync-Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una carpeta de sincronización en la nube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un dossier de synchronisation cloud"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una cartella di sincronizzazione cloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラウド同期フォルダ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uma pasta de sincronização na nuvem"
+          }
+        }
+      }
+    },
     "a copy of %@ could not be written: %@" : {
       "localizations" : {
         "de" : {
@@ -184537,6 +184577,46 @@
         }
       }
     },
+    "a folder a sync tool manages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem Ordner, den ein Synchronisierungstool verwaltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una carpeta que gestiona una herramienta de sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un dossier géré par un outil de synchronisation"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una cartella gestita da uno strumento di sincronizzazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期ツールが管理するフォルダ"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uma pasta gerenciada por uma ferramenta de sincronização"
+          }
+        }
+      }
+    },
     "a folder with that name is already in the merged folder" : {
       "localizations" : {
         "de" : {
@@ -184573,6 +184653,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "já existe uma pasta com esse nome na pasta mesclada"
+          }
+        }
+      }
+    },
+    "a mounted volume" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem eingebundenen Volume"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volumen montado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume monté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume montato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マウントされたボリューム"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um volume montado"
+          }
+        }
+      }
+    },
+    "a network volume" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "einem Netzwerkvolume"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volumen de red"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume réseau"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un volume di rete"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワークボリューム"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "um volume de rede"
           }
         }
       }
@@ -185252,7 +185412,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カスタムの場所で"
+            "value" : "カスタムの場所"
           }
         },
         "pt-BR" : {
@@ -196773,19 +196933,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "am %@"
+            "value" : "auf %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "el %@"
+            "value" : "en %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "le %@"
+            "value" : "sur %@"
           }
         },
         "it" : {
@@ -196797,7 +196957,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@上で"
+            "value" : "%@上"
           }
         },
         "pt-BR" : {
@@ -196973,7 +197133,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "output.archive_dir zeigt auf %@, output.output_dir jedoch nicht; rotierte Berichte verlassen also den Rechner, aktuelle bleiben zurück — das Gegenteil dessen, was die meisten beabsichtigen."
+            "value" : "output.archive_dir liegt auf %@, output.output_dir jedoch nicht; rotierte Berichte verlassen also den Rechner, aktuelle bleiben zurück — das Gegenteil dessen, was die meisten beabsichtigen."
           }
         },
         "es" : {

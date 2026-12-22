@@ -1215,7 +1215,7 @@ extension ConfigDoctorService {
         case .ok:
             guard inputs.rootIsCustom else { return ownershipUncheckedRows(inputs) }
             let storage = inputs.sharedStorageOf(inputs.workspaceRoot)
-            let where_ = storage.map { L("on \($0.displayName)") } ?? L("at a custom location")
+            let where_ = storage.map { L("on \($0.localizedName)") } ?? L("at a custom location")
             return [DoctorRow(
                 id: "cloud.root",
                 severity: .pass,
@@ -1265,7 +1265,7 @@ extension ConfigDoctorService {
         return [DoctorRow(
             id: "cloud.workspace",
             severity: .pass,
-            title: L("Shared workspace on \(storage.displayName)"),
+            title: L("Shared workspace on \(storage.localizedName)"),
             detail: L("Several Macs can report against these tenants and build one shared history. \(collectSpacing(inputs.minCollectInterval)) Each run is announced with a short claim so two machines do not collect at once."),
             hint: nil
         )] + privacyRow(storage: storage)
@@ -1421,8 +1421,8 @@ extension ConfigDoctorService {
             rows.append(DoctorRow(
                 id: "cloud.output",
                 severity: .pass,
-                title: L("Reports publish to \(storage.displayName)"),
-                detail: L("Generated reports are written to \(storage.displayName) while the workspace stays on local disk — the narrowest way to share output, since only finished reports leave this Mac."),
+                title: L("Reports publish to \(storage.localizedName)"),
+                detail: L("Generated reports are written to \(storage.localizedName) while the workspace stays on local disk — the narrowest way to share output, since only finished reports leave this Mac."),
                 hint: nil
             ))
         }
@@ -1431,8 +1431,8 @@ extension ConfigDoctorService {
             rows.append(DoctorRow(
                 id: "cloud.archive",
                 severity: .warn,
-                title: L("Report archive is on \(storage.displayName), reports are not"),
-                detail: L("output.archive_dir points at \(storage.displayName) but output.output_dir does not, so rotated reports leave the machine while current ones stay behind — the opposite of what most people intend."),
+                title: L("Report archive is on \(storage.localizedName), reports are not"),
+                detail: L("output.archive_dir points at \(storage.localizedName) but output.output_dir does not, so rotated reports leave the machine while current ones stay behind — the opposite of what most people intend."),
                 hint: L("Point output.output_dir at the shared folder too, or set archive_dir back to a local path.")
             ))
         }
