@@ -398,8 +398,9 @@ final class WorkspaceRootStoreTests: XCTestCase {
 
     // MARK: - Customised flag
 
-    func testDefaultRootIsNotReportedAsCustomised() throws {
-        try WorkspaceRootStore.set(WorkspaceRootStore.defaultRoot, defaults: defaults)
+    func testDefaultRootIsNotReportedAsCustomised() {
+        // Stored as text: `set` would validate, and create, the real default workspaces folder.
+        defaults.set(WorkspaceRootStore.defaultRoot.path, forKey: WorkspaceRootStore.defaultsKey)
         XCTAssertFalse(
             WorkspaceRootStore.isCustomised(defaults: defaults),
             "explicitly choosing the default path is still the default layout"
