@@ -116,16 +116,21 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
         XCTAssertFalse(logs.contains { $0.contains("aaaaaaaa") || $0.contains("bbbbbbbb") })
     }
 
-    /// A folder and a file that redact to one name both reach the bundle.
+    /// A folder and a file that redact to one name both reach the bundle, in either order.
     func testAFolderAndAFileThatRedactAlikeBothStay() throws {
+        try assertBothStay(folder: "token=aaaaaaaa", file: "token=bbbbbbbb")
+        try assertBothStay(folder: "token=bbbbbbbb", file: "token=aaaaaaaa")
+    }
+
+    private func assertBothStay(folder: String, file: String) throws {
         let root = try makeDir()
         let logs = root.appendingPathComponent("automation/logs", isDirectory: true)
         let summaries = root.appendingPathComponent("summaries", isDirectory: true)
-        for dir in [logs.appendingPathComponent("token=aaaaaaaa"), summaries] {
+        for dir in [logs.appendingPathComponent(folder), summaries] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }
-        try Data("one\n".utf8).write(to: logs.appendingPathComponent("token=aaaaaaaa/run.log"))
-        try Data("two\n".utf8).write(to: logs.appendingPathComponent("token=bbbbbbbb"))
+        try Data("one\n".utf8).write(to: logs.appendingPathComponent("\(folder)/run.log"))
+        try Data("two\n".utf8).write(to: logs.appendingPathComponent(file))
         let sources = DiagnosticBundleService.Sources(
             workspaceName: root.lastPathComponent, workspaceRoot: root,
             logsDir: logs, summariesDir: summaries,

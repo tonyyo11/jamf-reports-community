@@ -349,7 +349,7 @@ final class DiagnosticRedactor {
             .map(NSRegularExpression.escapedPattern(for:))
         let first = names.isEmpty
             ? #"[^/"'\s]+"#
-            : "(?:(?i:" + names.joined(separator: "|") + #")(?![^/"'\s])|[^/"'\s]+)"#
+            : "(?:(?i:" + names.joined(separator: "|") + #")(?![\p{L}\p{N}_.\-])|[^/"'\s]+)"#
         return mustCompile(
             #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)("# + first
                 + #"(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)

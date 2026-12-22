@@ -53,4 +53,30 @@ final class DiagnosticRedactorPathTests: XCTestCase {
         XCTAssertFalse(text.contains("Universit"), text)
         XCTAssertTrue(text.hasSuffix("/Jamf-Reports"), text)
     }
+
+    /// Punctuation may follow the name in a message; a longer name that starts with a seeded one
+    /// is still taken whole by the folder rule.
+    func testASeededNameBeforePunctuationIsRemovedAndALongerNameStaysWhole() {
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(["Acme health", "Contoso"])
+
+        let text = redactor.redactText(
+            "~/OneDrive - Acme health: denied\n~/OneDrive - Contoso-West/Jamf")
+
+        XCTAssertFalse(text.contains("health"), text)
+        XCTAssertFalse(text.contains("West"), text)
+        XCTAssertTrue(text.contains(": denied"), text)
+    }
+
+    /// Of two seeded names where one starts the other, the longer is the one taken.
+    func testTheLongerSeededNameInASyncFolderWins() {
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(["Université", "Université de la Ville", "Contoso"])
+
+        let text = redactor.redactText(
+            "~/OneDrive - Université de la Ville/a\n~/OneDrive - ContosoWest/b")
+
+        XCTAssertFalse(text.contains("de la Ville"), text)
+        XCTAssertFalse(text.contains("West"), text)
+    }
 }
