@@ -7,52 +7,52 @@ import XCTest
 /// writes the raw name behind it (`ConfigSchema.distinctDisplayTexts`).
 final class ConfigDistinctDisplayTextTests: XCTestCase {
     private let stem = String(repeating: "Falcon Sensor ", count: 6)
-    private var production: String { stem + "Production" }
-    private var staging: String { stem + "Staging" }
+    private var alpha: String { stem + "Alpha" }
+    private var beta: String { stem + "Beta" }
 
     func testTwoNamesCutToTheSameTextGetDifferentLabels() {
-        XCTAssertEqual(ConfigSchema.displayText(production), ConfigSchema.displayText(staging),
+        XCTAssertEqual(ConfigSchema.displayText(alpha), ConfigSchema.displayText(beta),
                        "set up: the cap makes the two read alike")
-        let labels = ConfigSchema.distinctDisplayTexts([production, staging])
-        XCTAssertEqual(labels[production], ConfigSchema.displayText(production))
-        XCTAssertEqual(labels[staging], ConfigSchema.displayText(staging) + " (2)")
+        let labels = ConfigSchema.distinctDisplayTexts([alpha, beta])
+        XCTAssertEqual(labels[alpha], ConfigSchema.displayText(alpha))
+        XCTAssertEqual(labels[beta], ConfigSchema.displayText(beta) + " (2)")
     }
 
     func testNamesThatReadDifferentlyKeepTheirDisplayText() {
-        let labels = ConfigSchema.distinctDisplayTexts(["CrowdStrike", "SentinelOne", production])
+        let labels = ConfigSchema.distinctDisplayTexts(["CrowdStrike", "SentinelOne", alpha])
         XCTAssertEqual(labels["CrowdStrike"], "CrowdStrike")
         XCTAssertEqual(labels["SentinelOne"], "SentinelOne")
-        XCTAssertEqual(labels[production], ConfigSchema.displayText(production))
+        XCTAssertEqual(labels[alpha], ConfigSchema.displayText(alpha))
     }
 
     func testAListNamingOneNameTwiceGivesItOneLabel() {
-        let labels = ConfigSchema.distinctDisplayTexts([production, production])
+        let labels = ConfigSchema.distinctDisplayTexts([alpha, alpha])
         XCTAssertEqual(labels.count, 1)
-        XCTAssertEqual(labels[production], ConfigSchema.displayText(production))
+        XCTAssertEqual(labels[alpha], ConfigSchema.displayText(alpha))
     }
 
     func testASuffixedLabelDoesNotTakeAnotherNamesLabel() {
-        let cut = ConfigSchema.displayText(production)
-        let labels = ConfigSchema.distinctDisplayTexts([production, staging, cut + " (2)"])
+        let cut = ConfigSchema.displayText(alpha)
+        let labels = ConfigSchema.distinctDisplayTexts([alpha, beta, cut + " (2)"])
         XCTAssertEqual(Set(labels.values).count, 3, "\(labels)")
     }
 
     func testTwoAgentMetricsWithLongNamesHaveDifferentLabels() {
         let inputs = MetricLabelInputs(
             benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: nil,
-            agentNames: [production, staging])
-        let first = TrendSeries.Metric.agent(production).displayLabel(inputs)
-        let second = TrendSeries.Metric.agent(staging).displayLabel(inputs)
+            agentNames: [alpha, beta])
+        let first = TrendSeries.Metric.agent(alpha).displayLabel(inputs)
+        let second = TrendSeries.Metric.agent(beta).displayLabel(inputs)
         XCTAssertNotEqual(first, second)
         XCTAssertTrue(first.hasSuffix(" coverage") && second.hasSuffix(" coverage"), "\(first) / \(second)")
     }
 
     func testTheEDRAgentAndAnAgentMetricCutToTheSameTextStayApart() {
         let inputs = MetricLabelInputs(
-            benchmarkLabel: nil, edrAgentName: production, complianceIsProxy: false,
-            staleDays: nil, agentNames: [staging])
+            benchmarkLabel: nil, edrAgentName: alpha, complianceIsProxy: false,
+            staleDays: nil, agentNames: [beta])
         XCTAssertNotEqual(TrendSeries.Metric.edrAgent.displayLabel(inputs),
-                          TrendSeries.Metric.agent(staging).displayLabel(inputs))
+                          TrendSeries.Metric.agent(beta).displayLabel(inputs))
     }
 
     func testAShortAgentNameReadsAsItAlwaysDid() {
