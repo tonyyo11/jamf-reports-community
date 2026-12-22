@@ -498,6 +498,11 @@ struct Sidebar: View {
     sidebarPreview(.expanded, width: Theme.Metrics.sidebarWidthExpanded, profile: "meridianedu")
 }
 
+#Preview("Sidebar, schedule list unreadable") {
+    sidebarPreview(
+        .expanded, width: Theme.Metrics.sidebarWidthExpanded, scheduleListUnreadable: true)
+}
+
 #Preview("Sidebar, Jamf Protect only") {
     sidebarPreview(
         .expanded, width: Theme.Metrics.sidebarWidthExpanded,
@@ -508,9 +513,10 @@ struct Sidebar: View {
 @MainActor
 private func sidebarPreview(
     _ mode: SidebarMode, width: CGFloat, profile: String? = nil,
-    visibility: TabVisibility? = nil
+    visibility: TabVisibility? = nil, scheduleListUnreadable: Bool = false
 ) -> some View {
-    let workspace = WorkspaceStore(demoMode: true)
+    let workspace = scheduleListUnreadable
+        ? unreadableScheduleListPreviewWorkspace() : WorkspaceStore(demoMode: true)
     if let profile { workspace.setProfile(profile) }
     return Sidebar(activeTab: .constant(.overview), mode: mode, visibilityOverride: visibility)
         .environment(workspace)

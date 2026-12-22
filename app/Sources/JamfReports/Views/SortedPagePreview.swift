@@ -46,4 +46,13 @@ func schoolPreviewWorkspace() -> WorkspaceStore {
     workspace.setProfile("meridianedu")
     return workspace
 }
+
+/// A demo workspace whose hand-built schedule list could not be read: the managed schedules
+/// still list, and the screens say the rest are not listed instead of counting none.
+@MainActor
+func unreadableScheduleListPreviewWorkspace() -> WorkspaceStore {
+    let workspace = WorkspaceStore(demoMode: true)
+    workspace.handBuiltUnreadable = ScheduleStore.ReadFailure(failure: nil).errorDescription
+    return workspace
+}
 #endif

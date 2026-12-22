@@ -1212,6 +1212,10 @@ extension SchedulesView {
 #Preview("Automation schedules, Jamf School") {
     sortedPagePreview(SchedulesView(), sorts: [:], workspace: schoolPreviewWorkspace())
 }
+#Preview("Automation schedules, hand-built list unreadable") {
+    sortedPagePreview(
+        SchedulesView(), sorts: [:], workspace: unreadableScheduleListPreviewWorkspace())
+}
 #Preview("Automation schedules, sorted by next run") {
     sortedPagePreview(SchedulesView(), sorts: ["tableSort.schedules": "nextRun:asc"])
 }
