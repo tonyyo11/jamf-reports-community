@@ -17,15 +17,15 @@ extension ReportEngine {
 
     /// Where a replaced copy goes. Tests bind a folder of their own, so none lands in the Trash.
     @TaskLocal static var latestTrash: @Sendable (URL) throws -> Void = {
+        // A test run puts nothing in a person's Trash: the copy goes as where there is none.
+        if NSClassFromString("XCTestCase") != nil { throw CocoaError(.featureUnsupported) }
         try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
     }
 
     /// `name` without the time stamp that ends its stem, and with `_csv` or the extension kept:
     /// the name `output.timestamp_outputs: false` would have given the file. A name with no stamp
     /// comes back as it was.
-    static func latestCopyName(of name: String, stamped: Bool = true) -> String {
-        // With stamps off no writer added one, so one that looks like it is the name's own.
-        guard stamped else { return name }
+    static func latestCopyName(of name: String, profile: String) -> String {
         let stem: String
         let tail: String
         if isCSVFolderName(name) {
@@ -36,7 +36,11 @@ extension ReportEngine {
             stem = url.deletingPathExtension().lastPathComponent
             tail = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
         }
-        guard let stamp = stem.firstMatch(of: #/_\d{4}-\d{2}-\d{2}_\d{6}$/#),
+        // A profile may itself end like a stamp: a stem that ends in it carries none. Told from
+        // the name, since some writers stamp even with `output.timestamp_outputs` false.
+        let part = ExportNaming.profilePart(profile)
+        guard part.isEmpty || !stem.hasSuffix("_\(part)"),
+              let stamp = stem.firstMatch(of: #/_\d{4}-\d{2}-\d{2}_\d{6}$/#),
               stamp.range.lowerBound > stem.startIndex else { return name }
         return String(stem[..<stamp.range.lowerBound]) + tail
     }
@@ -76,9 +80,8 @@ extension ReportEngine {
                 "\(artifacts.count - beside.count) file(s) of this run were written outside the "
                     + "reports folder and are not copied", onLine: onLine)
         }
-        let stamped = config?.output?.timestampOutputs ?? true
         let named = beside
-            .map { (source: $0, name: latestCopyName(of: $0.lastPathComponent, stamped: stamped)) }
+            .map { (source: $0, name: latestCopyName(of: $0.lastPathComponent, profile: profile)) }
             .filter { isGeneratedReportName($0.name) }
         guard !named.isEmpty else { return }
         let latest: URL
@@ -167,7 +170,7 @@ extension ReportEngine {
             try BoundedFile.copy(
                 from: source, toName: staged.lastPathComponent, inFolder: folder, inside: root,
                 keepingMode: true)
-            guard let hash = contentHash(staged) else { throw LatestCopyError.unreadableCopy }
+            let hash = try contentHash(staged)
             try replaceOurs(staged, at: final, listed: listed)
             return [name: hash]
         } catch {
@@ -199,20 +202,20 @@ extension ReportEngine {
               held.st_ino == named.st_ino, held.st_dev == named.st_dev
         else { throw LatestCopyError.stagingFolderChanged }
         var entries: [String: String] = [:]
-        guard let staged = childNames(staging) else { throw LatestCopyError.unreadableCopy }
+        guard let staged = childNames(staging) else { throw LatestCopyError.unreadableFolder }
         for child in staged {
-            guard let hash = contentHash(staging.appendingPathComponent(child))
-            else { throw LatestCopyError.unreadableCopy }
-            entries["\(final.lastPathComponent)/\(child)"] = hash
+            entries["\(final.lastPathComponent)/\(child)"] =
+                try contentHash(staging.appendingPathComponent(child))
         }
         try replaceOurs(staging, at: final, listed: listed)
         installed = true
         return entries
     }
 
-    /// Puts `staged` at `final`. What is there is moved aside first and checked there, so nothing
-    /// can change between the check and the swap: what the app put there is trashed (removed on
-    /// a volume with no Trash) once the new copy is in place, anything else goes back.
+    /// Puts `staged` at `final`. What is there is checked where it lies, so a person's file is
+    /// never moved, then moved aside and checked again, so what is replaced is what was checked.
+    /// The app's own old copy is trashed (removed on a volume with no Trash) once the new one is
+    /// in place. Nothing that appears at `final` meanwhile is written over.
     private static func replaceOurs(
         _ staged: URL, at final: URL, listed: [String: String]?
     ) throws {
@@ -222,18 +225,33 @@ extension ReportEngine {
             return
         }
         guard let listed else { throw LatestCopyError.listUnreadable }
-        let aside = asideURL(for: final)
-        guard rename(final.path, aside.path) == 0 else { throw posixFailure() }
-        guard isOurs(aside, name: final.lastPathComponent, listed: listed) else {
-            if rename(aside.path, final.path) != 0 { AtomicInstall.recover(aside, of: final) }
+        let name = final.lastPathComponent
+        guard try isOurs(final, name: name, listed: listed) else {
             throw LatestCopyError.notPutThereByTheApp
         }
-        guard rename(staged.path, final.path) == 0 else {
-            let failure = posixFailure()
-            if rename(aside.path, final.path) != 0 { AtomicInstall.recover(aside, of: final) }
-            throw failure
+        let aside = asideURL(for: final)
+        guard rename(final.path, aside.path) == 0 else { throw posixFailure() }
+        do {
+            guard try isOurs(aside, name: name, listed: listed) else {
+                throw LatestCopyError.notPutThereByTheApp
+            }
+            try AtomicInstall.installExclusive(staged, at: final)
+        } catch {
+            try putBack(aside, at: final)
+            throw error
         }
         trash(aside, replacing: final)
+    }
+
+    /// Moves `aside` back to `final`; where that cannot be done without writing over something,
+    /// it keeps a name the staging sweep never matches and the error names it.
+    private static func putBack(_ aside: URL, at final: URL) throws {
+        do {
+            try AtomicInstall.installExclusive(aside, at: final)
+        } catch {
+            let kept = AtomicInstall.recover(aside, of: final)
+            throw LatestCopyError.notPutBack(kept.lastPathComponent)
+        }
     }
 
     /// Where what is at `final` waits while it is checked: a visible name the staging sweep
@@ -258,24 +276,33 @@ extension ReportEngine {
         do { try latestTrash(target) } catch { AtomicInstall.discard(target) }
     }
 
-    /// Whether `entry`, moved aside from `name`, is what the app put there: a file with the
-    /// listed content, or a listed CSV folder holding only listed files with theirs.
-    private static func isOurs(_ entry: URL, name: String, listed: [String: String]) -> Bool {
+    /// Whether `entry`, at or moved aside from `name`, is what the app put there: a file with
+    /// the listed content, or a listed CSV folder holding only listed files with theirs. Throws
+    /// when it cannot be read, which says nothing about whose it is.
+    private static func isOurs(
+        _ entry: URL, name: String, listed: [String: String]
+    ) throws -> Bool {
         var info = stat()
-        guard lstat(entry.path, &info) == 0 else { return false }
+        guard lstat(entry.path, &info) == 0 else { throw posixFailure() }
         if info.st_mode & S_IFMT == S_IFREG {
-            return listed[name] != nil && contentHash(entry) == listed[name]
+            guard let expected = listed[name] else { return false }
+            return try contentHash(entry) == expected
         }
         guard info.st_mode & S_IFMT == S_IFDIR,
-              listed.keys.contains(where: { $0.hasPrefix("\(name)/") }),
-              let children = childNames(entry)
-        else { return false }
-        return children.allSatisfy { child in
-            // Finder and SMB leave these beside files; neither is a file a person wrote.
-            if child == ".DS_Store" || child.hasPrefix("._") { return true }
-            let hash = contentHash(entry.appendingPathComponent(child))
-            return hash != nil && hash == listed["\(name)/\(child)"]
+              listed.keys.contains(where: { $0.hasPrefix("\(name)/") }) else { return false }
+        guard let children = childNames(entry) else { throw LatestCopyError.unreadableFolder }
+        return try children.allSatisfy { child in
+            let url = entry.appendingPathComponent(child)
+            // Finder and SMB leave these files beside others; a folder of that name is not one.
+            if child == ".DS_Store" || child.hasPrefix("._"), isPlainFile(url) { return true }
+            guard let expected = listed["\(name)/\(child)"] else { return false }
+            return try contentHash(url) == expected
         }
+    }
+
+    private static func isPlainFile(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
     }
 
     /// The names in `folder`, hidden ones too; nil when it cannot be listed whole or holds more
@@ -294,11 +321,10 @@ extension ReportEngine {
         return unreadable ? nil : names
     }
 
-    /// The SHA-256 of the regular file at `url`, never through a link; nil when it is not one,
-    /// cannot be read or is larger than any report.
-    private static func contentHash(_ url: URL) -> String? {
-        guard let data = try? BoundedFile.read(url, limit: maxHashedBytes, followSymlinks: false)
-        else { return nil }
+    /// The SHA-256 of the regular file at `url`, never through a link, up to a size no report
+    /// reaches.
+    private static func contentHash(_ url: URL) throws -> String {
+        let data = try BoundedFile.read(url, limit: maxHashedBytes, followSymlinks: false)
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -308,7 +334,10 @@ extension ReportEngine {
     private static func readList(_ latest: URL) throws -> [String: String] {
         let url = latest.appendingPathComponent(latestListName)
         var info = stat()
-        guard lstat(url.path, &info) == 0 else { return [:] }
+        guard lstat(url.path, &info) == 0 else {
+            guard errno == ENOENT else { throw posixFailure() }
+            return [:]
+        }
         let data = try BoundedFile.read(url, limit: maxListBytes, followSymlinks: false)
         return try JSONDecoder().decode([String: String].self, from: data)
     }
@@ -338,31 +367,28 @@ extension ReportEngine {
         }
     }
 
-    /// Each `.csv` of `source` copied into the open folder `directory`. The listing is capped as
+    /// Each `.csv` of `source` copied into the open folder `directory`. A listing that fails or
+    /// finds none is not an empty export, so the last copy stays. The listing is capped as
     /// `holdsOnlyCSVFiles` and the Reports list cap theirs, and each file is read through
     /// `BoundedFile.copy`, which refuses a link.
     private static func copyCSVFiles(of source: URL, into directory: Int32, root: URL) throws {
-        guard let entries = FileManager.default.enumerator(
-            at: source, includingPropertiesForKeys: nil,
-            options: [.skipsSubdirectoryDescendants, .skipsHiddenFiles])
-        else { throw LatestCopyError.notAFolderOfCSVFiles }
-        var read = 0
-        for case let entry as URL in entries where entry.pathExtension.lowercased() == "csv" {
-            read += 1
-            guard read <= ReportLibrary.maxFolderEntriesRead else {
-                throw LatestCopyError.notAFolderOfCSVFiles
-            }
+        let files = (childNames(source) ?? [])
+            .filter { !$0.hasPrefix(".") && $0.lowercased().hasSuffix(".csv") }
+        guard !files.isEmpty else { throw LatestCopyError.noCSVRead }
+        for name in files {
             try BoundedFile.copy(
-                from: entry, toName: entry.lastPathComponent, inFolder: directory, inside: root,
-                keepingMode: true)
+                from: source.appendingPathComponent(name), toName: name, inFolder: directory,
+                inside: root, keepingMode: true)
         }
     }
 
     private enum LatestCopyError: Error, LocalizedError {
         case notAFolderOfCSVFiles
         case notPutThereByTheApp
+        case notPutBack(String)
         case listUnreadable
-        case unreadableCopy
+        case unreadableFolder
+        case noCSVRead
         case stagingFolderChanged
         case notYoursOrOpenToAll
 
@@ -376,7 +402,11 @@ extension ReportEngine {
                 "\(WorkspacePaths.latestFolderName)'s list of copies cannot be read, so nothing "
                     + "there is replaced; move \(WorkspacePaths.latestFolderName) away to have "
                     + "a new one written"
-            case .unreadableCopy: "the new copy could not be read back"
+            case .notPutBack(let kept):
+                "what was there could not be put back; it is now \(kept) in "
+                    + WorkspacePaths.latestFolderName
+            case .unreadableFolder: "the folder there cannot be listed"
+            case .noCSVRead: "no CSV file could be listed in the run's folder"
             case .stagingFolderChanged: "the staging folder changed while it was being written"
             case .notYoursOrOpenToAll:
                 "\(WorkspacePaths.latestFolderName) belongs to another user "
