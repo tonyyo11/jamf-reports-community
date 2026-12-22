@@ -18,6 +18,11 @@ import XCTest
 /// It does not catch a class that is not `@MainActor` whose set-up reads main-actor state, or a
 /// `@MainActor` class that reaches main-actor state some other way; the check of the changed
 /// test files before a push and the macOS 15 build in CI still cover those.
+///
+/// A second rule has no allowance: no test file may `await` the superclass's `setUp` or
+/// `tearDown`. Swift 6.1 refuses that call in an async override of a `@MainActor` test class
+/// ("sending value of non-Sendable type 'XCTestCase'") and the host's compiler accepts it. It
+/// is checked in every file, whatever the class, because the line is wrong wherever it is.
 final class MainActorSetUpScanTests: XCTestCase {
     private static let tests = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
@@ -154,6 +159,28 @@ final class MainActorSetUpScanTests: XCTestCase {
             let key = root == "XCTestCase"
                 ? entry.file : "\(entry.file) (superclass \(root) not found)"
             found[key, default: []] += entry.declared.syncMethods
+        }
+        return found
+    }
+
+    private static let awaitedSuper = try! NSRegularExpression(
+        pattern: #"\bawait\s+super\.(setUp|tearDown)\b"#)
+
+    /// One line per `await super.setUp` or `await super.tearDown` in any file: where it is and
+    /// what to write instead. Only a line that starts with `//` is skipped, so a call with a
+    /// trailing comment still counts and a mention in a trailing comment fails loudly.
+    static func awaitedSuperCalls(in sources: [(file: String, text: String)]) -> [String] {
+        var found: [String] = []
+        for source in sources {
+            let lines = source.text.split(
+                omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            for (index, line) in lines.enumerated() {
+                guard !line.drop(while: \.isWhitespace).hasPrefix("//"),
+                      let name = groups(awaitedSuper, in: String(line))?.first else { continue }
+                found.append("\(source.file):\(index + 1): `await super.\(name)` is refused by "
+                    + "Swift 6.1 in a @MainActor test class; leave the super call out of the "
+                    + "async override, as OverviewSectionPreviewTests does")
+            }
         }
         return found
     }
@@ -334,6 +361,41 @@ final class MainActorSetUpScanTests: XCTestCase {
         XCTAssertGreaterThan(marked, 200)
     }
 
+    /// An awaited `super.setUp` or `super.tearDown` is found in any class and any file, with its
+    /// line number; the calls that are fine and the lines that only mention it are left alone.
+    /// The calls are built from two parts so that this file does not hold the text it looks for.
+    func testTheScanSeesAnAwaitedSuperCall() {
+        let (setUp, tearDown) = ("try await " + "super.setUp()", "await " + "super.tearDown()")
+        let body = "final class A: Helper {\n    override func setUp() async throws {\n"
+            + "        \(setUp)\n    }\n"
+            + "    override func tearDown() async throws { \(tearDown) }\n}"
+        let hits = Self.awaitedSuperCalls(in: [("a.swift", body)])
+        XCTAssertEqual(hits.map { $0.prefix { $0 != " " } }, ["a.swift:3:", "a.swift:5:"])
+        XCTAssertEqual(
+            hits.first,
+            "a.swift:3: `await " + "super.setUp` is refused by Swift 6.1 in a @MainActor test "
+                + "class; leave the super call out of the async override, as "
+                + "OverviewSectionPreviewTests does")
+        // Line numbers hold in a file that ends its lines with CRLF.
+        let crlf = ["x", "    " + setUp].joined(separator: "\r\n")
+        XCTAssertEqual(
+            Self.awaitedSuperCalls(in: [("b.swift", crlf)]).map { $0.prefix { $0 != " " } },
+            ["b.swift:2:"])
+        XCTAssertEqual(
+            Self.awaitedSuperCalls(in: [("c.swift", "    " + setUp + " // note")]).count, 1)
+    }
+
+    func testTheScanLeavesTheSuperCallsThatAreFine() {
+        let awaited = "try await " + "super.setUp()"
+        for line in [
+            "        try super.setUpWithError()", "        super.setUp()",
+            "        try super.tearDownWithError()", "        await superView.setUp()",
+            "        // " + awaited, "        /// " + awaited,
+        ] {
+            XCTAssertEqual(Self.awaitedSuperCalls(in: [("a.swift", line)]), [], line)
+        }
+    }
+
     /// The sites that existed when the scan landed. Lower an entry when a file loses a site and
     /// remove it at zero; never add one. Rename `setUpWithError` and `tearDownWithError` to
     /// `setUp() async throws` and `tearDown() async throws`, which have no other async form.
@@ -431,5 +493,10 @@ final class MainActorSetUpScanTests: XCTestCase {
             + "tearDownWithError have no async form: rename them.")
         XCTAssertEqual(drift.stale, [], "These files hold fewer synchronous set-ups than their "
             + "allowance, or were renamed: lower the entry, remove it at zero, or move it.")
+    }
+
+    /// No allowance: the tree had no such call when the rule landed, and none may be added.
+    func testNoTestFileAwaitsItsSuperSetUpOrTearDown() throws {
+        XCTAssertEqual(Self.awaitedSuperCalls(in: try Self.testSources()), [])
     }
 }
