@@ -205,9 +205,10 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
             later.all.contains("slot \(src)->\(tgt)"), "the config step ran: \(later.all)")
     }
 
-    /// A journal with no step done is a run that never started: refused, with nothing to resume
-    /// away from.
-    func testAJournalWithNoStepDoneOnALinkedSharedRootIsRefusedAsNotStarted() async throws {
+    /// A journal on disk with no step counted is not proof that nothing ran: the count is saved
+    /// after the step, so it can lag a placed file by one. It stops as a failed step, with the
+    /// Resume kept, and says only that nothing more was changed.
+    func testAJournalWithNoStepCountedOnALinkedSharedRootStopsAsAFailedStep() async throws {
         useRoot(linked)
         let planned = try journal(root: linked)
         let hash = try WorkspaceMergeJournal.write(
@@ -220,7 +221,7 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
             planSHA256: hash, target: tgt, mergedFolder: planned.plan.mergedFolder, done: 0,
             appSupport: support)
         let pending = try XCTUnwrap(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
-        XCTAssertEqual(pending.done, 0, "set up: no step is done")
+        XCTAssertEqual(pending.done, 0, "set up: no step is counted")
         let before = try tree()
         let noted = WorkspaceMergeJournal.started(target: tgt, appSupport: support)
         let supportBefore = supportFiles()
@@ -228,12 +229,13 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         do {
             try await WorkspaceMergeExecutor.run(
                 pending, deps: deps(claims: Calls(), calls: Calls()))
-            XCTFail("a linked shared root must refuse the run")
-        } catch WorkspaceMergeExecutor.RunError.notStarted(let reason) {
-            // Not the plan's own confinement refusal, which would also be a notStarted.
+            XCTFail("a linked shared root must stop the run")
+        } catch WorkspaceMergeExecutor.RunError.step(let index, let reason) {
+            XCTAssertEqual(index, 0, "the first step is the one that did not run")
             XCTAssertTrue(reason.contains("symbolic link"), reason)
             assertMergeWording(
-                reason, endsWith: "Then merge again.", says: "so nothing was changed")
+                reason, endsWith: "Then resume the merge.",
+                says: "this step did not run and nothing more was changed")
         }
         useRoot(real)
 
@@ -241,5 +243,122 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         XCTAssertEqual(WorkspaceMergeJournal.pending(target: tgt, appSupport: support)?.done, 0)
         XCTAssertEqual(WorkspaceMergeJournal.started(target: tgt, appSupport: support), noted)
         XCTAssertEqual(supportFiles(), supportBefore)
+    }
+
+    /// A journal file this Mac never noted is a peer's (or an older build's): it cannot turn the
+    /// merge's message into a failed step, so a merge that changed nothing says so.
+    func testAJournalFileThisMacNeverNotedStillSaysNothingWasChanged() async throws {
+        useRoot(linked)
+        let planned = try journal(root: linked)
+        let hash = try WorkspaceMergeJournal.write(
+            planData: WorkspaceMergeJournal.encodedPlan(planned.plan),
+            to: WorkspaceMergeJournal.planLocation(target: tgt))
+        try WorkspaceMergeJournal.write(
+            .init(done: 0, planSHA256: hash, mergedFolder: planned.plan.mergedFolder),
+            to: WorkspaceMergeJournal.location(target: tgt))
+        XCTAssertNil(WorkspaceMergeJournal.started(target: tgt, appSupport: support),
+                     "set up: this Mac never began it")
+        let before = try tree()
+
+        do {
+            try await WorkspaceMergeExecutor.run(
+                planned, deps: deps(claims: Calls(), calls: Calls()))
+            XCTFail("a linked shared root must refuse the run")
+        } catch WorkspaceMergeExecutor.RunError.notStarted(let reason) {
+            assertMergeWording(
+                reason, endsWith: "Then merge again.", says: "so nothing was changed")
+        }
+        useRoot(real)
+        XCTAssertEqual(try tree(), before)
+    }
+
+    /// A note this Mac wrote with no journal behind it (a crash between the two writes, or a
+    /// failed clean-up) does not make a fresh merge a resumable one: the sheet would point at a
+    /// Resume that is not there. The merge changed nothing and says so.
+    func testANoteWithNoJournalBehindItStillSaysNothingWasChanged() async throws {
+        useRoot(linked)
+        let planned = try journal(root: linked)
+        let hash = WorkspaceMergeJournal.sha256Hex(
+            try WorkspaceMergeJournal.encodedPlan(planned.plan))
+        try WorkspaceMergeJournal.markStarted(
+            planSHA256: hash, target: tgt, mergedFolder: planned.plan.mergedFolder, done: 0,
+            appSupport: support)
+        XCTAssertNotNil(WorkspaceMergeJournal.started(target: tgt, appSupport: support),
+                        "set up: this Mac noted it")
+        let before = try tree()
+
+        do {
+            try await WorkspaceMergeExecutor.run(
+                planned, deps: deps(claims: Calls(), calls: Calls()))
+            XCTFail("a linked shared root must refuse the run")
+        } catch WorkspaceMergeExecutor.RunError.notStarted(let reason) {
+            assertMergeWording(
+                reason, endsWith: "Then merge again.", says: "so nothing was changed")
+        }
+        useRoot(real)
+        XCTAssertEqual(try tree(), before)
+    }
+
+    /// Steps counted with no note of this Mac's (a journal an older build or a peer left) are
+    /// still steps: the run stops as a failed step at the count, whatever the note says.
+    func testACountedJournalWithNoNoteStopsAsAFailedStep() async throws {
+        useRoot(linked)
+        let planned = try journal(root: linked)
+        let counted = WorkspaceMergeJournal(plan: planned.plan, done: 2)
+        XCTAssertNil(WorkspaceMergeJournal.started(target: tgt, appSupport: support),
+                     "set up: this Mac never noted it")
+        let before = try tree()
+
+        do {
+            try await WorkspaceMergeExecutor.run(
+                counted, deps: deps(claims: Calls(), calls: Calls()))
+            XCTFail("a linked shared root must stop the run")
+        } catch WorkspaceMergeExecutor.RunError.step(let index, let reason) {
+            XCTAssertEqual(index, 2)
+            assertMergeWording(
+                reason, endsWith: "Then resume the merge.",
+                says: "this step did not run and nothing more was changed")
+        }
+        useRoot(real)
+        XCTAssertEqual(try tree(), before)
+    }
+
+    /// The case the count can get wrong: a step placed its file and the run died before the
+    /// count was saved. The merge must not report "nothing was changed" over that file.
+    func testAJournalThatLagsAPlacedFileIsNotReportedAsNothingChanged() async throws {
+        let planned = try journal(root: real)
+        let untouched = try tree()
+        do {
+            try await WorkspaceMergeExecutor.run(
+                planned, deps: deps(claims: Calls(), calls: Calls()), stopAfter: 1)
+            XCTFail("stopAfter must stop the run")
+        } catch is CancellationError {}
+        let (_, planData) = WorkspaceMergeJournal.read(target: tgt, appSupport: support)
+        let hash = WorkspaceMergeJournal.sha256Hex(try XCTUnwrap(planData))
+        try WorkspaceMergeJournal.write(
+            .init(done: 0, planSHA256: hash, mergedFolder: planned.plan.mergedFolder),
+            to: WorkspaceMergeJournal.location(target: tgt))
+        try WorkspaceMergeJournal.markStarted(
+            planSHA256: hash, target: tgt, mergedFolder: planned.plan.mergedFolder, done: 0,
+            appSupport: support)
+        let pending = try XCTUnwrap(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
+        XCTAssertEqual(pending.done, 0, "set up: the count lags the step that ran")
+        let before = try tree()
+        XCTAssertTrue(
+            before.keys.contains { !untouched.keys.contains($0) && !$0.contains("automation/") },
+            "set up: the first step placed a file outside the journal's own folder")
+
+        useRoot(linked)
+        do {
+            try await WorkspaceMergeExecutor.run(
+                pending, deps: deps(claims: Calls(), calls: Calls()))
+            XCTFail("a linked shared root must stop the run")
+        } catch WorkspaceMergeExecutor.RunError.step(let index, let reason) {
+            XCTAssertEqual(index, 0)
+            XCTAssertFalse(reason.contains("so nothing was changed"), reason)
+        }
+        useRoot(real)
+
+        XCTAssertEqual(try tree(), before, "the placed file and the journal are as they were")
     }
 }
