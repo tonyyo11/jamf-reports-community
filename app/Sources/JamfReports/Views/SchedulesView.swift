@@ -23,6 +23,7 @@ struct SchedulesView: View {
     @State private var showDeleteConfirm = false
     @State private var writeError: String? = nil
     @State private var showWriteError = false
+    @State private var setAsideNotice: String?
     @State private var now = Date()
     private let countdownTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
@@ -168,10 +169,13 @@ struct SchedulesView: View {
                 if let s = pendingDelete { deleteSchedule(s) }
             }
         }
-        .alert("Write Error", isPresented: $showWriteError) {
-            Button("OK", role: .cancel) {}
+        .alert(
+            setAsideNotice == nil ? L("Write Error") : L("Schedule list replaced"),
+            isPresented: $showWriteError
+        ) {
+            Button("OK", role: .cancel) { setAsideNotice = nil }
         } message: {
-            Text(writeError ?? L("Unknown error"))
+            Text(setAsideNotice ?? writeError ?? L("Unknown error"))
         }
         .onReceive(countdownTick) { now = $0 }
     }
@@ -703,7 +707,7 @@ struct SchedulesView: View {
             writeError = L("This schedule cannot be edited here."); showWriteError = true; return
         }
         record.enabled.toggle()
-        do { try ScheduleStore().upsert(record) } catch {
+        do { noteSetAside(try ScheduleStore().upsert(record)) } catch {
             writeError = error.localizedDescription; showWriteError = true; return
         }
         workspace.reloadFromDisk()
@@ -717,7 +721,7 @@ struct SchedulesView: View {
             showWriteError = true
             return
         }
-        do { try ScheduleStore().remove(label: label) } catch {
+        do { noteSetAside(try ScheduleStore().remove(label: label)) } catch {
             writeError = error.localizedDescription; showWriteError = true; return
         }
         Task { await workspace.applyAutomationPolicy() }
@@ -730,12 +734,19 @@ struct SchedulesView: View {
             showWriteError = true
             return
         }
-        do { try ScheduleStore().upsert(record) } catch {
+        do { noteSetAside(try ScheduleStore().upsert(record)) } catch {
             writeError = L("Could not save schedule · \(error.localizedDescription)")
             showWriteError = true
             return
         }
         await workspace.applyAutomationPolicy()
+    }
+
+    /// A write that had to set an unusable `schedules.json` aside says so, once it has saved.
+    private func noteSetAside(_ aside: URL?) {
+        guard let aside else { return }
+        setAsideNotice = ScheduleStore.setAsideNotice(aside)
+        showWriteError = true
     }
 
     // MARK: - Helpers

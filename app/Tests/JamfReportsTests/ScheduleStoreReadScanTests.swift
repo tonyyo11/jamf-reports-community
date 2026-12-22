@@ -63,6 +63,42 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         "Views/AutomationView.swift": 1,
     ]
 
+    /// A writer that moved an unusable file aside returns it, and a caller that talks to the user
+    /// says so. A bare `try ...upsert(` or `.remove(label:` in `Sources` drops that: bind the
+    /// result (`let aside = try ...`, `noteSetAside(try ...)` on the Schedules screen, or `_ =`
+    /// with a reason where there is no screen to tell).
+    private static let bareWrites = try! NSRegularExpression(
+        pattern: #"(?<!= )(?<!noteSetAside\()try (ScheduleStore\(\)|store)\.(upsert|remove)\("#)
+
+    func testTheScanSeesABareWriteAndNotABoundOne() {
+        func hits(_ line: String) -> Int {
+            Self.bareWrites.numberOfMatches(
+                in: line, range: NSRange(location: 0, length: line.utf16.count))
+        }
+        XCTAssertEqual(hits("do { try ScheduleStore().upsert(record) } catch {"), 1)
+        XCTAssertEqual(hits("    try store.remove(label: label)"), 1)
+        XCTAssertEqual(hits("let aside = try ScheduleStore().upsert(record)"), 0)
+        XCTAssertEqual(hits("_ = try store.upsert(record)"), 0)
+        XCTAssertEqual(hits("do { noteSetAside(try ScheduleStore().upsert(record)) } catch {"), 0)
+    }
+
+    func testNoWriterInSourcesDropsTheSetAsideFile() throws {
+        let files = try XCTUnwrap(FileManager.default.enumerator(
+            at: Self.sources, includingPropertiesForKeys: nil))
+        var found: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let bare = text.split(separator: "\n").filter {
+                Self.bareWrites.firstMatch(
+                    in: String($0), range: NSRange(location: 0, length: $0.utf16.count)) != nil
+            }
+            if !bare.isEmpty {
+                found.append(String(url.path.dropFirst(Self.sources.path.count + 1)))
+            }
+        }
+        XCTAssertEqual(found, [], "bind the writer's result and tell the user")
+    }
+
     func testNoSiteReadsTheStoreAsEmptyWithoutAReason() throws {
         let files = try XCTUnwrap(FileManager.default.enumerator(
             at: Self.sources, includingPropertiesForKeys: nil))

@@ -148194,6 +148194,46 @@
         }
       }
     },
+    "Schedule list replaced" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitplanliste ersetzt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de programaciones reemplazada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste des planifications remplacée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elenco delle pianificazioni sostituito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール一覧を置き換えました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista de agendamentos substituída"
+          }
+        }
+      }
+    },
     "Schedule name is required" : {
       "localizations" : {
         "de" : {
@@ -168064,6 +168104,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A lista de agendamentos é maior do que o app lê, então não foi salva. Remova os agendamentos que você não usa."
+          }
+        }
+      }
+    },
+    "The schedule list was not valid data, so it was kept as %@ and a new list was started." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeitplanliste enthielt keine gültigen Daten und wurde daher als %@ aufbewahrt; es wurde eine neue Liste angelegt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de programaciones no contenía datos válidos, así que se conservó como %@ y se creó una lista nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des planifications ne contenait pas de données valides ; elle a donc été conservée sous le nom %@ et une nouvelle liste a été créée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco delle pianificazioni non conteneva dati validi, quindi è stato conservato come %@ ed è stato creato un nuovo elenco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール一覧のデータが有効でなかったため、%@ として保管し、新しい一覧を作成しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de agendamentos não continha dados válidos, então foi mantida como %@ e uma nova lista foi criada."
           }
         }
       }

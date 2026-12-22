@@ -188,14 +188,38 @@ final class ScheduleStoreTests: XCTestCase {
             from: "alpha", to: "beta", keepTargetIn: []))
         XCTAssertEqual(try Data(contentsOf: url), Data("not json".utf8), "retarget left it")
 
-        try ScheduleStore(url: url).upsert(try XCTUnwrap(ScheduleRecord(schedule: sample())))
+        let moved = try ScheduleStore(url: url).upsert(
+            try XCTUnwrap(ScheduleRecord(schedule: sample())))
 
         XCTAssertEqual(try ScheduleStore(url: url).read().count, 1)
         let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasPrefix("schedules.json.broken-") }
         XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(moved?.lastPathComponent, aside.first, "the write names the file it moved")
+        let notice = ScheduleStore.setAsideNotice(try XCTUnwrap(moved))
+        XCTAssertTrue(notice.contains(try XCTUnwrap(aside.first)), notice)
+        XCTAssertFalse(notice.contains(dir.path), "the notice carries no folder")
         let kept = try Data(contentsOf: dir.appendingPathComponent(try XCTUnwrap(aside.first)))
         XCTAssertEqual(kept, Data("not json".utf8))
+    }
+
+    /// A write to a file that reads sets nothing aside, so there is nothing to tell the user.
+    func testAWriteToAReadableStoreSetsNothingAside() throws {
+        let url = try tempDir().appendingPathComponent("schedules.json")
+        let store = ScheduleStore(url: url)
+        let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
+        XCTAssertNil(try store.upsert(record), "a new file")
+        XCTAssertNil(try store.upsert(record), "a readable one")
+        XCTAssertNil(try store.remove(label: record.label))
+    }
+
+    func testRemoveOnACorruptStoreNamesTheFileItMoved() throws {
+        let dir = try tempDir()
+        let url = dir.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: url)
+        let moved = try ScheduleStore(url: url).remove(label: "none")
+        XCTAssertTrue(try XCTUnwrap(moved).lastPathComponent.hasPrefix("schedules.json.broken-"))
+        XCTAssertEqual(try ScheduleStore(url: url).read(), [])
     }
 
     func testUpsertReplacesByLabelAndRemoveDeletes() throws {

@@ -180,11 +180,11 @@ struct ScheduleStore: Sendable {
 
     /// What a write starts from. A file that reads but is not valid schedule data is moved to
     /// `schedules.json.broken-<stamp>` first, since the save would replace it, and the write
-    /// starts empty. One that cannot be read, or cannot be moved, throws: a save never replaces
-    /// a file nobody saw.
-    func readForUpdate() throws -> [ScheduleRecord] {
+    /// starts empty; `setAside` names that file, for the caller to tell the user. One that cannot
+    /// be read, or cannot be moved, throws: a save never replaces a file nobody saw.
+    func readForUpdate() throws -> (records: [ScheduleRecord], setAside: URL?) {
         do {
-            return try read()
+            return (try read(), nil)
         } catch let failure as ReadFailure {
             if failure.cause == .undecodable, let aside = setAsideCorruptFile() {
                 AppLogger.schedule.error(
@@ -193,7 +193,7 @@ struct ScheduleStore: Sendable {
                     \(aside.lastPathComponent, privacy: .private)
                     """
                 )
-                return []
+                return ([], aside)
             }
             // The reason is fixed words with no path, so it is safe to show in the log.
             AppLogger.schedule.error(
@@ -222,14 +222,32 @@ struct ScheduleStore: Sendable {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
-    func upsert(_ record: ScheduleRecord) throws {
-        var records = try readForUpdate().filter { $0.label != record.label }
+    /// Writes `record`. The result is the file the write set aside (see `readForUpdate`): a
+    /// caller that talks to the user says so with `setAsideNotice`, and
+    /// `ScheduleStoreReadScanTests` fails on one in `Sources` that drops it.
+    @discardableResult
+    func upsert(_ record: ScheduleRecord) throws -> URL? {
+        let start = try readForUpdate()
+        var records = start.records.filter { $0.label != record.label }
         records.append(record)
         try save(records.sorted { $0.label < $1.label })
+        return start.setAside
     }
 
-    func remove(label: String) throws {
-        try save(readForUpdate().filter { $0.label != label })
+    /// Removes `label`; the result is as for `upsert`.
+    @discardableResult
+    func remove(label: String) throws -> URL? {
+        let start = try readForUpdate()
+        try save(start.records.filter { $0.label != label })
+        return start.setAside
+    }
+
+    /// What a write that set the file aside tells the user. The name carries no folder.
+    static func setAsideNotice(_ aside: URL) -> String {
+        L("""
+            The schedule list was not valid data, so it was kept as \(aside.lastPathComponent) \
+            and a new list was started.
+            """)
     }
 }
 
