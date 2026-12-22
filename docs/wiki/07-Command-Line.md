@@ -90,7 +90,11 @@ The document carries `profile`, `passed`, a `counts` object
 (`pass`, `suggest`, `warn`, `fail`), and a `findings` array whose entries have
 `id`, `severity`, `title`, `detail`, and the same `fix` text a human sees.
 A Mac user name, a host or an address in that text is hidden, as in the text output, so the
-document can be kept in a CI log or pasted into an issue.
+document can be kept in a CI log or pasted into an issue. A finding's `id` keeps its fixed words
+(`shared_config.drift`) and hides only the name it is about, an extension attribute, security agent
+or baseline name. The placeholder that takes its place is new on every run, on purpose: two
+outputs shared apart cannot be matched to one name. A script that needs a stable key matches on the
+`id`'s fixed words.
 
 Only genuine failures set a non-zero exit. Warnings are reported but do not fail
 the run — a warning is something to look at, not a reason to break a pipeline.
