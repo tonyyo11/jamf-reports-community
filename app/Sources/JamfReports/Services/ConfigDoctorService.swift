@@ -23,7 +23,7 @@ struct DoctorRow: Identifiable, Sendable, Equatable {
     /// Parts of `detail` that carry a button of their own; empty for every row but one.
     var items: [DoctorRowItem] = []
     /// The other Macs' names the row prints, so output that leaves the app can hide them
-    /// (`CheckMasker`); empty for every row but the shared-workspace ones.
+    /// (`CheckMasker`); empty for every row but the shared-workspace ones and the conflict copies.
     var names: [String] = []
 }
 
@@ -1487,6 +1487,15 @@ extension ConfigDoctorService {
 
     // MARK: Conflict copies
 
+    /// The Mac Dropbox names in a conflict copy (`name (Fabrikam Mac's conflicted copy …).json`).
+    /// The other providers' markers carry no name that is told apart from the file's own.
+    private static func conflictCopyOwner(_ file: String) -> String? {
+        guard let match = file.range(
+            of: #"(?<=\()[^()]+?(?=['\u2019]s conflicted copy)"#, options: .regularExpression)
+        else { return nil }
+        return String(file[match])
+    }
+
     private static func conflictRows(_ inputs: CloudStorageInputs) -> [DoctorRow] {
         guard !inputs.conflictCopies.isEmpty else { return [] }
         let sample = inputs.conflictCopies.prefix(3).joined(separator: ", ")
@@ -1508,7 +1517,8 @@ extension ConfigDoctorService {
             detail: inputs.conflictCopies.count > 3
                 ? L("Files such as \(sample) (+\(inputs.conflictCopies.count - 3) more). \(cause)")
                 : L("Files such as \(sample). \(cause)"),
-            hint: hint
+            hint: hint,
+            names: inputs.conflictCopies.compactMap(Self.conflictCopyOwner)
         )]
     }
 
