@@ -238,7 +238,10 @@ enum PatchVelocityBuilder {
 
         var byDay: [String: DayRows] = [:]
         for url in jsonFiles {
-            guard let data = BoundedFile.readLogged(url, inside: dataDir, record: false)
+            // Only the newest file is the kind's current snapshot; an older day too large is
+            // logged by name and left out of the history, not a refusal of the kind.
+            guard let data = BoundedFile.readLogged(
+                url, inside: dataDir, record: url == jsonFiles.last)
             else { continue }
             guard let rows = try? JSONDecoder().decode(
                 [PatchStatusRow].self, from: data.nullAsEmptyList) else {

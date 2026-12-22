@@ -133,8 +133,8 @@ final class RefusedSectionOmissionTests: XCTestCase {
     }
 
     /// A file over the read limit that takes no disk.
-    private func oversized(_ kind: String) throws {
-        let file = data.appendingPathComponent("\(kind)/\(kind)_20261219T080000.json")
+    private func oversized(_ kind: String, stamp: String = "20261219T080000") throws {
+        let file = data.appendingPathComponent("\(kind)/\(kind)_\(stamp).json")
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
@@ -286,5 +286,28 @@ final class RefusedSectionOmissionTests: XCTestCase {
             withDestinationURL: target)
         XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
+    }
+
+    /// A size refusal is the newest file's too: an oversized older day, walked by the lookup and
+    /// the velocity history, is not the release dates the report read.
+    func testAnOversizedOlderReleaseDatesFileIsNotRecordedUnderTheKind() throws {
+        try oversized("patch-release-dates", stamp: "20261201T080000")
+        try Data("[]".utf8).write(to: data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261219T080000.json"))
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertEqual(PatchReleaseDateService.load(from: data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261201T080000.json")), [])
+        XCTAssertEqual(BoundedFile.allSizeRefusals, [])
+    }
+
+    /// The Patch queue is left out for a clean newest scan, and the older oversized day behind it
+    /// is not what the section says: "no patch-status snapshot" is not a size refusal.
+    func testACleanNewestScanBesideAnOversizedOlderDayIsNotNamedOversized() async throws {
+        try oversized("patch-status", stamp: "20261201T080000")
+        try Data("[]".utf8).write(to: data.appendingPathComponent(
+            "patch-status/patch-status_20261219T080000.json"))
+        let report = try await html(refusing: [])
+        XCTAssertFalse(report.contains("the patch-status snapshot is "))
+        XCTAssertEqual(BoundedFile.allSizeRefusals, [])
     }
 }

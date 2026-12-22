@@ -154,7 +154,8 @@ struct MSCPChartDataBuilder: Sendable {
             .filter { $0.pathExtension == "json" && $0.lastPathComponent != "manifest.json" }
             .filter { !CloudStorage.isLikelySyncConflict($0.lastPathComponent) })
         for url in jsonFiles {
-            guard let data = BoundedFile.readLogged(url, inside: dataDir, record: false)
+            guard let data = BoundedFile.readLogged(
+                url, inside: dataDir, record: url == jsonFiles.last)
             else { continue }
             let decoded = EAResultRow.decodeSnapshot(data)
             guard let rows = decoded.rows else {

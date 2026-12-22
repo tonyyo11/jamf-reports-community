@@ -1273,8 +1273,10 @@ extension HtmlReport {
         var skipped = 0
         var undecoded = 0
         var snapshots: [SummarySnapshot] = []
+        let newest = FileManager.newestSnapshot(among: candidates)
         for url in candidates {
-            guard let data = BoundedFile.readLogged(url, inside: summariesRoot, record: false),
+            guard let data = BoundedFile.readLogged(
+                    url, inside: summariesRoot, record: url == newest),
                   let obj = try? JSONSerialization.jsonObject(with: data),
                   let dict = obj as? [String: Any],
                   let date = dict["date"] as? String

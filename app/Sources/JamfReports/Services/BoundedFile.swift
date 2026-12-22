@@ -596,9 +596,10 @@ enum BoundedFile {
     ///
     /// `record` is whether a file over the limit is also filed as its kind's size refusal, which
     /// a screen or report reads as "the current snapshot was left out". It is true for the file
-    /// a caller reads as the kind's newest. A walker over dated files passes false for every file
-    /// but the newest: the refusal is still logged by file name (which carries its day), but the
-    /// kind is not refused because an older day was too large when a newer one was read.
+    /// a caller reads as the kind's newest. A walker over dated files passes `url == newest`, or
+    /// false where its surface has another reader of the newest: the refusal is still logged by
+    /// file name (which carries its day), but the kind is not refused because an older day was
+    /// too large when a newer one was read.
     static func readLogged(
         _ url: URL, limit: Int? = nil, inside root: URL? = nil,
         category: AppLogger.Category = .collect, record: Bool = true

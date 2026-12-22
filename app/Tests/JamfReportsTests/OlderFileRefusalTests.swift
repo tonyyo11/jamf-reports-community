@@ -60,6 +60,24 @@ final class OlderFileRefusalTests: XCTestCase {
 
     // MARK: - The history walkers
 
+    /// The newest day too large is the kind's refusal, as it was before a walker named any file:
+    /// the history is the only reader of the day on some surfaces. With Wednesday gone, Tuesday
+    /// is the newest, the kind is refused and Monday is not read in its place.
+    func testTheNewestDayTooLargeStillRefusesTheKindAtTheHistoryWalkers() throws {
+        try write("patch-status", monday, oneRow)
+        try oversized("patch-status", tuesday)
+        _ = PatchVelocityBuilder.loadDailyRows(dataDir: data)
+        XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["patch-status"])
+        BoundedFile.resetSizeRefusals()
+        try write("ea-results", monday)
+        try oversized("ea-results", tuesday)
+        _ = MSCPChartDataBuilder.buildAllSeries(
+            baselines: [ComplianceBaselineConfig(
+                name: "STIG", failuresCountColumn: "stig", ruleCount: nil)],
+            dataDir: data, summaries: [])
+        XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["ea-results"])
+    }
+
     /// Monday and Wednesday are read, Tuesday is left out of the history by name in the log, and
     /// nothing says the patch-status snapshot was refused: Wednesday's was read.
     func testTheVelocityHistorySkipsAnOversizedDayWithoutRefusingTheKind() throws {
