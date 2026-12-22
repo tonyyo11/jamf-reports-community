@@ -291,6 +291,26 @@ final class SharedConfigProductPinTests: XCTestCase {
         XCTAssertTrue(try resolve().isSchool, "this Mac still runs what it first saw")
     }
 
+    /// A file that names no product is not a value to confirm over a pinned one: an emptied pin
+    /// would take whatever product the file names next as a first sight (listed for review, not
+    /// held), which is the hold the pin exists to give.
+    func testAFileThatNamesNoProductNeverEmptiesAPinnedOne() throws {
+        try write(shapes[0].pro)
+        _ = check()
+        XCTAssertEqual(try storedPin().product, "jamf_pro")
+
+        try write(shared + "profiles:\n  platform: \(profile)\n")
+        XCTAssertFalse(check().isDrifted(.product), "nothing to confirm: the pin still holds")
+        try confirmShown()
+        XCTAssertEqual(try storedPin().product, "jamf_pro", "a Confirm leaves the product alone")
+        XCTAssertFalse(try resolve().isSchool, "and this Mac still runs Jamf Pro")
+
+        try write(shapes[0].school)
+        XCTAssertTrue(check().isDrifted(.product), "a product named later is held against it")
+        XCTAssertFalse(try resolve().isSchool)
+        XCTAssertFalse(check().review.contains { $0.key == .product }, "not a first sight")
+    }
+
     // MARK: - Where the pin is read
 
     func testALookAtAnotherWorkspaceWritesNoPin() throws {
@@ -368,6 +388,32 @@ final class SharedConfigProductPinTests: XCTestCase {
         }
     }
 
+    /// The rule is for the product only: every other key a no-product file changed still drifts,
+    /// and a save that wrote such a file still confirms them.
+    func testAFileThatNamesNoProductStillShowsTheOtherKeysThatChanged() throws {
+        try write(shapes[0].pro + "output:\n  file_prefix: a\n")
+        _ = check()
+        XCTAssertEqual(try storedPin().product, "jamf_pro")
+
+        try write(shared + "profiles:\n  other: x\noutput:\n  file_prefix: b\n")
+
+        XCTAssertEqual(check(persist: false).drifts.map(\.key), [.filePrefix])
+    }
+
+    func testAWrittenFileThatNamesNoProductStillConfirmsTheOtherKeysItChanged() throws {
+        try write(shapes[0].pro + "output:\n  file_prefix: a\n")
+        _ = check()
+        let written = shared + "profiles:\n  other: x\noutput:\n  file_prefix: b\n"
+        try write(written)
+        XCTAssertEqual(check(persist: false).drifts.map(\.key), [.filePrefix], "set up")
+
+        SharedConfigPin.confirmWrittenConfig(
+            written, at: configURL, profile: profile, appSupport: appSupport)
+
+        XCTAssertEqual(check(persist: false).drifts.map(\.key), [])
+        XCTAssertEqual(try storedPin().product, "jamf_pro", "the pinned product is kept")
+    }
+
     func testAFileTheFullDecodeRejectsStillHasAPinnedProduct() throws {
         let yaml = "profiles:\n  jamf_school: ws\ncustom_eas:\n  - name: A\n    column: B\n"
             + "    type: boolean\n    true_value: true\n"
@@ -432,6 +478,22 @@ final class SharedConfigProductPinTests: XCTestCase {
             written, at: configURL, profile: profile, appSupport: appSupport)
         XCTAssertTrue(check().drifts.isEmpty)
         XCTAssertTrue(try resolve().isSchool)
+    }
+
+    /// The sibling of the drift rule: a file this Mac writes that names no product (a `profiles`
+    /// block with neither Jamf login nor Protect) leaves a pinned product alone too, since
+    /// confirming it would empty the pin.
+    func testAWrittenFileThatNamesNoProductLeavesAPinnedOneAlone() throws {
+        try write(shapes[0].pro)
+        _ = check()
+        XCTAssertEqual(try storedPin().product, "jamf_pro")
+        let written = shared + "profiles:\n  platform: \(profile)\n"
+        try write(written)
+
+        SharedConfigPin.confirmWrittenConfig(
+            written, at: configURL, profile: profile, appSupport: appSupport)
+
+        XCTAssertEqual(try storedPin().product, "jamf_pro", "the pin keeps its product")
     }
 
     /// Only while the file still holds what this Mac wrote: a peer's copy landing in between

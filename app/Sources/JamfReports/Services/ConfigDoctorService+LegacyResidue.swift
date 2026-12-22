@@ -30,11 +30,13 @@ extension ConfigDoctorService {
 
     /// R2: backups that hold a Jamf Pro part, in a workspace on shared storage, while the
     /// operator has not allowed that. Counts and the newest date only; the app never moves a
-    /// backup it cannot prove it wrote.
+    /// backup it cannot prove it wrote. None while config.yaml cannot be read: the workspace is
+    /// only treated as shared then, and the unreadable-file row already says what to repair.
     static func proBackupResidueRows(
         backupsDir: URL?, choice: ProBackup.SyncedStorageChoice?
     ) -> [DoctorRow] {
         guard let backupsDir, let choice, choice.setting != .allowed,
+              choice.setting != .configUnreadable,
               let entries = FileManager.snapshotFolderEntries(
                 in: backupsDir, includingPropertiesForKeys: [.contentModificationDateKey])
         else { return [] }

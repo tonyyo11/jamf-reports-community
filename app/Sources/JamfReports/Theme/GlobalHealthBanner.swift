@@ -286,7 +286,7 @@ struct GlobalHealthBanner: View {
                 icon: "lock.trianglebadge.exclamationmark",
                 tone: .warn,
                 text: L("config.yaml could not be read"),
-                detail: L("\(sharedConfigUnreadable) Until it reads, runs on this Mac use the safe value for every shared setting.")
+                detail: L("\(sharedConfigUnreadable) Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value.")
             )
         }
         if !sharedConfig.isEmpty {

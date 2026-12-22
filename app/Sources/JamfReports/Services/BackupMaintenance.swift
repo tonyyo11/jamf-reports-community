@@ -22,11 +22,13 @@ enum BackupMaintenance {
     /// Age past which an orphaned `.tmp-*` staging dir is considered abandoned.
     static let staleTempAge: TimeInterval = 86_400  // 24 hours
 
-    /// The profile's `shared_workspace.enabled` (`ConfigLoader.sharedWorkspaceSwitch`): true when
-    /// set to true, or when config.yaml exists but cannot be read or the full decode rejects it.
-    /// False when there is no config.yaml.
-    private static func sharedWorkspaceEnabled(profile: String) -> Bool {
-        guard let workspace = ProfileService.workspaceURL(for: profile) else { return false }
+    /// What the profile's config.yaml says about sharing (`ConfigLoader.sharedWorkspaceSwitch`).
+    /// `unreadable` is a file that exists but cannot be read or that the full decode rejects:
+    /// treated as shared, since the folder may be, and said so, since it may be a local disk.
+    private enum SharedWorkspaceReading { case shared, notShared, unreadable }
+
+    private static func sharedWorkspaceReading(profile: String) -> SharedWorkspaceReading {
+        guard let workspace = ProfileService.workspaceURL(for: profile) else { return .notShared }
         func decodes() -> Bool {
             do {
                 _ = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
@@ -36,18 +38,18 @@ enum BackupMaintenance {
             }
         }
         switch ConfigLoader.sharedWorkspaceSwitch(workspace: workspace) {
-        case nil: return false
-        case .enabled?: return true
+        case nil: return .notShared
+        case .enabled?: return .shared
         // Only an explicit true counts here, the auto case is the path check below. A file the
         // full decode rejects may still say the folder is shared, so it is not read as "not".
-        case .disabled? where decodes(): return false
+        case .disabled? where decodes(): return .notShared
         case .disabled?, .unreadable?: break
         }
         // Reading a config that exists but will not load as "not shared" would unscope the prune
         // and could delete another Mac's backups; keeping more is the safe failure.
         AppLogger.collect.warning(
             "BackupMaintenance: config.yaml unreadable, treating storage as shared")
-        return true
+        return .unreadable
     }
 
     /// Why `backupsRoot` counts as shared with other Macs, or nil for local storage.
@@ -72,8 +74,16 @@ enum BackupMaintenance {
         if pinnedIsShared, SharedConfigPin.hasPin(profile: profile, appSupport: appSupport) {
             return "in a shared workspace"
         }
-        return sharedWorkspaceEnabled(profile: profile) ? "in a shared workspace" : nil
+        switch sharedWorkspaceReading(profile: profile) {
+        case .shared: return "in a shared workspace"
+        case .unreadable: return unreadableConfigPlace
+        case .notShared: return nil
+        }
     }
+
+    /// The place text for a workspace treated as shared only because its config.yaml cannot be
+    /// read: no claim about the disk, which may be local.
+    static let unreadableConfigPlace = "treated as shared while config.yaml cannot be read"
 
     /// `yyyyMMdd` stamp for scheduled-backup labels.
     static func dateStamp(now: Date = Date()) -> String {
