@@ -9,10 +9,11 @@ final class ContactGapTests: XCTestCase {
     private func ago(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
 
     private func gap(
-        checkIn: Date?, inventory: Date?, contact: Date?, staleDays: Int = 30, gapDays: Int = 14
+        checkIn: Date?, checkInDays: Int? = nil, inventory: Date?, contact: Date?,
+        staleDays: Int = 30, gapDays: Int = 14
     ) -> ContactGap? {
-        ContactGap.of(checkIn: checkIn, inventory: inventory, contact: contact,
-                      staleDays: staleDays, gapDays: gapDays, now: now)
+        ContactGap.of(checkIn: checkIn, checkInDays: checkInDays, inventory: inventory,
+                      contact: contact, staleDays: staleDays, gapDays: gapDays, now: now)
     }
 
     func testAJamfBinarySilentWhileContactIsCurrent() {
@@ -100,6 +101,32 @@ final class ContactGapTests: XCTestCase {
         record.contactDate = contact
         record.carriesDates = true
         return record
+    }
+
+    /// A Mac whose check-in only `device-compliance` carries has no check-in date, only a count of
+    /// days since it: the count dates the lag, since a missing date is not older than any gap.
+    func testACheckInKnownOnlyAsADayCountDatesTheLagFromContact() {
+        let contact = ago(1)
+        func gapFor(_ days: Int?, checkIn: Date? = nil) -> ContactGap? {
+            gap(checkIn: checkIn, checkInDays: days, inventory: contact, contact: contact)
+        }
+        XCTAssertNil(gapFor(2), "a check-in 2 days ago is a day behind a contact of yesterday")
+        XCTAssertNil(gapFor(15), "14 days behind is exactly the gap")
+        XCTAssertEqual(gapFor(16), .binarySilent, "15 days behind is more than the gap")
+        XCTAssertEqual(gapFor(nil), .binarySilent, "no date and no count is older than any gap")
+        XCTAssertEqual(
+            gapFor(2, checkIn: contact.addingTimeInterval(-20 * 86_400)), .binarySilent,
+            "a check-in date is read as before; the count is for the Mac that has none")
+    }
+
+    func testARecordWhoseCheckInIsOnlyACountIsDatedByTheCount() {
+        let contact = ago(1)
+        var counted = record("5", checkIn: nil, inventory: contact, contact: contact)
+        let rule = StaleRule(days: 30)
+        counted.daysSinceContact = 2
+        XCTAssertNil(counted.contactGap(rule: rule, gapDays: 14, now: now))
+        counted.daysSinceContact = 30
+        XCTAssertEqual(counted.contactGap(rule: rule, gapDays: 14, now: now), .binarySilent)
     }
 
     func testARecordAndASnapshotGroupMacsByKind() {

@@ -1707,7 +1707,8 @@ struct CoreDashboard: Sendable {
                 return nil
             }
             let gap = binaryMissing ? nil : ContactGap.of(
-                checkIn: dates.checkIn, inventory: dates.inventory, contact: dates.contact,
+                checkIn: dates.checkIn, checkInDays: facts.checkInDays,
+                inventory: dates.inventory, contact: dates.contact,
                 staleDays: config.staleRule.days, gapDays: gapDays, now: now)
             let overdue = age.map { $0 > .days(overdueRule.days) } ?? false
             guard gap != nil || overdue || binaryMissing else { return nil }

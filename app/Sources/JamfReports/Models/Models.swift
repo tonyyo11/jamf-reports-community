@@ -739,8 +739,8 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     func contactGap(rule: StaleRule, gapDays: Int, now: Date) -> ContactGap? {
         guard !isBinaryMissing else { return nil }
         return ContactGap.of(
-            checkIn: checkInDate, inventory: inventoryDate, contact: contactDate,
-            staleDays: rule.days, gapDays: gapDays, now: now)
+            checkIn: checkInDate, checkInDays: daysSinceContact, inventory: inventoryDate,
+            contact: contactDate, staleDays: rule.days, gapDays: gapDays, now: now)
     }
 }
 

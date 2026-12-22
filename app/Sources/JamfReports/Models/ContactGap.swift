@@ -19,9 +19,11 @@ enum ContactGap: String, CaseIterable, Sendable, Equatable {
 
     /// The gap a Mac shows, nil when none. A Mac without a Last Contact, or whose Last Contact
     /// is itself more than `staleDays` old, has none. A missing check-in or inventory date is
-    /// older than any gap.
+    /// older than any gap, except a check-in `checkInDays` dates: the days since a check-in only
+    /// `device-compliance` carries, counted back from `now` and measured from the Last Contact as
+    /// a date would be. A check-in date, where there is one, is what is read.
     static func of(
-        checkIn: Date?, inventory: Date?, contact: Date?,
+        checkIn: Date?, checkInDays: Int?, inventory: Date?, contact: Date?,
         staleDays: Int, gapDays: Int, now: Date
     ) -> ContactGap? {
         guard let contact,
@@ -30,7 +32,13 @@ enum ContactGap: String, CaseIterable, Sendable, Equatable {
             guard let date else { return true }
             return StaleRule.wholeDays(from: date, to: contact) > gapDays
         }
-        if lags(checkIn) { return .binarySilent }
+        let checkInLags: Bool
+        if checkIn == nil, let checkInDays {
+            checkInLags = checkInDays - StaleRule.wholeDays(from: contact, to: now) > gapDays
+        } else {
+            checkInLags = lags(checkIn)
+        }
+        if checkInLags { return .binarySilent }
         if lags(inventory) { return .inventoryStale }
         return nil
     }
