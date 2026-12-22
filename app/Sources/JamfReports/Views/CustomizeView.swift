@@ -616,25 +616,35 @@ private struct PercentagesCard: View {
 
 #if DEBUG
 extension CustomizeView {
-    /// The screen with the Apply failure banner already up, for a preview.
-    init(previewSaveError: String) {
+    /// The screen with the Apply failure banner already up, for a preview. The note belongs to
+    /// `profile`, which the preview's workspace has, or the banner is not shown.
+    init(previewSaveError: String, profile: String) {
         self.init()
-        _saveError = State(initialValue: previewSaveError)
+        _saveError = State(initialValue: ProfileSaveNote(profile: profile, line: previewSaveError))
     }
 }
 
 /// Nothing was written: the banner leads with "Save failed".
 #Preview("Customize: Apply failed, nothing saved") {
     let error = CocoaError(.fileWriteNoPermission)
-    return pagePreview(CustomizeView(previewSaveError: CustomizeView.bannerText(
-        error, reason: error.localizedDescription)))
+    let workspace = WorkspaceStore(demoMode: true)
+    return pagePreview(
+        CustomizeView(
+            previewSaveError: CustomizeView.bannerText(error, reason: error.localizedDescription),
+            profile: workspace.profile),
+        workspace: workspace)
 }
 /// The charts were written and the later settings were not: the banner says what was kept and
 /// does not lead with "Save failed".
 #Preview("Customize: Apply partly saved") {
     let partial = CustomizeView.PartialApply(
         htmlKept: false, underlying: CocoaError(.fileWriteNoPermission))
-    return pagePreview(CustomizeView(previewSaveError: CustomizeView.bannerText(
-        partial, reason: partial.localizedDescription)))
+    let workspace = WorkspaceStore(demoMode: true)
+    return pagePreview(
+        CustomizeView(
+            previewSaveError: CustomizeView.bannerText(
+                partial, reason: partial.localizedDescription),
+            profile: workspace.profile),
+        workspace: workspace)
 }
 #endif
