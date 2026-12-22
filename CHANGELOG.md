@@ -797,6 +797,7 @@ versions in this repository map to git tags.
 - The report's Mac count history no longer adds a point of zero Macs when a run read no version counts (a security report that is missing or was refused), and it leaves out zero points an earlier run wrote, so the chart no longer shows the fleet gone for a day.
 - A PDF report's run log now lists the snapshots it was refused, as the HTML report's and the workbook's do.
 - The HTML report now says a patch or update failure scan could not be read when its folder is a link or a plain file, as the workbook does, instead of listing no failures.
+- The patch release dates and the mobile update-error scan are read from the newest saved file, including a link planted at the newest name, which is now named as not read instead of an older file standing in for it; the update scan also takes the newest file across its spellings, as the workbook does.
 
 ## [2.12.0] - 2026-11-23
 

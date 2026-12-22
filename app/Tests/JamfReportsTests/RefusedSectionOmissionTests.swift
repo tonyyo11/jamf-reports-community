@@ -271,4 +271,20 @@ final class RefusedSectionOmissionTests: XCTestCase {
             "patch-release-dates/patch-release-dates_20261201T080000.json")), [])
         XCTAssertEqual(BoundedFile.allOtherRefusals, [])
     }
+
+    /// A link planted at the newest stamp is the newest file and is refused: the picker does not
+    /// drop it, so an older readable day does not stand in for it.
+    func testALinkAtTheNewestReleaseDatesStampIsRefusedNotSkipped() throws {
+        let folder = data.appendingPathComponent("patch-release-dates", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"[{"title_id":"1","title":"T","latest_version":"1","release_date":"2026-01-01"}]"#
+            .utf8).write(to: folder.appendingPathComponent("patch-release-dates_20261201T080000.json"))
+        let target = root.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: folder.appendingPathComponent("patch-release-dates_20261219T080000.json"),
+            withDestinationURL: target)
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
+    }
 }

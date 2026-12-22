@@ -39,8 +39,10 @@ struct PatchReleaseDateService: Sendable {
     /// pick, so a refusal that is not a size is recorded under its kind; the older files
     /// `load(from:)` walks record nothing under it.
     static func load(dataDir: URL) -> [Row] {
-        let releasesDir = dataDir.appendingPathComponent("patch-release-dates", isDirectory: true)
-        guard let url = FileManager.newestJSONFile(in: releasesDir) else { return [] }
+        // The shared picker keeps a link planted at the newest stamp, so it is refused here
+        // and an older day does not stand in for it.
+        guard let url = FileManager.newestSnapshotURL(kind: "patch-release-dates", in: dataDir)
+        else { return [] }
         return rows(BoundedFile.readNewestSnapshotLogged(
             url, kind: ["patch-release-dates"], inside: dataDir))
     }
