@@ -415,25 +415,102 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertEqual(headline.detail, "Nightly")
     }
 
-    /// The scheduled run, driven for real: an unreadable config.yaml in a cache-only run ends it
-    /// failed, and the status file says why. This covers the local `finish` that forwards the
-    /// cause to the recorder, which a scan of the call sites cannot.
-    func testAScheduledRunThatCannotReadItsConfigRecordsTheCause() async throws {
+    private func scheduleFor(_ mode: Schedule.RunMode) -> Schedule {
+        Schedule(
+            name: "cause", profile: profile, schedule: "manual", cadence: "custom",
+            mode: mode, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: label, multiTarget: nil, tiers: nil,
+            excludedProfiles: nil)
+    }
+
+    private func writeBrokenConfig() throws {
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
         try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
         try "jamf_cli: [unclosed\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
-        let schedule = Schedule(
-            name: "cause", profile: profile, schedule: "manual", cadence: "custom",
-            mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
-            enabled: true, launchAgentLabel: label, multiTarget: nil, tiers: nil,
-            excludedProfiles: nil)
-        let outcome = await runSchedule(schedule, verbose: false)
-        XCTAssertNotEqual(outcome.exitCode, 0)
+    }
+
+    /// Runs `mode` for real and returns its exit code with the `failure_cause` its status file
+    /// holds (nil when the file has none).
+    private func runRecordingCause(_ mode: Schedule.RunMode) async throws
+        -> (exit: Int32, cause: String?) {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let outcome = await runSchedule(scheduleFor(mode), verbose: false)
         let status = workspace.appendingPathComponent("automation/\(label)_status.json")
         let data = try Data(contentsOf: status)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(json["success"] as? Bool, false)
-        XCTAssertEqual(json["failure_cause"] as? String, "configUnreadable")
+        return (outcome.exitCode, json["failure_cause"] as? String)
+    }
+
+    /// The scheduled run, driven for real: an unreadable config.yaml in a cache-only run ends it
+    /// failed, and the status file says why. This covers the local `finish` that forwards the
+    /// cause to the recorder, which a scan of the call sites cannot.
+    func testAScheduledRunThatCannotReadItsConfigRecordsTheCause() async throws {
+        try writeBrokenConfig()
+        let run = try await runRecordingCause(.jamfCLIOnly)
+        XCTAssertNotEqual(run.exit, 0)
+        XCTAssertEqual(run.cause, "configUnreadable")
+    }
+
+    /// A mode that routes first reaches the setup-failure finish, a different call from the
+    /// cache-only run's.
+    func testARoutedRunThatCannotReadItsConfigRecordsTheCause() async throws {
+        let saved = JamfCLIInstaller.installedVersionProbe
+        JamfCLIInstaller.installedVersionProbe = { "99.0.0" }
+        defer { JamfCLIInstaller.installedVersionProbe = saved }
+        try writeBrokenConfig()
+        let run = try await runRecordingCause(.snapshotOnly)
+        XCTAssertNotEqual(run.exit, 0)
+        XCTAssertEqual(run.cause, "configUnreadable")
+    }
+
+    func testARunBelowTheVersionFloorRecordsTheCause() async throws {
+        let saved = JamfCLIInstaller.installedVersionProbe
+        JamfCLIInstaller.installedVersionProbe = { "0.0.1" }
+        defer { JamfCLIInstaller.installedVersionProbe = saved }
+        let run = try await runRecordingCause(.snapshotOnly)
+        XCTAssertNotEqual(run.exit, 0)
+        XCTAssertEqual(run.cause, "jamfCLITooOld")
+    }
+
+    /// A recorded sign-in rejection is not retried until the credentials change; an unreachable
+    /// server that also exited 3 is. Deleting the clause that reads it keeps every other test
+    /// green.
+    func testARecordedSignInRejectionIsNotRetriedButAnUnreachableServerIs() throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        store.record(.failed(exitCode: 3), report: "security", at: Date())
+        let unreachable = FailureCause(
+            kind: .serverUnreachable, names: [], hint: nil, exitCode: 3)
+        store.record(.failed(exitCode: 3), report: "audit", at: Date(), cause: unreachable)
+        XCTAssertTrue(WorkspaceStore.lastFailureRepeatsOnRetry("security", in: store))
+        XCTAssertFalse(WorkspaceStore.lastFailureRepeatsOnRetry(
+            "security", in: store, countingUnauthorized: false))
+        XCTAssertFalse(WorkspaceStore.lastFailureRepeatsOnRetry("audit", in: store))
+    }
+
+    /// A managed row adds the Run now hint to its cause; a hand-built one does not; an overdue
+    /// row keeps the reason it was given.
+    func testTheRowHintsRunNowOnlyForAManagedScheduleAndKeepsAnOverdueReason() {
+        func issue(
+            _ label: String, kind: AutomationHealthIssue.Kind, reason: String? = nil
+        ) -> AutomationHealthIssue {
+            AutomationHealthIssue(
+                label: label, displayName: "Backup", kind: kind, isMulti: true, profile: "",
+                expectedFire: Date(timeIntervalSinceNow: -3_600), lastRunFinishedAt: Date(),
+                lastRunExitCode: 1, lastRunCause: .signInRejected, reason: reason)
+        }
+        let cause = RunFailureCause.signInRejected.text(operation: "Last run")
+        let managed = issue(ManagedAutomation.label(for: .backup), kind: .failing).rowDetail
+        XCTAssertTrue(managed.hasPrefix(cause), managed)
+        XCTAssertTrue(managed.contains("Use Run now here"), managed)
+        XCTAssertFalse(issue(label, kind: .failing).rowDetail.contains("Use Run now here"))
+        let overdue = issue(label, kind: .overdue, reason: "Held by a review.").rowDetail
+        XCTAssertTrue(overdue.contains("Should have run"), overdue)
+        XCTAssertTrue(overdue.hasSuffix("Held by a review."), overdue)
+        XCTAssertFalse(overdue.contains(cause), "an overdue row shows no cause: \(overdue)")
     }
 }

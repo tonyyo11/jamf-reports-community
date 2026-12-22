@@ -468,6 +468,12 @@ final class CollectDeadVerdictTests: XCTestCase {
         XCTAssertEqual(
             ReportEngine.deadRunCause(
                 [failed("a", 3, .keychainLocked)], countsSignInRejection: true), .keychainLocked)
+        for rejected in [FailureCause.Kind.scopeRejected, .unknownEnvironment] {
+            XCTAssertEqual(
+                ReportEngine.deadRunCause(
+                    [failed("a", 3, .other), failed("b", 4, rejected)],
+                    countsSignInRejection: true), .rejectedID, "\(rejected)")
+        }
     }
 
     func testTheCredentialsMessagesSayTheSignInWasRejectedNotThatTheServerWasUnreachable() {

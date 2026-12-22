@@ -155,7 +155,7 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
     }
 
-    private func schoolCauseOfADeadRun() async throws -> ReportEngine.DeadRunCause? {
+    private func schoolDeadRun() async throws -> ReportEngineError? {
         let stub: URL = bin
         do {
             try await ReportEngine.schoolCollect(
@@ -163,9 +163,14 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
                 profile: profile, workspacePaths: WorkspacePaths.self, force: true,
                 locateJamfCLI: { stub }, onLine: { _ in })
             return nil
-        } catch ReportEngineError.collectDead(_, _, let cause) {
-            return cause
+        } catch let error as ReportEngineError {
+            return error
         }
+    }
+
+    private func deadCause(_ error: ReportEngineError?) -> ReportEngine.DeadRunCause? {
+        guard case let .collectDead(_, _, cause)? = error else { return nil }
+        return cause
     }
 
     /// Every call refused at sign-in is a rotated or expired key: it must not read "usually a
@@ -173,17 +178,16 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
     /// about the key.
     func testSchoolRunWhereEveryCallIsRejectedAtSignInNamesTheCredentials() async throws {
         try installRejectedSignInStub()
-        let cause = try await schoolCauseOfADeadRun()
-        XCTAssertEqual(cause, .credentialsRejected)
-        let error = ReportEngineError.collectDead(
-            profile: profile, failedCount: 1, cause: .credentialsRejected)
-        XCTAssertEqual(RunFailureCause(error: error), .signInRejected)
+        let error = try await schoolDeadRun()
+        XCTAssertEqual(deadCause(error), .credentialsRejected)
+        XCTAssertEqual(error.flatMap { RunFailureCause(error: $0) }, .signInRejected)
     }
 
     func testSchoolRunWhoseTokenExchangeCouldNotConnectIsAnOutage() async throws {
         try installRejectedSignInStub(stderr: "dial tcp: lookup school.example: no such host")
-        let cause = try await schoolCauseOfADeadRun()
-        XCTAssertEqual(cause, .outage)
+        let error = try await schoolDeadRun()
+        XCTAssertEqual(deadCause(error), .outage)
+        XCTAssertNil(error.flatMap { RunFailureCause(error: $0) })
     }
 
     func testSchoolRunWithALockedKeychainIsADeadCollectNamingTheKeychain() async throws {
