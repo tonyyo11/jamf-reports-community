@@ -66,6 +66,18 @@ final class TickLockWriteFailureTests: XCTestCase {
         XCTAssertFalse(text.contains("jrc-tick-writefail"), text)
     }
 
+    /// The tick records a state file it could not write with Foundation's own description,
+    /// which Run History shares; it must name the file at most, not the folder it sits in.
+    func testAFailedTickStateWriteDescribesNoFolder() throws {
+        let url = readOnlyDir.appendingPathComponent("tick-state.json")
+        XCTAssertThrowsError(try TickState().save(url: url)) { error in
+            let text = error.englishDescription
+            XCTAssertFalse(text.contains(readOnlyDir.path), text)
+            XCTAssertFalse(text.contains("jrc-tick-writefail"), text)
+            XCTAssertFalse(text.contains(NSHomeDirectory()), text)
+        }
+    }
+
     /// A lock folder that stays read-only is the same on every wake: one record for the day,
     /// not one per wake, and a new one the next day.
     func testAnUnwritableLockFileRecordsOncePerDayAcrossWakes() async throws {
