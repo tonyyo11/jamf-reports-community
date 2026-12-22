@@ -110,33 +110,34 @@ final class CLIBridgeCachedSnapshotCorruptionTests: XCTestCase {
 
     // MARK: - A saved null list
 
-    /// jamf-cli prints `null` for an empty list, so a newest `null` audit is an audit that found
-    /// nothing: it is the newest, and reads as no rows. Skipping it as corrupt would show the
-    /// older audit's findings, with the older date, as the current state.
-    func testANullNewestAuditReadsAsNoRowsAndNotAsTheOlderAudit() async throws {
+    /// A newest `null` audit is the newest snapshot and it is not read: it comes back as its own
+    /// bytes, which no findings decode accepts. Skipping it as corrupt would show the older
+    /// audit's findings, with the older date, as the current state, and reading it as `[]` would
+    /// show checks that completed with no findings.
+    func testANullNewestAuditIsTheNewestAndIsNotRead() async throws {
         let dir = try snapshotDir(type: "audit")
         let older = Data(#"[{"section":"summary","data":{"total":3}}]"#.utf8)
         try older.write(to: dir.appendingPathComponent("audit_20260101T120000.json"))
         let newer = dir.appendingPathComponent("audit_20260515T120000.json")
-        try Data("null\n".utf8).write(to: newer)
+        let null = Data("null\n".utf8)
+        try null.write(to: newer)
         let snapshots = await CLIBridge().cachedJSONSnapshots(
             profile: profile, type: "audit", limit: 2)
-        XCTAssertEqual(snapshots.map(\.data), [Data("[]".utf8), older])
+        XCTAssertEqual(snapshots.map(\.data), [null, older])
         XCTAssertEqual(snapshots.first?.modified, CloudStorage.snapshotTimestamp(of: newer))
-        let findings = try JSONDecoder().decode(
-            [AuditFinding].self, from: try XCTUnwrap(snapshots.first).data)
-        XCTAssertEqual(findings.count, 0)
+        XCTAssertThrowsError(try JSONDecoder().decode(
+            [AuditFinding].self, from: try XCTUnwrap(snapshots.first).data))
     }
 
     /// With one snapshot asked for and the only file `null`, the list is not empty: there is a
-    /// snapshot, and it has no rows (an empty list would read as "no audit has run").
+    /// snapshot, and it is not read (an empty list would read as "no audit has run").
     func testAloneANullSnapshotIsStillASnapshot() async throws {
         let dir = try snapshotDir(type: "group-tools-analyze")
         let file = dir.appendingPathComponent("group-tools-analyze_20260515T120000.json")
         try Data("null".utf8).write(to: file)
         let snapshots = await CLIBridge().cachedJSONSnapshots(
             profile: profile, type: "group-tools-analyze", limit: 1)
-        XCTAssertEqual(snapshots.map(\.data), [Data("[]".utf8)])
+        XCTAssertEqual(snapshots.map(\.data), [Data("null".utf8)])
     }
 
     /// Only `null` is a list with no rows; a bare string, number or boolean is still a truncated or

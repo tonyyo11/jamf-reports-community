@@ -103,7 +103,8 @@ final class CLIBridge {
     }
 
     struct CachedJSONSnapshot: Sendable {
-        /// The file's bytes; a file holding `null` (an empty list) reads as `[]`.
+        /// The file's bytes as saved: a file holding `null` is returned as `null`, which no list
+        /// decode accepts, so a caller says it was not read.
         let data: Data
         /// When it was collected: the filename stamp, else the file's modification time.
         let modified: Date
@@ -169,16 +170,13 @@ final class CLIBridge {
                     // cheapest check that catches every case the
                     // downstream decoder would. Every jamf-cli list is an array or an
                     // object, so a string, number or boolean at the top level is truncated.
-                    // `null` is the exception: jamf-cli prints it for an empty list, so
-                    // it is the newest snapshot and has no rows. It is returned as `[]`
-                    // so every caller's list decoder reads it so; skipping it would show
-                    // the next older snapshot as current.
+                    // `null` is the exception: it is a whole file that holds no list. It stays
+                    // the newest snapshot, as its own bytes, which no list decode accepts, so a
+                    // caller says "not read". Skipping it would show the next older snapshot as
+                    // current, and returning `[]` would show checks that completed with no rows.
                     let probed = try? JSONSerialization.jsonObject(
                         with: data, options: [.fragmentsAllowed])
-                    if probed is NSNull {
-                        return CachedJSONSnapshot(data: Data("[]".utf8), modified: item.modified)
-                    }
-                    guard probed is [Any] || probed is [String: Any] else {
+                    guard probed is NSNull || probed is [Any] || probed is [String: Any] else {
                         AppLogger.cli.warning(
                             "cachedJSONSnapshots: rejecting corrupted JSON \(item.url.lastPathComponent, privacy: .private)"
                         )

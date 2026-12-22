@@ -102,18 +102,22 @@ final class NullListMobileReaderTests: NullListSnapshotCase {
     }
 }
 
-/// Health Audit and the per-device scan: the lists jamf-cli prints (`duplicate-serials`, the
-/// `computers` list the scan reads) take `null` as no rows. The scan's own kinds are written by
-/// the app from an encoder, which prints `[]`, so a `null` there is not jamf-cli's empty list and
-/// stays unreadable.
+/// Health Audit and the per-device scan: the `computers` list the scan reads takes `null` as no
+/// rows, as every listing of a command with no capture does. `duplicate-serials` is a verdict
+/// with no captured empty form, and the scan's own kinds are written by the app from an encoder,
+/// which prints `[]`: a `null` in either is unreadable.
 final class NullListScanReaderTests: NullListSnapshotCase {
 
-    func testTheDuplicateSerialsTableReadsANullFileAsNoDuplicates() throws {
+    /// `duplicate-serials` has no captured empty form, and "no duplicates" is a verdict the screen
+    /// states: a `null` file is an unreadable one, `[]` the answer with no duplicates.
+    func testTheDuplicateSerialsTableDoesNotReadANullFileAsNoDuplicates() throws {
         try save("duplicate-serials", "null")
-        let snapshot = DuplicateSerialService.load(dataDir: dataDir)
-        XCTAssertFalse(snapshot.readFailed, "no duplicates is not a failed read")
-        XCTAssertTrue(snapshot.isDetected)
-        XCTAssertEqual(snapshot.groups.count, 0)
+        XCTAssertTrue(DuplicateSerialService.load(dataDir: dataDir).readFailed)
+        try save("duplicate-serials", "[]", stamp: "20261202T060000")
+        let clean = DuplicateSerialService.load(dataDir: dataDir)
+        XCTAssertFalse(clean.readFailed)
+        XCTAssertTrue(clean.isDetected)
+        XCTAssertEqual(clean.groups.count, 0)
     }
 
     func testTheDDMCountReadsANullComputersListAsNoComputers() throws {
@@ -271,7 +275,14 @@ final class NullListEngineReaderTests: NullListSnapshotCase {
             return ReportEngine(config: ReportConfig().withDefaults(), dataDir: dir)
                 .osAdoptionBarData(summaries: [day]) != nil
         }
-        XCTAssertEqual(try chartExists("null"), try chartExists("[]"))
+        XCTAssertFalse(try chartExists("null"))
+        XCTAssertFalse(try chartExists("[]"))
+        // Control: with no inventory summary at all the fallback bar draws, so the two above are
+        // a chart that was refused, not one that never draws.
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        XCTAssertNotNil(
+            ReportEngine(config: ReportConfig().withDefaults(), dataDir: dataDir)
+                .osAdoptionBarData(summaries: [day]))
     }
 
     func testTheExtensionAttributeSheetsDoNotWarnForANullDefinitionList() throws {
@@ -410,9 +421,10 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
         XCTAssertNil(SecurityRiskRow.rows(from: Data("nul".utf8)))
     }
 
-    /// The Analyze Groups list is jamf-cli's stdout, saved as printed: `null` is an analysis that
-    /// found no unused group, which is a count of 0, where an unreadable file is no count.
-    func testANullGroupAnalysisIsAnAnalysisThatFoundNothingUnused() throws {
+    /// The Analyze Groups list is jamf-cli's stdout, saved as printed, with no captured empty
+    /// form: `[]` is an analysis that found no unused group (a count of 0), and `null` is a file
+    /// nobody can read, which gives no count, never "nothing unused".
+    func testANullGroupAnalysisIsNotAnAnalysisThatFoundNothingUnused() throws {
         let groups = try file("classic-computer-groups", "[]")
         let null = GroupInventoryService.load(
             searchesURL: nil, computerGroupsURL: groups, mobileGroupsURL: nil,
@@ -421,7 +433,7 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
             searchesURL: nil, computerGroupsURL: groups, mobileGroupsURL: nil,
             analysisURL: try file("group-tools-analyze", "[]"))
         XCTAssertEqual(empty.unusedGroupCount, 0)
-        XCTAssertEqual(null.unusedGroupCount, empty.unusedGroupCount)
+        XCTAssertNil(null.unusedGroupCount)
     }
 }
 

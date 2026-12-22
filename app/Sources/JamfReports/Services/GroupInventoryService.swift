@@ -256,10 +256,10 @@ struct GroupInventoryService: Sendable {
 
     /// Ids in the newest Analyze Groups result, which lists the unused computer groups. Nil
     /// when there is no result or it is not a list: an unreadable file is not "nothing unused".
-    /// A `null` analysis is read as one that found none, which is "nothing unused".
+    /// `[]` is an analysis that found none; a `null` file is not read, never "nothing unused".
     private static func loadAnalysis(from url: URL?) -> Set<String>? {
         guard let url, let rows = LenientElement<AnalyzedGroup>.rows(
-            at: url, logging: .collect, nullIsEmpty: true)
+            at: url, logging: .collect, nullIsEmpty: false)
         else { return nil }
         return Set(rows.compactMap(\.id))
     }

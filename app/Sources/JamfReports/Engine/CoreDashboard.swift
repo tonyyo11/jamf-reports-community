@@ -649,8 +649,12 @@ struct CoreDashboard: Sendable {
             where newestSnapshotUnreadable(names: names) {
             writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
             return
+        } catch is SnapshotHoldsNullError {
+            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
+            return
         }
-        // jamf-cli's `null` for an empty list reads as `[]`; any other shape is not a scan.
+        // The app writes `[]` for a clean scan, so `null` was refused above; any other shape is
+        // not a scan.
         guard raw is [[String: Any]] else {
             writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
             return
@@ -766,6 +770,9 @@ struct CoreDashboard: Sendable {
         let raw: Any
         do { raw = try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
             where newestSnapshotUnreadable(names: names) {
+            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
+            return
+        } catch is SnapshotHoldsNullError {
             writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
             return
         }
@@ -4032,7 +4039,7 @@ struct CoreDashboard: Sendable {
             return nil
         }
         do {
-            return try JSONDecoder().decode(type, from: rawData.nullAsEmptyList)
+            return try JSONDecoder().decode(type, from: ReportEngine.listBytes(rawData, kinds: names))
         } catch {
             AppLogger.report.warning(
                 "CoreDashboard: failed to decode \(names.first ?? "?") as \(String(describing: type)): \(error)"
@@ -4141,18 +4148,25 @@ struct CoreDashboard: Sendable {
             #if DEBUG
             snapshotData.parses.withLock { $0 += 1 }
             #endif
-            cache[url] = try? Self.parseSnapshot(data)
+            cache[url] = try? Self.parseSnapshot(data, kinds: names)
             return cache[url]
         }
         // Not cached: parse again so the caller gets the parser's own error.
-        return try parsed ?? Self.parseSnapshot(data)
+        return try parsed ?? Self.parseSnapshot(data, kinds: names)
     }
 
-    /// A saved snapshot's tree. jamf-cli prints `null` for an empty list, which Foundation
-    /// refuses unless fragments are allowed; it reads as no rows, as `[]` does.
-    private static func parseSnapshot(_ data: Data) throws -> Any {
+    /// A saved snapshot's tree. A `null` file reads as no rows, as `[]` does, except for a kind
+    /// whose empty list is never `null` (`ReportEngine.emptyIsNeverNullKinds`): there it is the
+    /// damaged file it is. It throws a `SnapshotHoldsNullError`, which is not `SheetSkippable`, so
+    /// a sheet that does not catch it fails the sheet and the run is partial, as for any file that
+    /// does not parse.
+    private static func parseSnapshot(_ data: Data, kinds: [String]) throws -> Any {
         let object = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
-        return object is NSNull ? [Any]() : object
+        guard object is NSNull else { return object }
+        guard !kinds.contains(where: ReportEngine.emptyIsNeverNullKinds.contains) else {
+            throw SnapshotHoldsNullError(names: kinds)
+        }
+        return [Any]()
     }
 
     #if DEBUG
@@ -4450,6 +4464,16 @@ enum CoreDashboardError: Error, LocalizedError, SheetSkippable {
             }
             return "No cached jamf-cli snapshot found for: \(names.joined(separator: ", "))"
         }
+    }
+}
+
+/// The newest snapshot of a kind whose empty list is `[]` holds `null`: a damaged file. Not a
+/// `CoreDashboardError`, which is `SheetSkippable`: a skipped sheet is an info line, and this
+/// is a failure to say.
+struct SnapshotHoldsNullError: Error, LocalizedError {
+    let names: [String]
+    var errorDescription: String? {
+        "The newest \(names.first ?? "?") snapshot holds null instead of a list"
     }
 }
 

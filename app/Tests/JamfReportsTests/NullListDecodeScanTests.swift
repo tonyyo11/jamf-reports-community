@@ -16,6 +16,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Engine/ChangeFilterResolver.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file, not a scan with no failures"),
         "Engine/BackupDiffModel.swift": (1, "own rule: a non-array shows the raw output, not \"no changes\""),
         "Engine/DeviceScanDecoders.swift": (1, "a field inside an object, not a top-level list"),
+        "Engine/CoreDashboard.swift": (1, "loadLatestTyped's own decode, which takes `ReportEngine.listBytes`: `null` is no rows except for a kind whose empty list is never `null` (the app-written kinds and the audits)"),
         "Engine/DeviceScanPasses.swift": (1, "the scan's earlier rows, written by the app from an encoder, which prints `[]`"),
         "Engine/JamfCLIDecoder.swift": (4, "a field of an object (1); the two salvage slices the app trimmed and closed itself (2); LenientElement.rows(in:)'s own decode, where `rows(at:)` applies the helper for jamf-cli lists and the `rows(in:)` callers read app-written or already normalized data (1)"),
         "Engine/PatchFailureDrift.swift": (1, "patch-device-failures is written by the app, with `[]` for a clean scan, so `null` is a damaged file; read as no rows it would show every failure clearing at once"),
@@ -27,7 +28,9 @@ final class NullListDecodeScanTests: XCTestCase {
         "Services/CommandCatalog.swift": (1, "the bundled catalog, never jamf-cli output"),
         "Services/ComplianceBenchmarksService.swift": (3, "reads the benchmark payload the app merged itself, which is never `null`"),
         "Services/ConnectionStore.swift": (1, "an app-written file"),
+        "Services/DuplicateSerialService.swift": (1, "duplicate-serials has no captured empty form, and \"no duplicates\" is a verdict the screen states, so a `null` file is unreadable"),
         "Services/DDMDeviceStatusService.swift": (1, "ddm-device-status is written by the app's device scan from an encoder, which prints `[]`"),
+        "Services/GroupInventoryService.swift": (1, "the Analyze Groups list has no captured empty form: `[]` is an analysis that found no unused group, and a `null` file is not read, never \"nothing unused\""),
         "Services/LegacyResidueLog.swift": (1, "an app-written dictionary, not a list"),
         "Services/MDMCommandHealthService.swift": (1, "mdm-command-health is written by the app's device scan from an encoder, which prints `[]`"),
         "Services/PatchReleaseDateService+Versions.swift": (1, "the patch-version-dates sidecar, written by the app from an encoder, where a `null` file must stay unreadable"),
@@ -36,7 +39,7 @@ final class NullListDecodeScanTests: XCTestCase {
         "Services/ProfileService.swift": (1, "live `config list` stdout; a failed read fails toward collecting"),
         "Services/ScheduleStore.swift": (1, "an app-written file"),
         "Services/TrendStore+StaleRecount.swift": (2, "an app-written dictionary, not a list (1); the compliance rows of a recount, where a `null` snapshot is passed over for an earlier one and `[]` stays a measured zero (1)"),
-        "Views/AuditView.swift": (5, "reads CLIBridge.cachedJSONSnapshots, which returns a `null` file as `[]`"),
+        "Views/AuditView.swift": (5, "reads CLIBridge.cachedJSONSnapshots, which returns a `null` file as its own bytes: the newest snapshot, which no list decode accepts, so it reads as not read"),
     ]
 
     private var sources: URL {

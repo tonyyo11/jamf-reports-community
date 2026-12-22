@@ -185,17 +185,20 @@ enum DeviceInventoryService {
     }
 
     /// The rows of a snapshot's bytes: the top-level array, or the first list under an envelope
-    /// key; `null`, which jamf-cli prints for an empty list (`ReportEngine.listRows(of:)`), is no
-    /// rows. Nil when the bytes are not a list or an object. An object with no known key is no
-    /// rows, or nil when `strict`, so a caller that treats missing rows as departures never reads
-    /// an object as an empty list. The one reader of a snapshot's shape, for the newest-file load
-    /// and a per-day read.
-    static func rows(decoding data: Data, strict: Bool = false) -> [[String: Any]]? {
+    /// key; `null` is no rows, as it was for every reader before the empty form was ruled per
+    /// command, unless `nullIsEmpty` is false: a file the app wrote, whose empty form is `[]`, so
+    /// `null` there is not read. Nil when the bytes are not a list or an object. An object with
+    /// no known key is no rows, or nil when `strict`, so a caller that treats missing rows as
+    /// departures never reads an object as an empty list. The one reader of a snapshot's shape,
+    /// for the newest-file load and a per-day read.
+    static func rows(
+        decoding data: Data, strict: Bool = false, nullIsEmpty: Bool = true
+    ) -> [[String: Any]]? {
         // A bare number or string parses with fragments allowed and is no list: it stays nil.
         guard let object = try? JSONSerialization.jsonObject(
             with: data, options: .fragmentsAllowed),
               object is NSNull || object is [Any] || object is [String: Any] else { return nil }
-        if object is NSNull { return [] }
+        if object is NSNull { return nullIsEmpty ? [] : nil }
         if let rows = object as? [[String: Any]] { return rows }
         if let dict = object as? [String: Any] {
             for key in ["results", "computers", "devices", "data", "error_devices", "failed_plans"] {
@@ -525,13 +528,15 @@ private extension DeviceInventoryService {
 
 private extension DeviceInventoryService {
 
-    static func loadPatchFailures(
+    internal static func loadPatchFailures(
         _ url: URL,
         root: URL,
         into merger: inout DeviceRecordMerger,
         warnings: inout [String]
     ) -> Bool {
-        guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return false }
+        // The app writes `[]` for a clean scan: a `null` file is not read, never "no failures".
+        guard let rows = jsonRows(
+            from: url, root: root, nullIsEmpty: false, warnings: &warnings) else { return false }
         for item in rows {
             merger.upsert(recordFromPatchFailure(item, source: url.lastPathComponent))
         }
@@ -760,13 +765,14 @@ private extension DeviceInventoryService {
     static func jsonRows(
         from url: URL,
         root: URL,
+        nullIsEmpty: Bool = true,
         warnings: inout [String]
     ) -> [[String: Any]]? {
         guard let file = validatedFile(url, root: root),
               let data = readData(file, root: root, maxBytes: BoundedFile.limit(for: file), warnings: &warnings) else {
             return nil
         }
-        guard let rows = rows(decoding: data) else {
+        guard let rows = rows(decoding: data, nullIsEmpty: nullIsEmpty) else {
             warnings.append("Could not parse \(shownName(url))")
             return nil
         }
