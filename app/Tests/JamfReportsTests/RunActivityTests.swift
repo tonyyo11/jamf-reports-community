@@ -223,6 +223,48 @@ final class RunActivityTests: XCTestCase {
         } catch CLIBridgeError.invalidProfile {}
         XCTAssertEqual(log.values, ["begin: Backup in progress", "end"])
     }
+
+    // MARK: - A health audit and a group analysis from their screens
+
+    /// Neither takes the tick lock, so each asks on its own. An invalid profile ends the call
+    /// at once, after its first line: the request is held by then and released on the throw.
+    func testAnAuditIsHeldWhileItWorksAndReleasesOnAThrow() async throws {
+        let log = recordRunActivity()
+        let during = RunActivityLog()
+        do {
+            _ = try await CLIBridge().audit(profile: "", category: nil) { _ in
+                during.add(contentsOf: log.values)
+            }
+            XCTFail("an invalid profile must throw")
+        } catch CLIBridgeError.invalidProfile {}
+        XCTAssertEqual(during.values, ["begin: Health audit in progress"])
+        XCTAssertEqual(log.values, ["begin: Health audit in progress", "end"])
+    }
+
+    func testAGroupAnalysisIsHeldWhileItWorksAndReleasesOnAThrow() async throws {
+        let log = recordRunActivity()
+        let during = RunActivityLog()
+        do {
+            _ = try await CLIBridge().groupHygiene(profile: "") { _ in
+                during.add(contentsOf: log.values)
+            }
+            XCTFail("an invalid profile must throw")
+        } catch CLIBridgeError.invalidProfile {}
+        XCTAssertEqual(during.values, ["begin: Group analysis in progress"])
+        XCTAssertEqual(log.values, ["begin: Group analysis in progress", "end"])
+    }
+
+    /// The audit a report run starts first joins the report's request: one ask, one release.
+    func testAnAuditInsideAReportRunJoinsItsRequest() async throws {
+        _ = useTemporaryTickLock()
+        let log = recordRunActivity()
+        try await CLIBridge.holdingGenerate {
+            do {
+                _ = try await CLIBridge().audit(profile: "", category: nil) { _ in }
+            } catch CLIBridgeError.invalidProfile {}
+        }
+        XCTAssertEqual(log.values, ["begin: Report in progress", "end"])
+    }
 }
 
 /// The real backend, once: a smoke run that would trap if the token were ended twice or

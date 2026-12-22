@@ -1858,6 +1858,11 @@ try await ReportEngine.inventoryCSV(
         category: String?,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        // The screen's button, the audit before a report and the launch sweep all run this for
+        // minutes against a busy server and take no tick lock, so it asks on its own, as Backup
+        // does; inside a report or a scheduled run it joins that run's request.
+        RunActivity.begin("Health audit")
+        defer { RunActivity.end() }
         // B-02: defense-in-depth profile validation. Mirrors validateConnection.
         guard ProfileService.isValid(profile) else {
             AppLogger.cli.warning("audit: rejecting invalid profile name")
@@ -1979,6 +1984,9 @@ try await ReportEngine.inventoryCSV(
         profile: String,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        // As `audit`: a long read with no tick lock that asks to stay awake on its own.
+        RunActivity.begin("Group analysis")
+        defer { RunActivity.end() }
         // B-02: defense-in-depth profile validation.
         guard ProfileService.isValid(profile) else {
             AppLogger.cli.warning("groupHygiene: rejecting invalid profile name")
