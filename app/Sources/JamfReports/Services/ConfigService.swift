@@ -587,8 +587,7 @@ enum ConfigService {
         let encoded = try YAMLCodec.encode(document, replacingTopLevelKeys: [key])
         // The next base is the block as the file will hold it, not the values `apply` set: the
         // writer rewrites a value or key it cannot keep as typed, and a base that differs from
-        // the file's block would refuse the form's next save. Decoded before the write, so text
-        // that does not read back writes nothing.
+        // the file's block would refuse the form's next save.
         let written = try YAMLCodec.decode(encoded).root.mapping?.value(for: key)
         return (try replace(url, with: encoded), report, written)
     }
