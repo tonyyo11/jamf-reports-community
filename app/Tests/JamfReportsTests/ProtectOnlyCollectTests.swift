@@ -100,6 +100,116 @@ final class ProtectOnlyCollectTests: XCTestCase {
         XCTAssertThrowsError(try summary())
     }
 
+    // MARK: - The cause of a dead run (the router reads it back from the state store)
+
+    private func protectKinds() -> [String] {
+        ReportEngine.protectCommandMatrix(profile: ws).map(\.kind)
+    }
+
+    /// Runs the real Protect collect against `stub`, through the router, and returns the cause of
+    /// the dead verdict it throws (nil when it did not throw one).
+    private func deadCause(
+        stub: URL, skip: [String] = []
+    ) async throws -> ReportEngine.DeadRunCause? {
+        let yaml = "profiles:\n  protect: \(ws)\n"
+            + (skip.isEmpty ? "" : "jamf_cli:\n  collect_skip: [\(skip.joined(separator: ", "))]\n")
+        do {
+            try await CollectRouter.run(
+                workspace: WorkspaceID(validating: ws),
+                config: try ConfigLoader.loadFromString(yaml), now: .testNoon,
+                proCollect: { _, _, _, _, _, _, _ in .collected },
+                schoolCollect: { _, _, _, _, _, _, _ in },
+                protectCollect: { profile, dataDir, skip, onLine in
+                    try await ReportEngine.protectCollect(
+                        profile: profile, dataDir: dataDir, collectSkip: skip,
+                        locateJamfCLI: { stub }, readVersion: { _ in "1.38.0" },
+                        now: .testNoon, onLine: onLine)
+                },
+                resolved: { _ in nil }, gate: CollectRouter.realGate, onLine: { _ in })
+            return nil
+        } catch ReportEngineError.collectDead(_, _, let cause) {
+            return cause
+        }
+    }
+
+    private func installStub(_ root: URL, exit: Int, stderr: String? = nil) throws -> URL {
+        let url = root.appendingPathComponent("stub-cli")
+        let line = stderr.map { "echo '\($0)' >&2\n" } ?? ""
+        try "#!/bin/sh\n\(line)exit \(exit)\n".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        return url
+    }
+
+    /// UNCAPTURED fixture: exit 3 is the contract for a rejected sign-in; jamf-cli's text for a
+    /// rejected Protect login is not captured.
+    func testAProtectLoginRejectedOnEveryCallNamesTheCredentials() async throws {
+        let root = try makeRoot()
+        let cause = try await deadCause(stub: try installStub(root, exit: 3))
+        XCTAssertEqual(cause, .credentialsRejected)
+    }
+
+    func testAProtectCollectThatCouldNotConnectIsStillAnOutage() async throws {
+        let root = try makeRoot()
+        let stub = try installStub(
+            root, exit: 3, stderr: "dial tcp: lookup protect.example: no such host")
+        let cause = try await deadCause(stub: stub)
+        XCTAssertEqual(cause, .outage)
+    }
+
+    func testAProtectCollectWhoseCallsFailedForAnotherReasonIsAnOutage() async throws {
+        let root = try makeRoot()
+        let cause = try await deadCause(stub: try installStub(root, exit: 1))
+        XCTAssertEqual(cause, .outage)
+    }
+
+    /// A kind not attempted this run keeps an old record: it is not part of this verdict.
+    func testAnOldRecordOfAKindThatDidNotRunDoesNotChangeTheVerdict() async throws {
+        let root = try makeRoot()
+        let kinds = protectKinds()
+        let skipped = try XCTUnwrap(kinds.first)
+        let store = StateFileStore(directory: try WorkspacePaths.stateDir(for: ws))
+        store.record(
+            .failed(exitCode: 1), report: skipped,
+            at: Date.testNoon.addingTimeInterval(-86_400))
+        let cause = try await deadCause(stub: try installStub(root, exit: 3), skip: [skipped])
+        XCTAssertEqual(cause, .credentialsRejected)
+    }
+
+    /// The verdict read back from the store, without a stub: a landed kind (even signature or
+    /// installer metadata) proves the login works, a launch failure has no exit code, and a
+    /// state folder that cannot be resolved says nothing.
+    func testTheVerdictReadBackFromTheStoreNeedsEveryRecordedFailureToBeARejection() throws {
+        _ = try makeRoot()
+        let stateDir = try WorkspacePaths.stateDir(for: ws)
+        let store = StateFileStore(directory: stateDir)
+        let kinds = protectKinds()
+        for kind in kinds { store.record(.failed(exitCode: 3), report: kind, at: .testNoon) }
+        func cause(landed: [String] = [], dir: URL? = stateDir) -> ReportEngine.DeadRunCause {
+            ReportEngine.protectDeadRunCause(
+                profile: ws, stateDir: dir, landed: landed, since: .testNoon)
+        }
+        XCTAssertEqual(cause(), .credentialsRejected)
+        XCTAssertEqual(cause(landed: [ReportEngine.protectSignatureVersionsKind]), .outage)
+        XCTAssertEqual(cause(dir: nil), .outage)
+        store.record(.failed(exitCode: nil), report: kinds[1], at: .testNoon)
+        XCTAssertEqual(cause(), .outage, "a launch failure is not a rejected sign-in")
+        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon)
+        XCTAssertEqual(cause(), .credentialsRejected)
+        let sameSecond = Date.testNoon.addingTimeInterval(0.4)
+        XCTAssertEqual(
+            ReportEngine.protectDeadRunCause(
+                profile: ws, stateDir: stateDir, landed: [], since: sameSecond),
+            .credentialsRejected, "the store floors a record to the second")
+    }
+
+    /// A Protect-only run that every call fails for want of permission names that, as a School
+    /// or Jamf Pro run does: the dead verdict goes through `deadRunCause`.
+    func testAProtectCollectRefusedOnEveryCallForPermissionNamesThePermission() async throws {
+        let root = try makeRoot()
+        let cause = try await deadCause(stub: try installStub(root, exit: 5))
+        XCTAssertEqual(cause, .noPermission)
+    }
+
     func testASummaryThatCountedMacsIsNotReplaced() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("ProtectOnlySummary-\(UUID().uuidString)")

@@ -22,9 +22,10 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     init?(error: Error) {
         switch error {
         case ReportEngineError.authExpired:
-            // Only the engine's verdict (every live call a confirmed 401) says the credentials
-            // were refused: jamf-cli also exits 3 for a server it could not reach while it asked
-            // for a token, so a bare exit 3 is not a sign-in failure.
+            // Only an engine verdict (every live call a confirmed 401: `authExpired`, or a School
+            // or Protect dead run whose every call was) says the credentials were refused:
+            // jamf-cli also exits 3 for a server it could not reach while it asked for a token,
+            // so a bare exit 3 is not a sign-in failure.
             self = .signInRejected
         case let ReportEngineError.collectFailed(_, exitCode):
             switch exitCode {
@@ -36,6 +37,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             switch cause {
             case .noPermission: self = .permissionDenied
             case .keychainLocked: self = .keychainLocked
+            case .credentialsRejected: self = .signInRejected
             case .outage, .rejectedID: return nil
             }
         case ReportEngineError.jamfCLINotFound, CLIBridgeError.executableNotFound:
@@ -66,7 +68,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     func text(operation: String) -> String {
         switch self {
         case .signInRejected:
-            L("\(operation) failed: the sign-in was rejected. Check the API client and its secret in Data Sources: a secret that was rotated or has expired fails every run until it is replaced there.")
+            L("\(operation) failed: the sign-in was rejected. Check the credentials in Data Sources: a secret or key that was rotated or has expired fails every run until it is replaced there.")
         case .permissionDenied:
             CLIBridge.explainExit(CLIBridge.exitCodePermissionDenied, operation: operation)
         case .timedOut:

@@ -2389,10 +2389,8 @@ struct ReportEngine: Sendable {
         return outcomes.contains(where: isCredentialRejection)
     }
 
-    /// Exit 3 that is not a network failure: jamf-cli exits 3 when the token exchange cannot
-    /// reach the server at all, which says nothing about the credentials.
     static func isCredentialRejection(_ outcome: CollectOutcome) -> Bool {
-        outcome.exitCode == CLIBridge.exitCodeUnauthorized && outcome.cause != .serverUnreachable
+        FailureCause.isRejectedSignIn(exitCode: outcome.exitCode, cause: outcome.cause)
     }
 
     /// Whether a collect's per-command outcomes represent a total outage where live
@@ -2474,12 +2472,23 @@ struct ReportEngine: Sendable {
         /// A failure was a locked login keychain: every call fails the same way, exit 1, so it
         /// would otherwise read as an outage.
         case keychainLocked
+        /// Every call was refused at sign-in (exit 3, not a connection failure): a rotated or
+        /// expired secret or key. Only a caller with no auth-dead probe asks for it
+        /// (`deadRunCause`).
+        case credentialsRejected
     }
 
     /// Exit-2 outcomes are left out, as in `isCollectDead`: a usage error says nothing about
     /// access.
-    static func deadRunCause(_ outcomes: [CollectOutcome]) -> DeadRunCause {
-        let causes = outcomes.filter { $0.exitCode != CLIBridge.exitCodeUsage }.map(\.cause)
+    ///
+    /// `countsSignInRejection` is for School and Protect, which have no auth-dead probe. Jamf Pro
+    /// leaves it off: its probe judges rejected credentials (`authExpired`), and a dead verdict
+    /// the probe let through is not overruled here.
+    static func deadRunCause(
+        _ outcomes: [CollectOutcome], countsSignInRejection: Bool = false
+    ) -> DeadRunCause {
+        let judged = outcomes.filter { $0.exitCode != CLIBridge.exitCodeUsage }
+        let causes = judged.map(\.cause)
         if causes.contains(.keychainLocked) { return .keychainLocked }
         if causes.contains(where: { $0 == .scopeRejected || $0 == .unknownEnvironment }) {
             return .rejectedID
@@ -2487,7 +2496,33 @@ struct ReportEngine: Sendable {
         if !causes.isEmpty, causes.allSatisfy({ $0 == .missingPermission }) {
             return .noPermission
         }
+        if countsSignInRejection, !judged.isEmpty, judged.allSatisfy(isCredentialRejection) {
+            return .credentialsRejected
+        }
         return .outage
+    }
+
+    /// The cause of a Protect-only run's dead verdict. The router is handed only the landed
+    /// kinds, so the exit codes are read back from the state store: this run's failures
+    /// (recorded at `start`, which the store floors to the second), as outcomes. A kind that did
+    /// not run keeps an older record and is not judged. A kind that landed, even signature or
+    /// installer metadata, shows the login works, so the verdict is an outage.
+    static func protectDeadRunCause(
+        profile: String, stateDir: URL?, landed: [String], since start: Date
+    ) -> DeadRunCause {
+        guard landed.isEmpty, let stateDir else { return .outage }
+        let store = StateFileStore(directory: stateDir)
+        let floor = Date(timeIntervalSince1970: start.timeIntervalSince1970.rounded(.down))
+        let outcomes = protectCommandMatrix(profile: profile).map { $0.kind }
+            .compactMap { kind -> CollectOutcome? in
+                guard let failure = store.failures(report: kind), failure.last >= floor
+                else { return nil }
+                return CollectOutcome(
+                    kind: kind,
+                    exitCode: store.lastFailureExitCode(for: kind) ?? launchFailureExitCode,
+                    cause: store.cause(for: kind)?.kind)
+            }
+        return deadRunCause(outcomes, countsSignInRejection: true)
     }
 
     /// Confirmation probe run before honoring an `isCollectAuthDead` verdict — one
@@ -5097,7 +5132,8 @@ struct ReportEngine: Sendable {
                 // The cause lets the same-day retry leave a permanent failure (a 403) alone.
                 let cause = FailureCause.classify(
                     exitCode: exitCode, stdout: data, sawForbiddenOnStderr: stderrWatcher.sawForbidden,
-                    sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked)
+                    sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
+                    sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))
@@ -5122,7 +5158,7 @@ struct ReportEngine: Sendable {
             schoolOutcomes, savedKinds: schoolSaved, skippedNotDueCount: judgedNotDue
         ) {
             let failedCount = schoolOutcomes.count
-            let deadCause = Self.deadRunCause(schoolOutcomes)
+            let deadCause = Self.deadRunCause(schoolOutcomes, countsSignInRejection: true)
             let error = ReportEngineError.collectDead(
                 profile: profile, failedCount: failedCount, cause: deadCause)
             let msg = deadCause != .outage
@@ -5348,7 +5384,8 @@ struct ReportEngine: Sendable {
                 let cause = FailureCause.classify(
                     exitCode: exitCode, stdout: data,
                     sawForbiddenOnStderr: stderrWatcher.sawForbidden,
-                    sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked)
+                    sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
+                    sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))
@@ -6506,6 +6543,10 @@ enum ReportEngineError: Error, LocalizedError {
             case .keychainLocked:
                 return "All \(n) live jamf-cli call(s) failed for profile '\(p)': " +
                     CLIBridge.keychainLockedDetail + " No snapshot was written."
+            case .credentialsRejected:
+                return "Authentication failed for profile '\(p)': all \(n) live jamf-cli " +
+                    "call(s) returned 401 (expired or revoked credentials) and none " +
+                    "succeeded. Update the credentials in Data Sources. No snapshot was written."
             }
         case .snapshotIntegrityViolation(let summary, let dataDir):
             var parts: [String] = []

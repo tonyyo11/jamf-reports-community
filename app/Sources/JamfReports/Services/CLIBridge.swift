@@ -986,6 +986,8 @@ try await ReportEngine.schoolGenerateReport(
                 return explainExit(exitCodePermissionDenied, operation: operation)
             case .keychainLocked:
                 return L("\(operation) failed: \(keychainLockedDetail)")
+            case .credentialsRejected:
+                return explainExit(exitCodeUnauthorized, operation: operation)   // 3 / 401
             case .rejectedID:
                 return L("\(operation) failed: the Jamf Platform gateway rejected this profile's environment or tenant ID. Correct it with Update credentials in Data Sources; the environment ID is in the integration's details in Jamf Account.")
             }

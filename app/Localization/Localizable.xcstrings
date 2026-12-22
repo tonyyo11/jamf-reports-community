@@ -5549,42 +5549,42 @@
         }
       }
     },
-    "%@ failed: the sign-in was rejected. Check the API client and its secret in Data Sources: a secret that was rotated or has expired fails every run until it is replaced there." : {
+    "%@ failed: the sign-in was rejected. Check the credentials in Data Sources: a secret or key that was rotated or has expired fails every run until it is replaced there." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: Die Anmeldung wurde abgelehnt. Prüfen Sie den API-Client und sein Secret unter Datenquellen: Ein Secret, das rotiert wurde oder abgelaufen ist, lässt jeden Lauf fehlschlagen, bis es dort ersetzt wird."
+            "value" : "%@ fehlgeschlagen: Die Anmeldung wurde abgelehnt. Prüfen Sie die Anmeldedaten unter Datenquellen: Ein Secret oder Schlüssel, der rotiert wurde oder abgelaufen ist, lässt jeden Lauf fehlschlagen, bis er dort ersetzt wird."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: se rechazó el inicio de sesión. Revise el cliente de API y su secreto en Fuentes de datos: un secreto que se ha rotado o ha caducado hace fallar todas las ejecuciones hasta que se sustituya allí."
+            "value" : "%@ ha fallado: se rechazó el inicio de sesión. Revise las credenciales en Fuentes de datos: un secreto o una clave que se ha rotado o ha caducado hace fallar todas las ejecuciones hasta que se sustituye allí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : la connexion a été refusée. Vérifiez le client API et son secret dans Sources de données : un secret renouvelé ou expiré fait échouer chaque exécution tant qu’il n’y est pas remplacé."
+            "value" : "Échec de %@ : la connexion a été refusée. Vérifiez les identifiants dans Sources de données : tant qu’un secret ou une clé renouvelé ou expiré n’y est pas remplacé, chaque exécution échoue."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: l’accesso è stato rifiutato. Controllare il client API e il suo secret in Origini dati: un secret ruotato o scaduto fa fallire ogni esecuzione finché non viene sostituito lì."
+            "value" : "%@ non riuscito: l’accesso è stato rifiutato. Controllare le credenziali in Origini dati: un secret o una chiave ruotati o scaduti fanno fallire ogni esecuzione finché non vengono sostituiti lì."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: サインインが拒否されました。データソースでAPIクライアントとそのシークレットを確認してください。ローテーションされた、または有効期限が切れたシークレットは、そこで置き換えるまですべての実行が失敗します。"
+            "value" : "%@は失敗: サインインが拒否されました。データソースで資格情報を確認してください。ローテーションされた、または期限切れのシークレットやキーは、そこで置き換えるまで、すべての実行を失敗させます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: o login foi rejeitado. Verifique o cliente de API e o respectivo segredo em Fontes de dados: um segredo que foi rotacionado ou expirou faz todas as execuções falharem até ser substituído lá."
+            "value" : "%@ falhou: o login foi rejeitado. Verifique as credenciais em Fontes de dados: um segredo ou uma chave rotacionados ou expirados fazem todas as execuções falharem até serem substituídos lá."
           }
         }
       }

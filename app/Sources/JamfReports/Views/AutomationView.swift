@@ -788,4 +788,21 @@ func tickerDisabledBannerShouldShow(
             reason: reason),
     ]).padding())
 }
+
+#Preview("Automation health: failed runs with their cause") {
+    // The longest cause on a managed row, which adds the Run now hint, and a hand-built one.
+    pagePreview(HealthCard(issues: [
+        AutomationHealthIssue(
+            label: ManagedAutomation.label(for: .backup),
+            displayName: "Managed: back up every workspace", kind: .failing, isMulti: true,
+            profile: "", expectedFire: nil,
+            lastRunFinishedAt: Date(timeIntervalSinceNow: -3_600), lastRunExitCode: 1,
+            lastRunCause: .folderRefused),
+        AutomationHealthIssue(
+            label: "weekly", displayName: "Weekly report for school", kind: .failing,
+            isMulti: false, profile: "school", expectedFire: nil,
+            lastRunFinishedAt: Date(timeIntervalSinceNow: -7_200), lastRunExitCode: 1,
+            lastRunCause: .signInRejected),
+    ]).padding())
+}
 #endif

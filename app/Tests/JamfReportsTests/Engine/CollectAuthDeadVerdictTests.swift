@@ -442,6 +442,44 @@ final class CollectDeadVerdictTests: XCTestCase {
         XCTAssertEqual(ReportEngine.deadRunCause([]), .outage)
     }
 
+    /// School and Protect have no auth-dead probe, so a dead run whose every call was rejected at
+    /// sign-in names the credentials itself. Jamf Pro's probe judges that case (`authExpired`), so
+    /// the default leaves a dead verdict it let through an outage.
+    func testEveryCallRejectedAtSignInNamesTheCredentialsWhereTheCallerCountsIt() {
+        let outcomes = [failed("school-users", 3, .other), failed("school-devices", 3, nil),
+                        failed("school-overview", 2, .other)]
+        XCTAssertEqual(
+            ReportEngine.deadRunCause(outcomes, countsSignInRejection: true), .credentialsRejected,
+            "a usage error says nothing about the sign-in and is left out")
+        XCTAssertEqual(ReportEngine.deadRunCause(outcomes), .outage)
+    }
+
+    func testASignInRejectionNeedsEveryJudgedCallToBeOne() {
+        let notAllRejected: [[ReportEngine.CollectOutcome]] = [
+            [failed("a", 3, .other), failed("b", 1, .other)],
+            [failed("a", 3, .other), failed("b", 3, .serverUnreachable)],
+            [failed("a", 3, .other), failed("b", ReportEngine.launchFailureExitCode, nil)],
+            [failed("a", 2, .other)], [],
+        ]
+        for outcomes in notAllRejected {
+            XCTAssertEqual(ReportEngine.deadRunCause(outcomes, countsSignInRejection: true),
+                           .outage, "\(outcomes)")
+        }
+        XCTAssertEqual(
+            ReportEngine.deadRunCause(
+                [failed("a", 3, .keychainLocked)], countsSignInRejection: true), .keychainLocked)
+    }
+
+    func testTheCredentialsMessagesSayTheSignInWasRejectedNotThatTheServerWasUnreachable() {
+        let error = ReportEngineError.collectDead(
+            profile: "p", failedCount: 2, cause: .credentialsRejected)
+        let text = error.errorDescription ?? ""
+        XCTAssertTrue(text.contains("401"), text)
+        XCTAssertFalse(text.contains("unreachable"), text)
+        XCTAssertEqual(CLIBridge.explainOperationError(error, operation: "Collect"),
+                       CLIBridge.explainExit(CLIBridge.exitCodeUnauthorized, operation: "Collect"))
+    }
+
     /// A locked keychain fails every kind with exit 1, which would read as an outage.
     func testALockedKeychainNamesTheDeadRunAndItsMessagesGiveTheUnlockHint() {
         let outcomes = [failed("security", 1, .keychainLocked),

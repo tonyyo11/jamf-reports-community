@@ -64,6 +64,7 @@ final class RunFailureCauseTests: XCTestCase {
         // An outage is the exit code's wording, and a rejected environment ID has no word yet.
         XCTAssertNil(dead(.outage))
         XCTAssertNil(dead(.rejectedID))
+        XCTAssertEqual(dead(.credentialsRejected), .signInRejected)
     }
 
     func testAMissingOrOutOfDateJamfCLI() {
@@ -151,11 +152,12 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertEqual(Set(texts).count, texts.count)
     }
 
-    /// Tony's wording for a rotated secret: say where to check it.
-    func testASignInFailureSaysToCheckTheAPIClientAndItsSecret() {
+    /// Tony's wording for a rotated secret: say where to check it. A School key and a Protect
+    /// login fail the same way, so it names the credentials, not only an API client.
+    func testASignInFailureSaysToCheckTheCredentialsInDataSources() {
         let text = RunFailureCause.signInRejected.text(operation: "Last run")
-        XCTAssertTrue(text.contains("API client"), text)
-        XCTAssertTrue(text.contains("secret"), text)
+        XCTAssertTrue(text.contains("credentials"), text)
+        XCTAssertTrue(text.contains("secret or key"), text)
         XCTAssertTrue(text.contains("Data Sources"), text)
     }
 

@@ -1194,8 +1194,8 @@ extension WorkspaceStore {
             return true
         }
         return code == CLIBridge.exitCodeUsage
-            || (countingUnauthorized && code == CLIBridge.exitCodeUnauthorized
-                && store.cause(for: kind)?.kind != .serverUnreachable)
+            || (countingUnauthorized && FailureCause.isRejectedSignIn(
+                exitCode: code, cause: store.cause(for: kind)?.kind))
             || code == CLIBridge.exitCodeRefusedByPolicy
             || store.cause(for: kind)?.isPermanent == true
     }
