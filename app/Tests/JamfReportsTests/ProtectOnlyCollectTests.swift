@@ -737,6 +737,68 @@ final class ProtectOnlyCollectTests: XCTestCase {
                       "and the confirmed check still follows the pin")
     }
 
+    /// The same holds whatever a peer writes into the file: another Jamf Pro login or both MDM
+    /// slots (the file refuses, so the pin is not applied to it), no Protect login at all, or a
+    /// file that does not load. What this Mac pinned still lists the workspace; a run of it is
+    /// refused or held as before, and a workspace with no pin is not kept.
+    func testAListingKeepsAPinnedProtectOnlyWorkspaceWhateverAPeerWritesInItsConfig() throws {
+        let name = "created"
+        let edits = [
+            "profiles:\n  protect: \(name)\n  jamf_pro: other\n",
+            "profiles:\n  protect: \(name)\n  jamf_pro: \(name)\n  jamf_school: \(name)\n",
+            "profiles:\n  jamf_pro: other\n",
+            "output: \"not a mapping\"\n",
+        ]
+        for edit in edits {
+            let (root, support) = try pinnedProtectOnlyRoot(name)
+            try edit.write(
+                to: root.appendingPathComponent(name).appendingPathComponent("config.yaml"),
+                atomically: true, encoding: .utf8)
+            var login = JamfCLIProfile(name: name, url: "", schedules: 0, status: .idle)
+            login.product = .protect
+            XCTAssertTrue(
+                ProfileService.isProtectOnlyWorkspace(
+                    name, root: root, appSupport: support, confirmedOnly: false), edit)
+            XCTAssertFalse(
+                ProfileService.neverAWorkspace(
+                    login, under: root, appSupport: support, confirmedOnly: false), edit)
+            XCTAssertFalse(
+                ProfileService.isProtectOnlyWorkspace(name, root: root, appSupport: support),
+                "a run does not treat it as Protect-only on a file that does not say so: \(edit)")
+        }
+    }
+
+    func testAListingDoesNotKeepAProtectLoginThisMacNeverPinnedAsProtectOnly() throws {
+        let root = try makeRoot()
+        let support = root.appendingPathComponent(".support", isDirectory: true)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        try "profiles:\n  protect: \(ws)\n  jamf_pro: other\n".write(
+            to: root.appendingPathComponent(ws).appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        XCTAssertFalse(ProfileService.isProtectOnlyWorkspace(
+            ws, root: root, appSupport: support, confirmedOnly: false))
+    }
+
+    /// A shared root holding one Protect-only workspace this Mac created, so a pin holds its
+    /// product.
+    private func pinnedProtectOnlyRoot(_ name: String) throws -> (root: URL, support: URL) {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProtectOnlyPinned-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent(".stfolder"), withIntermediateDirectories: true)
+        let support = root.appendingPathComponent(".support", isDirectory: true)
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        try OnboardingFlow.createProtectOnlyEnvironment(login: name, appSupport: support)
+        XCTAssertEqual(
+            SharedConfigPin.pinnedProduct(profile: name, appSupport: support), .protectOnly)
+        return (root, support)
+    }
+
     /// S5: the refusal comes from config.yaml, not from a `config list` probe.
     func testSchoolRefusesProCommandsFromConfigAloneAndBackupKeepsItsOwnSentence() async throws {
         for text in ["profiles:\n  jamf_school: \(ws)\n", "school_cli:\n  enabled: true\n  profile: \(ws)\n"] {

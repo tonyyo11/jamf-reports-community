@@ -790,6 +790,7 @@ versions in this repository map to git tags.
 - A Scoring weight with more than six digits (such as 0.1234567) is written to config.yaml with every digit, so the next save of the card is no longer refused as a change on disk.
 - A card's second save in a row is no longer refused as a change on disk after the first one rewrote a value or key it could not keep as typed (a line break in a value, a key that needs quotes).
 - On a workspace shared with other Macs, Send test notification posts only to the webhook this Mac has confirmed or one you type in the card, as the scheduled messages do. A webhook another Mac wrote into `config.yaml` waits for a Confirm in Config Doctor, and the card says why nothing was sent.
+- A Jamf Protect-only workspace this Mac set up stays in the workspace list when another Mac changes its `config.yaml` to one the app refuses (another Jamf Pro login, both Jamf Pro and Jamf School) or cannot read. Before, it dropped out of the list. A run of it is held or refused as before.
 
 ## [2.12.0] - 2026-11-23
 
