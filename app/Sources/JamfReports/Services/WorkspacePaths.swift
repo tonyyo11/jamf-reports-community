@@ -606,8 +606,9 @@ enum WorkspacePaths {
         !ConfigLoader.isPresent(workspace.appendingPathComponent("config.yaml"))
     }
 
-    /// The two refusals a writer into `workspace` starts with: the workspaces folder, or the
-    /// workspace folder itself, is a link into shared storage. Reads follow such a link on
+    /// The two refusals a writer into `workspace` starts with: the workspaces folder is reached
+    /// through a link that sits in or leads to shared storage, or the workspace folder itself is
+    /// a link that sits in shared storage (a peer can plant one there). Reads follow such a link on
     /// purpose; a write, a delete or a re-mode through one lands wherever a peer pointed it. A
     /// writer that runs before `createWorkspaceFolders` (the run recorder, the attention log)
     /// asks here first, so no mode is changed and nothing is written ahead of the refusal.

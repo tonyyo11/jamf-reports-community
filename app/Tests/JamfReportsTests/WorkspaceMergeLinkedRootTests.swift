@@ -3,7 +3,7 @@ import XCTest
 @testable import JamfReports
 
 /// The merge's last steps save config.yaml through `ConfigService`, which refuses a workspaces
-/// folder that is a link into shared storage. The merge judges the same folder with the same
+/// folder reached through a link that sits in or leads to shared storage. The merge judges the same folder with the same
 /// function before it writes anything, so it never installs files and advances its journal only
 /// to stop at the config step. The folder here is reached through a path the storage check reads
 /// as a sync provider's, a link to the folder the workspaces are really in.

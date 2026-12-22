@@ -1,7 +1,8 @@
 import XCTest
 @testable import JamfReports
 
-/// A save refuses a workspaces folder that is itself a link into shared or synced storage.
+/// A save refuses a workspaces folder reached through a link that sits in or leads to shared or
+/// synced storage.
 /// `configURL` resolves the root before the folder check runs, so a root replaced by a link
 /// used to read as the plain local folder it led to. A link made on a local disk still works.
 final class ConfigLinkedRootSaveTests: XCTestCase {
@@ -104,7 +105,8 @@ final class ConfigLinkedRootSaveTests: XCTestCase {
         let lines = LogBuffer.shared.snapshot(minLevel: .error, since: start).map(\.message)
         XCTAssertTrue(
             lines.contains(
-                "config save refused: the workspaces folder is a link into shared storage"),
+                "config save refused: the workspaces folder is reached through a link that sits in or "
+                    + "leads to shared storage"),
             "\(lines)")
         XCTAssertFalse(lines.contains { $0.contains(home.path) })
     }

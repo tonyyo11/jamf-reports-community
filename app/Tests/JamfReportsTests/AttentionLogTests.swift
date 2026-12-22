@@ -119,7 +119,7 @@ final class AttentionLogTests: XCTestCase {
         XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
     }
 
-    /// A workspace folder that is a link into shared storage is read through but not written to:
+    /// A workspace folder that is a link sitting in shared storage is read through but not written to:
     /// neither a commit nor the run-log alert puts a status file in the folder it leads to.
     func testNothingIsWrittenThroughAWorkspaceLinkIntoSharedStorage() throws {
         let workspaces = try XCTUnwrap(ProfileService.workspaceURL(for: profile))

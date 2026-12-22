@@ -432,7 +432,7 @@ stays and is named in the toast; the rest move.
 both workspaces (operation `merge`, renewed every `claimRenewal`, 5 minutes, while it runs), refusing before any write when
 another Mac holds either. It first judges the workspaces folder with `ConfigService.rejectLinkedWorkspacesFolder`
 (`requireSavableRoot`), the function the config save judges it with, since the merge's config steps
-save through it: a folder that is a link into shared storage refuses before
+save through it: a folder path that goes through a link that sits in or leads to shared storage refuses before
 any claim, journal or file is written, with the save's folder advice and the merge's own ending
 (`ConfigError.mergeDescription`: "nothing was changed ... merge again", or for a Resume with steps done
 "this step did not run ... resume the merge"; the save's "nothing was saved ... save again" is unchanged). A fresh merge writes nothing and leaves no journal; a Resume

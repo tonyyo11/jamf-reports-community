@@ -302,7 +302,8 @@ private let previewPlan = WorkspaceMergePlan(
         .preferredColorScheme(.dark)
 }
 
-/// What a merge into a workspaces folder that is a link into shared storage shows: the folder
+/// What a merge into a workspaces folder reached through a link that sits in or leads to shared
+/// storage shows: the folder
 /// advice of the config save's sentence with the merge's own ending, which is long, inside the
 /// refused banner.
 #Preview("Merge sheet, refused on a linked folder") {
