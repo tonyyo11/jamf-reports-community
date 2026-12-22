@@ -101,8 +101,9 @@ struct CustomizeView: View {
             chartStory = charts.story
             chartColourSet = charts.colourSet
             htmlWithWorkbook = html
-            // A file that does not load shows the format the screens have, not one decimal.
-            percentDecimals = decimals ?? workspace.percentFormat.decimals
+            // A file that does not load shows the format the screens show for this workspace,
+            // not one decimal and not the last workspace's, whichever load finishes first.
+            percentDecimals = decimals ?? workspace.rememberedPercentFormat(for: profile).decimals
         }
     }
 

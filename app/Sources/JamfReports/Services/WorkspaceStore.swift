@@ -509,9 +509,15 @@ final class WorkspaceStore {
     var securityPolicyIssues: [SecurityPolicyIssue] = []
     /// `display.percent_decimals` of the active workspace; one decimal in demo mode.
     var percentFormat: PercentFormat = .standard
-    /// The workspace `percentFormat` was last read for; a read that fails keeps the format only
-    /// for that workspace.
-    private var percentFormatProfile: String?
+    /// The format each workspace last read, so a read that fails keeps that workspace's own
+    /// format, whichever workspace was shown in between.
+    private var goodPercentFormats: [String: PercentFormat] = [:]
+
+    /// What the screens show for `profile` when its file does not load: its last good format,
+    /// else the standard one.
+    func rememberedPercentFormat(for profile: String) -> PercentFormat {
+        goodPercentFormats[profile] ?? .standard
+    }
     /// The `alerts:` rules' `below` and `above` levels, drawn on the matching Trends chart.
     var alertLevels: [AlertLevel] = []
     /// config.yaml exists and does not decode, so `alertLevels` is empty for that reason.
@@ -1165,10 +1171,10 @@ final class WorkspaceStore {
         securityPolicyIssues = read.securityPolicyIssues
         if let format = read.percentFormat {
             percentFormat = format
-            percentFormatProfile = started
-        } else if percentFormatProfile != started {
+            goodPercentFormats[started] = format
+        } else {
             // Another workspace's format is not this one's; this one's last good format stays.
-            percentFormat = .standard
+            percentFormat = rememberedPercentFormat(for: started)
         }
         alertLevels = read.alertLevels
         alertLevelsUnreadable = read.alertLevelsUnreadable
@@ -1424,7 +1430,7 @@ final class WorkspaceStore {
         securityPolicy = .default
         securityPolicyIssues = []
         percentFormat = .standard
-        percentFormatProfile = nil
+        goodPercentFormats = [:]
         alertLevels = []
         alertLevelsUnreadable = false
         applyChartOptions(.defaults)
@@ -1439,11 +1445,11 @@ final class WorkspaceStore {
     /// `applyChartOptions` right after, with nothing suspended between the two.
     func reloadPercentFormat() {
         noteConfigWritten()
-        guard !demoMode else { percentFormat = .standard; percentFormatProfile = nil; return }
+        guard !demoMode else { percentFormat = .standard; goodPercentFormats = [:]; return }
         // A file that does not load holds no format to adopt: the screens keep the one they have.
         if let format = DisplayConfigLoader.readPercentFormat(profile: profile) {
             percentFormat = format
-            percentFormatProfile = profile
+            goodPercentFormats[profile] = format
         }
     }
 

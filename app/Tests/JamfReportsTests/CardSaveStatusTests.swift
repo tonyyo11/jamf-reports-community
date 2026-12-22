@@ -131,14 +131,44 @@ final class CardSaveStatusTests: XCTestCase {
         XCTAssertEqual(store.percentFormat, .standard, "another workspace does not inherit it")
     }
 
-    /// The picker shows what the screens show when the file does not load, and a switch clears
-    /// what an Apply said about the last workspace; the screen's state is private, so the text
-    /// holds both.
+    /// A workspace whose file stops loading keeps the format it showed even when another
+    /// workspace whose file does not load was shown in between: each keeps its own.
+    func testAnUnreadableWorkspaceKeepsItsFormatAfterAnotherUnreadableOneWasShown() async throws {
+        try write("display:\n  percent_decimals: 0\n")
+        let store = WorkspaceStore(demoMode: false)
+        store.profile = profile
+        try await store.loadConfig()
+        XCTAssertEqual(store.percentFormat, .whole)
+
+        let other = "card-status-other-format"
+        let folder = root.appendingPathComponent(other, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "output: \"not a mapping\"\n".write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        store.profile = other
+        _ = try? await store.loadConfig()
+        XCTAssertEqual(store.percentFormat, .standard, "another workspace does not inherit it")
+
+        try write("display:\n  percent_decimals: 1\noutput: \"not a mapping\"\n")
+        store.profile = profile
+        _ = try? await store.loadConfig()
+        XCTAssertEqual(store.percentFormat, .whole, "this workspace's last good format stays")
+        XCTAssertEqual(store.rememberedPercentFormat(for: profile), .whole)
+        XCTAssertEqual(store.rememberedPercentFormat(for: other), .standard)
+    }
+
+    /// The picker shows what the screens show for its own workspace when the file does not load,
+    /// not the format the store still holds from the last workspace, and a switch clears what an
+    /// Apply said about the last workspace; the screen's state is private, so the text holds
+    /// both.
     func testCustomizeShowsTheLiveFormatForAnUnreadableFileAndClearsItsNotesAtASwitch() throws {
         let text = try code("CustomizeView.swift")
         let load = try body(of: "private func loadOptions()", in: text)
         XCTAssertTrue(load.contains("readPercentFormat(profile: profile)?.decimals"))
-        XCTAssertTrue(load.contains("decimals ?? workspace.percentFormat.decimals"))
+        XCTAssertTrue(
+            load.contains("decimals ?? workspace.rememberedPercentFormat(for: profile).decimals"))
+        XCTAssertFalse(
+            load.contains("workspace.percentFormat"), "the live format may be the last one's")
         let onSwitch = try body(
             of: ".onChange(of: chartSource) {", in: text, closing: "\n        }\n")
         XCTAssertTrue(onSwitch.contains("saveError = nil") && onSwitch.contains("saveNote = nil"))
