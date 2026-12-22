@@ -105,6 +105,7 @@ final class GenerateSheetStateTests: XCTestCase {
         state.isRunning = true
         state.completedCount = 3
         state.errorMessage = "something went wrong"
+        state.errorIsPartialNote = true
         state.logLines = [CLIBridge.LogLine(timestamp: Date(), level: .fail, text: "err")]
 
         state.reset()
@@ -112,7 +113,19 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertFalse(state.isRunning)
         XCTAssertEqual(state.completedCount, 0)
         XCTAssertNil(state.errorMessage)
+        XCTAssertFalse(state.errorIsPartialNote, "a new run drops the last run's amber note")
         XCTAssertTrue(state.logLines.isEmpty)
+    }
+
+    /// A refusal replaces the last run's note: it is not worded as a report written without some
+    /// sheets, and has no Retry beside it.
+    func testARefusalAfterAPartialRunIsNotThePartialNote() {
+        let state = GenerateSheetState()
+        state.errorMessage = "written without some sheets"
+        state.errorIsPartialNote = true
+        state.refuse("Another run is already in progress")
+        XCTAssertEqual(state.errorMessage, "Another run is already in progress")
+        XCTAssertFalse(state.errorIsPartialNote)
     }
 
     // MARK: - Folder writability
@@ -237,6 +250,25 @@ final class GenerateSheetStateTests: XCTestCase {
             exit: CLIBridge.exitCodePartialFailure, success: "ok", withoutSomeSheets: "partial")
         XCTAssertEqual(partial.message, "partial")
         XCTAssertEqual(partial.style, .warning)
+    }
+
+    /// The two screens that toast a finished run are views the suite does not host, so their
+    /// calls are read from source: a run the bridge says wrote a report toasts through
+    /// `Toast.reportWritten`, which words exit 7, and not through a green toast of its own.
+    func testTheOverviewAndArchiveToastsWordAnExit7ThroughReportWritten() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
+        for file in ["OverviewView+Header.swift", "TrendsView+Archive.swift"] {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            let guardRange = try XCTUnwrap(
+                text.range(of: "if CLIBridge.reportWasWritten(exit: exit) {"), file)
+            let after = text[guardRange.upperBound...].prefix(900)
+            XCTAssertTrue(
+                after.contains("Toast.reportWritten("),
+                "\(file): a written report toasts through reportWritten")
+        }
     }
 
     func testSummarizeEmptyResultReturnsZeroAndNilMessage() {

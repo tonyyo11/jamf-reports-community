@@ -330,6 +330,13 @@ final class GenerateSheetState {
                      text: "[warn] \(cause) Continuing with the cached audit data.")
     }
 
+    /// A refusal that starts nothing: it replaces any note of the last run, so a partial run's
+    /// amber note does not word it.
+    func refuse(_ message: String) {
+        errorMessage = message
+        errorIsPartialNote = false
+    }
+
     func reset() {
         logLines = []
         isRunning = false
@@ -1128,11 +1135,12 @@ struct GenerateSheet: View {
         guard !workspace.demoMode else { return }
         if let refusal = workspace.generateRefusal() {
             state.reset()
-            state.errorMessage = WorkspaceStore.generateRefusalMessage(refusal)
+            state.refuse(WorkspaceStore.generateRefusalMessage(refusal))
             return
         }
         guard workspace.setRunInProgress(for: profile) else {
-            state.errorMessage = L("Another run is already in progress for profile '\(profile)' — skipped")
+            state.refuse(
+                L("Another run is already in progress for profile '\(profile)' — skipped"))
             return
         }
 
