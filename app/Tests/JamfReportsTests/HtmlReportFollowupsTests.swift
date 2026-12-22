@@ -427,7 +427,7 @@ final class HtmlReportFollowupsTests: XCTestCase {
 
         let html = report.buildTemplatedHTML(
             outputURL: URL(fileURLWithPath: "/tmp/unused.html"), profileName: "p",
-            sections: [.mobileFleet, .auditAppendix])
+            sections: [.mobileFleet, .auditAppendix]).html
         XCTAssertTrue(html.contains("Mobile devices — No mobile device data collected"), html)
         XCTAssertFalse(html.contains("id=\"grp-mobile\""))
     }
@@ -471,7 +471,7 @@ final class HtmlReportFollowupsTests: XCTestCase {
         let report = try workspace(snapshots: [(MobileFleetService.deviceKind, mobileFleet)])
         let html = report.buildTemplatedHTML(
             outputURL: URL(fileURLWithPath: "/tmp/unused.html"), profileName: "p",
-            sections: [.mobileFleet, .auditAppendix])
+            sections: [.mobileFleet, .auditAppendix]).html
 
         XCTAssertTrue(html.contains("id=\"grp-mobile\""), html)
         XCTAssertTrue(html.contains("4 devices · 2 iPad · 1 iPhone · 1 Apple TV"), html)
@@ -487,14 +487,14 @@ final class HtmlReportFollowupsTests: XCTestCase {
         ] as [any ReportTemplate] {
             let url = URL(fileURLWithPath: "/tmp/unused.html")
             let shown = withMobile.buildTemplatedHTML(
-                outputURL: url, profileName: "p", sections: template.htmlSections)
+                outputURL: url, profileName: "p", sections: template.htmlSections).html
             XCTAssertTrue(shown.contains("id=\"grp-mobile\""), template.identifier)
             XCTAssertTrue(shown.contains("4 devices"), template.identifier)
 
             // Same listing as every other section with nothing to show (Protect, patch
             // titles...): one line in the appendix, no group.
             let absent = macOnly.buildTemplatedHTML(
-                outputURL: url, profileName: "p", sections: template.htmlSections)
+                outputURL: url, profileName: "p", sections: template.htmlSections).html
             XCTAssertFalse(absent.contains("id=\"grp-mobile\""), template.identifier)
             XCTAssertTrue(
                 absent.contains("Mobile devices — No mobile device data collected"),

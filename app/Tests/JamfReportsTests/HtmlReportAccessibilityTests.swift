@@ -64,7 +64,7 @@ final class HtmlReportAccessibilityTests: XCTestCase {
         copy.expandAll = expandAll
         return copy.buildTemplatedHTML(
             outputURL: URL(fileURLWithPath: "/tmp/jr-a11y.html"), profileName: "",
-            sections: FullInstanceTemplate().htmlSections)
+            sections: FullInstanceTemplate().htmlSections).html
     }
 
     private func matches(_ pattern: String, in text: String) -> [String] {

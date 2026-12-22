@@ -131,7 +131,7 @@ extension HtmlReport {
         outputURL: URL,
         profileName: String,
         sections: [SectionID]
-    ) -> String {
+    ) -> (html: String, unreadSources: [String]) {
         let wanted = Set(sections)
         let inputs = loadInputs(for: wanted)
         var omissions: [Omission] = []
@@ -163,10 +163,11 @@ extension HtmlReport {
         let parts = [narrative, glance?.html ?? "", attention, dashboardHTML]
             + groups.map(\.html) + [appendix]
         let mainBody = parts.filter { !$0.isEmpty }.joined(separator: "\n")
-        return buildDocument(
+        let html = buildDocument(
             outputURL: outputURL, mainBody: mainBody, inputs: inputs,
             profile: profileName,
             glance: glance)
+        return (html, inputs.unreadSources(for: wanted))
     }
 
     /// The dashboard section, and a line for the appendix when it is not in the report.

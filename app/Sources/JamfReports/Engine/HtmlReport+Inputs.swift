@@ -51,6 +51,9 @@ extension HtmlReport {
         var auditFindings: [[String: Any]] = []
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
+        /// The Platform checks' snapshot is there (or a link stands where its folder should be)
+        /// and cannot be read: `platformAuditNotRead` without the case of nothing collected.
+        var platformAuditUnreadable = false
         /// The newest `audit` snapshot is not a list of rows (`null`, truncated, an object): not the
         /// `[]` an empty audit saves.
         var auditNotRead = false
@@ -167,6 +170,22 @@ extension HtmlReport {
         var deploymentLevels = DeploymentHealth.Levels.defaults
         /// Protect agent currency over the newest `protect-computers` file, or why there is none.
         var protectAgents: ProtectAgentsInput = .notConfigured
+
+        /// The sources the report prints a "not read" sentence for, in the report's order, for the
+        /// sections it shows: the flags the sentences come from, so the run says what the report
+        /// says. A source never collected is not among them, and neither is one whose section a
+        /// template leaves out.
+        func unreadSources(for sections: Set<SectionID>) -> [String] {
+            var names: [String] = []
+            if sections.contains(.auditEvidence) {
+                if auditNotRead { names.append("the audit snapshot") }
+                if platformAuditUnreadable { names.append("the Platform audit checks") }
+            }
+            if sections.contains(.recentFailures) {
+                names += unreadableFailureScans.map { "the \($0) failure scan" }
+            }
+            return names
+        }
     }
 
     enum ProtectAgentsInput {
@@ -304,11 +323,13 @@ extension HtmlReport {
         inputs.auditNotRead = (inputs.auditFindings.isEmpty
                 && newestSnapshotIsNotAList(kinds: auditKinds))
             || BoundedFile.refusalSentence(forAnyOf: auditKinds) != nil
+            || FileManager.hasUnreadableSnapshotFolder(kinds: auditKinds, in: dataDir)
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
             // file is neither: the empty answer is `[]`, so `null` is not read.
             let kind = ReportEngine.platformAuditKind
-            if let url = newestSnapshotURL(kind: kind),
+            let platformFile = newestSnapshotURL(kind: kind)
+            if let url = platformFile,
                let data = BoundedFile.readNewestSnapshotLogged(
                    url, kind: [kind], inside: dataDir),
                let platform = (try? JSONSerialization.jsonObject(
@@ -322,6 +343,8 @@ extension HtmlReport {
                     dataDir: dataDir, snapshot: FileManager.snapshotDate(of: url))
             } else {
                 inputs.platformAuditNotRead = true
+                inputs.platformAuditUnreadable = platformFile != nil
+                    || FileManager.hasUnreadableSnapshotFolder(kinds: [kind], in: dataDir)
             }
         }
 
