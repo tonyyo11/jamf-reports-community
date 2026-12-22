@@ -914,7 +914,9 @@ struct HtmlReport: Sendable {
     }
 
     func loadJSONData(kind: String) -> Data? {
-        newestSnapshotURL(kind: kind).flatMap { BoundedFile.readLogged($0, inside: dataDir) }
+        newestSnapshotURL(kind: kind).flatMap {
+            BoundedFile.readNewestSnapshotLogged($0, kind: [kind], inside: dataDir)
+        }
     }
 
     /// The newest snapshot file for `kind` under `dataDir`; the shared picker decides which is
@@ -924,10 +926,18 @@ struct HtmlReport: Sendable {
         FileManager.newestSnapshotURL(kind: kind, in: dataDir)
     }
 
-    /// The newest `kind` snapshot is there and is not a list of rows. The report reads the newest
-    /// file only, so it says the snapshot was not read, not that it found nothing.
-    func newestSnapshotIsNotAList(kind: String) -> Bool {
-        FileManager.newestSnapshotIsNotAList(kind: kind, in: dataDir)
+    /// The newest snapshot of `kinds` (whichever spelling) is there and is not a list of rows: the
+    /// one the rows came from, not the newest of one spelling. The report says it was not read,
+    /// not that it found nothing.
+    func newestSnapshotIsNotAList(kinds: [String]) -> Bool {
+        guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) else {
+            return false
+        }
+        guard let data = BoundedFile.readNewestSnapshotLogged(url, kind: kinds, inside: dataDir),
+              let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+        else { return true }
+        return !(object is [[String: Any]])
     }
 
     /// The `security` snapshot's counts under the workspace's policy (the same fleet the

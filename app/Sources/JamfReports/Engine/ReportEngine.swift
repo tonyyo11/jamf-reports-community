@@ -191,7 +191,7 @@ struct ReportEngine: Sendable {
         if writtenCore.isEmpty, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
-            throw ReportEngineError.noCachedData(dataDir)
+            throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
         }
 
         // The tabs of every writer above, the Charts tab included, as one list.
@@ -6406,7 +6406,9 @@ struct ReportEngine: Sendable {
 // MARK: - Errors
 
 enum ReportEngineError: Error, LocalizedError {
-    case noCachedData(URL)
+    /// Nothing in `URL` could be written. `refused` is what the read refused, kept at the moment
+    /// the run ended: the shared record belongs to the next report, which clears it as it starts.
+    case noCachedData(URL, refused: String?)
     /// No report folder for `profile`: its workspace is missing, or `Generated Reports` in it is a
     /// link or otherwise refused.
     case reportFolderUnavailable(String)
@@ -6451,14 +6453,20 @@ enum ReportEngineError: Error, LocalizedError {
         dataDir: URL
     )
 
+    /// A folder for a message: a folder name is a peer's text, so control characters and line
+    /// breaks come out (`ConfigSchema.fullDisplayText`, as the other messages that name a path).
+    private static func shown(_ folder: URL) -> String {
+        ConfigSchema.fullDisplayText(folder.path).text
+    }
+
     var errorDescription: String? {
         switch self {
-        case .noCachedData(let dir):
+        case .noCachedData(let dir, let refused):
             // A snapshot the read refused is not a missing one: collecting again will not fix it.
-            if let refused = BoundedFile.refusalSummary {
-                return "No cached jamf-cli data could be read in \(dir.path): \(refused)."
+            if let refused {
+                return "No cached jamf-cli data could be read in \(Self.shown(dir)): \(refused)."
             }
-            return "No cached jamf-cli data found in \(dir.path). Run 'collect' first."
+            return "No cached jamf-cli data found in \(Self.shown(dir)). Run 'collect' first."
         case .reportFolderUnavailable(let profile):
             return "No usable report folder for profile '\(ConfigSchema.displayText(profile))': "
                 + "output.output_dir was refused and \(WorkspacePaths.generatedReportsDirName) in "
@@ -6510,7 +6518,7 @@ enum ReportEngineError: Error, LocalizedError {
             if summary.mismatch > 0 { parts.append("\(summary.mismatch) hash mismatch") }
             if summary.corrupt > 0 { parts.append("\(summary.corrupt) corrupt manifest") }
             let breakdown = parts.joined(separator: ", ")
-            return "Snapshot integrity violation in \(dataDir.path): \(breakdown). " +
+            return "Snapshot integrity violation in \(Self.shown(dataDir)): \(breakdown). " +
                 "jamf_cli.require_manifest is enabled; re-run 'collect' to refresh the " +
                 "snapshot+manifest, or set require_manifest: false to bypass."
         }

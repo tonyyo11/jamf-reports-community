@@ -796,7 +796,8 @@ extension HtmlReport {
             return .omitted("not configured: no security_agents in config.yaml")
         }
         guard let eaRows, !eaRows.isEmpty else {
-            return .omitted("no extension attribute results in the snapshot")
+            return .omitted(BoundedFile.refusalSentence(forAnyOf: ["ea-results"])
+                ?? "no extension attribute results in the snapshot")
         }
 
         let coverage = SecurityAgentCoverage.compute(rows: eaRows, agents: agents)
@@ -885,7 +886,8 @@ extension HtmlReport {
         }
         // Shared rule (filename stamp, manifest + conflict copies excluded).
         guard let newest = FileManager.newestSnapshot(among: candidates) else { return [] }
-        guard let data = BoundedFile.readLogged(newest, inside: dataDir) else { return nil }
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+            newest, kind: [kind], inside: dataDir) else { return nil }
         guard let result = (try? JSONSerialization.jsonObject(
             with: data, options: .fragmentsAllowed)).flatMap(ReportEngine.recordRows(of:)) else {
             AppLogger.platform.debug(

@@ -120,7 +120,9 @@ extension ReportEngine {
             file, kind: kind, maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours,
             now: now)) != nil
         else { return [] }
-        guard let rows = snapshotRows(BoundedFile.readLogged(file, inside: dataDir)) else {
+        guard let rows = snapshotRows(BoundedFile.readNewestSnapshotLogged(
+            file, kind: CoreDashboard.complianceKinds, inside: dataDir))
+        else {
             ManagementReport.noteComplianceUnreadable(onLine: onLine)
             return []
         }
@@ -143,7 +145,8 @@ extension ReportEngine {
                   kind: "computers", dataDir: dataDir,
                   maxCacheAgeHours: landed.contains("computers") ? 0 : maxCacheAgeHours, now: now),
               FileManager.snapshotDate(of: file, now: now) != nil,
-              let data = BoundedFile.readSnapshotLogged(file),
+              let data = BoundedFile.readNewestSnapshotLogged(
+                  file, kind: ["computers"], inside: dataDir),
               let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
         else { return nil }
         let compliance = managementCompliance(
