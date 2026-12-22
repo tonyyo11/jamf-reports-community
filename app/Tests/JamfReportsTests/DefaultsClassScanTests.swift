@@ -101,6 +101,32 @@ final class DefaultsClassScanTests: XCTestCase {
         XCTAssertTrue(AppSupport.defaults is InMemoryDefaults)
     }
 
+    /// The calls on a `UserDefaults` that `InMemoryDefaults` does not answer (it answers every read
+    /// and write of a key): from a test they would reach the suite it is bound to or the shared
+    /// domain. The app makes none; the one `removePersistentDomain` is on a preview-local suite.
+    private static let unansweredCalls = try! NSRegularExpression(
+        pattern: #"\.(persistentDomain|volatileDomain|volatileDomainNames|persistentDomainNames"#
+            + #"|addSuite|removeSuite|setVolatileDomain|removeVolatileDomain"#
+            + #"|setPersistentDomain)\b"#)
+
+    func testTheAppCallsNoMethodTheTestStoreDoesNotAnswer() throws {
+        let sample = "defaults.persistentDomain(forName: x)"
+        let range = NSRange(location: 0, length: sample.utf16.count)
+        XCTAssertNotNil(Self.unansweredCalls.firstMatch(in: sample, range: range), "scan is blind")
+        let own = "defaults.removePersistentDomain(forName: x)"
+        XCTAssertNil(Self.unansweredCalls.firstMatch(
+            in: own, range: NSRange(location: 0, length: own.utf16.count)))
+        let root = Self.app.appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let files = try XCTUnwrap(FileManager.default.enumerator(
+            at: root, includingPropertiesForKeys: nil))
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let whole = NSRange(location: 0, length: text.utf16.count)
+            XCTAssertNil(
+                Self.unansweredCalls.firstMatch(in: text, range: whole), url.lastPathComponent)
+        }
+    }
+
     /// `register(defaults:)` stops the test store (a default there would read differently from
     /// a real suite), so no file may call it where a test could reach it.
     func testNothingRegistersDefaults() throws {

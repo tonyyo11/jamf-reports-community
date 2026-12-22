@@ -17,3 +17,12 @@ hitTest                           # NSView override on LayerPulseView (passes cl
 # --- jamf-cli command catalog -------------------------------------------------
 privilegesListed  # CommandCatalog query: "lists none" (nil) versus "not in the catalog" (nil path), asserted by the catalog tests
 urlSession  # URLSessionTaskDelegate redirect hook in HTTPSession.RedirectRule: URLSession calls it, a test calls it directly
+
+# --- Test-process preferences store -------------------------------------------
+# InMemoryDefaults overrides every read method of UserDefaults so none falls through to the
+# suite it is bound to; InMemoryDefaultsTests reads each back through the store, and
+# DefaultsClassScanTests fails on an app call to a method it does not answer. These three have
+# no app call yet, so the check sees them used by tests only.
+dictionaryRepresentation  # InMemoryDefaults: tests read the store's own contents (the base would add the shared domain)
+integer                   # InMemoryDefaults: no app read of an Int yet; an override keeps one from reading the file-backed suite
+stringArray               # InMemoryDefaults: no app read of a [String] yet; as integer
