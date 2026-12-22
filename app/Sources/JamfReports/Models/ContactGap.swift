@@ -21,7 +21,8 @@ enum ContactGap: String, CaseIterable, Sendable, Equatable {
     /// is itself more than `staleDays` old, has none. A missing check-in or inventory date is
     /// older than any gap, except a check-in `checkInDays` dates: the days since a check-in only
     /// `device-compliance` carries, counted back from `now` and measured from the Last Contact as
-    /// a date would be. A check-in date, where there is one, is what is read.
+    /// a date would be, good to a day since a count is whole days. A check-in date, where there
+    /// is one, is what is read.
     static func of(
         checkIn: Date?, checkInDays: Int?, inventory: Date?, contact: Date?,
         staleDays: Int, gapDays: Int, now: Date

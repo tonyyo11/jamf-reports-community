@@ -576,6 +576,10 @@ final class HtmlReportLayoutTests: XCTestCase {
         XCTAssertTrue(html.contains("Audit findings — the audit snapshot was not read"))
         XCTAssertFalse(html.contains("Audit findings — shown in the Jamf fleet dashboard above"))
         XCTAssertTrue(html.contains("its findings are not counted"), "and Needs attention says it")
+        // Only the audit comes back: the other dashboard duplicates stay left out and listed.
+        XCTAssertTrue(
+            html.contains("OS version distribution — shown in the Jamf fleet dashboard above"))
+        XCTAssertFalse(html.contains("id=\"os-chart\""))
     }
 
     /// The dashboard has no Platform checks, so with it in the report the left-out audit section
@@ -584,6 +588,10 @@ final class HtmlReportLayoutTests: XCTestCase {
         var fleet = Fleet(dashboard: true)
         fleet.yaml = "profiles:\n  jamf_pro: layoutplatform\n  platform: layoutplatform-platform\n"
         let html = try await render(fleet) { $0.workspace = WorkspaceID("layoutplatform") }
+        XCTAssertTrue(html.contains("id=\"jrc-dashboard-frame\""), "set up: the dashboard is in")
+        XCTAssertFalse(
+            html.contains("Catalog overview — shown in the Jamf fleet dashboard above;"),
+            "the suffix is on the audit only")
         XCTAssertTrue(html.contains(
             "Audit findings — shown in the Jamf fleet dashboard above; "
                 + "the Platform API checks were not read"))

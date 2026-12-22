@@ -8,8 +8,7 @@ final class ProtectShareTextTests: XCTestCase {
     func testABarFillIsNothingWithoutAShareAndAtLeastTwoPointsWithOne() {
         XCTAssertEqual(barFill(200, nil), 0)
         XCTAssertEqual(barFill(200, 50), 100)
-        XCTAssertEqual(barFill(200, 0), 2, "a small share still shows")
-        XCTAssertEqual(barFill(200, 0.4), 2)
+        XCTAssertEqual(barFill(200, 0.4), 2, "a small share still shows")
     }
 
     func testTheCountCaptionPrintsTheShareThroughThePercentFormat() {

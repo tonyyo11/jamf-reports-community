@@ -119,6 +119,24 @@ final class ContactGapTests: XCTestCase {
             "a check-in date is read as before; the count is for the Mac that has none")
     }
 
+    /// The count path reads the lag as the date path does: a count at or under the days since
+    /// contact is no lag, a date wins over a large count, and the inventory is still judged.
+    func testTheCountPathKeepsTheEdgesOfTheDatePath() {
+        let contact = ago(20)
+        func gapFor(_ days: Int?, checkIn: Date? = nil, inventory: Date? = nil) -> ContactGap? {
+            gap(checkIn: checkIn, checkInDays: days, inventory: inventory ?? contact,
+                contact: contact)
+        }
+        XCTAssertNil(gapFor(0), "a count under the days since contact is a negative lag")
+        XCTAssertNil(gapFor(20), "a check-in as old as the contact is no lag")
+        XCTAssertNil(gapFor(34), "14 days behind is exactly the gap")
+        XCTAssertEqual(gapFor(35), .binarySilent)
+        XCTAssertNil(gapFor(90, checkIn: contact), "a current check-in date wins over a count")
+        XCTAssertEqual(
+            gapFor(21, inventory: contact.addingTimeInterval(-20 * 86_400)), .inventoryStale,
+            "a count that is no lag still lets a lagging inventory show")
+    }
+
     func testARecordWhoseCheckInIsOnlyACountIsDatedByTheCount() {
         let contact = ago(1)
         var counted = record("5", checkIn: nil, inventory: contact, contact: contact)
