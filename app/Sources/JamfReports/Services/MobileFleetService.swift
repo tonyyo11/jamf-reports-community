@@ -505,7 +505,10 @@ struct MobileFleetService: Sendable {
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
             SOFAFeedService.load(dataDir: dir).rows)
         snapshot.updateErrors = newest("update-device-failures")
-            .flatMap { BoundedFile.readLogged($0, inside: dir) }
+            .flatMap {
+                BoundedFile.readNewestSnapshotLogged(
+                    $0, kind: ["update-device-failures"], inside: dir)
+            }
             .flatMap(MobileFinding.updateErrors(in:))
         return snapshot
     }

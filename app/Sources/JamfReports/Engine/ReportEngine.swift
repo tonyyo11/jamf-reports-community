@@ -4920,6 +4920,7 @@ struct ReportEngine: Sendable {
             sections: template.htmlSections
         )
         defer { try? FileManager.default.removeItem(at: tmpHTML) }
+        reportSizeRefusals(artifact: "PDF", clearsWhenNone: false, onLine: onLine)
 
         // Apply pagination strategy by injecting CSS page-break rules into the HTML
         // before passing to PDFExporter. WKWebView honors `page-break-after` in print.

@@ -76,10 +76,16 @@ extension HtmlReport {
 
     /// The Needs attention section's line when no rule fires. It says "measured" when most Macs
     /// left a security control unreported, since nothing was seen to need attention there.
-    static func attentionClearSentence(_ fleet: SecurityFleetCounts?) -> String {
+    static func attentionClearSentence(
+        _ fleet: SecurityFleetCounts?, notRead: String? = nil
+    ) -> String {
         let silent = fleet?.mostlyUnreportedControls ?? []
-        guard !silent.isEmpty else { return "Nothing needs attention right now." }
-        return "Nothing measured needs attention right now. " + mostlyUnreportedSentence(silent)
+        // A snapshot that was refused is not a fleet with nothing to report: say what was left out.
+        let lead = notRead == nil ? "right now." : "in the data that was read."
+        let clear = silent.isEmpty
+            ? "Nothing needs attention \(lead)"
+            : "Nothing measured needs attention \(lead) " + mostlyUnreportedSentence(silent)
+        return notRead.map { clear + " Left out of this report: \($0)." } ?? clear
     }
 
     // MARK: - recentFailures
@@ -323,7 +329,10 @@ extension HtmlReport {
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         let rule = config.staleRule
-        guard !computersInventory.isEmpty else { return .omitted("no computers snapshot") }
+        guard !computersInventory.isEmpty else {
+            return .omitted(Self.omission(
+                "no computers snapshot", refused: CoreDashboard.computersKinds))
+        }
         let macs = interventionMacs(computersInventory, now: now, interventions: interventions)
         guard !macs.isEmpty else {
             return .omitted(
@@ -390,7 +399,9 @@ extension HtmlReport {
 
     /// Patch titles with devices on another version, largest gap first.
     func buildPatchQueue(patchStatus: [[String: Any]]) -> HtmlBlock {
-        guard !patchStatus.isEmpty else { return .omitted("no patch-status snapshot") }
+        guard !patchStatus.isEmpty else {
+            return .omitted(Self.omission("no patch-status snapshot", refused: ["patch-status"]))
+        }
         // A row without `on_other` is not behind; the Patching summary reads it the same way.
         let pending = patchStatus.filter { (asInt($0["on_other"]) ?? 0) > 0 }
             .sorted { (asInt($0["on_other"]) ?? 0) > (asInt($1["on_other"]) ?? 0) }
@@ -423,7 +434,9 @@ extension HtmlReport {
     func buildPatchVersionHistory(
         _ versions: [VersionVelocity], dates: VersionDatesRead, now: Date
     ) -> HtmlBlock {
-        guard !versions.isEmpty else { return .omitted("no patch-status history") }
+        guard !versions.isEmpty else {
+            return .omitted(Self.omission("no patch-status history", refused: ["patch-status"]))
+        }
         let summary = PatchVelocityBuilder.summary(versions, now: now)
         var note = ""
         switch dates {
@@ -611,7 +624,10 @@ extension HtmlReport {
     func buildPurchaseCohorts(computersInventory: [[String: Any]]) -> HtmlBlock {
         let dates = computersInventory.map { inventoryPurchaseDate($0) }
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        guard !dates.isEmpty else { return .omitted("no PO dates in the inventory") }
+        guard !dates.isEmpty else {
+            return .omitted(Self.omission(
+                "no PO dates in the inventory", refused: CoreDashboard.computersKinds))
+        }
 
         var byYear: [String: Int] = [:]
         for raw in dates {
@@ -655,7 +671,10 @@ extension HtmlReport {
         title: String,
         value: ([String: Any]) -> String
     ) -> HtmlBlock {
-        guard !computersInventory.isEmpty else { return .omitted("no computers snapshot") }
+        guard !computersInventory.isEmpty else {
+            return .omitted(Self.omission(
+                "no computers snapshot", refused: CoreDashboard.computersKinds))
+        }
         var counts: [String: Int] = [:]
         for item in computersInventory {
             let name = value(item)
@@ -932,7 +951,8 @@ extension HtmlReport {
         // When no detail is present the section must say so honestly.
         guard hasDetailFields || hasProfileDetailFields else {
             return .omitted(classicPolicies.isEmpty
-                ? "no classic-policies snapshot"
+                ? Self.omission(
+                    "no classic-policies snapshot", refused: ["policies", "classic-policies"])
                 : "the classic-policies snapshot lists id and name only; the per-policy detail "
                     + "this analysis needs is not in it")
         }
@@ -947,8 +967,13 @@ extension HtmlReport {
         // "None found — good!" when its specific detail type is absent, even
         // when other detail types are present on the same policy records.
         let hasPolicyGeneralDetail = classicPolicies.contains { $0["general"] != nil }
-        let hasPackageDetail = classicPolicies.contains { $0["package_configuration"] != nil }
-        let hasScriptDetail = classicPolicies.contains { $0["scripts"] != nil }
+        // A refused packages or scripts list is not an empty one: "None found" would be a count.
+        let packagesRefused = BoundedFile.refusalSentence(forAnyOf: ["packages"])
+        let scriptsRefused = BoundedFile.refusalSentence(forAnyOf: ["scripts"])
+        let hasPackageDetail = packagesRefused == nil
+            && classicPolicies.contains { $0["package_configuration"] != nil }
+        let hasScriptDetail = scriptsRefused == nil
+            && classicPolicies.contains { $0["scripts"] != nil }
 
         let categories: [(String, String, [String], Bool)] = [
             ("Disabled Policies",  "disabled-policies",   disabled,         hasPolicyGeneralDetail),
@@ -987,7 +1012,9 @@ extension HtmlReport {
             let body: String
             if !hasData {
                 body = f.emptyState(
-                    "Per-policy/profile detail not present in this snapshot."
+                    (tabID == "unused-packages" ? packagesRefused : nil)
+                        ?? (tabID == "unused-scripts" ? scriptsRefused : nil)
+                        ?? "Per-policy/profile detail not present in this snapshot."
                 )
             } else if items.isEmpty {
                 body = "<p class=\"cleanup-ok\">None found — good!</p>"

@@ -273,6 +273,17 @@ final class RefusedNewestSnapshotTests: XCTestCase {
         XCTAssertFalse(inputs.auditNotRead)
     }
 
+    /// A newer empty list under one spelling is the file the rows came from; an older `null`
+    /// under the other is not read at all, so it cannot make the audit "not read". (The test
+    /// above has a row, so it passes whichever spelling the note asks.)
+    func testANewerEmptyAuditFindingsListIsNotCalledUnreadByAnOlderNullAudit() throws {
+        try save("audit", "null", stamp: "20261201T060000")
+        try save("audit-findings", "[]", stamp: "20261202T060000")
+        let inputs = try report().loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.auditFindings.isEmpty)
+        XCTAssertFalse(inputs.auditNotRead)
+    }
+
     /// The other way round: the newest of the two is the `null` one, so it was not read.
     func testANullAuditNewerThanAuditFindingsIsNamedAsNotRead() throws {
         try save("audit-findings", "[{\"name\":\"No FileVault\"}]", stamp: "20261201T060000")

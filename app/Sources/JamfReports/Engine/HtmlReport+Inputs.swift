@@ -497,26 +497,28 @@ extension HtmlReport {
             computersMaxAgeHours: ReportConfig.cacheAgeHours(config))
     }
 
+    /// The catalog's object kinds, each under every spelling the report reads it by.
+    static let catalogKinds: [(label: String, kinds: [String])] = [
+        ("Software Titles", ["software-installs"]),
+        ("Extension Attributes", ["computer-extension-attributes"]),
+        ("Policies", ["policies", "classic-policies"]),
+        ("Smart Groups", ["smart-computer-groups", "computer-smart-groups", "smart-groups"]),
+        ("Scripts", ["scripts"]),
+        ("Packages", ["packages"]),
+        ("Categories", ["categories"]),
+        ("ADE Instances", [
+            "device-enrollment-instances", "classic-device-enrollments", "device-enrollments",
+        ]),
+        ("Sites", ["sites"]),
+        ("Buildings", ["buildings"]),
+        ("Departments", ["departments"]),
+        ("iOS Profiles", ["classic-ios-profiles", "ios-profiles"]),
+    ]
+
     /// Object counts for the catalog: software titles, EAs, policies, groups and the rest,
     /// the kinds with at least one object.
     private func catalogCounts() -> [(label: String, count: Int)] {
-        let kinds: [(String, [String])] = [
-            ("Software Titles", ["software-installs"]),
-            ("Extension Attributes", ["computer-extension-attributes"]),
-            ("Policies", ["policies", "classic-policies"]),
-            ("Smart Groups", ["smart-computer-groups", "computer-smart-groups", "smart-groups"]),
-            ("Scripts", ["scripts"]),
-            ("Packages", ["packages"]),
-            ("Categories", ["categories"]),
-            ("ADE Instances", [
-                "device-enrollment-instances", "classic-device-enrollments", "device-enrollments",
-            ]),
-            ("Sites", ["sites"]),
-            ("Buildings", ["buildings"]),
-            ("Departments", ["departments"]),
-            ("iOS Profiles", ["classic-ios-profiles", "ios-profiles"]),
-        ]
-        return kinds.compactMap { label, names in
+        Self.catalogKinds.compactMap { label, names in
             let count = loadJSONList(kinds: names).count
             return count > 0 ? (label, count) : nil
         }

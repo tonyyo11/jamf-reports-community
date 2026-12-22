@@ -94,6 +94,22 @@ final class MobileFindingsTests: XCTestCase {
         return (snapshot, snapshot.findingContext(staleDays: 30, now: now))
     }
 
+    /// The update scan the findings read is the newest `update-device-failures` file; one a read
+    /// refused is recorded under that kind, so a report says it was not read rather than that no
+    /// device has update errors.
+    func testARefusedNewestUpdateScanIsRecordedUnderItsKind() throws {
+        try write(try rows(), scan: false)
+        try FileManager.default.createDirectory(
+            at: dataDir.appendingPathComponent(
+                "update-device-failures/update-device-failures_2026-10-18T120000000000.json"),
+            withIntermediateDirectories: true)
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertNil(snapshot.updateErrors)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["update-device-failures"])
+    }
+
     private func finding(_ f: MobileFinding, in list: [AuditFinding]) -> AuditFinding? {
         list.first { $0.mobileFilter == f.rawValue }
     }

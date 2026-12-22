@@ -12,6 +12,7 @@ final class CoreDashboardSnapshotCacheTests: XCTestCase {
     }
 
     override func tearDown() {
+        BoundedFile.resetSizeRefusals()
         try? FileManager.default.removeItem(at: root)
         super.tearDown()
     }
