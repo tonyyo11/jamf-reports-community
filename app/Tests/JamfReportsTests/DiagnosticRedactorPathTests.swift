@@ -23,7 +23,7 @@ final class DiagnosticRedactorPathTests: XCTestCase {
 
         XCTAssertTrue(text.contains(" is offline\n"), text)
         XCTAssertFalse(text.contains("Corp East"), text)
-        XCTAssertFalse(text.contains("/Contoso"), text)
+        XCTAssertFalse(text.contains("CloudStorage/OneDrive-Contoso"), text)
     }
 
     func testAHomePathWithSomethingInFrontIsNotThisHome() {

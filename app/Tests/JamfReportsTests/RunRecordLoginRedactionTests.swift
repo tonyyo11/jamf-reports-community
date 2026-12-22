@@ -124,6 +124,8 @@ final class RunRecordLoginRedactionTests: XCTestCase {
 
         XCTAssertFalse(text.contains("acme-protect"), text)
         XCTAssertFalse(text.contains("qqqqqqqqqq"), text)
+        XCTAssertTrue(text.contains("[REDACTED_PROTECT_LOGIN] token expired"), text)
+        XCTAssertTrue(text.contains("(profile REDACTED_PLATFORM_LOGIN)"), text)
     }
 
     /// The attention items other Macs read from a status file hide the same logins.
@@ -135,7 +137,7 @@ final class RunRecordLoginRedactionTests: XCTestCase {
 
         let message = AttentionItem.sanitized("profile 'abc' not found", profile: "ws-name")
 
-        XCTAssertFalse(message.contains("abc"), message)
+        XCTAssertEqual(message, "profile 'REDACTED_PROTECT_LOGIN' not found")
     }
 
     /// A short login is often an ordinary word too: only a line that names it hides it, and
@@ -214,6 +216,16 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertEqual(log, "[error] profile 'REDACTED_PROTECT_LOGIN' not found\n")
     }
 
+    /// Run History reads the refusal line by its exact text, so no login rewrites it.
+    func testTheRefusalLineKeepsItsWordsWhenALoginIsOneOfThem() throws {
+        let text = try record(
+            [ScheduledRunRecorder.refusedLine, "[info] as guard"],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: guard\n")
+
+        XCTAssertTrue(text.contains(ScheduledRunRecorder.refusedLine), text)
+        XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
+    }
+
     /// A main-actor caller reads the list off the actor and hands it to the record.
     func testARecordUsesTheListItIsHanded() async throws {
         let folder = try workspace(config: "profiles:\n  jamf_pro: ws-name\n")
@@ -239,7 +251,8 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         let appSupport = root.appendingPathComponent(".app-support", isDirectory: true)
         try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
         let pin = try XCTUnwrap(SharedConfigPin.current(
-            fromYAML: "profiles:\n  jamf_pro: ws-name\n  protect: pinned-protect\n",
+            fromYAML: "profiles:\n  jamf_pro: ws-name\n  protect: pinned-protect\n"
+                + "  platform: abc\n",
             profile: "ws-name"))
         try SharedConfigPin.save(pin, profile: "ws-name", appSupport: appSupport)
 
@@ -247,5 +260,10 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             .seedLogins(workspace: "ws-name")
 
         XCTAssertTrue(logins.contains("pinned-protect"), "\(logins)")
+        let shared = LogRedactor.redactedForSharing(
+            "[info] as pinned-protect, then as abc", profile: "ws-name",
+            scopeIDs: { _ in [] }, serverHosts: { _ in [] })
+        XCTAssertFalse(shared.contains("pinned-protect"), shared)
+        XCTAssertTrue(shared.hasSuffix("then as REDACTED_PLATFORM_LOGIN"), shared)
     }
 }

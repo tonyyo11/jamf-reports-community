@@ -118,12 +118,23 @@ final class CLIBridgeConfigErrorTextTests: XCTestCase {
         let files = try XCTUnwrap(
             fileManager.enumerator(at: sources, includingPropertiesForKeys: nil))
         var users: [String] = []
+        var unreadable: [String: Int] = [:]
         for case let url as URL in files where url.pathExtension == "swift" {
-            if try String(contentsOf: url, encoding: .utf8).contains("ConfigLoader.logText(") {
-                users.append(url.lastPathComponent)
-            }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            if text.contains("ConfigLoader.logText(") { users.append(url.lastPathComponent) }
+            let count = text.components(separatedBy: "unreadableText(").count - 1
+            if count > 0 { unreadable[url.lastPathComponent] = count }
         }
         XCTAssertEqual(users.sorted(), [])
+        // A message that goes back to naming the file drops its file below this count.
+        let callers = [
+            "HeadlessRun.swift": 3, "WorkspaceStore+Refresh.swift": 1, "SharedConfigPin.swift": 1,
+            "WorkspacePaths.swift": 1, "SecurityCloudPartModel.swift": 2, "ProBackup.swift": 1,
+            "ExistingCLISetupFlow.swift": 1, "CLIBridge.swift": 3, "ReportEngine.swift": 1,
+            "ScheduledRunSignals.swift": 1,
+        ]
+        let short = callers.filter { unreadable[$0.key, default: 0] < $0.value }.keys.sorted()
+        XCTAssertEqual(short, [], "\(unreadable)")
     }
 
     private func makeWorkspace(_ name: String) throws -> URL {

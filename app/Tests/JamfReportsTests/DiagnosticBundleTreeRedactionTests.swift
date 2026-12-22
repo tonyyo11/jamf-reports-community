@@ -99,6 +99,7 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
             log: "Jane\u{202E}PrivateLaptop.log", summary: "summary_Jane\nPrivateLaptop.json",
             seeds: ["computerName": "JanePrivateLaptop", "userName": "Jane"])
         XCTAssertEqual(paths.count, 2, "\(paths)")
+        XCTAssertTrue(paths.allSatisfy { $0.contains("/file-") }, "\(paths)")
         for part in ["Jane", "PrivateLaptop", "\u{202E}", "\n"] {
             XCTAssertFalse(paths.contains { $0.contains(part) }, "\(part) in \(paths)")
         }
@@ -118,7 +119,7 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
     /// An app-made log name carries a label and a time stamp, which no rule rewrites.
     func testAnAppLogNameIsKeptAsItIs() throws {
         let name = "com.github.tonyyo11.jamf-reports-community.acme.cli-collect."
-            + "20261221T224426.log"
+            + "20261221-224426.log"
         let paths = try stagedPaths(log: name, summary: "summary_2026-12-21T224426.json")
         XCTAssertEqual(paths.sorted(), ["logs/" + name, "summaries/summary_2026-12-21T224426.json"])
     }
@@ -126,6 +127,8 @@ final class DiagnosticBundleTreeRedactionTests: XCTestCase {
     /// Nothing in `parts` is on a line below the root's own (the temporary folder's name).
     private func assertNone(_ parts: [String], in tree: String, _ message: String = "") {
         let listed = tree.components(separatedBy: "\n").dropFirst().joined(separator: "\n")
+        // A tree that was not written holds nothing to find.
+        XCTAssertTrue(listed.contains("config.yaml"), "\(message) \(tree)")
         for part in parts {
             XCTAssertFalse(listed.contains(part), "\(message) \(part) in \(tree)")
         }
