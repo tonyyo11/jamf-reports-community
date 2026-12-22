@@ -142,6 +142,16 @@ struct NotificationsCard: View {
         }
     }
 
+    /// The form's config as this Mac may send it: held to the pin like every scheduled send, so
+    /// a webhook URL another Mac wrote into config.yaml (the secure field hides it) is not posted
+    /// to before it is confirmed. A URL typed here is saved first, which confirms it. Nil: nothing
+    /// is sent.
+    nonisolated static func testSendConfig(
+        _ form: NotifyConfig, profile: String, appSupport: URL = AppSupport.directory()
+    ) -> NotifyConfig? {
+        SharedConfigPin.effectiveNotify(form, profile: profile, appSupport: appSupport)
+    }
+
     /// A `NotifyConfig` built from the CURRENT form values, so the test-send uses
     /// the in-progress URL even before it round-trips to disk.
     private var currentNotifyConfig: NotifyConfig {
@@ -270,14 +280,24 @@ struct NotificationsCard: View {
     }
 
     private func sendTestNotification() async {
+        // A URL typed a moment ago is written, and so confirmed, before the test reads the pin.
+        flushNotifySave()
         notifyTesting = true
         notifyTestResult = nil
         let profile = profile
+        let form = currentNotifyConfig
+        guard let notify = await Task.detached(operation: {
+            Self.testSendConfig(form, profile: profile)
+        }).value else {
+            notifyTesting = false
+            notifyTestResult = L("Not sent: this Mac holds back the webhook URL in config.yaml until you confirm it in Config Doctor. Type the URL here to use a new one.")
+            return
+        }
         let organization = await Task.detached { WebhookNotifier.organization(profile: profile) }
             .value
         // Webhook cards stay English whatever the app's language.
         let delivered = await WebhookNotifier.send(
-            config: currentNotifyConfig,
+            config: notify,
             title: "Test notification",
             facts: [
                 .init(label: "Profile", value: profile),

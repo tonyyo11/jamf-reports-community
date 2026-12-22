@@ -120287,6 +120287,46 @@
         }
       }
     },
+    "Not sent: this Mac holds back the webhook URL in config.yaml until you confirm it in Config Doctor. Type the URL here to use a new one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Dieser Mac hält die Webhook-URL aus config.yaml zurück, bis Sie sie in Config Doctor bestätigen. Geben Sie die URL hier ein, um eine neue zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió: este Mac retiene la URL del webhook de config.yaml hasta que la confirme en Config Doctor. Escriba aquí la URL para usar una nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : ce Mac retient l’URL du webhook de config.yaml tant que vous ne l’avez pas confirmée dans Config Doctor. Saisissez l’URL ici pour en utiliser une nouvelle."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviato: questo Mac trattiene l’URL del webhook di config.yaml finché non la conferma in Config Doctor. Digiti qui l’URL per usarne uno nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信しませんでした。config.yaml の Webhook URL は、Config Doctor で確認するまでこのMacが保留します。新しい URL を使うには、ここに URL を入力してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não enviado: este Mac retém a URL do webhook de config.yaml até você confirmá-la no Config Doctor. Digite a URL aqui para usar uma nova."
+          }
+        }
+      }
+    },
     "Not set" : {
       "localizations" : {
         "de" : {
