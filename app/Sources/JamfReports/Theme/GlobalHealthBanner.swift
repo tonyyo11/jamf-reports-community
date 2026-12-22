@@ -344,13 +344,18 @@ struct GlobalHealthBanner: View {
             )
         }
         // Hand-built schedules do not run and the background item is left as it is until the
-        // file reads: the same weight as a linked automation folder.
+        // file reads: the same weight as a linked automation folder. It outranks "Automation is
+        // off" (both open Automation), so that fact goes in the detail instead of waiting.
         if let scheduleStoreUnreadable {
+            let off = automation.contains { $0.kind == .tickerDisabled }
             return Headline(
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
                 text: L("schedules.json could not be read"),
-                detail: L("""
+                detail: off ? L("""
+                    \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run, \
+                    and JamfReports is not allowed to run in the background.
+                    """) : L("""
                     \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run \
                     and the background item is left as it is.
                     """)
