@@ -143,7 +143,9 @@ extension ConfigDoctorService {
             severity: .warn,
             title: L("Few Jamf Protect computers match this environment"),
             detail: L("\(matched.met) of \(matched.of) identified Jamf Protect computers match this environment's inventory ('\(name)' against \(product))."),
-            hint: L("The Protect profile may belong to another environment, Protect may be installed on Macs this \(product) does not manage, or the two products may report different hardware identifiers.")
+            // `check` hides the login in the detail, so the hint says which key to open.
+            hint: L("Check \(environment.protectKey) in config.yaml.") + " "
+                + L("The Protect profile may belong to another environment, Protect may be installed on Macs this \(product) does not manage, or the two products may report different hardware identifiers.")
         )]
     }
 

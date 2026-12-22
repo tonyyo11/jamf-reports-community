@@ -336,6 +336,22 @@ final class EnvironmentDoctorRowsTests: XCTestCase {
         }
     }
 
+    /// `check` hides the logins these rows are about, so each one names the key to open.
+    func testTheRowsAboutAWrongLoginNameTheKeyToOpen() throws {
+        let block = "profiles:\n  jamf_pro: ws\n  protect: ws-P\n"
+        let (e, _) = try env(block)
+        let unknown = try XCTUnwrap(
+            ConfigDoctorService.unknownSlotProfileRows(environment: e, listed: ["ws"]).first)
+        XCTAssertTrue(unknown.title.contains("profiles.protect"), unknown.title)
+        let match = try XCTUnwrap(matchRows(block, 1, of: 8).first)
+        XCTAssertTrue(match.hint?.contains("Check profiles.protect in config.yaml.") == true,
+                      match.hint ?? "")
+        let (_, legacy) = try env("jamf_cli:\n  profile: other\n")
+        let owner = try XCTUnwrap(
+            ConfigDoctorService.profileOwnerRows(profile: "ws", config: legacy).first)
+        XCTAssertTrue(owner.title.contains("jamf_cli.profile"), owner.title)
+    }
+
     func testProtectMatchRowNamesCountsProfileAndProductWithoutIdentifiers() throws {
         let row = try XCTUnwrap(matchRows(
             "profiles:\n  jamf_school: ws\n  protect: ws-P\n", 1, of: 8).first)
