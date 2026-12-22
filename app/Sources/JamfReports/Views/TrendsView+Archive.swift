@@ -137,7 +137,10 @@ extension TrendsView {
         workspaceStore.globalStatus = "collect + generate · \(profile)"
         // Status-bar race guard — see AuditView.runAudit comment.
         do {
-            let exit = try await bridge.collectThenGenerate(profile: profile) { [weak workspaceStore] line in
+            var collectExit: Int32?
+            let exit = try await bridge.collectThenGenerate(
+                profile: profile, collectStopped: { collectExit = $0 }
+            ) { [weak workspaceStore] line in
                 Task { @MainActor in
                     guard let workspaceStore, self.isArchiving else { return }
                     workspaceStore.globalStatus = line.text
@@ -154,7 +157,8 @@ extension TrendsView {
                 // was the last surviving main-thread scan).
                 reloadCount += 1
             } else {
-                workspaceStore.toast = Toast(message: L("Archive failed · exit \(exit)"), style: .danger)
+                workspaceStore.toast = Toast(
+                    message: L("Archive failed · exit \(collectExit ?? exit)"), style: .danger)
             }
         } catch {
             isArchiving = false

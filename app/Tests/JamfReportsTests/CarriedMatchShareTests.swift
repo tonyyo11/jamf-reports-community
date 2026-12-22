@@ -196,6 +196,18 @@ final class CarriedMatchShareTests: XCTestCase {
             "the baseline was measured that day, so it still counts")
     }
 
+    /// A rule that waits is named in Run History, once per rule, and only while its share is kept.
+    func testARuleWaitingOnAKeptShareIsNamedInTheRunLog() {
+        let rules = [below("protect_matched_pct"), below("file_vault_pct")]
+        let kept = day(protect: .init(met: 1, of: 2), carried: CarriedMatches(protect: true))
+        XCTAssertEqual(ScheduledRunSignals.waitingRuleLines(rules: rules, current: kept), [
+            "[info] alert rule for protect_matched_pct is waiting: its share was kept from "
+                + "an earlier run today and no run has measured it since.",
+        ])
+        let measured = day(protect: .init(met: 1, of: 2))
+        XCTAssertTrue(ScheduledRunSignals.waitingRuleLines(rules: rules, current: measured).isEmpty)
+    }
+
     func testASkippedRuleReturnsNoHitAndFiresOnceTheShareIsMeasured() {
         let rules = [below("protect_matched_pct")]
         let kept = day(

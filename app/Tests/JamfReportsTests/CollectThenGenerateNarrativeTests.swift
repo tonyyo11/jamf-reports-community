@@ -46,12 +46,15 @@ final class CollectThenGenerateNarrativeTests: XCTestCase {
     func testACollectsPartialExitIsAFailureNotAReportWithFailedSheets() async throws {
         holdingATemporaryLock()
         let events = Events()
+        var stopped: Int32?
         let exit = try await CLIBridge.runCollectThenGenerate(
             collect: { events.log.append("collect"); return CLIBridge.exitCodePartialFailure },
             narrative: { events.log.append("narrative"); return "unused" },
+            collectStopped: { stopped = $0 },
             generate: { events.log.append("generate: \($0 ?? "nil")"); return 0 }
         )
         XCTAssertEqual(exit, 1)
+        XCTAssertEqual(stopped, CLIBridge.exitCodePartialFailure, "the message names the collect's own")
         XCTAssertFalse(CLIBridge.reportWasWritten(exit: exit))
         XCTAssertEqual(events.log, ["collect"])
     }

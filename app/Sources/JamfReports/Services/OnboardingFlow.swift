@@ -1072,6 +1072,12 @@ final class OnboardingFlow {
         String, Date, @escaping @Sendable (CLIBridge.LogLine) -> Void
     ) async throws -> Int32
 
+    /// Whether the first report's pill says PARTIAL: a workbook written without some sheets
+    /// (exit 7). Any other nonzero exit is the exit code itself.
+    nonisolated static func isPartialReport(exit: Int32) -> Bool {
+        exit != 0 && CLIBridge.reportWasWritten(exit: exit)
+    }
+
     /// Runs the first report. The Jamf Pro path collects (refresh + inventory
     /// tiers only) before generating, so a fresh workspace with no CSV has
     /// cached data to render — `generate` alone throws `noCachedData` on a
@@ -1131,7 +1137,8 @@ final class OnboardingFlow {
         guard collectExit == 0 else {
             let failure = CLIBridge.collectFailureExit(collectExit)
             firstReportExitCode = failure
-            lastError = L("Collect exited \(failure) — check the log above.")
+            // The pill reads the run's verdict (`failure`); the note names the collect's own exit.
+            lastError = L("Collect exited \(collectExit) — check the log above.")
             return
         }
 

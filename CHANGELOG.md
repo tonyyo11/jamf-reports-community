@@ -337,6 +337,8 @@ versions in this repository map to git tags.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.
 - The Check-in Health list keeps, for a Mac on two rows, the row that checked in last, as the HTML report's list does; it kept the first.
+- A collect that finished part of its work (exit 7) is now named as exit 7 in the Overview and Archive messages, the Generate sheet and the first-report note, not as exit 1.
+- A scheduled run's log now names a metric alert rule that is waiting because its Protect or Security Cloud share was kept from an earlier run.
 - A workspace named like a run marker (partial, warn, error) no longer removes that marker from shared logs.
 - Shared logs, diagnostic bundles and check output hide the organisation in a cloud folder's name and a home folder outside /Users.
 - The diagnostic bundle keeps both of two files whose names are redacted to the same words.
