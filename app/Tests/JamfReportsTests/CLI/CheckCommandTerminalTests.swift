@@ -95,6 +95,81 @@ final class CheckCommandTerminalTests: XCTestCase {
         XCTAssertTrue(shown.contains("/Jamf-Reports/acme-prod/jamf-cli-data is empty"), shown)
     }
 
+    /// `check --json` is kept by a CI log and pasted into issues as the text is, so a finding's
+    /// title, detail and fix mask the home folder's user name the same way. The key a script
+    /// reads (`id`), the profile and the workspace names an operator reads it for stay.
+    func testAHomePathInACheckJSONFindingIsMaskedLikeACheckLine() throws {
+        let report = DoctorReport(rows: [
+            DoctorRow(
+                id: "path.test", severity: .warn, title: "Folder /Users/jdoe.admin/Reports",
+                detail: "/Users/jdoe.admin/Jamf-Reports/acme-prod/jamf-cli-data is empty",
+                hint: "look in /Users/jdoe.admin/Jamf-Reports/acme-prod"),
+            DoctorRow(id: "plain.test", severity: .suggest, title: "T", detail: "d", hint: nil),
+        ])
+        let text = try CheckJSON.document(profile: "acme-prod", report: report)
+        XCTAssertFalse(text.contains("jdoe"), text)
+        let object = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        XCTAssertEqual(object["profile"] as? String, "acme-prod")
+        let findings = try XCTUnwrap(object["findings"] as? [[String: Any]])
+        let first = try XCTUnwrap(findings.first)
+        XCTAssertEqual(first["id"] as? String, "path.test")
+        for key in ["title", "detail", "fix"] {
+            XCTAssertTrue((first[key] as? String)?.contains("/Users/user-") == true, "\(key)")
+        }
+        XCTAssertTrue(
+            (first["detail"] as? String)?.contains("/Jamf-Reports/acme-prod/jamf-cli-data is empty")
+                == true, "the workspace name stays")
+        XCTAssertTrue(findings[1]["fix"] is NSNull, "no repair stays null")
+    }
+
+    /// The JSON encoder escapes ESC and the other C0 controls and nothing more, so a
+    /// right-to-left override in a peer's name would reach a file raw; each is written out as
+    /// text, as `check` lines do. The `id` is built from the same names, so it is cleaned too.
+    func testAHostileNameInACheckJSONFindingIsWrittenOutAsText() throws {
+        let report = DoctorReport(rows: [DoctorRow(
+            id: "custom_ea.\(Self.hostile).true_value", severity: .warn,
+            title: "EA \(Self.hostile)", detail: "no values for \(Self.hostile)",
+            hint: "check \(Self.hostile)")])
+        let text = try CheckJSON.document(profile: "acme", report: report)
+        for scalar in ["\u{1B}", "\u{07}", "\u{202E}"] {
+            XCTAssertFalse(text.contains(scalar), "a raw control or override character")
+        }
+        let object = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let first = try XCTUnwrap((object["findings"] as? [[String: Any]])?.first)
+        for key in ["id", "title", "detail", "fix"] {
+            XCTAssertTrue((first[key] as? String)?.contains("\\u202e") == true, "\(key)")
+        }
+    }
+
+    /// `check --json` goes out through `CLIRun.write`, as the text path does, to a pipe (what a
+    /// CI step captures) and to a terminal, and arrives with no raw control or override
+    /// character and one line feed after the document.
+    func testCheckJSONReachesAPipeAndATerminalWithNoRawHostileCharacter() throws {
+        let hostileReport = DoctorReport(rows: [DoctorRow(
+            id: "custom_ea.\(Self.hostile).true_value", severity: .warn,
+            title: "EA \(Self.hostile)", detail: "no values for \(Self.hostile)",
+            hint: "check \(Self.hostile)")])
+        let pipe = Pipe()
+        try CheckJSON.write(profile: "acme", report: hostileReport, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let piped = String(decoding: try XCTUnwrap(try pipe.fileHandleForReading.readToEnd()),
+                           as: UTF8.self)
+        let shown = try onATerminal { try? CheckJSON.write(
+            profile: "acme", report: hostileReport, to: $0) }
+        for (name, text) in [("pipe", piped), ("terminal", shown)] {
+            for scalar in ["\u{1B}", "\u{07}", "\u{202E}"] {
+                XCTAssertFalse(text.contains(scalar), "\(name) got a raw control or override")
+            }
+            XCTAssertTrue(text.contains("\"findings\""), "\(name): the document is written")
+            // A pseudo-terminal turns the line feed into CR LF.
+            let ended = text.hasSuffix("}\n") || text.hasSuffix("}\r\n")
+            XCTAssertTrue(ended, "\(name): the document ends in a line")
+        }
+        XCTAssertNotNil(try JSONSerialization.jsonObject(with: Data(piped.utf8)))
+    }
+
     /// The masking is in the one writer every `check` line passes, not in each line that
     /// happens to name a path: the three lines that print `configURL.path` and `dataDir.path`
     /// and every row's detail share it.
@@ -122,6 +197,27 @@ final class CheckCommandTerminalTests: XCTestCase {
     /// folder, and a bare `print` is buffered while the writer is not, so one stray line also
     /// comes out of order when stdout is a pipe.
     func testNoCheckCommandLineIsABarePrintOrFputs() throws {
+        let command = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/CLI/UtilityCommands.swift"),
+            encoding: .utf8)
+        // `check --json` is the command's own output, not a `runCheck` line.
+        let checkStart = try XCTUnwrap(command.range(of: "struct Check: AsyncParsableCommand"))
+        let checkEnd = try XCTUnwrap(
+            command.range(of: "\n}\n", range: checkStart.upperBound..<command.endIndex))
+        let checkJSON = try XCTUnwrap(command.range(of: "struct CheckJSON: Encodable"))
+        let jsonEnd = try XCTUnwrap(
+            command.range(of: "\n}\n", range: checkJSON.upperBound..<command.endIndex))
+        let checkBody = command[checkStart.lowerBound..<checkEnd.lowerBound]
+        XCTAssertTrue(checkBody.contains("CheckJSON.write"), "check --json uses the writer")
+        for line in (checkBody + command[checkJSON.lowerBound..<jsonEnd.lowerBound])
+            .split(separator: "\n") {
+            XCTAssertFalse(
+                line.contains("print(") || line.contains("fputs("),
+                "a check --json line written without the terminal writer: \(line)")
+        }
         let source = try String(
             contentsOf: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent()

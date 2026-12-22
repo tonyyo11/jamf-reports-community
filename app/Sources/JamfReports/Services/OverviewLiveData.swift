@@ -108,6 +108,25 @@ enum OverviewLiveDataLoader {
     /// Rules kept for the drill-down; the card shows the first six.
     static let rulesKept = 50
 
+    /// Why no section can be read: no workspace, or a data folder the path rules refuse, which
+    /// is not a workspace that "isn't set up".
+    private static func noDataFolder(
+        _ refusal: Result<URL, WorkspacePaths.DataDirRefusal>?
+    ) -> OverviewUnavailable {
+        switch refusal {
+        case nil, .success?:
+            OverviewUnavailable(reason: L("This profile's workspace isn't set up yet."))
+        case .failure(.folderNotUsed)?:
+            OverviewUnavailable(
+                reason: L("The data folder config.yaml names is not used on this Mac; Config Doctor says why"),
+                remedy: .config)
+        case .failure(.configUnreadable)?:
+            OverviewUnavailable(
+                reason: L("config.yaml could not be read, so the data folder is not known; Config Doctor says why"),
+                remedy: .config)
+        }
+    }
+
     /// Only `sections` are read, so a hidden Recent Activity never pays for
     /// the device inventory. Nonisolated async, so it runs off the main actor
     /// but in the caller's task: cancelling that task throws `CancellationError`
@@ -123,8 +142,12 @@ enum OverviewLiveDataLoader {
         var data = OverviewLiveData()
         let wanted = sections.intersection(OverviewLiveData.sections)
         guard !wanted.isEmpty else { return data }
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            let why = OverviewUnavailable(reason: L("This profile's workspace isn't set up yet."))
+        let dataDir: URL
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let dir)?:
+            dataDir = dir
+        case let refusal:
+            let why = noDataFolder(refusal)
             for section in wanted { data.unavailable[section] = why }
             return data
         }
@@ -191,7 +214,7 @@ enum OverviewLiveDataLoader {
         data.osVersionCount = built.versions
     }
 
-    private static func loadFailingRules(
+    static func loadFailingRules(
         into data: inout OverviewLiveData,
         benchmarks: ComplianceBenchmarksService.Snapshot,
         baseline: ComplianceBaselineConfig?,
@@ -207,6 +230,13 @@ enum OverviewLiveDataLoader {
             return
         }
         guard let baseline, let listColumn = baseline.failuresListColumn else {
+            // A benchmarks read that failed is not "collect Compliance Benchmarks".
+            if let failure = benchmarks.loadError {
+                data.unavailable[.topFailingRules] = OverviewUnavailable(
+                    reason: ComplianceBenchmarksService.text(for: failure),
+                    remedy: failure.rerunCollectionHelps ? .sources : .config)
+                return
+            }
             data.unavailable[.topFailingRules] = OverviewUnavailable(
                 reason: L("Map your compliance failures-list extension attribute (compliance.failures_list_column) in Config, or collect Compliance Benchmarks with a Jamf Platform API profile."),
                 remedy: .config)

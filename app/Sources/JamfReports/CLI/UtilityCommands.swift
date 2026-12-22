@@ -164,7 +164,7 @@ struct Check: AsyncParsableCommand {
         // (config decoded, snapshot counts) are narration for a human reading
         // a terminal; a machine wants the findings and the verdict.
         let report = ConfigDoctorService.run(profile: profile)
-        print(try CheckJSON.document(profile: profile, report: report))
+        try CheckJSON.write(profile: profile, report: report, to: .standardOutput)
         Foundation.exit(report.failCount > 0 ? 1 : 0)
     }
 }
@@ -246,13 +246,27 @@ struct CheckJSON: Encodable {
     let counts: Counts
     let findings: [Finding]
 
+    /// `document` and a line feed on `stream`, through the writer the text path uses.
+    static func write(profile: String, report: DoctorReport, to stream: FileHandle) throws {
+        CLIRun.write(try document(profile: profile, report: report) + "\n", to: stream)
+    }
+
     /// The document `check --json` prints for a Doctor report: its failures, warnings and
-    /// suggestions with a fix each, and the verdict.
+    /// suggestions with a fix each, and the verdict. The text a row carries is masked as a
+    /// `check` line is (the home folder's user name, a host, an address; no profile seeded), since
+    /// a CI log or an issue keeps this document too. The encoder escapes only the C0 controls, not
+    /// a right-to-left override or a zero-width character in a name from a peer's file, and
+    /// `CLIRun.write` cleans only what goes to a terminal, so every string here, the `id` a script
+    /// reads included (it is built from EA, agent and baseline names), goes through `terminalSafe`
+    /// as a `check` line does, to a pipe or file as well; its `\uNNNN` text is still valid JSON.
     static func document(profile: String, report: DoctorReport) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        func shared(_ text: String) -> String {
+            CLIRun.terminalSafe(LogRedactor.redactedForSharing(text, profile: nil))
+        }
         let payload = CheckJSON(
-            profile: profile,
+            profile: CLIRun.terminalSafe(profile),
             passed: report.failCount == 0,
             counts: .init(
                 pass: report.passCount, suggest: report.suggestCount,
@@ -262,8 +276,9 @@ struct CheckJSON: Encodable {
                 .filter { $0.severity != .pass }
                 .map {
                     Finding(
-                        id: $0.id, severity: $0.severity.rawValue,
-                        title: $0.title, detail: $0.detail, fix: $0.hint
+                        id: CLIRun.terminalSafe($0.id), severity: $0.severity.rawValue,
+                        title: shared($0.title), detail: shared($0.detail),
+                        fix: $0.hint.map(shared)
                     )
                 }
         )

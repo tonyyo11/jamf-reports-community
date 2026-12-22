@@ -29,4 +29,9 @@ enum PostureReadFailure: Equatable, Sendable {
         case .configUnreadable, .folderNotUsed: false
         }
     }
+
+    /// The commands under an error card for this failure: the repair a person can do, if any.
+    var errorCommands: [String] {
+        rerunCollectionHelps ? [L("Re-run collection from Data Sources, then Refresh.")] : []
+    }
 }

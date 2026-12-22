@@ -253,6 +253,36 @@ struct LocalizationCatalogTests {
         }
     }
 
+    /// The glossary's Spanish for "benchmark" is "referencia de control", and the screen is titled
+    /// that way; a label, sentence or caption that kept the English word reads as another thing.
+    /// Jamf's own area and permission name "Compliance Benchmarks" (beside Blueprints and DDM, in
+    /// four sentences) and the config key `platform.compliance_benchmarks` stay English.
+    /// The glossary term for a benchmark is the translated phrase in Spanish and French, not the
+    /// English word.
+    @Test func spanishAndFrenchUseTheGlossaryTermForBenchmark() {
+        let jamfNameKeys = [
+            "2. Scope level: Platform environment", "Environment is the level to use",
+            "The recommended way to connect Jamf Cloud", "This profile's Jamf Account integration",
+        ]
+        var offenders: [String] = []
+        for entry in Self.translatable {
+            for language in ["es", "fr"] {
+                for unit in entry.units[language] ?? [] {
+                    var text = unit.value.replacingOccurrences(
+                        of: "platform.compliance_benchmarks", with: "")
+                    if jamfNameKeys.contains(where: entry.key.hasPrefix) {
+                        text = text.replacingOccurrences(of: "Compliance Benchmarks", with: "")
+                    }
+                    if text.range(of: "benchmark", options: .caseInsensitive) != nil {
+                        offenders.append(
+                            "\(language) \(entry.key.prefix(60)): \(unit.value.prefix(80))")
+                    }
+                }
+            }
+        }
+        #expect(offenders.isEmpty, "\(offenders.count) say benchmark, first: \(offenders.prefix(5))")
+    }
+
     /// "Altro %lld non ha…" is a count with no noun, which Italian does not read as one more Mac.
     /// Every "N more" line about Macs (no Jamf binary, no usable date, out of contact) names it.
     @Test func italianCountsOfMoreMacsNameTheMac() {

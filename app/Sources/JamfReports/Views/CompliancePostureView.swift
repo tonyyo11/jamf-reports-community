@@ -51,12 +51,6 @@ struct CompliancePostureView: View {
         snapshot.loadError == nil
     }
 
-    /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
-    static func errorCommands(_ failure: PostureReadFailure) -> [String] {
-        failure.rerunCollectionHelps
-            ? [L("Re-run collection from Data Sources, then Refresh.")] : []
-    }
-
     var body: some View {
         PageScaffold {
             PageHeader(
@@ -123,7 +117,7 @@ struct CompliancePostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read compliance data"),
                     message: CompliancePostureService.text(for: failure),
-                    commands: Self.errorCommands(failure),
+                    commands: failure.errorCommands,
                     retry: { reloads += 1 }
                 )
             }

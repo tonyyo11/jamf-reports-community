@@ -22171,6 +22171,52 @@
         }
       }
     },
+    "%lld of %lld Macs did not report %@, so %@ is of the %lld that did" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs haben %3$@ nicht gemeldet, daher gilt %4$@ für die %5$lld, die gemeldet haben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs did not report %3$@, so %4$@ is of the %5$lld that did"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde a los %5$lld que sí informaron"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld n’ont pas signalé %3$@ : %4$@ porte donc sur les %5$lld qui l’ont signalé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda i %5$lld che l’hanno riportato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld台のMacのうち%1$lld台が%3$@を報告しなかったため、%4$@は報告した%5$lld台のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs não reportaram %3$@, então %4$@ é dos %5$lld que reportaram"
+          }
+        }
+      }
+    },
     "%lld of %lld Macs have every layer" : {
       "localizations" : {
         "de" : {
@@ -45325,7 +45371,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BENCHMARKS Y REGLAS"
+            "value" : "REFERENCIAS DE CONTROL Y REGLAS"
           }
         },
         "fr" : {
@@ -47499,13 +47545,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reglas de benchmark con fallos nuevos"
+            "value" : "Reglas de referencia de control con fallos nuevos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Règles de benchmark nouvellement en échec"
+            "value" : "Règles du référentiel de contrôle nouvellement en échec"
           }
         },
         "it" : {
@@ -48059,7 +48105,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consulte los resultados de benchmarks de cumplimiento obtenidos por la API de Platform de jamf-cli."
+            "value" : "Consulte los resultados de las referencias de control de cumplimiento obtenidos por la API de Platform de jamf-cli."
           }
         },
         "fr" : {
@@ -53583,7 +53629,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recopile este espacio de trabajo para listar sus benchmarks de cumplimiento y obtener los resultados de reglas y dispositivos de cada uno."
+            "value" : "Recopile este espacio de trabajo para listar sus referencias de control de cumplimiento y obtener los resultados de reglas y dispositivos de cada una."
           }
         },
         "fr" : {
@@ -55115,7 +55161,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benchmark de cumplimiento"
+            "value" : "Referencia de control de cumplimiento"
           }
         },
         "fr" : {
@@ -55155,7 +55201,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Línea base de Benchmark de cumplimiento"
+            "value" : "Línea base de la referencia de control de cumplimiento"
           }
         },
         "fr" : {
@@ -55395,7 +55441,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benchmark de cumplimiento"
+            "value" : "Referencia de control de cumplimiento"
           }
         },
         "fr" : {
@@ -55435,7 +55481,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benchmarks de cumplimiento"
+            "value" : "Referencias de control de cumplimiento"
           }
         },
         "fr" : {
@@ -62197,6 +62243,46 @@
         }
       }
     },
+    "Couldn't read compliance benchmarks" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compliance-Benchmarks konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer las referencias de control de cumplimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les référentiels de contrôle de conformité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i benchmark di conformità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンプライアンスベンチマークを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os benchmarks de conformidade"
+          }
+        }
+      }
+    },
     "Couldn't read compliance data" : {
       "localizations" : {
         "de" : {
@@ -62313,6 +62399,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging para ver o aviso da coleta."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest compliance benchmarks snapshot — %@ may be corrupt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Compliance-Benchmark-Snapshot konnte nicht gelesen werden — %@ ist möglicherweise beschädigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de referencias de control: %@ puede estar dañado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des référentiels de contrôle — %@ est peut-être corrompu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità: %@ potrebbe essere danneggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のコンプライアンスベンチマークのスナップショットを読み込めませんでした。%@が破損している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de benchmarks mais recente — %@ pode estar corrompido."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest compliance benchmarks snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Compliance-Benchmark-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de referencias de control: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des référentiels de contrôle — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のコンプライアンスベンチマークのスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de benchmarks mais recente — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest compliance benchmarks snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Compliance-Benchmark-Snapshot konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de referencias de control: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des référentiels de contrôle — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のコンプライアンスベンチマークのスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de benchmarks mais recente — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest compliance benchmarks snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Compliance-Benchmark-Snapshot konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de referencias de control."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des référentiels de contrôle."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のコンプライアンスベンチマークのスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de benchmarks mais recente."
           }
         }
       }
@@ -74456,7 +74702,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Títulos exactos, con distinción de mayúsculas. Si está vacío, se recopilan todos los benchmarks."
+            "value" : "Títulos exactos, con distinción de mayúsculas. Si está vacío, se recopilan todas las referencias de control."
           }
         },
         "fr" : {
@@ -101360,7 +101606,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Asigne en Configuración su atributo de extensión de lista de fallos de cumplimiento (compliance.failures_list_column) o recopile Compliance Benchmarks con un perfil de Jamf Platform API."
+            "value" : "Asigne en Configuración su atributo de extensión de lista de fallos de cumplimiento (compliance.failures_list_column) o recopile las referencias de control con un perfil de Jamf Platform API."
           }
         },
         "fr" : {
@@ -151892,6 +152138,46 @@
         }
       }
     },
+    "Showing what could be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angezeigt wird, was gelesen werden konnte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestra lo que se pudo leer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichage de ce qui a pu être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viene mostrato ciò che è stato possibile leggere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読み取れた内容を表示しています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando o que foi possível ler."
+          }
+        }
+      }
+    },
     "Shown top to bottom beneath the page header and any banners." : {
       "localizations" : {
         "de" : {
@@ -166089,7 +166375,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La integración de Jamf Account de este perfil es de nivel de tenant, y Jamf Account no ofrece el permiso de Compliance Benchmarks en ese nivel, así que la recopilación omite los benchmarks. Cree una integración de nivel de entorno de plataforma y cambie este perfil a ella con Actualizar credenciales en Fuentes de datos."
+            "value" : "La integración de Jamf Account de este perfil es de nivel de tenant, y Jamf Account no ofrece el permiso de Compliance Benchmarks en ese nivel, así que la recopilación omite las referencias de control. Cree una integración de nivel de entorno de plataforma y cambie este perfil a ella con Actualizar credenciales en Fuentes de datos."
           }
         },
         "fr" : {
@@ -182649,6 +182935,46 @@
         }
       }
     },
+    "config.yaml could not be read, so the data folder is not known; Config Doctor says why" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml konnte nicht gelesen werden, daher ist der Datenordner unbekannt; Config Doctor nennt den Grund"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer config.yaml, por lo que no se conoce la carpeta de datos; Config Doctor indica el motivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml n’a pas pu être lu, le dossier de données est donc inconnu ; Config Doctor indique pourquoi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere config.yaml, quindi la cartella dati non è nota; Config Doctor ne indica il motivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml を読み取れないため、データフォルダが不明です。理由は Config Doctor で確認できます"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o config.yaml, então a pasta de dados não é conhecida; o Config Doctor explica o motivo"
+          }
+        }
+      }
+    },
     "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why." : {
       "localizations" : {
         "de" : {
@@ -190839,7 +191165,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "no se puede recopilar ningún benchmark de platform.compliance_benchmarks"
+            "value" : "no se puede recopilar ninguna referencia de control de platform.compliance_benchmarks"
           }
         },
         "fr" : {
@@ -190879,7 +191205,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "no se puede recopilar ningún benchmark de platform.compliance_benchmarks: "
+            "value" : "no se puede recopilar ninguna referencia de control de platform.compliance_benchmarks: "
           }
         },
         "fr" : {

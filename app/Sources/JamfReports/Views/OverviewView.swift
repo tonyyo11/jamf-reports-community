@@ -280,3 +280,14 @@ struct OverviewView: View {
         }
     }
 }
+
+#if DEBUG
+extension OverviewView {
+    /// The Overview already drilled into `destination`, for a preview. In this file because the
+    /// property wrapper's storage (`_drill`) is private to it.
+    init(previewing destination: OverviewDrillDown) {
+        self.init()
+        _drill = State(initialValue: destination)
+    }
+}
+#endif

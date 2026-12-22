@@ -21,6 +21,9 @@ struct ComplianceBenchmarksService: Sendable {
         let rulesSourceFile: URL?
         let devicesSourceFile: URL?
         let snapshotDate: Date?
+        /// Why the newest files could not be read; nil when they were, or when there are none.
+        /// A read that did not happen is not "no snapshots yet", whatever rows survived.
+        var loadError: PostureReadFailure? = nil
 
         struct Rule: Sendable, Equatable, Identifiable {
             let rule: String
@@ -64,7 +67,8 @@ struct ComplianceBenchmarksService: Sendable {
                 devices: devices.filter { $0.benchmark == benchmark },
                 rulesSourceFile: rulesSourceFile,
                 devicesSourceFile: devicesSourceFile,
-                snapshotDate: snapshotDate
+                snapshotDate: snapshotDate,
+                loadError: loadError
             )
         }
 
@@ -124,6 +128,25 @@ struct ComplianceBenchmarksService: Sendable {
             devicesSourceFile: nil,
             snapshotDate: nil
         )
+
+        static func failed(_ failure: PostureReadFailure) -> Snapshot {
+            Snapshot(rules: [], devices: [], rulesSourceFile: nil, devicesSourceFile: nil,
+                     snapshotDate: nil, loadError: failure)
+        }
+    }
+
+    /// The sentence the error card and the partial-read banner show for `failure`.
+    static func text(for failure: PostureReadFailure) -> String {
+        switch failure {
+        case .configUnreadable:
+            L("Couldn't read the latest compliance benchmarks snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
+        case .folderNotUsed:
+            L("Couldn't read the latest compliance benchmarks snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+        case .damaged(let name):
+            L("Couldn't read the latest compliance benchmarks snapshot — \(name) may be corrupt.")
+        case .unreadable:
+            L("Couldn't read the latest compliance benchmarks snapshot.")
+        }
     }
 
     /// Rules worst first: most failures, a rule with no failure count (unknown) after every
@@ -164,25 +187,46 @@ struct ComplianceBenchmarksService: Sendable {
     /// expected state pre-first-collect or on a tenant without Platform
     /// API access. The view renders its locked or empty state.
     static func load(profile: String) -> Snapshot {
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return .empty
+        // As the posture screens: a data folder the path rules refuse, a linked kind folder or
+        // a file that does not decode is a read that did not happen, not "none collected".
+        guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let dir)?: return load(dataDir: dir)
+        case .failure(let refusal)?: return .failed(PostureReadFailure(refusal))
+        case nil: return .failed(.folderNotUsed)
         }
-        return load(dataDir: dir)
     }
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
         let rulesDir = dir.appendingPathComponent("compliance-rules", isDirectory: true)
         let devicesDir = dir.appendingPathComponent("compliance-devices", isDirectory: true)
-        let rulesURL = FileManager.newestJSONFile(in: rulesDir)
-        let devicesURL = FileManager.newestJSONFile(in: devicesDir)
-        return load(rulesURL: rulesURL, devicesURL: devicesURL)
+        // A kind folder the rules refuse is not read, and the other kind still is: the Overview's
+        // failing-rules card needs the rules alone, so a linked devices folder must not blank it.
+        let rulesRefused = FileManager.isUnreadableSnapshotFolder(rulesDir)
+        let devicesRefused = FileManager.isUnreadableSnapshotFolder(devicesDir)
+        var snapshot = load(
+            rulesURL: rulesRefused ? nil : FileManager.newestJSONFile(in: rulesDir),
+            devicesURL: devicesRefused ? nil : FileManager.newestJSONFile(in: devicesDir))
+        if rulesRefused || devicesRefused { snapshot.loadError = .folderNotUsed }
+        return snapshot
     }
 
-    /// Test seam.
+    /// Test seam. A file that is there and does not decode names itself in `loadError`; rows
+    /// that did decode (the other file's) are kept, so the screen shows what it has and says
+    /// what it lacks.
     static func load(rulesURL: URL?, devicesURL: URL?) -> Snapshot {
-        let rules = rulesURL.flatMap(decodeRules) ?? []
-        let devices = devicesURL.flatMap(decodeDevices) ?? []
+        var damaged: String?
+        func rows<Row>(_ url: URL?, _ decode: (URL) -> [Row]?) -> [Row] {
+            guard let url else { return [] }
+            guard let decoded = decode(url) else {
+                damaged = damaged ?? ConfigSchema.displayText(url.lastPathComponent)
+                return []
+            }
+            return decoded
+        }
+        let rules = rows(rulesURL, decodeRules(at:))
+        let devices = rows(devicesURL, decodeDevices(at:))
         // The filename stamp, not the mtime: a sync provider re-stamps mtimes when
         // it downloads, which made an old snapshot read as fresh.
         let dates = [rulesURL, devicesURL]
@@ -193,7 +237,8 @@ struct ComplianceBenchmarksService: Sendable {
             devices: devices,
             rulesSourceFile: rulesURL,
             devicesSourceFile: devicesURL,
-            snapshotDate: dates.max()
+            snapshotDate: dates.max(),
+            loadError: damaged.map { .damaged($0) }
         )
     }
 

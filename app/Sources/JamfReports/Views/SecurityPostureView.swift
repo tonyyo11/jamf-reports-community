@@ -59,12 +59,6 @@ struct SecurityPostureView: View {
         snapshot.loadError == nil
     }
 
-    /// Re-running collection fixes a file that is corrupt, not a folder the app refuses to use.
-    static func errorCommands(_ failure: PostureReadFailure) -> [String] {
-        failure.rerunCollectionHelps
-            ? [L("Re-run collection from Data Sources, then Refresh.")] : []
-    }
-
     @ViewBuilder
     private var content: some View {
         // Shared StaleDataBanner surfaces snapshot freshness above the main content.
@@ -87,7 +81,7 @@ struct SecurityPostureView: View {
                 ErrorStateView(
                     title: L("Couldn't read security data"),
                     message: SecurityPostureService.text(for: failure),
-                    commands: Self.errorCommands(failure),
+                    commands: failure.errorCommands,
                     retry: { reloads += 1 }
                 )
             }
@@ -861,14 +855,25 @@ struct ScoreBreakdownList: View {
     var body: some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
             ForEach(score.parts, id: \.factor.key) { part in
+                let label = part.factor.label(staleDays: staleDays, staleBasis: staleBasis)
                 GridRow {
-                    Text(part.factor.label(staleDays: staleDays, staleBasis: staleBasis))
+                    Text(label)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Text(Self.percent(part.share, format: percentFormat))
                         .gridColumnAlignment(.trailing)
                     Text(Self.points(score.points(of: part)))
                         .gridColumnAlignment(.trailing)
+                }
+                if let note = Self.unreportedNote(part, label: label, format: percentFormat) {
+                    GridRow {
+                        Text(note)
+                            .font(.caption)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, 12)
+                            .padding(.bottom, 4)
+                            .gridCellColumns(3)
+                    }
                 }
             }
         }
@@ -878,6 +883,20 @@ struct ScoreBreakdownList: View {
     }
 
     static func percent(_ share: Double, format: PercentFormat) -> String { format.text(share) }
+
+    /// Over half the Macs left out: the share is of the few that reported, and a bare 100% over
+    /// a fleet that mostly said nothing would read as a pass (the Scoring card's rule). It names
+    /// the control and the share, so it reads right without the row beside it (VoiceOver reads
+    /// the grid as one string).
+    static func unreportedNote(
+        _ part: SecurityScore.Part, label: String, format: PercentFormat
+    ) -> String? {
+        let measure = part.measure
+        guard measure.mostlyUnreported else { return nil }
+        let (left, macs, reported) = (measure.notReported, measure.macs, measure.evaluated)
+        let share = percent(part.share, format: format)
+        return L("\(left) of \(macs) Macs did not report \(label), so \(share) is of the \(reported) that did")
+    }
 
     static func points(_ value: Double) -> String { String(format: "%.1f pts", value) }
 }
@@ -933,6 +952,53 @@ struct ScoreBreakdownList: View {
     SecurityPostureView(pinned: .failed(.configUnreadable))
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 600)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// SIP read on 1 of 101 Macs: its row carries the note that the share is of the one that
+/// reported; FileVault, read on 98, does not.
+#Preview("Score breakdown: most Macs did not report one control") {
+    let parts: [SecurityScore.Part] = [
+        .init(factor: SecurityScoreFactor(.sip, weight: 10),
+              measure: SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101),
+              share: 100),
+        .init(factor: SecurityScoreFactor(.fileVault, weight: 15),
+              measure: SecurityScoreMeasure(passing: 95, evaluated: 98, notReported: 3, macs: 101),
+              share: 96.9),
+    ]
+    return ScoreBreakdownList(
+        score: SecurityScore(value: 98.7, grade: .aPlus, parts: parts, missing: []),
+        staleDays: nil)
+        .padding()
+        .frame(width: 360)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+/// The whole screen with SIP read on 1 of the fleet's Macs (the tile, the action counts and the
+/// score's note agree): the note sits under the SIP row of the breakdown in the hero card.
+#Preview("Security Posture: SIP reported by one Mac") {
+    let demo = DemoData.securityPostureSnapshot
+    let total = demo.totalDevices
+    var controls = demo.fleetCounts.controls
+    controls[.sip] = SecurityFleetCounts.Control(
+        level: .fail, on: 1, fail: 0, warning: 0, notReported: total - 1)
+    var measures = demo.scoreMeasures
+    measures[SecurityScoreFactor(.sip, weight: 10).key] = SecurityScoreMeasure(
+        passing: 1, evaluated: 1, notReported: total - 1, macs: total)
+    let snapshot = SecurityPostureService.Snapshot(
+        totalDevices: total, fileVaultEncrypted: demo.fileVaultEncrypted, sipEnabled: 1,
+        firewallEnabled: demo.firewallEnabled, gatekeeperEnabled: demo.gatekeeperEnabled,
+        osVersions: demo.osVersions, sourceFile: nil, snapshotDate: demo.snapshotDate,
+        fleetCounts: SecurityFleetCounts(
+            totalDevices: total, controls: controls,
+            fileVaultOffHardwareEncrypted: demo.fleetCounts.fileVaultOffHardwareEncrypted),
+        scoreFactors: demo.scoreFactors, scoreMeasures: measures, staleDays: demo.staleDays,
+        exposure: demo.exposure)
+    return SecurityPostureView(pinned: snapshot)
+        .environment(WorkspaceStore(demoMode: true))
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 900)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
 }
