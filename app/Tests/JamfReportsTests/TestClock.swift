@@ -34,6 +34,17 @@ extension Date {
             date.timeIntervalSinceReferenceDate.rounded(.down))
     }
 
+    /// A `now` for a health pass that must read `dailyScheduleFiringAtTen` as overdue, whatever
+    /// the real time of day: noon, three calendar days after `real`. The workspace the schedule
+    /// belongs to was created at `real`, so `now` has to be a later day; `real + 3 * 86_400`
+    /// kept the time of day, and from 10:00 to 11:00 (UTC on a CI runner) it sat inside the
+    /// fire's one-hour grace and the schedule read as on time.
+    static func overdueTestNow(after real: Date = Date()) -> Date {
+        let later = Calendar.current.date(byAdding: .day, value: 3, to: real)
+            ?? real.addingTimeInterval(3 * 86_400)
+        return Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: later) ?? later
+    }
+
     /// Past the window in which `tickLockHeldRecently` still reads a released lock as busy.
     static var testNoonAfterTheLockWindow: Date {
         testNoon.addingTimeInterval(TickLock.wakeInterval + 61)
