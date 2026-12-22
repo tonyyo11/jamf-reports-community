@@ -315,7 +315,12 @@ extension HtmlReport {
                 parts.append(f.plural(p0, "P0 gap"))
             }
             if shown.contains(.auditEvidence) {
-                parts.append(f.plural(inputs.auditFindings.count, "audit finding"))
+                // The count is a measured zero only for an audit that was read.
+                if !inputs.auditNotRead || !inputs.auditFindings.isEmpty {
+                    parts.append(f.plural(inputs.auditFindings.count, "audit finding"))
+                }
+                if inputs.auditNotRead { parts.append("audit snapshot not read") }
+                if inputs.platformAuditNotRead { parts.append("Platform checks not read") }
             }
             if shown.contains(.agentHealth), let low = lowestAgentCoverage(inputs) {
                 parts.append("\(low.name) on \(PercentFormat.whole.text(low.pct))")
