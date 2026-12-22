@@ -937,6 +937,13 @@ try await ReportEngine.schoolGenerateReport(
         L("the login keychain is locked, so jamf-cli could not read this profile's stored credentials. \(FailureCause.keychainLockedHint).")
     }
 
+    /// The failure line for a collect-then-generate run that failed: the collect's own reason
+    /// when the collect stopped it (`collectStopped`), else `fallback`, which names the run.
+    nonisolated static func collectStoppedMessage(_ collectExit: Int32?, else fallback: String)
+        -> String {
+        collectExit.map { explainExit($0, operation: L("Collect")) } ?? fallback
+    }
+
     /// `cause` (from `FailureCause.classify`) names a failure the exit code alone cannot: a
     /// locked keychain exits 1, like a network error.
     nonisolated static func explainExit(

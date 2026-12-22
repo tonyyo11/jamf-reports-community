@@ -202,6 +202,30 @@ final class ManagementSummaryTests: XCTestCase {
                        Share(met: 3, of: 4), "one that landed this run is current whatever its age")
     }
 
+    /// A `computers` snapshot saved as `computers-list` that landed this run is as current as one
+    /// saved as `computers`, whatever its age.
+    func testTheAgeExemptionHoldsForTheSpellingThatLanded() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-mgmt-spelling-\(UUID().uuidString)", isDirectory: true)
+        let folder = dir.appendingPathComponent("computers-list", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        try JSONSerialization.data(withJSONObject: try fixtureRows())
+            .write(to: folder.appendingPathComponent("computers-list_20261219T090000.json"))
+        var parts = DateComponents()
+        (parts.year, parts.month, parts.day, parts.hour) = (2026, 12, 19, 12)
+        let noon = try XCTUnwrap(Calendar.current.date(from: parts))
+        let later = noon.addingTimeInterval(30 * 86_400)
+        func figures(landed: Set<String>) -> ManagementSummaryFigures? {
+            ReportEngine.managementSummaryFigures(
+                dataDir: dir, thresholds: ThresholdsConfig(), landed: landed,
+                maxCacheAgeHours: 168, now: later, onLine: nil)
+        }
+        XCTAssertNil(figures(landed: []), "an old snapshot stamps no day")
+        XCTAssertEqual(figures(landed: ["computers-list"])?.management?.userApprovedMdm,
+                       Share(met: 3, of: 4))
+    }
+
     // MARK: - Reading and writing the day
 
     func testTheObjectRoundTripsAndABadBasisReadsAsAbsent() throws {

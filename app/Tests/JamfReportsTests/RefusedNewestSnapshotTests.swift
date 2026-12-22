@@ -76,6 +76,31 @@ final class RefusedNewestSnapshotTests: XCTestCase {
                 .hasPrefix("the computers snapshot is "))
     }
 
+    /// The engine's own loader (the summary, the score inputs, the Overview) says a refused
+    /// newest file the way the tab loaders do: it throws and records the refusal under the kind it
+    /// was asked for, in the folder, under another spelling, or flat in the data folder.
+    func testTheEngineLoaderRecordsARefusedNewestFileUnderItsKind() throws {
+        let cases = [
+            ("computers/computers_20261221T120000.json", "computers"),
+            ("computers-list/computers-list_20261221T120000.json", "computers-list"),
+            ("computers_zz_20261221T120000.json", "computers"),
+        ]
+        for (path, kind) in cases {
+            BoundedFile.resetSizeRefusals()
+            let file = data.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+            XCTAssertThrowsError(
+                try ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: data), path)
+            XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), [kind], path)
+            try FileManager.default.removeItem(at: file)
+        }
+        BoundedFile.resetSizeRefusals()
+        let big = data.appendingPathComponent("computers/computers_20261221T130000.json")
+        try sparse(big)
+        XCTAssertThrowsError(try ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: data))
+        XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["computers"])
+    }
+
     /// A refusal other than size goes under the spelling the loader passed, by folder or name.
     func testAnotherRefusalIsRecordedUnderTheLoadersSpellingWhateverTheStem() throws {
         let names = CoreDashboard.computersKinds

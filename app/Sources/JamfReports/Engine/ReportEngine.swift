@@ -6191,8 +6191,9 @@ struct ReportEngine: Sendable {
     ) throws -> (data: Data, date: Date?) {
         let url = try latestSnapshotURL(
             kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
-        let data = try BoundedFile.read(
-            url, limit: BoundedFile.limit(for: url), followSymlinks: false, inside: dataDir)
+        // Recorded under the loader's kind, so a refused newest file is not read as an absent one.
+        let data = try BoundedFile.readNewestSnapshotResult(
+            url, kind: CoreDashboard.spellings(of: kind), inside: dataDir).get()
         return (data, FileManager.snapshotDate(of: url, now: now))
     }
 

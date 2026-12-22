@@ -4216,23 +4216,19 @@ struct CoreDashboard: Sendable {
     static func snapshotCandidates(names: [String], dataDir: URL) -> [URL] {
         var candidates: [URL] = []
         let fm = FileManager.default
+        // The data folder is listed once, not once per spelling.
+        let flat = fm.fileExists(atPath: dataDir.path)
+            ? (try? fm.contentsOfDirectory(
+                at: dataDir,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: [.skipsHiddenFiles]))?.filter { $0.pathExtension == "json" } ?? []
+            : []
         for name in names {
             let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
                 candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
             }
-            if fm.fileExists(atPath: dataDir.path),
-               let files = try? fm.contentsOfDirectory(
-                at: dataDir,
-                includingPropertiesForKeys: [.contentModificationDateKey],
-                options: [.skipsHiddenFiles]
-               ) {
-                let matching = files.filter {
-                    $0.pathExtension == "json"
-                    && $0.lastPathComponent.hasPrefix(name + "_")
-                }
-                candidates.append(contentsOf: matching)
-            }
+            candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
         return candidates
     }
@@ -4300,22 +4296,12 @@ struct CoreDashboard: Sendable {
     /// Return the modification date of the newest snapshot file for `names`, or nil
     /// when no file exists. Used by `snapshotSubtitle` to surface the data age.
     func latestSnapshotDate(names: [String]) -> Date? {
-        let fm = FileManager.default
-        var candidates: [URL] = []
-        for name in names {
-            let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
-            if let files = FileManager.snapshotFolderEntries(in: subdir) {
-                candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
-            }
-        }
-        // Same rule as the picker above: the filename stamp is when the snapshot
-        // was collected; mtime is when the sync provider last touched the file.
-        // A "Data as of" caption reading the re-stamp would contradict the sheet
-        // rendered right beside it.
-        return candidates
-            .filter(FileManager.isSelectableSnapshot)
-            .compactMap(FileManager.snapshotDate(of:))
-            .max()
+        // The file the sheet's rows came from (`newestSnapshot`, every spelling, both layouts),
+        // by its filename stamp: the stamp is when the snapshot was collected; mtime is when the
+        // sync provider last touched it. A "Data as of" caption reading the re-stamp, or an older
+        // spelling's file, would contradict the sheet rendered right beside it.
+        Self.newestSnapshot(names: names, dataDir: dataDir)
+            .flatMap(FileManager.snapshotDate(of:))
     }
 
     /// Build a sheet subtitle that includes a "Data as of" clause when the

@@ -180,13 +180,16 @@ final class ContactGapReportsTests: XCTestCase {
             row["general"] = general
             return row
         }
-        let rows = [computers[0], named("Mac-2-older", checkIn: 40),
-                    named("Mac-2-newer", checkIn: 25), computers[2], computers[3]]
-        let dash = try dashboard("", computers: rows)
-        try dash.writeCheckinHealth()
-        let names = try detail(dash).compactMap { $0["Name"] }
-        XCTAssertTrue(names.contains("Mac-2-newer"), "\(names)")
-        XCTAssertFalse(names.contains("Mac-2-older"), "\(names)")
+        for newerFirst in [false, true] {
+            let pair = [named("Mac-2-older", checkIn: 40), named("Mac-2-newer", checkIn: 25)]
+            let rows = [computers[0]] + (newerFirst ? pair.reversed() : pair)
+                + [computers[2], computers[3]]
+            let dash = try dashboard("", computers: rows)
+            try dash.writeCheckinHealth()
+            let names = try detail(dash).compactMap { $0["Name"] }
+            XCTAssertTrue(names.contains("Mac-2-newer"), "newer first: \(newerFirst) \(names)")
+            XCTAssertFalse(names.contains("Mac-2-older"), "newer first: \(newerFirst) \(names)")
+        }
     }
 
     func testCheckInHealthListsTheMacsWithTheirThreeDatesAndTheGap() throws {

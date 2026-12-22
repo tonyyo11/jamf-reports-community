@@ -137,6 +137,30 @@ final class WorkbookCapturedShapeTests: XCTestCase {
         XCTAssertTrue(found.contains("\u{2014}"), "\(found)")
     }
 
+    /// The failure sheets read every spelling the HTML report reads, so a scan saved as
+    /// `patch-failures` or `update_device_failures` is a scan, not a skipped tab.
+    func testTheFailureSheetsReadEverySpellingOfTheirScan() throws {
+        for (tab, kind) in [("Patch Failures", "patch-failures"),
+                            ("Patch Failures", "patch_device_failures"),
+                            ("Update Failures", "update-failures"),
+                            ("Update Failures", "update_device_failures")] {
+            let folder = dataDir.appendingPathComponent("case-\(kind)", isDirectory: true)
+            let dir = folder.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let target = folder.appendingPathComponent("elsewhere.json")
+            try Data("[]".utf8).write(to: target)
+            try FileManager.default.createSymbolicLink(
+                at: dir.appendingPathComponent("\(kind)_20261111T120000.json"),
+                withDestinationURL: target)
+            let workbook = Workbook()
+            let dash = CoreDashboard(config: ReportConfig(), dataDir: folder, workbook: workbook)
+            if tab == "Patch Failures" { try dash.writePatchFailures() }
+            else { try dash.writeUpdateFailures() }
+            XCTAssertTrue(
+                try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText), kind)
+        }
+    }
+
     /// A scan file there that a read refuses (a link is) says so on the tab, where leaving the
     /// tab out reads as a scan nobody collected; no file at all still leaves the tab out.
     func testAnUnreadableFailureScanIsSaidOnItsTabAndAnAbsentOneSkipsIt() throws {

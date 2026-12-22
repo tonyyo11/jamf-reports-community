@@ -61,9 +61,23 @@ final class CollectThenGenerateNarrativeTests: XCTestCase {
 
     func testAReportsPartialExitReachesTheCaller() async throws {
         holdingATemporaryLock()
+        var stopped: Int32?
         let exit = try await CLIBridge.runCollectThenGenerate(
-            collect: { 0 }, narrative: nil, generate: { _ in CLIBridge.exitCodePartialFailure })
+            collect: { 0 }, narrative: nil, collectStopped: { stopped = $0 },
+            generate: { _ in CLIBridge.exitCodePartialFailure })
         XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure)
+        XCTAssertNil(stopped, "a collect that finished is not what stopped the run")
+    }
+
+    /// The Overview and Archive failure toasts: the collect's own reason when it stopped the run
+    /// (7 is a partial failure of the collect, not a report written without sheets), else the
+    /// run's own line.
+    func testTheFailureToastNamesTheCollectThatStoppedTheRun() {
+        XCTAssertEqual(
+            CLIBridge.collectStoppedMessage(CLIBridge.exitCodePartialFailure, else: "Generate failed"),
+            CLIBridge.explainExit(CLIBridge.exitCodePartialFailure, operation: "Collect"))
+        XCTAssertEqual(CLIBridge.collectStoppedMessage(nil, else: "Generate failed"),
+                       "Generate failed")
     }
 
     func testNarrativeIsNotAskedForWhenTheCollectThrows() async {

@@ -528,6 +528,31 @@ final class ManagementReadersMergedTests: XCTestCase {
         ])
     }
 
+    /// An unreadable `device-compliance` snapshot is said once by the workbook: Check-in Health
+    /// reads the same newest file as a typed list, so it throws before its second reader of the
+    /// management rows runs, and the Management Health sheet's line is the only one.
+    func testAnUnreadableComplianceSnapshotIsSaidOnceAndCheckInHealthThrows() throws {
+        let dir = try dataDir([mac(1, profile: 400, approved: true)], compliance: [])
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        let file = folder.appendingPathComponent(try XCTUnwrap(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .first { $0.hasSuffix(".json") }))
+        try Data("not json".utf8).write(to: file)
+        let run = RunLog()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dir, workbook: Workbook(),
+            onLine: { run.add($0) }, now: Date())
+        try dash.writeManagementHealth()
+        XCTAssertThrowsError(try dash.writeCheckinHealth()) { error in
+            guard case CoreDashboardError.noCachedData = error else {
+                return XCTFail("expected noCachedData, got \(error)")
+            }
+        }
+        XCTAssertEqual(
+            run.all.map(\.text).filter { $0.contains("device-compliance snapshot") }.count, 1,
+            "\(run.all.map(\.text))")
+    }
+
     /// The HTML report's reader says an unreadable `device-compliance` snapshot in the run's log
     /// as the other two do, and reads a `results` envelope as they do.
     func testTheHtmlReaderSaysAnUnreadableComplianceSnapshotAndReadsAnEnvelope() throws {

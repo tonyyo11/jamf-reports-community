@@ -582,10 +582,10 @@ enum ScheduledRunSignals {
     /// waits for a run that measures the share (`MetricAlertEvaluator`), and Run History says
     /// which, so a rule that has not fired is told from one that has not been judged.
     static func waitingRuleLines(rules: [AlertRule], current: DailySummary) -> [String] {
-        rules.compactMap { rule in
-            guard let metric = rule.resolvedMetric, metric.isCarried(in: current) else {
-                return nil
-            }
+        var seen = Set<AlertMetric>()
+        return rules.compactMap { rule in
+            guard let metric = rule.resolvedMetric, metric.isCarried(in: current),
+                  seen.insert(metric).inserted else { return nil }
             return "[info] alert rule for \(metric.rawValue) is waiting: its share was kept from "
                 + "an earlier run today and no run has measured it since."
         }

@@ -177,7 +177,12 @@ extension TrendStore {
     nonisolated static func datedSnapshots(
         acrossSpellingsOf kind: String, in dataDir: URL
     ) -> [(url: URL, date: Date)] {
-        CoreDashboard.spellings(of: kind).flatMap { datedSnapshots(of: $0, in: dataDir) }
+        CoreDashboard.snapshotCandidates(names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
+            .filter { $0.pathExtension.lowercased() == "json" }
+            .filter(FileManager.isSelectableSnapshot)
+            .compactMap { url in
+                CloudStorage.trustedSnapshotTimestamp(of: url).map { (url: url, date: $0) }
+            }
             .sorted { $0.date < $1.date }
     }
 

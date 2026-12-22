@@ -356,18 +356,23 @@ enum BoundedFile {
     static func readNewestSnapshotLogged(
         _ url: URL, kind names: [String], inside root: URL
     ) -> Data? {
+        try? readNewestSnapshotResult(url, kind: names, inside: root).get()
+    }
+
+    /// `readNewestSnapshotLogged` that keeps the failure, for the loader that throws it
+    /// (`ReportEngine.loadLatestSnapshot`).
+    static func readNewestSnapshotResult(
+        _ url: URL, kind names: [String], inside root: URL
+    ) -> Result<Data, Failure> {
         let kind = loaderKind(of: url, among: names)
-        switch readLoggedResult(url, inside: root, sizeKind: kind) {
-        case .success(let data):
-            return data
-        case .failure(let failure):
-            if failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
-                otherRefusals.withLock {
-                    $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
-                }
+        let result = readLoggedResult(url, inside: root, sizeKind: kind)
+        if case .failure(let failure) = result,
+           failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
+            otherRefusals.withLock {
+                $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
             }
-            return nil
         }
+        return result
     }
 
     /// The spelling of `names` a loader's snapshot is filed under; nil when the loader named none.
