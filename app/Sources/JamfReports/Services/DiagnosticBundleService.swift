@@ -264,7 +264,8 @@ final class DiagnosticRedactor {
         return out
     }
 
-    private static let planProfileRE = mustCompile(#"(\[plan\] profile )(\S.*?)( — collecting)"#)
+    // Greedy: the name ends at the line's last " — collecting", as a name may hold the words.
+    private static let planProfileRE = mustCompile(#"(\[plan\] profile )(\S.*)( — collecting)"#)
     private static let planPlatformRE = mustCompile(
         "(" + NSRegularExpression.escapedPattern(for: ReportEngine.platformRunsAsPlanPrefix)
             + #")(\S[^\n]*?)([ \t]*$)"#, [.anchorsMatchLines])

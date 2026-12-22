@@ -676,6 +676,17 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertEqual(other, "[error] IT: HTTP 401", "another workspace's result seeds nothing")
     }
 
+    /// A profile name may hold the words that end it on the plan line; all of it is masked.
+    func testAPlanLineMasksAProfileNamedLikeTheLineItself() {
+        let text = "[plan] profile Harbor — collecting Finance — collecting 2 sources: security"
+
+        let masked = DiagnosticRedactor().redactText(text)
+
+        XCTAssertFalse(masked.contains("Harbor"), masked)
+        XCTAssertFalse(masked.contains("Finance"), masked)
+        XCTAssertTrue(masked.hasSuffix("— collecting 2 sources: security"), masked)
+    }
+
     /// The bundle's log pass matches `LogRedactor.redactedForSharing`: the log redactor
     /// first, then the bundle redactor.
     func testBuildBundleLogsGetBothRedactionPasses() throws {

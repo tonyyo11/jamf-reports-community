@@ -509,6 +509,42 @@ final class SourceTimingParserTests: XCTestCase {
             "/JSSResource/policies/category/JSSResource/{id}/{id}")
     }
 
+    /// An empty value moves every later segment one place back, so nothing after it is kept. A
+    /// doubled slash in front of the API and a trailing one are not values.
+    func testNothingAfterAnEmptySegmentIsKept() {
+        let target: (String) -> String? = { SourceTimingParser.target(of: $0[...])?.path }
+        XCTAssertEqual(
+            target("https://h/JSSResource/computers/name//subset/basic"),
+            "/JSSResource/computers/name/{id}/{id}/{id}")
+        XCTAssertEqual(target("https://h//JSSResource/policies"), "/JSSResource/policies")
+        XCTAssertEqual(target("https://h/api/v1/computers/"), "/api/v1/computers")
+        XCTAssertEqual(
+            SourceTimingParser.target(
+                of: "https://h/jamf//JSSResource/policies"[...], basePaths: [["jamf"]])?.path,
+            "/JSSResource/policies")
+    }
+
+    /// An empty value in front of the last root word, which the cut starts at, masks what
+    /// follows too.
+    func testAnEmptySegmentInFrontOfTheCutKeepsNothing() {
+        let start = SourceTimingParser.PathStart(
+            roots: ["api", "uapi", "JSSResource"], versionFallback: false)
+        XCTAssertEqual(
+            SourceTimingParser.target(
+                of: "https://h/JSSResource/computergroups/name//api/secretname"[...],
+                start: start)?.path,
+            "/{id}/{id}")
+    }
+
+    /// A profile URL that holds `JSSResource` itself must not take the root off with the base.
+    func testTheBasePathStripStopsAtTheClassicRoot() {
+        XCTAssertEqual(
+            SourceTimingParser.target(
+                of: "https://h/x/JSSResource/policies/id/3"[...],
+                basePaths: [["x", "JSSResource"]])?.path,
+            "/JSSResource/policies/id/{id}")
+    }
+
     func testAKeptWordIsCappedAndSoIsThePathDepth() {
         let word64 = String(repeating: "a", count: 64)
         XCTAssertEqual(
