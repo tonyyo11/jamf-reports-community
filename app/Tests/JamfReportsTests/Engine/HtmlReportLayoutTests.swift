@@ -564,6 +564,18 @@ final class HtmlReportLayoutTests: XCTestCase {
         XCTAssertTrue(html.contains("Audit findings — \(reason)"))
         XCTAssertTrue(html.contains("Catalog overview — \(reason)"))
         XCTAssertTrue(html.contains("id=\"patch-chart\""), "the dashboard has no patch titles")
+        XCTAssertFalse(
+            html.contains("dashboard above; the Platform API"),
+            "no workspace takes the Platform checks, so nothing says they were not read")
+    }
+
+    /// A clean audit (`[]`) is read: it stays left out as the dashboard's, with no unread note.
+    func testACleanAuditStaysListedAsShownInTheDashboard() async throws {
+        var fleet = Fleet(dashboard: true)
+        fleet.auditText = "[]"
+        let html = try await render(fleet)
+        XCTAssertTrue(html.contains("Audit findings — shown in the Jamf fleet dashboard above"))
+        XCTAssertFalse(html.contains("the audit snapshot was not read"))
     }
 
     /// The dashboard repeats the audit only when the app read it: a newest audit that is not a list
