@@ -17,10 +17,10 @@ struct RunRecordLogins: Sendable {
     private static let notAfter = #"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"#
     private static let anywhere = #"(?<![A-Za-z0-9_-])(?<![A-Za-z0-9]\.)"#
     private static let whereNamed = #"(?:(?<=\b(?i:for|as|profile|login) )"#
-        + #"|(?<=\b(?i:profile|login): )|(?<=-profile=)|(?<=-p )|(?<=['"])"#
+        + #"|(?<=\b(?i:profile|login): )|(?<=\b(?i:profile|login)=)|(?<=-p[ =])|(?<=['"“‘])"#
         // jamf-cli also names one inside brackets or parentheses; a `[marker]` is the log's own,
         // in any case, as the line classifier reads it.
-        + #"|(?<=[\[(])(?!(?i:"# + DiagnosticRedactor.leadingMarkers + #")\]))"#
+        + #"|(?<=[\[({<])(?!(?i:"# + DiagnosticRedactor.leadingMarkers + #")\]))"#
 
     private struct Rule: Sendable {
         let expression: NSRegularExpression

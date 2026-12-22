@@ -323,6 +323,24 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertFalse(text.contains(" eu"), text)
     }
 
+    /// A login written after `=`, in curly quotes, braces or angle brackets is named there too.
+    func testAShortLoginInOtherNamingShapesIsHidden() {
+        let logins = RunRecordLogins(logins: [("ops", "PROTECT")], own: "ws-name")
+        let named = [
+            "profile=ops", "-p=ops", "--profile=ops", "login=ops", "“ops”", "‘ops’", "{ops}",
+            "<ops>",
+        ]
+
+        for shape in named {
+            let hidden = shape.replacingOccurrences(of: "ops", with: "REDACTED_PROTECT_LOGIN")
+            XCTAssertEqual(
+                logins.hiding(in: "[info] \(shape) failed"),
+                "[info] \(hidden) failed",
+                shape)
+        }
+        XCTAssertEqual(logins.hiding(in: "[info] the ops team"), "[info] the ops team")
+    }
+
     /// A long login of one product does not put that product's shorter logins ahead of another
     /// product's longer one.
     func testALoginInsideALongerOneOfAnotherProductWaitsItsTurn() {

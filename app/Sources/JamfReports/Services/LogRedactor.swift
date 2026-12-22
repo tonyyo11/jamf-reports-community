@@ -242,6 +242,10 @@ enum LogRedactor {
         localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
         savedLogins: (String) -> [String] = { SourceTimingService.loginForms(profile: $0) }
     ) -> String {
+        // A workspace linked to another's folder shows that folder's logs: hide what either wrote.
+        var seen = Set<String>()
+        let profiles = profiles.flatMap(workspacesSharingFolder(with:))
+            .filter { seen.insert($0).inserted }
         // Each seed call replaces the last, so hand over every profile's values at once.
         redactor.seedScopeIDs(profiles.flatMap(scopeIDs))
         redactor.seedServerHosts(profiles.flatMap(serverHosts) + otherHosts)
@@ -263,6 +267,30 @@ enum LogRedactor {
                     + otherNames)
         }
         return redactor.redactText(staged)
+    }
+
+    /// `profile` and every other workspace whose folder is the same folder on disk: a link makes
+    /// one workspace read another's logs, so a share carries what either wrote.
+    static func workspacesSharingFolder(with profile: String) -> [String] {
+        guard let own = ProfileService.workspaceURL(for: profile)?.resolvingSymlinksInPath().path
+        else { return [profile] }
+        let entries: [URL]
+        do {
+            entries = try ProfileService.rootEntries(of: ProfileService.workspacesRoot())
+        } catch {
+            AppLogger.collect.warning(
+                """
+                redaction: workspaces folder not listed; linked workspaces not added: \
+                \(error.englishDescription, privacy: .private)
+                """)
+            return [profile]
+        }
+        return [profile] + entries.compactMap { entry -> String? in
+            guard let name = ProfileName.name(fromPathComponent: entry.lastPathComponent),
+                  name != profile, ProfileService.isValid(name),
+                  entry.resolvingSymlinksInPath().path == own else { return nil }
+            return name
+        }
     }
 
     /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:

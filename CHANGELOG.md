@@ -341,6 +341,9 @@ versions in this repository map to git tags.
 - Shared logs, diagnostic bundles and check output hide the organisation in a cloud folder's name and a home folder outside /Users.
 - The jamf-cli dashboard, compliance benchmark, patch title, patch release date, management settings history and device scan collects, and the second sign-in check a collect makes after a 401, no longer read a network failure that jamf-cli reported only on its error output as a rejected sign-in. It is an outage, so the next run tries again.
 - A Jamf Pro or Jamf Protect backup that could not open the login keychain now says so on the Backups screen and in the run log, and a run it failed records it for Run History, the failure card and `jamf-reports backup`, instead of reading as a network error or a bare exit code.
+- When a workspace's folder is a link to another workspace's, Copy, Export and the diagnostic bundle now hide the IDs, names and logins of both.
+- A OneDrive folder name is hidden whole when it holds an apostrophe or is written percent-encoded or in quotes, and the closing bracket of the sentence around it stays.
+- A short login name is also hidden where a line writes it as `profile=ops` or `-p=ops`, in curly quotes or in braces.
 - The diagnostic bundle keeps both of two files whose names are redacted to the same words.
 - Run records and attention messages now hide the login names of a workspace's other products (Protect, Platform, Security Cloud, School), whatever their length.
 - Shared logs and diagnostic bundles hide the login names of a workspace's other products too, and each placeholder names the product, such as `REDACTED_PROTECT_LOGIN`. A name of two or three characters, or one that is also a product or common log word, is hidden only where a line names it as a login.

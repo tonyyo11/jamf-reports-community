@@ -45,6 +45,44 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertFalse(kept.dropFirst("[WARN] ".count).contains("WARN"), kept)
     }
 
+    /// A seeded name followed by punctuation takes the rest of its path component, and leaves a
+    /// bracket that closes the sentence's.
+    func testASyncFolderSuffixLeavesTheClosingBracketAndTheSentence() {
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(["Acme"])
+
+        let out = redactor.redactText("disk (in ~/OneDrive - Acme, Inc) is offline")
+
+        XCTAssertTrue(out.hasSuffix(") is offline"), out)
+        XCTAssertFalse(out.contains("Inc"), out)
+        let europe = redactor.redactText("see /Users/x/OneDrive - Acme (Europe)/file")
+        XCTAssertFalse(europe.contains("Europe"), europe)
+        let plural = redactor.redactText("see /Users/x/OneDrive - Acme & Sons’ Trust/file")
+        XCTAssertFalse(plural.contains("Trust"), plural)
+    }
+
+    /// An organisation the app does not know still leaves whole: an apostrophe in the name, a
+    /// percent-encoded URL, and a quoted name with no leading slash.
+    func testAnUnseededSyncFolderNameLeavesWhole() {
+        let redactor = DiagnosticRedactor()
+        for (line, leftover) in [
+            ("/Users/x/OneDrive - St Mary's Hospital/a", "Hospital"),
+            ("file:///Users/x/OneDrive%20-%20Contoso%20Ltd/a", "Contoso"),
+            ("the folder \"OneDrive - Contoso Ltd\" is gone", "Contoso"),
+            ("the folder 'OneDrive - Contoso' is gone", "Contoso"),
+            ("/Users/x/OneDrive - Contoso (UK) Pharma/a", "Pharma"),
+            ("/Users/x/OneDrive - Acme Widgets (Europe) Holdings/a", "Holdings"),
+            ("/Users/x/OneDrive - Students’ Union/a", "Union"),
+            ("/Users/x/OneDrive - {Acme} Group/a", "Group"),
+            ("/Users/x/OneDrive - ACME) Labs Group/a", "Labs"),
+        ] {
+            let out = redactor.redactText(line)
+
+            XCTAssertFalse(out.contains(leftover), out)
+            XCTAssertTrue(out.hasSuffix("is gone") || out.hasSuffix("/a"), out)
+        }
+    }
+
     func testCredentialsRedactedEvenWithAllPIIOff() {
         let r = secretsOnlyRedactor()
         let text = r.redactText(#"client_secret: "mustnotleak1234567""#)
@@ -558,6 +596,40 @@ final class DiagnosticBundleServiceTests: XCTestCase {
             contentsOf: extracted.appendingPathComponent("logs/collect.log"), encoding: .utf8)
         XCTAssertFalse(log.contains(Self.environmentID))
         XCTAssertTrue(log.contains("Environment 'org-"), "got: \(log)")
+    }
+
+    /// A workspace linked to another's folder bundles that folder's logs, which name either.
+    func testABundleOfALinkedWorkspaceHidesTheOtherWorkspacesName() throws {
+        let fm = FileManager.default
+        let root = try makeTempDir()
+        defer { try? fm.removeItem(at: root) }
+        let real = root.appendingPathComponent("Quasarshield", isDirectory: true)
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(
+            at: root.appendingPathComponent("Zenithapi"), withDestinationURL: real)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let workspace = try makeWorkspace()
+        defer { try? fm.removeItem(at: workspace.root) }
+        try "[info] collecting for Quasarshield\n".write(
+            to: workspace.sources.logsDir.appendingPathComponent("collect.log"),
+            atomically: true, encoding: .utf8)
+        var sources = workspace.sources
+        sources.cliProfile = "Zenithapi"
+        let outputDir = try makeTempDir()
+        defer { try? fm.removeItem(at: outputDir) }
+
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: sources, outputDir: outputDir,
+            profileSlug: "linked", options: .init(), now: Date())
+        let extracted = try makeTempDir()
+        defer { try? fm.removeItem(at: extracted) }
+        try unzip(zip, into: extracted)
+
+        let log = try String(
+            contentsOf: extracted.appendingPathComponent("logs/collect.log"), encoding: .utf8)
+        XCTAssertFalse(log.contains("Quasarshield"), log)
+        XCTAssertTrue(log.contains("[info] collecting"), log)
     }
 
     /// The profile name is often the organisation's: no file name or content keeps it.

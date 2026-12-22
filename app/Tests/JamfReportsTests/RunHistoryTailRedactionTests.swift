@@ -47,6 +47,31 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         return logs.appendingPathComponent(name)
     }
 
+    /// A workspace linked to another's folder shows that folder's logs, so a share hides what
+    /// either of them wrote there.
+    func testASharedLogOfALinkedWorkspaceHidesTheOtherWorkspacesIDs() throws {
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try Data("jamf_cli:\n  profile: real\n".utf8)
+            .write(to: real.appendingPathComponent("config.yaml"))
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("linked"), withDestinationURL: real)
+
+        let own = root.appendingPathComponent("unrelated", isDirectory: true)
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+
+        XCTAssertEqual(
+            Set(LogRedactor.workspacesSharingFolder(with: "linked")), ["linked", "real"])
+        for (shown, other) in [("linked", "real"), ("real", "linked")] {
+            let shared = LogRedactor.redactedForSharing(
+                "[error] Environment 'env-\(other)-0001' not found", profile: shown,
+                scopeIDs: { ["env-\($0)-0001"] }, serverHosts: { _ in [] },
+                localWorkspaces: { [] }, savedLogins: { _ in [] })
+
+            XCTAssertFalse(shared.contains("env-\(other)-0001"), "\(shown): \(shared)")
+        }
+    }
+
     /// A linked workspace folder lists the path the link leads to, outside the workspaces root;
     /// its log reads like any other, and a linked logs folder inside it still does not.
     func testALinkedWorkspacesLogReads() throws {
