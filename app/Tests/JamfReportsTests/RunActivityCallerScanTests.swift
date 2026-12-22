@@ -159,8 +159,10 @@ final class RunActivityCallerScanTests: XCTestCase {
         let source = try String(
             contentsOf: Self.sources.appendingPathComponent("Services/CLIBridge.swift"),
             encoding: .utf8)
-        let labels = source.matches(of: /RunActivity\.begin\("([^"]+)"\)/).map { String($0.1) }
-            .filter { $0 != "Backup" }
+        let named = source.matches(of: /RunActivity\.begin\("([^"]+)"\)/).map { String($0.1) }
+        // A begin whose label is not a literal would be skipped by the match above.
+        XCTAssertEqual(source.matches(of: /RunActivity\.begin\(/).count, named.count)
+        let labels = named.filter { $0 != "Backup" }
         XCTAssertTrue(labels.contains("Health audit"), "the scan found no labels: broken")
         for label in labels {
             let call = try XCTUnwrap(Self.callAfter(begin: label, in: source), label)
