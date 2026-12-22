@@ -882,7 +882,9 @@ run, as `collect` does for `AuthProbeResult.unconfirmed`, never the re-authentic
 failed exit, and returns -2, which `backupOutputIsPrunable` refuses), and `DefaultCLIExecutor`
 (`defaultTimeout`, 60 s, `execute(_:timeout:)` per call; a timeout throws
 `CLIExecutorError.nonZeroExit(code: -2, ...)` naming the limit). Left unbounded by decision: backup
-diff (local only), the multi-profile command, onboarding Validate and the two semaphore waits. The
+diff (local only), the multi-profile command, onboarding and Settings Validate (`config validate`
+sends no requests without `--auth` or `--connectivity`, and the app passes neither), the app's own
+`--tick` child (every jamf-cli call it makes has its kind's limit) and the two semaphore waits. The
 Health Audit's `pro audit` and its Platform checks (`CLIBridge.audit`) take `collectKindTimeout`,
 since the launch sweep runs them unattended. Correction (2026-12-22): the group-hygiene run
 (`CLIBridge.groupHygiene`) was listed here as unbounded by decision, which held while it held

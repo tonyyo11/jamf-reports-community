@@ -39,6 +39,27 @@ final class CLIBridgeRetryBudgetScanTests: XCTestCase {
             + "route its environment through CLIBridge.limiting(retriesFor:in:) and list it here")
     }
 
+    /// `JamfCLIInstaller.runProcess` and `runProcessSync` start a child with no retry setting. Each
+    /// call site runs something other than jamf-cli (ditto, mdutil, launchctl, brew, tar, unzip,
+    /// the archive listing). A new one is counted here, so a jamf-cli call cannot slip through them.
+    private static let helperCalls: [String: Int] = [
+        "Services/DiagnosticBundleService.swift": 1,  // ditto
+        "Services/WorkspaceMigration.swift": 1,  // mdutil
+        "Services/LaunchAgentService.swift": 1,  // launchctl
+        "Services/JamfCLIInstaller.swift": 8,  // brew (5), tar, unzip, the archive listing
+    ]
+
+    func testNoJamfCLICallUsesTheInstallerLaunchers() throws {
+        let walker = try XCTUnwrap(FileManager.default.enumerator(atPath: Self.sources.path))
+        var found: [String: Int] = [:]
+        for case let relative as String in walker where relative.hasSuffix(".swift") {
+            let hits = try count(#"(?<!func )\brunProcess(Sync)?\(\s*executable:"#, in: relative)
+            if hits > 0 { found[relative] = hits }
+        }
+        XCTAssertEqual(found, Self.helperCalls, "a runProcess call changed: a jamf-cli call must go "
+            + "through CLIBridge with its limit, not these launchers, which never turn retries off")
+    }
+
     func testTheSeamedLaunchesCallTheSeam() throws {
         for (file, site) in Self.launches where site.seamed > 0 {
             let calls = try count(#"limiting\(\s*retriesFor:\s*timeout,"#, in: file)
