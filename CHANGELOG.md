@@ -324,7 +324,8 @@ versions in this repository map to git tags.
 - A workspace named like a run marker (partial, warn, error) no longer removes that marker from shared logs.
 - Shared logs, diagnostic bundles and check output hide the organisation in a cloud folder's name and a home folder outside /Users.
 - The diagnostic bundle keeps both of two files whose names are redacted to the same words.
-- Run records, attention messages, shared logs and diagnostic bundles now hide the login names of a workspace's other products (Protect, Platform, Security Cloud, School), with a placeholder that names the product, such as `REDACTED_PROTECT_LOGIN`. A name of two or three characters, or one that is also a product or common log word, is hidden only where a line names it as a login.
+- Run records and attention messages now hide the login names of a workspace's other products (Protect, Platform, Security Cloud, School), whatever their length.
+- Shared logs and diagnostic bundles hide the login names of a workspace's other products too, and each placeholder names the product, such as `REDACTED_PROTECT_LOGIN`. A name of two or three characters, or one that is also a product or common log word, is hidden only where a line names it as a login.
 - Shared logs and diagnostic bundles also hide a login this Mac pinned that config.yaml no longer names.
 - A config.yaml that does not load is told by its reason, not its path, in run records and failure cards.
 - The diagnostic bundle redacts the names of log and summary files in its file list.
