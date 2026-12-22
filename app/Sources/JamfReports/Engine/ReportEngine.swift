@@ -905,8 +905,9 @@ struct ReportEngine: Sendable {
         let scope = FleetScope(config: config)
         let scopeKeys: UnmanagedKeys? = scope.excludesUnmanaged
             ? scope.unmanagedKeys(
-                computers: Self.snapshotRows(cachedData(kind: "computers")),
-                compliance: Self.snapshotRows(cachedData(kind: "device-compliance")))
+                computers: Self.snapshotRows(cachedData(kind: "computers"), kinds: ["computers"]),
+                compliance: Self.snapshotRows(
+                    cachedData(kind: "device-compliance"), kinds: CoreDashboard.complianceKinds))
             : nil
         // The matched shares finalize adds count the Macs this summary did (`LandedSources`).
         Self.landedSources?.scopeKeys = scopeKeys
@@ -1126,7 +1127,7 @@ struct ReportEngine: Sendable {
             // The numerator and the denominator come from the kept rows of one snapshot, so the
             // share cannot read past 100 from two. No readable `computers` is no share, never
             // the whole fleet's under a kept marker.
-            if let items = Self.snapshotRows(cachedData(kind: "computers")) {
+            if let items = Self.snapshotRows(cachedData(kind: "computers"), kinds: ["computers"]) {
                 let kept = macScope.keptComputers(items, keys: scopeKeys)
                 let osCounts = kept.reduce(into: [String: Int]()) {
                     $0[ComputerDates(item: $1).osVersion ?? "", default: 0] += 1
@@ -1199,7 +1200,7 @@ struct ReportEngine: Sendable {
         let computersData = cachedData(kind: "computers")
         // A scoped score reads the kept Macs' rows; the agent and mSCP factors stay whole fleet.
         let scoreComputers: Data? = securityScoped
-            ? Self.snapshotRows(computersData).flatMap {
+            ? Self.snapshotRows(computersData, kinds: ["computers"]).flatMap {
                 try? JSONSerialization.data(
                     withJSONObject: macScope.keptComputers($0, keys: scopeKeys))
             } ?? computersData
@@ -2164,12 +2165,18 @@ struct ReportEngine: Sendable {
     static let auditKinds: Set<String> = ["audit", platformAuditKind]
 
     /// Kinds whose empty list is `[]`, never `null`: the app writes the file (the failure scans,
-    /// the per-device scan, the merged benchmark payload) or saves the command's empty answer as
-    /// `[]` (`auditPayload`). A saved `null` there is a damaged or unfinished file, so no reader
-    /// takes it as no rows or as checks that completed with no findings.
+    /// the per-device scan, the merged benchmark payload), saves the command's empty answer as
+    /// `[]` (`auditPayload`), or the command was captured printing `[]` for no rows (the Jamf Pro
+    /// computer list, captured 2026-12-20, and `pro report duplicate-serials`, captured
+    /// 2026-12-21; both at `jamf-cli-json-shapes.md:21`, "An empty list"). A saved `null` there
+    /// is a damaged or unfinished file, so no reader takes it as no rows or as checks that
+    /// completed with no findings, and a fleet is never read as 0 Macs from it. A kind with no
+    /// capture of its empty form (`group-tools-analyze`, source only) keeps the default that
+    /// `null` is no rows.
     static let emptyIsNeverNullKinds: Set<String> = auditKinds.union([
         "patch-device-failures", "update-device-failures", "ddm-device-status",
         "mdm-command-health", "compliance-devices", "compliance-rules",
+        "computers", "computers-list", "computers_list", "duplicate-serials",
     ])
 
     /// `data` for a decode of the list a snapshot of `kinds` holds: a `null` file reads as no rows
@@ -4724,6 +4731,10 @@ struct ReportEngine: Sendable {
         } catch {
             throw ReportEngineError.snapshotParseError("computers: \(error.englishDescription)")
         }
+        // The computer list prints `[]` when empty, so a `null` file is a damaged one, and an empty
+        // CSV would read as a fleet of no Macs (`emptyIsNeverNullKinds`). The export fails with the
+        // workbook's own sentence and writes no file.
+        if raw is NSNull { throw SnapshotHoldsNullError(names: ["computers"]) }
         guard var rows = recordRows(of: raw) else {
             throw ReportEngineError.snapshotParseError("computers: unexpected JSON shape")
         }

@@ -3,7 +3,7 @@ import XCTest
 
 /// The typed list readers: a jamf-cli list file that holds `null` (what a command can print for
 /// an empty list; captured for Jamf School, while Jamf Pro's computer list printed `[]`) reads as
-/// no rows, as `[]` does.
+/// no rows, as `[]` does, except in a kind of `ReportEngine.emptyIsNeverNullKinds`.
 /// One class per reader family; each test saves the bytes `null` where the reader looks and reads
 /// them back through the reader's own entry point.
 final class NullListProtectReaderTests: NullListSnapshotCase {
@@ -102,13 +102,12 @@ final class NullListMobileReaderTests: NullListSnapshotCase {
     }
 }
 
-/// Health Audit and the per-device scan: the `computers` list the scan reads takes `null` as no
-/// rows, as every listing of a command with no capture does. `duplicate-serials` is a verdict
-/// with no captured empty form, and the scan's own kinds are written by the app from an encoder,
-/// which prints `[]`: a `null` in either is unreadable.
+/// Health Audit and the per-device scan: the `computers` list the scan reads is captured printing
+/// `[]`, and `duplicate-serials` and the scan's own kinds (written by the app from an encoder)
+/// print `[]` too: a `null` in any of them is unreadable, not a fleet of no Macs or a clean verdict.
 final class NullListScanReaderTests: NullListSnapshotCase {
 
-    /// `duplicate-serials` has no captured empty form, and "no duplicates" is a verdict the screen
+    /// `duplicate-serials` is captured printing `[]`, and "no duplicates" is a verdict the screen
     /// states: a `null` file is an unreadable one, `[]` the answer with no duplicates.
     func testTheDuplicateSerialsTableDoesNotReadANullFileAsNoDuplicates() throws {
         try save("duplicate-serials", "null")
@@ -120,15 +119,18 @@ final class NullListScanReaderTests: NullListSnapshotCase {
         XCTAssertEqual(clean.groups.count, 0)
     }
 
-    func testTheDDMCountReadsANullComputersListAsNoComputers() throws {
+    func testTheDDMCountDoesNotReadANullComputersListAsNoComputers() throws {
         try save("computers", "null")
+        XCTAssertNil(DDMDeviceStatusService.fleetDDMCounts(dataDir: dataDir), "unreadable, not 0")
+        try save("computers", "[]", stamp: "20261202T060000")
         let counts = DDMDeviceStatusService.fleetDDMCounts(dataDir: dataDir)
         XCTAssertEqual(counts?.enabled, 0)
         XCTAssertEqual(counts?.total, 0)
     }
 
-    func testTheScanTargetsOfANullComputersListAreNone() throws {
-        let found = try XCTUnwrap(DeviceScanPasses.scanTargets(from: Data("null".utf8)))
+    func testTheScanTargetsOfANullComputersListAreUnreadableNotNone() throws {
+        XCTAssertNil(DeviceScanPasses.scanTargets(from: Data("null".utf8)))
+        let found = try XCTUnwrap(DeviceScanPasses.scanTargets(from: Data("[]".utf8)))
         XCTAssertEqual(found.targets.count, 0)
         XCTAssertEqual(found.unsafe, 0)
         XCTAssertNil(DeviceScanPasses.scanTargets(from: Data("nul".utf8)))
@@ -416,9 +418,11 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
         XCTAssertEqual(update.null, update.empty)
     }
 
-    func testTheScoreRowDecoderTakesNullAsNoRowsAndTheSecurityRiskReaderDoesNot() {
+    func testNeitherTheScoreRowDecoderNorTheSecurityRiskReaderTakesNullAsNoRows() {
         let null = Data("null".utf8)
-        XCTAssertEqual(ComputerScoreFacts.decodeSnapshot(null)?.count, 0)
+        // The Jamf Pro computer list is captured printing `[]`, so a `null` there is damage.
+        XCTAssertNil(ComputerScoreFacts.decodeSnapshot(null))
+        XCTAssertEqual(ComputerScoreFacts.decodeSnapshot(Data("[]".utf8))?.count, 0)
         // `security-risk` is saved by the app after `reducingSecurityRisk`, which writes `[]` for
         // a `null` answer, so `null` in that file is damage.
         XCTAssertNil(SecurityRiskRow.rows(from: null))

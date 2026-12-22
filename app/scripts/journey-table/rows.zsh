@@ -11,7 +11,6 @@ jt_row() { JT_ROWS+=("$1"); JT_TITLE[$1]="$2" }
 # stays green while the row keeps failing; a row that starts to pass is reported until it comes off.
 JT_KNOWN_RED=(
   E4 "schedules add keeps the old store as schedules.json.broken-<stamp> and says nothing about it; the schedule-list round of the sortable lane"
-  B4 "a saved null reads as no rows for a listing with no capture of null (NullListSnapshotTests)"
   B8 "a refused newest snapshot that is not over the size limit (a link, a folder) is named in the log and the report but raises no Needs attention item, because ReportEngine.reportSizeRefusals raises snapshotTooLarge only; the rollup lane"
   F5 "a Protect-only workbook also gets Compliance Posture, Patch Velocity and OS Currency, which are Jamf Pro tabs; Cover is left out of the check because it lists the tabs written; the jamf-cli lane"
   B9 "the HTML report reads a computers file that holds null as no rows (HtmlReport+Inputs.swift rows(_:_:); unreadSources has no computers entry), ends 0 and says no computers snapshot; the rollup lane, layer 58 entry 4"
@@ -313,21 +312,39 @@ row_B8() {
   expect_attention '"message" *: *"[^"]*computers'
 }
 
-# NullListSnapshotTests: a listing reader of a command with no capture of `null` reads a saved
-# null as no rows, until a registry of the commands captured printing it replaces that default
-# (Jamf Pro's computer list printed [], so none is registered). Ruling 2: a null where a list
-# belongs is not an empty fleet, so this row (a [warn] naming the kind, as for any refused file) is red
-# until that registry or a per-kind decision.
-jt_row B4 "newest computers snapshot holds null: not read as an empty fleet"
+# The Jamf Pro computer list prints [] for no Macs (jamf-cli-json-shapes.md, "An empty list"), so a
+# saved null is a damaged file, not a fleet of no Macs (ReportEngine.emptyIsNeverNullKinds): the tab
+# that reads it fails and the run is partial. A sheet written from it would read as zero Macs.
+jt_row B4 "newest computers snapshot holds null: a damaged file, not a fleet of no Macs"
 row_B4() {
   jt_new B4
   jt_stage_base computers
   jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
   jt_put_text computers 1 null
   W
+  expect_exit 7
+  expect_workbook
+  expect_no_sheet "Device Security State"
+  expect_log '\[fail\] Device Security State: .*computers snapshot holds null instead of a list'
+  expect_log '\[partial\]'
+  # The HTML report reads any damaged file as no rows (its sections say "no computers snapshot",
+  # as they do for [], so this leg cannot tell null from [] and the fleet of 101 Macs comes from the
+  # security snapshot); it still builds. The null-versus-[] difference is the workbook half above.
+  H
+  expect_exit 0
+  expect_html_file
+  expect_html_has 'on 101 Macs'
+}
+
+jt_row B6 "newest computers snapshot is [] (jamf-cli's answer for no Macs): read, not damaged"
+row_B6() {
+  jt_new B6
+  jt_stage_base computers
+  jt_put_text computers 1 '[]'
+  W
   expect_exit 0
   expect_workbook
-  expect_log '\[warn\].*computers'
+  expect_no_log '\[fail\]'
   expect_no_log '\[partial\]'
 }
 
@@ -469,6 +486,22 @@ row_F1() {
   expect_sheet "Device Inventory"
   expect_no_sheet "Fleet Overview"
   expect_no_sheet "Security Posture"
+  expect_no_log '\[partial\]'
+}
+
+# Jamf School's devices list is captured printing null for no devices (jamf-cli-json-shapes.md), so a
+# saved null there is no rows, as [] is: the reverse of B4, and it must stay so.
+jt_row F4 "School-only workspace, devices list holds null: no devices, not damage"
+row_F4() {
+  jt_new F4
+  jt_config "${JT_SCHOOL_CONFIG}"
+  jt_put school-overview 1 "${JT_OWN_FIXTURES}/school-overview.json"
+  jt_put_text school-devices 1 null
+  W
+  expect_exit 0
+  expect_workbook
+  expect_sheet "School Overview"
+  expect_no_log '\[fail\]'
   expect_no_log '\[partial\]'
 }
 

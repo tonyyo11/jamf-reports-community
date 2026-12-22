@@ -60,7 +60,7 @@ final class ComputerDatesTests: XCTestCase {
         XCTAssertEqual(ComputerDates.decodeSnapshot(envelope)?.count, 1)
         XCTAssertNil(ComputerDates.decodeSnapshot(Data("{\"a\":1}".utf8)))
         // The rows a caller parsed itself give the same Macs as the file they came from.
-        let rows = try XCTUnwrap(ReportEngine.snapshotRows(array))
+        let rows = try XCTUnwrap(ReportEngine.snapshotRows(array, kinds: []))
         XCTAssertEqual(
             ComputerDates.decodeSnapshot(rows: rows, security: true).map(\.serial),
             try XCTUnwrap(ComputerDates.decodeSnapshot(array, security: true)).map(\.serial))

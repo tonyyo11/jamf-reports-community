@@ -18,7 +18,7 @@ extension HtmlReport {
     private func scopeRows(_ kinds: [String]) -> [[String: Any]]? {
         CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir).flatMap {
             ReportEngine.snapshotRows(
-                BoundedFile.readNewestSnapshotLogged($0, kind: kinds, inside: dataDir))
+                BoundedFile.readNewestSnapshotLogged($0, kind: kinds, inside: dataDir), kinds: kinds)
         }
     }
 

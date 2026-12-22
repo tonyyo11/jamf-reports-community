@@ -226,7 +226,8 @@ struct DDMDeviceStatusService: Sendable {
         guard let computersURL else { return (0, 0) }
         guard let data = BoundedFile.readSnapshotLogged(computersURL),
               let rows = try? JSONDecoder().decode(
-                  [ReportEngine.DeviceScanTarget].self, from: data.nullAsEmptyList)
+                  [ReportEngine.DeviceScanTarget].self,
+                  from: ReportEngine.listBytes(data, kinds: ["computers"]))
         else { return FileManager.default.fileExists(atPath: computersURL.path) ? nil : (0, 0) }
         return (rows.filter(\.ddmEnabled).count, rows.count)
     }
