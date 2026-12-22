@@ -462,6 +462,8 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         XCTAssertEqual(shown.text, "config.yaml could not be read")
         XCTAssertTrue(try XCTUnwrap(shown.detail).contains(Shape.hardLink.screen), "\(shown)")
         XCTAssertFalse(try XCTUnwrap(shown.detail).contains("until you confirm"), "\(shown)")
+        // The sentence says the runs that need the file stop; it does not say they carry on.
+        XCTAssertTrue(try XCTUnwrap(shown.detail).contains("stop"), "\(shown)")
         XCTAssertEqual(
             GlobalHealthBanner.primaryAction(
                 freshness: [], canCollect: false, sharedConfig: state.held), .openConfigDoctor)

@@ -10,6 +10,13 @@ final class CheckCommandTerminalTests: XCTestCase {
 
     private static let hostile = "Falcon \u{1B}]0;owned\u{07} State \u{202E}"
 
+    /// The process-wide mask is prepared by whichever `check` ran last; start from no hosts and no
+    /// other workspaces, so a workspace named like text printed here cannot mask it.
+    override func setUpWithError() throws {
+        CheckMasker.shared.prepare(
+            profile: "unmasked", serverHosts: { _ in [] }, localWorkspaces: { [] })
+    }
+
     private func report() -> DoctorReport {
         DoctorReport(rows: [
             DoctorRow(
@@ -210,6 +217,27 @@ final class CheckCommandTerminalTests: XCTestCase {
         XCTAssertEqual(
             bare, "[error] config.yaml is missing, so the app did not read it; "
                 + "restore a copy of the file")
+    }
+
+    /// `check --json` reads the doctor's rows, not the text path's line, so the doctor says it too:
+    /// a profile with no folder is a spelling mistake, and a folder with no file keeps the repair.
+    func testTheDoctorTellsAMistypedProfileFromAMissingFile() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("doctor-missing-\(UUID().uuidString)")
+        try fm.createDirectory(
+            at: root.appendingPathComponent("acme", isDirectory: true),
+            withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let typo = try XCTUnwrap(ConfigDoctorService.run(
+            profile: "acmee", workspaceRoot: root, includeProbes: false).rows
+            .first { $0.id == "config.parse" })
+        XCTAssertTrue(typo.detail.contains("No workspace for profile 'acmee'"), typo.detail)
+        XCTAssertFalse((typo.hint ?? "").localizedCaseInsensitiveContains("restore"), typo.hint ?? "")
+        let bare = try XCTUnwrap(ConfigDoctorService.run(
+            profile: "acme", workspaceRoot: root, includeProbes: false).rows
+            .first { $0.id == "config.parse" })
+        XCTAssertFalse(bare.detail.contains("No workspace"), bare.detail)
+        XCTAssertTrue((bare.hint ?? "").contains("Restore a copy"), bare.hint ?? "")
     }
 
     // MARK: One mask for the run, and the other Macs' names

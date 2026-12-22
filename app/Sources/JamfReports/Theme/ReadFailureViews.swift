@@ -26,11 +26,13 @@ struct ReadFailureCard: View {
     let title: String
     let text: String
     var remedy: Tab?
+    var commands: [String] = []
     let retry: @MainActor () -> Void
 
     var body: some View {
         Card(padding: 24) {
-            ErrorStateView(title: title, message: text, remedy: remedy, retry: retry)
+            ErrorStateView(
+                title: title, message: text, commands: commands, remedy: remedy, retry: retry)
         }
     }
 }

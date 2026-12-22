@@ -283,8 +283,9 @@ struct GlobalHealthBanner: View {
                 detail: L("\(kindList(failing)) — \(failingReason(failing))")
             )
         }
-        // Below failing collects, above everything else: background runs on this Mac are using
-        // safe values (a default report folder, no webhook) until it is confirmed.
+        // Below failing collects, above everything else: a config.yaml that cannot be read stops
+        // the runs that need it on this Mac (a scheduled run records the failure); the rest use
+        // the safe value of each shared setting.
         if !sharedConfig.isEmpty, let sharedConfigUnreadable {
             return Headline(
                 icon: "lock.trianglebadge.exclamationmark",

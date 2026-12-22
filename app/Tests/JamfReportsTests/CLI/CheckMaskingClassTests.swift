@@ -41,7 +41,8 @@ final class CheckMaskingClassTests: XCTestCase {
     /// entry point hands them over, so each `check` entry point does, before its first line.
     func testEveryCheckEntryPointPreparesTheMaskBeforeItsFirstLine() throws {
         let headless = try source("App/HeadlessRun.swift")
-        for function in ["func runCheck(profile: String)", "func runSchoolCheck(profile: String)"] {
+        for function in ["func runCheck(profile: String)", "func runSchoolCheck(profile: String)",
+                         "func runTreatAsShared("] {
             let text = try body(headless, from: function)
             let prepare = try XCTUnwrap(
                 text.range(of: "CheckMasker.shared.prepare(profile: profile)"),
@@ -121,6 +122,10 @@ final class CheckMaskingClassTests: XCTestCase {
         let second = masker.mask("[warn] other-site again")
         func word(_ text: String) -> Substring { text.split(separator: " ")[1] }
         XCTAssertEqual(word(first), word(second), "\(first) / \(second)")
+        XCTAssertNotEqual(word(first), "other-site", "the name is masked at all: \(first)")
+        let third = masker.mask("[warn] Other-Site-Protect is behind")
+        XCTAssertNotEqual(word(third), word(first), "a different name gets its own placeholder")
+        XCTAssertNotEqual(word(third), "Other-Site-Protect", third)
     }
 
     // MARK: - a row lists what it prints that the mask cannot know

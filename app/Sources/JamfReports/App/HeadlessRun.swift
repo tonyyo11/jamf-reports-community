@@ -1156,6 +1156,9 @@ private func checkLine(
 func runTreatAsShared(
     profile: String, apply: Bool, undo: Bool = false, appSupport: URL = AppSupport.directory()
 ) -> Int32 {
+    // Its lines name the folders and hosts the pin would hold, so the mask knows this run's hosts
+    // and the other workspaces' names before the first one prints.
+    CheckMasker.shared.prepare(profile: profile)
     guard ProfileService.isValid(profile), let workspace = ProfileService.workspaceURL(for: profile)
     else {
         checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",

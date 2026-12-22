@@ -2432,6 +2432,46 @@
         }
       }
     },
+    "%@ Until it reads, collects and reports on this Mac stop with an error, and so do most scheduled runs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Bis die Datei gelesen werden kann, werden Erfassungen und Berichte auf diesem Mac mit einem Fehler beendet, ebenso die meisten geplanten Läufe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hasta que se pueda leer, las recopilaciones y los informes de este Mac se detienen con un error, y también la mayoría de las ejecuciones programadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tant qu’il n’est pas lisible, les collectes et les rapports sur ce Mac s’arrêtent avec une erreur, de même que la plupart des exécutions planifiées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Finché non sarà leggibile, le raccolte e i report su questo Mac si interrompono con un errore, così come la maggior parte delle esecuzioni pianificate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 読み込めるようになるまで、この Mac での収集とレポートはエラーで停止します。ほとんどのスケジュール実行も同様です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Até que possa ser lido, as coletas e os relatórios neste Mac são interrompidos com um erro, assim como a maioria das execuções agendadas."
+          }
+        }
+      }
+    },
     "%@ Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value." : {
       "localizations" : {
         "de" : {
@@ -50985,6 +51025,46 @@
         }
       }
     },
+    "Check the spelling of the profile name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie die Schreibweise des Profilnamens."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compruebe la ortografía del nombre del perfil."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez l’orthographe du nom du profil."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllare come è scritto il nome del profilo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイル名のつづりを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique a grafia do nome do perfil."
+          }
+        }
+      }
+    },
     "Check this file in ~/Library/LaunchAgents and remove it yourself; its name is not safe to copy into a command." : {
       "localizations" : {
         "de" : {
@@ -61488,7 +61568,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han podido leer: %@. Actualice para recopilarlos de nuevo; el archivo se indica en Ajustes › Registro."
+            "value" : "No se han podido leer: %@. Actualice para recopilarlos de nuevo; el archivo se indica en Ajustes › Registro de eventos."
           }
         },
         "fr" : {
@@ -63204,7 +63284,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han podido leer los datos de duplicate-serials: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+            "value" : "No se han podido leer los datos de duplicate-serials: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro de eventos para ver la advertencia de recopilación."
           }
         },
         "fr" : {
@@ -63216,7 +63296,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere i dati dei numeri di serie duplicati: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log per l’avviso di raccolta."
+            "value" : "Impossibile leggere i dati dei numeri di serie duplicati: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Logging per l’avviso di raccolta."
           }
         },
         "ja" : {
@@ -63228,7 +63308,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging para ver o aviso da coleta."
+            "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Registro para ver o aviso da coleta."
           }
         }
       }
@@ -64484,7 +64564,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han podido leer los datos de mdm-command-health: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro."
+            "value" : "No se han podido leer los datos de mdm-command-health: la carpeta no se usa o el archivo está dañado. Consulte Ajustes → Registro de eventos."
           }
         },
         "fr" : {
@@ -64496,7 +64576,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere i dati mdm-command-health: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Log."
+            "value" : "Impossibile leggere i dati mdm-command-health: la cartella non è usata o il file è danneggiato. Vedere Impostazioni → Logging."
           }
         },
         "ja" : {
@@ -64508,7 +64588,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler os dados de mdm-command-health — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging."
+            "value" : "Não foi possível ler os dados de mdm-command-health — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Registro."
           }
         }
       }
@@ -82498,7 +82578,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Corrija el propietario o los permisos de la carpeta, o indique en Ajustes › Workspace una carpeta de su propiedad."
+            "value" : "Corrija el propietario o los permisos de la carpeta, o indique en Ajustes › Espacio de trabajo una carpeta de su propiedad."
           }
         },
         "fr" : {
@@ -82522,7 +82602,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Corrija o proprietário ou as permissões da pasta, ou aponte Ajustes › Workspace para uma pasta que seja sua."
+            "value" : "Corrija o proprietário ou as permissões da pasta, ou aponte Ajustes › Espaço de trabalho para uma pasta que seja sua."
           }
         }
       }
@@ -95237,7 +95317,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf School usa su propio espacio de trabajo. Añada uno más tarde con Ajustes › Add connection, o con Add workspace or product en el menú de espacios de trabajo de la barra lateral."
+            "value" : "Jamf School usa su propio espacio de trabajo. Añada uno más tarde con Ajustes › Añadir conexión, o con Añadir espacio de trabajo o producto en el menú de espacios de trabajo de la barra lateral."
           }
         },
         "fr" : {
@@ -115640,6 +115720,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum espaço de trabalho para %@ em %@ — esperado: %@. Escolha a pasta que contém as pastas de perfil ou inicialize um novo espaço de trabalho abaixo."
+          }
+        }
+      }
+    },
+    "No workspace for profile '%@'." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Arbeitsbereich für das Profil „%@“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay espacio de trabajo para el perfil «%@»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun espace de travail pour le profil « %@ »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuno spazio di lavoro per il profilo «%@»."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイル「%@」のワークスペースはありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há espaço de trabalho para o perfil “%@”."
           }
         }
       }
@@ -162368,6 +162488,46 @@
         }
       }
     },
+    "The Mac inventory could not be read, so DDM enabled and Macs in inventory are not shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Mac-Inventar konnte nicht gelesen werden, daher werden DDM aktiviert und Macs im Inventar nicht angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer el inventario de Mac, por lo que no se muestran DDM habilitado ni Macs en el inventario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’inventaire des Mac n’a pas pu être lu, donc DDM activé et Mac dans l’inventaire ne sont pas affichés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere l’inventario dei Mac, quindi DDM abilitato e Mac in inventario non vengono mostrati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macのインベントリを読み込めなかったため、「DDM有効」と「インベントリ内のMac」は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o inventário de Macs, então DDM ativado e Macs no inventário não são mostrados."
+          }
+        }
+      }
+    },
     "The Mac is not MDM capable. Re-enroll the Mac." : {
       "localizations" : {
         "de" : {
@@ -164385,7 +164545,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La carpeta de datos no se usa o un archivo de instantánea está dañado, por lo que no se ha podido mostrar el estado de DDM. Consulte Ajustes → Registro para ver la advertencia de recopilación."
+            "value" : "La carpeta de datos no se usa o un archivo de instantánea está dañado, por lo que no se ha podido mostrar el estado de DDM. Consulte Ajustes → Registro de eventos para ver la advertencia de recopilación."
           }
         },
         "fr" : {
@@ -164397,7 +164557,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cartella dei dati non è usata o un file snapshot è danneggiato, quindi non è stato possibile mostrare lo stato DDM. Vedere Impostazioni → Log per l’avviso di raccolta."
+            "value" : "La cartella dei dati non è usata o un file snapshot è danneggiato, quindi non è stato possibile mostrare lo stato DDM. Vedere Impostazioni → Logging per l’avviso di raccolta."
           }
         },
         "ja" : {
@@ -164409,7 +164569,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A pasta de dados não é usada ou um arquivo de snapshot está danificado, então não foi possível mostrar o status de DDM. Consulte Ajustes → Logging para ver o aviso da coleta."
+            "value" : "A pasta de dados não é usada ou um arquivo de snapshot está danificado, então não foi possível mostrar o status de DDM. Consulte Ajustes → Registro para ver o aviso da coleta."
           }
         }
       }
@@ -166290,42 +166450,42 @@
         }
       }
     },
-    "The newest ea-results file could not be read, so the mSCP baselines are not shown; the control-gap proxy below stands in. The file is named in Settings › Logging." : {
+    "The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die neueste ea-results-Datei konnte nicht gelesen werden, daher werden die mSCP-Baselines nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Die Datei wird in Einstellungen › Protokollierung genannt."
+            "value" : "Die neueste ea-results-Datei konnte nicht gelesen werden, daher werden die mSCP-Baselines nicht angezeigt. Die Datei wird in Einstellungen › Protokollierung genannt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer el archivo ea-results más reciente, así que no se muestran las líneas base de mSCP; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. El archivo se indica en Ajustes › Registro."
+            "value" : "No se ha podido leer el archivo ea-results más reciente, así que no se muestran las líneas base de mSCP. El archivo se indica en Ajustes › Registro de eventos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fichier ea-results le plus récent n’a pas pu être lu ; les référentiels mSCP ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. Le fichier est nommé dans Réglages › Journalisation."
+            "value" : "Le fichier ea-results le plus récent n’a pas pu être lu ; les référentiels mSCP ne sont donc pas affichés. Le fichier est nommé dans Réglages › Journalisation."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile leggere il file ea-results più recente, quindi le baseline mSCP non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. Il file è indicato in Impostazioni › Logging."
+            "value" : "Non è stato possibile leggere il file ea-results più recente, quindi le baseline mSCP non vengono mostrate. Il file è indicato in Impostazioni › Logging."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最新のea-resultsファイルを読み取れなかったため、mSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。ファイル名は設定›ログに記載されています。"
+            "value" : "最新のea-resultsファイルを読み取れなかったため、mSCPベースラインは表示されません。ファイル名は設定›ログに記載されています。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o arquivo ea-results mais recente, então as linhas de base do mSCP não são exibidas; o proxy de lacunas de controle abaixo as substitui. O arquivo é nomeado em Ajustes › Registro."
+            "value" : "Não foi possível ler o arquivo ea-results mais recente, então as linhas de base do mSCP não são exibidas. O arquivo é nomeado em Ajustes › Registro."
           }
         }
       }
@@ -186469,42 +186629,42 @@
         }
       }
     },
-    "config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why." : {
+    "config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt; stattdessen gilt der Proxy für Kontrolllücken unten. Config Doctor nennt den Grund."
+            "value" : "config.yaml konnte nicht gelesen werden, daher werden die mSCP-Baselines, die sie nennt, nicht angezeigt. Config Doctor nennt den Grund."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica; en su lugar se usa el indicador aproximado de brechas de control que aparece abajo. Config Doctor indica el motivo."
+            "value" : "No se ha podido leer config.yaml, así que no se muestran las líneas base de mSCP que indica. Config Doctor indica el motivo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés et le proxy d’écarts de contrôle ci-dessous les remplace. Config Doctor indique pourquoi."
+            "value" : "config.yaml n’a pas pu être lu ; les référentiels mSCP qu’il nomme ne sont donc pas affichés. Config Doctor indique pourquoi."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate; al loro posto vale il proxy dei gap di controllo riportato sotto. Config Doctor ne indica il motivo."
+            "value" : "Non è stato possibile leggere config.yaml, quindi le baseline mSCP che indica non vengono mostrate. Config Doctor ne indica il motivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。代わりに、以下のコントロールギャップの代替指標を表示します。理由は Config Doctor で確認できます。"
+            "value" : "config.yamlを読み取れなかったため、そこで指定されたmSCPベースラインは表示されません。理由は Config Doctor で確認できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas; o proxy de lacunas de controle abaixo as substitui. O Config Doctor explica o motivo."
+            "value" : "Não foi possível ler o config.yaml, então as linhas de base do mSCP que ele indica não são exibidas. O Config Doctor explica o motivo."
           }
         }
       }
@@ -198643,7 +198803,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "consulte Ajustes › Registro"
+            "value" : "consulte Ajustes › Registro de eventos"
           }
         },
         "fr" : {
@@ -198655,7 +198815,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "vedere Impostazioni › Registrazione"
+            "value" : "vedere Impostazioni › Logging"
           }
         },
         "ja" : {
@@ -198667,7 +198827,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "veja Ajustes › Logs"
+            "value" : "veja Ajustes › Registro"
           }
         }
       }

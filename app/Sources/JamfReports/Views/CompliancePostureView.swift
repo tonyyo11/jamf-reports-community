@@ -70,14 +70,17 @@ struct CompliancePostureView: View {
         baselinesEmpty && snapshot.loadError == nil
     }
 
-    /// Both mSCP notes say the control-gap proxy stands in, and only the figures draw it: a failed
-    /// read draws the error card and an empty fleet the empty state, so beside either the notes
-    /// would promise a view that is not there.
+    /// Both mSCP notes say the baselines are not shown, so they stand over the figures and over
+    /// the empty state (a config that cannot be read also stops the collect that state offers).
+    /// A failed read draws its error card alone, which names its own cause.
     static func showsMSCPBanners(
         snapshot: CompliancePostureService.Snapshot,
         baselines: [MSCPComplianceService.BaselineResult]
     ) -> Bool {
-        shown(snapshot: snapshot, baselines: baselines) == .figures
+        switch shown(snapshot: snapshot, baselines: baselines) {
+        case .figures, .empty: return true
+        case .failure, .baselinesOnly: return false
+        }
     }
 
     var body: some View {
@@ -126,14 +129,14 @@ struct CompliancePostureView: View {
                         userInfo: ["tab": Tab.settings.rawValue])
                 }
             ) {
-                Text("The newest ea-results file could not be read, so the mSCP baselines are not shown; the control-gap proxy below stands in. The file is named in Settings › Logging.")
+                Text("The newest ea-results file could not be read, so the mSCP baselines are not shown. The file is named in Settings › Logging.")
             }
         }
 
         if mscpConfigUnreadable
             && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
             InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
-                Text("config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why.")
+                Text("config.yaml could not be read, so the mSCP baselines it names are not shown. Config Doctor says why.")
             }
         }
 

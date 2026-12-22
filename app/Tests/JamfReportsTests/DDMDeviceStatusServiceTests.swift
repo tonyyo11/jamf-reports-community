@@ -196,12 +196,36 @@ final class DDMDeviceStatusServiceTests: XCTestCase {
         XCTAssertNotNil(DDMBlueprintView.deviceScanNote(.empty))
         XCTAssertNil(DDMBlueprintView.deviceScanNote(.unreadable))
         let read = DDMDeviceStatusService.Snapshot(
-            records: [rec("1"), rec("2", reported: false)], isDetected: true, readFailed: false,
-            snapshotDate: nil, sourceDates: [:])
+            records: [rec("1"), rec("2", reported: false),
+                      rec("3", decl: [("com.example.broken", true, false)])],
+            isDetected: true, readFailed: false, snapshotDate: nil, sourceDates: [:])
         let counts = DDMBlueprintView.deviceCounts(read)
-        XCTAssertEqual(counts.reported, 1)
-        XCTAssertEqual(counts.failing, 0)
+        XCTAssertEqual(counts.reported, 2)
+        XCTAssertEqual(counts.failing, 1, "an invalid declaration is a failure the header counts")
         XCTAssertNil(DDMBlueprintView.deviceScanNote(read))
+    }
+
+    /// The two inventory counts are dashes when the computers file could not be read, and the page
+    /// says so beside them; counted zeros need no note.
+    func testAnUnreadableInventoryIsSaidBesideItsDashes() {
+        XCTAssertNotNil(DDMBlueprintView.inventoryCountsNote(nil))
+        XCTAssertNil(DDMBlueprintView.inventoryCountsNote((enabled: 0, total: 0)))
+        XCTAssertNil(DDMBlueprintView.inventoryCountsNote((enabled: 2, total: 9)))
+    }
+
+    /// The unreadable card offers the Scan-tier collect only where collecting helps: a damaged
+    /// per-device scan (no blueprint failure) is repaired by collecting it again; a blueprint
+    /// failure is not the scan's, so it offers none.
+    func testTheUnreadableCardOffersTheCollectCommandForAScanFailure() throws {
+        let commands = DDMBlueprintView.unreadableCommands(for: nil, profile: "acme")
+        XCTAssertEqual(commands.count, 1)
+        let command = try XCTUnwrap(commands.first)
+        XCTAssertTrue(command.contains("collect"), command)
+        XCTAssertTrue(command.contains("acme"), command)
+        XCTAssertTrue(command.contains("--tiers") && command.contains("scan"), command)
+        XCTAssertEqual(
+            DDMBlueprintView.unreadableCommands(for: .damaged("ddm-status_2026-12-20.json"),
+                                                profile: "acme"), [])
     }
 
     /// A scan that ran and found nothing is a result, so its zeros stand.

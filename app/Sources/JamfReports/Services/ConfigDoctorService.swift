@@ -87,7 +87,7 @@ enum ConfigDoctorService {
             let url = try ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot)
             config = try ConfigLoader.load(from: url)
         } catch let error as ConfigLoader.LoadError {
-            let text = parseText(for: error)
+            let text = missingWorkspaceText(profile: profile, error: error) ?? parseText(for: error)
             parseError = text.detail
             parseHint = text.hint
         } catch {
@@ -223,6 +223,20 @@ enum ConfigDoctorService {
     /// The hint for a config.yaml that fails at a key: the detail names where.
     static var yamlLocationHint: String {
         L("Fix the YAML at the location above, or restore defaults in Config.")
+    }
+
+    /// A profile with no folder is a mistyped name: "restore a copy of the file" would send the
+    /// person after a file that never existed. A folder with no file keeps the repair.
+    static func missingWorkspaceText(
+        profile: String, error: ConfigLoader.LoadError
+    ) -> (detail: String, hint: String)? {
+        guard case .fileNotFound(let file) = error else { return nil }
+        var isFolder: ObjCBool = false
+        guard !FileManager.default.fileExists(
+            atPath: file.deletingLastPathComponent().path, isDirectory: &isFolder) || !isFolder.boolValue
+        else { return nil }
+        return (L("No workspace for profile '\(ConfigSchema.displayText(profile))'."),
+                L("Check the spelling of the profile name."))
     }
 
     /// The one row for a config.yaml that did not load.
