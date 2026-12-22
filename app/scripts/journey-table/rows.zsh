@@ -57,10 +57,12 @@ row_C1() {
   expect_exit 1
   expect_no_workbook
   expect_log 'config\.yaml'
+  expect_log 'jamf-reports check --profile'
   H
   expect_exit 1
   expect_no_html_file
   expect_log 'config\.yaml'
+  expect_log 'jamf-reports check --profile'
 }
 
 jt_row C2 "config.yaml is a link: both commands refuse and do not follow it"
@@ -75,10 +77,12 @@ row_C2() {
   expect_exit 1
   expect_no_workbook
   expect_log 'config\.yaml'
+  expect_log 'jamf-reports check --profile'
   H
   expect_exit 1
   expect_no_html_file
   expect_log 'config\.yaml'
+  expect_log 'jamf-reports check --profile'
 }
 
 jt_row C3 "check names config.yaml and fails for the workspace C1 refused"

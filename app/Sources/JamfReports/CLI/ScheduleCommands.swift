@@ -131,7 +131,8 @@ struct Schedules: AsyncParsableCommand {
             if !allProfiles, runMode != .jamfCLIOnly {
                 let config: ReportConfig?
                 do { config = try routingConfig(profile: profile) } catch {
-                    throw Invalid(description: CLIRun.undecodableConfigText(error))
+                    throw Invalid(
+                        description: CLIRun.undecodableConfigRefusal(error, profile: profile))
                 }
                 // A School workspace has nothing for `pro backup`; with Protect it backs up
                 // Protect alone.
