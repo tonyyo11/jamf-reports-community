@@ -832,7 +832,7 @@ def audit_transcript(path, run_dir, origin=SEAT_ORIGIN):
                     continue
                 if target.parent != run or not SEAT_FILES.fullmatch(target.name):
                     bad.append(f"line {n}: {name} of {clean(target)} is not a seat file in the run")
-                elif name == "Write":
+                elif name == "Write" and target.name.startswith("findings-"):
                     wrote.add(target.name)
             # Only what a call reaches is searched. A browser call is read whole (its script or
             # address is what it ran); a file tool by every field but the text it writes, with
@@ -1581,7 +1581,10 @@ def selftest_shapes(d, run, man):
         "type": "assistant",
         "message": {"content": [{"type": "tool_use", "name": "ToolSearch"}]},
     }
-    for text in ("", json.dumps(nav), json.dumps({"type": "assistant", "message": "text"})):
+    call = {"type": "tool_use", "name": "Write", "input": {"file_path": str(run / "timing.json")}}
+    timed = {"type": "assistant", "message": {"content": [call]}}  # a seat file, not findings
+    shaped = json.dumps({"type": "assistant", "message": "text"})
+    for text in ("", json.dumps(nav), shaped, json.dumps(timed)):
         (d / "empty.jsonl").write_text(text, encoding="utf-8")
         code, _, err = cli(*score, *pair, str(d / "empty.jsonl"), str(run))
         assert code == 2 and "never wrote a findings" in err, text
