@@ -826,6 +826,20 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertEqual(try names(in: folder), ["free", "taken"])
     }
 
+    /// A name that differs from a listed one only by a byte order mark is another file.
+    func testAFileWithAByteOrderMarkInItsNameKeepsTheCopiedFolder() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let folder = latest.appendingPathComponent("jamf_report_latest-copy_csv")
+        try Data("mine".utf8).write(to: folder.appendingPathComponent("\u{FEFF}Devices.csv"))
+
+        let lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 3)
+        XCTAssertEqual(
+            latestWarnings(lines).filter { $0.contains("not the copy the app made") }.count, 1,
+            "\(lines.all)")
+    }
+
     func testAProfileNamedLikeARunTimeStillLosesItsStamp() {
         XCTAssertEqual(
             ReportEngine.latestCopyName(
