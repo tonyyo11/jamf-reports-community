@@ -42,10 +42,34 @@ final class CarriedMatchShareTests: XCTestCase {
             products: nil, protect: protectFigures(matched: .init(met: 5, of: 5), withheld: false))
         XCTAssertEqual(measured.matchesCarried, CarriedMatches(protect: false, securityCloud: true),
                        "a run that measures one share clears that mark and leaves the other")
-        let both = measured.withEnvironment(
+        let onlySecurityCloud = measured.withEnvironment(
             products: nil, protect: nil,
             securityCloud: securityCloudFigures(matched: .init(met: 1, of: 1), withheld: false))
+        XCTAssertEqual(onlySecurityCloud.matchesCarried, CarriedMatches(protect: true),
+                       "a run that measures only Security Cloud did not measure the Protect share")
+        let both = measured.withEnvironment(
+            products: nil, protect: protectFigures(matched: .init(met: 5, of: 5), withheld: false),
+            securityCloud: securityCloudFigures(matched: .init(met: 1, of: 1), withheld: false))
         XCTAssertNil(both.matchesCarried)
+    }
+
+    /// A run that rewrites the day but landed no rows of a product did not measure that product's
+    /// share: the earlier run's stands, marked, until a run measures it.
+    func testARunWithNoRowsOfAProductMarksTheShareItLeavesInTheDay() {
+        let rewritten = day(protect: share, securityCloud: share).withEnvironment(
+            products: ["jamf-pro"], protect: nil, securityCloud: nil)
+        XCTAssertEqual(rewritten.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
+        let oneProduct = day(protect: share, securityCloud: share).withEnvironment(
+            products: nil, protect: protectFigures(matched: .init(met: 5, of: 5), withheld: false))
+        XCTAssertEqual(oneProduct.matchesCarried, CarriedMatches(securityCloud: true),
+                       "the share this run measured is clear; the one it did not touch is marked")
+        let alertsOnly = day(protect: share).withEnvironment(
+            products: nil,
+            protect: ProtectSummaryFigures(computers: nil, alerts: .init(open: 1, counts: nil)))
+        XCTAssertEqual(alertsOnly.matchesCarried, CarriedMatches(protect: true),
+                       "Protect alerts landed, the computers match did not")
+        XCTAssertNil(day().withEnvironment(products: ["jamf-pro"], protect: nil).matchesCarried,
+                     "no share, no mark")
     }
 
     func testAShareThatIsNotThereIsNeverMarkedAndAShareThisRunDoesNotTouchKeepsItsMark() {
@@ -65,14 +89,22 @@ final class CarriedMatchShareTests: XCTestCase {
 
     // MARK: filling
 
-    func testFillingCarriesTheMarkOfAShareItTakesFromTheOlderDayAndInventsNone() {
+    /// A rebuild that landed no Protect or Security Cloud rows measured neither share, so the one
+    /// it takes from the older day is kept, not measured, whether or not that day marked it.
+    func testFillingMarksEveryShareItTakesFromTheOlderDay() {
         let older = day(
             protect: share, securityCloud: share, carried: CarriedMatches(protect: true))
         let filled = day().filling(from: older)
         XCTAssertEqual(filled.protectMatched, share)
-        XCTAssertEqual(filled.matchesCarried, CarriedMatches(protect: true, securityCloud: false),
-                       "the older day's mark follows its share; the unmarked share stays unmarked")
-        XCTAssertNil(day().filling(from: day(protect: share, securityCloud: share)).matchesCarried)
+        XCTAssertEqual(filled.matchesCarried, CarriedMatches(protect: true, securityCloud: true))
+        let measuredEarlier = day().filling(from: day(protect: share, securityCloud: share))
+        XCTAssertEqual(measuredEarlier.matchesCarried,
+                       CarriedMatches(protect: true, securityCloud: true))
+        XCTAssertTrue(AlertMetric.protectMatchedPct.isCarried(in: measuredEarlier))
+        XCTAssertTrue(AlertMetric.securityCloudMatchedPct.isCarried(in: measuredEarlier))
+        XCTAssertNil(day().filling(from: day()).matchesCarried, "no share is kept, none is marked")
+        let oneShare = day().filling(from: day(protect: share))
+        XCTAssertEqual(oneShare.matchesCarried, CarriedMatches(protect: true))
     }
 
     func testFillingKeepsTheNewDaysOwnShareAndItsMarkOverTheOlderDays() {

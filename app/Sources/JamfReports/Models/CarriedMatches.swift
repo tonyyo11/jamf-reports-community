@@ -1,10 +1,10 @@
 import Foundation
 
-/// Which match shares a daily summary kept from an earlier run because this run could not
-/// measure them (`ProtectSummaryFigures.Computers.matchWithheld`, `SecurityCloudSummaryFigures`).
-/// Only a withheld match is marked: a share that `filling(from:)` takes from an older day because
-/// this run landed no rows of that kind brings the older day's mark and gets none of its own.
-/// A kept share was measured earlier that day, so a drop rule may take the day as its baseline,
+/// Which match shares a daily summary kept from an earlier run because this run did not measure
+/// them: one it withheld (`ProtectSummaryFigures.Computers.matchWithheld`,
+/// `SecurityCloudSummaryFigures`) and one `filling(from:)` takes from the older day because this
+/// run landed no rows of that kind. A kept share was measured earlier that day, so a drop rule
+/// may take the day as its baseline,
 /// but it is not this run's figure: a rule on the current value skips it
 /// (`AlertMetric.isCarried(in:)`). A name is stored only beside the share it describes.
 struct CarriedMatches: Codable, Sendable, Equatable {
