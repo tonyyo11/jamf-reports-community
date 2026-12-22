@@ -768,13 +768,20 @@ final class UpdateStatusServiceTests: XCTestCase {
     func testASummaryFileThatCannotBeReadIsUnreadableNotUnrun() throws {
         let (dir, scan) = try dataDirWithScan()
         let status = dir.appendingPathComponent("update-status", isDirectory: true)
-        let file = status.appendingPathComponent("update-status_20261111T120000.json")
+        // Newer than the readable summary and the scan, so the unread file is the one picked.
+        let file = status.appendingPathComponent("update-status_20261112T120000.json")
         XCTAssertFalse(UpdateStatusService.load(dataDir: dir).summaryUnreadable, "baseline")
 
         try Data("not json".utf8).write(to: file)
         let standingIn = UpdateStatusService.load(dataDir: dir)
         XCTAssertTrue(standingIn.summaryUnreadable)
-        XCTAssertNotNil(standingIn.sourceDates["update-status"], "the unread file's own date")
+        let fileDate = FileManager.snapshotDate(of: file)
+        XCTAssertNotNil(fileDate)
+        let scanFile = scan.appendingPathComponent("update-device-failures_20261111T120000.json")
+        XCTAssertNotEqual(
+            fileDate, FileManager.snapshotDate(of: scanFile), "so the next line can tell them apart")
+        XCTAssertEqual(
+            standingIn.sourceDates["update-status"], fileDate, "the unread file's own date")
         XCTAssertEqual(
             UpdatesView.unreadableNotes(standingIn), ["Status summary could not be read"])
 
