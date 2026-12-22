@@ -10,8 +10,8 @@ final class OutreachJudgedAtTests: XCTestCase {
     private let profile = "outreachjudged"
     private nonisolated(unsafe) var dataDir: URL!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("JRC-OutreachJudged-\(UUID().uuidString)", isDirectory: true)
         let workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)

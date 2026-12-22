@@ -12,7 +12,7 @@ final class CheckCommandTerminalTests: XCTestCase {
 
     /// The process-wide mask is prepared by whichever `check` ran last; start from no hosts and no
     /// other workspaces, so a workspace named like text printed here cannot mask it.
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         CheckMasker.shared.prepare(
             profile: "unmasked", serverHosts: { _ in [] }, localWorkspaces: { [] })
     }
