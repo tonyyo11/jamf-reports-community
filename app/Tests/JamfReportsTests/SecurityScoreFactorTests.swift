@@ -118,6 +118,13 @@ final class SecurityScoreFactorTests: XCTestCase {
         XCTAssertNotEqual(Factor.basis([Factor(.sip, weight: 10)]),
                           Factor.basis([Factor(.sip, weight: 11)]))
         XCTAssertEqual(Factor.basis([Factor(.sip, weight: 12.5)]), "sip=12.5")
+        // Every digit counts: weights that differ past the sixth digit are different definitions,
+        // and the text reads back as the weight it was made from.
+        XCTAssertNotEqual(Factor.basis([Factor(.sip, weight: 0.1234567)]),
+                          Factor.basis([Factor(.sip, weight: 0.1234568)]))
+        for weight in [0.1234567, 12.3456789, 0.00001234567] {
+            XCTAssertEqual(Double(Factor.weightText(weight)), weight, Factor.weightText(weight))
+        }
         XCTAssertEqual(Factor.weightText(15), "15")
         XCTAssertEqual(Factor.weightText(0), "0")
         XCTAssertEqual(Factor.weightText(7.25), "7.25")

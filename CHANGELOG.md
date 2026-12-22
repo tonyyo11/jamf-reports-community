@@ -786,6 +786,7 @@ versions in this repository map to git tags.
 - On Customize, the message from a save that landed only in part now shows only for the workspace it was made for, and a reload after another Mac changed the file no longer drops the note about the part that was saved.
 - When `config.yaml` cannot be read, after a partly saved Customize Apply or when the Config screen or another Mac's change reloads it, percentages on the screens keep the format they showed for that workspace instead of switching to one decimal, and Customize's percentage setting shows that format. A different workspace whose file cannot be read still starts at one decimal.
 - The note a finished workspace merge shows for backup folders an earlier version of the app planned no longer counts a folder as left in the moved folder when it is gone from there: those are listed apart, folders that could not be checked are counted instead of hiding the note, and the log no longer says this workspace holds a folder where a file or a link that leads nowhere sits at that name.
+- A Scoring weight with more than six digits (such as 0.1234567) is written and shown with every digit, so the next save of the card is no longer refused as a change on disk, and the score basis tells two such weights apart.
 
 ## [2.12.0] - 2026-11-23
 

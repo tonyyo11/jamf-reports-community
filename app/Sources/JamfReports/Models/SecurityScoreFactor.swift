@@ -202,8 +202,10 @@ struct SecurityScoreFactor: Sendable, Hashable {
         ]
     }
 
+    /// A weight as text, every digit kept: the file writer, the summary's basis and the report
+    /// all print it, and a shorter text (six digits) reads back as another number.
     static func weightText(_ weight: Double) -> String {
-        weight == weight.rounded() ? String(Int(weight)) : String(format: "%g", weight)
+        weight == weight.rounded() ? String(Int(weight)) : "\(weight)"
     }
 
     private static func escaped(_ text: String) -> String {
