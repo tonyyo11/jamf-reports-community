@@ -554,7 +554,7 @@ final class TickFailureLog {
                 .appendingPathComponent(ProfileName.labelComponent(workspace), isDirectory: true)
             guard !marker.isStamped(day, in: stamps),
                   let recorder = recorder(for: workspace),
-                  recorder.record("[error] tick: \(message)") else { continue }
+                  recorder.recordWritten("[error] tick: \(message)") else { continue }
             marker.stamp(day: day, in: stamps)
         }
     }
