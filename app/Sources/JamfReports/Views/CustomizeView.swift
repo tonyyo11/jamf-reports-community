@@ -595,3 +595,28 @@ private struct PercentagesCard: View {
         }
     }
 }
+
+#if DEBUG
+extension CustomizeView {
+    /// The screen with the Apply failure banner already up, for a preview.
+    init(previewSaveError: String) {
+        self.init()
+        _saveError = State(initialValue: previewSaveError)
+    }
+}
+
+/// Nothing was written: the banner leads with "Save failed".
+#Preview("Customize: Apply failed, nothing saved") {
+    let error = CocoaError(.fileWriteNoPermission)
+    return pagePreview(CustomizeView(previewSaveError: CustomizeView.bannerText(
+        error, reason: error.localizedDescription)))
+}
+/// The charts were written and the later settings were not: the banner says what was kept and
+/// does not lead with "Save failed".
+#Preview("Customize: Apply partly saved") {
+    let partial = CustomizeView.PartialApply(
+        htmlKept: false, underlying: CocoaError(.fileWriteNoPermission))
+    return pagePreview(CustomizeView(previewSaveError: CustomizeView.bannerText(
+        partial, reason: partial.localizedDescription)))
+}
+#endif
