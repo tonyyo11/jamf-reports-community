@@ -357,7 +357,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
         store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
 
-        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+        await store.refreshAutomationHealth(now: .overdueTestNow())
 
         XCTAssertEqual(issueKinds, [.overdue])
         XCTAssertEqual(WebhookCapture.posted.count, 1)
@@ -438,7 +438,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         let store = makeStore(registrar: registrar)
         store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
 
-        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+        await store.refreshAutomationHealth(now: .overdueTestNow())
 
         XCTAssertEqual(issueKinds, [.overdue])
         XCTAssertEqual(WebhookCapture.posted.count, 1)
@@ -908,7 +908,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         store.schedules = [dailyScheduleFiringAtTen(profile: "alpha")]
         let before = store.healthRequests
 
-        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+        await store.refreshAutomationHealth(now: .overdueTestNow())
         try await waitUntil { store.healthRequests - before >= 2 }
         try await waitUntil { store.policyOperationsInFlight == 0 }
         try await Task.sleep(for: .milliseconds(300))
@@ -926,7 +926,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         store.policyOperationsInFlight = 1
         store.policyOperationsSince = Date()
 
-        await store.refreshAutomationHealth(now: Date().addingTimeInterval(3 * 86_400))
+        await store.refreshAutomationHealth(now: .overdueTestNow())
 
         XCTAssertEqual(issueKinds, [.overdue])
         XCTAssertEqual(WebhookCapture.posted.count, 1)
