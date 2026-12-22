@@ -154,7 +154,9 @@ envelope, so that acceptance rests on the shared reader and not on a School capt
 file of any other shape (`{items: [...]}`, `{nodes: [...]}`, `{data: [...]}`, a list with an entry
 that is no record) is unreadable everywhere: the workbook loader throws `SchoolListUnreadable`,
 a failed tab, where the Overview reader marks the source unreadable and the change log's day is
-not compared. A Pro saved file is read separately, through `DeviceInventoryService.rows(decoding:)`,
+not compared when it is the devices file that is unreadable. An unreadable locations or ADE devices
+lookup does not stop that day: it is counted in the day's `lookupUnread` and the day is still
+compared, without what the lookup would have named. A Pro saved file is read separately, through `DeviceInventoryService.rows(decoding:)`,
 which also takes `null` as no rows; a day it reads as empty after a day with devices (or the
 reverse) is flagged `large` at any fleet size (`SnapshotFleetDrift.largeChangePercent`), so the
 return is not read as new devices.
