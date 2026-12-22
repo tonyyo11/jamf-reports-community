@@ -99,6 +99,22 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
         }
     }
 
+    /// A replaced folder hides its files, so an older file of another spelling must not stand in
+    /// for today's scan: the report says the scan could not be read and lists none of its rows.
+    func testAReplacedScanFolderIsNotCoveredByAnOlderSpellingsFile() throws {
+        let row = #"[{"device": "Mac-9", "serial": "S9", "policy": "Edge"}]"#
+        let report = try report(
+            ["elsewhere": "[]", "patch-failures": row],
+            stamps: ["patch-failures": "2026-12-19T060000"])
+        try FileManager.default.createSymbolicLink(
+            at: report.dataDir.appendingPathComponent("patch-device-failures", isDirectory: true),
+            withDestinationURL: report.dataDir.appendingPathComponent(
+                "elsewhere", isDirectory: true))
+        let inputs = report.loadInputs(for: [.recentFailures])
+        XCTAssertEqual(inputs.unreadableFailureScans, ["patch"])
+        XCTAssertTrue(inputs.patchFailures.isEmpty, "the older spelling's rows are not today's")
+    }
+
     /// The newest file of the scan, whichever spelling, is the answer: when it cannot be read it
     /// is named and an older spelling's rows are not shown as today's.
     func testAnUnreadableNewestFileIsNamedAndAnOlderSpellingsRowsAreNotShown() throws {

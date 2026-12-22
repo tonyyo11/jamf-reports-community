@@ -264,18 +264,19 @@ extension HtmlReport {
         func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
             var unreadable = false
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
+            // A link or a plain file where a scan folder should be hides its files, so no scan
+            // is picked or another spelling's older file stands in for it: unread, as the
+            // workbook's `loadScan` says. A folder that is not there is no scan. A refused file
+            // inside a real folder is picked below, so the read records its refusal.
+            if kinds.contains(where: { kind in
+                let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+                return FileManager.snapshotFolderEntries(in: folder) == nil
+                    && FileManager.isUnreadableSnapshotFolder(folder)
+            }) { unreadable = true; return [] }
             // The newest file of any spelling is the scan, the workbook's pick: an older
             // spelling's failure list is not today's when today's scan is a clean `[]`.
-            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) else {
-                // No file picked: a link or a plain file where a scan folder should be reads as
-                // no failures unless asked, as the workbook's `loadScan` does. A refused file is
-                // picked, so the read below records its refusal.
-                unreadable = kinds.contains {
-                    FileManager.isUnreadableSnapshotFolder(
-                        dataDir.appendingPathComponent($0, isDirectory: true))
-                }
-                return []
-            }
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
+            else { return [] }
             guard let data = BoundedFile.readNewestSnapshotLogged(
                     url, kind: kinds, inside: dataDir),
                   let object = try? JSONSerialization.jsonObject(
