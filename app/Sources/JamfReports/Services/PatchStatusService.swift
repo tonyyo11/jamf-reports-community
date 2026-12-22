@@ -56,9 +56,9 @@ struct PatchStatusService: Sendable {
         /// as the freshness chip shows the newest file on disk.
         var failuresUnreadable = false
 
-        /// The `patch-status` folder is a link, a plain file or cannot be listed, or its newest
-        /// entry is a link: the titles were not read, and no older file stands in for them. Not
-        /// "never collected", which is a folder that is not there.
+        /// The `patch-status` folder is a link, a plain file or cannot be listed, its newest entry
+        /// is a link, or its newest file does not read or decode: the titles were not read, and no
+        /// older file stands in for them. Not "never collected", which is a folder not there.
         var summaryUnreadable = false
 
         /// Distinct failing devices per patch title; nil when no failure scan was read. A
@@ -130,15 +130,35 @@ struct PatchStatusService: Sendable {
         // As `UpdateStatusService.load(dataDir:)`: a folder that cannot be read as one is not
         // "never collected", and a planted link at the newest stamp does not let an older file
         // stand in. The summary's folder is asked as the scan's is.
-        let summaryUnreadable = FileManager.isUnreadableSnapshotFolder(patchDir)
+        let summaryFolderUnreadable = FileManager.isUnreadableSnapshotFolder(patchDir)
         let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
         let failuresURL = scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
-        var snapshot = (summaryUnreadable ? nil : FileManager.newestJSONFile(in: patchDir))
-            .flatMap { load(from: $0, failuresURL: failuresURL) } ?? .empty
-        // Carried with no summary too: the empty state says it.
+        let titlesURL = summaryFolderUnreadable ? nil : FileManager.newestJSONFile(in: patchDir)
+        let loaded = titlesURL.flatMap { load(from: $0, failuresURL: failuresURL) }
+        var snapshot = loaded ?? .empty
+        // Carried with no summary too: the empty state says it. A summary file that is there and
+        // does not load is unreadable, not a collect never run.
         snapshot.failuresUnreadable = snapshot.failuresUnreadable || scanFolderUnreadable
-        snapshot.summaryUnreadable = summaryUnreadable
+        snapshot.summaryUnreadable = summaryFolderUnreadable || (titlesURL != nil && loaded == nil)
+        // With no summary the scan is not opened below, so its file is asked here.
+        if loaded == nil, let failuresURL, readFailures(at: failuresURL) == nil {
+            snapshot.failuresUnreadable = true
+        }
         return snapshot
+    }
+
+    /// The scan's rows, or nil when the file is there and cannot be read or decoded. Written by the
+    /// app, `[]` for a clean scan: a `null` file is damaged, not a scan with no failures.
+    private static func readFailures(at url: URL) -> [PatchFailureRow]? {
+        guard FileManager.default.fileExists(atPath: url.path),
+              let data = BoundedFile.readSnapshotLogged(url) else { return nil }
+        guard let rows = try? JSONDecoder().decode([PatchFailureRow].self, from: data) else {
+            AppLogger.collect.warning(
+                "PatchStatusService: failed to decode patch-device-failures file \(url.lastPathComponent, privacy: .private)"
+            )
+            return nil
+        }
+        return rows
     }
 
     /// Test seam: load directly from arbitrary file URLs.
@@ -161,20 +181,9 @@ struct PatchStatusService: Sendable {
         var failuresScanned = false
         var failuresUnreadable = false
         if let failuresURL, FileManager.default.fileExists(atPath: failuresURL.path) {
-            if let failuresData = BoundedFile.readSnapshotLogged(failuresURL) {
-                // Written by the app, `[]` for a clean scan: a `null` file is damaged, not a scan
-                // with no failures.
-                if let decodedFailures = try? JSONDecoder().decode(
-                    [PatchFailureRow].self, from: failuresData
-                ) {
-                    failures = decodedFailures
-                    failuresScanned = true
-                } else {
-                    failuresUnreadable = true
-                    AppLogger.collect.warning(
-                        "PatchStatusService: failed to decode patch-device-failures file \(failuresURL.lastPathComponent, privacy: .private)"
-                    )
-                }
+            if let decodedFailures = readFailures(at: failuresURL) {
+                failures = decodedFailures
+                failuresScanned = true
             } else {
                 failuresUnreadable = true
             }

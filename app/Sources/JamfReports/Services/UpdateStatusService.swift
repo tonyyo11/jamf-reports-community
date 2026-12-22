@@ -28,8 +28,9 @@ struct UpdateStatusService: Sendable {
         var scanFailuresAvailable: Bool = false
         /// A failure scan file is on disk and could not be read or decoded.
         var scanFailuresUnreadable: Bool = false
-        /// The `update-status` folder is a link, a plain file or cannot be listed, or its newest
-        /// entry is a link: the summary was not read, and no older file stands in for it.
+        /// The `update-status` folder is a link, a plain file or cannot be listed, its newest entry
+        /// is a link, or its newest file does not read or decode: the summary was not read, and no
+        /// older file stands in for it.
         var summaryUnreadable: Bool = false
         /// The file carried `plan_total`. Without it `planTotal` is 0 for want of a figure, and
         /// a screen must not read that 0 as "no plans".
@@ -120,13 +121,17 @@ struct UpdateStatusService: Sendable {
         // picker would drop that link and let an older scan stand in for it.
         let statusDir = dir.appendingPathComponent("update-status", isDirectory: true)
         let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
-        let summaryUnreadable = FileManager.isUnreadableSnapshotFolder(statusDir)
+        let summaryFolderUnreadable = FileManager.isUnreadableSnapshotFolder(statusDir)
         var snapshot = load(
-            statusURL: summaryUnreadable ? nil : FileManager.newestJSONFile(in: statusDir),
+            statusURL: summaryFolderUnreadable ? nil : FileManager.newestJSONFile(in: statusDir),
             failuresURL: scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
         )
         if scanFolderUnreadable { snapshot.scanFailuresUnreadable = true }
-        snapshot.summaryUnreadable = summaryUnreadable
+        if summaryFolderUnreadable {
+            snapshot.summaryUnreadable = true
+            // A scan that stands in for it dated both kinds; the summary's chip is not that date.
+            snapshot.sourceDates["update-status"] = nil
+        }
         return snapshot
     }
 
@@ -137,8 +142,15 @@ struct UpdateStatusService: Sendable {
     /// exists; the failure arrays only ever come from the scan.
     static func load(statusURL: URL?, failuresURL: URL?) -> Snapshot {
         let scan = failuresURL.flatMap { load(from: $0) }
+        let status = statusURL.flatMap { load(from: $0) }
         // A scan that alone could not be read still dates its file below, as a readable one does.
-        var merged = statusURL.flatMap { load(from: $0) } ?? scan ?? .empty
+        var merged = status ?? scan ?? .empty
+        // A summary file that is there and cannot be read is not a collect never run, and the
+        // scan that stands in for it dated the summary's chip: the file's own date replaces that.
+        if let statusURL, status == nil {
+            merged.summaryUnreadable = true
+            merged.sourceDates["update-status"] = FileManager.snapshotDate(of: statusURL)
+        }
         if let scan, scan.scanFailuresAvailable {
             merged.errorDevices = scan.errorDevices
             merged.failedPlans = scan.failedPlans

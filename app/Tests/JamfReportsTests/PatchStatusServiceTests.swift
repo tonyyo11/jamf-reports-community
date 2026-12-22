@@ -346,6 +346,48 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertEqual(PatchView.unreadableNotes(snapshot), ["Failure scan could not be read"])
     }
 
+    /// A summary file that is there and cannot be read (it does not decode) is not "never
+    /// collected"; a list with no titles is a report. A scan file that cannot be read is said
+    /// with no summary too: the loader stopped at the empty state and never opened it.
+    func testAFileThatCannotBeReadIsUnreadableNotUnrunWithOrWithoutTheOther() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-pds-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        func plant(_ kind: String, _ text: String) throws {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(text.utf8).write(
+                to: folder.appendingPathComponent("\(kind)_20261111T120000.json"))
+        }
+        try plant("patch-status", "not json")
+        let summary = PatchStatusService.load(dataDir: dir)
+        XCTAssertTrue(summary.summaryUnreadable)
+        XCTAssertFalse(summary.failuresUnreadable)
+        XCTAssertEqual(PatchView.unreadableNotes(summary), ["Status summary could not be read"])
+
+        try plant("patch-status", "[]")
+        let empty = PatchStatusService.load(dataDir: dir)
+        XCTAssertFalse(empty.summaryUnreadable, "a list with no titles is a report")
+        XCTAssertEqual(PatchView.unreadableNotes(empty), [])
+
+        try plant("patch-device-failures", "not json")
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("patch-status"))
+        let scan = PatchStatusService.load(dataDir: dir)
+        XCTAssertFalse(scan.summaryUnreadable)
+        XCTAssertTrue(scan.failuresUnreadable)
+        XCTAssertEqual(PatchView.unreadableNotes(scan), ["Failure scan could not be read"])
+
+        try plant("patch-device-failures", "[]")
+        XCTAssertFalse(PatchStatusService.load(dataDir: dir).failuresUnreadable, "[] is a scan")
+    }
+
+    /// `==` tells a snapshot that could not be read from the empty one.
+    func testASnapshotThatCouldNotBeReadIsNotTheEmptyOne() {
+        var snapshot = PatchStatusService.Snapshot.empty
+        snapshot.summaryUnreadable = true
+        XCTAssertNotEqual(snapshot, .empty)
+    }
+
     func testTheEmptyStateNamesWhatCouldNotBeRead() {
         var snapshot = PatchStatusService.Snapshot.empty
         XCTAssertEqual(PatchView.unreadableNotes(snapshot), [])
@@ -387,17 +429,20 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertEqual(PatchView.unreadableNotes(snapshot), [])
     }
 
-    /// The notes are tested as a function; this holds that the screen draws them under its
-    /// empty state, the one place they show (the view is not rendered here).
-    func testThePatchScreenDrawsTheNotesUnderItsEmptyState() throws {
+    /// The notes and the chips' kinds are tested as functions; this holds that the screen draws
+    /// the notes under its empty state, the one place they show, and takes its chips from
+    /// `expectedKinds` (the view is not rendered here).
+    func testThePatchScreenDrawsTheNotesAndTakesItsChipsFromTheRules() throws {
         let source = try String(
             contentsOf: URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent()
                 .appendingPathComponent("Sources/JamfReports/Views/PatchView.swift"),
             encoding: .utf8)
-        let pinned = #"emptyState\s*PatchUnreadableNotes\(snapshot: snapshot\)"#
-        XCTAssertNotNil(source.range(of: pinned, options: .regularExpression))
+        for pinned in [#"emptyState\s*PatchUnreadableNotes\(snapshot: snapshot\)"#,
+                       #"expectedKinds:\s*Self\.expectedKinds\(snapshot\)"#] {
+            XCTAssertNotNil(source.range(of: pinned, options: .regularExpression), pinned)
+        }
     }
 
     func testDevicesWithFailuresCountsDevicesOnceOnceScanned() {

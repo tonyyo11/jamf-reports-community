@@ -51,6 +51,7 @@ struct UpdatesView: View {
                     emptyState
                     UnreadableScanNote(snapshot: snapshot)
                 case .data:
+                    UnreadableScanNote(snapshot: snapshot)
                     kpiGrid
                     planStateCard
                     statusSummaryCard
@@ -179,12 +180,17 @@ struct UpdatesView: View {
         }
     }
 
-    /// The summary folder is on disk and could not be read: the same states as the scan's note.
+    /// The summary is on disk and could not be read. Under every state: a scan that stands in
+    /// for it fills the tiles, and no tile says the summary is missing.
     nonisolated static func unreadableSummaryNote(
         _ snapshot: UpdateStatusService.Snapshot
     ) -> String? {
-        guard snapshot.summaryUnreadable, screenState(snapshot) != .data else { return nil }
-        return L("Status summary could not be read")
+        snapshot.summaryUnreadable ? L("Status summary could not be read") : nil
+    }
+
+    /// What the notes view draws, in order.
+    nonisolated static func unreadableNotes(_ snapshot: UpdateStatusService.Snapshot) -> [String] {
+        [unreadableSummaryNote(snapshot), unreadableScanNote(snapshot)].compactMap { $0 }
     }
 
     private var emptyState: some View {
@@ -747,15 +753,13 @@ private struct UpdatesPlanStateDonutExport: View {
     }
 }
 
-/// Under a state with no tiles, where the Error Devices caption is not drawn.
+/// The summary's note under every state, the scan's under the states with no tiles, where the
+/// Error Devices caption is not drawn.
 struct UnreadableScanNote: View {
     let snapshot: UpdateStatusService.Snapshot
 
     var body: some View {
-        ForEach(
-            [UpdatesView.unreadableSummaryNote(snapshot), UpdatesView.unreadableScanNote(snapshot)]
-                .compactMap { $0 }, id: \.self
-        ) { note in
+        ForEach(UpdatesView.unreadableNotes(snapshot), id: \.self) { note in
             InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) { Text(note) }
         }
     }
