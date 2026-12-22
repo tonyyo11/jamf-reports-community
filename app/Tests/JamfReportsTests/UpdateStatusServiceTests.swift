@@ -693,6 +693,70 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertFalse(unrun.scanFailuresAvailable)
     }
 
+    /// The summary's folder is read through the same folder rule as the scan's: a newer link in
+    /// it must not let an older summary stand in, and a link where the folder should be is not
+    /// "never collected".
+    func testASummaryFolderThatIsPlantedIsUnreadableNotUnrunNorOlder() throws {
+        let (dir, scan) = try dataDirWithScan()
+        try FileManager.default.removeItem(at: scan)
+        let status = dir.appendingPathComponent("update-status", isDirectory: true)
+        let baseline = UpdateStatusService.load(dataDir: dir)
+        XCTAssertFalse(baseline.summaryUnreadable, "baseline")
+        XCTAssertEqual(baseline.total, 10)
+
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: status.appendingPathComponent("update-status_20261112T120000.json"),
+            withDestinationURL: target)
+        let linked = UpdateStatusService.load(dataDir: dir)
+        XCTAssertTrue(linked.summaryUnreadable)
+        XCTAssertEqual(linked.total, 0, "the older summary does not stand in")
+        XCTAssertEqual(
+            UpdatesView.unreadableSummaryNote(linked), "Status summary could not be read")
+
+        try FileManager.default.removeItem(at: status)
+        let folder = dir.appendingPathComponent("a-folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: status, withDestinationURL: folder)
+        XCTAssertTrue(UpdateStatusService.load(dataDir: dir).summaryUnreadable)
+
+        try FileManager.default.removeItem(at: status)
+        let unrun = UpdateStatusService.load(dataDir: dir)
+        XCTAssertFalse(unrun.summaryUnreadable, "no summary folder at all is a collect never run")
+        XCTAssertNil(UpdatesView.unreadableSummaryNote(unrun))
+    }
+
+    /// A kind that could not be read and has no file date is left out of the chips, not drawn
+    /// as "never" beside the note that says it could not be read; a dated one keeps its chip.
+    func testTheChipsLeaveOutWhatCouldNotBeReadAndHasNoDate() {
+        let both = ["update-status", "update-device-failures"]
+        var snapshot = UpdateStatusService.Snapshot.empty
+        XCTAssertEqual(UpdatesView.expectedKinds(snapshot), both)
+        snapshot.scanFailuresUnreadable = true
+        XCTAssertEqual(UpdatesView.expectedKinds(snapshot), ["update-status"])
+        snapshot.summaryUnreadable = true
+        XCTAssertEqual(UpdatesView.expectedKinds(snapshot), [])
+        snapshot.sourceDates["update-device-failures"] = Date()
+        XCTAssertEqual(UpdatesView.expectedKinds(snapshot), ["update-device-failures"])
+    }
+
+    /// With a scan that reads, the screen shows its tiles from the scan and the Error Devices
+    /// caption; the summary note is for the states with no tile, as the scan's is.
+    func testTheSummaryNoteIsForTheStatesWithNoTile() throws {
+        let (dir, _) = try dataDirWithScan()
+        let status = dir.appendingPathComponent("update-status", isDirectory: true)
+        try FileManager.default.removeItem(at: status)
+        let folder = dir.appendingPathComponent("a-folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: status, withDestinationURL: folder)
+        let snapshot = UpdateStatusService.load(dataDir: dir)
+        XCTAssertTrue(snapshot.summaryUnreadable)
+        XCTAssertTrue(snapshot.scanFailuresAvailable)
+        XCTAssertEqual(UpdatesView.screenState(snapshot), .data)
+        XCTAssertNil(UpdatesView.unreadableSummaryNote(snapshot))
+    }
+
     /// `error_devices` of the wrong type makes the scan undecodable as a scan; the same file
     /// still decodes as a status report, which used to make it "not unreadable, not available".
     func testAScanWithAMalformedFailureListIsUnreadable() throws {

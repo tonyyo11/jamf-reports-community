@@ -291,6 +291,115 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertFalse(PatchStatusService.load(dataDir: dir).failuresUnreadable)
     }
 
+    /// The summary's own folder is read through the same folder rule as the scan's: a newer link
+    /// in it must not let an older summary stand in, and a link where the folder should be is
+    /// not "never collected".
+    func testASummaryFolderThatIsPlantedIsUnreadableNotUnrunNorOlder() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-pds-\(UUID().uuidString)", isDirectory: true)
+        let titles = dir.appendingPathComponent("patch-status", isDirectory: true)
+        try FileManager.default.createDirectory(at: titles, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        try Data("""
+        [{"title": "Firefox", "id": "1", "on_latest": 5, "on_other": 5, "total": 10,
+          "latest": "132.0", "compliance_pct": "50%"}]
+        """.utf8).write(to: titles.appendingPathComponent("patch-status_20261111T120000.json"))
+        let baseline = PatchStatusService.load(dataDir: dir)
+        XCTAssertEqual(baseline.titles.count, 1, "baseline")
+        XCTAssertFalse(baseline.summaryUnreadable)
+
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: titles.appendingPathComponent("patch-status_20261112T120000.json"),
+            withDestinationURL: target)
+        let linked = PatchStatusService.load(dataDir: dir)
+        XCTAssertTrue(linked.summaryUnreadable)
+        XCTAssertTrue(linked.titles.isEmpty, "the older summary does not stand in")
+
+        try FileManager.default.removeItem(at: titles)
+        let folder = dir.appendingPathComponent("a-folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: titles, withDestinationURL: folder)
+        XCTAssertTrue(PatchStatusService.load(dataDir: dir).summaryUnreadable)
+
+        try FileManager.default.removeItem(at: titles)
+        let unrun = PatchStatusService.load(dataDir: dir)
+        XCTAssertFalse(unrun.summaryUnreadable, "no summary folder at all is a collect never run")
+        XCTAssertEqual(unrun, .empty)
+    }
+
+    /// With no summary the screen shows its empty state; a scan folder that cannot be read is
+    /// still carried, so the state can say so, as the OS Updates empty state does.
+    func testAScanFolderThatIsPlantedWithNoSummaryIsStillFlagged() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-pds-\(UUID().uuidString)", isDirectory: true)
+        let scan = dir.appendingPathComponent("patch-device-failures", isDirectory: true)
+        let folder = dir.appendingPathComponent("a-folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createSymbolicLink(at: scan, withDestinationURL: folder)
+
+        let snapshot = PatchStatusService.load(dataDir: dir)
+        XCTAssertTrue(snapshot.failuresUnreadable)
+        XCTAssertFalse(snapshot.summaryUnreadable)
+        XCTAssertEqual(PatchView.unreadableNotes(snapshot), ["Failure scan could not be read"])
+    }
+
+    func testTheEmptyStateNamesWhatCouldNotBeRead() {
+        var snapshot = PatchStatusService.Snapshot.empty
+        XCTAssertEqual(PatchView.unreadableNotes(snapshot), [])
+        snapshot.summaryUnreadable = true
+        XCTAssertEqual(PatchView.unreadableNotes(snapshot), ["Status summary could not be read"])
+        snapshot.failuresUnreadable = true
+        XCTAssertEqual(
+            PatchView.unreadableNotes(snapshot),
+            ["Status summary could not be read", "Failure scan could not be read"])
+    }
+
+    /// A kind that could not be read and has no file date is left out of the chips, not drawn
+    /// as "never" beside the note that says it could not be read; a dated one keeps its chip.
+    func testTheChipsLeaveOutWhatCouldNotBeReadAndHasNoDate() {
+        let both = ["patch-status", "patch-device-failures"]
+        var snapshot = PatchStatusService.Snapshot.empty
+        XCTAssertEqual(PatchView.expectedKinds(snapshot), both)
+        snapshot.failuresUnreadable = true
+        XCTAssertEqual(PatchView.expectedKinds(snapshot), ["patch-status"])
+        snapshot.summaryUnreadable = true
+        XCTAssertEqual(PatchView.expectedKinds(snapshot), [])
+        snapshot.sourceDates["patch-device-failures"] = Date()
+        XCTAssertEqual(PatchView.expectedKinds(snapshot), ["patch-device-failures"])
+    }
+
+    /// The Failures tile already says an unreadable scan beside titles; the notes are for the
+    /// state with none, so a screen with titles draws no banner.
+    func testNoNoteBesideTitles() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("pds-n-\(UUID().uuidString).json")
+        try Data("""
+        [{"title": "Firefox", "id": "1", "on_latest": 5, "on_other": 5, "total": 10,
+          "latest": "132.0", "compliance_pct": "50%"}]
+        """.utf8).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        var snapshot = try XCTUnwrap(PatchStatusService.load(from: url))
+        snapshot.failuresUnreadable = true
+        snapshot.summaryUnreadable = true
+        XCTAssertEqual(PatchView.unreadableNotes(snapshot), [])
+    }
+
+    /// The notes are tested as a function; this holds that the screen draws them under its
+    /// empty state, the one place they show (the view is not rendered here).
+    func testThePatchScreenDrawsTheNotesUnderItsEmptyState() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Views/PatchView.swift"),
+            encoding: .utf8)
+        let pinned = #"emptyState\s*PatchUnreadableNotes\(snapshot: snapshot\)"#
+        XCTAssertNotNil(source.range(of: pinned, options: .regularExpression))
+    }
+
     func testDevicesWithFailuresCountsDevicesOnceOnceScanned() {
         func failure(_ policy: String, device: String) -> PatchFailureRow {
             PatchFailureRow(

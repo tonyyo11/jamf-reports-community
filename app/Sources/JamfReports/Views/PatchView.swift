@@ -55,11 +55,12 @@ struct PatchView: View {
                     // digest-level collectionSources belongs on summary screens only.
                     FreshnessChipRow(
                         sourceDates: snapshot.sourceDates,
-                        expectedKinds: ["patch-status", "patch-device-failures"]
+                        expectedKinds: Self.expectedKinds(snapshot)
                     )
                 }
                 if snapshot.totalTitles == 0 {
                     emptyState
+                    PatchUnreadableNotes(snapshot: snapshot)
                 } else {
                     kpiGrid
                     patchTitlesCard
@@ -169,6 +170,26 @@ struct PatchView: View {
     }
 
     // MARK: - Sections
+
+    /// The kinds the chips expect: one that could not be read and has no file date is not "never
+    /// collected", so no chip is drawn for it and the note says what is wrong.
+    nonisolated static func expectedKinds(_ snapshot: PatchStatusService.Snapshot) -> [String] {
+        let unread = [
+            "patch-status": snapshot.summaryUnreadable,
+            "patch-device-failures": snapshot.failuresUnreadable,
+        ]
+        return ["patch-status", "patch-device-failures"].filter {
+            snapshot.sourceDates[$0] != nil || unread[$0] != true
+        }
+    }
+
+    /// What is on disk and could not be read, for the state with no title: there the Failures
+    /// tile that says a scan could not be read is not drawn.
+    nonisolated static func unreadableNotes(_ snapshot: PatchStatusService.Snapshot) -> [String] {
+        guard snapshot.totalTitles == 0 else { return [] }
+        return (snapshot.summaryUnreadable ? [L("Status summary could not be read")] : [])
+            + (snapshot.failuresUnreadable ? [L("Failure scan could not be read")] : [])
+    }
 
     private var emptyState: some View {
         Card(padding: 24) {
@@ -923,8 +944,32 @@ struct PatchTitlesTableExport: View {
     }
 }
 
+/// Under the empty state, where no tile would say that something on disk could not be read.
+struct PatchUnreadableNotes: View {
+    let snapshot: PatchStatusService.Snapshot
+
+    var body: some View {
+        ForEach(PatchView.unreadableNotes(snapshot), id: \.self) { note in
+            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) { Text(note) }
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Patch") { pagePreview(PatchView()) }
+
+/// Nothing readable on disk: the summary and the failure scan are both there and cannot be read.
+/// The screen loads its own snapshot, so this draws the notes alone.
+#Preview("Patch: nothing could be read") {
+    var snapshot = PatchStatusService.Snapshot.empty
+    snapshot.summaryUnreadable = true
+    snapshot.failuresUnreadable = true
+    return PatchUnreadableNotes(snapshot: snapshot)
+        .padding(20)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
 
 #Preview("Patch: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

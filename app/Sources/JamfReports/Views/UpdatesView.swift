@@ -40,7 +40,7 @@ struct UpdatesView: View {
                     // digest-level collectionSources belongs on summary screens only.
                     FreshnessChipRow(
                         sourceDates: snapshot.sourceDates,
-                        expectedKinds: ["update-status", "update-device-failures"]
+                        expectedKinds: Self.expectedKinds(snapshot)
                     )
                 }
                 switch Self.screenState(snapshot) {
@@ -165,6 +165,26 @@ struct UpdatesView: View {
     ) -> String? {
         guard snapshot.scanFailuresUnreadable, screenState(snapshot) != .data else { return nil }
         return L("Failure scan could not be read")
+    }
+
+    /// The kinds the chips expect: one that could not be read and has no file date is not "never
+    /// collected", so no chip is drawn for it and the note says what is wrong.
+    nonisolated static func expectedKinds(_ snapshot: UpdateStatusService.Snapshot) -> [String] {
+        let unread = [
+            "update-status": snapshot.summaryUnreadable,
+            "update-device-failures": snapshot.scanFailuresUnreadable,
+        ]
+        return ["update-status", "update-device-failures"].filter {
+            snapshot.sourceDates[$0] != nil || unread[$0] != true
+        }
+    }
+
+    /// The summary folder is on disk and could not be read: the same states as the scan's note.
+    nonisolated static func unreadableSummaryNote(
+        _ snapshot: UpdateStatusService.Snapshot
+    ) -> String? {
+        guard snapshot.summaryUnreadable, screenState(snapshot) != .data else { return nil }
+        return L("Status summary could not be read")
     }
 
     private var emptyState: some View {
@@ -732,7 +752,10 @@ struct UnreadableScanNote: View {
     let snapshot: UpdateStatusService.Snapshot
 
     var body: some View {
-        if let note = UpdatesView.unreadableScanNote(snapshot) {
+        ForEach(
+            [UpdatesView.unreadableSummaryNote(snapshot), UpdatesView.unreadableScanNote(snapshot)]
+                .compactMap { $0 }, id: \.self
+        ) { note in
             InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) { Text(note) }
         }
     }
@@ -741,11 +764,12 @@ struct UnreadableScanNote: View {
 #if DEBUG
 #Preview("Updates") { pagePreview(UpdatesView()) }
 
-/// A failure scan on disk that could not be read, with no summary file beside it: the empty
-/// state's note. The screen loads its own snapshot, so this draws the note alone.
+/// A failure scan and a summary on disk that could not be read: the empty state's notes. The
+/// screen loads its own snapshot, so this draws the notes alone.
 #Preview("Updates: failure scan could not be read") {
     var snapshot = UpdateStatusService.Snapshot.empty
     snapshot.scanFailuresUnreadable = true
+    snapshot.summaryUnreadable = true
     return UnreadableScanNote(snapshot: snapshot)
         .padding(20)
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

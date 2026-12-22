@@ -28,6 +28,9 @@ struct UpdateStatusService: Sendable {
         var scanFailuresAvailable: Bool = false
         /// A failure scan file is on disk and could not be read or decoded.
         var scanFailuresUnreadable: Bool = false
+        /// The `update-status` folder is a link, a plain file or cannot be listed, or its newest
+        /// entry is a link: the summary was not read, and no older file stands in for it.
+        var summaryUnreadable: Bool = false
         /// The file carried `plan_total`. Without it `planTotal` is 0 for want of a figure, and
         /// a screen must not read that 0 as "no plans".
         var planTotalReported: Bool = true
@@ -44,6 +47,7 @@ struct UpdateStatusService: Sendable {
                 && lhs.sourceDates == rhs.sourceDates
                 && lhs.scanFailuresAvailable == rhs.scanFailuresAvailable
                 && lhs.scanFailuresUnreadable == rhs.scanFailuresUnreadable
+                && lhs.summaryUnreadable == rhs.summaryUnreadable
                 && lhs.planTotalReported == rhs.planTotalReported
         }
 
@@ -114,13 +118,15 @@ struct UpdateStatusService: Sendable {
         // A link or a plain file where the scan folder should be, a folder that cannot be listed,
         // or a newest entry that is a link is a scan nobody could read, not one never run; the
         // picker would drop that link and let an older scan stand in for it.
+        let statusDir = dir.appendingPathComponent("update-status", isDirectory: true)
         let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
+        let summaryUnreadable = FileManager.isUnreadableSnapshotFolder(statusDir)
         var snapshot = load(
-            statusURL: FileManager.newestJSONFile(
-                in: dir.appendingPathComponent("update-status", isDirectory: true)),
+            statusURL: summaryUnreadable ? nil : FileManager.newestJSONFile(in: statusDir),
             failuresURL: scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
         )
         if scanFolderUnreadable { snapshot.scanFailuresUnreadable = true }
+        snapshot.summaryUnreadable = summaryUnreadable
         return snapshot
     }
 

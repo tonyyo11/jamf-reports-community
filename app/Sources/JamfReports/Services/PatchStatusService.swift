@@ -56,6 +56,11 @@ struct PatchStatusService: Sendable {
         /// as the freshness chip shows the newest file on disk.
         var failuresUnreadable = false
 
+        /// The `patch-status` folder is a link, a plain file or cannot be listed, or its newest
+        /// entry is a link: the titles were not read, and no older file stands in for them. Not
+        /// "never collected", which is a folder that is not there.
+        var summaryUnreadable = false
+
         /// Distinct failing devices per patch title; nil when no failure scan was read. A
         /// failure row names its patch policy, not the title, and no snapshot links the two by
         /// ID, so a policy counts for the title it is named after: exactly, or "<title> …"
@@ -102,7 +107,8 @@ struct PatchStatusService: Sendable {
             lhs.snapshotDate == rhs.snapshotDate &&
             lhs.sourceDates == rhs.sourceDates &&
             lhs.failuresScanned == rhs.failuresScanned &&
-            lhs.failuresUnreadable == rhs.failuresUnreadable
+            lhs.failuresUnreadable == rhs.failuresUnreadable &&
+            lhs.summaryUnreadable == rhs.summaryUnreadable
         }
     }
 
@@ -121,17 +127,17 @@ struct PatchStatusService: Sendable {
         let patchDir = dir.appendingPathComponent("patch-status", isDirectory: true)
         let failuresDir = dir.appendingPathComponent("patch-device-failures", isDirectory: true)
 
-        guard let titlesURL = FileManager.newestJSONFile(in: patchDir) else {
-            return .empty
-        }
-
-        // As `UpdateStatusService.load(dataDir:)`: a scan folder that cannot be read as one is not
-        // "no scan collected", and a planted link at the newest stamp does not let an older scan
-        // stand in.
+        // As `UpdateStatusService.load(dataDir:)`: a folder that cannot be read as one is not
+        // "never collected", and a planted link at the newest stamp does not let an older file
+        // stand in. The summary's folder is asked as the scan's is.
+        let summaryUnreadable = FileManager.isUnreadableSnapshotFolder(patchDir)
         let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
         let failuresURL = scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
-        var snapshot = load(from: titlesURL, failuresURL: failuresURL) ?? .empty
-        if scanFolderUnreadable, snapshot.sourceFile != nil { snapshot.failuresUnreadable = true }
+        var snapshot = (summaryUnreadable ? nil : FileManager.newestJSONFile(in: patchDir))
+            .flatMap { load(from: $0, failuresURL: failuresURL) } ?? .empty
+        // Carried with no summary too: the empty state says it.
+        snapshot.failuresUnreadable = snapshot.failuresUnreadable || scanFolderUnreadable
+        snapshot.summaryUnreadable = summaryUnreadable
         return snapshot
     }
 
