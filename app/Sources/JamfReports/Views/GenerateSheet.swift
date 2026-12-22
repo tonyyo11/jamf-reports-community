@@ -1152,7 +1152,8 @@ struct GenerateSheet: View {
         }
 
         let request = state.request()
-        let onLine: @Sendable (CLIBridge.LogLine) -> Void = { line in
+        // One sink for the audit, the collect and every format, so a folder warning shows once.
+        let onLine = CLIBridge.droppingRepeatedFolderWarnings { line in
             Task { @MainActor in state.appendLine(line) }
         }
 

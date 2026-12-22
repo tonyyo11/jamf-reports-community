@@ -285,15 +285,17 @@ extension CLIBridge {
         }
     }
 
-    /// `onLine` with repeats of the refused-`output_dir` warning (`WorkspacePaths.reportsDir`)
-    /// dropped, so one run that writes several formats warns once. State lives in the returned
-    /// closure, so every run starts fresh.
+    /// `onLine` with repeats of the folder warnings dropped, so one run that collects and writes
+    /// several formats says each once: the refused `output_dir` (`WorkspacePaths.reportsDir`)
+    /// and a linked folder (`linkedRunWarning`). State lives in the returned closure, so every
+    /// run starts fresh.
     nonisolated static func droppingRepeatedFolderWarnings(
         _ onLine: @Sendable @escaping (LogLine) -> Void
     ) -> @Sendable (LogLine) -> Void {
         let seen = Mutex(Set<String>())
+        let linked = Set(WorkspacePaths.linkedRunWarnings.map { "[warn] \($0)" })
         return { line in
-            if line.text.hasPrefix("[warn] output.output_dir"),
+            if line.text.hasPrefix("[warn] output.output_dir") || linked.contains(line.text),
                !seen.withLock({ $0.insert(line.text).inserted }) { return }
             onLine(line)
         }

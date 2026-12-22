@@ -648,9 +648,14 @@ enum WorkspacePaths {
         Workspace
         """)
     private static let linkedRootWarningText = LK("""
-        The workspaces folder is a link into shared storage, which a teammate could repoint; \
-        point Settings > Workspace at the folder it leads to
+        The workspaces folder is reached through a link that sits in or leads to shared storage, \
+        which a teammate could repoint; point Settings > Workspace at the folder it leads to
         """)
+
+    /// Both linked-folder texts, for a run that says one of them more than once.
+    static var linkedRunWarnings: [String] {
+        [linkedWorkspaceWarningText, linkedRootWarningText]
+    }
 
     /// A workspace folder that is a link inside a shared folder. A folder on a local external
     /// disk is not shared (`sharedForLinkRefusal`, as for the workspaces folder).

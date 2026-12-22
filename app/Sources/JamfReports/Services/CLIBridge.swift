@@ -791,8 +791,10 @@ try await ReportEngine.schoolGenerateReport(
     func collectThenGenerate(
         profile: String,
         narrative: (() async -> String?)? = nil,
-        onLine: @Sendable @escaping (LogLine) -> Void
+        onLine rawOnLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
+        // The collect and the generate both say a folder warning; the run shows it once.
+        let onLine = Self.droppingRepeatedFolderWarnings(rawOnLine)
         // Auth is checked inside collect(); skipping a separate probe here avoids calling
         // jamf-cli pro auth token twice for the combined collect+generate flow.
         onLine(.init(timestamp: Date(), level: .info, text: "[info] collecting jamf-cli snapshots for \(profile)"))
