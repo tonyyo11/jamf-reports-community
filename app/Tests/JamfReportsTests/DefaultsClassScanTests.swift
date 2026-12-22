@@ -56,6 +56,18 @@ final class DefaultsClassScanTests: XCTestCase {
         XCTAssertEqual(Self.standardSites(in: "percent: PercentFormat = .standard"), 0)
     }
 
+    /// A walk that visits nothing finds nothing, so the two scans below would pass on a wrong
+    /// root: the trees have to be there to be scanned.
+    func testTheScanWalksBothTrees() throws {
+        for folder in ["Sources/JamfReports", "Tests"] {
+            let root = Self.app.appendingPathComponent(folder, isDirectory: true)
+            let files = try XCTUnwrap(FileManager.default.enumerator(
+                at: root, includingPropertiesForKeys: nil))
+            let swiftFiles = files.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+            XCTAssertGreaterThan(swiftFiles.count, 100, folder)
+        }
+    }
+
     /// `AppSupport` is where the standard preferences are chosen, and it names them without the
     /// type's spelling. No other source file reaches them.
     func testNoSourceReadsTheStandardPreferencesDirectly() throws {
