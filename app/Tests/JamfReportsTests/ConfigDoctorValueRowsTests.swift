@@ -517,11 +517,13 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(titles(below), ["thresholds.stale_device_days"])
         XCTAssertEqual(detail(below, "thresholds.stale_device_days"),
                        "-100000 is outside -3650 to 3650 days. The app uses -3650.")
-        // Both bounds: "up to 3650" alone would read -100000 as already valid.
+        // Both bounds: "up to 3650" alone would read -100000 as already valid. The remedy starts
+        // at 1: the at-or-below-0 row flags 0 and every negative, so a range that began at -3650
+        // would send the reader to a value the next check names.
         for rows in [found, below] {
             XCTAssertEqual(
                 hint(rows, "thresholds.stale_device_days"),
-                "Set a number of days from -3650 to 3650, or remove the key for the default.")
+                "Set a number of days from 1 to 3650, or remove the key for the default.")
         }
         XCTAssertEqual(try rows("thresholds:\n  stale_device_days: 3650\n"), [])
         XCTAssertEqual(titles(try rows("thresholds:\n  stale_device_days: -3650\n")),
