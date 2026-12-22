@@ -36,11 +36,9 @@ extension HtmlReport {
         let secData = inputs.security.first { $0["section"] as? String == "summary" }?["data"]
             as? [String: Any]
         let fromSecurity = secData.flatMap { asInt($0["total_devices"]) }
-        let inventory = ["inventory-summary", "inventory_summary"].lazy
-            .compactMap { loadJSONData(kind: $0) }
-            .compactMap { try? JSONDecoder().decode(
-                [InventorySummaryRow].self, from: $0.nullAsEmptyList) }
-            .first
+        let inventory = loadJSONData(kinds: CoreDashboard.inventorySummaryKinds).flatMap {
+            try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.nullAsEmptyList)
+        }
         return SummaryScopeRun(
             scope: scope, keys: keys, securityTotal: fromSecurity, inventory: inventory,
             overview: inputs.overview.isEmpty ? nil : inputs.overview)

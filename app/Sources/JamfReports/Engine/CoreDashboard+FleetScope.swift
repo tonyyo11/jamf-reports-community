@@ -7,6 +7,20 @@ import Foundation
 extension CoreDashboard {
     static let computersKinds = ["computers", "computers-list", "computers_list"]
     static let complianceKinds = ["device-compliance", "device_compliance"]
+    static let inventorySummaryKinds = ["inventory-summary", "inventory_summary"]
+    /// The workbook and the HTML report read these two scans under every spelling either has
+    /// used, so a day saved under any of them is the one both read.
+    static let patchFailureKinds = [
+        "patch-device-failures", "patch_device_failures", "patch-failures"]
+    static let updateFailureKinds = [
+        "update-device-failures", "update_device_failures", "update-failures"]
+
+    /// The spellings one report is saved under: the set `kind` belongs to, else `kind` alone. A
+    /// reader of one of them reads the newest file of all of them (`newestSnapshot`).
+    static func spellings(of kind: String) -> [String] {
+        [computersKinds, complianceKinds, inventorySummaryKinds, patchFailureKinds,
+         updateFailureKinds].first { $0.contains(kind) } ?? [kind]
+    }
 
     var fleetScope: FleetScope { FleetScope(config: config) }
 
@@ -35,7 +49,7 @@ extension CoreDashboard {
                 if case .summary(let section) = item { section.data.totalDevices } else { nil }
             }.first
         let inventory = loadLatestTyped(
-            names: ["inventory-summary", "inventory_summary"], as: [InventorySummaryRow].self)
+            names: Self.inventorySummaryKinds, as: [InventorySummaryRow].self)
         return SummaryScopeRun(
             scope: scope, keys: keys, securityTotal: fromSecurity, inventory: inventory,
             overview: (try? loadLatestJSON(names: ["overview"])) as? [Any])

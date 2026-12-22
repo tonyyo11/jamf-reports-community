@@ -791,6 +791,7 @@ try await ReportEngine.schoolGenerateReport(
     func collectThenGenerate(
         profile: String,
         narrative: (() async -> String?)? = nil,
+        collectStopped: ((Int32) -> Void)? = nil,
         onLine: @Sendable @escaping (LogLine) -> Void
     ) async throws -> Int32 {
         // Auth is checked inside collect(); skipping a separate probe here avoids calling
@@ -812,6 +813,7 @@ try await ReportEngine.schoolGenerateReport(
                 }.exit
             },
             narrative: narrative,
+            collectStopped: collectStopped,
             generate: { aiNarrative in
                 onLine(.init(timestamp: Date(), level: .info,
                              text: "[info] generating report from cached snapshots"))
@@ -825,9 +827,12 @@ try await ReportEngine.schoolGenerateReport(
     /// can order them without a live jamf-cli (the same seam as `runGenerateAll`). A failed
     /// collect returns its exit code before the narrative is asked for. One `holdingGenerate`
     /// covers all three, so the lock is never released between the collect and the report.
+    /// `collectStopped` gets the collect's own exit when it stopped the run, since the returned
+    /// one is the run's verdict (`collectFailureExit`) and its message names the collect's.
     static func runCollectThenGenerate(
         collect: () async throws -> Int32,
         narrative: (() async -> String?)?,
+        collectStopped: ((Int32) -> Void)? = nil,
         generate: (String?) async throws -> Int32
     ) async throws -> Int32 {
         // The collect and the generate each run the pin checkpoint; the run reports a drift once.
@@ -836,7 +841,10 @@ try await ReportEngine.schoolGenerateReport(
                 let collectExit = try await collect()
                 // 7 out of this run means "report written without some sheets"
                 // (`reportWasWritten`); a collect that stops the run is a failure, never that.
-                guard collectExit == 0 else { return collectFailureExit(collectExit) }
+                guard collectExit == 0 else {
+                    collectStopped?(collectExit)
+                    return collectFailureExit(collectExit)
+                }
                 return try await generate(await narrative?())
             }
         }
@@ -927,6 +935,13 @@ try await ReportEngine.schoolGenerateReport(
     /// The sentence for a locked login keychain, shared by `explainExit` and the auth probe.
     nonisolated static var keychainLockedDetail: String {
         L("the login keychain is locked, so jamf-cli could not read this profile's stored credentials. \(FailureCause.keychainLockedHint).")
+    }
+
+    /// The failure line for a collect-then-generate run that failed: the collect's own reason
+    /// when the collect stopped it (`collectStopped`), else `fallback`, which names the run.
+    nonisolated static func collectStoppedMessage(_ collectExit: Int32?, else fallback: String)
+        -> String {
+        collectExit.map { explainExit($0, operation: L("Collect")) } ?? fallback
     }
 
     /// `cause` (from `FailureCause.classify`) names a failure the exit code alone cannot: a

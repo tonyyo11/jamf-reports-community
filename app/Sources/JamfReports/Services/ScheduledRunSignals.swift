@@ -539,6 +539,7 @@ enum ScheduledRunSignals {
             return
         }
         let current = day.current
+        for line in waitingRuleLines(rules: rules, current: current) { recorder?.record(line) }
         let hits = evaluateHits(
             rules: rules, current: current, history: day.history, format: config.percentFormat)
         let credentialHits = MetricAlertEvaluator.evaluateCredentials(
@@ -575,6 +576,19 @@ enum ScheduledRunSignals {
         // failure retries on the next run instead of silencing the rule.
         ledger.record(day: today, keys: Array(newKeys))
         ledger.recordCredentials(newCredentialHits, now: now)
+    }
+
+    /// One `[info]` line per rule whose match share the day kept from an earlier run. Such a rule
+    /// waits for a run that measures the share (`MetricAlertEvaluator`), and Run History says
+    /// which, so a rule that has not fired is told from one that has not been judged.
+    static func waitingRuleLines(rules: [AlertRule], current: DailySummary) -> [String] {
+        var seen = Set<AlertMetric>()
+        return rules.compactMap { rule in
+            guard let metric = rule.resolvedMetric, metric.isCarried(in: current),
+                  seen.insert(metric).inserted else { return nil }
+            return "[info] alert rule for \(metric.rawValue) is waiting: its share was kept from "
+                + "an earlier run today and no run has measured it since."
+        }
     }
 
     /// Pure hit computation: group the resolved rules by lookback and, for a drop rule, by the

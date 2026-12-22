@@ -143,6 +143,42 @@ final class MetricAlertRunDayTests: XCTestCase {
         XCTAssertTrue(alerts.contains("alert evaluation leaves it out"), alerts)
     }
 
+    /// Run History names a rule that waits on a share the day kept, once per metric however many
+    /// rules judge it, and names none once a run has measured the share.
+    func testTheRunLogNamesAWaitingRuleOncePerMetric() async throws {
+        let configURL = workspace.appendingPathComponent("config.yaml")
+        try ("notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+            + "alerts:\n  enabled: true\n  rules:\n"
+            + "    - {metric: \"protect_matched_pct\", when: \"below\", threshold: 50}\n"
+            + "    - {metric: \"protect_matched_pct\", when: \"below\", threshold: 80}\n")
+            .write(to: configURL, atomically: true, encoding: .utf8)
+        let rules = try ConfigLoader.load(from: configURL)
+        let startDay = SummaryJSONParser.dateFormatter.string(from: .testNoon)
+        func log(carried: Bool, label: String) async throws -> String {
+            let summary = #"{"date":"\#(startDay)","totalDevices":5,"source":"jamf-cli","#
+                + #""protectMatched":{"met":1,"of":2}"#
+                + (carried ? #","matchesCarried":{"protect":true}}"# : "}")
+            try summary.write(
+                to: WorkspacePaths.summariesDir(for: profile)
+                    .appendingPathComponent("summary_\(startDay).json"),
+                atomically: true, encoding: .utf8)
+            let recorder = try XCTUnwrap(ScheduledRunRecorder(
+                workspace: workspace, label: "\(Self.labelPrefix).\(label)"))
+            await ScheduledRunSignals.notifyMetricAlerts(
+                config: rules, profile: profile, workspace: workspace, recorder: recorder,
+                now: .testNoon)
+            recorder.finish(outcome: .ok)
+            return try String(contentsOf: recorder.logURL, encoding: .utf8)
+        }
+        let kept = try await log(carried: true, label: "waiting")
+        XCTAssertEqual(
+            kept.components(separatedBy: "alert rule for protect_matched_pct is waiting").count - 1,
+            1, kept)
+        let measured = try await log(carried: false, label: "measured")
+        XCTAssertFalse(measured.contains("is waiting"), measured)
+    }
+
     /// A rule the run drops is named in the run log with the check it failed.
     func testTheRunLogNamesTheCheckADroppedRuleFailed() async throws {
         let configURL = workspace.appendingPathComponent("config.yaml")

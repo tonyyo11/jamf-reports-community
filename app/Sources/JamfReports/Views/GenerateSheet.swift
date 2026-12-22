@@ -226,6 +226,7 @@ final class GenerateSheetState {
         generateAll: GenerateAll
     ) async -> (count: Int, message: String?, isPartialNote: Bool) {
         var result: GenerateAllResult?
+        var collectExit: Int32?
         do {
             let exit = try await CLIBridge.runCollectThenGenerate(
                 collect: {
@@ -233,6 +234,7 @@ final class GenerateSheetState {
                     return try await collect()
                 },
                 narrative: request.asksForNarrative ? narrative : nil,
+                collectStopped: { collectExit = $0 },
                 generate: { aiNarrative in
                     let generated = await generateAll(
                         request.types, request.outputDir, profile, request.schoolMode,
@@ -242,7 +244,7 @@ final class GenerateSheetState {
                 }
             )
             if let result { return summarize(result) }
-            let reason = CLIBridge.explainExit(exit, operation: L("Collect"))
+            let reason = CLIBridge.explainExit(collectExit ?? exit, operation: L("Collect"))
             return (0, Self.withCachedSnapshotsHint(reason), false)
         } catch {
             let reason = CLIBridge.explainOperationError(error, operation: L("Collect"))

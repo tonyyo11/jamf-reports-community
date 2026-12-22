@@ -164,6 +164,7 @@ extension OverviewView {
             }
 
             let exit: Int32
+            var collectExit: Int32?
             if shouldSkipCollect {
                 // Emit a durable-intent message through the live log channel so the
                 // skip reason is visible in globalStatus and any log viewer that reads
@@ -197,7 +198,8 @@ extension OverviewView {
                 }
             } else {
                 exit = try await bridge.collectThenGenerate(
-                    profile: profile, narrative: makeNarrative
+                    profile: profile, narrative: makeNarrative,
+                    collectStopped: { collectExit = $0 }
                 ) { [weak workspace] line in
                     Task { @MainActor in
                         guard let workspace, self.isRunning else { return }
@@ -233,7 +235,10 @@ extension OverviewView {
                 // it so the card ticks "Generate a report" and auto-hides.
                 await reloadChecklist()
             } else {
-                workspace.toast = Toast(message: L("Generate failed · exit \(exit)"), style: .danger)
+                workspace.toast = Toast(
+                    message: CLIBridge.collectStoppedMessage(
+                        collectExit, else: L("Generate failed · exit \(exit)")),
+                    style: .danger)
                 generatedHashes.removeAll()
             }
         } catch {

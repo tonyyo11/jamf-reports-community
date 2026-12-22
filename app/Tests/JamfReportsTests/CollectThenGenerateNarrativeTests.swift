@@ -46,21 +46,38 @@ final class CollectThenGenerateNarrativeTests: XCTestCase {
     func testACollectsPartialExitIsAFailureNotAReportWithFailedSheets() async throws {
         holdingATemporaryLock()
         let events = Events()
+        var stopped: Int32?
         let exit = try await CLIBridge.runCollectThenGenerate(
             collect: { events.log.append("collect"); return CLIBridge.exitCodePartialFailure },
             narrative: { events.log.append("narrative"); return "unused" },
+            collectStopped: { stopped = $0 },
             generate: { events.log.append("generate: \($0 ?? "nil")"); return 0 }
         )
         XCTAssertEqual(exit, 1)
+        XCTAssertEqual(stopped, CLIBridge.exitCodePartialFailure, "the message names the collect's own")
         XCTAssertFalse(CLIBridge.reportWasWritten(exit: exit))
         XCTAssertEqual(events.log, ["collect"])
     }
 
     func testAReportsPartialExitReachesTheCaller() async throws {
         holdingATemporaryLock()
+        var stopped: Int32?
         let exit = try await CLIBridge.runCollectThenGenerate(
-            collect: { 0 }, narrative: nil, generate: { _ in CLIBridge.exitCodePartialFailure })
+            collect: { 0 }, narrative: nil, collectStopped: { stopped = $0 },
+            generate: { _ in CLIBridge.exitCodePartialFailure })
         XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure)
+        XCTAssertNil(stopped, "a collect that finished is not what stopped the run")
+    }
+
+    /// The Overview and Archive failure toasts: the collect's own reason when it stopped the run
+    /// (7 is a partial failure of the collect, not a report written without sheets), else the
+    /// run's own line.
+    func testTheFailureToastNamesTheCollectThatStoppedTheRun() {
+        XCTAssertEqual(
+            CLIBridge.collectStoppedMessage(CLIBridge.exitCodePartialFailure, else: "Generate failed"),
+            CLIBridge.explainExit(CLIBridge.exitCodePartialFailure, operation: "Collect"))
+        XCTAssertEqual(CLIBridge.collectStoppedMessage(nil, else: "Generate failed"),
+                       "Generate failed")
     }
 
     func testNarrativeIsNotAskedForWhenTheCollectThrows() async {

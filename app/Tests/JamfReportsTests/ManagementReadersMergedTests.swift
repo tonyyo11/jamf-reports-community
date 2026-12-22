@@ -269,6 +269,37 @@ final class ManagementReadersMergedTests: XCTestCase {
             pair.1.contactGapCounts.values.reduce(0, +), macs.filter { $0.gap != nil }.count)
     }
 
+    /// Of two rows of one Mac the list keeps the one that dates its check-in over one with no
+    /// dates, whichever comes first, as the workbook's Check-in Health list does
+    /// (`ContactGapReportsTests`): both ask `Interventions.onePerMac` for the row each ages from
+    /// its own dates under the report's stale rule.
+    func testTheListKeepsTheDatedRowOverAnUndatedRowOfAMacOnTwoRows() throws {
+        func row(_ name: String, dated: Bool) -> [String: Any] {
+            var row = mac(50, profile: -5, approved: true, serial: "SERU")
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["name"] = name
+            if dated {
+                general["lastCheckIn"] = iso(days: -40)
+                general["reportDate"] = iso(days: -40)
+            } else {
+                general.removeValue(forKey: "lastCheckIn")
+                general.removeValue(forKey: "reportDate")
+            }
+            row["general"] = general
+            return row
+        }
+        let pairOfRows = [row("Mac-50 (dated)", dated: true), row("Mac-50 (undated)", dated: false)]
+        for order in [pairOfRows, pairOfRows.reversed()] {
+            let pair = try inputs(try dataDir(
+                order + [mac(51, profile: 400, approved: true)], folder: "jamf-cli-data"))
+            let macs = pair.0.interventionMacs(
+                pair.1.computers, now: Date(), interventions: pair.1.interventions)
+            XCTAssertEqual(
+                macs.map { pair.0.inventoryName($0.item) }, ["Mac-50 (dated)"],
+                "dated first: \(order.first.map { pair.0.inventoryName($0) } ?? "")")
+        }
+    }
+
     // MARK: - The snapshot instant and the rows left out
 
     /// The rows age against the caller's `now`: a Mac that last checked in a day before the
@@ -526,6 +557,31 @@ final class ManagementReadersMergedTests: XCTestCase {
             "[warn] Management Health: the device-compliance snapshot could not be read; "
                 + "the Macs are counted from the computers snapshot alone.",
         ])
+    }
+
+    /// An unreadable `device-compliance` snapshot is said once by the workbook: Check-in Health
+    /// reads the same newest file as a typed list, so it throws before its second reader of the
+    /// management rows runs, and the Management Health sheet's line is the only one.
+    func testAnUnreadableComplianceSnapshotIsSaidOnceAndCheckInHealthThrows() throws {
+        let dir = try dataDir([mac(1, profile: 400, approved: true)], compliance: [])
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        let file = folder.appendingPathComponent(try XCTUnwrap(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .first { $0.hasSuffix(".json") }))
+        try Data("not json".utf8).write(to: file)
+        let run = RunLog()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dir, workbook: Workbook(),
+            onLine: { run.add($0) }, now: Date())
+        try dash.writeManagementHealth()
+        XCTAssertThrowsError(try dash.writeCheckinHealth()) { error in
+            guard case CoreDashboardError.noCachedData = error else {
+                return XCTFail("expected noCachedData, got \(error)")
+            }
+        }
+        XCTAssertEqual(
+            run.all.map(\.text).filter { $0.contains("device-compliance snapshot") }.count, 1,
+            "\(run.all.map(\.text))")
     }
 
     /// The HTML report's reader says an unreadable `device-compliance` snapshot in the run's log

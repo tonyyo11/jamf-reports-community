@@ -138,8 +138,18 @@ final class GroupDOnboardingAutomationTests: XCTestCase {
         }
     }
 
-    /// A collect's 7 is a failed collect, not a report written without some sheets: the pill and
-    /// the note read the same code `runCollectThenGenerate` hands the Overview.
+    /// The first report's pill says PARTIAL for exit 7 only: a clean run and a failed one read
+    /// their exit code.
+    func test_firstReportPill_isPartialOnlyForExitSeven() {
+        XCTAssertTrue(OnboardingFlow.isPartialReport(exit: CLIBridge.exitCodePartialFailure))
+        XCTAssertFalse(OnboardingFlow.isPartialReport(exit: 0))
+        XCTAssertFalse(OnboardingFlow.isPartialReport(exit: 1))
+        XCTAssertFalse(OnboardingFlow.isPartialReport(exit: CLIBridge.exitCodeUnauthorized))
+    }
+
+    /// A collect's 7 is a failed collect, not a report written without some sheets: the pill
+    /// reads the code `runCollectThenGenerate` hands the Overview, and the note names the exit
+    /// jamf-cli gave.
     func test_runFirstReport_aCollectThatExitsSevenIsACollectFailure() async throws {
         await withIsolatedWorkspacesRoot {
             let flow = OnboardingFlow()
@@ -157,7 +167,7 @@ final class GroupDOnboardingAutomationTests: XCTestCase {
             XCTAssertEqual(recorder.calls, ["collect"])
             XCTAssertEqual(flow.firstReportExitCode, 1)
             XCTAssertFalse(CLIBridge.reportWasWritten(exit: flow.firstReportExitCode ?? 0))
-            XCTAssertEqual(flow.lastError, L("Collect exited 1 — check the log above."))
+            XCTAssertEqual(flow.lastError, L("Collect exited 7 — check the log above."))
         }
     }
 
