@@ -208,6 +208,8 @@ struct AuditView: View {
     @State private var mobileReads = ReadSequence()
     /// The cached load runs from the task and from several refreshes; the latest paints.
     @State private var cachedReads = ReadSequence()
+    /// Config Doctor runs again after an answer to one of its rows: the latest run paints.
+    @State private var doctorReads = ReadSequence()
     /// A saved-scope change that arrived while the load ran: read once the load lands.
     @State private var scopeReloads = PendingReload()
     @State private var mobileScopeNote: FleetScopeNote?
@@ -581,6 +583,7 @@ struct AuditView: View {
     private var doctorTaskKey: String { "\(workspace.profile)|\(selectedTab == 2)" }
 
     private func loadDoctorReport() {
+        let ticket = doctorReads.begin()
         guard selectedTab == 2, !workspace.demoMode else {
             doctorReport = nil
             return
@@ -591,7 +594,8 @@ struct AuditView: View {
             // run() touches the filesystem (config + EA results); keep it off the
             // main actor so a large ea-results JSON never blocks the UI.
             let report = await Task.detached { ConfigDoctorService.run(profile: profile) }.value
-            guard workspace.profile == profile, selectedTab == 2 else { return }
+            guard workspace.profile == profile, selectedTab == 2,
+                  doctorReads.isLatest(ticket) else { return }
             doctorReport = report
         }
     }
@@ -1767,7 +1771,7 @@ struct AuditView: View {
             commandHealth, failedCommandTotal: failedCommandTotal)
         findingsLoadedKey = key
         // After the findings: the scan reads every snapshot folder and its card can fill in.
-        await loadIntegritySummary()
+        await loadIntegritySummary(stillCurrent: { !superseded() })
         guard !superseded() else { return }
         let profile = loadProfile
         let inventory = await Task.detached(priority: .userInitiated) {
@@ -1850,10 +1854,10 @@ struct AuditView: View {
     /// ALSO scan `snapshots/computers/summaries/` so tampered per-log
     /// summaries appear in the integrity card alongside data-snapshot
     /// integrity issues.
-    private func loadIntegritySummary() async {
+    private func loadIntegritySummary(stillCurrent: () -> Bool) async {
         let profile = workspace.profile
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
-            integritySummary = nil
+            if stillCurrent() { integritySummary = nil }
             return
         }
         let summariesDir = try? WorkspacePaths.summariesDir(for: profile)
@@ -1872,9 +1876,8 @@ struct AuditView: View {
             }
             return s
         }.value
-        // Profile may have switched while the detached scan ran — gate.
-        guard workspace.profile == profile else { return }
-        guard profile == workspace.profile, !Task.isCancelled else { return }
+        // The caller's ticket: a switch, a cancel or a newer load drops this scan's result.
+        guard stillCurrent() else { return }
         integritySummary = summary
     }
 
