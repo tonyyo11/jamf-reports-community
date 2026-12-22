@@ -98,15 +98,18 @@ enum WorkspaceMergeExecutor {
     /// changes nothing. Every Resume comes through here too: a journal with steps done stops
     /// with its files and journal as they are, and goes on once the link is fixed. With no
     /// journal and no step done the run is refused (the sheet offers no Resume); with steps
-    /// done, or a journal on disk, it is a failed step, so the sheet keeps its Resume. A journal
-    /// counts even at zero: its count is saved after the step, so it can lag a file the last run
-    /// placed. The check is made here, between runs, and not between the steps of one.
-    private static func requireSavableRoot(_ start: WorkspaceMergeJournal) throws {
+    /// done, or a run this Mac began (its own note of it, which a peer's file cannot make), it
+    /// is a failed step, so the sheet keeps its Resume. A begun run counts even at zero: its
+    /// count is saved after the step, so it can lag a file the last run placed. The check is
+    /// made here, between runs, and not between the steps of one.
+    private static func requireSavableRoot(
+        _ start: WorkspaceMergeJournal, appSupport: URL
+    ) throws {
         guard !start.isFinished else { return }
         do { try ConfigService.rejectLinkedWorkspacesFolder(for: "workspace merge") } catch {
-            let journaled = (try? WorkspaceMergeJournal.location(target: start.plan.target))
-                .map(exists) ?? false
-            let stepsDone = start.done > 0 || journaled
+            let begun = WorkspaceMergeJournal.started(
+                target: start.plan.target, appSupport: appSupport) != nil
+            let stepsDone = start.done > 0 || begun
             let reason = reasonText(error, stepsDone: stepsDone)
             throw stepsDone
                 ? RunError.step(index: start.done, reason: reason)
@@ -126,7 +129,7 @@ enum WorkspaceMergeExecutor {
         progress: @Sendable (Int, Int) -> Void
     ) async throws {
         let plan = start.plan
-        try requireSavableRoot(start)
+        try requireSavableRoot(start, appSupport: deps.appSupport)
         do { try plan.requireConfined() } catch {
             throw RunError.notStarted(reason: error.localizedDescription)
         }

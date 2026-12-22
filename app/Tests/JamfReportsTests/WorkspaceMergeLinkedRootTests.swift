@@ -245,6 +245,33 @@ final class WorkspaceMergeLinkedRootTests: XCTestCase {
         XCTAssertEqual(supportFiles(), supportBefore)
     }
 
+    /// A journal file this Mac never noted is a peer's (or an older build's): it cannot turn the
+    /// merge's message into a failed step, so a merge that changed nothing says so.
+    func testAJournalFileThisMacNeverNotedStillSaysNothingWasChanged() async throws {
+        useRoot(linked)
+        let planned = try journal(root: linked)
+        let hash = try WorkspaceMergeJournal.write(
+            planData: WorkspaceMergeJournal.encodedPlan(planned.plan),
+            to: WorkspaceMergeJournal.planLocation(target: tgt))
+        try WorkspaceMergeJournal.write(
+            .init(done: 0, planSHA256: hash, mergedFolder: planned.plan.mergedFolder),
+            to: WorkspaceMergeJournal.location(target: tgt))
+        XCTAssertNil(WorkspaceMergeJournal.started(target: tgt, appSupport: support),
+                     "set up: this Mac never began it")
+        let before = try tree()
+
+        do {
+            try await WorkspaceMergeExecutor.run(
+                planned, deps: deps(claims: Calls(), calls: Calls()))
+            XCTFail("a linked shared root must refuse the run")
+        } catch WorkspaceMergeExecutor.RunError.notStarted(let reason) {
+            assertMergeWording(
+                reason, endsWith: "Then merge again.", says: "so nothing was changed")
+        }
+        useRoot(real)
+        XCTAssertEqual(try tree(), before)
+    }
+
     /// The case the count can get wrong: a step placed its file and the run died before the
     /// count was saved. The merge must not report "nothing was changed" over that file.
     func testAJournalThatLagsAPlacedFileIsNotReportedAsNothingChanged() async throws {
