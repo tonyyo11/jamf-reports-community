@@ -45,7 +45,7 @@ review verdicts.
 | Controller (main loop) | Ledger, briefs, reports, diffs, CI logs | Briefs, rulings, ledger lines, PRs | 1 session | `main` | Directs the others; briefs, fix-round composition, rulings and the ledger stay here. |
 | Implementer (Sonnet; Opus for 2.1–2.3, 3.4, 5.2, hard debugging) | Task row, spec section, checklist, its worktree | Status, commits, counts; the report file is the hand-off | 1 dispatch, then one message per fix round (40 rounds over 24 completed tasks) | `as-tool` | Parallel, fresh context in its own worktree, discardable; the controller needs the result, not the reading. |
 | Task reviewer (Sonnet `reviewer`) | Brief, report, review package (4 KB to 376 KB across 48 packages) | Verdict, tagged findings with checklist numbers | 1 first review (24 reviewer verdicts across 28 tasks) | `as-tool` | Independent verification of a diff the controller did not write. |
-| Security reviewer (Opus `security-reviewer`) | Same, through the security lens | Verdict, MUST-FIX / SHOULD-FIX / CONSIDER | 1 for anything that reads or writes workspace files, adds a product gate or sends data out (8 verdicts) | `as-tool` | Independent verification where a miss is expensive; the stronger model is for this seat only. |
+| Security reviewer (Opus `security-reviewer`) | Same, through the security lens | Verdict, MUST-FIX / SHOULD-FIX / CONSIDER | 1 for a change on the [heavy path](#what-a-change-must-pass) (8 verdicts) | `as-tool` | Independent verification where a miss is expensive; the stronger model is for this seat only. |
 | Visual reviewer (Sonnet `visual-reviewer`), added 2026-12, not yet scored | Review package, the folder of rendered PNGs (`render-previews`) | Verdict, tagged findings under class 20 | 1 for a task that adds or changes a screen | `as-tool` | Independent verification of something a diff cannot show: how the screen looks at the minimum width and in each kind of workspace. The controller renders; the seat only reads. |
 | HTML persona reviewer (Sonnet; prompt in `docs/superpowers/html-persona-review/`), added 2026-12-19, advisory | The HTML report built from the committed fixtures and opened in the in-app browser, four personas, six measured probes (contrast, target size, reflow at 640 and 320 px, focus after a real Tab, heading order, names) | MUST-FIX / SHOULD-FIX / CONSIDER findings: probe findings with their measured value, judgment findings marked may-be-mistaken | 1 per change to the report's CSS, layout or scripts, before an RC; one run at a time, never inside `wave-review` | `as-tool` | Independent verification of something a diff cannot show: how the report renders and what a keyboard or high-contrast reader meets. Scored on 16 seeded defects before use, on the prompt as it was before the Tab sentence and later additions (the shipped prompt is not re-scored), and with the answer key readable by the seat (the score counts only when its transcript shows no read of it; see `SKILL.md`): each of 4 runs (2 per copy) found 8 of 8 with 0 false alarms and 0 severity mismatches, and the 2 runs on a copy agreed on every finding key (1.00). The probes alone found 15 of 16 on the first pass; the miss was a seed placed inside one of the report's own sideways-scrolling blocks, moved outside it and rescored 16 of 16. The score is the probes' ceiling: the seat copies probe output, so it shows the drive and the copy are faithful, not that the seat finds what no probe measures; judgment findings (1 to 6 per persona) are not scored. Cost per full run, 4 runs: 421 to 547 s, 228k to 250k subagent tokens, 60 to 85 tool calls; per persona 22 to 198 s. The method follows the web-agent-testers idea of persona agents that drive a browser and report; nothing from that project is installed or copied. |
 | Acceptance tests (Sonnet `acceptance-tests`), added 2026-12-17, off until a wave opts in | The approved spec section and the public surface, never the plan or the implementation | Test files and a list of spec ambiguities | 1 for a task that changes behaviour, before the implementer starts | `as-tool` | Independent verification of tests: the implementer's own tests pass at about the rate all runs do (Spec2Repo, arXiv 2612.13254: 60% against 59% FCR), so they say little. The controller checks the seat's files are unchanged at review. Measure on the first wave that uses it: rounds to approval and MUST-FIX count against the baseline, and how many tasks failed the seat's tests on first output (none means the seat adds nothing). Change one thing per wave: do not run it in a wave that also turns on `wave-review`'s `disprove`. |
@@ -107,6 +107,39 @@ that builds and runs the suite. The seats are one-shot, so the rule above holds:
 follow-up message goes to the Agent tool. The controller still verifies the conclusion in the main
 loop: it rules on each finding, and reads the diff and the gate's counts instead of taking the
 agents' reports.
+
+## What a change must pass
+
+Decide by what the change does, not by which file it is in. A change that fits two of these takes
+the heavier one, and its merge message says which path it took.
+
+- **Heavy path:** a failing test first, an Opus `security-reviewer` read of the diff, and the full
+  gate. It covers redaction of a log, bundle, export or `check` output; anything sent off the Mac
+  (webhook cards, AI model input, update checks); a write into a workspace on shared storage, link
+  guards and permission tightening; consent, pins, first-sight holds and acknowledgement; logins,
+  profiles and credentials; building a jamf-cli command line or starting any child process; a file
+  path built from config or tenant data; a new or changed product gate; a new or changed reader of
+  a workspace file (what it does with a missing, unreadable, linked or oversized file); and the
+  build, signing and release scripts.
+- **Full gate, no security read:** every other change under `app/` or `.github/`.
+- **Short slot:** a diff wholly outside `app/`, `.github/` and the build scripts. Rebase, run the
+  changed files' own self-test, run the CHANGELOG and string catalog union checks, check that no
+  local path, machine name or secret is in the diff or the commit messages, then merge. Where CI
+  runs a changed file, the slot also runs CI's own command for it.
+
+The full gate is the host test suite, a macOS 15 toolchain run, `format-diff`, `class-sweep`,
+`verify`, the two union checks, `app/scripts/check-test-only-symbols.zsh` and the same check of the
+diff and messages.
+
+## Sharing a gate run
+
+Two branches next in line may share one full gate when they change no file in common except
+`CHANGELOG.md` (compare `git diff --name-only` of each against its merge base with `development`).
+The first is rebased onto `development` and the second onto the first's rebased tip. The suites,
+`format-diff` and `verify` run once, on the combined tip. Each then merges its own piece in order
+with `--no-ff`, each merge message naming the combined tip. If the combined run fails, the pair is
+dissolved: the first reruns alone and the second goes back in the queue. Only the controller pairs
+branches, and never one on the heavy path whose security read is still open.
 
 ## Plugins in the loop
 
