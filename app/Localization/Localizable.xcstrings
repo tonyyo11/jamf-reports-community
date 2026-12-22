@@ -7760,7 +7760,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non è disponibile per questo workspace"
+            "value" : "%@ non è disponibile per questo spazio di lavoro"
           }
         },
         "ja" : {
@@ -36091,7 +36091,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Workspace-Zusammenführung in einer früheren Version der App hat Backups in diesen Workspace kopiert und ist auf halbem Weg stehen geblieben; diese versteckten Ordner hat sie hinterlassen. Die Taste verschiebt sie mit allen Dateien in einen neuen Ordner im zusammengeführten Ordner neben Ihren Workspaces, wo Sie sie prüfen und selbst löschen können."
+            "value" : "Eine Zusammenführung von Arbeitsbereichen in einer früheren Version der App hat Backups in diesen Arbeitsbereich kopiert und ist auf halbem Weg stehen geblieben; diese versteckten Ordner hat sie hinterlassen. Die Taste verschiebt sie mit allen Dateien in einen neuen Ordner im zusammengeführten Ordner neben Ihren Arbeitsbereichen, wo Sie sie prüfen und selbst löschen können."
           }
         },
         "es" : {
@@ -36109,7 +36109,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un’unione di workspace di una versione precedente dell’app ha copiato backup in questo workspace e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai propri workspace, dove è possibile controllarle ed eliminarle manualmente."
+            "value" : "Un’unione di spazi di lavoro di una versione precedente dell’app ha copiato backup in questo spazio di lavoro e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, dove è possibile controllarle ed eliminarle manualmente."
           }
         },
         "ja" : {
@@ -36121,7 +36121,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma mesclagem de workspaces de uma versão anterior do app copiou backups para este workspace e parou no meio; estas pastas ocultas são o que ela deixou. O botão as move, com todos os arquivos, para uma nova pasta dentro da pasta mesclada ao lado dos seus workspaces, onde você pode verificá-las e excluí-las por conta própria."
+            "value" : "Uma mesclagem de espaços de trabalho de uma versão anterior do app copiou backups para este espaço de trabalho e parou no meio; estas pastas ocultas são o que ela deixou. O botão as move, com todos os arquivos, para uma nova pasta dentro da pasta mesclada ao lado dos seus espaços de trabalho, onde você pode verificá-las e excluí-las por conta própria."
           }
         }
       }
@@ -59223,7 +59223,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connettiti a Jamf"
+            "value" : "Connetti a Jamf"
           }
         },
         "ja" : {
@@ -121190,7 +121190,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es wird nichts gelöscht. Die Ordner werden in einen neuen Ordner im zusammengeführten Ordner neben Ihren Workspaces verschoben; der führende Punkt wird vom Namen entfernt, damit der Finder sie anzeigt. Ein Ordner, der sich nicht verschieben lässt, bleibt, wo er ist, und die Zeile listet ihn weiter auf."
+            "value" : "Es wird nichts gelöscht. Die Ordner werden in einen neuen Ordner im zusammengeführten Ordner neben Ihren Arbeitsbereichen verschoben; der führende Punkt wird vom Namen entfernt, damit der Finder sie anzeigt. Ein Ordner, der sich nicht verschieben lässt, bleibt, wo er ist, und die Zeile listet ihn weiter auf."
           }
         },
         "es" : {
@@ -121208,7 +121208,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai propri workspace, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
+            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
           }
         },
         "ja" : {
@@ -121220,7 +121220,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada é excluído. As pastas são movidas para uma nova pasta dentro da pasta mesclada ao lado dos seus workspaces, sem o ponto inicial de cada nome para que o Finder as liste. Uma pasta que não puder ser movida fica onde está e a linha continua a listá-la."
+            "value" : "Nada é excluído. As pastas são movidas para uma nova pasta dentro da pasta mesclada ao lado dos seus espaços de trabalho, sem o ponto inicial de cada nome para que o Finder as liste. Uma pasta que não puder ser movida fica onde está e a linha continua a listá-la."
           }
         }
       }
@@ -140043,7 +140043,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elimina la lista de config.yaml y puntúa con los factores predeterminados."
+            "value" : "Elimine la lista de config.yaml y puntúe con los factores predeterminados."
           }
         },
         "fr" : {
@@ -151711,7 +151711,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indica un número entero de 1 a 100, o quita la clave para usar el valor predeterminado."
+            "value" : "Indique un número entero de 1 a 100, o quite la clave para usar el valor predeterminado."
           }
         },
         "fr" : {
@@ -152751,7 +152751,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pon la advertencia igual o por debajo del valor crítico."
+            "value" : "Ponga la advertencia igual o por debajo del valor crítico."
           }
         },
         "fr" : {
@@ -163077,7 +163077,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El perfil MDM ha caducado. Vuelve a inscribir el Mac."
+            "value" : "El perfil MDM ha caducado. Vuelva a inscribir el Mac."
           }
         },
         "fr" : {
@@ -163197,7 +163197,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Mac no es compatible con MDM. Vuelve a inscribirlo."
+            "value" : "El Mac no es compatible con MDM. Vuelva a inscribirlo."
           }
         },
         "fr" : {
@@ -164923,7 +164923,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia no incluye la dirección de la autoridad de marcas de tiempo; vuelve a introducirla después de restaurar."
+            "value" : "La copia no incluye la dirección de la autoridad de marcas de tiempo; vuelva a introducirla después de restaurar."
           }
         },
         "fr" : {
@@ -164963,7 +164963,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia no incluye la URL del webhook ni la dirección de la autoridad de marcas de tiempo; vuelve a introducirlas después de restaurar."
+            "value" : "La copia no incluye la URL del webhook ni la dirección de la autoridad de marcas de tiempo; vuelva a introducirlas después de restaurar."
           }
         },
         "fr" : {
@@ -165003,7 +165003,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia no incluye la URL del webhook; vuelve a introducirla después de restaurar."
+            "value" : "La copia no incluye la URL del webhook; vuelva a introducirla después de restaurar."
           }
         },
         "fr" : {
@@ -174596,7 +174596,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactiva fuentes con los interruptores de Data Sources."
+            "value" : "Desactive las fuentes con los interruptores de Fuentes de datos."
           }
         },
         "fr" : {
@@ -174968,7 +174968,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Due profili Platform raggiungono lo stesso Jamf Pro (%@). Aggiungi quello che vuoi dal foglio Aggiungi."
+            "value" : "Due profili Platform raggiungono lo stesso Jamf Pro (%@). Aggiungere quello desiderato dal foglio Aggiungi."
           }
         },
         "ja" : {
@@ -185052,7 +185052,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il profilo jamf-cli attivo non usa auth-method: platform. Connettiti con un’integrazione Jamf Account (Impostazioni › Aggiungi connessione, poi Platform API) oppure passa questo spazio di lavoro a un profilo Platform."
+            "value" : "Il profilo jamf-cli attivo non usa auth-method: platform. Connettersi con un’integrazione Jamf Account (Impostazioni › Aggiungi connessione, poi Platform API) oppure passare questo spazio di lavoro a un profilo Platform."
           }
         },
         "ja" : {
@@ -203814,7 +203814,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "workspace init terminou com exit %d"
+            "value" : "workspace init terminou com o código %d"
           }
         }
       }
