@@ -10,6 +10,7 @@ jt_row() { JT_ROWS+=("$1"); JT_TITLE[$1]="$2" }
 # Rows that state a contract the built product does not meet yet, each with the finding. The table
 # stays green while the row keeps failing; a row that starts to pass is reported until it comes off.
 JT_KNOWN_RED=(
+  E4 "schedules add keeps the old store as schedules.json.broken-<stamp> and says nothing about it; the schedule-list round of the sortable lane"
   B4 "a saved null reads as no rows for a listing with no capture of null (NullListSnapshotTests)"
 )
 
@@ -191,6 +192,20 @@ row_E3() {
     jt_fail "the set-aside copy is not the original bytes"
   grep -Fq '"Journey"' "${ROW_ROOT}/.app-support/schedules.json" ||
     jt_fail "the new schedule is not in the store"
+}
+
+# The store was set aside as schedules.json.broken-<stamp>; the command's output should say so and
+# name that file, or the user has a new store and no word of what happened to the old one.
+jt_row E4 "schedules add on a store that is not valid data tells the user the old file was set aside"
+row_E4() {
+  jt_new E4
+  jt_stage_base
+  mkdir -p "${ROW_ROOT}/.app-support"
+  print -rn -- "{not json" >"${ROW_ROOT}/.app-support/schedules.json"
+  jt_run schedules add --name "Journey" --profile "${JT_PROFILE}" --mode snapshot-only \
+    --cadence "Daily 06:20"
+  expect_exit 0
+  expect_log 'schedules\.json\.broken-'
 }
 
 # ---- Backups ------------------------------------------------------------------------------
