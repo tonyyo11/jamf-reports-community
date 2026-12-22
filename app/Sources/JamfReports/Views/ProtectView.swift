@@ -106,24 +106,17 @@ struct ProtectView: View {
                 }
 
                 // A data folder the rules refuse is not "not connected" or "no data yet".
-                if let failure = snapshot.loadError {
-                    ReadFailureCard(
-                        title: L("Couldn't read Jamf Protect data"),
-                        text: ProtectDashboardService.text(for: failure),
-                        remedy: failure.remedyTab) { reloads += 1 }
-                }
-                if !snapshot.unreadableKinds.isEmpty { unreadableBanner }
-                if snapshot.loadError != nil {
-                    EmptyView()
-                } else if !protectConnected && !snapshot.isDetected
-                    && snapshot.unreadableKinds.isEmpty {
-                    notConnectedState
-                } else {
-                    if snapshot.isDetected {
-                        dataSections
-                    } else if snapshot.unreadableKinds.isEmpty {
-                        emptyState
+                SnapshotReadStateView(
+                    read: snapshot.screenRead,
+                    failureTitle: L("Couldn't read Jamf Protect data"),
+                    sentence: ProtectDashboardService.text(for:),
+                    retry: { reloads += 1 },
+                    notCollected: {
+                        if protectConnected { emptyState } else { notConnectedState }
                     }
+                ) { loaded in
+                    if !loaded.unreadableKinds.isEmpty { unreadableBanner }
+                    if loaded.isDetected { dataSections }
                 }
             }
         }
