@@ -608,6 +608,12 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     static func read(profile: String, appSupport: URL) -> Stored {
         guard let url = storeURL(workspace: profile, appSupport: appSupport),
               FileManager.default.fileExists(atPath: url.path) else { return .absent }
+        return decoded(at: url)
+    }
+
+    /// The pin file at `url`, which exists: its pin, or `unreadable`. The one place a pin file is
+    /// read, so a pin taken aside by `removePin` is read the way `read` reads it.
+    private static func decoded(at url: URL) -> Stored {
         guard let data = try? Data(contentsOf: url),
               let pin = try? JSONDecoder().decode(SharedConfigPin.self, from: data)
         else { return .unreadable }
@@ -618,15 +624,84 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         read(profile: profile, appSupport: appSupport).pin
     }
 
-    static func save(_ pin: SharedConfigPin, profile: String, appSupport: URL) throws {
+    /// The file is created owner-only: `AtomicInstall` sets the mode on the staged file before it
+    /// is installed, so the pin is never readable by others, even for a moment, and a failure
+    /// publishes nothing. `exclusive` never replaces a pin that is there and throws
+    /// `CocoaError.fileWriteFileExists` instead.
+    static func save(
+        _ pin: SharedConfigPin, profile: String, appSupport: URL, exclusive: Bool = false
+    ) throws {
         guard let url = storeURL(workspace: profile, appSupport: appSupport) else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(pin).write(to: url, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        try AtomicInstall.write(
+            try encoder.encode(pin), to: url, mode: 0o600, exclusive: exclusive)
         productCache.withLock { _ = $0.removeValue(forKey: url.path) }
+    }
+
+    /// The write after a read that found no pin: the first pin of a workspace. A pin another
+    /// process wrote since (a catch-up, the app and a tick looking at once) stands, and the
+    /// caller learns it as `alreadyPinned`; two first looks never overwrite each other.
+    static func saveFirst(_ pin: SharedConfigPin, profile: String, appSupport: URL) throws {
+        do {
+            try save(pin, profile: profile, appSupport: appSupport, exclusive: true)
+        } catch let error as CocoaError where error.code == .fileWriteFileExists {
+            throw ConfirmError.alreadyPinned
+        }
+    }
+
+    /// The write after a read: a pin that read as absent is only created (`saveFirst`, refused as
+    /// `changedSinceShown` when another process's came first); any other state is replaced.
+    private static func save(
+        _ pin: SharedConfigPin, after read: Stored, profile: String, appSupport: URL
+    ) throws {
+        guard case .absent = read else {
+            return try save(pin, profile: profile, appSupport: appSupport)
+        }
+        do {
+            try saveFirst(pin, profile: profile, appSupport: appSupport)
+        } catch ConfirmError.alreadyPinned {
+            throw ConfirmError.changedSinceShown
+        }
+    }
+
+    /// Removes the pin at `url` only if it is `shown`. The file is moved aside first, so what is
+    /// compared is the very file taken away: a pin written since the preview is put back, not
+    /// deleted unread. `notPinned` for no file; `pinUnreadable` and `changedSinceShown` leave the
+    /// pin as it was.
+    static func removePin(at url: URL, ifEqualTo shown: SharedConfigPin) throws {
+        let aside = AtomicInstall.stagedURL(for: url)
+        do {
+            try FileManager.default.moveItem(at: url, to: aside)
+        } catch let error as CocoaError
+            where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            throw ConfirmError.notPinned
+        }
+        guard let taken = decoded(at: aside).pin else {
+            putBack(aside, at: url)
+            throw ConfirmError.pinUnreadable
+        }
+        guard taken == shown else {
+            putBack(aside, at: url)
+            throw ConfirmError.changedSinceShown
+        }
+        try? FileManager.default.removeItem(at: aside)
+    }
+
+    /// Returns a pin taken aside to its place. A pin written there in the meantime is newer and
+    /// stays; the one taken aside is dropped.
+    private static func putBack(_ aside: URL, at url: URL) {
+        do {
+            try AtomicInstall.installExclusive(aside, at: url)
+        } catch let error as POSIXError where error.code == .EEXIST {
+            try? FileManager.default.removeItem(at: aside)
+        } catch {
+            let reason = error.englishDescription
+            AppLogger.collect.warning(
+                "SharedConfigPin: pin taken aside not put back: \(reason, privacy: .private)")
+        }
     }
 
     // MARK: - Who caused a first sight
@@ -810,7 +885,19 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             let first = firstPin(
                 current: current, workspace: workspace, profile: profile, origin: origin)
             do {
-                if persist { try save(first, profile: profile, appSupport: appSupport) }
+                if persist { try saveFirst(first, profile: profile, appSupport: appSupport) }
+            } catch ConfirmError.alreadyPinned {
+                // Another process pinned first; its pin stands and this look is judged against
+                // it. Something at the path that still reads as no pin (a dangling link) is not
+                // looked at again, so this cannot loop.
+                if case .absent = read(profile: profile, appSupport: appSupport) {
+                    notes.append("[warn] shared config could not be pinned on this Mac: "
+                        + "something is already at the pin's path")
+                } else {
+                    return check(
+                        profile: profile, appSupport: appSupport, persist: persist,
+                        origin: origin, syncProbe: syncProbe, treatingAsShared: treatingAsShared)
+                }
             } catch {
                 notes.append("[warn] shared config could not be pinned on this Mac: "
                     + error.englishDescription)
@@ -1032,11 +1119,12 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard let current = shared.readable else { return }
         var pin: SharedConfigPin
         var unreadable = false
-        switch read(profile: profile, appSupport: appSupport) {
+        let stored = read(profile: profile, appSupport: appSupport)
+        switch stored {
         case .absent: pin = firstPin(current: current, workspace: workspace, profile: profile)
-        case .pin(let stored):
+        case .pin(let held):
             pin = adoptingMissingKeys(
-                stored, current: current, workspace: workspace, profile: profile) ?? stored
+                held, current: current, workspace: workspace, profile: profile) ?? held
         case .unreadable:
             pin = firstPin(current: current, workspace: workspace, profile: profile)
             unreadable = true
@@ -1050,7 +1138,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if unreadable, confirmed < Key.allCases.count { throw ConfirmError.changedSinceShown }
         // Nothing still matched what the row showed: say so rather than report a confirmation.
         if confirmed == 0, !drifts.isEmpty { throw ConfirmError.changedSinceShown }
-        try save(pin, profile: profile, appSupport: appSupport)
+        try save(pin, after: stored, profile: profile, appSupport: appSupport)
         invalidateOverrides(for: workspace)
     }
 
@@ -1086,7 +1174,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard let first = try firstPinForTreatAsShared(profile: profile, appSupport: appSupport)
         else { throw ConfirmError.alreadyPinned }
         guard first.shown == shown else { throw ConfirmError.changedSinceShown }
-        try save(first.pin, profile: profile, appSupport: appSupport)
+        try saveFirst(first.pin, profile: profile, appSupport: appSupport)
         if let workspace = ProfileService.workspaceURL(for: profile) {
             invalidateOverrides(for: workspace)
         }
@@ -1157,7 +1245,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard let url = storeURL(workspace: profile, appSupport: appSupport),
               let workspace = ProfileService.workspaceURL(for: profile)
         else { throw ConfirmError.notPinned }
-        try FileManager.default.removeItem(at: url)
+        try removePin(at: url, ifEqualTo: shown.pin)
         productCache.withLock { _ = $0.removeValue(forKey: url.path) }
         invalidateOverrides(for: workspace)
         AppLogger.collect.info(
@@ -1253,18 +1341,19 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 profile: profile, workspace: workspace, appSupport: appSupport).readable
         else { return }
         var pin: SharedConfigPin
-        switch read(profile: profile, appSupport: appSupport) {
+        let stored = read(profile: profile, appSupport: appSupport)
+        switch stored {
         case .absent: pin = firstPin(current: current, workspace: workspace, profile: profile)
-        case .pin(let stored):
+        case .pin(let held):
             pin = adoptingMissingKeys(
-                stored, current: current, workspace: workspace, profile: profile) ?? stored
+                held, current: current, workspace: workspace, profile: profile) ?? held
         case .unreadable: return
         }
         for key in keys {
             key.copy(from: current, into: &pin)
             pin.release(key)
         }
-        try save(pin, profile: profile, appSupport: appSupport)
+        try save(pin, after: stored, profile: profile, appSupport: appSupport)
         invalidateOverrides(for: workspace)
     }
     #endif
