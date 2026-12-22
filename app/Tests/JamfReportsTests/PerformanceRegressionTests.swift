@@ -132,40 +132,26 @@ final class PerformanceRegressionTests: XCTestCase {
 
     // MARK: - DeviceRecordMerger O(1) upsert
 
-    /// Verifies that merging 5,000 device records does not degrade to O(n²).
-    /// A correct O(1) implementation should complete in well under 1 s;
-    /// an O(n²) rebuild over 5,000 items would take ~seconds.
+    /// Merging distinct Macs through `DeviceRecordMerger.upsert` costs the same per row at any
+    /// size: ten times the rows must cost under about twenty times as much, where a rebuild per
+    /// row costs a hundred. Compares two sizes, so load does not decide.
     func testDeviceRecordMergerLinearScale() throws {
         try XCTSkipUnless(
             ProcessInfo.processInfo.environment["JRC_PERF"] == "1",
             "Skipped outside JRC_PERF=1 to avoid instrumentation noise."
         )
 
-        let (workspace, profile) = try makeTemporaryWorkspace(config: "")
-        defer { try? FileManager.default.removeItem(at: workspace) }
-
-        let rows: [[String: String]] = (1...5_000).map { n in
-            [
-                "Serial Number": "SN\(n)",
-                "Computer Name": "Device-\(n)",
-                "Jamf ID": "\(n)",
-            ]
+        try CostGrowth.assertLinear(small: 500, large: 5_000, "distinct Macs:") { count in
+            let records = (1...count).map { n in
+                DeviceInventoryService.recordFromCSV(
+                    ["Serial Number": "SN\(n)", "Computer Name": "Device-\(n)", "Jamf ID": "\(n)"],
+                    source: "bench.csv")
+            }
+            var merger = DeviceRecordMerger()
+            let elapsed = CostGrowth.seconds { for record in records { merger.upsert(record) } }
+            XCTAssertEqual(merger.records.count, count)
+            return elapsed
         }
-
-        let budget: TimeInterval = 1.0
-        let start = Date()
-        for row in rows {
-            _ = DeviceInventoryService.recordFromCSV(row, source: "bench.csv")
-        }
-        let elapsed = Date().timeIntervalSince(start)
-
-        XCTAssertLessThan(
-            elapsed, budget,
-            "Building 5,000 records took \(String(format: "%.0f", elapsed * 1000)) ms "
-            + "(budget: \(Int(budget * 1000)) ms) — possible O(n²) regression"
-        )
-
-        _ = profile // suppress unused warning
     }
 
     // MARK: - Helpers
