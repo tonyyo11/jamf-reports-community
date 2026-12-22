@@ -258,7 +258,7 @@ extension ReportEngine {
         do {
             latestMovedAside?(
                 latest.appendingPathComponent(name), latest.appendingPathComponent(aside))
-            // Compared by size and time, not hashed again: each copy is read once.
+            // Size and time here; the content is hashed again as each file is removed.
             guard let seen, let now = fileStamps(aside, in: folder),
                   now.mapValues(\.content) == seen.mapValues(\.content)
             else { throw LatestCopyError.changedWhileChecked }
@@ -268,7 +268,10 @@ extension ReportEngine {
             try putBack(aside, at: name, in: folder)
             throw error
         }
-        if let why = removeReplaced(aside, stamps: moved, in: folder) {
+        let hashes = moved.keys.reduce(into: [String: String]()) { found, key in
+            found[key] = listed[key.isEmpty ? name : "\(name)/\(key)"]
+        }
+        if let why = removeReplaced(aside, stamps: moved, hashes: hashes, in: folder) {
             warnLatest("\(aside): \(why)", marker: latestLeftoverMarker, onLine: onLine)
         }
     }
@@ -330,27 +333,38 @@ extension ReportEngine {
     }
 
     /// Removes the replaced copy, each entry only while it is still what was moved aside: a
-    /// folder's files, then the folder, which stays when anything else is in it. Returns why
-    /// some of it is still there, nil when it is gone.
+    /// folder's files, then the folder, which stays when anything else is in it. A listed file
+    /// is hashed again first (`hashes`, by the stamp's key), since a save can keep the size and
+    /// time. The removal itself is by name, so a writer swapping an entry in that last moment is
+    /// not seen. Returns why some of it is still there, nil when it is gone.
     static func removeReplaced(
-        _ aside: String, stamps: [String: Stamp], in folder: Int32
+        _ aside: String, stamps: [String: Stamp], hashes: [String: String], in folder: Int32
     ) -> String? {
         var kept: String?
         func failed() -> String { String(cString: strerror(errno)) }
-        func remove(_ name: String, in directory: Int32, if stamped: Stamp, flag: Int32 = 0) {
+        func remove(_ name: String, as key: String, in directory: Int32, if stamped: Stamp) {
             guard let now = stampEntry(name, in: directory) else {
                 if errno != ENOENT { kept = failed() }
                 return
             }
-            guard now == stamped else {
-                kept = "it changed after it was checked"
+            do {
+                guard now == stamped,
+                      try hashes[key].map({ try contentHash(name, in: directory) == $0 }) ?? true,
+                      // Stamped again: reading a large file gives a writer time.
+                      stampEntry(name, in: directory) == stamped
+                else {
+                    kept = "it changed after it was checked"
+                    return
+                }
+            } catch {
+                kept = "it could not be read again: \(error.englishDescription)"
                 return
             }
-            if unlinkat(directory, name, flag) != 0 { kept = failed() }
+            if unlinkat(directory, name, 0) != 0 { kept = failed() }
         }
         guard let own = stamps[""] else { return "it could not be read" }
         guard own.content == "folder" else {
-            remove(aside, in: folder, if: own)
+            remove(aside, as: "", in: folder, if: own)
             return kept
         }
         guard stampEntry(aside, in: folder) == own else { return "it changed after it was checked" }
@@ -358,7 +372,7 @@ extension ReportEngine {
         guard directory >= 0 else { return failed() }
         defer { close(directory) }
         for (name, stamped) in stamps where !name.isEmpty {
-            remove(name, in: directory, if: stamped)
+            remove(name, as: name, in: directory, if: stamped)
         }
         if kept == nil, unlinkat(folder, aside, AT_REMOVEDIR) != 0 { kept = failed() }
         return kept
