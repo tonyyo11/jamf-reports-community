@@ -22,6 +22,10 @@ extension ReportEngine {
         try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
     }
 
+    /// Tests step in between the move aside and the second look, where a peer Mac or a sync
+    /// could.
+    @TaskLocal static var latestMovedAside: (@Sendable (_ final: URL, _ aside: URL) -> Void)?
+
     /// `name` without the time stamp that ends its stem, and with `_csv` or the extension kept:
     /// the name `output.timestamp_outputs: false` would have given the file. A name with no stamp
     /// comes back as it was.
@@ -213,7 +217,7 @@ extension ReportEngine {
     }
 
     /// Puts `staged` at `final`. What is there is checked where it lies, so a person's file is
-    /// never moved, then moved aside and checked again, so what is replaced is what was checked.
+    /// never moved, then moved aside and compared, so what is replaced is what was checked.
     /// The app's own old copy is trashed, or removed when the Trash does not take it, once the new
     /// one is in place. Nothing that appears at `final` meanwhile is written over.
     private static func replaceOurs(
@@ -225,15 +229,18 @@ extension ReportEngine {
             return
         }
         guard let listed else { throw LatestCopyError.listUnreadable }
-        let name = final.lastPathComponent
-        guard try isOurs(final, name: name, listed: listed) else {
+        // Stamped before the read, so a change made while it is hashed shows too.
+        let seen = fileStamps(final)
+        guard try isOurs(final, name: final.lastPathComponent, listed: listed) else {
             throw LatestCopyError.notPutThereByTheApp
         }
         let aside = asideURL(for: final)
         guard rename(final.path, aside.path) == 0 else { throw posixFailure() }
         do {
-            guard try isOurs(aside, name: name, listed: listed) else {
-                throw LatestCopyError.notPutThereByTheApp
+            latestMovedAside?(final, aside)
+            // Compared by stamp, not hashed again: each copy is read once.
+            guard let seen, fileStamps(aside) == seen else {
+                throw LatestCopyError.changedWhileChecked
             }
             try AtomicInstall.installExclusive(staged, at: final)
         } catch {
@@ -241,6 +248,24 @@ extension ReportEngine {
             throw error
         }
         trash(aside, replacing: final)
+    }
+
+    /// The inode, size and modification time of `entry`, and of each entry in it for a folder;
+    /// nil when one of them cannot be read. A rename changes none of these.
+    private static func fileStamps(_ entry: URL) -> [String]? {
+        func stamp(_ url: URL, _ name: String) -> String? {
+            var info = stat()
+            guard lstat(url.path, &info) == 0 else { return nil }
+            let time = info.st_mode & S_IFMT == S_IFDIR ? "" :
+                "\(info.st_size) \(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)"
+            return "\(name) \(info.st_ino) \(time)"
+        }
+        var info = stat()
+        guard lstat(entry.path, &info) == 0, let own = stamp(entry, "") else { return nil }
+        guard info.st_mode & S_IFMT == S_IFDIR else { return [own] }
+        guard let children = childNames(entry) else { return nil }
+        let inside = children.sorted().map { stamp(entry.appendingPathComponent($0), $0) }
+        return inside.contains(nil) ? nil : [own] + inside.compactMap { $0 }
     }
 
     /// Moves `aside` back to `final`; where that cannot be done without writing over something,
@@ -330,7 +355,8 @@ extension ReportEngine {
 
     private static let maxHashedBytes = 512 * 1_048_576
 
-    /// Empty when there is no list; throws when there is one that cannot be read.
+    /// Empty when there is no list; throws when there is one that cannot be read, which makes
+    /// nothing in `Latest` ours. Entries that are not names in `Latest` are dropped.
     private static func readList(_ latest: URL) throws -> [String: String] {
         let url = latest.appendingPathComponent(latestListName)
         var info = stat()
@@ -340,6 +366,13 @@ extension ReportEngine {
         }
         let data = try BoundedFile.read(url, limit: maxListBytes, followSymlinks: false)
         return try JSONDecoder().decode([String: String].self, from: data)
+            .filter { isListName($0.key) }
+    }
+
+    /// A file or folder in `Latest`, or a file in one of its folders (`folder/file`).
+    private static func isListName(_ key: String) -> Bool {
+        let parts = key.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count <= 2 && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
     }
 
     private static let maxListBytes = 4 * 1_048_576
@@ -385,6 +418,7 @@ extension ReportEngine {
     private enum LatestCopyError: Error, LocalizedError {
         case notAFolderOfCSVFiles
         case notPutThereByTheApp
+        case changedWhileChecked
         case notPutBack(String)
         case listUnreadable
         case unreadableFolder
@@ -402,6 +436,8 @@ extension ReportEngine {
                 "\(WorkspacePaths.latestFolderName)'s list of copies cannot be read, so nothing "
                     + "there is replaced; move \(WorkspacePaths.latestFolderName) away to have "
                     + "a new one written"
+            case .changedWhileChecked:
+                "what is there changed while it was checked, so it is left as it is"
             case .notPutBack(let kept):
                 "what was there could not be put back; it is now \(kept) in "
                     + WorkspacePaths.latestFolderName

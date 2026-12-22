@@ -521,6 +521,116 @@ final class LatestCopyTests: XCTestCase {
         XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
     }
 
+    private var list: URL { latest.appendingPathComponent(ReportEngine.latestListName) }
+    private var copiedHTML: URL {
+        latest.appendingPathComponent("jamf_report_latest-copy.html")
+    }
+
+    /// One run over copies the list no longer vouches for: nothing is replaced or removed.
+    private func assertNothingIsReplaced(
+        saying reason: String, file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        let lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "one html",
+                       file: file, line: line)
+        XCTAssertEqual(try names(in: latest).count, 4, file: file, line: line)
+        let warnings = latestWarnings(lines).filter { $0.contains(reason) }
+        XCTAssertEqual(warnings.count, 4, "\(lines.all)", file: file, line: line)
+    }
+
+    func testAMissingListMakesNothingOurs() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        try FileManager.default.removeItem(at: list)
+
+        try await assertNothingIsReplaced(saying: "not the copy the app made")
+    }
+
+    /// Two Macs write one list: the later write can drop the other's entries.
+    func testALostUpdateOfTheListKeepsTheCopies() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        try Data("{}".utf8).write(to: list)
+
+        try await assertNothingIsReplaced(saying: "not the copy the app made")
+    }
+
+    /// The entries are all true, so only the size limit refuses them.
+    func testAnOversizedListMakesNothingOurs() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        var entries = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        entries["padding"] = String(repeating: "0", count: 5 * 1_048_576)
+        try JSONEncoder().encode(entries).write(to: list)
+
+        try await assertNothingIsReplaced(saying: "list of copies cannot be read")
+    }
+
+    func testALinkedListMakesNothingOurs() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let elsewhere = root.appendingPathComponent("list.json")
+        try FileManager.default.moveItem(at: list, to: elsewhere)
+        try FileManager.default.createSymbolicLink(at: list, withDestinationURL: elsewhere)
+
+        try await assertNothingIsReplaced(saying: "list of copies cannot be read")
+    }
+
+    /// An entry that names a place outside `Latest` and its folders is dropped, and a name that
+    /// only holds two dots is kept.
+    func testTheListKeepsOnlyNamesInLatest() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        var entries = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        let outside = ["../out.html", "..", "/etc/hosts", "a/b/c.csv", "x_csv/..", ""]
+        for name in outside + ["a..b.html"] { entries[name] = "00" }
+        try JSONEncoder().encode(entries).write(to: list)
+
+        _ = await seal(try layOutRun(day: 1, tag: "two"), try config())
+
+        let kept = try JSONDecoder().decode(
+            [String: String].self, from: try Data(contentsOf: list))
+        XCTAssertEqual(outside.filter { kept[$0] != nil }, [])
+        XCTAssertNotNil(kept["a..b.html"])
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "two html")
+    }
+
+    func testACopyChangedWhileItIsCheckedIsPutBack() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let edit: @Sendable (URL, URL) -> Void = { final, aside in
+            guard final.pathExtension == "html" else { return }
+            try? Data("edited as it moved".utf8).write(to: aside)
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(edit) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(
+            try String(contentsOf: copiedHTML, encoding: .utf8), "edited as it moved")
+        XCTAssertEqual(latestWarnings(lines).count, 1, "\(lines.all)")
+    }
+
+    /// A peer Mac's copy that lands at the free name is not written over, and the one moved
+    /// aside is kept under a name the warning gives.
+    func testAFileThatLandsAtTheNameMeanwhileIsNotWrittenOver() async throws {
+        _ = await seal(try layOutRun(day: 0, tag: "one"), try config())
+        let arrive: @Sendable (URL, URL) -> Void = { final, _ in
+            guard final.pathExtension == "html" else { return }
+            try? Data("theirs".utf8).write(to: final)
+        }
+
+        var lines = Lines()
+        try await ReportEngine.$latestMovedAside.withValue(arrive) {
+            lines = await seal(try layOutRun(day: 1, tag: "two"), try config())
+        }
+
+        XCTAssertEqual(try String(contentsOf: copiedHTML, encoding: .utf8), "theirs")
+        let recovered = try names(in: latest).filter { $0.contains(".recovered-") }
+        XCTAssertEqual(recovered.count, 1)
+        XCTAssertTrue(
+            latestWarnings(lines).contains { $0.contains(recovered.first ?? "-") },
+            "\(lines.all)")
+    }
+
     func testAPanelExportIsNotCopied() async throws {
         let run = try layOutRun(tag: "panel")
 
