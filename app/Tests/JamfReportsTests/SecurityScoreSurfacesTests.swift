@@ -172,21 +172,21 @@ final class SecurityScoreSurfacesTests: XCTestCase {
         let rows = dashboard.scoreFactorRows(metrics)
         XCTAssertEqual(rows.map(\.0), ["Score — SIP", "Score — Firewall"])
         XCTAssertTrue(
-            rows[0].1.hasSuffix(" · 100 of 101 Macs did not report SIP, so 100.0% is of the 1 that did"),
+            rows[0].1.hasSuffix(" · 100 of 101 Macs did not report SIP, so 100.0% is of the 1 that were counted"),
             rows[0].1)
         XCTAssertFalse(rows[1].1.contains("did not report"), "a mostly reporting factor has no note")
     }
 
     /// A share of the few Macs that reported is not a statement about the fleet: the row says
     /// so past the one threshold the report and the Scoring card use, and not before it.
-    func testTheBreakdownNotesAShareOfTheFewThatReported() {
+    func testTheBreakdownNotesAShareOfTheFewThatReported() throws {
         func part(_ measure: SecurityScoreMeasure, share: Double) -> SecurityScore.Part {
             .init(factor: SecurityScoreFactor(.sip, weight: 10), measure: measure, share: share)
         }
         let silent = SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101)
         XCTAssertEqual(
             part(silent, share: 100).unreportedNote(label: "SIP", format: .standard),
-            "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that did")
+            "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that were counted")
         for kind in [SecurityScoreFactor.Kind.osCurrent, .xprotectCurrent, .secureBoot,
                      .bootstrapToken, .checkedIn] {
             let judged = SecurityScore.Part(
@@ -196,6 +196,14 @@ final class SecurityScoreSurfacesTests: XCTestCase {
                 "100 of 101 Macs could not be judged for OS, so 100.0% is of the 1 that were judged",
                 "\(kind): the Macs may have reported; the rule could not judge them")
         }
+        // FileVault also leaves out the Macs the hardware rule does not count, so the Macs the
+        // share is of are fewer than the Macs that reported: the note names the first.
+        let fileVault = SecurityScoreMeasure(passing: 3, evaluated: 4, notReported: 100, macs: 120)
+        let counted = part(fileVault, share: 75).unreportedNote(
+            label: "FileVault", format: .standard)
+        XCTAssertEqual(
+            counted, "100 of 120 Macs did not report FileVault, so 75.0% is of the 4 that were counted")
+        XCTAssertFalse(try XCTUnwrap(counted).hasSuffix("that did"), "20 Macs reported, not 4")
         let half = SecurityScoreMeasure(passing: 5, evaluated: 5, notReported: 5, macs: 10)
         XCTAssertNil(
             part(half, share: 100).unreportedNote(label: "SIP", format: .standard),

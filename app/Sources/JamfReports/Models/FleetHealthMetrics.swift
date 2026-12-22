@@ -34,7 +34,7 @@ struct SecurityScore: Sendable, Equatable {
             if factor.kind.judgesEachMac {
                 return L("\(left) of \(macs) Macs could not be judged for \(label), so \(shown) is of the \(reported) that were judged")
             }
-            return L("\(left) of \(macs) Macs did not report \(label), so \(shown) is of the \(reported) that did")
+            return L("\(left) of \(macs) Macs did not report \(label), so \(shown) is of the \(reported) that were counted")
         }
     }
 
