@@ -124,6 +124,13 @@ final class RunActivityCallerScanTests: XCTestCase {
         return String(source[call.upperBound..<end])
     }
 
+    /// The call's arguments name a limit: `timeout:` followed by a value, not `nil`, and not in a
+    /// comment.
+    static func hasTimeout(_ call: String) -> Bool {
+        call.replacingOccurrences(of: #"//[^\n]*"#, with: "", options: .regularExpression)
+            .range(of: #"timeout:\s*(?!nil\b)[A-Za-z_(.]"#, options: .regularExpression) != nil
+    }
+
     func testTheCallScanReadsTheArgumentsOfTheCallAfterABegin() {
         let bounded = """
             RunActivity.begin("A")
@@ -133,20 +140,31 @@ final class RunActivityCallerScanTests: XCTestCase {
             """
         let unbounded = bounded.replacingOccurrences(
             of: " timeout: ReportEngine.collectKindTimeout,", with: "")
-        XCTAssertEqual(Self.callAfter(begin: "A", in: bounded)?.contains("timeout:"), true)
-        XCTAssertEqual(Self.callAfter(begin: "A", in: unbounded)?.contains("timeout:"), false)
+        let nilLimit = bounded.replacingOccurrences(
+            of: "ReportEngine.collectKindTimeout", with: "nil")
+        let commented = unbounded.replacingOccurrences(
+            of: "arguments: args,", with: "arguments: args, // timeout: limit,")
+        let callOf = { (text: String) in Self.callAfter(begin: "A", in: text) }
+        XCTAssertEqual(callOf(bounded).map(Self.hasTimeout), true)
+        for text in [unbounded, nilLimit, commented] {
+            XCTAssertEqual(callOf(text).map(Self.hasTimeout), false, text)
+        }
         XCTAssertNil(Self.callAfter(begin: "B", in: bounded))
     }
 
-    /// The health audit and the group analysis hold the Mac awake around one jamf-cli call each,
-    /// so a hung call would hold it until the app quits. Both calls take the collect timeout.
+    /// The reads that hold the Mac awake around one jamf-cli call (every `RunActivity.begin` in
+    /// `CLIBridge` but the backup, which takes `backupTimeout` through `run`) would hold it until
+    /// the app quits if the call hung: each takes a limit. A new begin is covered by name.
     func testTheReadsThatAskForThemselvesBoundTheirJamfCLICall() throws {
         let source = try String(
             contentsOf: Self.sources.appendingPathComponent("Services/CLIBridge.swift"),
             encoding: .utf8)
-        for label in ["Health audit", "Group analysis"] {
+        let labels = source.matches(of: /RunActivity\.begin\("([^"]+)"\)/).map { String($0.1) }
+            .filter { $0 != "Backup" }
+        XCTAssertTrue(labels.contains("Health audit"), "the scan found no labels: broken")
+        for label in labels {
             let call = try XCTUnwrap(Self.callAfter(begin: label, in: source), label)
-            XCTAssertTrue(call.contains("timeout:"), "\(label): its jamf-cli call has no timeout")
+            XCTAssertTrue(Self.hasTimeout(call), "\(label): its jamf-cli call has no timeout")
         }
     }
 
