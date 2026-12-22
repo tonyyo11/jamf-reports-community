@@ -25,13 +25,18 @@ struct DDMBlueprintView: View {
     private let demoOverride: DDMBlueprintService.Snapshot?
     /// The same for the per-device scan, for the state where only that read failed.
     private let deviceOverride: DDMDeviceStatusService.Snapshot?
+    /// The same for the computers file the two inventory counts come from: demo mode draws it
+    /// as one that could not be read.
+    private let demoInventoryUnreadable: Bool
 
     init(
         demoSnapshot: DDMBlueprintService.Snapshot? = nil,
-        demoDeviceSnapshot: DDMDeviceStatusService.Snapshot? = nil
+        demoDeviceSnapshot: DDMDeviceStatusService.Snapshot? = nil,
+        demoInventoryUnreadable: Bool = false
     ) {
         demoOverride = demoSnapshot
         deviceOverride = demoDeviceSnapshot
+        self.demoInventoryUnreadable = demoInventoryUnreadable
     }
 
     /// A Platform API profile, as profile discovery read it from jamf-cli.
@@ -606,7 +611,8 @@ struct DDMBlueprintView: View {
             // per-device scan the blueprint counts come from.
             snapshot = demoOverride ?? DemoData.ddmBlueprintSnapshot
             deviceSnapshot = deviceOverride ?? DemoData.ddmDeviceStatusSnapshot
-            fleetCounts = (DemoData.ddmFleetMacs.count, DemoData.fleetMacs.count)
+            fleetCounts = demoInventoryUnreadable
+                ? nil : (DemoData.ddmFleetMacs.count, DemoData.fleetMacs.count)
             loadedSource = source
             return
         }
@@ -794,6 +800,8 @@ struct DDMBlueprintView: View {
                 .font(Theme.Fonts.mono(20, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
                 .monospacedDigit()
+                // A dash is read as a punctuation mark, not as a missing figure.
+                .accessibilityLabel(value.map(String.init) ?? L("Not available"))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
@@ -895,6 +903,11 @@ private struct DDMUnreadableCard: View {
     pagePreview(PartialReadBanner(
         text: DDMBlueprintView.inventoryCountsNote(nil) ?? "", retry: {})
         .padding(Theme.Metrics.cardPad))
+}
+
+/// The same note on the page it belongs to: DDM enabled and Macs in inventory are dashes under it.
+#Preview("DDM Blueprints: inventory unreadable, whole page") {
+    pagePreview(DDMBlueprintView(demoInventoryUnreadable: true))
 }
 
 /// The blueprint file is damaged and the declaration file reads: the page, as it draws in the

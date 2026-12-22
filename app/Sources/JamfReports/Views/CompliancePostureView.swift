@@ -27,14 +27,17 @@ struct CompliancePostureView: View {
     private let pinned: CompliancePostureService.Snapshot?
     private let pinnedConfigUnreadable: Bool
     private let pinnedBaselines: [MSCPComplianceService.BaselineResult]
+    private let pinnedEAResultsUnreadable: Bool
 
     init(
         pinned: CompliancePostureService.Snapshot? = nil, configUnreadable: Bool = false,
-        baselines: [MSCPComplianceService.BaselineResult] = []
+        baselines: [MSCPComplianceService.BaselineResult] = [],
+        eaResultsUnreadable: Bool = false
     ) {
         self.pinned = pinned
         pinnedConfigUnreadable = configUnreadable
         pinnedBaselines = baselines
+        pinnedEAResultsUnreadable = eaResultsUnreadable
     }
 
     /// What the body draws under the banners. A failed `security` read stops the claims that
@@ -191,7 +194,7 @@ struct CompliancePostureView: View {
         if let pinned {
             snapshot = pinned
             mscpResults = pinnedBaselines
-            mscpUnreadable = false
+            mscpUnreadable = pinnedEAResultsUnreadable
             mscpConfigUnreadable = pinnedConfigUnreadable
             loadedSource = source
             return
@@ -949,6 +952,23 @@ struct ControlGapRow: View {
     return pagePreview(
         CompliancePostureView(pinned: .empty, configUnreadable: true), workspace: workspace)
 }
+/// An empty fleet whose newest ea-results file cannot be read, alone and with the config.yaml
+/// note under it: both notes over the empty state's card and its collect command.
+#Preview("Compliance Posture: empty fleet, ea-results not readable") {
+    let workspace = WorkspaceStore(demoMode: false)
+    workspace.profile = "acme"
+    return pagePreview(
+        CompliancePostureView(pinned: .empty, eaResultsUnreadable: true), workspace: workspace)
+}
+
+#Preview("Compliance Posture: empty fleet, ea-results and config.yaml not readable") {
+    let workspace = WorkspaceStore(demoMode: false)
+    workspace.profile = "acme"
+    return pagePreview(
+        CompliancePostureView(pinned: .empty, configUnreadable: true, eaResultsUnreadable: true),
+        workspace: workspace)
+}
+
 /// Both at once, as for a linked config.yaml: the error card alone, with no note about a view
 /// that stands in.
 #Preview("Compliance Posture: failed read with config.yaml unreadable") {
