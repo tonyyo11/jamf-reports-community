@@ -316,8 +316,11 @@ final class AutomationHealthModel {
     var scheduleStoreUnreadable: String?
 
     /// `scheduleCovered` where it is known: nil while the list of hand-built schedules cannot be
-    /// read, since neither "scheduled" nor "not scheduled" is then a fact.
-    var scheduleCoveredIfKnown: Bool? { scheduleStoreUnreadable == nil ? scheduleCovered : nil }
+    /// read and the policy does not cover the workspace, since "not scheduled" is then not a
+    /// fact. A workspace the policy covers is covered whatever that list holds.
+    var scheduleCoveredIfKnown: Bool? {
+        scheduleStoreUnreadable == nil || scheduleCovered ? scheduleCovered : nil
+    }
 
     /// Set by the banner's button; Audit opens its Config Doctor segment and clears it.
     var openConfigDoctorRequested = false
