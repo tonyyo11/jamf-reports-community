@@ -70,10 +70,14 @@ struct CompliancePostureView: View {
         baselinesEmpty && snapshot.loadError == nil
     }
 
-    /// Both mSCP notes say the control-gap proxy stands in, and a failed read draws no proxy:
-    /// beside the error card they would promise a view that is not there.
-    static func showsMSCPBanners(_ snapshot: CompliancePostureService.Snapshot) -> Bool {
-        snapshot.loadError == nil
+    /// Both mSCP notes say the control-gap proxy stands in, and only the figures draw it: a failed
+    /// read draws the error card and an empty fleet the empty state, so beside either the notes
+    /// would promise a view that is not there.
+    static func showsMSCPBanners(
+        snapshot: CompliancePostureService.Snapshot,
+        baselines: [MSCPComplianceService.BaselineResult]
+    ) -> Bool {
+        shown(snapshot: snapshot, baselines: baselines) == .figures
     }
 
     var body: some View {
@@ -110,7 +114,7 @@ struct CompliancePostureView: View {
             CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
         }
 
-        if mscpUnreadable && Self.showsMSCPBanners(snapshot) {
+        if mscpUnreadable && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
             InlineBanner(
                 icon: "exclamationmark.triangle.fill", tone: .warn,
                 action: InlineBannerAction(
@@ -126,7 +130,8 @@ struct CompliancePostureView: View {
             }
         }
 
-        if mscpConfigUnreadable && Self.showsMSCPBanners(snapshot) {
+        if mscpConfigUnreadable
+            && Self.showsMSCPBanners(snapshot: snapshot, baselines: mscpResults) {
             InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
                 Text("config.yaml could not be read, so the mSCP baselines it names are not shown; the control-gap proxy below stands in. Config Doctor says why.")
             }

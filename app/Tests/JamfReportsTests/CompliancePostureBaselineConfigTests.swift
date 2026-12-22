@@ -44,11 +44,19 @@ final class CompliancePostureBaselineConfigTests: XCTestCase {
     }
 
     /// A config.yaml the path rules refuse makes the data folder unusable too: the screen shows
-    /// the error card alone, not that card beside notes about a proxy it does not draw.
-    func testTheMSCPNotesStayOffAFailedRead() {
+    /// the error card alone, not that card beside notes about a proxy it does not draw. An empty
+    /// fleet draws the empty state, which has no proxy either; only the figures do.
+    func testTheMSCPNotesStayOffEveryViewThatDrawsNoProxy() {
         XCTAssertFalse(CompliancePostureView.showsMSCPBanners(
-            .failed(.folderNotUsed)))
-        XCTAssertTrue(CompliancePostureView.showsMSCPBanners(.empty))
+            snapshot: .failed(.folderNotUsed), baselines: []))
+        XCTAssertFalse(CompliancePostureView.showsMSCPBanners(snapshot: .empty, baselines: []),
+                       "no devices: the empty state is drawn, with no proxy to stand in")
+        let withDevices = CompliancePostureService.Snapshot(
+            totalDevices: 3, bands: ComplianceBandingService.bands(failures: [0, 1, 2]),
+            perOSMajor: [], controlGaps: [], sourceFile: nil, snapshotDate: nil)
+        XCTAssertEqual(CompliancePostureView.shown(snapshot: withDevices, baselines: []), .figures)
+        XCTAssertTrue(CompliancePostureView.showsMSCPBanners(
+            snapshot: withDevices, baselines: []))
     }
 
     func testNoConfigAndAConfigWithNoBaselinesAreNotUnreadable() throws {
