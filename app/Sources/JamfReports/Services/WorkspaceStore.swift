@@ -1395,7 +1395,11 @@ final class WorkspaceStore {
     /// `applyChartOptions` right after, with nothing suspended between the two.
     func reloadPercentFormat() {
         noteConfigWritten()
-        percentFormat = demoMode ? .standard : DisplayConfigLoader.percentFormat(profile: profile)
+        guard !demoMode else { percentFormat = .standard; return }
+        // A file that does not load holds no format to adopt: the screens keep the one they have.
+        if let format = DisplayConfigLoader.readPercentFormat(profile: profile) {
+            percentFormat = format
+        }
     }
 
     // MARK: Mutations
