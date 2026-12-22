@@ -299,6 +299,23 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertFalse(DailySummary.staleComparable(days[0], days[1]))
     }
 
+    /// An older build recorded the typed days uncapped. `StaleRule` holds them to the bound, so a
+    /// day recorded at 5000 and one at 3650 read as the same rule: the counts compare when they
+    /// were taken under different definitions.
+    func testADayRecordedPastTheBoundDoesNotCompareWithTheBoundedRule() {
+        var past = RecordedStaleRule(StaleRule(days: 30))
+        past.days = StaleRule.maxDays + 1_350
+        let before = DailySummary(
+            date: "2026-02-01", totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+            staleCount: 4, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+            source: "jamf-cli", staleRule: past)
+        let bounded = day("2026-02-02", stale: 4, rule: StaleRule(days: StaleRule.maxDays))
+        XCTAssertFalse(DailySummary.staleRuleComparable(before, bounded))
+        XCTAssertFalse(DailySummary.staleRuleComparable(bounded, before))
+        XCTAssertTrue(DailySummary.staleRuleComparable(bounded, bounded))
+        XCTAssertTrue(DailySummary.staleRuleComparable(before, before))
+    }
+
     func testTheRecordedRuleRoundTripsThroughItsKey() {
         let rule = RecordedStaleRule(StaleRule(days: 45, basis: [.contact, .checkIn]))
         XCTAssertEqual(RecordedStaleRule(key: rule.key), rule)
