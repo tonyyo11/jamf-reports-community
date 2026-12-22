@@ -343,6 +343,7 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
         XCTAssertTrue(written.cells.contains("No FileVault"), "the main findings are in the tab")
         let error = try XCTUnwrap(written.error, "the sheet fails, so the run is partial")
+        XCTAssertTrue(error is SnapshotHoldsNullError, "\(error)")
         XCTAssertFalse(error is SheetSkippable, "\(error)")
     }
 
@@ -352,7 +353,28 @@ final class PlatformAuditReadTests: XCTestCase {
         XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
         XCTAssertTrue(written.cells.contains("No FileVault"))
         let error = try XCTUnwrap(written.error)
+        XCTAssertTrue(error is UnreadableScanError, "\(error)")
         XCTAssertFalse(error is SheetSkippable, "\(error)")
+        XCTAssertTrue("\(error.localizedDescription)".contains(ReportEngine.platformAuditKind),
+                      "the failure names the Platform audit")
+    }
+
+    /// A newest file the loader refuses (here: no read permission) is there, not absent: the
+    /// same tab, then the same failure, never the quiet note of a Platform audit nobody collected.
+    func testARefusedSnapshotWritesTheTabThenFailsTheSheet() throws {
+        try snapshot(ReportEngine.platformAuditKind, [["name": "x"]])
+        let file = dataDir.appendingPathComponent(ReportEngine.platformAuditKind)
+            .appendingPathComponent("\(ReportEngine.platformAuditKind)_20261201T060000.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o644], ofItemAtPath: file.path)
+        }
+        let written = try auditSheetWrite()
+        XCTAssertTrue(written.cells.contains(AuditRows.platformNotReadNote))
+        XCTAssertTrue(written.cells.contains("No FileVault"))
+        let error = try XCTUnwrap(written.error)
+        XCTAssertTrue(error is UnreadableScanError, "\(error)")
     }
 
     func testAMissingSnapshotFailsNothing() throws {

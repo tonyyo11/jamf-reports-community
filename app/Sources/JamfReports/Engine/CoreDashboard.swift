@@ -1495,17 +1495,21 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro audit --output json`
 
     /// The Platform checks' rows for the Audit Summary tab. No snapshot of them is `rows == nil`
-    /// and the tab's note; one that is there and cannot be read (`null`, truncated) is the same
-    /// note, with the error kept for the tab to throw once it is written, so the run is partial.
+    /// and the tab's note. One that is there and cannot be read (`null`, truncated, refused by
+    /// the loader) is the same note, with a non-skippable error kept for the tab to throw once
+    /// it is written, so the run is partial.
     private func platformAuditRead() -> (rows: [[String: Any]]?, unreadable: Error?) {
         guard includesPlatformAudit else { return (nil, nil) }
+        let names = [ReportEngine.platformAuditKind]
         do {
-            return (try loadLatestJSON(names: [ReportEngine.platformAuditKind]) as? [[String: Any]],
-                    nil)
-        } catch is SheetSkippable {
-            return (nil, nil)
-        } catch {
+            return (try loadLatestJSON(names: names) as? [[String: Any]], nil)
+        } catch let error as SnapshotHoldsNullError {
             return (nil, error)
+        } catch is SheetSkippable {
+            return (nil, newestSnapshotUnreadable(names: names)
+                ? UnreadableScanError(names: names) : nil)
+        } catch {
+            return (nil, UnreadableScanError(names: names))
         }
     }
 
