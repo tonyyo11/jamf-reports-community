@@ -344,8 +344,8 @@ final class DiagnosticRedactor {
 
     /// The sync folder rule. The name ends at a `/` or before a word that starts lowercase,
     /// which is the sentence's; a seeded name there is taken whole, lowercase words and all,
-    /// and punctuation straight after it (`, Inc`, `&Partners`, `(Europe)`, `;Ltd`; a closing
-    /// bracket or a colon is the message's) makes the rest of the path component part of it.
+    /// and punctuation straight after it (`, Inc`, `&Partners`, `(Europe)`, `;Ltd`, but not a
+    /// closing bracket or a colon) makes the rest of the path component part of it.
     private static func syncFolderExpression(seeded: [String]) -> NSRegularExpression {
         let names = seeded.filter { $0.count >= 2 }.sorted { $0.count > $1.count }
             .map(NSRegularExpression.escapedPattern(for:))

@@ -236,7 +236,7 @@ final class BoundedReadsTests: XCTestCase {
         try fm.createDirectory(at: logs, withIntermediateDirectories: true)
         let real = logs.appendingPathComponent("real.log")
         try Data("[ok] done\n[info] exit 0 after 1s\n".utf8).write(to: real)
-        XCTAssertFalse(RunHistoryService.loadLog(real).isEmpty)
+        XCTAssertEqual(RunHistoryService.loadLog(real).first?.text, "[ok] done")
 
         let linked = logs.appendingPathComponent("linked.log")
         try link(linked, to: real)
