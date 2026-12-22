@@ -12,9 +12,9 @@ final class CLIBridgeConfigErrorTextTests: XCTestCase {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        let folder = fileManager.temporaryDirectory
+        let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-config-error-\(UUID().uuidString)", isDirectory: true)
-        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
         root = folder
         setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
