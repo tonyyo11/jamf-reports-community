@@ -4,29 +4,27 @@ import XCTest
 /// A run record on a shared workspace is read by the other Macs, so the logins a workspace's
 /// products use besides its own are hidden where the record is written, whatever their length
 /// and whether the word is one the logs use.
+@MainActor
 final class RunRecordLoginRedactionTests: XCTestCase {
     private var root: URL!
     private var xdgBefore: String?
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        let folder = FileManager.default.temporaryDirectory
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-record-login-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        root = folder
-        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         // Shared text seeds from the jamf-cli config: an empty one here, never this Mac's.
         xdgBefore = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
-        setenv("XDG_CONFIG_HOME", folder.path, 1)
+        setenv("XDG_CONFIG_HOME", root.path, 1)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         if let xdgBefore { setenv("XDG_CONFIG_HOME", xdgBefore, 1) } else {
             unsetenv("XDG_CONFIG_HOME")
         }
-        try super.tearDownWithError()
+        try? FileManager.default.removeItem(at: root)
     }
 
     /// The text of a finished record holding `lines`, in a workspace `ws-name` whose config.yaml
@@ -234,7 +232,6 @@ final class RunRecordLoginRedactionTests: XCTestCase {
     }
 
     /// The app's collect reads the list off the main actor before it opens the record.
-    @MainActor
     func testAnAppCollectRecordHidesTheLogin() async throws {
         let folder = try workspace(
             config: "profiles:\n  jamf_pro: ws-name\n  protect: acme-edr\n")

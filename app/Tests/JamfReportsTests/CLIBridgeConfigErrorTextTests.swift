@@ -7,22 +7,19 @@ import XCTest
 final class CLIBridgeConfigErrorTextTests: XCTestCase {
     private final class LineBox: @unchecked Sendable { var value: [String] = [] }
 
-    private nonisolated(unsafe) var root: URL!
+    private var root: URL!
     private let fileManager = FileManager.default
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        let folder = FileManager.default.temporaryDirectory
+    override func setUp() async throws {
+        root = fileManager.temporaryDirectory
             .appendingPathComponent("jrc-config-error-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        root = folder
-        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        try super.tearDownWithError()
+        try? fileManager.removeItem(at: root)
     }
 
     private enum Shape: CaseIterable {
