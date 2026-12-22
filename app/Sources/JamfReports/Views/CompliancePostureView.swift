@@ -342,7 +342,7 @@ struct CompliancePostureView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
                         SectionHeader(
-                            title: result.name,
+                            title: result.displayName,
                             trailing: L("mSCP Compliance")
                         )
                         PNPButton(
@@ -353,8 +353,8 @@ struct CompliancePostureView: View {
                             action: { exportMSCPDonut(result: result) }
                         )
                         .disabled(result.totalDevices == 0)
-                        .accessibilityLabel("Export \(result.name) compliance donut as PNG")
-                        .help("Save the \(result.name) compliance donut as a PNG image")
+                        .accessibilityLabel("Export \(result.displayName) compliance donut as PNG")
+                        .help("Save the \(result.displayName) compliance donut as a PNG image")
                     }
                     HStack(alignment: .top, spacing: 28) {
                         mscpDonutChart(for: result)
@@ -428,10 +428,10 @@ struct CompliancePostureView: View {
                 : L("\(slice.count) devices, \(percentFormat.text(slice.pct))"))
         }
         .chartLegend(.hidden)
-        .accessibilityLabel("\(result.name) compliance bands")
+        .accessibilityLabel("\(result.displayName) compliance bands")
         .accessibilityChartDescriptor(
             SectorChartDescriptor(
-                title: L("\(result.name) Compliance Bands"),
+                title: L("\(result.displayName) Compliance Bands"),
                 unit: "",
                 valueText: deviceCountText,
                 slices: slices.filter { $0.count > 0 }.map { slice in
@@ -482,7 +482,7 @@ struct CompliancePostureView: View {
         let slices = MSCPChartDataBuilder.toDonutSlices(result: result)
         let filename = DashboardChartExport.filename(for: "\(result.name.lowercased().replacingOccurrences(of: " ", with: "-"))-compliance-bands", profile: workspace.profile)
         let exportResult = DashboardChartExport.run(
-            title: "\(result.name) Compliance Bands",
+            title: "\(result.displayName) Compliance Bands",
             subtitle: "Compliance Posture",
             footnote: Self.mscpFootnote(
                 devicesWithData: result.devicesWithData, totalDevices: result.totalDevices,

@@ -989,7 +989,7 @@ extension ConfigDoctorService {
         rate: Double
     ) -> DoctorRow {
         let pct = Int((rate * 100).rounded())
-        var detail = L("Only \(pct)% of '\(health.column)' values parse (\(health.parseable) of \(health.nonEmpty)).")
+        var detail = L("Only \(pct)% of '\(ConfigSchema.displayText(health.column))' values parse (\(health.parseable) of \(health.nonEmpty)).")
         let topSkeleton = health.topUnparseable.first
         if let top = topSkeleton {
             detail = L("\(detail) Most common unparseable shape: \(top.skeleton) (\(top.count)).")
@@ -1043,7 +1043,7 @@ extension ConfigDoctorService {
             return DoctorRow(
                 id: "accuracy.coverage_drift.\(drop.eaName)", severity: .warn,
                 title: L("EA coverage dropped"),
-                detail: L("'\(drop.eaName)' coverage fell \(delta) points (\(Int(PercentFormat.whole.rounded(drop.previousPct)))% → \(Int(PercentFormat.whole.rounded(drop.currentPct)))%)."),
+                detail: L("'\(ConfigSchema.displayText(drop.eaName))' coverage fell \(delta) points (\(Int(PercentFormat.whole.rounded(drop.previousPct)))% → \(Int(PercentFormat.whole.rounded(drop.currentPct)))%)."),
                 hint: L("Confirm the EA still populates — a drop can silently thin a report.")
             )
         }
@@ -1073,7 +1073,7 @@ extension ConfigDoctorService {
                 // compare; surface as a benign OK rather than a false alarm.
                 return DoctorRow(
                     id: "accuracy.cross_check.\(result.baselineName)", severity: .pass,
-                    title: L("Baseline count vs list: \(result.baselineName)"),
+                    title: L("Baseline count vs list: \(ConfigSchema.displayText(result.baselineName))"),
                     detail: L("No devices had both a count and a list value to compare."),
                     hint: nil
                 )
@@ -1082,14 +1082,14 @@ extension ConfigDoctorService {
                 let pct = Int((rate * 100).rounded())
                 return DoctorRow(
                     id: "accuracy.cross_check.\(result.baselineName)", severity: .warn,
-                    title: L("Baseline count vs list disagree: \(result.baselineName)"),
+                    title: L("Baseline count vs list disagree: \(ConfigSchema.displayText(result.baselineName))"),
                     detail: L("\(pct)% of \(result.devicesCompared) compared devices have a failure count that doesn't match their failure list length."),
                     hint: L("One EA is out of date — re-run the mSCP audit so both agree.")
                 )
             }
             return DoctorRow(
                 id: "accuracy.cross_check.\(result.baselineName)", severity: .pass,
-                title: L("Baseline count vs list agree: \(result.baselineName)"),
+                title: L("Baseline count vs list agree: \(ConfigSchema.displayText(result.baselineName))"),
                 detail: L("Count and list agree on \(result.devicesCompared) compared devices."),
                 hint: nil
             )

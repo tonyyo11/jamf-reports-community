@@ -8,11 +8,10 @@ import XCTest
 /// those paths leaves none of it in the text.
 @MainActor
 final class ConfigNameDisplayClassTests: XCTestCase {
-    private static let bidi = "\\u202E"
-    private static let zeroWidth = "\\u200B"
-    /// As written inside a double-quoted YAML scalar.
-    private let hostileYAML = "\"\(bidi)" + String(repeating: "A", count: 100) + "\(zeroWidth)\""
     private let hostile = "\u{202E}" + String(repeating: "A", count: 100) + "\u{200B}"
+    /// The characters themselves inside a double-quoted YAML scalar: the loader keeps a `\u202E`
+    /// escape as the six typed characters, so an escape would never put a hidden one in the name.
+    private var hostileYAML: String { "\"\(hostile)\"" }
 
     private func assertClean(_ text: String, _ what: String, file: StaticString = #filePath,
                              line: UInt = #line) {
@@ -57,6 +56,78 @@ final class ConfigNameDisplayClassTests: XCTestCase {
                 let text = [row.title, row.detail, row.hint ?? ""].joined(separator: " ")
                 XCTAssertFalse(ConfigSchema.hasHiddenCharacters(text), "\(row.id): \(text)")
                 XCTAssertFalse(text.contains(String(repeating: "A", count: 61)), "\(row.id): \(text)")
+            }
+        }
+    }
+
+    /// The accuracy checks name an EA column, an EA whose coverage fell and a baseline, all from
+    /// config.yaml or the EA results a peer's config names.
+    func testTheAccuracyRowsShowAColumnAnEAAndABaselineCleaned() throws {
+        func hostile(_ letter: String) -> String {
+            "\u{202E}" + String(repeating: letter, count: 100) + "\u{200B}"
+        }
+        func yaml(_ letter: String) -> String { "\"\(hostile(letter))\"" }
+        let config = try ConfigLoader.loadFromString("""
+            custom_eas:
+              - name: "Battery"
+                column: \(yaml("B"))
+                type: percentage
+            compliance:
+              enabled: true
+              failures_count_column: "Count"
+              failures_list_column: "List"
+              baseline_label: \(yaml("C"))
+            """)
+        XCTAssertEqual(config.customEas?.map(\.column), [hostile("B")], "the EA column loads as written")
+        XCTAssertTrue(config.compliance?.resolvedBaselines.first?.name.hasPrefix("\u{202E}") ?? false)
+        // The doctor matches a column after trimming whitespace, which takes the zero-width space off.
+        let column = hostile("B").trimmingCharacters(in: .whitespaces)
+        func result(_ device: String, _ eaName: String, _ value: AnyCodable) -> EAResultRow {
+            EAResultRow(
+                computerId: nil, computerName: nil, serial: nil, eaId: nil,
+                eaName: eaName, device: device, value: value)
+        }
+        var eaRows = (0..<10).map {
+            result("d\($0)", column, AnyCodable($0 < 2 ? "50" : "ERR"))
+        }
+        for device in 1...10 {
+            eaRows.append(result("d\(device)", "Count", AnyCodable(5)))
+            eaRows.append(result("d\(device)", "List", AnyCodable("a")))
+        }
+        let inputs = ConfigDoctorService.AccuracyInputs(
+            computersCount: nil, eaRows: eaRows,
+            coverageDrift: .computed([EAParseHealthService.CoverageDrift(
+                eaName: hostile("D"), previousPct: 90, currentPct: 40)]))
+        let rows = ConfigDoctorService.evaluateAccuracy(config: config, inputs: inputs)
+        for (prefix, letter) in [("accuracy.parse_health.", "B"), ("accuracy.coverage_drift.", "D"),
+                                 ("accuracy.cross_check.", "C")] {
+            let named = rows.filter { $0.id.hasPrefix(prefix) && $0.id.contains(letter) }
+            XCTAssertFalse(named.isEmpty, "\(prefix): no row in \(rows.map { $0.id })")
+            for row in named {
+                let text = [row.title, row.detail, row.hint ?? ""].joined(separator: " ")
+                XCTAssertFalse(ConfigSchema.hasHiddenCharacters(text), "\(row.id): \(text)")
+                XCTAssertFalse(text.contains(String(repeating: letter, count: 61)), "\(row.id): \(text)")
+                XCTAssertTrue(text.contains(String(repeating: letter, count: 20)), "\(row.id): \(text)")
+            }
+        }
+    }
+
+    /// The compliance screen's card header, its donut's spoken label and the export's title each
+    /// name a baseline from config.yaml; so does the Trends picker's spoken value.
+    func testTheBaselineNameReachesEveryScreenSurfaceThroughDisplayText() throws {
+        for (file, needles) in [
+            ("Views/CompliancePostureView.swift",
+             ["title: result.name", "Export \\(result.name)", "Save the \\(result.name)",
+              "\"\\(result.name) compliance bands\"", "\\(result.name) Compliance Bands"]),
+            ("Views/TrendsHeroChart.swift", ["accessibilityValue(selected ??"]),
+        ] {
+            let text = try String(
+                contentsOf: URL(fileURLWithPath: #filePath)
+                    .deletingLastPathComponent().deletingLastPathComponent()
+                    .deletingLastPathComponent()
+                    .appendingPathComponent("Sources/JamfReports/\(file)"), encoding: .utf8)
+            for needle in needles {
+                XCTAssertFalse(text.contains(needle), "\(file) prints a baseline name as it is: \(needle)")
             }
         }
     }

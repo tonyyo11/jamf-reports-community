@@ -523,7 +523,7 @@ struct TrendsHeroChart: View {
         .buttonStyle(.plain)
         .fixedSize()
         .accessibilityLabel("mSCP baseline")
-        .accessibilityValue(selected ?? L("None selected"))
+        .accessibilityValue(selected.map(ConfigSchema.displayText) ?? L("None selected"))
         .help("Switch which compliance baseline this chart shows")
     }
 }
