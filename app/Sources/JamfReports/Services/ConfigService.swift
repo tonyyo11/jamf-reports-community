@@ -351,7 +351,8 @@ enum ConfigService {
                 "Refusing to write symlink: \(url.lastPathComponent)"
             case .linkedWorkspacesFolder:
                 "The workspaces folder is a symbolic link that sits in or leads to a shared or "
-                    + "synced folder, so nothing was saved."
+                    + "synced folder, so nothing was saved. Choose a real folder in Settings, "
+                    + "under Workspace location."
             case .missingConfig(let url):
                 "No config.yaml in the workspace folder "
                     + url.deletingLastPathComponent().lastPathComponent

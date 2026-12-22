@@ -2912,6 +2912,9 @@ try await ReportEngine.inventoryCSV(
                 onLine(.init(timestamp: Date(), level: .fail,
                              text: "[error] workspace init failed for \(profile): "
                                 + Self.runLogReason(error)))
+                // The linked folder's own refusal says where to choose another; a directory
+                // error would blame disk space.
+                if case ConfigService.ConfigError.linkedWorkspacesFolder = error { throw error }
                 throw CLIBridgeError.directoryOperationFailed(path: workspace.path)
             }
             guard ConfigLoader.isPresent(config) else {

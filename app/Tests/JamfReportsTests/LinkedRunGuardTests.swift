@@ -188,6 +188,26 @@ final class LinkedRunGuardTests: XCTestCase {
         XCTAssertEqual(issues.map(\.reason), ["linked", "linked"])
     }
 
+    /// A new workspace is a config save, which a linked workspaces folder refuses: the reason,
+    /// in the run's output and on screen, points to where the folder is chosen.
+    func testANewWorkspaceUnderALinkedRootSaysWhyAndWhereToChangeIt() async throws {
+        try linkedRoot()
+
+        let lines = Lines()
+        var thrown: Error?
+        do {
+            try await CLIBridge().ensureWorkspace(profile: "fresh") { lines.value.append($0.text) }
+        } catch { thrown = error }
+
+        let failed = try XCTUnwrap(
+            lines.value.first { $0.hasPrefix("[error] workspace init failed") }, "\(lines.value)")
+        XCTAssertTrue(failed.contains("link"), failed)
+        XCTAssertTrue(failed.contains("Settings, under Workspace location"), failed)
+        XCTAssertFalse(failed.contains(home.lastPathComponent), failed)
+        let shown = try XCTUnwrap(thrown).localizedDescription
+        XCTAssertTrue(shown.contains("Settings, under Workspace location"), shown)
+    }
+
     /// The record says it once, even when the run's own copy of the line reaches it too.
     func testTheRunRecordSaysALinkedFolderOnce() throws {
         for plant in [{ try self.linkedRoot() }, { _ = try self.linkedWorkspace() }] {
