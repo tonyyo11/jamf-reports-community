@@ -1,0 +1,4 @@
+WARNING: using HTTP (not HTTPS) — credentials will be sent in plaintext
+--> GET http://jss.example.test/JSSResource/restrictedsoftware
+no answer to GET /JSSResource/restrictedsoftware after 10s; sending it again in 5s (retry 1 of 2)
+<-- HTTP/1.0 200 OK (20ms, resp 32 B)
