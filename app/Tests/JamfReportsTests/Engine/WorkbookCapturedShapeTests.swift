@@ -154,8 +154,10 @@ final class WorkbookCapturedShapeTests: XCTestCase {
                 withDestinationURL: target)
             let workbook = Workbook()
             let dash = CoreDashboard(config: ReportConfig(), dataDir: folder, workbook: workbook)
-            if tab == "Patch Failures" { try dash.writePatchFailures() }
-            else { try dash.writeUpdateFailures() }
+            let write = tab == "Patch Failures" ? dash.writePatchFailures : dash.writeUpdateFailures
+            XCTAssertThrowsError(try write(), kind) {
+                XCTAssertTrue($0 is UnreadableScanError, "\($0)")
+            }
             XCTAssertTrue(
                 try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText), kind)
         }

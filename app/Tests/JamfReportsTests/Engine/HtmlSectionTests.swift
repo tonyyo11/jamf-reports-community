@@ -9,6 +9,13 @@ import XCTest
 
 final class HtmlSectionTests: XCTestCase {
 
+    /// The report's text names what a read refused (`BoundedFile`'s record is process-wide), so a
+    /// test that asserts the text of a report built from nothing starts with no refusal in it.
+    override func setUp() {
+        super.setUp()
+        BoundedFile.resetSizeRefusals()
+    }
+
     // MARK: - Helpers
 
     private func makeReport(config: ReportConfig = ReportConfig().withDefaults()) -> HtmlReport {
@@ -253,6 +260,20 @@ final class HtmlSectionTests: XCTestCase {
             HtmlReport.attentionClearSentence(fleet(unreported: 60)),
             "Nothing measured needs attention right now. Most Macs did not report SIP, "
                 + "so a gap there cannot be ruled out.")
+    }
+
+    /// With a snapshot refused the clear line is about what was read, and names what was not;
+    /// the unreported-control sentence follows the lead, the left-out clause comes last.
+    func testAttentionClearSentenceNamesWhatWasNotRead() {
+        let notRead = "the security snapshot was not read: not a regular file"
+        XCTAssertEqual(
+            HtmlReport.attentionClearSentence(nil, notRead: notRead),
+            "Nothing needs attention in the data that was read. Left out of this report: "
+                + "\(notRead).")
+        XCTAssertTrue(HtmlReport.attentionClearSentence(fleet(unreported: 60), notRead: notRead)
+            .hasPrefix("Nothing measured needs attention in the data that was read. Most Macs "))
+        XCTAssertTrue(HtmlReport.attentionClearSentence(fleet(unreported: 60), notRead: notRead)
+            .hasSuffix("Left out of this report: \(notRead)."))
     }
 
     /// The section hands its own fleet counts to the clear line: a report whose Needs attention

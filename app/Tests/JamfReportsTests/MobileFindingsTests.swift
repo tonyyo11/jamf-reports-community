@@ -94,6 +94,62 @@ final class MobileFindingsTests: XCTestCase {
         return (snapshot, snapshot.findingContext(staleDays: 30, now: now))
     }
 
+    /// The update scan the findings read is the newest `update-device-failures` file; one a read
+    /// refused is recorded under that kind, so a report says it was not read rather than that no
+    /// device has update errors.
+    func testARefusedNewestUpdateScanIsRecordedUnderItsKind() throws {
+        try write(try rows(), scan: false)
+        try FileManager.default.createDirectory(
+            at: dataDir.appendingPathComponent(
+                "update-device-failures/update-device-failures_2026-10-18T120000000000.json"),
+            withIntermediateDirectories: true)
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertNil(snapshot.updateErrors)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["update-device-failures"])
+    }
+
+    /// The update scan is the newest across its spellings, as the workbook picks it: a newer
+    /// clean `update-failures` file is the scan, and an older refused `update-device-failures`
+    /// entry is not the newest, so nothing is recorded for it.
+    func testANewerCleanScanUnderAnotherSpellingIsReadAndRecordsNoRefusal() throws {
+        try write(try rows(), scan: false)
+        try FileManager.default.createDirectory(
+            at: dataDir.appendingPathComponent(
+                "update-device-failures/update-device-failures_2026-10-17T120000000000.json"),
+            withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: dataDir.appendingPathComponent("update-failures"),
+            withIntermediateDirectories: true)
+        try TestFixtures.copyFile(
+            TestFixtures.dir("jamf-cli-data/update-device-failures/update-device-failures.json"),
+            to: dataDir.appendingPathComponent(
+                "update-failures/update-failures_2026-10-18T120000000000.json"))
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertNotNil(snapshot.updateErrors)
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [])
+    }
+
+    /// A link planted at the newest stamp is the newest file and is refused, not skipped for an
+    /// older scan that would read as today's.
+    func testALinkAtTheNewestUpdateScanStampIsRefusedNotSkipped() throws {
+        try write(try rows(), scan: true)
+        let target = root.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: dataDir.appendingPathComponent(
+                "update-device-failures/update-device-failures_2026-10-19T120000000000.json"),
+            withDestinationURL: target)
+        BoundedFile.resetSizeRefusals()
+        defer { BoundedFile.resetSizeRefusals() }
+        let snapshot = MobileFleetService.load(dataDir: dataDir)
+        XCTAssertNil(snapshot.updateErrors)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["update-device-failures"])
+    }
+
     private func finding(_ f: MobileFinding, in list: [AuditFinding]) -> AuditFinding? {
         list.first { $0.mobileFilter == f.rawValue }
     }

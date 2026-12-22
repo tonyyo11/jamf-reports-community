@@ -264,6 +264,15 @@ extension HtmlReport {
         func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
             var unreadable = false
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
+            // A link or a plain file where a scan folder should be hides its files, so no scan
+            // is picked or another spelling's older file stands in for it: unread, as the
+            // workbook's `loadScan` says. A folder that is not there is no scan. A refused file
+            // inside a real folder is picked below, so the read records its refusal.
+            if kinds.contains(where: { kind in
+                let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+                return FileManager.snapshotFolderEntries(in: folder) == nil
+                    && FileManager.isUnreadableSnapshotFolder(folder)
+            }) { unreadable = true; return [] }
             // The newest file of any spelling is the scan, the workbook's pick: an older
             // spelling's failure list is not today's when today's scan is a clean `[]`.
             guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
@@ -497,26 +506,28 @@ extension HtmlReport {
             computersMaxAgeHours: ReportConfig.cacheAgeHours(config))
     }
 
+    /// The catalog's object kinds, each under every spelling the report reads it by.
+    static let catalogKinds: [(label: String, kinds: [String])] = [
+        ("Software Titles", ["software-installs"]),
+        ("Extension Attributes", ["computer-extension-attributes"]),
+        ("Policies", ["policies", "classic-policies"]),
+        ("Smart Groups", ["smart-computer-groups", "computer-smart-groups", "smart-groups"]),
+        ("Scripts", ["scripts"]),
+        ("Packages", ["packages"]),
+        ("Categories", ["categories"]),
+        ("ADE Instances", [
+            "device-enrollment-instances", "classic-device-enrollments", "device-enrollments",
+        ]),
+        ("Sites", ["sites"]),
+        ("Buildings", ["buildings"]),
+        ("Departments", ["departments"]),
+        ("iOS Profiles", ["classic-ios-profiles", "ios-profiles"]),
+    ]
+
     /// Object counts for the catalog: software titles, EAs, policies, groups and the rest,
     /// the kinds with at least one object.
     private func catalogCounts() -> [(label: String, count: Int)] {
-        let kinds: [(String, [String])] = [
-            ("Software Titles", ["software-installs"]),
-            ("Extension Attributes", ["computer-extension-attributes"]),
-            ("Policies", ["policies", "classic-policies"]),
-            ("Smart Groups", ["smart-computer-groups", "computer-smart-groups", "smart-groups"]),
-            ("Scripts", ["scripts"]),
-            ("Packages", ["packages"]),
-            ("Categories", ["categories"]),
-            ("ADE Instances", [
-                "device-enrollment-instances", "classic-device-enrollments", "device-enrollments",
-            ]),
-            ("Sites", ["sites"]),
-            ("Buildings", ["buildings"]),
-            ("Departments", ["departments"]),
-            ("iOS Profiles", ["classic-ios-profiles", "ios-profiles"]),
-        ]
-        return kinds.compactMap { label, names in
+        Self.catalogKinds.compactMap { label, names in
             let count = loadJSONList(kinds: names).count
             return count > 0 ? (label, count) : nil
         }

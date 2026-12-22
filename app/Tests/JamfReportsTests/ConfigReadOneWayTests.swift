@@ -300,6 +300,12 @@ final class ConfigReadOneWayTests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// A run that read version counts, which a history point is made of: with none the run adds
+    /// no point.
+    private var measuredOSRows: [[String: Any]] {
+        [["section": "os_version", "os_version": "15.0", "count": 3]]
+    }
+
     /// Builds the history section from a workspace whose config.yaml is `yaml`; returns the
     /// history file it wrote, or nil when history is off.
     private func historyFile(_ yaml: String) throws -> String? {
@@ -312,7 +318,7 @@ final class ConfigReadOneWayTests: XCTestCase {
                        encoding: .utf8)
         let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: dataDir)
         let html = report.buildHistorySection(
-            security: [], outputURL: dir.appendingPathComponent("report.html"))
+            security: measuredOSRows, outputURL: dir.appendingPathComponent("report.html"))
         guard !html.isEmpty else { return nil }
         let written = try fileManager.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasSuffix(".json") }

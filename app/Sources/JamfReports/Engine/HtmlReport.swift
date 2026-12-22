@@ -310,12 +310,19 @@ struct HtmlReport: Sendable {
         return fleet.mostlyUnreported(control) ? "" : statusClass
     }
 
+    /// Why a section has no data: the refusal when the newest snapshot of any of `kinds` was
+    /// refused (a folder, a link, a read error, a size over the limit), else `absent`. An unread
+    /// file is not an absent one, and the same sentence reaches the run log and the appendix.
+    static func omission(_ absent: String, refused kinds: [String]) -> String {
+        BoundedFile.refusalSentence(forAnyOf: kinds) ?? absent
+    }
+
     /// The Security and compliance group's controls: the four control tiles under the
     /// workspace's `security_policy`, then the sentence that names the gaps. Omitted without
     /// a security report.
     func buildSecurityControls(_ inputs: Inputs) -> HtmlBlock {
         guard !inputs.security.isEmpty || inputs.totalDevices > 0 else {
-            return .omitted("no security report snapshot")
+            return .omitted(Self.omission("no security report snapshot", refused: ["security"]))
         }
         let secSummary = inputs.security.first { $0["section"] as? String == "summary" }
         let secData = secSummary?["data"] as? [String: Any] ?? [:]
@@ -336,6 +343,12 @@ struct HtmlReport: Sendable {
             noneKept: inputs.scopeRun?.keptMacs == 0,
             totalSource: inputs.macCountsDiffer ? inputs.totalDevicesSource : nil)
         let age = securityAgeNote(inputs)
+        // The overview can supply the total alone: with the security report refused the tiles hold
+        // no shares, and the block says why.
+        let refused = inputs.security.isEmpty
+            ? BoundedFile.refusalSentence(forAnyOf: ["security"]).map {
+                "\n<p class=\"block-note\">" + HtmlSectionFormatters.escapeHTML($0) + "</p>"
+            } ?? "" : ""
         // Without fleet counts the sentence could only say it has none to word.
         let note = inputs.fleet.map { $0.totalDevices > 0 } == true
             ? "\n<p class=\"block-note\">"
@@ -344,7 +357,7 @@ struct HtmlReport: Sendable {
             : ""
         return .shown(HtmlSectionFormatters.block(
             id: "security-controls", title: "Security controls",
-            body: age + tiles + note + buildP0GapTable(inputs.p0Gaps, p0: inputs.p0)))
+            body: age + refused + tiles + note + buildP0GapTable(inputs.p0Gaps, p0: inputs.p0)))
     }
 
     /// The compliance hero and the devices with the most failures. Omitted when the
@@ -358,8 +371,9 @@ struct HtmlReport: Sendable {
             deviceCompliance: deviceCompliance, computersInventory: computers)
         let html = [hero, top].filter { !$0.isEmpty }.joined(separator: "\n")
         guard !html.isEmpty else {
-            return .omitted("the device-compliance rows carry no failure count, so no Mac "
-                + "can be called compliant or not")
+            return .omitted(Self.omission(
+                "the device-compliance rows carry no failure count, so no Mac can be called "
+                    + "compliant or not", refused: CoreDashboard.complianceKinds))
         }
         return .shown("<div id=\"compliance-posture\">\n\(html)\n</div>")
     }
@@ -503,7 +517,8 @@ struct HtmlReport: Sendable {
     /// release (`OSVersionName`).
     func buildOSChart(osVersions: [[String: Any]]) -> HtmlBlock {
         guard !osVersions.isEmpty else {
-            return .omitted("the security report has no OS version counts")
+            return .omitted(Self.omission(
+                "the security report has no OS version counts", refused: ["security"]))
         }
         // A row with no count is left out: a bar of 0 would claim no Mac runs it.
         let osRows = OSVersionName.merged(osVersions.compactMap { row in
@@ -521,7 +536,9 @@ struct HtmlReport: Sendable {
 
     /// Compliance of the first ten patch titles as bars on a 0–100% track.
     func buildPatchChart(patchStatus: [[String: Any]]) -> HtmlBlock {
-        guard !patchStatus.isEmpty else { return .omitted("no patch-status snapshot") }
+        guard !patchStatus.isEmpty else {
+            return .omitted(Self.omission("no patch-status snapshot", refused: ["patch-status"]))
+        }
         // A title with no measured share ("N/A", no devices) has no bar, not a 0% one.
         let rows = patchStatus.compactMap { item -> (label: String, pct: Double)? in
             patchTitlePct(item).map { (item["title"] as? String ?? "", $0) }
@@ -540,7 +557,7 @@ struct HtmlReport: Sendable {
     /// not listed.
     func buildPolicyHealthSection(_ policyStatus: [[String: Any]]) -> HtmlBlock {
         guard let first = policyStatus.first else {
-            return .omitted("no policy-status snapshot")
+            return .omitted(Self.omission("no policy-status snapshot", refused: ["policy-status"]))
         }
         let summary = first["summary"] as? [String: Any] ?? [:]
         let findings = first["config_findings"] as? [[String: Any]] ?? []
@@ -610,7 +627,9 @@ struct HtmlReport: Sendable {
     private func failureBlock(
         _ report: FailureReport?, id: String, noun: String, kind: String, total: Int
     ) -> HtmlBlock {
-        guard let report else { return .omitted("no \(kind) snapshot") }
+        guard let report else {
+            return .omitted(Self.omission("no \(kind) snapshot", refused: [kind]))
+        }
         let window = report.days.map { "the last \(HtmlSectionFormatters.plural($0, "day"))" } ?? "the report window"
         guard !report.failures.isEmpty else {
             return .omitted("no \(noun) reported install errors in \(window)")
@@ -646,7 +665,10 @@ struct HtmlReport: Sendable {
 
     /// Object counts for the catalog, as cards. Omitted when no catalog snapshot exists.
     func buildCatalogSection(counts: [(label: String, count: Int)]) -> HtmlBlock {
-        guard !counts.isEmpty else { return .omitted("no catalog snapshots") }
+        guard !counts.isEmpty else {
+            return .omitted(Self.omission(
+                "no catalog snapshots", refused: Self.catalogKinds.flatMap(\.kinds)))
+        }
         let cards = counts.map {
             HtmlSectionFormatters.SectionCard(name: $0.label, value: "\($0.count)")
         }
@@ -764,6 +786,9 @@ struct HtmlReport: Sendable {
                 + "left as it is.")
             return
         }
+        // No version counts (no security report, or one that was refused) is no measurement: a
+        // point of zero Macs would chart as a fleet that vanished for the day.
+        guard !versions.isEmpty else { return }
         history.append(entry)
         // Trim to last 365 entries
         if history.count > 365 { history = Array(history.suffix(365)) }
@@ -797,6 +822,8 @@ struct HtmlReport: Sendable {
                 guard let ver = v["v"] as? String, let count = asInt(v["c"]) else { return nil }
                 return (ver, count)
             }
+            // A point written before the guard in `appendHistoryEntry` holds no counts at all.
+            guard !versions.isEmpty else { return nil }
             return HistoryEntry(timestamp: ts, versions: versions)
         }
     }

@@ -118,7 +118,8 @@ final class HtmlReportTests: XCTestCase {
             var report = makeReport(dataDir: dataDir)
             report.onLine = { lines.add($0.text) }
 
-            let section = report.buildHistorySection(security: [], outputURL: outputURL)
+            let section = report.buildHistorySection(
+                security: Self.measuredOSRows, outputURL: outputURL)
 
             XCTAssertEqual(section.isEmpty, !tracked)
             XCTAssertEqual(lines.all.count, warnings, "\(lines.all)")
@@ -145,8 +146,85 @@ final class HtmlReportTests: XCTestCase {
         let lines = Lines()
         var report = makeReport(dataDir: dataDir)
         report.onLine = { lines.add($0.text) }
-        _ = report.buildHistorySection(security: [], outputURL: outputURL)
+        _ = report.buildHistorySection(security: Self.measuredOSRows, outputURL: outputURL)
         return (workspace, outputURL, lines)
+    }
+
+    /// The security report's version counts: what a history point is made of.
+    private static var measuredOSRows: [[String: Any]] {
+        [["section": "os_version", "os_version": "15.0", "count": 3]]
+    }
+
+    /// A run that read no version counts (no security report, or a refused one) measured nothing,
+    /// so it adds no point: a point of zero Macs would chart as a fleet that vanished for a day.
+    func testARunThatReadNoOSVersionCountsAddsNoPointToTheHistory() throws {
+        let entry = #"{"ts": "2026-01-01T00:00:00Z", "versions": [{"v": "15.0", "c": 3}]}"#
+        let fixtures: [[String: String]] = [[:], ["history.json": "[\(entry)]"]]
+        for seed in fixtures {
+            let (dataDir, outputURL) = try historyWorkspace(
+                config: "html:\n  track_history: true\n  history_file: history.json\n")
+            let workspace = dataDir.deletingLastPathComponent()
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            for (name, text) in seed {
+                try text.write(to: workspace.appendingPathComponent(name), atomically: true,
+                               encoding: .utf8)
+            }
+            let lines = Lines()
+            var report = makeReport(dataDir: dataDir)
+            report.onLine = { lines.add($0.text) }
+            _ = report.buildHistorySection(security: [], outputURL: outputURL)
+            let history = workspace.appendingPathComponent("history.json")
+            XCTAssertEqual(
+                FileManager.default.fileExists(atPath: history.path), !seed.isEmpty, "\(seed)")
+            if !seed.isEmpty { XCTAssertEqual(try historyEntryCount(history), 1) }
+            XCTAssertTrue(lines.all.isEmpty, "\(lines.all)")
+        }
+    }
+
+    /// Version counts are rows with a real version and a count: a report with only a summary
+    /// section, an unmeasured version or no count read none, so it adds no point either.
+    func testRowsThatCarryNoVersionCountAddNoPointToTheHistory() throws {
+        let unmeasured: [[[String: Any]]] = [
+            [["section": "summary", "data": ["total_devices": 4]]],
+            [["section": "os_version", "os_version": "Unknown", "count": 4]],
+            [["section": "os_version", "os_version": "15.0"]],
+        ]
+        for security in unmeasured {
+            let (dataDir, outputURL) = try historyWorkspace(
+                config: "html:\n  track_history: true\n  history_file: history.json\n")
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            _ = makeReport(dataDir: dataDir).buildHistorySection(
+                security: security, outputURL: outputURL)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: dataDir
+                .deletingLastPathComponent().appendingPathComponent("history.json").path),
+                "\(security)")
+        }
+    }
+
+    /// A point of zero Macs a run wrote before (no version counts) is not a measurement either:
+    /// the chart leaves it out rather than draw the fleet as gone for that day.
+    func testAnEmptyPointAlreadyInTheHistoryIsNotCharted() throws {
+        let points = [
+            #"{"ts": "2026-01-01T00:00:00Z", "versions": [{"v": "15.0", "c": 10}]}"#,
+            #"{"ts": "2026-01-02T00:00:00Z", "versions": [{"v": "15.0", "c": 12}]}"#,
+            #"{"ts": "2026-01-03T00:00:00Z", "versions": []}"#,
+        ]
+        let (dataDir, outputURL) = try historyWorkspace(
+            config: "html:\n  track_history: true\n  history_file: history.json\n")
+        let workspace = dataDir.deletingLastPathComponent()
+        try FileManager.default.createDirectory(
+            at: outputURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "[\(points.joined(separator: ","))]".write(
+            to: workspace.appendingPathComponent("history.json"), atomically: true,
+            encoding: .utf8)
+        let section = makeReport(dataDir: dataDir).buildHistorySection(
+            security: [], outputURL: outputURL)
+        let polyline = try XCTUnwrap(section.range(
+            of: #"<polyline[^>]*points="([^"]*)""#, options: .regularExpression))
+        let drawn = section[polyline].split(separator: "\"").last { $0.contains(",") } ?? ""
+        XCTAssertEqual(drawn.split(separator: " ").count, 2, section)
     }
 
     private func historyEntryCount(_ url: URL) throws -> Int {
