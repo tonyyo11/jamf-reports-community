@@ -27,7 +27,15 @@ struct SnapshotKindRow: Sendable, Hashable {
     /// use (a link, a plain file, one that cannot be listed), which `readNewest` reports as
     /// `.notRead`.
     func newestFile(in dataDir: URL) -> URL? {
-        FileManager.newestSnapshotURL(kind: name, in: dataDir)
+        guard let picked = FileManager.newestSnapshotURL(kind: name, in: dataDir) else {
+            return nil
+        }
+        // The listing names a folder by its real path (`/private/var/...` for `/var/...`); the
+        // file comes back under the caller's own form of the data folder, as it did before the
+        // picker was shared, so it compares equal to the path a caller built.
+        let parent = picked.deletingLastPathComponent().lastPathComponent == name
+            ? dataDir.appendingPathComponent(name, isDirectory: true) : dataDir
+        return parent.appendingPathComponent(picked.lastPathComponent)
     }
 
     /// The kind's newest file and what reading it gave. The file comes back with a failed read,
