@@ -1293,7 +1293,7 @@ extension ConfigDoctorService {
             id: "cloud.privacy",
             severity: .suggest,
             title: L("Everyone with folder access can read raw fleet data"),
-            detail: L("Raw snapshots under jamf-cli-data/ and the files in automation/logs/ hold device serials, usernames and email addresses in clear text, and config.yaml holds any webhook URL you have configured. \(storage.displayName) shares those with everyone the folder is shared with; the file permissions this Mac sets are not carried across."),
+            detail: L("Raw snapshots under jamf-cli-data/ and the files in automation/logs/ hold device serials, usernames and email addresses in clear text, and config.yaml holds any webhook URL you have configured. \(storage.localizedName) shares those with everyone the folder is shared with; the file permissions this Mac sets are not carried across."),
             hint: L("Confirm the folder is shared only with people cleared to see device-level inventory. To share findings more widely, keep the workspace private and point output.output_dir at a second, wider folder so only finished reports are published.")
         )]
     }

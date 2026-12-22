@@ -791,6 +791,7 @@ versions in this repository map to git tags.
 - A card's second save in a row is no longer refused as a change on disk after the first one rewrote a value or key it could not keep as typed (a line break in a value, a key that needs quotes).
 - On a workspace shared with other Macs, Send test notification posts only to the webhook this Mac has confirmed or one you type in the card, as the scheduled messages do. A webhook another Mac wrote into `config.yaml` waits for a Confirm in Config Doctor, and the card says why nothing was sent.
 - A Jamf Protect-only workspace this Mac set up stays in the workspace list when another Mac changes its `config.yaml` to one the app refuses (another Jamf Pro login, both Jamf Pro and Jamf School) or cannot read. Before, it dropped out of the list. A run of it is held or refused as before.
+- The question shown when you choose a synced folder for a workspace, and Config Doctor's note that everyone with folder access can read raw fleet data, now name the folder in your language (such as "a cloud-sync folder"). Before, that part stayed in English.
 
 ## [2.12.0] - 2026-11-23
 
