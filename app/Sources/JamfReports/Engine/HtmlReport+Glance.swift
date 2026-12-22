@@ -460,7 +460,8 @@ extension HtmlReport {
         let body: String
         if items.isEmpty {
             body = "<p class=\"attention-clear\">"
-                + f.escapeHTML(Self.attentionClearSentence(inputs.fleet)) + "</p>"
+                + f.escapeHTML(Self.attentionClearSentence(
+                    inputs.fleet, notRead: BoundedFile.refusalSummary)) + "</p>"
         } else {
             let lis = items.map { item -> String in
                 let text = f.escapeHTML(item.text)

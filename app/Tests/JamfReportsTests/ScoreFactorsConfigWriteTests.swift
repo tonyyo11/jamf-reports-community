@@ -131,6 +131,33 @@ final class ScoreFactorsConfigWriteTests: XCTestCase {
         }
     }
 
+    /// A weight is written with every digit it has: the file then holds the number the card
+    /// holds. Six significant digits (`%g`) read back as another number, and the last weight
+    /// here prints in exponent form.
+    func testAWeightWithManyDigitsIsReadBackUnchanged() throws {
+        let weights = [0.1234567, 12.3456789, 0.00001234567]
+        try withWorkspacesRoot {
+            let kinds: [Factor.Kind] = [.sip, .firewall, .fileVault]
+            try save(zip(kinds, weights).map { Factor($0, weight: $1) })
+            XCTAssertEqual(loaded()?.map(\.weight), weights)
+            XCTAssertEqual(SecurityPolicyConfigLoader.issues(profile: profile), [])
+        }
+    }
+
+    /// The card keeps the list it saved and holds it for the next save, which compares it with
+    /// the file's: a file that reads back as another list refused the second save as a change
+    /// on disk, with nobody else having touched it.
+    func testASecondSaveFromTheListJustSavedIsNotRefused() throws {
+        let first = [Factor(.sip, weight: 0.1234567), Factor(.firewall, weight: 7)]
+        try withWorkspacesRoot {
+            try save(first)
+            XCTAssertNoThrow(try SecurityPolicyConfigWriter.save(
+                .scoreFactors([Factor(.sip, weight: 0.1234567), Factor(.firewall, weight: 8)]),
+                profile: profile, ifFactorsUnchangedFrom: .init(list: first)))
+            XCTAssertEqual(loaded()?.map(\.weight), [0.1234567, 8])
+        }
+    }
+
     func testWeightsAreWrittenFromZeroToOneHundred() throws {
         try withWorkspacesRoot {
             try save([

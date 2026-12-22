@@ -220,7 +220,9 @@ final class GenerateSheetRequestTests: XCTestCase {
     func testAFailedCollectExplainsItsExitAndGeneratesNothing() async {
         let state = GenerateSheetState()
         let hint = " Uncheck Collect fresh data first to generate from cached snapshots."
-        for code in [Int32(1), CLIBridge.exitCodeUnauthorized] {
+        // 7 is a collect that finished part of its work: the run stops, and the message names 7,
+        // not the 1 the run's verdict carries.
+        for code in [Int32(1), CLIBridge.exitCodeUnauthorized, CLIBridge.exitCodePartialFailure] {
             let events = Events()
             let outcome = await run(state.request(), events: events, collect: { code })
             XCTAssertEqual(events.log, ["collect"])

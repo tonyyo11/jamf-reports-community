@@ -97,6 +97,12 @@ struct WorkspaceMergeSheet: View {
             Text(L("An earlier version of the app started this merge."))
             if older.held > 0 { Text(L("Backup folders already in this workspace: \(older.held)")) }
             if older.left > 0 { Text(L("Backup folders left in the moved folder: \(older.left)")) }
+            if older.missing > 0 {
+                Text(L("Backup folders in neither this workspace nor the moved folder: \(older.missing)"))
+            }
+            if older.unchecked > 0 {
+                Text(L("Backup folders that could not be checked: \(older.unchecked)"))
+            }
             if older.halfCopies > 0 {
                 Text(L("Unfinished backup copies from the earlier version, hidden in this workspace's backups folder and not deleted: \(older.halfCopies)"))
             }
@@ -267,14 +273,15 @@ private let previewPlan = WorkspaceMergePlan(
         .preferredColorScheme(.dark)
 }
 
-/// A merge an older build planned: some backup folders are in this workspace, the rest stayed,
-/// and a crash left hidden half-copies.
+/// A merge an older build planned: some backup folders are in this workspace, some stayed, one
+/// is gone, two could not be checked, and a crash left hidden half-copies.
 #Preview("Merge sheet, finished after an older build's merge") {
     WorkspaceMergeSheet(
-        model: previewModel(.finished(mergedFolder: previewPlan.mergedFolder),
-                            older: .init(held: 2, left: 3, halfCopies: 1)),
+        model: previewModel(
+            .finished(mergedFolder: previewPlan.mergedFolder),
+            older: .init(held: 2, left: 3, missing: 1, halfCopies: 1, unchecked: 2)),
         candidates: ["Acme-Platform"], onFinished: { _ in })
-        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 520)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 580)
         .preferredColorScheme(.dark)
 }
 

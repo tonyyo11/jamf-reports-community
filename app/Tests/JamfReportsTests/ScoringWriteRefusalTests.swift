@@ -39,6 +39,19 @@ final class ScoringWriteRefusalTests: XCTestCase {
         XCTAssertTrue(text.contains("Falcon"), text)
     }
 
+    /// A name with a line separator is written with a space in its place, so the list the
+    /// store keeps after the save has to be the file's, or the next save compares two lists and
+    /// is refused as a change on disk with nobody else having touched the file.
+    func testASecondListSaveAfterANameWithALineSeparatorIsNotRefused() throws {
+        let (store, file) = try store(config: readable)
+        typealias Factor = SecurityScoreFactor
+        try store.saveScoreFactors([Factor(.agent, weight: 5, target: "Fal\u{2028}con")])
+        XCTAssertNoThrow(try store.saveScoreFactors(
+            [Factor(.agent, weight: 6, target: "Fal\u{2028}con")]))
+        XCTAssertEqual(store.securityPolicy.scoreFactors?.first?.target, "Fal con")
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("weight: 6"))
+    }
+
     func testAFileThatStoppedLoadingTakesNeitherTheListNorTheAgent() throws {
         let (store, file) = try store(config: unreadable)
         XCTAssertThrowsError(try ConfigLoader.loadIfPresent(from: file),

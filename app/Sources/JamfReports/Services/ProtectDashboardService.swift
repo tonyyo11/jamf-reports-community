@@ -45,6 +45,15 @@ struct ProtectDashboardService: Sendable {
         /// Sets no plan uses (`ProtectSetAttachment`); nil until a load reads them.
         var setAttachment: ProtectSetAttachment?
 
+        /// What the whole screen is, for `SnapshotReadStateView`: the data folder refused
+        /// (`loadError`), nothing collected and nothing unreadable, or something read or named
+        /// unreadable (the page draws what it has beside a banner naming what it could not read).
+        var screenRead: SnapshotRead<Snapshot> {
+            if let loadError { return .notRead(loadError) }
+            if !isDetected && unreadableKinds.isEmpty { return .notCollected }
+            return .value(self)
+        }
+
         /// Alerts that are not Resolved or AutoResolved; the severity counts are over these.
         var openAlertCount: Int { alerts.filter(\.isOpen).count }
 
@@ -128,26 +137,23 @@ struct ProtectDashboardService: Sendable {
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
-        let overviewURL = FileManager.newestJSONFile(in: dir.appendingPathComponent("protect-overview", isDirectory: true))
-        let alertsURL = FileManager.newestJSONFile(in: dir.appendingPathComponent("protect-alerts", isDirectory: true))
-        let computersURL = FileManager.newestJSONFile(in: dir.appendingPathComponent("protect-computers", isDirectory: true))
-        let plansURL = FileManager.newestJSONFile(in: dir.appendingPathComponent("protect-plans", isDirectory: true))
+        // A link, a plain file or an unlistable folder where a kind should be reads `.notRead`
+        // here, not as "not detected" (`SnapshotKindRow.readNewest`).
+        let overview = SnapshotKindRow.protectOverview.readNewest(ProtectOverviewItem.self, in: dir)
+        let alerts = SnapshotKindRow.protectAlerts.readNewest(ProtectAlertRow.self, in: dir)
+        let computers = SnapshotKindRow.protectComputers
+            .readNewest(ProtectComputerRow.self, in: dir)
+        let plans = SnapshotKindRow.protectPlans.readNewest(ProtectPlanRow.self, in: dir)
 
-        var snapshot = load(overviewURL: overviewURL, alertsURL: alertsURL,
-                            computersURL: computersURL, plansURL: plansURL)
+        var snapshot = assemble(
+            overview: overview, alerts: alerts, computers: computers, plans: plans)
         // The baselines the agent findings compare with, measured against the same computers file.
         if let result = ProtectAgentHealthLoader.load(
-            dataDir: dir, computers: snapshot.computers, computersFile: computersURL) {
+            dataDir: dir, computers: snapshot.computers, computersFile: computers.file) {
             snapshot.agentHealth = result.health
             snapshot.unreadableKinds += result.unreadableKinds
         }
         snapshot.setAttachment = ProtectSetAttachment.load(dataDir: dir)
-        // The picker drops a link at the newest stamp, which would read as "not detected".
-        for kind in ["protect-overview", "protect-alerts", "protect-computers", "protect-plans"]
-        where !snapshot.unreadableKinds.contains(kind)
-            && ServerHealth.newestIsPlanted(dataDir: dir, kind: kind) {
-            snapshot.unreadableKinds.append(kind)
-        }
         for kind in [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind] {
             // Not a file the agent loader refused as planted: the caption dates a file that was read.
             guard !ServerHealth.newestIsPlanted(dataDir: dir, kind: kind),
@@ -162,73 +168,85 @@ struct ProtectDashboardService: Sendable {
     /// `plansURL` defaults to nil so pre-plans callers/tests keep compiling.
     static func load(overviewURL: URL?, alertsURL: URL?, computersURL: URL?,
                      plansURL: URL? = nil) -> Snapshot {
-        guard overviewURL != nil || alertsURL != nil || computersURL != nil || plansURL != nil else {
-            return .empty
+        func picked<Row: Decodable & Sendable>(
+            _ kind: SnapshotKindRow, _ url: URL?, _ row: Row.Type
+        ) -> (file: URL?, read: SnapshotRead<[Row]>) {
+            (url, kind.read(row, file: url))
         }
+        return assemble(
+            overview: picked(.protectOverview, overviewURL, ProtectOverviewItem.self),
+            alerts: picked(.protectAlerts, alertsURL, ProtectAlertRow.self),
+            computers: picked(.protectComputers, computersURL, ProtectComputerRow.self),
+            plans: picked(.protectPlans, plansURL, ProtectPlanRow.self))
+    }
 
-        // Track whether each file decoded successfully (even to an empty
-        // array). A readable empty file is "detected" so the view renders
-        // its sections instead of the empty state.
+    /// The four reads folded into one `Snapshot`: the one place a case becomes `isDetected`,
+    /// `unreadableKinds` and rows. A readable empty file is "detected" so the view renders its
+    /// sections instead of the empty state; a kind that did not read has no rows and is named in
+    /// `unreadableKinds`, in the kinds' order. The dates come from the files picked, read or not,
+    /// so a damaged file still dates its kind.
+    private static func assemble(
+        overview: (file: URL?, read: SnapshotRead<[ProtectOverviewItem]>),
+        alerts: (file: URL?, read: SnapshotRead<[ProtectAlertRow]>),
+        computers: (file: URL?, read: SnapshotRead<[ProtectComputerRow]>),
+        plans: (file: URL?, read: SnapshotRead<[ProtectPlanRow]>)
+    ) -> Snapshot {
         var readSomething = false
         var unreadable: [String] = []
-        func track(_ kind: String, _ url: URL?, _ read: (inout Bool) -> Void) {
-            var read1 = false
-            read(&read1)
-            if read1 {
+        func rows<Row>(
+            _ kind: SnapshotKindRow, _ newest: (file: URL?, read: SnapshotRead<[Row]>)
+        ) -> [Row] {
+            switch newest.read {
+            case .value(let rows):
                 readSomething = true
-            } else if let url, FileManager.default.fileExists(atPath: url.path) {
-                unreadable.append(kind)
+                return rows
+            case .notRead:
+                unreadable.append(kind.name)
+                return []
+            case .notCollected:
+                return []
             }
         }
-        var overview: [ProtectOverviewItem] = []
-        var alerts: [ProtectAlertRow] = []
-        var computers: [ProtectComputerRow] = []
-        var plans: [ProtectPlanRow] = []
-        track("protect-overview", overviewURL) { overview = loadOverview(from: overviewURL, success: &$0) }
-        track("protect-alerts", alertsURL) { alerts = loadAlerts(from: alertsURL, success: &$0) }
-        track("protect-computers", computersURL) {
-            computers = loadComputers(from: computersURL, success: &$0)
-        }
-        track("protect-plans", plansURL) { plans = loadPlans(from: plansURL, success: &$0) }
-
-        let hasData = readSomething
+        let overviewRows = rows(.protectOverview, overview)
+        let alertRows = rows(.protectAlerts, alerts)
+        let computerRows = rows(.protectComputers, computers)
+        let planRows = rows(.protectPlans, plans)
+        let picked: [(kind: SnapshotKindRow, file: URL?)] = [
+            (.protectOverview, overview.file), (.protectAlerts, alerts.file),
+            (.protectComputers, computers.file), (.protectPlans, plans.file),
+        ]
 
         // Find the newest source file across all loaded data, by the date its name carries: a
         // sync re-stamp moves a file's modified time, not the collect it holds.
-        let allURLs = [overviewURL, alertsURL, computersURL, plansURL].compactMap { $0 }
-        let sourceFile = allURLs.max { FileManager.isOlderSnapshot($0, than: $1) }
+        let files = picked.compactMap(\.file)
+        let sourceFile = files.max { FileManager.isOlderSnapshot($0, than: $1) }
         let snapshotDate = sourceFile.flatMap { FileManager.snapshotDate(of: $0) }
 
         // Compute aggregates
-        let totalComputers = computers.count
-        let webProtectionActiveCount = computers.filter { $0.webProtectionActive == true }.count
-        let fullDiskAccessCount = computers.filter { $0.fullDiskAccess == true }.count
-        let connectedCount = computers.filter { isConnected($0.connectionStatus) }.count
+        let (high, medium, low, informational) = alertSeverityCounts(alertRows)
+        let webActive = computerRows.filter { $0.webProtectionActive == true }.count
+        let fullDisk = computerRows.filter { $0.fullDiskAccess == true }.count
+        let connected = computerRows.filter { isConnected($0.connectionStatus) }.count
 
-        let (high, medium, low, informational) = alertSeverityCounts(alerts)
-
-        // Per-kind freshness for the chip row, based on file presence — honest
-        // even when a kind's own decode failed (see PatchStatusService).
+        // Per-kind freshness for the chip row, based on file presence: honest even when a
+        // kind's own decode failed (see PatchStatusService).
         var sourceDates: [String: Date] = [:]
-        for (kind, url) in [
-            ("protect-overview", overviewURL), ("protect-alerts", alertsURL),
-            ("protect-computers", computersURL), ("protect-plans", plansURL),
-        ] {
-            guard let url, FileManager.default.fileExists(atPath: url.path),
-                  let d = FileManager.snapshotDate(of: url) else { continue }
-            sourceDates[kind] = d
+        for (kind, file) in picked {
+            guard let file, FileManager.default.fileExists(atPath: file.path),
+                  let date = FileManager.snapshotDate(of: file) else { continue }
+            sourceDates[kind.name] = date
         }
 
         return Snapshot(
-            isDetected: hasData,
-            overviewItems: overview,
-            alerts: alerts,
-            computers: computers,
-            plans: plans,
-            totalComputers: totalComputers,
-            webProtectionActiveCount: webProtectionActiveCount,
-            fullDiskAccessCount: fullDiskAccessCount,
-            connectedCount: connectedCount,
+            isDetected: readSomething,
+            overviewItems: overviewRows,
+            alerts: alertRows,
+            computers: computerRows,
+            plans: planRows,
+            totalComputers: computerRows.count,
+            webProtectionActiveCount: webActive,
+            fullDiskAccessCount: fullDisk,
+            connectedCount: connected,
             highAlerts: high,
             mediumAlerts: medium,
             lowAlerts: low,
@@ -241,50 +259,6 @@ struct ProtectDashboardService: Sendable {
     }
 
     // MARK: - Internals
-
-    private static func loadOverview(
-        from url: URL?, success: inout Bool
-    ) -> [ProtectOverviewItem] {
-        guard let url, let data = BoundedFile.readSnapshotLogged(url),
-              let decoded = try? JSONDecoder().decode(
-                  [ProtectOverviewItem].self, from: data.nullAsEmptyList)
-        else { return [] }
-        success = true
-        return decoded
-    }
-
-    private static func loadAlerts(
-        from url: URL?, success: inout Bool
-    ) -> [ProtectAlertRow] {
-        guard let url, let data = BoundedFile.readSnapshotLogged(url),
-              let decoded = try? JSONDecoder().decode(
-                  [ProtectAlertRow].self, from: data.nullAsEmptyList)
-        else { return [] }
-        success = true
-        return decoded
-    }
-
-    private static func loadComputers(
-        from url: URL?, success: inout Bool
-    ) -> [ProtectComputerRow] {
-        guard let url, let data = BoundedFile.readSnapshotLogged(url),
-              let decoded = try? JSONDecoder().decode(
-                  [ProtectComputerRow].self, from: data.nullAsEmptyList)
-        else { return [] }
-        success = true
-        return decoded
-    }
-
-    private static func loadPlans(
-        from url: URL?, success: inout Bool
-    ) -> [ProtectPlanRow] {
-        guard let url, let data = BoundedFile.readSnapshotLogged(url),
-              let decoded = try? JSONDecoder().decode(
-                  [ProtectPlanRow].self, from: data.nullAsEmptyList)
-        else { return [] }
-        success = true
-        return decoded
-    }
 
     /// Connection predicate: matches the canonical positive states only.
     /// Substring `contains("connected")` would also match "Disconnected", so

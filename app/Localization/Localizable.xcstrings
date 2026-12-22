@@ -46991,6 +46991,46 @@
         }
       }
     },
+    "Backup folders in neither this workspace nor the moved folder: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup-Ordner, die weder in diesem Arbeitsbereich noch im verschobenen Ordner liegen: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpetas de copia de seguridad que no están ni en este espacio de trabajo ni en la carpeta movida: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers de sauvegarde ni dans cet espace de travail ni dans le dossier déplacé : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartelle di backup che non sono né in questo spazio di lavoro né nella cartella spostata: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースにも移動したフォルダにもないバックアップフォルダ: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastas de backup que não estão nem neste espaço de trabalho nem na pasta movida: %lld"
+          }
+        }
+      }
+    },
     "Backup folders left in the moved folder: %lld" : {
       "localizations" : {
         "de" : {
@@ -47027,6 +47067,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pastas de backup que ficaram na pasta movida: %lld"
+          }
+        }
+      }
+    },
+    "Backup folders that could not be checked: %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup-Ordner, die nicht geprüft werden konnten: %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpetas de copia de seguridad que no se pudieron comprobar: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers de sauvegarde qui n’ont pas pu être vérifiés : %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartelle di backup che non è stato possibile controllare: %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できなかったバックアップフォルダ: %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pastas de backup que não puderam ser verificadas: %lld"
           }
         }
       }
@@ -120163,6 +120243,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não selecionado"
+          }
+        }
+      }
+    },
+    "Not sent: this Mac has not confirmed the webhook URL in config.yaml. Check Config Doctor, or type the URL here to use a new one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesendet: Dieser Mac hat die Webhook-URL aus config.yaml nicht bestätigt. Prüfen Sie Config Doctor oder geben Sie die URL hier ein, um eine neue zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió: este Mac no ha confirmado la URL del webhook de config.yaml. Consulte Config Doctor o escriba aquí la URL para usar una nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non envoyé : ce Mac n’a pas confirmé l’URL du webhook de config.yaml. Consultez Config Doctor ou saisissez l’URL ici pour en utiliser une nouvelle."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non inviato: questo Mac non ha confermato l’URL del webhook di config.yaml. Controlli Config Doctor oppure digiti qui l’URL per usarne uno nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信しませんでした。config.yaml の Webhook URL は、このMacではまだ確認されていません。Config Doctor を確認するか、新しい URL を使うには、ここに URL を入力してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não enviado: este Mac não confirmou a URL do webhook de config.yaml. Verifique o Config Doctor ou digite a URL aqui para usar uma nova."
           }
         }
       }

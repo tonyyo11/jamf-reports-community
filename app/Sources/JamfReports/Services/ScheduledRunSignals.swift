@@ -536,9 +536,12 @@ enum ScheduledRunSignals {
         guard let day = dayDated(today, in: summaries) else {
             AppLogger.event(.webhook, .notice,
                 "metric alerts skipped — newest summary \(newest.date) is not today (\(today))")
+            recorder?.record("[info] metric alerts not evaluated: the newest summary is dated "
+                + "\(newest.date), not today (\(today))")
             return
         }
         let current = day.current
+        for line in waitingRuleLines(rules: rules, current: current) { recorder?.record(line) }
         let hits = evaluateHits(
             rules: rules, current: current, history: day.history, format: config.percentFormat)
         let credentialHits = MetricAlertEvaluator.evaluateCredentials(
@@ -575,6 +578,43 @@ enum ScheduledRunSignals {
         // failure retries on the next run instead of silencing the rule.
         ledger.record(day: today, keys: Array(newKeys))
         ledger.recordCredentials(newCredentialHits, now: now)
+    }
+
+    /// Whether a scheduled run that collected and generated may evaluate metric alerts: not
+    /// jamf-cli-only (it generates from cache, so its summary is not just produced), not a
+    /// stand-down, and not a run whose summary write failed with nothing written before, since
+    /// the file left on disk is then an earlier run's. A write that fails after this run wrote
+    /// one (early, the collect's, an overlay rewrite, generate's rebuild) leaves this run's own
+    /// file, so its alerts run. A run that kept the day's earlier summary writes nothing and
+    /// fails nothing, and evaluates as before: the ledger sends each rule once a day and retries
+    /// a send that failed.
+    static func evaluatesAlertsAfterFullRun(
+        mode: Schedule.RunMode, honesty: CollectHonestyWatcher
+    ) -> Bool {
+        mode != .jamfCLIOnly && !honesty.stoodDown
+            && (honesty.wroteSummary || !honesty.summaryWriteFailed)
+    }
+
+    /// The run-log line for a run that held its alert rules because it did not write the day's
+    /// summary; nil where there are no rules to hold, so a workspace without alerts reads no note.
+    static func alertsHeldLine(config: ReportConfig?) -> String? {
+        guard let alerts = config?.alerts, alerts.isEnabled, !alerts.resolvedRules.isEmpty
+        else { return nil }
+        return "[info] metric alerts not evaluated: this run did not write today's summary "
+            + "(see the line above)"
+    }
+
+    /// One `[info]` line per rule whose match share the day kept from an earlier run. Such a rule
+    /// waits for a run that measures the share (`MetricAlertEvaluator`), and Run History says
+    /// which, so a rule that has not fired is told from one that has not been judged.
+    static func waitingRuleLines(rules: [AlertRule], current: DailySummary) -> [String] {
+        var seen = Set<AlertMetric>()
+        return rules.compactMap { rule in
+            guard let metric = rule.resolvedMetric, metric.isCarried(in: current),
+                  seen.insert(metric).inserted else { return nil }
+            return "[info] alert rule for \(metric.rawValue) is waiting: its share was kept from "
+                + "an earlier run today and no run has measured it since."
+        }
     }
 
     /// Pure hit computation: group the resolved rules by lookback and, for a drop rule, by the
@@ -837,6 +877,10 @@ final class CollectHonestyWatcher: Sendable {
     /// The summary write failed, so the trend chart did not advance.
     var summaryWriteFailed: Bool { flags.withLock { $0.summaryFailed } }
 
+    /// This run wrote the day's summary at some point (the early one, the collect's, or generate's
+    /// rebuild), whatever a later write did: the file on disk is then this run's.
+    var wroteSummary: Bool { flags.withLock { $0.summaryWritten } }
+
     /// A source or the summary did not land, or the run stood down for a peer's live claim. A
     /// stand-down because a peer collected recently, a report's sheet failures and a device
     /// scan that landed with gaps are not missing data a retry would fetch, and never set it. Whether a same-day retry is worth it is `retryCouldHelp`.
@@ -1083,6 +1127,8 @@ struct CLIRunSignals: Sendable {
                     now: startedAt
                 )
             }
+        } else if evaluatesAlerts, let held = ScheduledRunSignals.alertsHeldLine(config: config) {
+            recorder?.record(held)
         }
         recorder?.finish(
             outcome: outcome, sheetFailures: sheetFailures,

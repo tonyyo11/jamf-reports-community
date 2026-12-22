@@ -37,7 +37,65 @@ struct ReadFailureCard: View {
     }
 }
 
+/// What a screen draws for one `SnapshotRead`: the error card for a read that did not happen
+/// (Data Sources as its remedy when re-collecting repairs it), the caller's own state for
+/// nothing collected, and the caller's content for what was read. The read happens before the
+/// view, so this takes the result and never a URL. The sentence is the screen's own
+/// (`<Service>.text(for:)`); a banner over partly read content belongs to that content, since
+/// Jamf Protect's offers Refresh (a collect) where `PartialReadBanner`'s Retry only reloads.
+struct SnapshotReadStateView<Value: Sendable, Content: View, Empty: View>: View {
+    let read: SnapshotRead<Value>
+    let failureTitle: String
+    let sentence: (PostureReadFailure) -> String
+    let retry: @MainActor () -> Void
+    @ViewBuilder let notCollected: () -> Empty
+    @ViewBuilder let content: (Value) -> Content
+
+    var body: some View {
+        switch read {
+        case .notCollected:
+            notCollected()
+        case .notRead(let failure):
+            ReadFailureCard(
+                title: failureTitle, text: sentence(failure), remedy: failure.remedyTab,
+                retry: retry)
+        case .value(let value):
+            content(value)
+        }
+    }
+}
+
 #if DEBUG
+#Preview("Snapshot read state: each case") {
+    VStack(spacing: Theme.Metrics.cardPad) {
+        ForEach(0..<3, id: \.self) { index in
+            SnapshotReadStateView(
+                read: [
+                    SnapshotRead<[String]>.notCollected, .notRead(.folderNotUsed),
+                    .value(["mac-1", "mac-2"]),
+                ][index],
+                failureTitle: "Couldn't read Jamf Protect data",
+                sentence: { _ in "Couldn't read the latest Jamf Protect snapshot." },
+                retry: {},
+                notCollected: {
+                    Card(padding: 24) {
+                        EmptyStateView(
+                            systemImage: "shield.lefthalf.filled",
+                            title: "No Jamf Protect data yet",
+                            message: "Its data arrives with the next collect.")
+                    }
+                },
+                content: { rows in
+                    Card(padding: 24) { Text(rows.joined(separator: ", ")) }
+                })
+        }
+    }
+    .padding(Theme.Metrics.cardPad)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
 #Preview("Read failure: banner and card") {
     VStack(spacing: Theme.Metrics.cardPad) {
         PartialReadBanner(

@@ -10,6 +10,13 @@ import XCTest
 
 final class HtmlCleanupAndTimelineTests: XCTestCase {
 
+    /// The report's text names what a read refused (`BoundedFile`'s record is process-wide), so a
+    /// test that asserts the text of a report built from nothing starts with no refusal in it.
+    override func setUp() {
+        super.setUp()
+        BoundedFile.resetSizeRefusals()
+    }
+
     // MARK: - Helpers
 
     private func makeReport() -> HtmlReport {

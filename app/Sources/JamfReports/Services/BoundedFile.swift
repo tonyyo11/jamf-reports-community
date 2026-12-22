@@ -351,24 +351,30 @@ enum BoundedFile {
     /// one of the report's inputs). A refusal is recorded under a spelling of `names`, so the
     /// tab's skip line and the run log can say why it was left out: the spelling the file's name
     /// carries, else the folder it sits in (any `*.json` in a kind folder can be the newest),
-    /// else the first. The kind is the loader's own word, never a stem a peer chose. Only the
-    /// loaders call this: a read of any other file, or of an older snapshot, records nothing
-    /// under a loader's kind.
+    /// else the first. The kind is the loader's own word, never a stem a peer chose. Only a read of
+    /// the picked newest file calls this (the tab and report loaders, and `loadLatestSnapshot`,
+    /// which the Overview, the score and the collect also read through): a read of any other
+    /// file, or of an older snapshot, records nothing under a loader's kind.
     static func readNewestSnapshotLogged(
         _ url: URL, kind names: [String], inside root: URL
     ) -> Data? {
+        try? readNewestSnapshotResult(url, kind: names, inside: root).get()
+    }
+
+    /// `readNewestSnapshotLogged` that keeps the failure, for the loader that throws it
+    /// (`ReportEngine.loadLatestSnapshot`).
+    static func readNewestSnapshotResult(
+        _ url: URL, kind names: [String], inside root: URL
+    ) -> Result<Data, Failure> {
         let kind = loaderKind(of: url, among: names)
-        switch readLoggedResult(url, inside: root, sizeKind: kind) {
-        case .success(let data):
-            return data
-        case .failure(let failure):
-            if failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
-                otherRefusals.withLock {
-                    $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
-                }
+        let result = readLoggedResult(url, inside: root, sizeKind: kind)
+        if case .failure(let failure) = result,
+           failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
+            otherRefusals.withLock {
+                $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
             }
-            return nil
         }
+        return result
     }
 
     /// The spelling of `names` a loader's snapshot is filed under; nil when the loader named none.

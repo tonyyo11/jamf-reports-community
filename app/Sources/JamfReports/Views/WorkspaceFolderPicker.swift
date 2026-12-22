@@ -43,7 +43,7 @@ enum WorkspaceFolderPicker {
         guard let url, let provider = CloudStorage.syncProvider(for: url) else {
             return L("Use this shared folder?")
         }
-        return L("Everyone with access to this \(provider.displayName) folder will be able to read your fleet's device data")
+        return L("Everyone with access to this \(provider.localizedName) folder will be able to read your fleet's device data")
     }
 
     nonisolated static let consentMessage: String = """

@@ -1,0 +1,290 @@
+import XCTest
+@testable import JamfReports
+
+/// A section left out of the HTML report because its newest snapshot was refused says so, with
+/// the sentence the run log carries: a refusal is not an absence. The Needs attention clear
+/// line, the PDF's log and the readers that feed the report follow the same rule.
+@MainActor
+final class RefusedSectionOmissionTests: XCTestCase {
+
+    private var root: URL!
+    private var data: URL { root.appendingPathComponent("data", isDirectory: true) }
+
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [String] = []
+        func add(_ line: CLIBridge.LogLine) { lock.withLock { stored.append(line.text) } }
+        var all: [String] { lock.withLock { stored } }
+    }
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-omission-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        BoundedFile.resetSizeRefusals()
+    }
+
+    override func tearDown() async throws {
+        BoundedFile.resetSizeRefusals()
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    /// A newest file that is a folder, which `read` refuses as "not a regular file".
+    private func refusedFolder(_ kind: String, stamp: String = "20261219T080000") throws {
+        try FileManager.default.createDirectory(
+            at: data.appendingPathComponent("\(kind)/\(kind)_\(stamp).json"),
+            withIntermediateDirectories: true)
+    }
+
+    private func html(refusing kinds: [String], config: ReportConfig = ReportConfig()) async throws
+        -> String {
+        for kind in kinds { try refusedFolder(kind) }
+        let out = root.appendingPathComponent("refused.html")
+        try await ReportEngine.generateHTML(
+            config: config, dataDir: data, outputURL: out,
+            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            onLine: { _ in })
+        return try String(contentsOf: out, encoding: .utf8)
+    }
+
+    // MARK: - Sections
+
+    /// Each section is named by its own title in the report's list of what it left out, and the
+    /// reason is the refusal, never "no <kind> snapshot" or a count of nothing.
+    func testEverySectionLeftOutForARefusedSnapshotSaysItWasRefused() async throws {
+        let cases: [(SectionID, String)] = [
+            (.securityTiles, "security"), (.osAdoptionChart, "security"),
+            (.complianceBands, "device-compliance"),
+            (.patchBar, "patch-status"), (.patchQueue, "patch-status"),
+            (.patchVersionHistory, "patch-status"),
+            (.policyTable, "policy-status"), (.profileTable, "profile-status"),
+            (.appTable, "app-status"), (.cleanupAnalysis, "classic-policies"),
+            (.interventionList, "computers"), (.purchaseCohorts, "computers"),
+            (.buildingBreakdown, "computers"), (.departmentBreakdown, "computers"),
+        ]
+        let report = try await html(refusing: Array(Set(cases.map(\.1))).sorted())
+        for (section, kind) in cases {
+            let line = "\(section.title) — the \(kind) snapshot was not read: not a regular file"
+            XCTAssertTrue(
+                report.contains(HtmlSectionFormatters.escapeHTML(line)), "\(section): \(kind)")
+        }
+    }
+
+    /// A reader that takes several spellings is asked about every one: a section built from the
+    /// second spelling's file names that file, not "no snapshot".
+    func testASectionNamesARefusedSnapshotUnderItsOtherSpelling() async throws {
+        let cases: [(SectionID, String)] = [
+            (.interventionList, "computers-list"), (.cleanupAnalysis, "policies"),
+        ]
+        let report = try await html(refusing: cases.map(\.1))
+        for (section, kind) in cases {
+            let line = "\(section.title) — the \(kind) snapshot was not read: not a regular file"
+            XCTAssertTrue(
+                report.contains(HtmlSectionFormatters.escapeHTML(line)), "\(section): \(kind)")
+        }
+    }
+
+    /// The catalog reads a dozen kinds under several spellings, so it asks for all of them: the
+    /// last spelling of the last kind is named when no other catalog kind has a count. (Apart
+    /// from the run above, which also refuses `classic-policies`, a catalog kind: the first
+    /// refused one is the one named.)
+    func testTheCatalogLeftOutForARefusedKindSaysItWasRefused() async throws {
+        let report = try await html(refusing: ["ios-profiles"])
+        let line = "\(SectionID.orgInfo.title) — the ios-profiles snapshot was not read: "
+            + "not a regular file"
+        XCTAssertTrue(report.contains(HtmlSectionFormatters.escapeHTML(line)))
+    }
+
+    /// "None found" for unused packages is a claim about the packages list: with that snapshot
+    /// refused the tab says it was not counted and shows no number, since 0 would be a count.
+    func testCleanupAnalysisDoesNotCallARefusedPackagesListClean() throws {
+        try refusedFolder("packages")
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        XCTAssertTrue(report.loadJSONList(kinds: ["packages"]).isEmpty)
+        let policies: [[String: Any]] = [
+            ["general": ["name": "Disabled Policy", "enabled": false], "scope": [:]],
+            ["general": ["name": "Active", "enabled": true], "scope": ["all_computers": true],
+             "package_configuration": ["packages": [["id": "1"]]]],
+        ]
+        let html = report.buildCleanupAnalysis(
+            classicPolicies: policies, classicProfiles: [], packages: [], scripts: []).html
+        let tab = try XCTUnwrap(html.range(
+            of: #"id="ctab-unused-packages"[\s\S]*?</button>"#, options: .regularExpression))
+        XCTAssertTrue(html[tab].contains(#"<span class="cleanup-badge">?</span>"#), "\(html[tab])")
+        let pane = try XCTUnwrap(html.range(
+            of: #"id="cpane-unused-packages"[\s\S]*?</div>"#, options: .regularExpression))
+        XCTAssertTrue(
+            html[pane].contains("the packages snapshot was not read: not a regular file"),
+            "\(html[pane])")
+        XCTAssertFalse(html[pane].contains("None found"), "\(html[pane])")
+    }
+
+    /// The overview can give the total while the security report was refused: the tiles hold no
+    /// shares, and the block says why instead of showing them blank.
+    func testSecurityControlsShownForATotalAloneSayTheReportWasRefused() throws {
+        try refusedFolder("security")
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        var inputs = report.loadInputs(for: [])
+        inputs.totalDevices = 12
+        let html = report.buildSecurityControls(inputs).html
+        XCTAssertTrue(
+            html.contains("<p class=\"block-note\">the security snapshot was not read: "
+                + "not a regular file</p>"), html)
+    }
+
+    /// A file over the read limit that takes no disk.
+    private func oversized(_ kind: String) throws {
+        let file = data.appendingPathComponent("\(kind)/\(kind)_20261219T080000.json")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(BoundedFile.snapshotLimit + 1))
+        try handle.close()
+    }
+
+    /// A snapshot over the size limit is the same: the section says so in the size sentence.
+    func testASectionLeftOutForAnOversizedSnapshotSaysItWasRefused() async throws {
+        try oversized("policy-status")
+        let report = try await html(refusing: [])
+        XCTAssertTrue(
+            report.contains("\(SectionID.policyTable.title) — the policy-status snapshot is "),
+            "the section names the size refusal")
+    }
+
+    // MARK: - Needs attention
+
+    /// "Nothing needs attention" is a claim about what was read: with a snapshot refused it says
+    /// what was left out, so a reader does not take an unread fleet for a healthy one.
+    func testNeedsAttentionDoesNotClearAFleetWhoseSnapshotWasRefused() async throws {
+        let report = try await html(refusing: ["security"])
+        let clear = try XCTUnwrap(report.range(
+            of: #"<p class="attention-clear">[^<]*</p>"#, options: .regularExpression))
+        let text = String(report[clear])
+        XCTAssertTrue(
+            text.contains("the security snapshot was not read: not a regular file"), text)
+        XCTAssertFalse(text.contains("Nothing needs attention right now."), text)
+    }
+
+    /// Every refusal is named, the size ones first, as the run's error names them.
+    func testNeedsAttentionNamesEveryRefusalOfTheRun() async throws {
+        try oversized("policy-status")
+        let report = try await html(refusing: ["patch-status"])
+        let clear = try XCTUnwrap(report.range(
+            of: #"<p class="attention-clear">[^<]*</p>"#, options: .regularExpression))
+        let text = String(report[clear])
+        let size = try XCTUnwrap(text.range(of: "the policy-status snapshot is "))
+        let other = try XCTUnwrap(text.range(
+            of: "; the patch-status snapshot was not read: not a regular file."))
+        XCTAssertLessThan(size.lowerBound, other.lowerBound, text)
+    }
+
+    /// With nothing refused the line is what it was.
+    func testNeedsAttentionClearLineIsUnchangedWhenNothingWasRefused() async throws {
+        let report = try await html(refusing: [])
+        XCTAssertTrue(report.contains(
+            "<p class=\"attention-clear\">Nothing needs attention right now.</p>"))
+    }
+
+    // MARK: - One process, several runs
+
+    private func cleanRun(pdf: Bool) async throws -> (report: String, lines: [String]) {
+        let other = root.appendingPathComponent("clean", isDirectory: true)
+        let folder = other.appendingPathComponent("data", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let lines = Lines()
+        let workspace = try WorkspaceID(validating: "clean")
+        let out = other.appendingPathComponent(pdf ? "clean.pdf" : "clean.html")
+        if pdf {
+            try await ReportEngine.generatePDF(
+                config: ReportConfig(), dataDir: folder, outputURL: out, workspace: workspace,
+                locateJamfCLI: { nil }, onLine: lines.add)
+            return ("", lines.all)
+        }
+        try await ReportEngine.generateHTML(
+            config: ReportConfig(), dataDir: folder, outputURL: out, workspace: workspace,
+            locateJamfCLI: { nil }, onLine: lines.add)
+        return (try String(contentsOf: out, encoding: .utf8), lines.all)
+    }
+
+    /// The record is process-wide and every run resets it first, so a workspace generated after
+    /// one that refused a snapshot (the app generating twice, or two workspaces) does not carry
+    /// that refusal in its list, its Needs attention line or its log.
+    func testARunDoesNotCarryARefusalAnEarlierRunInTheProcessRecorded() async throws {
+        _ = try await html(refusing: ["security"])
+        let afterHTML = try await cleanRun(pdf: true)
+        XCTAssertFalse(
+            afterHTML.lines.contains { $0.contains("was not read") }, "\(afterHTML.lines)")
+
+        try refusedFolder("patch-status")
+        try await ReportEngine.generatePDF(
+            config: ReportConfig(), dataDir: data, outputURL: root.appendingPathComponent("a.pdf"),
+            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            onLine: { _ in })
+        let afterPDF = try await cleanRun(pdf: false)
+        XCTAssertFalse(afterPDF.report.contains("was not read"), "a refusal of an earlier run")
+        XCTAssertTrue(afterPDF.report.contains(
+            "<p class=\"attention-clear\">Nothing needs attention right now.</p>"))
+        XCTAssertFalse(
+            afterPDF.lines.contains { $0.contains("was not read") }, "\(afterPDF.lines)")
+    }
+
+    // MARK: - The PDF's log
+
+    /// The PDF builds the same HTML sections, so a refusal is a `[warn]` line in its run log as
+    /// it is for the HTML report and the workbook.
+    func testAPDFRunLogsAnySnapshotItWasRefused() async throws {
+        try refusedFolder("security")
+        let lines = Lines()
+        try await ReportEngine.generatePDF(
+            config: ReportConfig(), dataDir: data,
+            outputURL: root.appendingPathComponent("refused.pdf"),
+            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            onLine: lines.add)
+        XCTAssertTrue(
+            lines.all.contains(
+                "[warn] the security snapshot was not read: not a regular file: its data is "
+                    + "left out of the PDF"),
+            "\(lines.all)")
+    }
+
+    // MARK: - The readers that feed a section
+
+    /// The release dates a report reads (days from release to patch) are the newest merged file;
+    /// one that was refused is recorded under its kind, as the other loaders' are.
+    func testARefusedReleaseDatesSnapshotIsRecordedUnderItsKind() throws {
+        try refusedFolder("patch-release-dates")
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
+    }
+
+    /// Only the newest file is the loader's: the dated files `releaseDateLookup` walks record
+    /// nothing under the kind, so an older refused day cannot make the report say the release
+    /// dates were not read when the newest file was.
+    func testARefusedOlderReleaseDatesFileIsNotRecordedUnderTheKind() throws {
+        try refusedFolder("patch-release-dates", stamp: "20261201T080000")
+        let newest = data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261219T080000.json")
+        try Data("[]".utf8).write(to: newest)
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertEqual(PatchReleaseDateService.load(from: data.appendingPathComponent(
+            "patch-release-dates/patch-release-dates_20261201T080000.json")), [])
+        XCTAssertEqual(BoundedFile.allOtherRefusals, [])
+    }
+
+    /// A link planted at the newest stamp is the newest file and is refused: the picker does not
+    /// drop it, so an older readable day does not stand in for it.
+    func testALinkAtTheNewestReleaseDatesStampIsRefusedNotSkipped() throws {
+        let folder = data.appendingPathComponent("patch-release-dates", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(#"[{"title_id":"1","title":"T","latest_version":"1","release_date":"2026-01-01"}]"#
+            .utf8).write(to: folder.appendingPathComponent("patch-release-dates_20261201T080000.json"))
+        let target = root.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: folder.appendingPathComponent("patch-release-dates_20261219T080000.json"),
+            withDestinationURL: target)
+        XCTAssertEqual(PatchReleaseDateService.load(dataDir: data), [])
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["patch-release-dates"])
+    }
+}

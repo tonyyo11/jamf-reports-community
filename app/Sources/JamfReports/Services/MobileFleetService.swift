@@ -504,8 +504,11 @@ struct MobileFleetService: Sendable {
         guard snapshot.isDetected else { return snapshot }
         snapshot.latestByFeed = SOFAFeedService.mobileLatestByMajor(
             SOFAFeedService.load(dataDir: dir).rows)
-        snapshot.updateErrors = newest("update-device-failures")
-            .flatMap { BoundedFile.readLogged($0, inside: dir) }
+        // The workbook's pick: the newest file across the scan's spellings, a planted link
+        // included, so a refusal is recorded for the file the report read, not an older one.
+        let scanKinds = CoreDashboard.updateFailureKinds
+        snapshot.updateErrors = CoreDashboard.newestSnapshot(names: scanKinds, dataDir: dir)
+            .flatMap { BoundedFile.readNewestSnapshotLogged($0, kind: scanKinds, inside: dir) }
             .flatMap(MobileFinding.updateErrors(in:))
         return snapshot
     }

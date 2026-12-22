@@ -1187,7 +1187,7 @@ struct OnboardingView: View {
     /// else the exit code.
     @ViewBuilder
     private func firstReportPill(_ exit: Int32) -> some View {
-        if exit != 0, CLIBridge.reportWasWritten(exit: exit) {
+        if OnboardingFlow.isPartialReport(exit: exit) {
             Pill(text: L("PARTIAL"), tone: .warn, icon: "exclamationmark.triangle.fill")
         } else {
             Pill(text: L("EXIT \(exit)"), tone: exit == 0 ? .teal : .danger)

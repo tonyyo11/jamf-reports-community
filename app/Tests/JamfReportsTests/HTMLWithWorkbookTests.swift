@@ -76,6 +76,13 @@ private let withWorkbookOn = "html:\n  with_workbook: true\n"
 
 final class HTMLWithWorkbookTests: XCTestCase {
 
+    /// The report's text names what a read refused (`BoundedFile`'s record is process-wide), so a
+    /// test that asserts the text of a report built from nothing starts with no refusal in it.
+    override func setUp() {
+        super.setUp()
+        BoundedFile.resetSizeRefusals()
+    }
+
     func testAGenerateWithTheOptionOnLeavesOneHTMLBesideTheWorkbookWithItsName() async throws {
         try await withHTMLWorkbookFixture { fixture in
             let engine = try fixture.engine(config: withWorkbookOn)

@@ -264,27 +264,37 @@ extension HtmlReport {
         func scanRows(_ label: String, _ kinds: [String], scan: String) -> [[String: Any]] {
             var unreadable = false
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
-            for kind in kinds {
-                guard let url = newestSnapshotURL(kind: kind) else { continue }
-                guard let data = BoundedFile.readNewestSnapshotLogged(
-                        url, kind: [kind], inside: dataDir),
-                      let object = try? JSONSerialization.jsonObject(
-                        with: data, options: .fragmentsAllowed)
-                else { unreadable = true; continue }
-                // The app writes `[]` for a clean scan, so `null` is a damaged file, not no failures.
-                guard let parsed = object as? [[String: Any]] else { unreadable = true; continue }
-                guard !parsed.isEmpty else { continue }
-                sources.append(
-                    .init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
-                return parsed
-            }
-            return []
+            // A link or a plain file where a scan folder should be hides its files, so no scan
+            // is picked or another spelling's older file stands in for it: unread, as the
+            // workbook's `loadScan` says. A folder that is not there is no scan. A refused file
+            // inside a real folder is picked below, so the read records its refusal.
+            if kinds.contains(where: { kind in
+                let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+                return FileManager.snapshotFolderEntries(in: folder) == nil
+                    && FileManager.isUnreadableSnapshotFolder(folder)
+            }) { unreadable = true; return [] }
+            // The newest file of any spelling is the scan, the workbook's pick: an older
+            // spelling's failure list is not today's when today's scan is a clean `[]`.
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
+            else { return [] }
+            guard let data = BoundedFile.readNewestSnapshotLogged(
+                    url, kind: kinds, inside: dataDir),
+                  let object = try? JSONSerialization.jsonObject(
+                    with: data, options: .fragmentsAllowed)
+            else { unreadable = true; return [] }
+            // The app writes `[]` for a clean scan, so `null` is a damaged file, not no failures.
+            guard let parsed = object as? [[String: Any]] else { unreadable = true; return [] }
+            guard !parsed.isEmpty else { return [] }
+            sources.append(.init(
+                label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
+                date: FileManager.snapshotDate(of: url)))
+            return parsed
         }
         inputs.patchFailures = scanRows(
-            "Patch device failures", ["patch-device-failures", "patch-failures"], scan: "patch")
+            "Patch device failures", CoreDashboard.patchFailureKinds, scan: "patch")
         inputs.updateFailures = Self.updateFailureRows(
             from: scanRows(
-                "Update device failures", ["update-device-failures", "update-failures"],
+                "Update device failures", CoreDashboard.updateFailureKinds,
                 scan: "update"))
         let auditKinds = ["audit-findings", "audit"]
         inputs.auditFindings = rows("Audit", auditKinds)
@@ -496,26 +506,28 @@ extension HtmlReport {
             computersMaxAgeHours: ReportConfig.cacheAgeHours(config))
     }
 
+    /// The catalog's object kinds, each under every spelling the report reads it by.
+    static let catalogKinds: [(label: String, kinds: [String])] = [
+        ("Software Titles", ["software-installs"]),
+        ("Extension Attributes", ["computer-extension-attributes"]),
+        ("Policies", ["policies", "classic-policies"]),
+        ("Smart Groups", ["smart-computer-groups", "computer-smart-groups", "smart-groups"]),
+        ("Scripts", ["scripts"]),
+        ("Packages", ["packages"]),
+        ("Categories", ["categories"]),
+        ("ADE Instances", [
+            "device-enrollment-instances", "classic-device-enrollments", "device-enrollments",
+        ]),
+        ("Sites", ["sites"]),
+        ("Buildings", ["buildings"]),
+        ("Departments", ["departments"]),
+        ("iOS Profiles", ["classic-ios-profiles", "ios-profiles"]),
+    ]
+
     /// Object counts for the catalog: software titles, EAs, policies, groups and the rest,
     /// the kinds with at least one object.
     private func catalogCounts() -> [(label: String, count: Int)] {
-        let kinds: [(String, [String])] = [
-            ("Software Titles", ["software-installs"]),
-            ("Extension Attributes", ["computer-extension-attributes"]),
-            ("Policies", ["policies", "classic-policies"]),
-            ("Smart Groups", ["smart-computer-groups", "computer-smart-groups", "smart-groups"]),
-            ("Scripts", ["scripts"]),
-            ("Packages", ["packages"]),
-            ("Categories", ["categories"]),
-            ("ADE Instances", [
-                "device-enrollment-instances", "classic-device-enrollments", "device-enrollments",
-            ]),
-            ("Sites", ["sites"]),
-            ("Buildings", ["buildings"]),
-            ("Departments", ["departments"]),
-            ("iOS Profiles", ["classic-ios-profiles", "ios-profiles"]),
-        ]
-        return kinds.compactMap { label, names in
+        Self.catalogKinds.compactMap { label, names in
             let count = loadJSONList(kinds: names).count
             return count > 0 ? (label, count) : nil
         }

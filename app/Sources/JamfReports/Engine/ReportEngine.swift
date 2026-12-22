@@ -4923,6 +4923,7 @@ struct ReportEngine: Sendable {
             sections: template.htmlSections
         )
         defer { try? FileManager.default.removeItem(at: tmpHTML) }
+        reportSizeRefusals(artifact: "PDF", clearsWhenNone: false, onLine: onLine)
 
         // Apply pagination strategy by injecting CSS page-break rules into the HTML
         // before passing to PDFExporter. WKWebView honors `page-break-after` in print.
@@ -6203,8 +6204,9 @@ struct ReportEngine: Sendable {
     ) throws -> (data: Data, date: Date?) {
         let url = try latestSnapshotURL(
             kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
-        let data = try BoundedFile.read(
-            url, limit: BoundedFile.limit(for: url), followSymlinks: false, inside: dataDir)
+        // Recorded under the loader's kind, so a refused newest file is not read as an absent one.
+        let data = try BoundedFile.readNewestSnapshotResult(
+            url, kind: CoreDashboard.spellings(of: kind), inside: dataDir).get()
         return (data, FileManager.snapshotDate(of: url, now: now))
     }
 
@@ -6222,11 +6224,6 @@ struct ReportEngine: Sendable {
         maxCacheAgeHours: Int = 0,
         now: Date = Date()
     ) throws -> URL {
-        let dir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        let fm = FileManager.default
-        guard let files = FileManager.snapshotFolderEntries(in: dir), !files.isEmpty else {
-            throw ReportEngineError.snapshotParseError(kind)
-        }
         // Order and age snapshots by the timestamp encoded in the FILENAME
         // (mtime fallback for non-canonical names), matching newestSnapshotFile
         // and the chart/drift builders. On synced storage (iCloud/SharePoint)
@@ -6240,9 +6237,12 @@ struct ReportEngine: Sendable {
         // here: it carries the SAME filename stamp as its original, so ordering
         // alone resolves the tie by directory-enumeration order and can return
         // the copy — and this picker feeds the day's summary.json.
-        let newest = FileManager.newestSnapshot(
-            among: files.filter { $0.pathExtension == "json" })
-        guard let url = newest else {
+        // The pick is the workbook's and the HTML report's (`CoreDashboard.newestSnapshot`): the
+        // newest file across every spelling the report is saved under and both layouts, so a
+        // kind saved as `computers-list` by one jamf-cli and `computers` by another is one pick.
+        guard let url = CoreDashboard.newestSnapshot(
+            names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
+        else {
             throw ReportEngineError.snapshotParseError(kind)
         }
         try requireWithinCacheAge(url, kind: kind, maxCacheAgeHours: maxCacheAgeHours, now: now)

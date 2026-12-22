@@ -106,24 +106,17 @@ struct ProtectView: View {
                 }
 
                 // A data folder the rules refuse is not "not connected" or "no data yet".
-                if let failure = snapshot.loadError {
-                    ReadFailureCard(
-                        title: L("Couldn't read Jamf Protect data"),
-                        text: ProtectDashboardService.text(for: failure),
-                        remedy: failure.remedyTab) { reloads += 1 }
-                }
-                if !snapshot.unreadableKinds.isEmpty { unreadableBanner }
-                if snapshot.loadError != nil {
-                    EmptyView()
-                } else if !protectConnected && !snapshot.isDetected
-                    && snapshot.unreadableKinds.isEmpty {
-                    notConnectedState
-                } else {
-                    if snapshot.isDetected {
-                        dataSections
-                    } else if snapshot.unreadableKinds.isEmpty {
-                        emptyState
+                SnapshotReadStateView(
+                    read: snapshot.screenRead,
+                    failureTitle: L("Couldn't read Jamf Protect data"),
+                    sentence: ProtectDashboardService.text(for:),
+                    retry: { reloads += 1 },
+                    notCollected: {
+                        if protectConnected { emptyState } else { notConnectedState }
                     }
+                ) { loaded in
+                    if !loaded.unreadableKinds.isEmpty { unreadableBanner }
+                    if loaded.isDetected { dataSections }
                 }
             }
         }
@@ -1538,6 +1531,27 @@ func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
 /// The data folder is one the rules refuse: the error card, not "not connected" or "no data".
 #Preview("Protect: data folder unreadable") {
     pagePreview(ProtectView(demoSnapshot: .failed(.folderNotUsed)))
+}
+/// Nothing collected yet: the empty state (the demo workspace has Protect connected).
+#Preview("Protect: nothing collected yet") {
+    pagePreview(ProtectView(demoSnapshot: .empty))
+}
+/// One kind did not read: its banner above the sections that did. The snapshot is what a load
+/// gives when the alerts file does not read: no alert rows or counts, the kind named.
+#Preview("Protect: one kind unreadable") {
+    let demo = DemoData.protectSnapshot
+    var snapshot = ProtectDashboardService.Snapshot(
+        isDetected: true, overviewItems: demo.overviewItems, alerts: [],
+        computers: demo.computers, plans: demo.plans, totalComputers: demo.totalComputers,
+        webProtectionActiveCount: demo.webProtectionActiveCount,
+        fullDiskAccessCount: demo.fullDiskAccessCount, connectedCount: demo.connectedCount,
+        highAlerts: 0, mediumAlerts: 0, lowAlerts: 0, informationalAlerts: 0,
+        sourceFile: demo.sourceFile, snapshotDate: demo.snapshotDate)
+    snapshot.sourceDates = demo.sourceDates
+    snapshot.agentHealth = demo.agentHealth
+    snapshot.setAttachment = demo.setAttachment
+    snapshot.unreadableKinds = ["protect-alerts"]
+    return pagePreview(ProtectView(demoSnapshot: snapshot))
 }
 
 /// The demo part under the Security host, dark, at the minimum page width.

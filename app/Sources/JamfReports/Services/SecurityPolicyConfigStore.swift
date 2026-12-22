@@ -459,7 +459,8 @@ enum SecurityPolicyConfigWriter {
         let weight = min(max(factor.weight, 0), 100)
         assign(.scalar(.string(factor.kind.rawValue)), to: "factor", in: &entry)
         assign(weight == weight.rounded()
-               ? .scalar(.int(Int(weight))) : .scalar(.string(String(format: "%g", weight))),
+               ? .scalar(.int(Int(weight)))
+               : .scalar(.string(SecurityScoreFactor.exactWeightText(weight))),
                to: "weight", in: &entry)
         let targetKey = factor.kind == .agent ? "agent" : "baseline"
         if let target = factor.target {

@@ -143,10 +143,11 @@ extension ReportEngine {
         // snapshot that landed this run is current whatever the limit.
         guard let file = try? latestSnapshotURL(
                   kind: "computers", dataDir: dataDir,
-                  maxCacheAgeHours: landed.contains("computers") ? 0 : maxCacheAgeHours, now: now),
+                  maxCacheAgeHours: landed.isDisjoint(with: CoreDashboard.computersKinds)
+                      ? maxCacheAgeHours : 0, now: now),
               FileManager.snapshotDate(of: file, now: now) != nil,
               let data = BoundedFile.readNewestSnapshotLogged(
-                  file, kind: ["computers"], inside: dataDir),
+                  file, kind: CoreDashboard.computersKinds, inside: dataDir),
               let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
         else { return nil }
         let compliance = managementCompliance(

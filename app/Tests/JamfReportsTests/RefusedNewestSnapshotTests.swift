@@ -76,6 +76,31 @@ final class RefusedNewestSnapshotTests: XCTestCase {
                 .hasPrefix("the computers snapshot is "))
     }
 
+    /// The engine's own loader (the summary, the score inputs, the Overview) says a refused
+    /// newest file the way the tab loaders do: it throws and records the refusal under the kind it
+    /// was asked for, in the folder, under another spelling, or flat in the data folder.
+    func testTheEngineLoaderRecordsARefusedNewestFileUnderItsKind() throws {
+        let cases = [
+            ("computers/computers_20261221T120000.json", "computers"),
+            ("computers-list/computers-list_20261221T120000.json", "computers-list"),
+            ("computers_zz_20261221T120000.json", "computers"),
+        ]
+        for (path, kind) in cases {
+            BoundedFile.resetSizeRefusals()
+            let file = data.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+            XCTAssertThrowsError(
+                try ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: data), path)
+            XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), [kind], path)
+            try FileManager.default.removeItem(at: file)
+        }
+        BoundedFile.resetSizeRefusals()
+        let big = data.appendingPathComponent("computers/computers_20261221T130000.json")
+        try sparse(big)
+        XCTAssertThrowsError(try ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: data))
+        XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["computers"])
+    }
+
     /// A refusal other than size goes under the spelling the loader passed, by folder or name.
     func testAnotherRefusalIsRecordedUnderTheLoadersSpellingWhateverTheStem() throws {
         let names = CoreDashboard.computersKinds
@@ -245,6 +270,17 @@ final class RefusedNewestSnapshotTests: XCTestCase {
         try save("audit-findings", "[{\"name\":\"No FileVault\"}]", stamp: "20261202T060000")
         let inputs = try report().loadInputs(for: Set(SectionID.allCases))
         XCTAssertEqual(inputs.auditFindings.count, 1)
+        XCTAssertFalse(inputs.auditNotRead)
+    }
+
+    /// A newer empty list under one spelling is the file the rows came from; an older `null`
+    /// under the other is not read at all, so it cannot make the audit "not read". (The test
+    /// above has a row, so it passes whichever spelling the note asks.)
+    func testANewerEmptyAuditFindingsListIsNotCalledUnreadByAnOlderNullAudit() throws {
+        try save("audit", "null", stamp: "20261201T060000")
+        try save("audit-findings", "[]", stamp: "20261202T060000")
+        let inputs = try report().loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.auditFindings.isEmpty)
         XCTAssertFalse(inputs.auditNotRead)
     }
 

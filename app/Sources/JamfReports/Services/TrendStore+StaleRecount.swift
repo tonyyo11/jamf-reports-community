@@ -172,6 +172,20 @@ extension TrendStore {
             computersMaxAgeHours: computersMaxAgeHours, expected: expected).ages
     }
 
+    /// The dated snapshots of every spelling the report is saved under, oldest first: a day saved
+    /// as `computers-list` or `device_compliance` is measured, as the report reads it.
+    nonisolated static func datedSnapshots(
+        acrossSpellingsOf kind: String, in dataDir: URL
+    ) -> [(url: URL, date: Date)] {
+        CoreDashboard.snapshotCandidates(names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
+            .filter { $0.pathExtension.lowercased() == "json" }
+            .filter(FileManager.isSelectableSnapshot)
+            .compactMap { url in
+                CloudStorage.trustedSnapshotTimestamp(of: url).map { (url: url, date: $0) }
+            }
+            .sorted { $0.date < $1.date }
+    }
+
     /// `snapshotStaleAges`, and whether every day was tried: false when the budget ran out or
     /// `shouldStop` answered first.
     nonisolated static func measureStaleDays(
@@ -181,10 +195,10 @@ extension TrendStore {
         expected: [String: ExpectedStale] = [:], shouldStop: () -> Bool = { false }
     ) -> (ages: [String: StaleAgeCounts], finished: Bool) {
         guard !days.isEmpty else { return ([:], true) }
-        let snapshots = datedSnapshots(of: "device-compliance", in: dataDir)
+        let snapshots = datedSnapshots(acrossSpellingsOf: "device-compliance", in: dataDir)
         guard !snapshots.isEmpty else { return ([:], true) }
         let computers = rule.needsComputers || expected.values.contains { $0.rule.needsComputers }
-            ? datedSnapshots(of: "computers", in: dataDir) : []
+            ? datedSnapshots(acrossSpellingsOf: "computers", in: dataDir) : []
         let store = StaleAgesStore(dataDir: dataDir)
         store.keepOnly(snapshotNames: Set(snapshots.map(\.url.lastPathComponent)))
         let started = Date()

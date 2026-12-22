@@ -112,12 +112,33 @@ final class SecurityScoreFactorTests: XCTestCase {
         XCTAssertEqual(Factor.basis([]), "")
     }
 
+    /// The basis text is what earlier releases stored in `securityScoreBasis`: six significant
+    /// digits, so an upgrade does not read a weight that did not change as a new definition.
+    func testWeightTextKeepsTheSixDigitFormEarlierReleasesStored() {
+        for weight in [0.1, 33.3, 99.99, 0.123456, 0.0001, 0.00001, 12.5] {
+            XCTAssertEqual(Factor.weightText(weight), String(format: "%g", weight))
+        }
+        XCTAssertEqual(Factor.weightText(0.1234567), "0.123457")
+    }
+
+    /// The config file holds a weight with every digit it has, so the file reads back as the
+    /// list the card saved.
+    func testExactWeightTextReadsBackAsTheSameNumber() {
+        for weight in [0.1234567, 12.3456789, 0.00001234567, 33.3, 0.1, 7, 100, 0] {
+            XCTAssertEqual(Double(Factor.exactWeightText(weight)), weight,
+                           Factor.exactWeightText(weight))
+        }
+        XCTAssertEqual(Factor.exactWeightText(12.5), "12.5")
+        XCTAssertEqual(Factor.exactWeightText(7), "7")
+    }
+
     /// A changed weight is a changed definition, so the basis names the weight; a fractional
     /// weight is written without trailing zeros.
     func testBasisCarriesTheWeightsSoAChangedWeightIsADifferentBasis() {
         XCTAssertNotEqual(Factor.basis([Factor(.sip, weight: 10)]),
                           Factor.basis([Factor(.sip, weight: 11)]))
         XCTAssertEqual(Factor.basis([Factor(.sip, weight: 12.5)]), "sip=12.5")
+        XCTAssertEqual(Factor.basis([Factor(.sip, weight: 33.3)]), "sip=33.3")
         XCTAssertEqual(Factor.weightText(15), "15")
         XCTAssertEqual(Factor.weightText(0), "0")
         XCTAssertEqual(Factor.weightText(7.25), "7.25")

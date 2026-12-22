@@ -35,20 +35,26 @@ struct PatchReleaseDateService: Sendable {
     }
 
     /// Returns the newest merged patch-release-dates snapshot from `dataDir`.
-    /// Returns an empty array when none exists — normal pre-collect state.
+    /// Returns an empty array when none exists — normal pre-collect state. This is the loader's
+    /// pick, so a refusal that is not a size is recorded under its kind; the older files
+    /// `load(from:)` walks record nothing under it.
     static func load(dataDir: URL) -> [Row] {
-        let releasesDir = dataDir.appendingPathComponent("patch-release-dates", isDirectory: true)
-        guard let url = FileManager.newestJSONFile(in: releasesDir) else { return [] }
-        return load(from: url)
+        // The shared picker keeps a link planted at the newest stamp, so it is refused here
+        // and an older day does not stand in for it.
+        guard let url = FileManager.newestSnapshotURL(kind: "patch-release-dates", in: dataDir)
+        else { return [] }
+        return rows(BoundedFile.readNewestSnapshotLogged(
+            url, kind: ["patch-release-dates"], inside: dataDir))
     }
 
     /// Test seam: load directly from a file URL.
     static func load(from url: URL) -> [Row] {
-        guard FileManager.default.fileExists(atPath: url.path),
-              let data = BoundedFile.readSnapshotLogged(url),
-              let rows = try? JSONDecoder().decode([Row].self, from: data)
-        else { return [] }
-        return rows
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        return rows(BoundedFile.readSnapshotLogged(url))
+    }
+
+    private static func rows(_ data: Data?) -> [Row] {
+        data.flatMap { try? JSONDecoder().decode([Row].self, from: $0) } ?? []
     }
 
     /// Build a lookup dictionary: patch title id → releaseDate ISO string.

@@ -327,8 +327,12 @@ enum ProfileService {
         // A listing also counts the file's own shape: a Mac has to be able to open a workspace
         // whose product it has not confirmed, to confirm it. What this Mac pinned counts too, or
         // a peer adding a Jamf Pro login would hide a workspace every run still treats as Protect.
+        // The pin's own product is asked as well: a file that then refuses (a Jamf Pro login that
+        // is not this workspace's, both MDM slots) or does not load leaves neither read above
+        // naming the Protect login, and the pin is never applied to a refusing file.
         return ownProtectOnly(held) || ownProtectOnly(EnvironmentProfiles.read(
             workspace: name, under: root, appSupport: appSupport, pinned: false))
+            || SharedConfigPin.pinnedProduct(profile: name, appSupport: appSupport) == .protectOnly
     }
 
     /// A Protect or Security Cloud login is never a workspace, except a Protect login that is

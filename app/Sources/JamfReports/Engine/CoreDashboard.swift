@@ -643,7 +643,7 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro report patch-status --scan-failures --output json`
 
     func writePatchFailures() throws {
-        let names = ["patch-device-failures", "patch_device_failures"]
+        let names = Self.patchFailureKinds
         // The app writes `[]` for a clean scan, so `null` is a damaged file, as is any other
         // shape.
         guard let raw = try loadScan(names: names), raw is [[String: Any]] else {
@@ -653,7 +653,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Patch Failures"),
                                       subtitle: snapshotSubtitle(
-                                          names: ["patch-device-failures", "patch_device_failures"],
+                                          names: Self.patchFailureKinds,
                                           generated: ts),
                                       ncols: 8,
                                       scope: wholeFleetSheetNote(["Patch Failures"]))
@@ -756,7 +756,7 @@ struct CoreDashboard: Sendable {
     // Source: `jamf-cli pro report update-status --scan-failures --output json`
 
     func writeUpdateFailures() throws {
-        let names = ["update-device-failures", "update_device_failures"]
+        let names = Self.updateFailureKinds
         guard let raw = try loadScan(names: names), Self.isUpdateScan(raw) else {
             try failUnreadableScan("Update Failures", names: names, ncols: 8)
         }
@@ -764,7 +764,7 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Update Failures"),
                                       subtitle: snapshotSubtitle(
-                                          names: ["update-device-failures", "update_device_failures"],
+                                          names: Self.updateFailureKinds,
                                           generated: ts),
                                       ncols: 8,
                                       scope: wholeFleetSheetNote(["Update Failures"]))
@@ -883,7 +883,7 @@ struct CoreDashboard: Sendable {
     // Shape: [{model, os_version, count}] sorted descending by count.
 
     func writeInventorySummary() throws {
-        let raw = try loadLatestJSON(names: ["inventory-summary", "inventory_summary"])
+        let raw = try loadLatestJSON(names: Self.inventorySummaryKinds)
         let ws = workbook.addSheet("Inventory Summary")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Inventory Summary"),
@@ -1380,7 +1380,7 @@ struct CoreDashboard: Sendable {
     // Source: inventory-summary [{model, os_version, count}], aggregated by model.
 
     func writeHardwareModels() throws {
-        let raw = try loadLatestJSON(names: ["inventory-summary", "inventory_summary"])
+        let raw = try loadLatestJSON(names: Self.inventorySummaryKinds)
         let items = (raw as? [[String: Any]]) ?? []
         guard !items.isEmpty else {
             throw CoreDashboardError.noCachedData(names: ["inventory-summary"])
@@ -1713,13 +1713,14 @@ struct CoreDashboard: Sendable {
         }
         // One row per Mac, as the HTML list has it: two rows of a Mac read the same merged
         // dates, so they would list it twice.
+        // The row that checked in last stays, aged from the row's own dates as the HTML list does:
+        // the rows of one Mac share the merged dates, which would tie them and keep the first.
         let onePerMac = found.onePerMac(computers) { item in
-            let facts = found.facts(of: item)
+            let own = ComputerDates(item: item)
             return overdueRule.age(
                 of: StaleInputs(
-                    checkInDays: facts.checkInDays, checkIn: facts.dates.checkIn,
-                    inventory: facts.dates.inventory, contact: facts.dates.contact,
-                    carriesDates: true),
+                    checkInDays: nil, checkIn: own.checkIn, inventory: own.inventory,
+                    contact: own.contact, carriesDates: true),
                 now: now)
         }.map(\.item)
         let entries: [Entry] = onePerMac.compactMap { item in
@@ -4215,25 +4216,23 @@ struct CoreDashboard: Sendable {
     static func snapshotCandidates(names: [String], dataDir: URL) -> [URL] {
         var candidates: [URL] = []
         let fm = FileManager.default
+        // The data folder is listed once, not once per spelling.
+        let flat = fm.fileExists(atPath: dataDir.path)
+            ? (try? fm.contentsOfDirectory(
+                at: dataDir,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: [.skipsHiddenFiles]))?.filter { $0.pathExtension == "json" } ?? []
+            : []
         for name in names {
             let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
                 candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
             }
-            if fm.fileExists(atPath: dataDir.path),
-               let files = try? fm.contentsOfDirectory(
-                at: dataDir,
-                includingPropertiesForKeys: [.contentModificationDateKey],
-                options: [.skipsHiddenFiles]
-               ) {
-                let matching = files.filter {
-                    $0.pathExtension == "json"
-                    && $0.lastPathComponent.hasPrefix(name + "_")
-                }
-                candidates.append(contentsOf: matching)
-            }
+            candidates.append(contentsOf: flat.filter { $0.lastPathComponent.hasPrefix(name + "_") })
         }
-        return candidates
+        // `computers_list_<stamp>.json` carries the prefix of `computers_` and of `computers_list_`.
+        var seen = Set<URL>()
+        return candidates.filter { seen.insert($0).inserted }
     }
 
     /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
@@ -4299,22 +4298,12 @@ struct CoreDashboard: Sendable {
     /// Return the modification date of the newest snapshot file for `names`, or nil
     /// when no file exists. Used by `snapshotSubtitle` to surface the data age.
     func latestSnapshotDate(names: [String]) -> Date? {
-        let fm = FileManager.default
-        var candidates: [URL] = []
-        for name in names {
-            let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
-            if let files = FileManager.snapshotFolderEntries(in: subdir) {
-                candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
-            }
-        }
-        // Same rule as the picker above: the filename stamp is when the snapshot
-        // was collected; mtime is when the sync provider last touched the file.
-        // A "Data as of" caption reading the re-stamp would contradict the sheet
-        // rendered right beside it.
-        return candidates
-            .filter(FileManager.isSelectableSnapshot)
-            .compactMap(FileManager.snapshotDate(of:))
-            .max()
+        // The file the sheet's rows came from (`newestSnapshot`, every spelling, both layouts),
+        // by its filename stamp: the stamp is when the snapshot was collected; mtime is when the
+        // sync provider last touched it. A "Data as of" caption reading the re-stamp, or an older
+        // spelling's file, would contradict the sheet rendered right beside it.
+        Self.newestSnapshot(names: names, dataDir: dataDir)
+            .flatMap(FileManager.snapshotDate(of:))
     }
 
     /// Build a sheet subtitle that includes a "Data as of" clause when the

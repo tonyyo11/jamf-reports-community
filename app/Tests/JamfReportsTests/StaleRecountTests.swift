@@ -364,6 +364,46 @@ final class StaleRecountTests: XCTestCase {
                 SummaryJSONParser.dateFormatter.string(from: now.addingTimeInterval(-3_600)))
     }
 
+    /// A day saved under another spelling, or flat in the data folder, is measured as the report
+    /// reads it: the recount listed the kind's own folder only and left such a day unmeasured.
+    func testTheRecountMeasuresADaySavedUnderAnotherSpellingOrFlat() throws {
+        let fm = FileManager.default
+        let rule = StaleRule(days: 30)
+        for flat in [false, true] {
+            let dir = try dataDir()
+            let (file, day) = try onlySnapshot(in: dir)
+            let stamp = file.lastPathComponent
+                .replacingOccurrences(of: "device-compliance_", with: "")
+            let moved = flat
+                ? dir.appendingPathComponent("device-compliance_\(stamp)")
+                : dir.appendingPathComponent("device_compliance/device_compliance_\(stamp)")
+            try fm.createDirectory(
+                at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.moveItem(at: file, to: moved)
+            try fm.removeItem(at: file.deletingLastPathComponent())
+            XCTAssertNotNil(
+                TrendStore.snapshotStaleAges(days: [day], rule: rule, dataDir: dir)[day],
+                flat ? "flat in the data folder" : "device_compliance")
+        }
+        let basis = try ConfigLoader.loadFromString("thresholds:\n  stale_basis: [check_in, inventory]\n")
+            .staleRule
+        let dir = try dataDir(computers: true)
+        let (_, day) = try onlySnapshot(in: dir)
+        try fm.moveItem(
+            at: dir.appendingPathComponent("computers"),
+            to: dir.appendingPathComponent("computers-list"))
+        try fm.contentsOfDirectory(atPath: dir.appendingPathComponent("computers-list").path)
+            .forEach {
+                try fm.moveItem(
+                    at: dir.appendingPathComponent("computers-list/\($0)"),
+                    to: dir.appendingPathComponent(
+                        "computers-list/\($0.replacingOccurrences(of: "computers_", with: "computers-list_"))"))
+            }
+        XCTAssertNotNil(
+            TrendStore.snapshotStaleAges(days: [day], rule: basis, dataDir: dir)[day],
+            "the computers read for a check-in basis comes from computers-list")
+    }
+
     /// A `null` newest compliance snapshot is passed over for the newest earlier one that has
     /// rows, as one that does not decode is, and never pins the day to zero stale Macs.
     func testANullNewestSnapshotDoesNotPinTheDayToZero() throws {
