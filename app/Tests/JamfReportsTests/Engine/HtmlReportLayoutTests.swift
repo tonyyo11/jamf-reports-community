@@ -30,6 +30,8 @@ final class HtmlReportLayoutTests: XCTestCase {
         var complianceIsProxy = true
         var yaml = ""
         var eaResults: [[String: Any]] = []
+        /// What the newest audit snapshot holds, instead of one finding.
+        var auditText: String?
     }
 
     private var roots: [URL] = []
@@ -122,6 +124,11 @@ final class HtmlReportLayoutTests: XCTestCase {
             ["name": "Stale check-in", "category": "compliance", "severity": "WARNING",
              "affected": 4, "recommendation": "Investigate"],
         ])
+        if let text = fleet.auditText {
+            try GoldenFleetWorkspace.writeRaw(
+                text, to: dataDir.appendingPathComponent("audit", isDirectory: true)
+                    .appendingPathComponent("audit_\(GoldenFleetClock.stamp(Self.anchor)).json"))
+        }
         try write("device-compliance", dataDir, [])
         if !fleet.eaResults.isEmpty { try write("ea-results", dataDir, fleet.eaResults) }
         if fleet.dashboard {
@@ -557,6 +564,29 @@ final class HtmlReportLayoutTests: XCTestCase {
         XCTAssertTrue(html.contains("Audit findings — \(reason)"))
         XCTAssertTrue(html.contains("Catalog overview — \(reason)"))
         XCTAssertTrue(html.contains("id=\"patch-chart\""), "the dashboard has no patch titles")
+    }
+
+    /// The dashboard repeats the audit only when the app read it: a newest audit that is not a list
+    /// is said not read in the report, not listed as "shown in the Jamf fleet dashboard above".
+    func testAnUnreadAuditIsNotListedAsShownInTheDashboard() async throws {
+        var fleet = Fleet(dashboard: true)
+        fleet.auditText = "null"
+        let html = try await render(fleet)
+        XCTAssertTrue(html.contains("id=\"jrc-dashboard-frame\""), "set up: the dashboard is in")
+        XCTAssertTrue(html.contains("Audit findings — the audit snapshot was not read"))
+        XCTAssertFalse(html.contains("Audit findings — shown in the Jamf fleet dashboard above"))
+        XCTAssertTrue(html.contains("its findings are not counted"), "and Needs attention says it")
+    }
+
+    /// The dashboard has no Platform checks, so with it in the report the left-out audit section
+    /// says when they were not read, as the section would.
+    func testUnreadPlatformChecksAreNamedBesideTheDashboardDuplicate() async throws {
+        var fleet = Fleet(dashboard: true)
+        fleet.yaml = "profiles:\n  jamf_pro: layoutplatform\n  platform: layoutplatform-platform\n"
+        let html = try await render(fleet) { $0.workspace = WorkspaceID("layoutplatform") }
+        XCTAssertTrue(html.contains(
+            "Audit findings — shown in the Jamf fleet dashboard above; "
+                + "the Platform API checks were not read"))
     }
 
     func testWithoutTheDashboardOurSectionsAreThere() async throws {
