@@ -790,7 +790,9 @@ def foreign_addresses(name, inp, origin):
         if not (same or url in ("back", "forward")):
             found.append(url)
     for addr in ADDRESS.findall(json.dumps(inp, ensure_ascii=False)):  # raw: no %XX decoding
-        if addr not in NAMESPACES and not re.fullmatch(re.escape(origin) + r"([/?#].*)?", addr):
+        served = re.escape(origin) + r"([/?#].*)?"
+        # A browser reads the scheme and host in any letter case, as the parsed check above does.
+        if addr not in NAMESPACES and not re.fullmatch(served, addr, re.IGNORECASE | re.ASCII):
             found.append(addr)
     return list(dict.fromkeys(found))
 
@@ -1477,6 +1479,7 @@ def selftest_score(d, run, man):
     served = [  # the served address, and a namespace name in SVG code, are not other addresses
         seat("mcp__Claude_Browser__navigate", url=SEAT_ORIGIN + "/harness.html?page=copy-1.html"),
         seat("mcp__Claude_Browser__navigate", url="back"),
+        seat("mcp__Claude_Browser__navigate", url=SEAT_ORIGIN.upper() + "/harness.html"),
         seat(
             "mcp__Claude_Browser__javascript_tool",
             text="document.createElementNS('http://www.w3.org/2000/svg','g')",
