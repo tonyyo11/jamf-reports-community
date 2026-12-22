@@ -49,6 +49,14 @@ extension HtmlReport {
         /// failures.
         var unreadableFailureScans: [String] = []
         var auditFindings: [[String: Any]] = []
+        /// The Platform checks `auditFindings` holds beyond the audit's own rows. The Jamf fleet
+        /// dashboard is built from the audit and never shows these.
+        var platformOnlyFindings: [[String: Any]] = []
+        /// What the audit section lists when that is not all of `auditFindings`: with the
+        /// dashboard embedded, the Platform checks alone, since the dashboard shows the audit's
+        /// own rows. The glance and Needs attention count `auditFindings`, not this.
+        var auditSectionFindings: [[String: Any]]?
+        var auditShown: [[String: Any]] { auditSectionFindings ?? auditFindings }
         /// The Platform checks belong in `auditFindings` but their snapshot was not read.
         var platformAuditNotRead = false
         /// The Platform checks' snapshot is there (or a link stands where its folder should be)
@@ -338,7 +346,9 @@ extension HtmlReport {
                 sources.append(.init(
                     label: "Platform audit checks", kind: kind,
                     date: FileManager.snapshotDate(of: url)))
-                inputs.auditFindings = AuditRows.merged(inputs.auditFindings, platform: platform)
+                let own = inputs.auditFindings
+                inputs.auditFindings = AuditRows.merged(own, platform: platform)
+                inputs.platformOnlyFindings = Array(inputs.auditFindings.dropFirst(own.count))
                 inputs.platformAuditStamp = AuditRows.platformStamp(
                     dataDir: dataDir, snapshot: FileManager.snapshotDate(of: url))
             } else {
