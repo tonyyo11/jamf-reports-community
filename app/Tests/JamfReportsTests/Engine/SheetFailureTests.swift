@@ -156,6 +156,21 @@ final class SheetRegistryFailureTests: XCTestCase {
                         "so absent jamf-cli snapshots are skipped, not flagged as failures")
     }
 
+    // MARK: - Unreadable-data errors are not SheetSkippable
+
+    /// A skippable error is an info line and a clean run; these name a file that is there and
+    /// cannot be used, so the sheet fails and the run is partial.
+    func testUnreadableDataErrorsAreNotSkippable() {
+        let errors: [Error] = [
+            UnreadableScanError(names: ["patch-device-failures"]),
+            SnapshotHoldsNullError(names: ["patch-device-failures"]),
+            SchoolListUnreadable(names: ["school-devices"]),
+        ]
+        for err in errors {
+            XCTAssertNil(err as? SheetSkippable, "\(err) would leave the run clean")
+        }
+    }
+
     // MARK: - SchoolDashboardError conforms to SheetSkippable
 
     func testSchoolDashboardNoCachedDataIsSkippable() {

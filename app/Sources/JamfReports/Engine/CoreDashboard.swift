@@ -644,20 +644,10 @@ struct CoreDashboard: Sendable {
 
     func writePatchFailures() throws {
         let names = ["patch-device-failures", "patch_device_failures"]
-        let raw: Any
-        do { raw = try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
-            where newestSnapshotUnreadable(names: names) {
-            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
-            return
-        } catch is SnapshotHoldsNullError {
-            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
-            return
-        }
-        // The app writes `[]` for a clean scan, so `null` was refused above; any other shape is
-        // not a scan.
-        guard raw is [[String: Any]] else {
-            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
-            return
+        // The app writes `[]` for a clean scan, so `null` is a damaged file, as is any other
+        // shape.
+        guard let raw = try loadScan(names: names), raw is [[String: Any]] else {
+            try failUnreadableScan("Patch Failures", names: names, ncols: 8)
         }
         let ws = workbook.addSheet("Patch Failures")
         let ts = ISO8601Time.string(now)
@@ -767,18 +757,8 @@ struct CoreDashboard: Sendable {
 
     func writeUpdateFailures() throws {
         let names = ["update-device-failures", "update_device_failures"]
-        let raw: Any
-        do { raw = try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
-            where newestSnapshotUnreadable(names: names) {
-            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
-            return
-        } catch is SnapshotHoldsNullError {
-            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
-            return
-        }
-        guard raw is [[String: Any]] || raw is [String: Any] else {
-            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
-            return
+        guard let raw = try loadScan(names: names), Self.isUpdateScan(raw) else {
+            try failUnreadableScan("Update Failures", names: names, ncols: 8)
         }
         let ws = workbook.addSheet("Update Failures")
         let ts = ISO8601Time.string(now)
@@ -840,9 +820,44 @@ struct CoreDashboard: Sendable {
         }
     }
 
+    /// The newest failure scan's tree: nil when the file is there and cannot be used (a read
+    /// refused it, as for a link, or it is not JSON, or it holds `null`), which the tab says;
+    /// `noCachedData` when there is no file, which leaves the tab out.
+    private func loadScan(names: [String]) throws -> Any? {
+        // A link or a plain file where the scan folder should be leaves no snapshot to cache, so
+        // the load below would say "no data" and leave the tab out.
+        let folders = names.map { dataDir.appendingPathComponent($0, isDirectory: true) }
+        if folders.contains(where: { FileManager.isUnreadableSnapshotFolder($0) }) { return nil }
+        do { return try loadLatestJSON(names: names) } catch CoreDashboardError.noCachedData
+            where newestSnapshotUnreadable(names: names) {
+            return nil
+        } catch let error as CoreDashboardError {
+            throw error
+        } catch is SnapshotHoldsNullError {
+            AppLogger.collect.warning("\(names[0], privacy: .public) snapshot holds null")
+            return nil
+        } catch {
+            AppLogger.collect.warning("\(names[0], privacy: .public) snapshot is not valid JSON")
+            return nil
+        }
+    }
+
+    /// Whether the Updates screen's own decoder takes the document as a `--scan-failures` scan:
+    /// an envelope with a `total`, rows of every field and `error_devices` or `failed_plans`
+    /// (null counts), first in a list. Anything else, a summary or a bare object included, is
+    /// not a scan, so its tab does not read "No update failures found." where that screen says
+    /// the scan cannot be read.
+    static func isUpdateScan(_ raw: Any) -> Bool {
+        guard JSONSerialization.isValidJSONObject(raw),
+              let data = try? JSONSerialization.data(withJSONObject: raw) else { return false }
+        return (try? JSONDecoder().decode([UpdateFailuresReport].self, from: data))?.first != nil
+    }
+
     /// A failure-scan tab when the scan file is there but cannot be read: the title and the
-    /// sentence below, in place of rows that would read as no failures.
-    private func writeUnreadableScanSheet(_ name: String, names: [String], ncols: Int) {
+    /// sentence below, in place of rows that would read as no failures. The tab is kept and the
+    /// writer then throws, so the sheet counts as failed and the run is partial, which a reader
+    /// of the workbook alone would not learn.
+    private func failUnreadableScan(_ name: String, names: [String], ncols: Int) throws -> Never {
         let ws = workbook.addSheet(name)
         let row = ws.writeSheetHeader(
             title: t(name),
@@ -850,6 +865,9 @@ struct CoreDashboard: Sendable {
             ncols: ncols, scope: wholeFleetSheetNote([name]))
         ws.setColumnWidth(0, 0, 30)
         ws.write(Self.scanUnreadableText, row: row, col: 0, format: .cell)
+        AppLogger.collect.warning(
+            "\(names[0], privacy: .public) scan cannot be used; its sheet fails, the run is partial")
+        throw UnreadableScanError(names: names)
     }
 
     static let scanUnreadableText = "The failure scan could not be read, so failures are not "
@@ -4545,6 +4563,16 @@ struct SnapshotHoldsNullError: Error, LocalizedError {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") snapshot holds null instead of a list"
+    }
+}
+
+/// A failure scan whose tab says it could not be read: thrown after the tab is written, so the
+/// sheet counts as failed and the run is partial, as for a School list that is no list
+/// (`SchoolListUnreadable`). Not `SheetSkippable`, which would leave the run clean.
+struct UnreadableScanError: Error, LocalizedError {
+    let names: [String]
+    var errorDescription: String? {
+        "The newest \(names.first ?? "?") scan could not be read"
     }
 }
 

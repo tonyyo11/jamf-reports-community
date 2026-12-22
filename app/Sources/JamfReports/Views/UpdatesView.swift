@@ -46,8 +46,10 @@ struct UpdatesView: View {
                 switch Self.screenState(snapshot) {
                 case .collectedNothing:
                     noUpdateDataState
+                    UnreadableScanNote(snapshot: snapshot)
                 case .neverCollected:
                     emptyState
+                    UnreadableScanNote(snapshot: snapshot)
                 case .data:
                     kpiGrid
                     planStateCard
@@ -154,6 +156,15 @@ struct UpdatesView: View {
                 message: L("The latest collection found no update statuses and no update plans, so there is nothing to chart here.")
             )
         }
+    }
+
+    /// The failure scan is on disk and could not be read, but the state shows no tile that would
+    /// say so: no summary file (only the scan is there) or a summary that reports nothing.
+    nonisolated static func unreadableScanNote(
+        _ snapshot: UpdateStatusService.Snapshot
+    ) -> String? {
+        guard snapshot.scanFailuresUnreadable, screenState(snapshot) != .data else { return nil }
+        return L("Failure scan could not be read")
     }
 
     private var emptyState: some View {
@@ -715,8 +726,32 @@ private struct UpdatesPlanStateDonutExport: View {
         }
     }
 }
+
+/// Under a state with no tiles, where the Error Devices caption is not drawn.
+struct UnreadableScanNote: View {
+    let snapshot: UpdateStatusService.Snapshot
+
+    var body: some View {
+        if let note = UpdatesView.unreadableScanNote(snapshot) {
+            InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) { Text(note) }
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Updates") { pagePreview(UpdatesView()) }
+
+/// A failure scan on disk that could not be read, with no summary file beside it: the empty
+/// state's note. The screen loads its own snapshot, so this draws the note alone.
+#Preview("Updates: failure scan could not be read") {
+    var snapshot = UpdateStatusService.Snapshot.empty
+    snapshot.scanFailuresUnreadable = true
+    return UnreadableScanNote(snapshot: snapshot)
+        .padding(20)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
 
 /// The Plans Completed tile when plan states were not reported, when none completed, and when
 /// some did. Demo data always carries the states, so the dash is not reachable from the screen.

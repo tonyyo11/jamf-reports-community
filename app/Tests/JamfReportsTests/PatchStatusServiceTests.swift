@@ -247,6 +247,50 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertFalse(none.failuresUnreadable, "no failure file at all is not unreadable")
     }
 
+    func testAScanFolderThatIsPlantedIsUnreadableNotUnrun() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-pdf-\(UUID().uuidString)", isDirectory: true)
+        let titles = dir.appendingPathComponent("patch-status", isDirectory: true)
+        let scan = dir.appendingPathComponent("patch-device-failures", isDirectory: true)
+        for folder in [titles, scan] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        try Data("""
+        [{"title": "Firefox", "id": "1", "on_latest": 5, "on_other": 5, "total": 10,
+          "latest": "132.0", "compliance_pct": "50%"}]
+        """.utf8).write(to: titles.appendingPathComponent("patch-status_20261111T120000.json"))
+        try Data("[]".utf8)
+            .write(to: scan.appendingPathComponent("patch-device-failures_20261111T120000.json"))
+        let baseline = PatchStatusService.load(dataDir: dir)
+        XCTAssertTrue(baseline.failuresScanned, "baseline")
+        XCTAssertFalse(baseline.failuresUnreadable)
+
+        // A newer entry that is a link: the picker would drop it and the older scan would
+        // stand in as the newest one.
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: scan.appendingPathComponent("patch-device-failures_20261112T120000.json"),
+            withDestinationURL: target)
+        let linked = PatchStatusService.load(dataDir: dir)
+        XCTAssertTrue(linked.failuresUnreadable)
+        XCTAssertFalse(linked.failuresScanned, "the older scan does not stand in")
+        XCTAssertNil(linked.devicesWithFailures)
+        XCTAssertEqual(linked.titles.count, 1, "the titles still read")
+
+        // The folder itself a link.
+        try FileManager.default.removeItem(at: scan)
+        let folder = dir.appendingPathComponent("a-folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: scan, withDestinationURL: folder)
+        XCTAssertTrue(PatchStatusService.load(dataDir: dir).failuresUnreadable)
+
+        // No scan folder at all is a scan never run.
+        try FileManager.default.removeItem(at: scan)
+        XCTAssertFalse(PatchStatusService.load(dataDir: dir).failuresUnreadable)
+    }
+
     func testDevicesWithFailuresCountsDevicesOnceOnceScanned() {
         func failure(_ policy: String, device: String) -> PatchFailureRow {
             PatchFailureRow(

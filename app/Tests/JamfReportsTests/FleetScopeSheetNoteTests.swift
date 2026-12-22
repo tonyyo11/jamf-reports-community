@@ -63,12 +63,17 @@ final class FleetScopeSheetNoteTests: XCTestCase {
     private func installOtherWholeFleetSources() throws {
         let rows: [[String: Any]] = [["name": "one", "id": 1, "device": "Fleet-Mac-01"]]
         for kind in [
-            "patch-device-failures", "update-device-failures", "compliance-devices",
+            "patch-device-failures", "compliance-devices",
             "compliance-rules", "ddm-status", "blueprint-status", "ddm-device-status",
             "policy-status", "groups", "protect-overview", "protect-computers",
         ] {
             try fixture.write(kind, rows: rows)
         }
+        // A list of plain rows is no update scan: that tab says it could not be read and fails.
+        try fixture.write("update-device-failures", rows: [[
+            "total": 1, "status_summary": [Any](), "error_devices": [Any](),
+            "failed_plans": [Any](),
+        ]])
         try fixture.write("update-status", rows: [["total": 0, "status_summary": []]])
     }
 

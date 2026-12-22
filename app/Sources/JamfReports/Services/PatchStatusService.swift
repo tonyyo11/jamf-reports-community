@@ -125,8 +125,14 @@ struct PatchStatusService: Sendable {
             return .empty
         }
 
-        let failuresURL = FileManager.newestJSONFile(in: failuresDir)
-        return load(from: titlesURL, failuresURL: failuresURL) ?? .empty
+        // As `UpdateStatusService.load(dataDir:)`: a scan folder that cannot be read as one is not
+        // "no scan collected", and a planted link at the newest stamp does not let an older scan
+        // stand in.
+        let scanFolderUnreadable = FileManager.isUnreadableSnapshotFolder(failuresDir)
+        let failuresURL = scanFolderUnreadable ? nil : FileManager.newestJSONFile(in: failuresDir)
+        var snapshot = load(from: titlesURL, failuresURL: failuresURL) ?? .empty
+        if scanFolderUnreadable, snapshot.sourceFile != nil { snapshot.failuresUnreadable = true }
+        return snapshot
     }
 
     /// Test seam: load directly from arbitrary file URLs.

@@ -173,9 +173,8 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
         let workbook = Workbook()
         let dash = CoreDashboard(
             config: try ConfigLoader.loadFromString(""), dataDir: dataDir, workbook: workbook)
-        try dash.writePatchFailures()
-        try dash.writeUpdateFailures()
         for sheet in ["Patch Failures", "Update Failures"] {
+            XCTAssertTrue(try dash.writeFailureTab(sheet), sheet)
             let cells = (workbook.sheet(named: sheet)?.dedupedCells ?? []).compactMap {
                 if case let .string(text) = $0.value { return text } else { return nil }
             }

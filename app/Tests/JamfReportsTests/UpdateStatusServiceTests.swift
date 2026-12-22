@@ -642,6 +642,101 @@ final class UpdateStatusServiceTests: XCTestCase {
                        "no summary file: the screen says no status data, as before")
     }
 
+    /// A data folder holding a readable summary and a readable scan, for the folder rule below.
+    private func dataDirWithScan() throws -> (dir: URL, scan: URL) {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-udf-\(UUID().uuidString)", isDirectory: true)
+        let status = dir.appendingPathComponent("update-status", isDirectory: true)
+        let scan = dir.appendingPathComponent("update-device-failures", isDirectory: true)
+        for folder in [status, scan] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        try Data("""
+        [{"total": 10, "status_summary": [], "plan_total": 0, "plan_state_summary": []}]
+        """.utf8).write(to: status.appendingPathComponent("update-status_20261111T120000.json"))
+        try Data("""
+        [{"total": 10, "status_summary": [], "error_devices": [], "failed_plans": [],
+          "plan_total": 0, "plan_state_summary": []}]
+        """.utf8).write(
+            to: scan.appendingPathComponent("update-device-failures_20261111T120000.json"))
+        return (dir, scan)
+    }
+
+    func testAScanFolderThatIsPlantedIsUnreadableNotUnrun() throws {
+        let (dir, scan) = try dataDirWithScan()
+        XCTAssertTrue(UpdateStatusService.load(dataDir: dir).scanFailuresAvailable, "baseline")
+
+        // A newer entry that is a link: the picker would drop it and the older scan would
+        // stand in as the newest one.
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: scan.appendingPathComponent("update-device-failures_20261112T120000.json"),
+            withDestinationURL: target)
+        let linked = UpdateStatusService.load(dataDir: dir)
+        XCTAssertTrue(linked.scanFailuresUnreadable)
+        XCTAssertFalse(linked.scanFailuresAvailable, "the older scan does not stand in")
+        XCTAssertEqual(linked.total, 10, "the summary still reads")
+
+        // The folder itself a link.
+        try FileManager.default.removeItem(at: scan)
+        let folder = dir.appendingPathComponent("a-folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: scan, withDestinationURL: folder)
+        XCTAssertTrue(UpdateStatusService.load(dataDir: dir).scanFailuresUnreadable)
+
+        // No scan folder at all is a scan never run.
+        try FileManager.default.removeItem(at: scan)
+        let unrun = UpdateStatusService.load(dataDir: dir)
+        XCTAssertFalse(unrun.scanFailuresUnreadable)
+        XCTAssertFalse(unrun.scanFailuresAvailable)
+    }
+
+    /// `error_devices` of the wrong type makes the scan undecodable as a scan; the same file
+    /// still decodes as a status report, which used to make it "not unreadable, not available".
+    func testAScanWithAMalformedFailureListIsUnreadable() throws {
+        let tmp = FileManager.default.temporaryDirectory
+        let scanURL = tmp.appendingPathComponent("udf-malformed-\(UUID().uuidString).json")
+        try Data("""
+        [{"total": 10, "status_summary": [], "plan_total": 0, "plan_state_summary": [],
+          "error_devices": "not a list", "failed_plans": []}]
+        """.utf8).write(to: scanURL)
+        addTeardownBlock { try? FileManager.default.removeItem(at: scanURL) }
+
+        let alone = UpdateStatusService.load(statusURL: nil, failuresURL: scanURL)
+        XCTAssertTrue(alone.scanFailuresUnreadable)
+        XCTAssertFalse(alone.scanFailuresAvailable)
+        XCTAssertNotNil(alone.sourceDates["update-device-failures"])
+        // The summary the file also carries is the only data there is, so the screen draws its
+        // tiles and the Error Devices caption says the scan could not be read.
+        XCTAssertEqual(UpdatesView.screenState(alone), .data)
+        XCTAssertNil(UpdatesView.unreadableScanNote(alone))
+    }
+
+    /// Under a state with tiles the Error Devices caption says it; under one without, the note.
+    func testTheUnreadableScanNoteShowsOnlyWhereNoTileSaysIt() {
+        var snapshot = UpdateStatusService.Snapshot.empty
+        XCTAssertNil(UpdatesView.unreadableScanNote(snapshot), "no scan file: nothing to say")
+        snapshot.scanFailuresUnreadable = true
+        XCTAssertEqual(UpdatesView.screenState(snapshot), .neverCollected)
+        XCTAssertEqual(UpdatesView.unreadableScanNote(snapshot), "Failure scan could not be read")
+
+        let none = UpdateStatusService.Snapshot(
+            total: 0, planTotal: 0, statusBreakdown: [], planStateBreakdown: [], errorDevices: [],
+            failedPlans: [], sourceFile: URL(fileURLWithPath: "/x"), snapshotDate: nil,
+            scanFailuresUnreadable: true)
+        XCTAssertEqual(UpdatesView.screenState(none), .collectedNothing)
+        XCTAssertEqual(UpdatesView.unreadableScanNote(none), "Failure scan could not be read")
+
+        let data = UpdateStatusService.Snapshot(
+            total: 4, planTotal: 0, statusBreakdown: [], planStateBreakdown: [], errorDevices: [],
+            failedPlans: [], sourceFile: URL(fileURLWithPath: "/x"), snapshotDate: nil,
+            scanFailuresUnreadable: true)
+        XCTAssertEqual(UpdatesView.screenState(data), .data)
+        XCTAssertNil(UpdatesView.unreadableScanNote(data), "the Error Devices tile says it")
+    }
+
     func testAFailureScanThatCannotBeReadIsNotSaidToBeUnrun() throws {
         let tmp = FileManager.default.temporaryDirectory
         let statusURL = tmp.appendingPathComponent("us-ok-\(UUID().uuidString).json")
