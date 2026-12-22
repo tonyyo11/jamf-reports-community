@@ -190,6 +190,22 @@ final class GlobalHealthBannerTests: XCTestCase {
                 + "is left as it is.")
     }
 
+    /// The banner's `scheduleStoreUnreadable` defaults to nil, so deleting the argument at the
+    /// one place the app builds the banner still compiles and the unreadable-list headline
+    /// never shows. The tests above call `headline` directly; this pins the wiring.
+    func testTheAppPassesTheUnreadableListToTheBanner() throws {
+        let content = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/App/ContentView.swift"),
+            encoding: .utf8)
+        XCTAssertEqual(
+            content.components(separatedBy: "GlobalHealthBanner(").count - 1, 1,
+            "a second banner site needs its own pin")
+        let passed = #"scheduleStoreUnreadable:\s*AutomationHealthModel\.shared\.scheduleStoreUnreadable"#
+        XCTAssertNotNil(content.range(of: passed, options: .regularExpression))
+    }
+
     func testSharedConfigNamesAtMostThreeKeys() throws {
         let headline = try XCTUnwrap(GlobalHealthBanner.headline(
             freshness: [], automation: [],

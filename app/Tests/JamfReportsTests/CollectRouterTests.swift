@@ -16,6 +16,25 @@ import XCTest
 @MainActor
 final class CollectRouterTests: XCTestCase {
 
+    // MARK: - The run's start date reaches the collect
+
+    /// `defaultSecurityCollect` and `defaultProtectCollect` pass the run's start date on: a
+    /// source's add-on plan and its recorded cause are dated by it. Their callers inject their
+    /// own closures and the engine calls cannot run without a jamf-cli, so dropping `now: now`
+    /// would compile and pass every other test. This reads the two closures' source.
+    func testTheDefaultSecurityAndProtectCollectsPassTheRunsDate() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Sources/JamfReports/Services/CollectRouter.swift"),
+            encoding: .utf8)
+        for call in ["ReportEngine.securityCollect(", "ReportEngine.protectCollect("] {
+            let range = try XCTUnwrap(source.range(of: call), call)
+            let window = source[range.upperBound...].prefix(260)
+            XCTAssertTrue(window.contains("now: now"), "\(call) must be given the run's date")
+        }
+    }
+
     // MARK: - SchoolCLIConfig decoding
 
     /// ConfigLoader must parse school_cli.enabled and school_cli.profile from YAML.
