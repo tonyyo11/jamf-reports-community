@@ -755,6 +755,7 @@ versions in this repository map to git tags.
 - A health check that a newer one replaced now also reads the data freshness before it returns, so the foreground and 30-minute re-collect do not work from out-of-date results.
 - A `jamf-reports` command no longer waits indefinitely on a background item that does not answer: it warns after 20 seconds and carries on with the command. This now covers the `ticker:` line `schedules list` prints too.
 - Applying the automation setting, and the launch that applies it, no longer hang when Login Items does not answer the app's check of the background item. The check stops waiting after 20 seconds, leaves the automation banner and schedule rows as they were, and is tried again at the next check.
+- Finishing setup no longer says to allow JamfReports under Login Items while the registration it started is still running; the automation banner reports where it ends.
 - The spoken summary of the macOS version, compliance band and extension attribute charts says "1 device" for a count of one, not "1 devices", and each language uses its own plural.
 - The Security coverage row no longer says a link opens the devices whose own flag says unmanaged when that list is empty and no link is drawn.
 - The Security coverage row's Unmanaged left out figure links to Devices whenever its list holds Macs, including when nothing is left out and a kept Mac's own flag says unmanaged.

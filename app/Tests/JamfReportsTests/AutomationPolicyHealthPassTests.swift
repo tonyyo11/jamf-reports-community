@@ -855,6 +855,37 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         await answering.refreshAutomationHealth()
         XCTAssertEqual(answering.tickerStatus, .enabled)
     }
+
+    /// Setup tells the operator to allow the item in Login Items when it reads as not
+    /// registered. While the registration step it queued is still running (the apply stopped
+    /// waiting for it) that read is not its answer: the step may enable the item, and the
+    /// health banner reports where it ends.
+    func testSetupDoesNotAskForLoginItemsWhileTheRegistrationIsPending() async throws {
+        let gate = RegistrationGate()
+        let registrar = SettlingRegistrar(gate: gate)
+        let store = makeStore(registrar: registrar)
+        store.policyOperationHoldLimit = 0.3
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(store.tickerStatus, .notRegistered, "the read answered, the step has not")
+
+        store.warnIfTickerNeedsApproval()
+
+        XCTAssertNil(store.toast, "no advice while the step may still enable the item")
+        gate.release()
+        try await waitUntil { store.policyOperationsInFlight == 0 }
+    }
+
+    /// With nothing pending, an item the operator turned off in Login Items still gets the toast.
+    func testSetupStillAsksForLoginItemsWhenTheItemIsOffAndNothingIsPending() async throws {
+        let store = makeStore(registrar: StubTickerRegistrar(status: .requiresApproval))
+        await store.applyAutomationPolicy()
+        XCTAssertEqual(store.policyOperationsInFlight, 0)
+
+        store.warnIfTickerNeedsApproval()
+
+        XCTAssertEqual(store.toast?.style, .warning)
+        XCTAssertTrue(store.toast?.message.contains("Login Items") == true)
+    }
 }
 
 /// Holds `register()` at a known point until the test lets it go.

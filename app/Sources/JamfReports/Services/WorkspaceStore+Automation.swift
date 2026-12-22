@@ -369,6 +369,10 @@ extension WorkspaceStore {
     /// absorbed into "setup complete". Only the two states an operator can act on:
     /// `.unavailable` is a dev build with no bundled agent, which the Login Items pane can't fix.
     func warnIfTickerNeedsApproval() {
+        // A registration step still running (the apply stopped waiting for it) has not answered:
+        // the status read now is not its result and the step may enable the item. The health
+        // pass it ends with publishes where it lands, as the banner.
+        guard policyOperationsInFlight == 0 else { return }
         guard tickerStatus == .requiresApproval || tickerStatus == .notRegistered else { return }
         toast = Toast(
             message: L("Setup finished — allow JamfReports under Login Items › Allow in the Background to start automation"),
