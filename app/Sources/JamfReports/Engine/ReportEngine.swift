@@ -799,6 +799,10 @@ struct ReportEngine: Sendable {
     /// Prefix of the line `writeSummaryFile` emits once the day's summary is on disk.
     static let summaryWrittenMarker = "[ok] wrote "
 
+    /// The middle of the `[info]` line the environment overlay logs when it rewrote a summary that
+    /// was already on disk; `CollectHonestyWatcher` reads it as a write of this run's fields.
+    static let environmentFieldsAddedInfix = " added environment fields: "
+
     /// The line a run logs when it wrote the day's summary early, before its slow sources.
     static let earlySummaryWrittenLine = "[info] summary written before the slow sources"
 

@@ -702,13 +702,15 @@ private func scheduledRunSingleBody(
             // standing down is the coordination working, and the `[partial]`
             // line already downgrades the run in Run History. The failure-card
             // path is unchanged: a run that threw never gets here.
-            if honesty.producedFreshSnapshot {
-                if postsCard {
-                    await ScheduledRunSignals.notifyScheduledRun(
-                        config: routingConfig, profile: profile, mode: mode,
-                        artifact: nil, recorder: recorder, now: runStart
-                    )
-                }
+            if honesty.producedFreshSnapshot, postsCard {
+                await ScheduledRunSignals.notifyScheduledRun(
+                    config: routingConfig, profile: profile, mode: mode,
+                    artifact: nil, recorder: recorder, now: runStart
+                )
+            }
+            // The alert rules ask the full run's question, not the card's: a write that failed
+            // after this run wrote its own summary leaves that file on disk, so they are judged.
+            if ScheduledRunSignals.evaluatesAlertsAfterRun(mode: mode, honesty: honesty) {
                 await ScheduledRunSignals.notifyMetricAlerts(
                     config: routingConfig, profile: profile, workspace: workspace,
                     recorder: recorder, now: runStart
@@ -828,7 +830,7 @@ private func scheduledRunSingleBody(
         // stood down for a peer, or whose summary write failed, is the same situation
         // arrived at differently: the report is real (it rendered from cache), but no
         // summary was written this run, so there is nothing new to alert on.
-        if ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: mode, honesty: honesty) {
+        if ScheduledRunSignals.evaluatesAlertsAfterRun(mode: mode, honesty: honesty) {
             await ScheduledRunSignals.notifyMetricAlerts(
                 config: config, profile: profile, workspace: workspace, recorder: recorder,
                 now: runStart

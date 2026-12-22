@@ -847,6 +847,7 @@ versions in this repository map to git tags.
 - A skipped daily catch-up no longer counts a day as recorded because an earlier day's status file is still there; it waits for the record's own line to be written.
 - Adding, turning on or off, or removing a schedule while `schedules.json` is not valid data now tells you: the file is kept as `schedules.json.broken-<stamp>` and a new list is started, and the command prints that as a warning and the Schedules screen shows it in an alert. Before, the file was moved aside without a word.
 - The Run History record for a background item that cannot write its lock file or its state file names the file or the error's code and no folder of this Mac's.
+- A scheduled snapshot-only run and `jamf-reports collect` now check the alert rules on the summary they wrote, or rewrote with their own environment fields, even when a later write failed, as the scheduled full run does. Only a run that wrote no summary of its own holds the rules, and says so in the run log. The success card still waits for a clean write.
 
 ## [2.12.0] - 2026-11-23
 
