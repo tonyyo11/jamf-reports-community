@@ -31,10 +31,31 @@ final class ConfigDistinctDisplayTextTests: XCTestCase {
         XCTAssertEqual(labels[alpha], ConfigSchema.displayText(alpha))
     }
 
+    /// "Agent" and "Agent" with a control character clean to one text, and a third name already
+    /// reads "Agent (2)": the suffix must not hand out a label another name already has.
     func testASuffixedLabelDoesNotTakeAnotherNamesLabel() {
-        let cut = ConfigSchema.displayText(alpha)
-        let labels = ConfigSchema.distinctDisplayTexts([alpha, beta, cut + " (2)"])
+        let names = ["Agent", "Agent\u{1B}", "Agent (2)"]
+        let labels = ConfigSchema.distinctDisplayTexts(names)
         XCTAssertEqual(Set(labels.values).count, 3, "\(labels)")
+        XCTAssertEqual(labels["Agent"], "Agent")
+        XCTAssertEqual(labels["Agent\u{1B}"], "Agent (2)")
+        XCTAssertEqual(labels["Agent (2)"], "Agent (2) (2)")
+    }
+
+    /// The agent picker and the metric labels number a look-alike agent from one list, the EDR
+    /// agent first, so the same agent is never "X (2)" in one place and "X" in another.
+    func testThePickerAndTheMetricLabelsNumberTheEDRAgentFirst() {
+        let labels = MetricLabelInputs.agentLabels(
+            edrAgentName: beta, agentNames: [alpha, beta])
+        XCTAssertEqual(labels[beta], ConfigSchema.displayText(beta))
+        XCTAssertEqual(labels[alpha], ConfigSchema.displayText(alpha) + " (2)")
+        let inputs = MetricLabelInputs(
+            benchmarkLabel: nil, edrAgentName: beta, complianceIsProxy: false, staleDays: nil,
+            agentNames: [alpha, beta])
+        XCTAssertEqual(TrendSeries.Metric.edrAgent.displayLabel(inputs),
+                       "\(labels[beta] ?? "") coverage")
+        XCTAssertEqual(TrendSeries.Metric.agent(alpha).displayLabel(inputs),
+                       "\(labels[alpha] ?? "") coverage")
     }
 
     func testTwoAgentMetricsWithLongNamesHaveDifferentLabels() {
@@ -78,9 +99,16 @@ final class DisplayCapLabelScanTests: XCTestCase {
     }
 
     func testEveryPickerOverConfigNamesUsesTheDistinctLabels() throws {
-        for path in ["Views/TrendsHeroChart.swift", "Views/ConfigScoreFactorsCard.swift"] {
-            XCTAssertTrue(try source(path).contains("ConfigSchema.distinctDisplayTexts("),
+        for (path, helper) in [
+            ("Views/TrendsHeroChart.swift", "ConfigSchema.distinctDisplayTexts("),
+            ("Views/ConfigScoreFactorsCard.swift", "MetricLabelInputs.agentLabels("),
+        ] {
+            let text = try source(path)
+            XCTAssertTrue(text.contains(helper),
                           "\(path) labels a list of config names without telling long ones apart")
+            // A helper that is called and then not read leaves the cut label on screen.
+            XCTAssertTrue(text.contains("labels[") || text.contains("label(name)"),
+                          "\(path) builds the distinct labels and does not show them")
         }
     }
 
@@ -88,7 +116,8 @@ final class DisplayCapLabelScanTests: XCTestCase {
         for path in ["Views/TrendsView.swift", "Views/OverviewView+Detail.swift",
                      "Services/PresentController.swift", "Views/OverviewCustomizeSheet.swift",
                      "Views/TrendsSupport.swift"] {
-            XCTAssertTrue(try source(path).contains("agentNames:"),
+            let text = try source(path)
+            XCTAssertTrue(text.contains("agentNames:") && text.contains("compactMap(\\.agentName)"),
                           "\(path) names agent metrics without the list their labels are told apart in")
         }
     }

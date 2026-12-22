@@ -1501,10 +1501,8 @@ struct TrendSeries: Identifiable, Sendable {
             if case .compliance = self, let b = benchmarkLabel, !b.isEmpty {
                 return ConfigSchema.displayText(b)
             }
-            // The EDR agent and the other agents are labelled from one list, so two long names that
-            // read alike once cut stay apart.
-            let agents = ConfigSchema.distinctDisplayTexts(
-                ([edrAgentName].compactMap { $0 }.filter { !$0.isEmpty }) + agentNames)
+            let agents = MetricLabelInputs.agentLabels(
+                edrAgentName: edrAgentName, agentNames: agentNames)
             if case .edrAgent = self, let e = edrAgentName, !e.isEmpty {
                 return L("\(agents[e] ?? ConfigSchema.displayText(e)) coverage")
             }
@@ -1750,6 +1748,14 @@ struct MetricLabelInputs: Equatable, Sendable {
     var complianceIsProxy: Bool
     var staleDays: Int?
     var agentNames: [String] = []
+
+    /// One label per agent name, the EDR agent numbered first and the others in config order, so
+    /// two long names that read alike once cut stay apart and every place that lists agents
+    /// (the metric labels, the EDR picker) numbers the same agent the same way.
+    static func agentLabels(edrAgentName: String?, agentNames: [String]) -> [String: String] {
+        ConfigSchema.distinctDisplayTexts(
+            [edrAgentName].compactMap { $0 }.filter { !$0.isEmpty } + agentNames)
+    }
 }
 
 enum TrendRange: String, CaseIterable, Identifiable, Sendable {

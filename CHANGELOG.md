@@ -352,6 +352,7 @@ versions in this repository map to git tags.
 - The Backups screen and Config Doctor name where a shared backup folder is ("in a shared workspace", "in a folder a sync tool manages", or a cloud service) in your language, as the other shared-folder sentences do.
 - A finding's `id` in `check --json` hides a name that starts with a combining mark, a zero-width joiner or a variation selector, and a name that matches another workspace only once those are removed, as the finding's title already did.
 - `jamf-reports check` hides the Mac name Dropbox puts in the name of a sync-conflict copy.
+- The Config score's agent picker numbers two look-alike agents ` (2)` in the same order as the Trends and Overview labels, so one agent never has two labels.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.
