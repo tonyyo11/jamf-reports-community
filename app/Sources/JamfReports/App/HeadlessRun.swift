@@ -1041,6 +1041,7 @@ func runSchedule(
 
 @Sendable
 func runCheck(profile: String) -> Int32 {
+    CheckMasker.shared.prepare(profile: profile)
     guard ProfileService.isValid(profile) else {
         checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
                   to: .standardError)
@@ -1075,17 +1076,19 @@ func runCheck(profile: String) -> Int32 {
                 to: .standardError)
         }
         if let dataDir, !FileManager.default.fileExists(atPath: dataDir.path, isDirectory: &isDir) {
-            checkLine("[warn] data_dir does not exist yet (no collect run): \(dataDir.path)")
+            checkLine("[warn] data_dir does not exist yet (no collect run): "
+                + checkPathText(dataDir))
         } else if let dataDir, !isDir.boolValue {
-            checkLine("[warn] data_dir path exists but is not a directory: \(dataDir.path)",
-                  to: .standardError)
+            checkLine("[warn] data_dir path exists but is not a directory: "
+                + checkPathText(dataDir), to: .standardError)
         } else if let dataDir {
             do {
                 let snapshotCount = try FileManager.default.contentsOfDirectory(atPath: dataDir.path).count
                 checkLine("[ok] cached snapshots in data_dir: \(snapshotCount)")
             } catch {
                 checkLine(LogRedactor.redact(
-                    "[warn] could not read data_dir: \(error.englishDescription)"),
+                    "[warn] could not read data_dir: "
+                        + ConfigSchema.fullDisplayText(error.englishDescription).text),
                     to: .standardError)
             }
         }
@@ -1124,14 +1127,21 @@ func missingConfigLine(profile: String, workspace: URL) -> String {
         ConfigLoader.LoadError.fileNotFound(workspace.appendingPathComponent("config.yaml")))
 }
 
+/// A folder from config.yaml for a `check` line: control characters and line breaks removed, so
+/// a path a peer wrote cannot start a line that reads as a row of its own. Whole up to the
+/// limit a folder can have, since the person reads it to find the folder.
+func checkPathText(_ url: URL) -> String {
+    ConfigSchema.fullDisplayText(url.path).text
+}
+
 /// One `check` line. A row's names and a `data_dir` path come from config.yaml, the EA results
 /// and the data folder, which a peer on a shared workspace can write, so the line goes through
 /// the writer that makes text safe for a terminal. Escaped for a pipe or a file too: `check`
 /// is read by a person, and a `check | tee log` or a captured log reaches a terminal later; a
 /// script reads its exit code, not its text. The line is also pasted into issues, so it is
-/// masked as a shared log is (the home folder's user name, a host, an address) before it is
-/// escaped; no profile is seeded, because the profile and workspace names are what the person
-/// reads `check` for.
+/// masked as a shared log is (the home folder's user name, a host, an address, the other
+/// workspaces' names) before it is escaped. The entry point prepares the mask for its profile;
+/// the profile's own name stays readable, because it is what the person reads `check` for.
 private func checkLine(
     _ text: String, names: [String] = [], to stream: FileHandle = .standardOutput
 ) {
@@ -1316,6 +1326,7 @@ private func severityRank(_ severity: DoctorSeverity) -> Int {
 
 @Sendable
 func runSchoolCheck(profile: String) -> Int32 {
+    CheckMasker.shared.prepare(profile: profile)
     guard ProfileService.isValid(profile) else {
         checkLine("[error] Invalid profile '\(ConfigSchema.displayText(profile))'",
                   to: .standardError)

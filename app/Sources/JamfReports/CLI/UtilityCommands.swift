@@ -164,7 +164,9 @@ struct Check: AsyncParsableCommand {
         // (config decoded, snapshot counts) are narration for a human reading
         // a terminal; a machine wants the findings and the verdict.
         let report = ConfigDoctorService.run(profile: profile)
-        try CheckJSON.write(profile: profile, report: report, to: .standardOutput)
+        try CheckJSON.write(
+            profile: profile, report: report, masker: CheckMasker.prepared(for: profile),
+            to: .standardOutput)
         Foundation.exit(report.failCount > 0 ? 1 : 0)
     }
 }
@@ -250,22 +252,27 @@ struct CheckJSON: Encodable {
     let findings: [Finding]
 
     /// `document` and a line feed on `stream`, through the writer the text path uses.
-    static func write(profile: String, report: DoctorReport, to stream: FileHandle) throws {
-        CLIRun.write(try document(profile: profile, report: report) + "\n", to: stream)
+    static func write(
+        profile: String, report: DoctorReport, masker: CheckMasker, to stream: FileHandle
+    ) throws {
+        CLIRun.write(
+            try document(profile: profile, report: report, masker: masker) + "\n", to: stream)
     }
 
     /// The document `check --json` prints for a Doctor report: its failures, warnings and
     /// suggestions with a fix each, and the verdict. The text a row carries is masked as a
     /// `check` line is (`CheckMasker`: the home folder's user name, a host, an address, the other
-    /// Macs' names; no profile seeded), since a CI log or an issue keeps this document too. The encoder escapes only the C0 controls, not
-    /// a right-to-left override or a zero-width character in a name from a peer's file, and
-    /// `CLIRun.write` cleans only what goes to a terminal, so every string here, the `id` a script
-    /// reads included (it is built from EA, agent and baseline names), goes through `terminalSafe`
-    /// as a `check` line does, to a pipe or file as well; its `\uNNNN` text is still valid JSON.
-    static func document(profile: String, report: DoctorReport) throws -> String {
+    /// Macs' and workspaces' names; this profile's own name stays), since a CI log or an issue
+    /// keeps this document too. The encoder escapes only the C0 controls, not a right-to-left
+    /// override or a zero-width character in a name from a peer's file, and `CLIRun.write` cleans
+    /// only what goes to a terminal, so every string here, the `id` a script reads included (it
+    /// is built from EA, agent and baseline names), is masked and goes through `terminalSafe` as
+    /// a `check` line does, to a pipe or file as well; its `\uNNNN` text is still valid JSON.
+    static func document(
+        profile: String, report: DoctorReport, masker: CheckMasker
+    ) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let masker = CheckMasker()
         let payload = CheckJSON(
             profile: CLIRun.terminalSafe(profile),
             passed: report.failCount == 0,
@@ -278,7 +285,7 @@ struct CheckJSON: Encodable {
                 .map { row in
                     func shared(_ text: String) -> String { masker.mask(text, names: row.names) }
                     return Finding(
-                        id: CLIRun.terminalSafe(row.id), severity: row.severity.rawValue,
+                        id: shared(row.id), severity: row.severity.rawValue,
                         title: shared(row.title), detail: shared(row.detail),
                         fix: row.hint.map(shared)
                     )

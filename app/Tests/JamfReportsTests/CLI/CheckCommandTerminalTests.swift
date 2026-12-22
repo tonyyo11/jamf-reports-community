@@ -106,7 +106,8 @@ final class CheckCommandTerminalTests: XCTestCase {
                 hint: "look in /Users/jdoe.admin/Jamf-Reports/acme-prod"),
             DoctorRow(id: "plain.test", severity: .suggest, title: "T", detail: "d", hint: nil),
         ])
-        let text = try CheckJSON.document(profile: "acme-prod", report: report)
+        let text = try CheckJSON.document(
+            profile: "acme-prod", report: report, masker: CheckMasker())
         XCTAssertFalse(text.contains("jdoe"), text)
         let object = try XCTUnwrap(
             try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
@@ -131,7 +132,8 @@ final class CheckCommandTerminalTests: XCTestCase {
             id: "custom_ea.\(Self.hostile).true_value", severity: .warn,
             title: "EA \(Self.hostile)", detail: "no values for \(Self.hostile)",
             hint: "check \(Self.hostile)")])
-        let text = try CheckJSON.document(profile: "acme", report: report)
+        let text = try CheckJSON.document(
+            profile: "acme", report: report, masker: CheckMasker())
         for scalar in ["\u{1B}", "\u{07}", "\u{202E}"] {
             XCTAssertFalse(text.contains(scalar), "a raw control or override character")
         }
@@ -152,12 +154,14 @@ final class CheckCommandTerminalTests: XCTestCase {
             title: "EA \(Self.hostile)", detail: "no values for \(Self.hostile)",
             hint: "check \(Self.hostile)")])
         let pipe = Pipe()
-        try CheckJSON.write(profile: "acme", report: hostileReport, to: pipe.fileHandleForWriting)
+        try CheckJSON.write(
+            profile: "acme", report: hostileReport, masker: CheckMasker(),
+            to: pipe.fileHandleForWriting)
         try pipe.fileHandleForWriting.close()
         let piped = String(decoding: try XCTUnwrap(try pipe.fileHandleForReading.readToEnd()),
                            as: UTF8.self)
         let shown = try onATerminal { try? CheckJSON.write(
-            profile: "acme", report: hostileReport, to: $0) }
+            profile: "acme", report: hostileReport, masker: CheckMasker(), to: $0) }
         for (name, text) in [("pipe", piped), ("terminal", shown)] {
             for scalar in ["\u{1B}", "\u{07}", "\u{202E}"] {
                 XCTAssertFalse(text.contains(scalar), "\(name) got a raw control or override")
@@ -237,7 +241,8 @@ final class CheckCommandTerminalTests: XCTestCase {
     }
 
     func testOneHomeFolderReadsAsTheSameUserThroughoutCheckJSON() throws {
-        let text = try CheckJSON.document(profile: "acme", report: Self.twoPaths)
+        let text = try CheckJSON.document(
+            profile: "acme", report: Self.twoPaths, masker: CheckMasker())
         // The encoder writes `/` as `\/`, so read the strings back before matching a path.
         let object = try XCTUnwrap(
             try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
@@ -260,7 +265,8 @@ final class CheckCommandTerminalTests: XCTestCase {
         _ = printDoctorReport(DoctorReport(rows: rows), to: pipe.fileHandleForWriting)
         try pipe.fileHandleForWriting.close()
         let text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        let json = try CheckJSON.document(profile: "acme", report: DoctorReport(rows: rows))
+        let json = try CheckJSON.document(
+            profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
         for shown in [text, json] {
             XCTAssertFalse(shown.localizedCaseInsensitiveContains("Avas-Studio"), shown)
             XCTAssertFalse(shown.localizedCaseInsensitiveContains("loaner-mba"), shown)

@@ -75,18 +75,48 @@ struct JamfReportsCLI: AsyncParsableCommand {
 /// The mask for what one `check` run prints, since the output is pasted into issues and kept in
 /// CI logs. One redactor serves every line, so a name reads as the same placeholder throughout (a
 /// redactor per line drew its own, and one home folder read as several); `names` are the other
-/// Macs' names a Doctor row prints. No profile is seeded: the profile and workspace names are
-/// what the person reads `check` for. The text is escaped after it is masked.
+/// Macs' names a Doctor row prints. The profile and its workspace name are left readable, since
+/// they are what the person reads `check` for; `prepare` seeds what no profile seed would hide
+/// and the run can still print: the Jamf hosts the app knows, bare or in a URL, and the other
+/// workspaces' names. The text is escaped after it is masked.
 final class CheckMasker: @unchecked Sendable {
     static let shared = CheckMasker()
     private let redactor = DiagnosticRedactor()
     private let lock = NSLock()
+    private var hosts: [String] = []
+    private var otherWorkspaces: [String] = []
+
+    /// A masker for `profile`'s run, for a caller that is not the shared one (the JSON document).
+    static func prepared(for profile: String) -> CheckMasker {
+        let masker = CheckMasker()
+        masker.prepare(profile: profile)
+        return masker
+    }
+
+    /// Takes the hosts and the other workspaces' names a run for `profile` can print. Every
+    /// entry point that prints `check` text calls this first with the profile it checks.
+    func prepare(
+        profile: String,
+        serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
+        localWorkspaces: () -> [String] = { LogRedactor.localWorkspaceNameForms() }
+    ) {
+        let own = Set(
+            [profile, ProfileName.pathComponent(profile), ProfileName.labelComponent(profile)]
+                .map { $0.lowercased() })
+        let foundHosts = serverHosts(profile)
+        let foundWorkspaces = localWorkspaces().filter { !own.contains($0.lowercased()) }
+        lock.lock()
+        defer { lock.unlock() }
+        hosts = foundHosts
+        otherWorkspaces = foundWorkspaces
+    }
 
     func mask(_ text: String, names: [String] = []) -> String {
         lock.lock()
         defer { lock.unlock() }
         return CLIRun.terminalSafe(LogRedactor.redactedForSharing(
-            text, profiles: [], redactor: redactor, otherNames: names))
+            text, profiles: [], redactor: redactor, otherNames: names + otherWorkspaces,
+            otherHosts: hosts))
     }
 }
 
