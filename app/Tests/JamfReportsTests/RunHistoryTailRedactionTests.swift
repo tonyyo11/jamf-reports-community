@@ -69,7 +69,9 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         try FileManager.default.removeItem(at: logs)
         try FileManager.default.createSymbolicLink(at: logs, withDestinationURL: outside)
 
-        XCTAssertTrue(RunHistoryService.loadLog(logs.appendingPathComponent("b.log")).isEmpty)
+        XCTAssertEqual(
+            RunHistoryService.loadLog(logs.appendingPathComponent("b.log")).map(\.text),
+            ["[warn] this log could not be read"], "nothing from there, and it says so")
     }
 
     func testALogThatCannotBeReadSaysSo() throws {

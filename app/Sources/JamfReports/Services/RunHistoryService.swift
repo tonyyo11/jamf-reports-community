@@ -83,9 +83,13 @@ enum RunHistoryService {
     // MARK: - Load log
 
     /// Read `url` into classified log lines, capping at 5 MB (tail for larger files).
-    /// Validates that the resolved path is inside `~/Jamf-Reports/<profile>/automation/logs/`.
+    /// Validates that the resolved path is inside `~/Jamf-Reports/<profile>/automation/logs/`,
+    /// or the logs folder a linked workspace leads to. A refusal reads as one line saying the
+    /// log was not read, never as an empty log.
     static func loadLog(_ url: URL) -> [CLIBridge.LogLine] {
-        guard isInsideLogsDir(url) else { return [] }
+        let unread = [CLIBridge.LogLine(
+            timestamp: Date(), level: .warn, text: "[warn] this log could not be read")]
+        guard isInsideLogsDir(url) else { return unread }
 
         // A link or FIFO planted at the log's name is refused; `isInsideLogsDir` has already
         // judged where the name leads.
@@ -103,9 +107,7 @@ enum RunHistoryService {
                     String(data: read, encoding: .utf8)
                         ?? String(data: read, encoding: .isoLatin1) ?? "")
             })
-        else {
-            return [.init(timestamp: Date(), level: .warn, text: "[warn] this log could not be read")]
-        }
+        else { return unread }
 
         var lines: [CLIBridge.LogLine] = []
         if truncated {
