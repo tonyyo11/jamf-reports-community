@@ -100,7 +100,7 @@ actions of any age". Text is English (workbook rule). The CHANGELOG announces th
 | Timeout or failure mid-walk | The failure with its cause; the last counts with "(as of <day>)". |
 | Snapshot a link, oversize or undecodable | "Could not be read". |
 | Stale | Counts with the date. |
-| School-only, Protect-only | No call, no tab; the reason "Action logs are a Jamf Pro log" on the Data Sources row, the `collect` plan line, Config Doctor and the HTML appendix; demo mode reads nothing and its control is disabled. A mixed workspace follows its Jamf Pro login. |
+| School-only, Protect-only | No call, no row and no tab: the Jamf Pro matrix is never planned for such a workspace (`CollectSourcesPlan.sources`), so there is no Data Sources row, `collect` plan line or Config Doctor entry to carry a reason, and the build adds none (a reason line would be a new row kind). A mixed workspace follows its Jamf Pro login. |
 
 A shared workspace takes its opt-in through `SharedConfigPin.collectOptIn`. GUI strings use `L(...)`
 in seven languages; the sheet, log and CLI text stay English.

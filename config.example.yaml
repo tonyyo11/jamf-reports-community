@@ -123,7 +123,7 @@ jamf_cli:
   # patch-status also stops patch-release-dates and patch-device-failures.
   # Example: collect_skip: [update-status, update-device-failures]
   collect_skip: []
-  # Admin hygiene counts, off until listed here (or turned on in Data Sources). Each saves
+  # Admin hygiene and action log counts, off until listed here (or turned on in Data Sources). Each saves
   # only counts, never a name, email or client ID:
   #   laps-pending-rotations  LAPS rotations waiting (needs View Local Admin Password, which
   #                           can also read LAPS passwords)
@@ -131,6 +131,9 @@ jamf_cli:
   #                           (needs Read Accounts)
   #   api-integrations        API clients, disabled or with a long token (needs Read API
   #                           Integrations)
+  #   action-logs             mass actions (delete, wipe, lock, unmanage) of the last 30 days
+  #                           by type and status, open ones of any age (needs View Event Logs
+  #                           and jamf-cli 1.40.0; a full administrator, not a site login)
   # On a shared workspace each Mac collects only what it confirmed in Config Doctor.
   # Example: collect_opt_in: [admin-accounts]
   collect_opt_in: []
