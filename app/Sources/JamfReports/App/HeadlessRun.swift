@@ -1143,8 +1143,9 @@ func runTreatAsShared(
     }
     guard let shown else {
         // A pin file that exists but cannot be read is not "already pinned": say so and fail.
-        if SharedConfigPin.check(profile: profile, appSupport: appSupport, persist: false)
-            .pinned == nil {
+        // Asked of the stored pin itself, not of `check`, which has no pin either while
+        // config.yaml is the file that cannot be read.
+        if case .unreadable = SharedConfigPin.read(profile: profile, appSupport: appSupport) {
             checkLine("[error] This Mac's pin for \(ConfigSchema.displayText(profile)) cannot be "
                 + "read, so nothing was changed. `jamf-reports check --profile \(profile)` says "
                 + "why.", to: .standardError)

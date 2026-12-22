@@ -214,6 +214,19 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: store), Data("not a pin".utf8), "left as it was")
     }
 
+    /// A pin that reads is "already pinned" whatever state config.yaml is in; only a pin file that
+    /// cannot be read is the pin's fault.
+    func testTheCommandDoesNotBlameThePinForAConfigThatCannotBeRead() throws {
+        try write(try proConfig())
+        try SharedConfigPin.treatAsShared(
+            profile: profile, shown: try XCTUnwrap(preview()), appSupport: appSupport)
+        try fileManager.removeItem(at: configURL)
+        try fileManager.createSymbolicLink(at: configURL, withDestinationURL: away)
+        XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 0,
+                       "already pinned, as the stored pin says")
+        XCTAssertTrue(storeExists)
+    }
+
     func testTheCommandRefusesAConfigThatCannotBeReadAndSavesNothing() {
         XCTAssertEqual(runTreatAsShared(profile: profile, apply: true, appSupport: appSupport), 1)
         XCTAssertFalse(storeExists)
