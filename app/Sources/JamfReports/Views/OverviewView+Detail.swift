@@ -598,7 +598,8 @@ extension OverviewView {
             benchmarkLabel: workspace.complianceBenchmarkLabel,
             edrAgentName: workspace.edrAgentName, complianceIsProxy: complianceIsProxy,
             summaries: trendStore.filteredSummaries, configured: workspace.configState.staleRule,
-            demoMode: workspace.demoMode)
+            demoMode: workspace.demoMode,
+            agentNames: workspace.agentMetrics.compactMap(\.agentName))
     }
 
     /// The label inputs name the rule the newest day was counted under, as the tile's own title
@@ -606,13 +607,14 @@ extension OverviewView {
     /// drill-down header never name another day count than the tile.
     static func metricLabelInputs(
         benchmarkLabel: String?, edrAgentName: String?, complianceIsProxy: Bool,
-        summaries: [DailySummary], configured: StaleRule, demoMode: Bool
+        summaries: [DailySummary], configured: StaleRule, demoMode: Bool, agentNames: [String] = []
     ) -> MetricLabelInputs {
         MetricLabelInputs(
             benchmarkLabel: benchmarkLabel, edrAgentName: edrAgentName,
             complianceIsProxy: complianceIsProxy,
             staleDays: countedStaleRule(
-                in: summaries, configured: configured, demoMode: demoMode).days)
+                in: summaries, configured: configured, demoMode: demoMode).days,
+            agentNames: agentNames)
     }
 
     /// The demo fleet's compliance is a benchmark's; a live one reads its newest summary.

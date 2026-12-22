@@ -400,7 +400,7 @@ struct ExtensionAttributesView: View {
 
     private func driftRow(_ drift: EAParseHealthService.CoverageDrift) -> some View {
         HStack(spacing: 6) {
-            Text(drift.eaName)
+            Text(drift.displayName)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(Theme.Colors.fg)
             Text("—")
@@ -414,7 +414,7 @@ struct ExtensionAttributesView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "\(drift.eaName) coverage dropped from \(percentFormat.numberText(drift.previousPct)) percent to \(percentFormat.numberText(drift.currentPct)) percent"
+            "\(drift.displayName) coverage dropped from \(percentFormat.numberText(drift.previousPct)) percent to \(percentFormat.numberText(drift.currentPct)) percent"
         )
     }
 
@@ -442,8 +442,8 @@ struct ExtensionAttributesView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(
                             coverage.populatedDevices == 1
-                                ? L("\(coverage.eaName) extension attribute, 1 device reporting a value")
-                                : L("\(coverage.eaName) extension attribute, \(coverage.populatedDevices) devices reporting a value"))
+                                ? L("\(coverage.displayName) extension attribute, 1 device reporting a value")
+                                : L("\(coverage.displayName) extension attribute, \(coverage.populatedDevices) devices reporting a value"))
                         .accessibilityHint("Shows its value distribution")
                         .accessibilityAddTraits(selectedEA == coverage.eaName ? .isSelected : [])
                     }
@@ -464,7 +464,7 @@ struct ExtensionAttributesView: View {
     private func coverageRow(for coverage: ExtensionAttributeService.Snapshot.Coverage) -> some View {
         let isSelected = selectedEA == coverage.eaName
         HStack {
-            Text(coverage.eaName)
+            Text(coverage.displayName)
                 .font(.callout.weight(isSelected ? .semibold : .medium))
                 .foregroundStyle(isSelected ? Theme.Colors.fg : Theme.Colors.fg2)
             Spacer()
@@ -489,7 +489,7 @@ struct ExtensionAttributesView: View {
             Card {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        SectionHeader(title: L("Value Distribution"), trailingValue: eaName)
+                        SectionHeader(title: L("Value Distribution"), trailingValue: distribution.displayName)
                         PNPButton(
                             title: L("Export PNG"),
                             icon: "square.and.arrow.down",
@@ -498,8 +498,8 @@ struct ExtensionAttributesView: View {
                         ) {
                             exportDistributionPNG(distribution)
                         }
-                        .accessibilityLabel("Export \(eaName) value distribution chart as PNG")
-                        .help("Save the \(eaName) value distribution as a PNG image")
+                        .accessibilityLabel("Export \(distribution.displayName) value distribution chart as PNG")
+                        .help("Save the \(distribution.displayName) value distribution as a PNG image")
                     }
 
                     Chart(distribution.top.indices, id: \.self) { index in
@@ -514,11 +514,11 @@ struct ExtensionAttributesView: View {
                         .accessibilityValue(item.count == 1 ? L("1 device") : L("\(item.count) devices"))
                     }
                     .frame(height: min(220, max(120, CGFloat(distribution.top.count * 24))))
-                    .accessibilityLabel("Value distribution for \(eaName) extension attribute")
+                    .accessibilityLabel("Value distribution for \(distribution.displayName) extension attribute")
                     .countHelp(.extensionAttributeValue)
                     .accessibilityChartDescriptor(
                         BarDistributionChartDescriptor(
-                            title: L("Value distribution for \(eaName) extension attribute"),
+                            title: L("Value distribution for \(distribution.displayName) extension attribute"),
                             unit: "",
                             valueText: deviceCountText,
                             bars: distribution.top.map { item in
@@ -728,7 +728,7 @@ struct BarChartExportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             DashboardExportHeader(
-                title: distribution.eaName,
+                title: distribution.displayName,
                 subtitle: dateText
             ) {
                 VStack(alignment: .trailing, spacing: 5) {

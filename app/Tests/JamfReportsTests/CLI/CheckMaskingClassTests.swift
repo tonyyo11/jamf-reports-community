@@ -25,12 +25,12 @@ final class CheckMaskingClassTests: XCTestCase {
         return String(text[begin.lowerBound..<(end?.lowerBound ?? text.endIndex)])
     }
 
-    /// The `id` is built from EA, agent and baseline names and, for a peer row, a Mac's name; a
-    /// script reads it, and the document is kept as a whole.
+    /// The `id` is built from EA, agent and baseline names, which a script reads and the document
+    /// keeps as a whole; the parts a row declares go through the mask the text beside them does.
     func testAFindingIdIsMaskedWithTheTextBesideIt() throws {
         let rows = [DoctorRow(
-            id: "cloud.peer.Avas-Studio./Users/jdoe.admin", severity: .warn, title: "t",
-            detail: "d", hint: nil, names: ["Avas-Studio"])]
+            id: "custom_ea.Avas-Studio./Users/jdoe.ea_results", idParts: ["Avas-Studio./Users/jdoe"],
+            severity: .warn, title: "t", detail: "d", hint: nil, names: ["Avas-Studio"])]
         let text = try CheckJSON.document(
             profile: "acme", report: DoctorReport(rows: rows), masker: CheckMasker())
         XCTAssertFalse(text.localizedCaseInsensitiveContains("Avas-Studio"), text)
@@ -45,16 +45,25 @@ final class CheckMaskingClassTests: XCTestCase {
                          "func runTreatAsShared("] {
             let text = try body(headless, from: function)
             let prepare = try XCTUnwrap(
-                text.range(of: "CheckMasker.shared.prepare(profile: profile)"),
+                text.range(of: "CheckMasker.shared.prepare(profile: profile"),
                 "\(function) never prepares the mask")
             let first = try XCTUnwrap(text.range(of: "checkLine("))
             XCTAssertLessThan(prepare.lowerBound, first.lowerBound,
                               "\(function) prints before it prepares the mask")
         }
-        let command = try source("CLI/UtilityCommands.swift")
-        let run = try body(command, from: "struct Check: AsyncParsableCommand")
+        let utility = try source("CLI/UtilityCommands.swift")
+        let run = try body(utility, from: "struct Check: AsyncParsableCommand")
         XCTAssertTrue(run.contains("masker: CheckMasker.prepared(for: profile)"),
                       "check --json writes a document with a mask nobody prepared")
+        // The refusal of a name the app does not take quotes what was typed, before `runCheck`.
+        for command in ["struct Check: AsyncParsableCommand",
+                        "struct TreatAsSharedCommand: AsyncParsableCommand",
+                        "struct SchoolCheck: AsyncParsableCommand"] {
+            let text = try body(utility, from: command)
+            XCTAssertTrue(text.contains("CheckMasker.requireValidProfile(profile)"),
+                          "\(command) refuses a profile name with text nobody masked")
+            XCTAssertFalse(text.contains("CLIRun.requireValidProfile"), command)
+        }
     }
 
     /// A `data_dir` is from config.yaml, which a peer on a shared workspace can write, and a path
@@ -105,7 +114,8 @@ final class CheckMaskingClassTests: XCTestCase {
 
     func testTheJSONDocumentMasksTheHostAndTheNamesInEveryString() throws {
         let rows = [DoctorRow(
-            id: "ea.other-site.jss.example.org", severity: .warn, title: "other-site",
+            id: "custom_ea.other-site.jss.example.org.ea_results",
+            idParts: ["other-site.jss.example.org"], severity: .warn, title: "other-site",
             detail: "calls jss.example.org:8443 from /Users/jdoe.admin/acme-prod",
             hint: "ask other-site")]
         let text = try CheckJSON.document(

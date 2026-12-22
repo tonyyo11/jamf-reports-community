@@ -243,8 +243,22 @@ final class DevicePageRenderTests: XCTestCase {
     /// The Timeline is part of a listed device's page: the same demo Mac under its own key
     /// (with history) and under one the log has never seen (the header line only).
     func testTheTimelineAddsToADemoMacPage() async throws {
+        try await expectTheTimelineToAdd(readDelay: 0)
+    }
+
+    /// The Timeline lands after the page is hosted, and a busy machine lands it late: the page
+    /// is measured once it has, however long the change log's read takes.
+    func testASlowTimelineStillAddsToTheMeasuredPage() async throws {
+        try await expectTheTimelineToAdd(readDelay: 0.2)
+    }
+
+    private func expectTheTimelineToAdd(readDelay: TimeInterval) async throws {
         let workspace = WorkspaceStore(demoMode: true)
         await workspace.loadFleetDevices()
+        if readDelay > 0 {
+            let slow = Self.slowChangeLog(workspace, by: readDelay)
+            XCTAssertTrue(workspace.changeLogReader() === slow, "the slow reader is not in use")
+        }
         let device = try XCTUnwrap(workspace.fleetDevices.devices.first {
             $0.name == "MERIDIAN-JS-MBP"
         })
@@ -253,6 +267,23 @@ final class DevicePageRenderTests: XCTestCase {
         let with = try await host(.device(device), workspace, "mac-timeline")
         let without = try await host(.device(unseen), workspace, "mac-without-timeline")
         XCTAssertGreaterThan(with, without + 30, "\(with) pt with history, \(without) without")
+    }
+
+    /// The demo's change log with every month read taking `delay`, installed as the workspace's
+    /// reader the way `changeLogReader()` would have built it.
+    private static func slowChangeLog(
+        _ workspace: WorkspaceStore, by delay: TimeInterval
+    ) -> ChangeLogReader {
+        let demo = DemoData.changeLogProvider(school: false)
+        var slow = demo
+        slow.lines = { month in
+            Thread.sleep(forTimeInterval: delay)
+            return demo.lines(month)
+        }
+        let reader = ChangeLogReader(provider: slow)
+        workspace.changeLogReaderCache = (
+            ChangeLogReaderKey(profile: workspace.profile, demo: true, school: false), reader)
+        return reader
     }
 
     func testALookedUpPage() async throws {
@@ -303,8 +334,11 @@ final class DevicePageRenderTests: XCTestCase {
         window.contentViewController = controller
         defer { window.contentViewController = nil }
         view.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(100))
-        view.layoutSubtreeIfNeeded()
+        let scroll = try XCTUnwrap(Self.scrollView(in: view), "\(name): no scroll view")
+        var listed = false
+        if case .device = input { listed = true }
+        let height = try await Self.settledHeight(
+            of: scroll, in: view, growsOnLoad: listed, name: name)
         let needed = controller.sizeThatFits(
             in: NSSize(width: width, height: .greatestFiniteMagnitude)).width
         if let folder = ProcessInfo.processInfo.environment["JRC_PREVIEW_OUT"],
@@ -314,8 +348,37 @@ final class DevicePageRenderTests: XCTestCase {
                 to: URL(fileURLWithPath: folder).appendingPathComponent("device-page-\(name).png"))
         }
         XCTAssertLessThanOrEqual(needed, width + 1, "\(name): the page needs \(Int(needed)) pt")
-        let scroll = try XCTUnwrap(Self.scrollView(in: view), "\(name): no scroll view")
-        return Double(scroll.documentView?.frame.height ?? 0)
+        return height
+    }
+
+    /// A listed device's page loads its Timeline (and more) in `.task`s after it is hosted, each
+    /// adding a section, so a fixed wait measured it without them whenever the machine was busy:
+    /// 1500 pt for the Mac with history against 1683 pt for the same Mac without. Polls until a
+    /// device page has grown from its first layout and then held for `quietPolls`; a page with no
+    /// loads is read after the same quiet polls. Fails after `limit`, naming the page, instead of
+    /// measuring half of it.
+    private static func settledHeight(
+        of scroll: NSScrollView, in view: NSView, growsOnLoad: Bool, name: String,
+        quietPolls: Int = 8, limit: Duration = .seconds(30)
+    ) async throws -> Double {
+        func height() -> Double {
+            view.layoutSubtreeIfNeeded()
+            return Double(scroll.documentView?.frame.height ?? 0)
+        }
+        let first = height()
+        var last = first
+        var quiet = 0
+        let deadline = ContinuousClock.now + limit
+        while ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+            let now = height()
+            quiet = now == last ? quiet + 1 : 0
+            last = now
+            if quiet >= quietPolls, !growsOnLoad || last != first { return last }
+        }
+        XCTFail("\(name): the page held at \(Int(first)) pt for \(limit) "
+                + (growsOnLoad ? "and never grew from its first layout" : "without settling"))
+        return last
     }
 
     private static func scrollView(in view: NSView) -> NSScrollView? {

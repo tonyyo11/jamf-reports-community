@@ -208,8 +208,17 @@ enum ProtectBackup {
     /// whether this Mac backs Protect up there. Nil when Protect is not connected or the
     /// storage is local. Probes the volume, so call it off the main actor.
     struct SyncedStorageChoice: Sendable, Equatable {
+        /// English, for logs and run reasons.
         let place: String
         let allowed: Bool
+        /// The place in the reader's language, for a sentence on screen.
+        let screenPlace: String
+
+        init(place: String, allowed: Bool, screenPlace: String? = nil) {
+            self.place = place
+            self.allowed = allowed
+            self.screenPlace = screenPlace ?? place
+        }
     }
 
     static func syncedStorageChoice(
@@ -223,16 +232,17 @@ enum ProtectBackup {
                 || environment.isSchoolWithProtect,
               !environment.isConfirmedProtectOnly(workspace: profile, appSupport: appSupport),
               let workspace = ProfileService.workspaceURL(for: profile),
-              let place = BackupMaintenance.sharedStorageDescription(
+              let place = BackupMaintenance.sharedStoragePlace(
                 workspace.appendingPathComponent("backups", isDirectory: true),
                 profile: profile, volumeIsLocal: CloudStorage.isOnLocalVolume,
                 pinnedIsShared: true)
         else { return nil }
         return SyncedStorageChoice(
-            place: place,
+            place: place.log,
             allowed: SharedConfigPin.protectBackupOnSyncedStorage(
                 config?.protect?.backsUpOnSyncedStorage ?? false,
-                profile: profile, appSupport: appSupport))
+                profile: profile, appSupport: appSupport),
+            screenPlace: place.screen)
     }
 
     /// Classifies a finished `protect backup` from its exit code and what it left in

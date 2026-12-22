@@ -535,8 +535,12 @@ private struct EDRAgentPickerRow: View {
                         .foregroundStyle(Theme.Text.tertiary(contrast))
                 }
                 Spacer()
+                let labels = MetricLabelInputs.agentLabels(
+                    edrAgentName: workspace.edrAgentName, agentNames: names)
                 Picker("Agent the EDR card shows", selection: binding) {
-                    ForEach(names, id: \.self) { Text(ConfigSchema.displayText($0)).tag(Optional($0)) }
+                    ForEach(names, id: \.self) {
+                        Text(labels[$0] ?? ConfigSchema.displayText($0)).tag(Optional($0))
+                    }
                 }
                 .labelsHidden()
                 .frame(width: 260)

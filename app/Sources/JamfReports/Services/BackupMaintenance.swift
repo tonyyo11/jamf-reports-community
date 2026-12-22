@@ -64,21 +64,52 @@ enum BackupMaintenance {
         pinnedIsShared: Bool = false,
         appSupport: URL = AppSupport.directory()
     ) -> String? {
+        sharedStoragePlace(
+            backupsRoot, profile: profile, volumeIsLocal: volumeIsLocal, syncProbe: syncProbe,
+            pinnedIsShared: pinnedIsShared, appSupport: appSupport)?.log
+    }
+
+    /// Where the shared folder is: `log` in English for logs and for the run reason a skip is
+    /// compared against, `screen` in the reader's language for a sentence on screen.
+    struct SharedPlace: Sendable, Equatable {
+        let log: String
+        let screen: String
+    }
+
+    /// `sharedStorageDescription` with the text for the screen beside the log text.
+    static func sharedStoragePlace(
+        _ backupsRoot: URL, profile: String,
+        volumeIsLocal: @Sendable (URL) -> Bool?,
+        syncProbe: CloudStorage.SyncProbe = .live,
+        pinnedIsShared: Bool = false,
+        appSupport: URL = AppSupport.directory()
+    ) -> SharedPlace? {
         if let storage = CloudStorage.sharedStorage(
             for: backupsRoot, volumeIsLocal: volumeIsLocal, syncProbe: syncProbe) {
-            if case .syncMarker = storage { return "in \(storage.displayName)" }
-            return "on \(storage.displayName)"
+            if case .syncMarker = storage {
+                return SharedPlace(
+                    log: "in \(storage.displayName)", screen: L("in a folder a sync tool manages"))
+            }
+            return SharedPlace(
+                log: "on \(storage.displayName)", screen: L("on \(storage.localizedName)"))
         }
         // A peer can write `shared_workspace.enabled: false`, or break the file, to make a shared
         // workspace look local; a pin on this Mac (`SharedConfigPin.appliesTo`) says it was shared.
         if pinnedIsShared, SharedConfigPin.hasPin(profile: profile, appSupport: appSupport) {
-            return "in a shared workspace"
+            return sharedWorkspacePlace
         }
         switch sharedWorkspaceReading(profile: profile) {
-        case .shared: return "in a shared workspace"
-        case .unreadable: return unreadableConfigPlace
+        case .shared: return sharedWorkspacePlace
+        case .unreadable:
+            return SharedPlace(
+                log: unreadableConfigPlace,
+                screen: L("treated as shared while config.yaml cannot be read"))
         case .notShared: return nil
         }
+    }
+
+    private static var sharedWorkspacePlace: SharedPlace {
+        SharedPlace(log: "in a shared workspace", screen: L("in a shared workspace"))
     }
 
     /// The place text for a workspace treated as shared only because its config.yaml cannot be

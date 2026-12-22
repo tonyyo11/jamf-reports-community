@@ -66,11 +66,13 @@ struct CompliancePostureView: View {
         snapshot.loadError == nil
     }
 
-    /// The proxy note explains the bands below it, which a failed read does not draw.
+    /// The proxy note explains the bands below it, which a failed read does not draw. It tells a
+    /// reader to configure a Compliance EA, so it stays away from baselines config.yaml names
+    /// but the app could not read: they exist, and the banner above says why they are not shown.
     static func showsProxyNote(
-        snapshot: CompliancePostureService.Snapshot, baselinesEmpty: Bool
+        snapshot: CompliancePostureService.Snapshot, baselinesEmpty: Bool, baselinesUnread: Bool
     ) -> Bool {
-        baselinesEmpty && snapshot.loadError == nil
+        baselinesEmpty && !baselinesUnread && snapshot.loadError == nil
     }
 
     /// Both mSCP notes say the baselines are not shown, so they stand over the figures and over
@@ -144,7 +146,9 @@ struct CompliancePostureView: View {
         }
 
         // Show proxy note only when using proxy compliance (no mSCP baselines)
-        if Self.showsProxyNote(snapshot: snapshot, baselinesEmpty: mscpResults.isEmpty) {
+        if Self.showsProxyNote(
+            snapshot: snapshot, baselinesEmpty: mscpResults.isEmpty,
+            baselinesUnread: mscpUnreadable || mscpConfigUnreadable) {
             proxyNoteCard
         }
 

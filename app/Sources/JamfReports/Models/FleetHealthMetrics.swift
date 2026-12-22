@@ -31,10 +31,15 @@ struct SecurityScore: Sendable, Equatable {
             guard measure.mostlyUnreported else { return nil }
             let (left, macs, reported) = (measure.notReported, measure.macs, measure.evaluated)
             let shown = format.text(share)
+            // Whole strings per count: a language that agrees the verb with "that" needs both.
             if factor.kind.judgesEachMac {
-                return L("\(left) of \(macs) Macs could not be judged for \(label), so \(shown) is of the \(reported) that were judged")
+                return reported == 1
+                    ? L("\(left) of \(macs) Macs could not be judged for \(label), so \(shown) is of the \(reported) that was judged")
+                    : L("\(left) of \(macs) Macs could not be judged for \(label), so \(shown) is of the \(reported) that were judged")
             }
-            return L("\(left) of \(macs) Macs did not report \(label), so \(shown) is of the \(reported) that were counted")
+            return reported == 1
+                ? L("\(left) of \(macs) Macs did not report \(label), so \(shown) is of the \(reported) that was counted")
+                : L("\(left) of \(macs) Macs did not report \(label), so \(shown) is of the \(reported) that were counted")
         }
     }
 

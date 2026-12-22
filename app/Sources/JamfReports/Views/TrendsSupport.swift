@@ -495,7 +495,7 @@ struct TrendsAIInsightCard: View {
                 label: { $0.displayLabel(
                     benchmarkLabel: benchmarkLabel, edrAgentName: edrAgentName,
                     complianceIsProxy: trendStore.latestComplianceIsProxy,
-                    staleDays: staleDays) }) }
+                    staleDays: staleDays, agentNames: metrics.compactMap(\.agentName)) }) }
         }
     }
 }

@@ -68,6 +68,20 @@ final class CompliancePostureBaselineConfigTests: XCTestCase {
             snapshot: .failed(.folderNotUsed), baselines: baselines))
     }
 
+    /// A baseline is named in config.yaml, which a peer on a shared workspace writes; the screen
+    /// and its accessibility labels read `displayName`, not the name as the file has it.
+    func testABaselineNamedWithHiddenCharactersShowsWithoutThem() {
+        let result = MSCPComplianceService.BaselineResult(
+            name: "CIS\u{1B}[2J\u{202E}Level 1\nsecond line", failuresCountColumn: "failures",
+            bands: [], noDataCount: 0, totalDevices: 0, compliancePct: nil)
+        let hidden = CharacterSet.controlCharacters.union(.newlines)
+        XCTAssertFalse(result.displayName.unicodeScalars.contains { hidden.contains($0) },
+                       result.displayName)
+        XCTAssertTrue(result.displayName.hasPrefix("CIS"), result.displayName)
+        XCTAssertTrue(result.name.unicodeScalars.contains { hidden.contains($0) },
+                      "set up: the name as the file has it holds the characters")
+    }
+
     func testNoConfigAndAConfigWithNoBaselinesAreNotUnreadable() throws {
         _ = try workspace(config: nil)
         XCTAssertFalse(CompliancePostureView.loadBaselineOutcome(profile: profile).configUnreadable)
