@@ -186,8 +186,9 @@ final class DefaultsClassScanTests: XCTestCase {
     }
 
     /// The calls on a `UserDefaults` that `InMemoryDefaults` does not answer (it answers every read
-    /// and write of a key): from a test they would reach the suite it is bound to or the shared
-    /// domain. The app makes none; the one `removePersistentDomain` is on a preview-local suite.
+    /// and write of a key; the persistent-domain calls stop the test): from a test the others would
+    /// reach the suite it is bound to or the shared domain. The app makes none; the one
+    /// `removePersistentDomain` is on a preview-local suite.
     private static let unansweredCalls = try! NSRegularExpression(
         pattern: #"\.(persistentDomain|volatileDomain|volatileDomainNames|persistentDomainNames"#
             + #"|addSuite|removeSuite|setVolatileDomain|removeVolatileDomain"#

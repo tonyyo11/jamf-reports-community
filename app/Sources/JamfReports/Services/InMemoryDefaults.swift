@@ -8,7 +8,10 @@ import Foundation
 /// Every typed form the app and its tests use is overridden, so none depends on how Foundation
 /// routes it. `super` is bound to a suite named by a temporary path, so a method this class does
 /// not override reads that, never the test tool's shared domain. `register(defaults:)` and the
-/// persistent-domain calls are not used on `AppSupport.defaults`; the first stops the test.
+/// persistent-domain calls are not used on `AppSupport.defaults`; each stops the test, so none
+/// passes as a silent no-op. A value is kept as given: the real store rejects one that is not a
+/// property list and keeps a URL as archived bytes, so a test cannot show that a write would be
+/// refused here.
 class InMemoryDefaults: UserDefaults, @unchecked Sendable {  // not final: a test forces keys
     private let lock = NSLock()
     private var values: [String: Any] = [:]  // guarded by `lock`
@@ -28,6 +31,18 @@ class InMemoryDefaults: UserDefaults, @unchecked Sendable {  // not final: a tes
 
     override func register(defaults registrationDictionary: [String: Any]) {
         preconditionFailure("InMemoryDefaults does not support register(defaults:)")
+    }
+
+    override func persistentDomain(forName domainName: String) -> [String: Any]? {
+        preconditionFailure("InMemoryDefaults does not support persistentDomain(forName:)")
+    }
+
+    override func setPersistentDomain(_ domain: [String: Any], forName domainName: String) {
+        preconditionFailure("InMemoryDefaults does not support setPersistentDomain(_:forName:)")
+    }
+
+    override func removePersistentDomain(forName domainName: String) {
+        preconditionFailure("InMemoryDefaults does not support removePersistentDomain(forName:)")
     }
 
     override func set(_ value: Bool, forKey key: String) { set(value as Any, forKey: key) }
