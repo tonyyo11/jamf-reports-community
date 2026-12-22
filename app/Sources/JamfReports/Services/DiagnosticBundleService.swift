@@ -799,7 +799,8 @@ enum DiagnosticBundleService {
         profile: String,
         configURL: URL = ProfileService.jamfCLIConfigFileURL(),
         proxy: SystemProxy.Reading = SystemProxy.current(),
-        connections: ConnectionStore = ConnectionStore()
+        connections: ConnectionStore = ConnectionStore(),
+        includingTimestampAuthority: Bool = true
     ) -> [String] {
         (ProfileService.readConfigFile(at: configURL) ?? []).flatMap { entry in
             entry.url.map(hostForms(ofURL:)) ?? []
@@ -807,7 +808,8 @@ enum DiagnosticBundleService {
             // The Jamf Pro host a Platform profile reaches: a custom domain the jamfcloud
             // pattern misses.
             member.jamfProURL.map(hostForms(ofURL:)) ?? []
-        } + timestampAuthorityHosts(profile: profile) + proxyHosts(proxy)
+        } + (includingTimestampAuthority ? timestampAuthorityHosts(profile: profile) : [])
+            + proxyHosts(proxy)
     }
 
     /// The path components of each URL `profile` reaches (its jamf-cli config entry and any

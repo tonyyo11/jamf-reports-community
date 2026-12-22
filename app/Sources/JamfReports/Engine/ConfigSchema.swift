@@ -104,6 +104,25 @@ enum ConfigSchema {
         return String(text.prefix(displayCharacterCap - 1)) + "…"
     }
 
+    /// `displayText` for each name of a list a person picks from, keyed by the raw name, with
+    /// names that read the same once cut or stripped told apart by " (2)", " (3)" in list order.
+    /// A picker tags the raw name, so two labels that look alike would write different names.
+    static func distinctDisplayTexts(_ names: [String]) -> [String: String] {
+        var labels: [String: String] = [:]
+        var used = Set<String>()
+        for name in names where labels[name] == nil {
+            let shown = displayText(name)
+            var label = shown
+            var place = 1
+            while !used.insert(label).inserted {
+                place += 1
+                label = "\(shown) (\(place))"
+            }
+            labels[name] = label
+        }
+        return labels
+    }
+
     /// Longest value `fullDisplayText` shows, in Unicode scalars: PATH_MAX, since a longer
     /// folder cannot be opened.
     static let fullDisplayScalarCap = 1024

@@ -361,11 +361,16 @@ final class UnreadableSecurityFolderTests: XCTestCase {
         XCTAssertTrue(SecurityPostureView.showsCollectNowBanner(.empty))
         let failed = CompliancePostureService.Snapshot.failed(.unreadable)
         XCTAssertFalse(CompliancePostureView.showsCollectNowBanner(failed))
-        XCTAssertFalse(CompliancePostureView.showsProxyNote(snapshot: failed, baselinesEmpty: true))
-        XCTAssertTrue(CompliancePostureView.showsProxyNote(
-            snapshot: .empty, baselinesEmpty: true))
         XCTAssertFalse(CompliancePostureView.showsProxyNote(
-            snapshot: .empty, baselinesEmpty: false))
+            snapshot: failed, baselinesEmpty: true, baselinesUnread: false))
+        XCTAssertTrue(CompliancePostureView.showsProxyNote(
+            snapshot: .empty, baselinesEmpty: true, baselinesUnread: false))
+        XCTAssertFalse(CompliancePostureView.showsProxyNote(
+            snapshot: .empty, baselinesEmpty: false, baselinesUnread: false))
+        // Baselines the config names or the results file holds, but that could not be read, are
+        // not "no baselines": the card would tell a reader to configure what is already set up.
+        XCTAssertFalse(CompliancePostureView.showsProxyNote(
+            snapshot: .empty, baselinesEmpty: true, baselinesUnread: true))
     }
 
     func testTheScoringHeaderMakesNoClaimAboutAListItCouldNotRead() {

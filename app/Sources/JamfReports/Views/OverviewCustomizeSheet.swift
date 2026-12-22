@@ -215,7 +215,8 @@ struct OverviewCustomizeSheet: View {
             benchmarkLabel: workspace.complianceBenchmarkLabel,
             edrAgentName: workspace.edrAgentName,
             complianceIsProxy: complianceIsProxy,
-            staleDays: workspace.configState.staleRule.days
+            staleDays: workspace.configState.staleRule.days,
+            agentNames: workspace.agentMetrics.compactMap(\.agentName)
         )
         let isOn = Binding<Bool>(
             get: { shown.contains(metric) },

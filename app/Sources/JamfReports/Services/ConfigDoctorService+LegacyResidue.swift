@@ -62,7 +62,7 @@ extension ConfigDoctorService {
             if let date, date > (newest ?? .distantPast) { newest = date }
         }
         guard count > 0 || unreadable > 0 else { return [] }
-        let place = ConfigSchema.displayText(choice.place)
+        let place = ConfigSchema.displayText(choice.screenPlace)
         return [DoctorRow(
             id: "backup.pro_on_shared_storage", severity: .warn,
             title: L("Jamf Pro backups on shared storage"),

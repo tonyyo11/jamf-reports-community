@@ -460,6 +460,18 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         XCTAssertTrue(row?.detail.contains("+1 more") == true)
     }
 
+    /// Dropbox names the Mac that lost the race inside the copy's name, so the row hands that
+    /// name to the mask like any other name from a file.
+    func testAConflictCopyNamesTheMacForTheMask() {
+        let rows = ConfigDoctorService.evaluateCloudStorage(inputs(
+            workspace: local("prod"),
+            conflicts: ["summary (Fabrikam Mac\u{2019}s conflicted copy 2026-08-20).json",
+                        "computers (Bob's iMac's conflicted copy 2026-08-21).json",
+                        "config copy.yaml"]))
+        let row = rows.first { $0.id == "cloud.conflicts" }
+        XCTAssertEqual(row?.names, ["Fabrikam Mac", "Bob's iMac"])
+    }
+
     /// With coordination on, an occasional conflict copy is expected overlap
     /// rather than evidence of an unknown writer — so it drops to a suggestion
     /// and the advice changes from "find the other writer" to "space the runs".

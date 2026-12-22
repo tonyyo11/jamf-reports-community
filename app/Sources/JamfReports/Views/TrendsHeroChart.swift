@@ -489,22 +489,24 @@ struct TrendsHeroChart: View {
     static func mscpBaselinePicker(
         names: [String], selected: String?, select: @escaping (String) -> Void
     ) -> some View {
-        Menu {
+        let labels = ConfigSchema.distinctDisplayTexts(names)
+        func label(_ name: String) -> String { labels[name] ?? ConfigSchema.displayText(name) }
+        return Menu {
             ForEach(names, id: \.self) { name in
                 Button {
                     select(name)
                 } label: {
                     if name == selected {
-                        Label(ConfigSchema.displayText(name), systemImage: "checkmark")
+                        Label(label(name), systemImage: "checkmark")
                     } else {
-                        Text(ConfigSchema.displayText(name))
+                        Text(label(name))
                     }
                 }
             }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "list.bullet.indent").font(.system(size: 10, weight: .semibold))
-                Text(selected.map(ConfigSchema.displayText) ?? L("Baseline"))
+                Text(selected.map(label) ?? L("Baseline"))
                     .font(.callout.weight(.medium))
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
             }
@@ -523,7 +525,7 @@ struct TrendsHeroChart: View {
         .buttonStyle(.plain)
         .fixedSize()
         .accessibilityLabel("mSCP baseline")
-        .accessibilityValue(selected.map(ConfigSchema.displayText) ?? L("None selected"))
+        .accessibilityValue(selected.map(label) ?? L("None selected"))
         .help("Switch which compliance baseline this chart shows")
     }
 }

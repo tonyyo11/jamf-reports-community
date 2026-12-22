@@ -100,7 +100,7 @@ extension ConfigDoctorService {
             id: "protect.backup_synced_storage",
             severity: .suggest,
             title: L("Backups leave Jamf Protect out on this storage"),
-            detail: L("This workspace is \(choice.place). A Protect backup contains action configurations with request headers and data-forwarding settings, so backups here hold Jamf Pro only."),
+            detail: L("This workspace is \(choice.screenPlace). A Protect backup contains action configurations with request headers and data-forwarding settings, so backups here hold Jamf Pro only."),
             hint: L("If your organization's storage and access policy allows it, turn on \"Back up Jamf Protect in this folder\" in Backups (\(key)).")
         )]
     }
@@ -294,7 +294,7 @@ extension ConfigDoctorService {
         }
         return [DoctorRow(
             id: "backup.pro_synced_storage", severity: .suggest, title: title,
-            detail: L("This workspace is \(choice.place). \(secrets) \(consequence)"), hint: hint)]
+            detail: L("This workspace is \(choice.screenPlace). \(secrets) \(consequence)"), hint: hint)]
     }
 
     /// One `.fail` row for a workspace whose profile is an organization-level Platform

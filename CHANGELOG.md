@@ -334,6 +334,26 @@ versions in this repository map to git tags.
 - The HTML report no longer says the audit was not read when the newest audit file is a clean list and only an older one, saved under the other audit file name, is damaged.
 - A Jamf School device scan, a Security Cloud collect and the token check that could not reach the server were read as a rejected sign-in when jamf-cli reported the network failure only on its error output, so the next run did not try them again until Collect now. They are now an outage and are retried, and a dead run is called a sign-in rejection only when every call ended that way with no more specific cause.
 - Run History shows the log of a workspace whose folder is a link, instead of an empty one.
+- `jamf-reports check` and `check --json` now hide the same names the diagnostic bundle hides: the other jamf-cli logins a workspace names and the prefix its report files start with. A `profiles.jamf_pro` that is not the workspace's own name is hidden there, in the bundle and in run records too.
+- `jamf-reports treat-as-shared` shows the webhook and time-stamp authority hosts and the logins it asks you to review as config.yaml has them, not as placeholders. Your Mac user name and the other workspaces' names stay hidden.
+- The `jamf-reports check --profile` command that `treat-as-shared` suggests quotes a profile name that needs it, as the app's screens do.
+- `check`, `check --json`, `school-check` and `treat-as-shared` hide a Mac user name or a host in a profile name they refuse.
+- A finding's `id` in `check --json` keeps a name with a control character apart from one that contains the text of its escape (`\u001b`): a backslash in an id is now written twice.
+- The `profile` field of `jamf-reports check --json` is hidden like the text lines are, and a finding's `id` keeps its fixed words (`shared_config.drift`) when a login or file prefix in config.yaml spells one of them.
+- `jamf-reports check` and `school-check` say the workspaces folder is not available, and Config Doctor says the same, when a custom workspaces folder is on a volume that is not mounted; they told you to check the spelling of `--profile`.
+- Compliance Posture no longer tells you to configure a Compliance extension attribute beside the note that its mSCP baselines could not be read.
+- Extension Attributes shows attribute names without control characters and cut to length, as the other screens do.
+- The note under a score that counts only a few Macs reads "is of the 1 that was counted" or "judged" for one Mac, not "the 1 that were".
+- The shared-folder sentences in the consent dialog and Config Doctor name the kind of folder in your language.
+- The Spanish and Italian messages that say a folder is not used, and the other second-person texts beside them, use the formal register of the rest of the app.
+- A finding's `id` in `check --json` keeps its fixed words (`shared_config.drift`) whichever other workspace on this Mac is named like one. Only the name a finding is about, an extension attribute, security agent or baseline, is hidden in its `id`.
+- Two agents or baselines whose long names start the same no longer read the same once cut to length: the later one gets ` (2)`, in the Trends metric pickers and legend, the Overview cards, Present, the AI summary and the Config score pickers.
+- The German, Italian and Brazilian Portuguese texts about a workspace merge say "Arbeitsbereich", "spazio di lavoro" and "espaço de trabalho" like the rest of the app, and a few more Italian and Spanish lines that spoke to you informally use the formal register.
+- The Backups screen and Config Doctor name where a shared backup folder is ("in a shared workspace", "in a folder a sync tool manages", or a cloud service) in your language, as the other shared-folder sentences do.
+- A finding's `id` in `check --json` hides a name that starts with a combining mark, a zero-width joiner or a variation selector, and a name that matches another workspace only once those are removed, as the finding's title already did.
+- `jamf-reports check` hides the Mac name Dropbox puts in the name of a sync-conflict copy.
+- The Config score's agent picker numbers two look-alike agents ` (2)` in the same order as the Trends and Overview labels, so one agent never has two labels.
+- In `check --json`, the placeholder that hides a name in a finding's `id` is new on every run, so two outputs shared apart cannot be matched to one name; the wiki's Command Line page says so.
 - Shared logs hide the whole profile name on a plan line, even one that contains the line's own words.
 - Adding a workspace under a linked workspaces folder now says why it cannot and where to choose another folder.
 - A report saved under another of its names (`computers-list`, `device_compliance`, `inventory_summary`, the patch and update failure scans) is now read from the same file by the daily summary, the workbook, the HTML report and the stale-recount, the newest across the names. Before, the HTML report could show an older failure list as current after a clean scan, and the summary could take a figure from an earlier day; a newest file that cannot be read is now said, not skipped for an older one.

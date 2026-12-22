@@ -167,8 +167,17 @@ enum ProBackup {
     /// Mac backs Jamf Pro up there. Nil when the storage is local or the profile is not Jamf
     /// Pro. Probes the volume, so call it off the main actor.
     struct SyncedStorageChoice: Sendable, Equatable {
+        /// English, for logs and run reasons.
         let place: String
         let setting: Setting
+        /// The place in the reader's language, for a sentence on screen.
+        let screenPlace: String
+
+        init(place: String, setting: Setting, screenPlace: String? = nil) {
+            self.place = place
+            self.setting = setting
+            self.screenPlace = screenPlace ?? place
+        }
     }
 
     /// What a backup of `profile` would do with Jamf Pro right now, read from the inputs the
@@ -210,17 +219,18 @@ enum ProBackup {
                 .isConfirmedProtectOnly(
                     workspace: profile, appSupport: appSupport, persist: persist),
               let workspace = ProfileService.workspaceURL(for: profile),
-              let place = BackupMaintenance.sharedStorageDescription(
+              let place = BackupMaintenance.sharedStoragePlace(
                 workspace.appendingPathComponent("backups", isDirectory: true),
                 profile: profile, volumeIsLocal: CloudStorage.isOnLocalVolume,
                 pinnedIsShared: true, appSupport: appSupport)
         else { return nil }
         return SyncedStorageChoice(
-            place: place,
+            place: place.log,
             setting: decodeFailure != nil ? .configUnreadable
                 : SharedConfigPin.proBackupSetting(
                 config?.backup?.proOnSyncedStorage, profile: profile, appSupport: appSupport,
-                persist: persist))
+                persist: persist),
+            screenPlace: place.screen)
     }
 }
 
