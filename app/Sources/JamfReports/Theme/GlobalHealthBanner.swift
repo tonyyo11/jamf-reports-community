@@ -592,6 +592,23 @@ private extension AutomationHealthIssue {
         .preferredColorScheme(.dark)
 }
 
+#Preview("schedules.json could not be read, background item off") {
+    GlobalHealthBanner(
+        freshnessIssues: [],
+        automationIssues: [
+            AutomationHealthIssue(
+                label: AutomationHealth.tickerLabel, displayName: "Background item disabled",
+                kind: .tickerDisabled, isMulti: true, profile: "",
+                expectedFire: nil, lastRunFinishedAt: nil)
+        ],
+        isRemediating: false,
+        scheduleStoreUnreadable: ScheduleStore.ReadFailure(failure: nil).errorDescription,
+        onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
 /// The longest reason, in German for its length (a preview shows English).
 #Preview("schedules.json could not be read, German text") {
     GlobalHealthBanner(
