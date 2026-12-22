@@ -189,7 +189,9 @@ final class BinaryMissingTests: XCTestCase {
     /// One rule on the Devices list, Outreach, the HTML report and the workbook, judged on the
     /// merged Mac (the HTML and workbook halves are in `ManagementReadersMergedTests` and
     /// `ContactGapReportsTests`): never checked in, and either source calls it unmanaged. A row
-    /// with no managed flag of its own that only `device-compliance` calls unmanaged is that Mac.
+    /// with no managed flag of its own that only `device-compliance` calls unmanaged is that Mac;
+    /// this half pins what the Devices list and Outreach already did, and passes without the
+    /// change.
     func testAFlagLessRowOnlyComplianceCallsUnmanagedIsBinaryMissingOnDevicesAndOutreach() {
         let bare = computer("Bare", managed: nil, checkIn: nil)
         XCTAssertFalse(record(bare).isBinaryMissing, "set up: the row alone has no evidence")
@@ -208,6 +210,10 @@ final class BinaryMissingTests: XCTestCase {
         let records = merged(managed, complianceRow("Both", managed: false))
         XCTAssertEqual(records.map(\.managedState), ["Unmanaged"])
         XCTAssertEqual(records.map(\.isBinaryMissing), [true])
+        XCTAssertEqual(
+            StaleDeviceService.snapshot(
+                from: records, staleDays: 30, dataCollectedDate: Date()).binaryMissingCount,
+            1, "Outreach counts the merged Mac")
 
         let fromComputers = record(managed)
         let fromCompliance = DeviceInventoryService.recordFromCompliance(

@@ -82,8 +82,10 @@ struct FleetScope: Sendable, Equatable {
     /// it records a source). The Devices loader builds the same keys with the switch off
     /// (`UnmanagedKeys.make`), since it has read both files already and a store's facts outlive
     /// a switch change.
-    /// The Macs' managed state by the merge order of the Devices screen: the `computers` text
-    /// when it is not blank (parseable or not), else the `device-compliance` flag. A source the
+    /// The Macs' managed state: the `computers` text when it is not blank (parseable or not),
+    /// else the `device-compliance` flag. The Devices record merge (`BinaryMissing.settled`)
+    /// reads a Mac unmanaged when either source says so, which these keys do not: a Mac that
+    /// `computers` calls managed and compliance calls unmanaged is kept here. A source the
     /// caller could not read is nil, and nil when neither could be read: the figure then says so
     /// instead of counting zero Macs left out.
     func unmanagedKeys(
@@ -312,12 +314,12 @@ struct UnmanagedKeys: Sendable {
         unmanagedNoBinaryCount = zip(zip(macs, isPlaced).prefix(computers.count), computers)
             .filter { pair, row in
                 // The unmanaged test first: it is cheap, and the row's dates are decoded only
-                // for the few Macs that pass it.
+                // for the few Macs that pass it. Never-inventoried only matters to a Mac that
+                // reads as managed, which this count leaves out.
                 pair.1 && BinaryMissing.managed(pair.0.managedFlag.text) == false
                     && BinaryMissing.isMissing(
                         managedState: pair.0.managedFlag.text,
-                        neverCheckedIn: ComputerDates(item: row).checkIn == nil,
-                        neverInventoried: NeverInventoried.isNeverInventoried(computer: row))
+                        neverCheckedIn: ComputerDates(item: row).checkIn == nil)
             }.count
     }
 
