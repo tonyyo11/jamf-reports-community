@@ -76,7 +76,8 @@ struct GlobalHealthBanner: View {
         switch Self.primaryAction(
             freshness: freshnessIssues, canCollect: onCollectNow != nil,
             sharedConfig: sharedConfigKeys, firstSightReview: firstSightReviewKeys,
-            automationFolderRefused: automationFolderRefused, attention: attentionItems
+            automationFolderRefused: automationFolderRefused, attention: attentionItems,
+            automation: automationIssues
         ) {
         case .openBackups:
             return InlineBannerAction(
@@ -176,7 +177,8 @@ struct GlobalHealthBanner: View {
         sharedConfig: [String] = [],
         firstSightReview: [String] = [],
         automationFolderRefused: Bool = false,
-        attention: [AttentionItem] = []
+        attention: [AttentionItem] = [],
+        automation: [AutomationHealthIssue] = []
     ) -> PrimaryAction {
         // The Doctor-driven entries rank below failing kinds, so the button follows the headline.
         if !sharedConfig.isEmpty || automationFolderRefused,
@@ -195,7 +197,8 @@ struct GlobalHealthBanner: View {
         }
         if reviewLeads(
             freshness: freshness, sharedConfig: sharedConfig, firstSightReview: firstSightReview,
-            automationFolderRefused: automationFolderRefused, attention: attention) {
+            automationFolderRefused: automationFolderRefused, attention: attention,
+            automation: automation) {
             return .openConfigDoctor
         }
         return (canCollect && !freshness.isEmpty) ? .collectNow : .openAutomation
@@ -211,16 +214,17 @@ struct GlobalHealthBanner: View {
             && !freshness.contains { $0.kind == .failing }
     }
 
-    /// Whether the first-sight review is the headline: it ranks below failing and stale data,
-    /// the held keys, a linked automation folder and the "Needs attention" entry, since the
-    /// values it lists already work and a person answers it once.
+    /// Whether the first-sight review is the headline: it ranks below every other entry, since
+    /// the values it lists already work and a person answers it once. Any freshness issue (failing,
+    /// stale or never collected), a held key, a linked automation folder, a "Needs attention"
+    /// entry and any schedule issue outrank it.
     nonisolated static func reviewLeads(
         freshness: [DataFreshnessIssue], sharedConfig: [String], firstSightReview: [String],
-        automationFolderRefused: Bool, attention: [AttentionItem]
+        automationFolderRefused: Bool, attention: [AttentionItem],
+        automation: [AutomationHealthIssue] = []
     ) -> Bool {
         !firstSightReview.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
-            && attention.isEmpty
-            && !freshness.contains { $0.kind == .failing || ($0.kind == .stale && !$0.neverCollected) }
+            && attention.isEmpty && freshness.isEmpty && automation.isEmpty
     }
 
     /// The held keys' detail line, with the values waiting for review counted beside them.
@@ -332,19 +336,6 @@ struct GlobalHealthBanner: View {
                 detail: L("\(kindList(stale)) — a re-scan is needed")
             )
         }
-        // Values this Mac took at first sight work now; the entry asks for one answer in Config
-        // Doctor and ranks below everything that is failing, held, stale or logged.
-        if !firstSightReview.isEmpty {
-            let named = withOverflow(
-                firstSightReview.prefix(maxNamedKinds).joined(separator: ", "),
-                extra: firstSightReview.count - min(firstSightReview.count, maxNamedKinds))
-            return Headline(
-                icon: "list.bullet.clipboard",
-                tone: .info,
-                text: L("Shared config values to review on this Mac"),
-                detail: L("\(named) — in use now; review them in Config Doctor")
-            )
-        }
         if !neverCollected.isEmpty {
             return Headline(
                 icon: "clock",
@@ -380,6 +371,20 @@ struct GlobalHealthBanner: View {
                 tone: .warn,
                 text: text,
                 detail: automation.prefix(3).map(\.displayName).joined(separator: ", ")
+            )
+        }
+        // Values this Mac took at first sight work now; the entry asks for one answer in Config
+        // Doctor and ranks last: below everything that is failing, held, stale, logged, not
+        // collected yet, or a schedule that is off, overdue or failing.
+        if !firstSightReview.isEmpty {
+            let named = withOverflow(
+                firstSightReview.prefix(maxNamedKinds).joined(separator: ", "),
+                extra: firstSightReview.count - min(firstSightReview.count, maxNamedKinds))
+            return Headline(
+                icon: "list.bullet.clipboard",
+                tone: .info,
+                text: L("Shared config values to review on this Mac"),
+                detail: L("\(named) — in use now; review them in Config Doctor")
             )
         }
         return nil
