@@ -131,6 +131,7 @@ final class ScheduledRunRecorder: Sendable {
     /// file cannot be opened — the run proceeds without recording rather than failing.
     init?(
         workspace: URL, label: String, now: Date = Date(),
+        logins: RunRecordLogins? = nil,
         isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) }
     ) {
         // Reject labels that fail the LaunchAgent validation so a
@@ -138,7 +139,7 @@ final class ScheduledRunRecorder: Sendable {
         guard LaunchAgentWriter.isValidLabel(label) else { return nil }
         self.started = now
         self.label = label
-        self.logins = RunRecordLogins(workspace: workspace)
+        self.logins = logins ?? RunRecordLogins(workspace: workspace)
 
         // First, before any folder is made or re-moded: the run's own workspace setup refuses a
         // linked workspace too, but it runs after this record is opened.
@@ -181,6 +182,14 @@ final class ScheduledRunRecorder: Sendable {
         state.withLock { $0.handle = fh }
         Self.markRunInProgress(fh, label: label)
         record("[info] run started \(ISO8601Time.string(now)) for \(label)")
+    }
+
+    /// For a main-actor caller: config.yaml is read off the actor, since it may be a file a
+    /// synced folder has to fetch, and then the record opens.
+    @MainActor
+    static func opened(workspace: URL, label: String) async -> ScheduledRunRecorder? {
+        let logins = await Task.detached { RunRecordLogins(workspace: workspace) }.value
+        return ScheduledRunRecorder(workspace: workspace, label: label, logins: logins)
     }
 
     /// A run with no record never reaches Run History; the bundled agent's stderr goes nowhere,

@@ -23,7 +23,7 @@ final class DiagnosticRedactorPathTests: XCTestCase {
 
         XCTAssertTrue(text.contains(" is offline\n"), text)
         XCTAssertFalse(text.contains("Corp East"), text)
-        XCTAssertFalse(text.contains("/Contoso"), text)
+        XCTAssertFalse(text.contains("CloudStorage/OneDrive-Contoso"), text)
     }
 
     func testAHomePathWithSomethingInFrontIsNotThisHome() {
@@ -39,5 +39,44 @@ final class DiagnosticRedactorPathTests: XCTestCase {
 
         XCTAssertFalse(text.contains("jdoe"), text)
         XCTAssertTrue(text.contains("kept at ~/Jamf-Reports/acme"), text)
+    }
+
+    /// A seeded organisation name in a sync folder goes whole, whatever words it holds.
+    func testASeededNameInASyncFolderIsRemovedWhole() {
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(["Université de la Ville"])
+
+        let text = redactor.redactText(
+            "/Users/jdoe/Library/CloudStorage/OneDrive-Université de la Ville/Jamf-Reports")
+
+        XCTAssertFalse(text.contains("de la Ville"), text)
+        XCTAssertFalse(text.contains("Universit"), text)
+        XCTAssertTrue(text.hasSuffix("/Jamf-Reports"), text)
+    }
+
+    /// Punctuation may follow the name in a message; a longer name that starts with a seeded one
+    /// is still taken whole by the folder rule.
+    func testASeededNameBeforePunctuationIsRemovedAndALongerNameStaysWhole() {
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(["Acme health", "Contoso"])
+
+        let text = redactor.redactText(
+            "~/OneDrive - Acme health: denied\n~/OneDrive - Contoso-West/Jamf")
+
+        XCTAssertFalse(text.contains("health"), text)
+        XCTAssertFalse(text.contains("West"), text)
+        XCTAssertTrue(text.contains(": denied"), text)
+    }
+
+    /// Of two seeded names where one starts the other, the longer is the one taken.
+    func testTheLongerSeededNameInASyncFolderWins() {
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(["Université", "Université de la Ville", "Contoso"])
+
+        let text = redactor.redactText(
+            "~/OneDrive - Université de la Ville/a\n~/OneDrive - ContosoWest/b")
+
+        XCTAssertFalse(text.contains("de la Ville"), text)
+        XCTAssertFalse(text.contains("West"), text)
     }
 }

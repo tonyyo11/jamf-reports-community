@@ -90,24 +90,28 @@ enum RunHistoryService {
         // A link or FIFO planted at the log's name is refused; `isInsideLogsDir` has already
         // judged where the name leads.
         let maxBytes = 5 * 1024 * 1024
-        guard let (data, truncated) = try? BoundedFile.readTail(url, limit: maxBytes) else {
-            return []
-        }
-        let whole = BoundedFile.wholeLines(data, truncated: truncated)
-        guard let text = String(data: whole, encoding: .utf8) ??
-                         String(data: whole, encoding: .isoLatin1) else { return [] }
-
-        var lines: [CLIBridge.LogLine] = []
-        if truncated {
-            lines.append(.init(timestamp: Date(), level: .warn, text: "[truncated — showing tail]"))
-        }
         // Redact credential patterns before surfacing log lines to clipboard/file
         // exports or the Runs UI. jamf-cli should not echo secrets, but a future
         // debug-mode flag or upstream regression could; the on-disk file is left
         // untouched so admins still have the raw record for investigation.
-        // Redact the whole text in one pass so multi-line patterns (e.g. a bearer
-        // token split by a continuation line) are caught before splitting.
-        let redactedText = LogRedactor.redact(text)
+        // The whole text is redacted in one pass, before any cut, so multi-line patterns
+        // (e.g. a bearer token split by a continuation line) are caught.
+        guard let (data, truncated) = try? BoundedFile.redactedTail(
+            url, limit: maxBytes,
+            redact: { read in
+                LogRedactor.redact(
+                    String(data: read, encoding: .utf8)
+                        ?? String(data: read, encoding: .isoLatin1) ?? "")
+            })
+        else {
+            return [.init(timestamp: Date(), level: .warn, text: "[warn] this log could not be read")]
+        }
+
+        var lines: [CLIBridge.LogLine] = []
+        if truncated {
+            lines.append(.init(timestamp: Date(), level: .warn, text: BoundedFile.cutNotice))
+        }
+        let redactedText = String(decoding: data, as: UTF8.self)
         for line in redactedText.components(separatedBy: "\n") where !line.isEmpty {
             lines.append(.init(
                 timestamp: Date(),
@@ -214,7 +218,8 @@ enum RunHistoryService {
         guard let (data, _) = try? BoundedFile.readTail(url, limit: 1024) else {
             return (nil, nil, "")
         }
-        guard let text = String(data: data, encoding: .utf8) else { return (nil, nil, "") }
+        // Lossy: the cut can land inside a character, and the footer is on the last line.
+        let text = String(decoding: data, as: UTF8.self)
 
         // Exit code and duration come from the footer alone, never from a `\d+s` or an `exit N`
         // elsewhere in the tail: a cadence label in a `[skip] … not due` line once read as a

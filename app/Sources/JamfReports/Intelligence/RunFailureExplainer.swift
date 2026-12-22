@@ -65,13 +65,14 @@ struct RunFailureInput: Sendable {
         )
     }
 
-    /// Tail-truncate to `maxExcerptLines`, then apply the redaction a shared log gets: the
-    /// credential patterns plus the full-PII text pass (hostnames, emails, serials, usernames),
-    /// seeded with `profile`'s names, logins, IDs and server. Logs are the one AI input class
-    /// with residual PII risk, so every tier runs unconditionally.
+    /// The redaction a shared log gets, then the last `maxExcerptLines`: the credential patterns
+    /// plus the full-PII text pass (hostnames, emails, serials, usernames), seeded with
+    /// `profile`'s names, logins, IDs and server. Logs are the one AI input class with residual
+    /// PII risk, so every tier runs unconditionally. Cut first, and the line that names a secret
+    /// is gone.
     static func redactedExcerpt(from rawLog: String, profile: String?) -> String {
-        let tail = rawLog.components(separatedBy: "\n").suffix(maxExcerptLines)
-        return LogRedactor.redactedForSharing(tail.joined(separator: "\n"), profile: profile)
+        LogRedactor.redactedForSharing(rawLog, profile: profile)
+            .components(separatedBy: "\n").suffix(maxExcerptLines).joined(separator: "\n")
     }
 
     /// Prompt context for the model. Budgeting keeps the header and the NEWEST

@@ -58,6 +58,7 @@ final class DiagnosticRedactor {
     private var scopeIDRegex: NSRegularExpression?
     private var serverHostRegex: NSRegularExpression?
     private var workspaceNameRegex: NSRegularExpression?
+    private var loginRules: [RunRecordLogins] = []
 
     private let secretPatterns: [(NSRegularExpression, String)]
     private let hostnameURLRE: NSRegularExpression
@@ -69,7 +70,7 @@ final class DiagnosticRedactor {
     private let otherHomeRE: NSRegularExpression?
     /// The part of a sync folder's name after its provider, which often holds the organisation
     /// (`OneDrive-Contoso`, `~/OneDrive - Contoso`).
-    private let syncFolderRE: NSRegularExpression
+    private var syncFolderRE: NSRegularExpression
     private let ipv4RE: NSRegularExpression
     private let phoneE164RE: NSRegularExpression
     private let phoneNANPRE: NSRegularExpression
@@ -149,10 +150,7 @@ final class DiagnosticRedactor {
         self.otherHomeRE = home.count < 2 || home.hasPrefix("/Users/") ? nil : Self.mustCompile(
             #"(?<![A-Za-z0-9._-])"# + NSRegularExpression.escapedPattern(for: home)
                 + #"(?![A-Za-z0-9._-])"#)
-        // The name ends at a `/` or before a word that starts lowercase, which is the sentence's.
-        self.syncFolderRE = Self.mustCompile(
-            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)"#
-                + #"([^/"'\s]+(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
+        self.syncFolderRE = Self.syncFolderExpression(seeded: [])
         // The lookarounds keep a version such as `v1.2.3.4` or `1.2.3.4.5` out of the match.
         self.ipv4RE = Self.mustCompile(
             #"(?<![\w.\-])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"#
@@ -247,7 +245,8 @@ final class DiagnosticRedactor {
         // plan lines go first, so a name a seed also holds gets the one placeholder.
         out = redactPlanLogins(in: out)
         out = redactWorkspaceNames(in: out)
-        return out
+        // What the name seeds leave: a login too short to seed, or one that is a log word.
+        return loginRules.reduce(out) { $1.hiding(inText: $0) }
     }
 
     /// The two run-log lines that print a login, whatever its length or whether anything seeds
@@ -343,10 +342,29 @@ final class DiagnosticRedactor {
         })
     }
 
+    /// The sync folder rule. The name ends at a `/` or before a word that starts lowercase,
+    /// which is the sentence's; a seeded name there is taken whole, lowercase words and all.
+    private static func syncFolderExpression(seeded: [String]) -> NSRegularExpression {
+        let names = seeded.filter { $0.count >= 2 }.sorted { $0.count > $1.count }
+            .map(NSRegularExpression.escapedPattern(for:))
+        let first = names.isEmpty
+            ? #"[^/"'\s]+"#
+            : "(?:(?i:" + names.joined(separator: "|") + #")(?![\p{L}\p{N}_.\-])|[^/"'\s]+)"#
+        return mustCompile(
+            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)("# + first
+                + #"(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
+    }
+
+    /// The login rules a run record is written with, for text that did not pass through one.
+    func seedLoginRules(_ rules: [RunRecordLogins]) {
+        loginRules = rules
+    }
+
     /// Registers the workspace's profile name, as typed and as the app writes it in folder,
     /// label and file names. It is often the organisation's name, so it is removed wherever it
     /// appears, file names included.
     func seedWorkspaceNames(_ names: [String]) {
+        syncFolderRE = Self.syncFolderExpression(seeded: names)
         // A workspace name is often the organisation's, and short ones ("IT") are common.
         workspaceNameRegex = Self.boundedLiteralRegex(names, minLength: 2)
     }
@@ -428,9 +446,12 @@ final class DiagnosticRedactor {
             // Whole-word only: seeding "Main" must not cut into "Maintenance".
             let alternation = chunk.map { NSRegularExpression.escapedPattern(for: $0) }
                 .joined(separator: "|")
-            let pattern = "(?<![A-Za-z0-9])(?:\(alternation))(?![A-Za-z0-9])"
+            // A device named like a log word leaves the `[marker]` a line starts with.
+            let pattern = "(?<![A-Za-z0-9])(?!(?<=^\\[)(?:" + Self.leadingMarkers + ")\\])"
+                + "(?:\(alternation))(?![A-Za-z0-9])"
             do {
-                let regex = try NSRegularExpression(pattern: pattern)
+                let regex = try NSRegularExpression(
+                    pattern: pattern, options: .anchorsMatchLines)
                 chunks.append(regex)
             } catch {
                 // Seeding only augments free-text redaction; key-based and regex
@@ -937,6 +958,7 @@ enum DiagnosticBundleService {
             redactor?.seedWorkspaceNames(
                 [sources.workspaceName, profileSlug]
                     + LogRedactor.workspaceNameSeeds(profiles: [sources.cliProfile]))
+            redactor?.seedLoginRules([RunRecordLogins(profile: sources.cliProfile)])
         }
 
         let entries = try stageFiles(
@@ -1061,24 +1083,23 @@ enum DiagnosticBundleService {
         guard let url = sources.legacyCleanupLog,
               FileManager.default.fileExists(atPath: url.path) else { return [] }
         let arcname = LegacyResidueLog.fileName
-        guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
-            return [.skipped(path: arcname, reason: "could not read log")]
-        }
-        let data = redact
-            ? BoundedFile.wholeLines(tail.data, truncated: tail.truncated) : tail.data
-        var content = String(decoding: data, as: UTF8.self)
-        if redact {
-            content = hidingLegacyLabelProfiles(in: content)
+        let seeded: ((Data) -> String)? = redact ? { read in
             var seeds = sources.macProfiles
             if !sources.cliProfile.isEmpty {
                 seeds[sources.cliProfile] = ProfileSeeds(
                     scopeIDs: sources.scopeIDs, serverHosts: sources.serverHosts)
             }
-            content = LogRedactor.redactedForSharing(
-                content, profiles: seeds.keys.sorted(),
+            return LogRedactor.redactedForSharing(
+                hidingLegacyLabelProfiles(in: String(decoding: read, as: UTF8.self)),
+                profiles: seeds.keys.sorted(),
                 scopeIDs: { seeds[$0]?.scopeIDs ?? [] },
                 serverHosts: { seeds[$0]?.serverHosts ?? [] })
-        }
+        } : nil
+        guard let tail = try? BoundedFile.redactedTail(
+            url, limit: 5 * 1024 * 1024, redact: seeded)
+        else { return [.skipped(path: arcname, reason: "could not read log")] }
+        var content = String(decoding: tail.data, as: UTF8.self)
+        if tail.truncated { content = BoundedFile.cutNotice + "\n" + content }
         guard (try? writeText(content, to: staging.appendingPathComponent(arcname))) != nil else {
             return [.skipped(path: arcname, reason: "could not stage log")]
         }
@@ -1115,7 +1136,7 @@ enum DiagnosticBundleService {
         for case let url as URL in enumerator { urls.append(url) }
         urls.sort { $0.path < $1.path }
         var entries: [ManifestEntry] = []
-        var taken: Set<String> = []
+        var taken = TakenNames()
         for url in urls {
             let values = try? url.resourceValues(forKeys: Set(keys))
             if values?.isSymbolicLink == true { continue }
@@ -1126,15 +1147,20 @@ enum DiagnosticBundleService {
                 .map { entryName(String($0), redactor: redactor) }.joined(separator: "/"),
                 in: &taken)
             // The tail of a log past the limit, as Run History reads it, not a skipped file.
-            guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
+            // Same chain as LogRedactor.redactedForSharing, so shared and bundled logs match.
+            let chain: ((Data) -> String)? = redactor.map { redactor in
+                { read in
+                    redactor.redactText(LogRedactor.redact(String(decoding: read, as: UTF8.self)))
+                }
+            }
+            guard let tail = try? BoundedFile.redactedTail(
+                url, limit: 5 * 1024 * 1024, redact: chain)
+            else {
                 entries.append(.skipped(path: arcname, reason: "could not read log"))
                 continue
             }
-            let data = redactor == nil
-                ? tail.data : BoundedFile.wholeLines(tail.data, truncated: tail.truncated)
-            var content = String(decoding: data, as: UTF8.self)
-            // Same chain as LogRedactor.redactedForSharing, so shared and bundled logs match.
-            if let redactor { content = redactor.redactText(LogRedactor.redact(content)) }
+            var content = String(decoding: tail.data, as: UTF8.self)
+            if tail.truncated { content = BoundedFile.cutNotice + "\n" + content }
             if (try? writeText(content, to: staging.appendingPathComponent(arcname))) == nil {
                 entries.append(.skipped(path: arcname, reason: "could not stage log"))
                 continue
@@ -1159,7 +1185,7 @@ enum DiagnosticBundleService {
         let summaries = FileManager.sortedBySnapshotAge(selectable, newestFirst: true) { $0 }
             .prefix(limit)
         var entries: [ManifestEntry] = []
-        var taken: Set<String> = []
+        var taken = TakenNames()
         for url in summaries {
             let arcname = unused(
                 "summaries/" + entryName(url.lastPathComponent, redactor: redactor), in: &taken)
@@ -1485,14 +1511,34 @@ enum DiagnosticBundleService {
 
     /// `name`, or `name-2`, `name-3`, ... when an entry already has it (the staging volume may
     /// ignore case): two names whose secrets redact to one word must not overwrite each other.
-    private static func unused(_ name: String, in taken: inout Set<String>) -> String {
-        var candidate = name
-        var number = 1
-        while !taken.insert(candidate.lowercased()).inserted {
-            number += 1
-            candidate = "\(name)-\(number)"
+    private static func unused(_ name: String, in taken: inout TakenNames) -> String {
+        let parts = name.split(separator: "/").map(String.init)
+        var path = ""
+        for (index, part) in parts.enumerated() {
+            let leaf = index == parts.count - 1
+            var candidate = path + part
+            var number = 1
+            while taken.files.contains(candidate.lowercased())
+                || (leaf && taken.folders.contains(candidate.lowercased()))
+            {
+                number += 1
+                candidate = "\(path)\(part)-\(number)"
+            }
+            if leaf {
+                taken.files.insert(candidate.lowercased())
+            } else {
+                taken.folders.insert(candidate.lowercased())
+            }
+            path = candidate + "/"
         }
-        return candidate
+        return String(path.dropLast())
+    }
+
+    /// The entry names a bundle holds so far, files and the folders above them, case-folded: two
+    /// raw names that redact alike must not take one place as a file and as a folder.
+    private struct TakenNames {
+        var files: Set<String> = []
+        var folders: Set<String> = []
     }
 
     /// A data-folder name as a redacted bundle's entry and manifest carry it: one placeholder for

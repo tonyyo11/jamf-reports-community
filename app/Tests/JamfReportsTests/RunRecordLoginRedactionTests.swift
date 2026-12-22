@@ -4,22 +4,27 @@ import XCTest
 /// A run record on a shared workspace is read by the other Macs, so the logins a workspace's
 /// products use besides its own are hidden where the record is written, whatever their length
 /// and whether the word is one the logs use.
+@MainActor
 final class RunRecordLoginRedactionTests: XCTestCase {
     private var root: URL!
+    private var xdgBefore: String?
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        let folder = FileManager.default.temporaryDirectory
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-record-login-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        root = folder
-        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        // Shared text seeds from the jamf-cli config: an empty one here, never this Mac's.
+        xdgBefore = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
+        setenv("XDG_CONFIG_HOME", root.path, 1)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        try super.tearDownWithError()
+        if let xdgBefore { setenv("XDG_CONFIG_HOME", xdgBefore, 1) } else {
+            unsetenv("XDG_CONFIG_HOME")
+        }
+        try? FileManager.default.removeItem(at: root)
     }
 
     /// The text of a finished record holding `lines`, in a workspace `ws-name` whose config.yaml
@@ -58,8 +63,9 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertFalse(text.contains("for abc"), text)
         XCTAssertFalse(text.contains("for collect"), text)
         XCTAssertFalse(text.contains("'exit'"), text)
-        XCTAssertTrue(text.contains("[info] collecting patch-software for REDACTED_LOGIN"), text)
-        XCTAssertTrue(text.contains("collecting protect-alerts for REDACTED_LOGIN"), text)
+        XCTAssertTrue(
+            text.contains("[info] collecting patch-software for REDACTED_PLATFORM_LOGIN"), text)
+        XCTAssertTrue(text.contains("collecting protect-alerts for REDACTED_PROTECT_LOGIN"), text)
     }
 
     /// The marker, the workspace's own name and a longer word are not a login.
@@ -92,9 +98,10 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             config: "profiles:\n  jamf_pro: ws-name\n  protect: protect\n  platform: pro\n"
                 + "  security_cloud: error\n")
 
-        XCTAssertTrue(text.contains("running protect collect for REDACTED_LOGIN"), text)
         XCTAssertTrue(
-            text.contains("Jamf Pro refused (profile REDACTED_LOGIN): error: 401"), text)
+            text.contains("running protect collect for REDACTED_PROTECT_LOGIN"), text)
+        XCTAssertTrue(
+            text.contains("Jamf Pro refused (profile REDACTED_PLATFORM_LOGIN): error: 401"), text)
     }
 
     /// A login is not found inside a host name or a longer name, only a word a sentence ends on.
@@ -104,7 +111,8 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             config: "profiles:\n  jamf_pro: ws-name\n  protect: acme\n")
 
         XCTAssertTrue(
-            text.contains("acme.jamfcloud.com and acme_eu: no access for REDACTED_LOGIN."), text)
+            text.contains("acme.jamfcloud.com and acme_eu: no access for REDACTED_PROTECT_LOGIN."),
+            text)
     }
 
     /// jamf-cli writes its own bracketed words, and a printed login is cut at 60 characters.
@@ -121,6 +129,8 @@ final class RunRecordLoginRedactionTests: XCTestCase {
 
         XCTAssertFalse(text.contains("acme-protect"), text)
         XCTAssertFalse(text.contains("qqqqqqqqqq"), text)
+        XCTAssertTrue(text.contains("[REDACTED_PROTECT_LOGIN] token expired"), text)
+        XCTAssertTrue(text.contains("(profile REDACTED_PLATFORM_LOGIN)"), text)
     }
 
     /// The attention items other Macs read from a status file hide the same logins.
@@ -132,7 +142,139 @@ final class RunRecordLoginRedactionTests: XCTestCase {
 
         let message = AttentionItem.sanitized("profile 'abc' not found", profile: "ws-name")
 
-        XCTAssertFalse(message.contains("abc"), message)
+        XCTAssertEqual(message, "profile 'REDACTED_PROTECT_LOGIN' not found")
+    }
+
+    /// A short login is often an ordinary word too: only a line that names it hides it, and
+    /// only as written.
+    func testAShortLoginThatIsAWordLeavesOrdinaryWords() throws {
+        let text = try record(
+            [
+                "[warn] did not read it; waiting for it to finish",
+                "[info] collecting protect-alerts for IT",
+            ], config: "profiles:\n  jamf_pro: ws-name\n  protect: IT\n")
+
+        XCTAssertTrue(text.contains("did not read it; waiting for it to finish"), text)
+        XCTAssertTrue(
+            text.contains("collecting protect-alerts for REDACTED_PROTECT_LOGIN"), text)
+    }
+
+    /// The placeholder names the product, so what stood there can be read back from config.yaml
+    /// and two products run as one login show as one.
+    func testEachPlaceholderNamesItsProducts() throws {
+        let text = try record(
+            ["[info] as acme-edr", "[info] as acme-api"],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: acme-edr\n"
+                + "  platform: acme-api\n  security_cloud: acme-api\n")
+
+        XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
+        XCTAssertTrue(text.contains("as REDACTED_PLATFORM_SECURITY_CLOUD_LOGIN"), text)
+    }
+
+    private func workspace(config: String) throws -> URL {
+        let workspace = root.appendingPathComponent("ws-name", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try config.write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        return workspace
+    }
+
+    /// What leaves the Mac hides what a record hides, on every line.
+    func testSharedTextHidesAShortLogin() throws {
+        _ = try workspace(config: "profiles:\n  jamf_pro: ws-name\n  protect: abc\n")
+
+        let shared = LogRedactor.redactedForSharing(
+            "[info] started\n[error] profile 'abc' not found\n[warn] retry for abc",
+            profile: "ws-name", scopeIDs: { _ in [] }, serverHosts: { _ in [] })
+
+        XCTAssertEqual(
+            shared, "[info] started\n[error] profile 'REDACTED_PROTECT_LOGIN' not found\n"
+                + "[warn] retry for REDACTED_PROTECT_LOGIN")
+    }
+
+    /// A record an earlier build wrote still holds the login; the bundle hides it.
+    func testABundledLogHidesAShortLogin() throws {
+        let workspace = try workspace(
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: abc\n")
+        let logs = workspace.appendingPathComponent("automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        try Data("[error] profile 'abc' not found\n".utf8)
+            .write(to: logs.appendingPathComponent("earlier.log"))
+        let out = root.appendingPathComponent("out", isDirectory: true)
+        let sources = DiagnosticBundleService.Sources(
+            workspaceName: "ws-name", workspaceRoot: workspace, logsDir: logs,
+            summariesDir: workspace.appendingPathComponent("summaries"),
+            configURL: workspace.appendingPathComponent("config.yaml"),
+            dataDir: workspace.appendingPathComponent("jamf-cli-data"), cliProfile: "ws-name")
+
+        let zip = try DiagnosticBundleService.buildBundle(
+            sources: sources, outputDir: out, profileSlug: "ws-name", options: .init(), now: Date())
+
+        let unpacked = root.appendingPathComponent("unpacked", isDirectory: true)
+        let ditto = Process()
+        ditto.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        ditto.arguments = ["-x", "-k", zip.path, unpacked.path]
+        try ditto.run()
+        ditto.waitUntilExit()
+        let log = try String(
+            contentsOf: unpacked.appendingPathComponent("logs/earlier.log"), encoding: .utf8)
+        XCTAssertEqual(log, "[error] profile 'REDACTED_PROTECT_LOGIN' not found\n")
+    }
+
+    /// Run History reads the refusal line by its exact text, so no login rewrites it.
+    func testTheRefusalLineKeepsItsWordsWhenALoginIsOneOfThem() throws {
+        let text = try record(
+            [ScheduledRunRecorder.refusedLine, "[info] as guard"],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: guard\n")
+
+        XCTAssertTrue(text.contains(ScheduledRunRecorder.refusedLine), text)
+        XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
+    }
+
+    /// The app's collect reads the list off the main actor before it opens the record.
+    func testAnAppCollectRecordHidesTheLogin() async throws {
+        let folder = try workspace(
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: acme-edr\n")
+
+        _ = try await WorkspaceStore.recordingCollect(
+            profile: "ws-name", honesty: CollectHonestyWatcher()
+        ) { onLine in
+            onLine(.init(timestamp: Date(), level: .info, text: "[info] as acme-edr"))
+            return 0
+        }
+
+        let logs = folder.appendingPathComponent("automation/logs")
+        let file = try XCTUnwrap(
+            FileManager.default.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "log" })
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
+    }
+
+    func testAShortLoginIsHiddenAfterAColonToo() throws {
+        let text = try record(
+            ["[info] profile: abc", "[info] login: abc"],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: abc\n")
+
+        XCTAssertTrue(text.contains("profile: REDACTED_PROTECT_LOGIN"), text)
+        XCTAssertTrue(text.contains("login: REDACTED_PROTECT_LOGIN"), text)
+    }
+
+    func testASchoolLoginLeftInAProWorkspaceIsNamedAsSchools() throws {
+        let text = try record(
+            ["[info] as abc"], config: "school_cli:\n  enabled: true\n  profile: abc\n")
+
+        XCTAssertTrue(text.contains("as REDACTED_SCHOOL_LOGIN"), text)
+    }
+
+    /// A login that starts a longer one never takes part of it.
+    func testTheLongerOfTwoLoginsIsHiddenWhole() throws {
+        let text = try record(
+            ["[info] as acme eu"],
+            config: "profiles:\n  jamf_pro: ws-name\n  protect: acme\n  platform: acme eu\n")
+
+        XCTAssertTrue(text.contains("as REDACTED_PLATFORM_LOGIN"), text)
+        XCTAssertFalse(text.contains(" eu"), text)
     }
 
     /// A pinned login that config.yaml no longer names is still the one this Mac uses.
@@ -144,7 +286,8 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         let appSupport = root.appendingPathComponent(".app-support", isDirectory: true)
         try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
         let pin = try XCTUnwrap(SharedConfigPin.current(
-            fromYAML: "profiles:\n  jamf_pro: ws-name\n  protect: pinned-protect\n",
+            fromYAML: "profiles:\n  jamf_pro: ws-name\n  protect: pinned-protect\n"
+                + "  platform: abc\n",
             profile: "ws-name"))
         try SharedConfigPin.save(pin, profile: "ws-name", appSupport: appSupport)
 
@@ -152,5 +295,10 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             .seedLogins(workspace: "ws-name")
 
         XCTAssertTrue(logins.contains("pinned-protect"), "\(logins)")
+        let shared = LogRedactor.redactedForSharing(
+            "[info] as pinned-protect, then as abc", profile: "ws-name",
+            scopeIDs: { _ in [] }, serverHosts: { _ in [] })
+        XCTAssertFalse(shared.contains("pinned-protect"), shared)
+        XCTAssertTrue(shared.hasSuffix("then as REDACTED_PLATFORM_LOGIN"), shared)
     }
 }

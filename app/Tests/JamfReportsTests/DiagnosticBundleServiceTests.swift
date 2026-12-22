@@ -19,6 +19,23 @@ final class DiagnosticBundleServiceTests: XCTestCase {
 
     // MARK: - Secrets (always-on)
 
+    /// A device named like a log marker leaves the marker a line starts with.
+    func testAHarvestedNameSpelledLikeAMarkerLeavesTheMarker() throws {
+        let data = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: data) }
+        try Data(#"[{"computerName": "partial"}]"#.utf8)
+            .write(to: data.appendingPathComponent("computers.json"))
+        let redactor = DiagnosticRedactor()
+        redactor.seedFromWorkspace(data)
+
+        // The second line: a marker is only one at the start of a line, not of the text.
+        let out = redactor.redactText("started\n[partial] partial did not report")
+
+        XCTAssertTrue(out.hasPrefix("started\n[partial] "), out)
+        XCTAssertFalse(out.components(separatedBy: "[partial] ").last?.contains("partial") ?? true,
+                       out)
+    }
+
     func testCredentialsRedactedEvenWithAllPIIOff() {
         let r = secretsOnlyRedactor()
         let text = r.redactText(#"client_secret: "mustnotleak1234567""#)
@@ -966,7 +983,26 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         let staged = try String(
             contentsOf: staging.appendingPathComponent("legacy-cleanup.log"), encoding: .utf8)
         XCTAssertFalse(staged.contains("SECRETVALUE1234"), String(staged.prefix(80)))
-        XCTAssertTrue(staged.hasPrefix("yyyy"), String(staged.prefix(40)))
+        XCTAssertTrue(
+            staged.hasPrefix("[truncated — showing tail]\nyyyy"), String(staged.prefix(40)))
+    }
+
+    /// A cut tail with no whole line must not read as an empty log.
+    func testARunLogWithNoWholeLineInItsTailSaysItWasCut() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        let staging = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try Data(String(repeating: "y", count: 5 * 1024 * 1024 + 64).utf8)
+            .write(to: workspace.sources.logsDir.appendingPathComponent("long.log"))
+
+        _ = try DiagnosticBundleService.stageFiles(
+            sources: workspace.sources, into: staging,
+            redactor: DiagnosticRedactor(), options: .init(), now: Date())
+
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("logs/long.log"), encoding: .utf8)
+        XCTAssertEqual(staged, "[truncated — showing tail]\n")
     }
 
     /// The log is per Mac: every profile jamf-cli lists is seeded, with its server.

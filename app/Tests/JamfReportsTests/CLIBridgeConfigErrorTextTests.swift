@@ -7,22 +7,19 @@ import XCTest
 final class CLIBridgeConfigErrorTextTests: XCTestCase {
     private final class LineBox: @unchecked Sendable { var value: [String] = [] }
 
-    private nonisolated(unsafe) var root: URL!
+    private var root: URL!
     private let fileManager = FileManager.default
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        let folder = FileManager.default.temporaryDirectory
+    override func setUp() async throws {
+        root = fileManager.temporaryDirectory
             .appendingPathComponent("jrc-config-error-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
-        root = folder
-        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        try super.tearDownWithError()
+        try? fileManager.removeItem(at: root)
     }
 
     private enum Shape: CaseIterable {
@@ -118,12 +115,23 @@ final class CLIBridgeConfigErrorTextTests: XCTestCase {
         let files = try XCTUnwrap(
             fileManager.enumerator(at: sources, includingPropertiesForKeys: nil))
         var users: [String] = []
+        var unreadable: [String: Int] = [:]
         for case let url as URL in files where url.pathExtension == "swift" {
-            if try String(contentsOf: url, encoding: .utf8).contains("ConfigLoader.logText(") {
-                users.append(url.lastPathComponent)
-            }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            if text.contains("ConfigLoader.logText(") { users.append(url.lastPathComponent) }
+            let count = text.components(separatedBy: "ConfigLoader.unreadableText(").count - 1
+            if count > 0 { unreadable[url.lastPathComponent] = count }
         }
         XCTAssertEqual(users.sorted(), [])
+        // A message that goes back to naming the file drops its file below this count.
+        let callers = [
+            "HeadlessRun.swift": 3, "WorkspaceStore+Refresh.swift": 1, "SharedConfigPin.swift": 1,
+            "WorkspacePaths.swift": 1, "ProBackup.swift": 1,
+            "ExistingCLISetupFlow.swift": 1, "CLIBridge.swift": 3, "ReportEngine.swift": 1,
+            "ScheduledRunSignals.swift": 1,
+        ]
+        let short = callers.filter { unreadable[$0.key, default: 0] < $0.value }.keys.sorted()
+        XCTAssertEqual(short, [], "\(unreadable)")
     }
 
     private func makeWorkspace(_ name: String) throws -> URL {

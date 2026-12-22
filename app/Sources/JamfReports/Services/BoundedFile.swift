@@ -81,6 +81,35 @@ enum BoundedFile {
         }
     }
 
+    /// The line a reader puts before a tail `readTail` cut, so a cut log never reads as a short
+    /// or an empty one.
+    static let cutNotice = "[truncated — showing tail]"
+
+    /// How much more than it keeps `redactedTail` reads, so a pattern whose key sits before the
+    /// cut (`Bearer` on the line above its token) still matches what follows it.
+    static let tailContext = 64 * 1024
+
+    /// The last `limit` bytes of the regular file at `url` as `redact` leaves them, and whether
+    /// any of the file is missing from them. `redact` reads more than is kept and the cut is made
+    /// in its output, at a line start: cut first, and the line that names a secret is gone. With
+    /// no `redact` it is `readTail`.
+    static func redactedTail(
+        _ url: URL, limit: Int, redact: ((Data) -> String)?
+    ) throws -> (data: Data, truncated: Bool) {
+        guard let redact else { return try readTail(url, limit: limit) }
+        let (read, windowCut) = try readTail(url, limit: limit + tailContext)
+        // The window's cut first line is read, since it may name the next one, and then dropped.
+        // A cut inside a character leaves continuation bytes no decoder should see.
+        let window = windowCut ? Data(read.drop { $0 & 0xC0 == 0x80 }) : read
+        var kept = wholeLines(Data(redact(window).utf8), truncated: windowCut)
+        var truncated = windowCut
+        if read.count > limit, kept.count > limit {
+            kept = wholeLines(Data(kept.suffix(limit)), truncated: true)
+            truncated = true
+        }
+        return (kept, truncated)
+    }
+
     /// A tail `readTail` cut starts inside a line. A caller that redacts and shares it drops that
     /// line: a pattern cannot match a key cut in two (`en=<value>` from `token=<value>`).
     static func wholeLines(_ data: Data, truncated: Bool) -> Data {

@@ -215,12 +215,13 @@ final class BoundedReadsTests: XCTestCase {
 
         let linked = logs.appendingPathComponent("linked.log")
         try link(linked, to: real)
-        XCTAssertTrue(RunHistoryService.loadLog(linked).isEmpty)
+        let refused = ["[warn] this log could not be read"]
+        XCTAssertEqual(RunHistoryService.loadLog(linked).map(\.text), refused)
 
         let pipe = logs.appendingPathComponent("pipe.log")
         try fifo(at: pipe)
-        let lines = within { RunHistoryService.loadLog(pipe).count }
-        XCTAssertEqual(lines, 0, "loadLog must not block on a FIFO")
+        let lines = within { RunHistoryService.loadLog(pipe).map(\.text) }
+        XCTAssertEqual(lines, refused, "loadLog must not block on a FIFO")
     }
 
     func testRunHistoryLoadLogKeepsOnlyTheTailOfAHugeLog() throws {
@@ -623,7 +624,8 @@ final class BoundedReadsTests: XCTestCase {
             contentsOf: staging.appendingPathComponent("logs/run.20260601T000000.log"),
             encoding: .utf8)
         XCTAssertTrue(staged.hasSuffix("END-OF-LOG"))
-        XCTAssertLessThanOrEqual(staged.utf8.count, 5 * 1024 * 1024)
+        XCTAssertLessThanOrEqual(
+            staged.utf8.count, 5 * 1024 * 1024 + BoundedFile.cutNotice.utf8.count + 1)
     }
 
     /// The cut lands inside `token`, so the window starts at `en=<value>`, which no pattern
@@ -648,7 +650,8 @@ final class BoundedReadsTests: XCTestCase {
             contentsOf: staging.appendingPathComponent("logs/run.20260601T000000.log"),
             encoding: .utf8)
         XCTAssertFalse(staged.contains("SECRETVALUE1234"))
-        XCTAssertTrue(staged.hasPrefix("yyyy"), String(staged.prefix(40)))
+        XCTAssertTrue(
+            staged.hasPrefix(BoundedFile.cutNotice + "\nyyyy"), String(staged.prefix(40)))
     }
 
     func testCoreDashboardAndSchoolDashboardTreatAnUnreadableNewestFileAsNoCachedData() throws {

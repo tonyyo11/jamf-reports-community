@@ -413,8 +413,12 @@ final class ExistingCLISetupFlow {
             if let refusal = CLIBridge.collectRefusal() { throw refusal }
             // Recorded so `collectFailureReason`'s "see Run History" points at
             // a log that actually exists for this run.
-            let recorder = ProfileService.workspaceURL(for: profile).flatMap {
-                ScheduledRunRecorder(workspace: $0, label: WorkspaceStore.appCollectRunLabel)
+            let recorder: ScheduledRunRecorder?
+            if let workspace = ProfileService.workspaceURL(for: profile) {
+                recorder = await ScheduledRunRecorder.opened(
+                    workspace: workspace, label: WorkspaceStore.appCollectRunLabel)
+            } else {
+                recorder = nil
             }
             if recorder == nil {
                 AppLogger.cli.warning(
