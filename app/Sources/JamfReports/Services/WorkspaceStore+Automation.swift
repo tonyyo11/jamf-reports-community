@@ -15,6 +15,8 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         /// is affected the same way, so this collapses to ONE issue rather
         /// than one per schedule.
         case tickerDisabled
+        /// The schedule runs, and something about its workspaces folder is worth saying.
+        case warning
     }
 
     /// Stable per-agent id (the LaunchAgent label) so SwiftUI keeps row identity.
@@ -135,7 +137,8 @@ enum AutomationHealth {
                 lastRunFinishedAt: nil
             )]
         }
-        return inputs.compactMap { input in
+        var said: Set<String> = []
+        let issues: [AutomationHealthIssue] = inputs.compactMap { input in
             guard input.enabled else { return nil }
 
             // Nothing will ever run, so the missing status file is not an overdue run.
@@ -158,7 +161,9 @@ enum AutomationHealth {
                     isMulti: input.isMulti,
                     profile: input.profile,
                     expectedFire: expected,
-                    lastRunFinishedAt: input.lastRunFinishedAt
+                    lastRunFinishedAt: input.lastRunFinishedAt,
+                    // A run through a linked folder writes no record, so it can read overdue.
+                    reason: input.warning
                 )
             }
 
@@ -175,8 +180,18 @@ enum AutomationHealth {
                 )
             }
 
+            if let warning = input.warning {
+                return AutomationHealthIssue(
+                    label: input.label, displayName: input.displayName, kind: .warning,
+                    isMulti: input.isMulti, profile: input.profile,
+                    expectedFire: input.expectedFire,
+                    lastRunFinishedAt: input.lastRunFinishedAt, reason: warning)
+            }
+
             return nil
         }
+        // One row per warning: every schedule under one linked folder has the same one.
+        return issues.filter { $0.kind != .warning || said.insert($0.reason ?? "").inserted }
     }
 
     /// True when a run artifact finished at or after the expected fire — i.e.

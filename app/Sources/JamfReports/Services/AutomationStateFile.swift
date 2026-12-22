@@ -14,6 +14,11 @@ enum AutomationStateFile {
     }
 
     static func url(named fileName: String, in workspace: URL) -> URL {
+        // A linked folder keeps this Mac's state here too, as a refused `automation` does;
+        // `isRefused` stays about that folder alone, which Config Doctor names.
+        if WorkspacePaths.linkedRunWarning(workspace: workspace) != nil {
+            return fallbackURL(named: fileName, in: workspace)
+        }
         do {
             return try WorkspacePaths.confinedFolder(["automation"], under: workspace)
                 .appendingPathComponent(fileName)

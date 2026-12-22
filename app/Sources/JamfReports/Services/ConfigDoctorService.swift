@@ -157,6 +157,10 @@ enum ConfigDoctorService {
         let workspace = (try? ConfigService.configURL(for: profile, workspaceRoot: workspaceRoot))?
             .deletingLastPathComponent()
         rows += automationFolderRows(workspace: workspace)
+        let root = workspaceRoot ?? ProfileService.workspacesRoot()
+        rows += linkedFolderRows(
+            workspace: WorkspaceID(profile).map { WorkspacePaths.workspaceURL(for: $0, under: root) },
+            root: root)
         rows += csvInboxRows(
             workspace: workspace,
             shared: includeProbes && (workspace.map { CloudStorage.isSharedStorage($0) } ?? false))

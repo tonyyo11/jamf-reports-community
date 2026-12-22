@@ -750,7 +750,8 @@ try await ReportEngine.schoolGenerateReport(
         guard await authGuard(profile: profile, onLine: onLine) else {
             return Self.exitCodeUnauthorized
         }
-        try await ensureWorkspace(profile: profile, onLine: onLine)
+        // `CollectRouter.run` below says a linked folder.
+        try await ensureWorkspace(profile: profile, announcingLink: false, onLine: onLine)
         // Honor the Settings "Skip expensive collections" toggle. UserDefaults
         // backs the @AppStorage in SettingsView, so this is a direct read.
         // Scheduled collects run from HeadlessRun.swift and pass skipExpensive=false
@@ -1482,6 +1483,7 @@ try await ReportEngine.schoolGenerateReport(
         profile: String, cacheSubdir: String,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> URL? {
+        if let onLine { sayLinkedRun(profile: profile, onLine: onLine) }
         do {
             return try WorkspacePaths.confinedFolder(
                 [cacheSubdir], under: try WorkspacePaths.dataDir(for: profile))
@@ -2039,6 +2041,7 @@ try await ReportEngine.inventoryCSV(
         type: String,
         onLine: (@Sendable (LogLine) -> Void)? = nil
     ) {
+        if let onLine { sayLinkedRun(profile: profile, onLine: onLine) }
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
             // C-12: surface the silent path-resolution failure too. Otherwise
             // the user sees a green CLI exit while the workspace gets no
@@ -2145,6 +2148,7 @@ try await ReportEngine.inventoryCSV(
             onLine(Self.invalidProfileLine(profile))
             throw CLIBridgeError.invalidProfile(profile)
         }
+        Self.sayLinkedRun(profile: profile, onLine: onLine)
         // B-03: refuse leading-dash labels — would be re-interpreted as a flag by jamf-cli.
         let trimmedLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let trimmedLabel, trimmedLabel.hasPrefix("-") {
@@ -2867,6 +2871,7 @@ try await ReportEngine.inventoryCSV(
     func ensureWorkspace(
         profile: String,
         kind known: ProfilesConfigWriter.NewWorkspace? = nil,
+        announcingLink: Bool = true,
         onLine: @Sendable @escaping (LogLine) -> Void,
         initialize: @Sendable (
             String, ProfilesConfigWriter.NewWorkspace, @Sendable @escaping (LogLine) -> Void
@@ -2888,6 +2893,7 @@ try await ReportEngine.inventoryCSV(
                          text: "[error] \(conflict.englishDescription)"))
             throw conflict
         }
+        if announcingLink { Self.sayLinkedRun(profile: profile, onLine: onLine) }
         let config = workspace.appendingPathComponent("config.yaml")
         // `isPresent`, not `fileExists`: a dangling link is a config.yaml, and writing a new one
         // would replace the link.
@@ -2924,6 +2930,15 @@ try await ReportEngine.inventoryCSV(
             }
         }
         try reconcileConfigProfile(config: config, profile: profile, onLine: onLine)
+    }
+
+    /// The one `[warn]` line of a run that writes through a linked folder
+    /// (`WorkspacePaths.linkedRunWarning`).
+    nonisolated static func sayLinkedRun(
+        profile: String, onLine: @Sendable (LogLine) -> Void
+    ) {
+        guard let warning = WorkspacePaths.linkedRunWarning(profile: profile) else { return }
+        onLine(.init(timestamp: Date(), level: .warn, text: "[warn] \(warning)"))
     }
 
     /// The run log is shared, so a refused link is named by its folder, not its path, a config.yaml

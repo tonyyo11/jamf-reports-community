@@ -171,7 +171,9 @@ struct Collect: AsyncParsableCommand {
     /// Creates the workspace on first use, then reads the routing config the route follows.
     static func prepared(profile: String) async throws -> ReportConfig? {
         let bridge = await MainActor.run { CLIBridge() }
-        try await bridge.ensureWorkspace(profile: profile, onLine: CLIRun.printLogLine)
+        // `CollectRouter.run` says a linked folder.
+        try await bridge.ensureWorkspace(
+            profile: profile, announcingLink: false, onLine: CLIRun.printLogLine)
         do { return try routingConfig(profile: profile) } catch {
             throw UndecodableConfig(description: CLIRun.undecodableConfigText(error))
         }

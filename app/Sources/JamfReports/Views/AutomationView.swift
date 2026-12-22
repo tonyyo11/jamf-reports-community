@@ -582,6 +582,7 @@ private struct HealthCard: View {
         case .overdue: L("Overdue")
         case .failing: L("Failing")
         case .tickerDisabled: L("Disabled")
+        case .warning: L("Warning")
         }
     }
 
@@ -589,6 +590,7 @@ private struct HealthCard: View {
         switch issue.kind {
         case .overdue: "clock.badge.xmark"
         case .failing, .tickerDisabled: "xmark.octagon"
+        case .warning: "exclamationmark.triangle"
         }
     }
 
@@ -601,7 +603,8 @@ private struct HealthCard: View {
             let when = issue.expectedFire.map {
                 Localization.relative($0)
             } ?? L("on schedule")
-            return L("Should have run \(when) — \(last).")
+            let overdue = L("Should have run \(when) — \(last).")
+            return issue.reason.map { "\(overdue) \($0)" } ?? overdue
         case .failing:
             // Name the CAUSE when the run recorded an exit code (#213: the row
             // could previously only ever say "reported failure", leaving the
@@ -612,6 +615,8 @@ private struct HealthCard: View {
                 "\(CLIBridge.explainExit($0, operation: L("Last run"))) (\(last))."
             } ?? L("Last run reported failure — \(last).")
             return withRerunHint(cause, issue)
+        case .warning:
+            return issue.reason ?? ""
         case .tickerDisabled:
             return L("Scheduled runs are paused until \"Allow in the Background\" is turned on for JamfReports in Login Items.")
         }
@@ -805,4 +810,20 @@ func tickerDisabledBannerShouldShow(
 
 #if DEBUG
 #Preview("Automation") { pagePreview(AutomationView()) }
+
+#Preview("Automation health: a linked workspaces folder") {
+    let reason = "The workspaces folder is a link into shared storage, which a teammate could "
+        + "repoint; point Settings > Workspace at the folder it leads to"
+    return pagePreview(HealthCard(issues: [
+        AutomationHealthIssue(
+            label: "nightly", displayName: "Managed: collect jamf-cli snapshots for every workspace",
+            kind: .warning, isMulti: true, profile: "",
+            expectedFire: nil, lastRunFinishedAt: nil, reason: reason),
+        AutomationHealthIssue(
+            label: "weekly", displayName: "Weekly report for prod", kind: .overdue,
+            isMulti: false, profile: "prod",
+            expectedFire: Date(timeIntervalSinceNow: -86_400), lastRunFinishedAt: nil,
+            reason: reason),
+    ]).padding())
+}
 #endif

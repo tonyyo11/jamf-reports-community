@@ -224,6 +224,7 @@ enum CollectRouter {
         // would send Jamf Pro commands. A Jamf School workspace is routed to School collect
         // below and is not a Pro run.
         let profile = workspace.name
+        CLIBridge.sayLinkedRun(profile: profile, onLine: onLine)
         let environment = EnvironmentProfiles.resolve(config: config, workspace: profile)
         let detected = ProfileProductType.detect(from: config, profile: profile)
         if detected.type == .jamfPro, !environment.isProtectOnly,
@@ -853,6 +854,14 @@ enum CollectRouter {
             return refusal
         }
         return runRefusal(profile: profile, operation: "Backup", config: config)
+    }
+
+    /// What a schedule's row says without stopping it: a linked folder. A multi schedule names
+    /// the workspaces folder alone.
+    static func scheduleRunWarning(_ schedule: Schedule) -> String? {
+        schedule.isMulti
+            ? WorkspacePaths.linkedRootWarning()
+            : WorkspacePaths.linkedRunWarning(profile: schedule.profile)
     }
 
     /// The refusals `scheduledRunSingleBody` applies to a per-profile schedule: a case variant
