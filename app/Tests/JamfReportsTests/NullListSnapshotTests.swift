@@ -126,7 +126,7 @@ final class NullListSnapshotLoaderTests: NullListSnapshotCase {
         XCTAssertTrue(inputs.auditFindings.isEmpty)
         XCTAssertEqual(
             report.buildAuditEvidence(auditFindings: [], auditNotRead: true).omission,
-            "no audit findings in the snapshot; the audit snapshot was not read")
+            "the audit snapshot was not read")
         let findings: [[String: Any]] = [["name": "No FileVault", "severity": "WARNING"]]
         XCTAssertTrue(
             report.buildAuditEvidence(auditFindings: findings, auditNotRead: true).html

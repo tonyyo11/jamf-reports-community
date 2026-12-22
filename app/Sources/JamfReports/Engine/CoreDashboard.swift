@@ -1481,7 +1481,10 @@ struct CoreDashboard: Sendable {
         let platform = includesPlatformAudit
             ? (try? loadLatestJSON(names: [ReportEngine.platformAuditKind])) as? [[String: Any]]
             : nil
-        let items = AuditRows.merged((raw as? [[String: Any]]) ?? [], platform: platform ?? [])
+        // `null` and a truncated file already threw above; an object or a list that is not rows
+        // is a file nobody can read, said on the tab, not an audit that found nothing.
+        let auditRows = raw as? [[String: Any]]
+        let items = AuditRows.merged(auditRows ?? [], platform: platform ?? [])
 
         let ws = workbook.addSheet("Audit Summary")
         let ts = ISO8601Time.string(now)
@@ -1508,6 +1511,10 @@ struct CoreDashboard: Sendable {
             ws.write(item["recommendation"] as? String ?? "", row: row, col: 3, format: fmt)
             ws.writeCount(asInt(item["affected"]), row: row, col: 4, format: fmt)
             row += 1
+        }
+        if auditRows == nil {
+            ws.write(AuditRows.auditNotReadNote, row: row + 1, col: 0, format: .cell)
+            row += 2
         }
         if includesPlatformAudit {
             if platform == nil {

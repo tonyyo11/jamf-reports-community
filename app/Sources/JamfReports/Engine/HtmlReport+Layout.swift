@@ -315,7 +315,11 @@ extension HtmlReport {
                 parts.append(f.plural(p0, "P0 gap"))
             }
             if shown.contains(.auditEvidence) {
+                // Shown only with findings (a left-out section adds nothing here), so with the
+                // main audit unread the count is the Platform checks' alone, and the line says so.
                 parts.append(f.plural(inputs.auditFindings.count, "audit finding"))
+                if inputs.auditNotRead { parts.append("audit snapshot not read") }
+                if inputs.platformAuditNotRead { parts.append("Platform checks not read") }
             }
             if shown.contains(.agentHealth), let low = lowestAgentCoverage(inputs) {
                 parts.append("\(low.name) on \(PercentFormat.whole.text(low.pct))")

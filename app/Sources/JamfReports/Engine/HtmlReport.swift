@@ -917,21 +917,17 @@ struct HtmlReport: Sendable {
         newestSnapshotURL(kind: kind).flatMap { BoundedFile.readLogged($0, inside: dataDir) }
     }
 
-    /// The newest snapshot file for `kind`, from its subdirectory and the flat
-    /// `<kind>_*.json` pattern under `dataDir`. The shared picker decides which is newest, so
-    /// an HTML report and the workbook generated from the same workspace never read different
-    /// days.
+    /// The newest snapshot file for `kind` under `dataDir`; the shared picker decides which is
+    /// newest, so an HTML report and the workbook generated from the same workspace never read
+    /// different days.
     func newestSnapshotURL(kind: String) -> URL? {
-        CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir)
+        FileManager.newestSnapshotURL(kind: kind, in: dataDir)
     }
 
-    /// The newest `kind` snapshot holds only `null`. Only for a kind whose empty answer is `[]`,
-    /// where `null` is a damaged file: the report says it was not read, not that it found nothing.
-    func newestSnapshotHoldsNull(kind: String) -> Bool {
-        guard let url = newestSnapshotURL(kind: kind),
-              let data = BoundedFile.readLogged(url, inside: dataDir) else { return false }
-        return (try? JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
-            .map { $0 is NSNull } ?? false
+    /// The newest `kind` snapshot is there and is not a list of rows. The report reads the newest
+    /// file only, so it says the snapshot was not read, not that it found nothing.
+    func newestSnapshotIsNotAList(kind: String) -> Bool {
+        FileManager.newestSnapshotIsNotAList(kind: kind, in: dataDir)
     }
 
     /// The `security` snapshot's counts under the workspace's policy (the same fleet the

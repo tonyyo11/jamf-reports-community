@@ -625,11 +625,11 @@ extension WorkspaceStore {
         let activeProfile = profile
         let threshold = TimeInterval(Self.heavyTierStaleDays) * 86_400
         // Reads config.yaml, so off the main actor; a Protect-only workspace has no `pro audit`.
-        let auditIsStale = await Task.detached(priority: .utility) {
+        let staleReason = await Task.detached(priority: .utility) { () -> String? in
             guard !EnvironmentProfiles.read(workspace: activeProfile)
                 .isConfirmedProtectOnly(workspace: activeProfile)
             else {
-                return false
+                return nil
             }
             // `audit` turned off in this workspace: the sweep must not run it behind the switch.
             // A display read: an unreadable file lists none, and `audit` then refuses it.
@@ -637,15 +637,20 @@ extension WorkspaceStore {
                 try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
             }?.jamfCli?.collectSkip
             guard !SharedConfigPin.collectSkip(configured: typed, profile: activeProfile)
-                .contains("audit") else { return false }
-            return Self.newestSnapshotAge(profile: activeProfile, kind: "audit")
+                .contains("audit") else { return nil }
+            // A newest audit that cannot be read is not fresh whatever its date: the screen and
+            // the report say "not read", and only a replacement ends that.
+            if let dataDir = try? WorkspacePaths.dataDir(for: activeProfile),
+               FileManager.newestSnapshotIsNotAList(kind: "audit", in: dataDir) {
+                return "cannot be read"
+            }
+            let old = Self.newestSnapshotAge(profile: activeProfile, kind: "audit")
                 .map { $0 >= threshold } ?? true
+            return old ? "older than \(Self.heavyTierStaleDays) days" : nil
         }.value
-        guard auditIsStale, profile == activeProfile else { return }
+        guard let staleReason, profile == activeProfile else { return }
 
-        AppLogger.cli.info(
-            "Launch freshness sweep: audit data older than \(Self.heavyTierStaleDays) days — refreshing"
-        )
+        AppLogger.cli.info("Launch freshness sweep: audit data \(staleReason) — refreshing")
         do {
             _ = try await audit(activeProfile)
         } catch {

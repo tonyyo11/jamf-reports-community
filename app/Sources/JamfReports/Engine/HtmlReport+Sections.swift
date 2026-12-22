@@ -469,10 +469,10 @@ extension HtmlReport {
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
         guard !auditFindings.isEmpty else {
-            var why = "no audit findings in the snapshot"
-            if auditNotRead { why += "; the audit snapshot was not read" }
-            if platformNotRead { why += "; the Platform API checks were not read" }
-            return .omitted(why)
+            var why = [auditNotRead
+                ? "the audit snapshot was not read" : "no audit findings in the snapshot"]
+            if platformNotRead { why.append("the Platform API checks were not read") }
+            return .omitted(why.joined(separator: "; "))
         }
 
         // Group by severity, preserving severity display order

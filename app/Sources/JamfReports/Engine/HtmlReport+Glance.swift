@@ -336,6 +336,10 @@ extension HtmlReport {
             add(.recentFailures, .failures,
                 "The \(scan) failure scan could not be read, so its failures are not counted.")
         }
+        if inputs.auditNotRead {
+            add(.auditEvidence, .security,
+                "The audit snapshot could not be read, so its findings are not counted.")
+        }
         let partial = agentCoverage(inputs).filter { $0.pct < 100 }
         if !partial.isEmpty {
             let list = partial.map { "\($0.name) \(config.percentFormat.text($0.pct))" }

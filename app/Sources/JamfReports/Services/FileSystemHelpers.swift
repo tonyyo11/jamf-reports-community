@@ -143,6 +143,25 @@ extension FileManager {
         return lstat(url.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFLNK
     }
 
+    /// The newest snapshot file for `kind` under `dataDir`, from its subdirectory and the flat
+    /// `<kind>_*.json` pattern. The shared picker decides which is newest, so an HTML report, the
+    /// workbook and the freshness sweep never read different days.
+    static func newestSnapshotURL(kind: String, in dataDir: URL) -> URL? {
+        CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir)
+    }
+
+    /// The newest `kind` snapshot is there and is not a list of rows: unreadable, truncated,
+    /// `null` (a kind whose empty answer is `[]`), an object or a scalar. The one answer the HTML
+    /// report ("not read") and the freshness sweep (not fresh, so replace it) both ask.
+    static func newestSnapshotIsNotAList(kind: String, in dataDir: URL) -> Bool {
+        guard let url = newestSnapshotURL(kind: kind, in: dataDir) else { return false }
+        guard let data = BoundedFile.readLogged(url, inside: dataDir),
+              let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+        else { return true }
+        return !(object is [[String: Any]])
+    }
+
     /// Newest of an arbitrary candidate list, applying the same exclusions and
     /// the same ordering. Readers that assemble candidates themselves (several
     /// scan a kind subdirectory *and* a flat `<kind>_*.json` pattern) call this
