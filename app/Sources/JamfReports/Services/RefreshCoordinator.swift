@@ -215,7 +215,7 @@ final class RefreshCoordinator {
 
                 // The pickers' own rule: no manifest, conflict copy or `.partial`, the stamp first.
                 let newest = FileManager.newestSnapshotDate(
-                    among: entries.filter { $0.pathExtension == "json" })
+                    among: entries.filter { $0.pathExtension.lowercased() == "json" })
 
                 guard let newest else { return true }
                 return Date().timeIntervalSince(newest) >= threshold

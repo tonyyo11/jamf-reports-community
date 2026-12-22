@@ -25,7 +25,9 @@ enum PeriodEAReader {
         let files = FileManager.snapshotFolderEntries(
             in: dir, includingPropertiesForKeys: nil, options: []) ?? []
         let dated = files
-            .filter { $0.pathExtension == "json" && $0.lastPathComponent != "manifest.json" }
+            .filter {
+                $0.pathExtension.lowercased() == "json" && $0.lastPathComponent != "manifest.json"
+            }
             .compactMap { url -> (Date, URL)? in
                 guard let d = CloudStorage.snapshotTimestamp(of: url) else { return nil }
                 return (d, url)

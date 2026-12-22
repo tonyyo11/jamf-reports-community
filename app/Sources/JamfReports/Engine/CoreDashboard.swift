@@ -4262,12 +4262,14 @@ struct CoreDashboard: Sendable {
             ? (try? fm.contentsOfDirectory(
                 at: dataDir,
                 includingPropertiesForKeys: [.contentModificationDateKey],
-                options: [.skipsHiddenFiles]))?.filter { $0.pathExtension == "json" } ?? []
+                options: [.skipsHiddenFiles]))?
+            .filter { $0.pathExtension.lowercased() == "json" } ?? []
             : []
         for name in names {
             let subdir = dataDir.appendingPathComponent(name, isDirectory: true)
             if let files = FileManager.snapshotFolderEntries(in: subdir) {
-                candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
+                candidates.append(
+                    contentsOf: files.filter { $0.pathExtension.lowercased() == "json" })
             } else if FileManager.kindFolderProblem(subdir) != nil {
                 unusable.append(name)
             }

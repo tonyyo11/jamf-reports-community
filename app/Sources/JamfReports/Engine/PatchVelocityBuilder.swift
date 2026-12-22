@@ -232,7 +232,7 @@ enum PatchVelocityBuilder {
 
         // Ascending by snapshot date so the newest file for a day overwrites earlier ones.
         let jsonFiles = MSCPChartDataBuilder.sortedBySnapshotDate(files
-            .filter { $0.pathExtension == "json"
+            .filter { $0.pathExtension.lowercased() == "json"
                 && $0.lastPathComponent.lowercased() != "manifest.json" }
             .filter { !CloudStorage.isLikelySyncConflict($0.lastPathComponent) })
 

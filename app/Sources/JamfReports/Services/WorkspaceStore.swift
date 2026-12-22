@@ -930,7 +930,7 @@ final class WorkspaceStore {
             return name != "state" && name != "sofa" && !name.hasPrefix("_")
         }
         if kinds.contains(where: { kind in
-            visibleEntries(of: kind).contains { $0.pathExtension == "json" }
+            visibleEntries(of: kind).contains { $0.pathExtension.lowercased() == "json" }
         }) {
             return true
         }
@@ -938,7 +938,9 @@ final class WorkspaceStore {
             ?? workspace.appendingPathComponent("snapshots", isDirectory: true)
         if let files = FileManager.default.enumerator(
             at: historical, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]),
-           files.contains(where: { ["json", "csv"].contains(($0 as? URL)?.pathExtension ?? "") }) {
+           files.contains(where: {
+               ["json", "csv"].contains(($0 as? URL)?.pathExtension.lowercased() ?? "")
+           }) {
             return true
         }
         return ["backups", "_archive"].contains { name in

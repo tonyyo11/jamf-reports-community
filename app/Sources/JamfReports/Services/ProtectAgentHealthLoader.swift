@@ -123,7 +123,8 @@ enum ProtectAgentHealthLoader {
     static func firstSeen(_ version: [Int], in dir: URL, now: Date) -> Date? {
         let stamped = FileManager.sortedBySnapshotAge(
             (FileManager.snapshotFolderEntries(in: dir) ?? [])
-                .filter { FileManager.isSelectableSnapshot($0) && $0.pathExtension == "json" }
+                .filter { FileManager.isSelectableSnapshot($0)
+                    && $0.pathExtension.lowercased() == "json" }
                 .compactMap { url in
                     CloudStorage.trustedSnapshotTimestamp(of: url, now: now).map { (url, $0) }
                 },

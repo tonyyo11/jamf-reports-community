@@ -144,7 +144,9 @@ final class CLIBridge {
             // The pickers' rules: no manifest or sync-conflict copy, newest by the filename
             // stamp (a sync provider restamps mtimes), dated by that stamp.
             let selectable = entries
-                .filter { $0.pathExtension == "json" && FileManager.isSelectableSnapshot($0) }
+                .filter {
+                    $0.pathExtension.lowercased() == "json" && FileManager.isSelectableSnapshot($0)
+                }
             return Array(FileManager.sortedBySnapshotAge(selectable, newestFirst: true) { $0 }
                 .map { (url: $0, modified: FileManager.snapshotDate(of: $0) ?? .distantPast) }
                 // Lazily, so a file that cannot be read gives its place to the next one.
