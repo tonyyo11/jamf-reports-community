@@ -180,11 +180,22 @@ extension PatchReleaseDateService {
         row.absoluteOrderId.flatMap { Int($0) } ?? Int.max
     }
 
+    /// The stamp of a snapshot file, in the one form a summary records (`yyyyMMdd'T'HHmmss`).
+    /// A Python-era name, `yyyy-MM-ddTHHmmss` with or without trailing microseconds, is the same
+    /// stamp without its dashes: `CloudStorage.snapshotTimestamp` is what lists such a file, so
+    /// the same file must not be stampless here.
     static func snapshotStamp(of url: URL) -> String? {
+        guard let text = fileStampText(of: url) else { return nil }
+        let stamp = text.contains("-") ? String(text.filter { $0 != "-" }.prefix(15)) : text
+        return stampDate(stamp) != nil ? stamp : nil
+    }
+
+    /// The last `_` part of the file's name as written, when `CloudStorage` reads it as a stamp.
+    static func fileStampText(of url: URL) -> String? {
         let name = url.deletingPathExtension().lastPathComponent
-        guard let stamp = name.split(separator: "_").last.map(String.init),
-              stampDate(stamp) != nil else { return nil }
-        return stamp
+        guard let text = name.split(separator: "_").last.map(String.init),
+              CloudStorage.snapshotTimestamp(stem: text) != nil else { return nil }
+        return text
     }
 
     static func stampDate(_ stamp: String) -> Date? { stampFormatter.date(from: stamp) }
