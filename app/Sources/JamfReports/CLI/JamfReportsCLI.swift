@@ -97,7 +97,7 @@ final class CheckMasker: @unchecked Sendable {
     /// entry point that prints `check` text calls this first with the profile it checks.
     func prepare(
         profile: String,
-        serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
+        serverHosts: (String) -> [String] = { CheckMasker.knownHosts(profile: $0) },
         localWorkspaces: () -> [String] = { LogRedactor.localWorkspaceNameForms() }
     ) {
         let own = Set(
@@ -111,12 +111,43 @@ final class CheckMasker: @unchecked Sendable {
         otherWorkspaces = foundWorkspaces
     }
 
+    /// The Jamf hosts jamf-cli and the connections hold, the timestamp authority and proxy, and
+    /// the webhook and timestamp-authority hosts config.yaml and this Mac's pin hold: the shared
+    /// config rows print the last two bare, and the pin's copy can be one config.yaml no longer has.
+    static func knownHosts(profile: String) -> [String] {
+        let workspace = ProfileService.workspaceURL(for: profile)
+        let current = workspace.flatMap { SharedConfigPin.current(workspace: $0, profile: profile) }
+        let pinned = SharedConfigPin.load(profile: profile, appSupport: AppSupport.directory())
+        return DiagnosticBundleService.serverHosts(profile: profile) + hosts(of: [current, pinned])
+    }
+
+    /// The webhook's and the timestamp authority's host of each pin, with and without a port;
+    /// a pin keeps the host only, never the path of an incoming-webhook URL, which is its secret.
+    static func hosts(of pins: [SharedConfigPin?]) -> [String] {
+        pins.compactMap { $0 }
+            .flatMap { [$0.notifyURLHost, $0.timestampAuthorityHost] }
+            .filter { !$0.isEmpty }
+            .flatMap(DiagnosticBundleService.seedableHostForms(ofURL:))
+    }
+
+    /// `text` masked and escaped. `names` are the other Macs' names a row prints; they are hidden
+    /// before the generic patterns, since the serial pattern would otherwise cut a Mac named
+    /// after its serial in two and leave the first half.
     func mask(_ text: String, names: [String] = []) -> String {
         lock.lock()
         defer { lock.unlock() }
         return CLIRun.terminalSafe(LogRedactor.redactedForSharing(
             text, profiles: [], redactor: redactor, otherNames: names + otherWorkspaces,
-            otherHosts: hosts))
+            otherHosts: hosts, namesFirst: names))
+    }
+
+    /// A finding's `id`, which a script reads: its first part is a fixed word of this app's
+    /// (`shared_config`, `server_health`), not another workspace's name, so only what follows
+    /// the first dot (an EA, agent or baseline name, a Mac's name) goes through the mask.
+    func maskID(_ id: String, names: [String] = []) -> String {
+        guard let dot = id.firstIndex(of: ".") else { return mask(id, names: names) }
+        return CLIRun.terminalSafe(String(id[..<dot])) + "."
+            + mask(String(id[id.index(after: dot)...]), names: names)
     }
 }
 
@@ -185,6 +216,7 @@ enum CLIRun {
 
     /// `text` with C0 controls other than tab and newline, DEL, C1 controls, the line and
     /// paragraph separators, the bidi controls, the zero-width and invisible format characters
+    /// (U+2060 to U+206F whole, the Mongolian vowel separator, the interlinear annotation marks)
     /// and the tag characters written as `\uNNNN` (a surrogate pair above the BMP): a device name
     /// or server error can otherwise clear the screen, retitle the window, set the clipboard,
     /// reorder what the line shows or hide text in it. JSON stays valid JSON for the same value.
@@ -194,8 +226,8 @@ enum CLIRun {
             let value = scalar.value
             if (value < 0x20 && value != 0x09 && value != 0x0A) || (0x7F...0x9F).contains(value)
                 || value == 0x061C || (0x200B...0x200F).contains(value)
-                || (0x2028...0x202E).contains(value) || (0x2060...0x2064).contains(value)
-                || (0x2066...0x2069).contains(value) || value == 0xFEFF
+                || (0x2028...0x202E).contains(value) || (0x2060...0x206F).contains(value)
+                || value == 0x180E || (0xFFF9...0xFFFB).contains(value) || value == 0xFEFF
                 || (0xE0000...0xE007F).contains(value) {
                 out.append(contentsOf: escaped(value).unicodeScalars)
             } else {

@@ -285,7 +285,7 @@ struct CheckJSON: Encodable {
                 .map { row in
                     func shared(_ text: String) -> String { masker.mask(text, names: row.names) }
                     return Finding(
-                        id: shared(row.id), severity: row.severity.rawValue,
+                        id: masker.maskID(row.id, names: row.names), severity: row.severity.rawValue,
                         title: shared(row.title), detail: shared(row.detail),
                         fix: row.hint.map(shared)
                     )

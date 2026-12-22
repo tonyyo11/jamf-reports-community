@@ -1107,8 +1107,10 @@ func runCheck(profile: String) -> Int32 {
 
 /// The `check` line for a config.yaml that did not load: the reason in English with no path,
 /// as the checkpoint says it (`ConfigLoader.unreadableText`).
-private func configRefusalLine(_ error: Error) -> String {
-    LogRedactor.redact("[error] \(ConfigLoader.unreadableText(for: error))")
+func configRefusalLine(_ error: Error) -> String {
+    // A key a peer wrote can hold a line break, and the decoder's text quotes it.
+    LogRedactor.redact(
+        "[error] \(ConfigSchema.fullDisplayText(ConfigLoader.unreadableText(for: error)).text)")
 }
 
 /// The line for a workspace with no config.yaml. A profile with no folder at all is a mistyped

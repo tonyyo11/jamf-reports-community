@@ -236,6 +236,7 @@ enum LogRedactor {
         redactor: DiagnosticRedactor = DiagnosticRedactor(),
         otherNames: [String] = [],
         otherHosts: [String] = [],
+        namesFirst: [String] = [],
         scopeIDs: (String) -> [String] = { DiagnosticBundleService.scopeIDs(profile: $0) },
         serverHosts: (String) -> [String] = { DiagnosticBundleService.serverHosts(profile: $0) },
         localWorkspaces: () -> [String] = { localWorkspaceNameForms() },
@@ -248,7 +249,19 @@ enum LogRedactor {
             workspaceNameSeeds(
                 profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins)
                 + otherNames)
-        return redactor.redactText(redact(text))
+        // Names the caller knows are in the text go before the generic patterns, which would
+        // otherwise cut one (a Mac named after its serial) in two; the pass after this one
+        // keeps its place for every other name, so a workspace name still never splits a host.
+        var staged = redact(text)
+        if !namesFirst.isEmpty {
+            redactor.seedWorkspaceNames(namesFirst)
+            staged = redactor.redactWorkspaceNames(in: staged)
+            redactor.seedWorkspaceNames(
+                workspaceNameSeeds(
+                    profiles: profiles, localWorkspaces: localWorkspaces, savedLogins: savedLogins)
+                    + otherNames)
+        }
+        return redactor.redactText(staged)
     }
 
     /// Every name a run log can carry for `profiles`, for `DiagnosticRedactor.seedWorkspaceNames`:

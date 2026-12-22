@@ -91,7 +91,10 @@ extension ConfigDoctorService {
                     severity: .fail,
                     title: L("Two environments collect one tenant"),
                     detail: L("'\(name)' is profiles.\(mine.key) here and in '\(otherName)'. Every rollup counts that tenant twice."),
-                    hint: L("Keep the profile in one workspace and clear it in the other.")
+                    hint: L("Keep the profile in one workspace and clear it in the other."),
+                    // Another workspace's name, which a mask seeded from the workspaces on this
+                    // Mac skips when it is shorter than four characters.
+                    names: [otherName]
                 )]
             }
         }
@@ -118,7 +121,9 @@ extension ConfigDoctorService {
             severity: .warn,
             title: L("profiles.platform reaches a different Jamf Pro"),
             detail: L("'\(platformName)' reaches \(platformHost) and '\(jamfPro)' reaches \(jamfProHost), so Platform API reports are skipped. Choose the Platform profile for this Jamf Pro."),
-            hint: L("Set profiles.platform to the Platform API profile of this Jamf Pro, or clear it.")
+            hint: L("Set profiles.platform to the Platform API profile of this Jamf Pro, or clear it."),
+            // Hosts the servers reported, held in memory and in no config a mask is seeded from.
+            names: [jamfProHost, platformHost]
         )]
     }
 
