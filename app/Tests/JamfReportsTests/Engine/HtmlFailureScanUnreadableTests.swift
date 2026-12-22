@@ -79,6 +79,26 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
         XCTAssertEqual(inputs.unreadableFailureScans, ["update"])
     }
 
+    /// A link or a plain file where the scan folder should be leaves no snapshot to pick, which
+    /// would read as a clean scan. The workbook's tab says it cannot be read; the report does too.
+    func testAScanFolderThatIsALinkOrAPlainFileIsSaidNotListedAsNone() throws {
+        for asLink in [true, false] {
+            let report = try report(["elsewhere": "[]"])
+            let folder = report.dataDir.appendingPathComponent(
+                "patch-device-failures", isDirectory: true)
+            if asLink {
+                try FileManager.default.createSymbolicLink(
+                    at: folder,
+                    withDestinationURL: report.dataDir.appendingPathComponent(
+                        "elsewhere", isDirectory: true))
+            } else {
+                try Data("x".utf8).write(to: folder)
+            }
+            let inputs = report.loadInputs(for: [.recentFailures])
+            XCTAssertEqual(inputs.unreadableFailureScans, ["patch"], "link: \(asLink)")
+        }
+    }
+
     /// The newest file of the scan, whichever spelling, is the answer: when it cannot be read it
     /// is named and an older spelling's rows are not shown as today's.
     func testAnUnreadableNewestFileIsNamedAndAnOlderSpellingsRowsAreNotShown() throws {

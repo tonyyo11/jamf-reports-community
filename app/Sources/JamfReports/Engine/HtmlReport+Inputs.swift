@@ -266,8 +266,16 @@ extension HtmlReport {
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
             // The newest file of any spelling is the scan, the workbook's pick: an older
             // spelling's failure list is not today's when today's scan is a clean `[]`.
-            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir)
-            else { return [] }
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) else {
+                // No file picked: a link or a plain file where a scan folder should be reads as
+                // no failures unless asked, as the workbook's `loadScan` does. A refused file is
+                // picked, so the read below records its refusal.
+                unreadable = kinds.contains {
+                    FileManager.isUnreadableSnapshotFolder(
+                        dataDir.appendingPathComponent($0, isDirectory: true))
+                }
+                return []
+            }
             guard let data = BoundedFile.readNewestSnapshotLogged(
                     url, kind: kinds, inside: dataDir),
                   let object = try? JSONSerialization.jsonObject(

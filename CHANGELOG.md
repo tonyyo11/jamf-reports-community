@@ -796,6 +796,7 @@ versions in this repository map to git tags.
 - Every HTML report section left out because its newest saved snapshot was refused (a folder where the file should be, a link, a file that could not be read, or one over the size limit) now says so in the report's list of what it left out, with the same sentence the run log carries, instead of "no snapshot" or a count of nothing. That covers the security, compliance, patch, policy, profile, app, catalog, intervention, purchase, building and department sections. Needs attention no longer says "Nothing needs attention" when a snapshot was not read: it says what was left out. The patch release dates and the mobile update-error scan are named the same way when refused, the Unused Packages and Unused Scripts tabs of the cleanup analysis say their list was not read instead of showing none, and the Security controls block says so when its tiles have no security report behind them.
 - The report's Mac count history no longer adds a point of zero Macs when a run read no version counts (a security report that is missing or was refused), and it leaves out zero points an earlier run wrote, so the chart no longer shows the fleet gone for a day.
 - A PDF report's run log now lists the snapshots it was refused, as the HTML report's and the workbook's do.
+- The HTML report now says a patch or update failure scan could not be read when its folder is a link or a plain file, as the workbook does, instead of listing no failures.
 
 ## [2.12.0] - 2026-11-23
 
