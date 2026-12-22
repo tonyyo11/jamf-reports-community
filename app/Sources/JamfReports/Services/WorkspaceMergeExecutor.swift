@@ -747,12 +747,13 @@ enum WorkspaceMergeExecutor {
                 note.unchecked += 1
                 continue
             }
+            // The listing worked, so the half-copies are counted whatever the folder itself is.
+            note.halfCopies += staged.count
             switch entry(at: target) {
             case .folder:
                 note.held += 1
             case .unknown:
                 note.unchecked += 1
-                continue
             case .absent, .other:
                 // Not held: it stayed in the moved folder only if it is still there.
                 switch movedEntry(of: step, in: plan) {
@@ -761,7 +762,6 @@ enum WorkspaceMergeExecutor {
                 case .other, .unknown: note.unchecked += 1
                 }
             }
-            note.halfCopies += staged.count
         }
         return note
     }
@@ -783,11 +783,16 @@ enum WorkspaceMergeExecutor {
     private static func movedEntry(
         of step: WorkspaceMergePlan.Step, in plan: WorkspaceMergePlan
     ) -> Entry {
+        // A plan's workspace folders are written with their links resolved and the merged
+        // folder is not, so the step's path is read below whichever form of the root it uses.
         guard let sourceWS = ProfileService.workspaceURL(for: plan.source),
-              step.source.hasPrefix(sourceWS.path + "/") else { return .unknown }
+              let below = WorkspaceMergePlan.pathBelowRoot(URL(fileURLWithPath: step.source))
+        else { return .unknown }
+        let parts = below.split(separator: "/")
+        guard parts.count > 1, parts[0] == sourceWS.lastPathComponent else { return .unknown }
         let moved = URL(fileURLWithPath: plan.mergedFolder, isDirectory: true)
             .appendingPathComponent("workspace", isDirectory: true)
-            .appendingPathComponent(String(step.source.dropFirst(sourceWS.path.count + 1)))
+            .appendingPathComponent(parts.dropFirst().joined(separator: "/"))
         guard (try? requireNoLinkedAncestor(moved)) != nil else { return .unknown }
         return entry(at: moved)
     }

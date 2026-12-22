@@ -680,8 +680,10 @@ extension WorkspaceMergeExecutorTests {
             at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         try prepare(target)
         try await WorkspaceMergeExecutor.run(j, deps: deps())
-        return try XCTUnwrap(
+        let message = try XCTUnwrap(
             LogBuffer.shared.snapshot().first { $0.message.contains(name) }?.message)
+        XCTAssertTrue(message.contains("stays in the moved source folder"), message)
+        return message
     }
 
     func testTheOlderBackupNoticeSaysTheWorkspaceHoldsAFolderOnlyWhereItDoes() async throws {
@@ -693,6 +695,16 @@ extension WorkspaceMergeExecutorTests {
     func testTheOlderBackupNoticeIsSilentAboutAFileAtThatName() async throws {
         let notice = try await olderBackupNotice { try "x".write(
             to: $0, atomically: true, encoding: .utf8) }
+        XCTAssertFalse(notice.contains("holds a folder"), notice)
+    }
+
+    /// A link is not a folder this workspace holds, even when it leads to one.
+    func testTheOlderBackupNoticeIsSilentAboutALinkToAFolderAtThatName() async throws {
+        let notice = try await olderBackupNotice {
+            let real = url(tgt, "real-folder")
+            try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: $0, withDestinationURL: real)
+        }
         XCTAssertFalse(notice.contains("holds a folder"), notice)
     }
 

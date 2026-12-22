@@ -119,6 +119,115 @@ final class WorkspaceMergeOlderBackupsTests: XCTestCase {
         XCTAssertEqual(note, .init(unchecked: 2))
     }
 
+    /// A workspaces folder reached through a link: the planner writes a workspace's folders
+    /// with the link resolved and the merged folder as the root is written, so one plan holds
+    /// both forms. The moved folder is found from the resolved step paths all the same.
+    func testStepsWrittenWithTheRootsLinkResolvedAreJudgedLikeTheOthers() throws {
+        let link = fm.temporaryDirectory.appendingPathComponent("jrc-merge-link-\(UUID().uuidString)")
+        try fm.createSymbolicLink(at: link, withDestinationURL: root)
+        defer { try? fm.removeItem(at: link) }
+        setenv("JRC_TEST_WORKSPACES_ROOT", link.path, 1)
+        var plan = try olderPlan()
+        let stamp = "link-form"
+        plan.mergedFolder = link.appendingPathComponent("_merged/\(stamp)").path
+        let realMerged = root.appendingPathComponent("_merged/\(stamp)", isDirectory: true)
+        try fm.createDirectory(at: realMerged, withIntermediateDirectories: true)
+        try fm.moveItem(
+            at: root.appendingPathComponent(src),
+            to: realMerged.appendingPathComponent("workspace", isDirectory: true))
+        XCTAssertEqual(WorkspaceMergeExecutor.olderBackups(of: plan), .init(left: 2))
+    }
+
+    /// Something that is not a folder where the moved folder should be (a link) is not counted
+    /// as left; the other folder, which is there, is.
+    func testALinkInPlaceOfTheMovedFolderIsUncheckedNotLeft() throws {
+        let plan = try finishedOlderPlan()
+        try fm.removeItem(at: moved(plan, "backups/scheduled-2"))
+        try fm.createSymbolicLink(
+            at: moved(plan, "backups/scheduled-2"),
+            withDestinationURL: moved(plan, "backups/scheduled-1"))
+        let note = try XCTUnwrap(WorkspaceMergeExecutor.olderBackups(of: plan))
+        XCTAssertEqual(note, .init(left: 1, unchecked: 1))
+    }
+
+    /// A path that cannot be looked at (a file where the moved folder's parent should be) is
+    /// unknown, not missing.
+    func testAMovedFolderThatCannotBeLookedAtIsUncheckedNotMissing() throws {
+        let plan = try finishedOlderPlan()
+        try fm.removeItem(at: moved(plan, "backups"))
+        try "x".write(to: moved(plan, "backups"), atomically: true, encoding: .utf8)
+        let note = try XCTUnwrap(WorkspaceMergeExecutor.olderBackups(of: plan))
+        XCTAssertEqual(note, .init(unchecked: 2))
+    }
+
+    /// A step whose source is not under the source workspace cannot be placed in the moved
+    /// folder: unchecked, while the other folder is judged as usual.
+    func testAStepOutsideTheSourceWorkspaceIsUnchecked() throws {
+        var plan = try olderPlan()
+        plan.steps[0].source = url(tgt, "backups/scheduled-1").path
+        let merged = URL(fileURLWithPath: plan.mergedFolder, isDirectory: true)
+        try fm.createDirectory(at: merged, withIntermediateDirectories: true)
+        try fm.moveItem(
+            at: root.appendingPathComponent(src),
+            to: merged.appendingPathComponent("workspace", isDirectory: true))
+        let note = try XCTUnwrap(WorkspaceMergeExecutor.olderBackups(of: plan))
+        XCTAssertEqual(note, .init(left: 1, unchecked: 1))
+    }
+
+    /// One note, every listed folder in exactly one bucket: held, unchecked, and a half-copy of
+    /// the unchecked one still counted, since the listing of the target's backups worked.
+    func testEveryListedFolderLandsInOneBucketAndHalfCopiesAreStillCounted() throws {
+        try write("copied", tgt, "backups/scheduled-1/manifest.json")
+        let plan = try finishedOlderPlan()
+        try fm.removeItem(at: moved(plan, "backups/scheduled-1"))
+        try fm.removeItem(at: moved(plan, "backups/scheduled-2"))
+        try fm.createSymbolicLink(
+            at: moved(plan, "backups/scheduled-2"), withDestinationURL: moved(plan, "backups"))
+        try fm.createDirectory(at: staged("scheduled-2"), withIntermediateDirectories: true)
+        let note = try XCTUnwrap(WorkspaceMergeExecutor.olderBackups(of: plan))
+        XCTAssertEqual(note, .init(held: 1, halfCopies: 1, unchecked: 1))
+        XCTAssertEqual(note.held + note.left + note.missing + note.unchecked, 2)
+    }
+
+    /// A link at the target's name is not a folder it holds, even when it leads to one.
+    func testALinkAtTheTargetNameIsNotAHeldFolder() throws {
+        let real = url(tgt, "real-folder")
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        try fm.createDirectory(
+            at: url(tgt, "backups"), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: url(tgt, "backups/scheduled-1"), withDestinationURL: real)
+        let note = try XCTUnwrap(WorkspaceMergeExecutor.olderBackups(of: try finishedOlderPlan()))
+        XCTAssertEqual(note, .init(left: 2))
+    }
+
+    /// The model's live dependency runs the same check: a plan that names a merged folder
+    /// outside the workspaces folder is unchecked, not dropped.
+    func testTheLiveDependencyReadsTheSameNote() throws {
+        var plan = try olderPlan()
+        plan.mergedFolder = fm.temporaryDirectory.appendingPathComponent("elsewhere").path
+        let deps = WorkspaceMergeModel.Dependencies.live(rewritePolicy: { _, _, _ in })
+        XCTAssertEqual(deps.olderBackups(plan), .init(unchecked: 2))
+    }
+
+    /// The sheet shows a line for every count the note holds, each only when it is above zero.
+    /// The view's own state is not reachable, so the text holds it (as
+    /// `ScopeNoteStateClearedTests` does): a field added to the note with no line fails here.
+    func testTheSheetHasALineForEveryCount() throws {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views/WorkspaceMergeSheet.swift")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let start = try XCTUnwrap(text.range(of: "func olderBackupsNote"))
+        let note = String(text[start.upperBound...]).components(separatedBy: ".font(.callout)")[0]
+        let labels = Mirror(reflecting: WorkspaceMergeExecutor.OlderBackups()).children
+            .compactMap(\.label)
+        XCTAssertEqual(labels.count, 5)
+        for label in labels {
+            XCTAssertTrue(note.contains("older.\(label) > 0"), "no guarded line for \(label)")
+            XCTAssertTrue(note.contains("\\(older.\(label))"), "no count shown for \(label)")
+        }
+    }
+
     func testAPlanWithNoBackupStepHasNoNote() throws {
         let fresh = try WorkspaceMergePlan.make(source: src, target: tgt, root: root)
         XCTAssertNil(WorkspaceMergeExecutor.olderBackups(of: fresh))
