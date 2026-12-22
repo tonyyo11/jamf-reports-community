@@ -19,14 +19,13 @@ final class WorkspaceMigrationTests: XCTestCase {
         try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", tempRoot.path, 1)
 
-        defaults = UserDefaults(suiteName: "JRC.WorkspaceMigrationTests.\(UUID().uuidString)")
+        defaults = InMemoryDefaults(suiteName: "JRC.WorkspaceMigrationTests.\(UUID().uuidString)")
         XCTAssertNotNil(defaults)
     }
 
     override func tearDownWithError() throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
         if let tempRoot { try? FileManager.default.removeItem(at: tempRoot) }
-        if let defaults { defaults.removePersistentDomain(forName: defaults.dictionaryRepresentation().description) }
     }
 
     // MARK: - Mixed-mode workspace gets walked + marker dropped

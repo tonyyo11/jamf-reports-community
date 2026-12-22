@@ -9,7 +9,7 @@ import Foundation
 /// routes it. `super` is bound to a suite named by a temporary path, so a method this class does
 /// not override reads that, never the test tool's shared domain. `register(defaults:)` and the
 /// persistent-domain calls are not used on `AppSupport.defaults`; the first stops the test.
-final class InMemoryDefaults: UserDefaults, @unchecked Sendable {
+class InMemoryDefaults: UserDefaults, @unchecked Sendable {  // not final: a test forces keys
     private let lock = NSLock()
     private var values: [String: Any] = [:]  // guarded by `lock`
 

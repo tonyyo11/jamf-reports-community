@@ -56,7 +56,7 @@ final class ScheduleImportTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         let store = ScheduleStore(url: dir.appendingPathComponent("schedules.json"))
-        let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
         let listed = schedule(
             "\(prefix).multi.some", profile: "", multi: true, scope: .list(["alpha"]))
         let result = ScheduleImport.runIfNeeded(
@@ -71,7 +71,7 @@ final class ScheduleImportTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         let store = ScheduleStore(url: dir.appendingPathComponent("schedules.json"))
-        let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
         let user = schedule("\(prefix).alpha.nightly", profile: "alpha")
 
         let first = ScheduleImport.runIfNeeded(
@@ -101,7 +101,7 @@ final class ScheduleImportTests: XCTestCase {
             try? FileManager.default.setAttributes(
                 [.posixPermissions: 0o600], ofItemAtPath: store.url.path)
         }
-        let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
 
         let result = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults,
@@ -124,7 +124,7 @@ final class ScheduleImportTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         let store = ScheduleStore(url: dir.appendingPathComponent("schedules.json"))
         try Data("not json".utf8).write(to: store.url)
-        let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
 
         _ = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults, installed: { ([], []) })
@@ -144,7 +144,7 @@ final class ScheduleImportTests: XCTestCase {
             schedule: schedule("\(prefix).alpha.nightly", profile: "alpha")))
         existing.enabled = false
         try store.save([existing])
-        let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
+        let defaults = InMemoryDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
         _ = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults,
             installed: { ([self.schedule("\(self.prefix).alpha.nightly", profile: "alpha")], []) })

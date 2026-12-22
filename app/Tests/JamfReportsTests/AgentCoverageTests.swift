@@ -39,12 +39,11 @@ final class AgentCoverageTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         suite = "AgentCoverageTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suite)
+        defaults = InMemoryDefaults(suiteName: suite)
     }
 
     override func tearDownWithError() throws {
         unsetenv("JRC_TEST_WORKSPACES_ROOT")
-        defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: root)
         try super.tearDownWithError()
     }

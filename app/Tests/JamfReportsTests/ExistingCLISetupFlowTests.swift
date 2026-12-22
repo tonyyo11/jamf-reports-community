@@ -54,8 +54,7 @@ final class ExistingCLISetupFlowTests: XCTestCase {
 
     func testStoredOutcomeHonorsLegacyBoolKey() {
         let suite = "ExistingCLISetupFlowTests-\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
+        let defaults = InMemoryDefaults(suiteName: suite)!
 
         XCTAssertNil(ExistingCLISetupFlow.storedOutcome(defaults: defaults))
 

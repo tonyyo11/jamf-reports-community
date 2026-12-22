@@ -402,7 +402,7 @@ final class MainActorSetUpScanTests: XCTestCase {
     private static let baseline: [String: Int] = [
         "JamfReportsTests/AgentCoverageTests.swift": 2,
         "JamfReportsTests/AnyProfileNameTests.swift": 2,
-        "JamfReportsTests/AppUpdateCheckTests.swift": 2,
+        "JamfReportsTests/AppUpdateCheckTests.swift": 1,
         "JamfReportsTests/CLIBridgePDFTests.swift": 2,
         "JamfReportsTests/CLIBridgeTightenOnSuccessTests.swift": 2,
         "JamfReportsTests/CLIWorkspaceSeamTests.swift": 2,

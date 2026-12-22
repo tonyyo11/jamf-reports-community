@@ -18,16 +18,34 @@ final class DefaultsClassScanTests: XCTestCase {
         #"UserDefaults\(suiteName:[^\n]*\)\s*\?\?\s*\.standard\b"#,
     ].map { try! NSRegularExpression(pattern: $0) }
 
+    /// A suite, or an instance of the type, that a file backs: `UserDefaults(suiteName:)`, a bare
+    /// `UserDefaults()` and a subclass of the type. Its reads came back stale on CI after a write
+    /// or a removal; a test takes `InMemoryDefaults`.
+    private static let fileBacked = [
+        #"\bUserDefaults\(suiteName:"#,
+        #"\bUserDefaults\(\)"#,
+        #":\s*UserDefaults\s*\{"#,
+    ].map { try! NSRegularExpression(pattern: $0) }
+
     /// The lines of `source` that reach the standard preferences.
-    static func standardSites(in source: String) -> Int {
+    static func standardSites(in source: String) -> Int { lines(matching: standard, in: source) }
+
+    /// The lines of `source` that open a file-backed preferences object.
+    static func fileBackedSites(in source: String) -> Int {
+        lines(matching: fileBacked, in: source)
+    }
+
+    private static func lines(matching patterns: [NSRegularExpression], in source: String) -> Int {
         source.split(separator: "\n", omittingEmptySubsequences: false).filter { line in
             let text = String(line)
             let range = NSRange(location: 0, length: text.utf16.count)
-            return standard.contains { $0.firstMatch(in: text, range: range) != nil }
+            return patterns.contains { $0.firstMatch(in: text, range: range) != nil }
         }.count
     }
 
-    private func sites(under folder: String) throws -> [String: Int] {
+    private func sites(
+        under folder: String, count: (String) -> Int = DefaultsClassScanTests.standardSites
+    ) throws -> [String: Int] {
         let root = Self.app.appendingPathComponent(folder, isDirectory: true)
         let files = try XCTUnwrap(FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: nil))
@@ -35,10 +53,9 @@ final class DefaultsClassScanTests: XCTestCase {
         for case let url as URL in files where url.pathExtension == "swift" {
             // This file spells every form to prove the scan sees it.
             if url.lastPathComponent == "DefaultsClassScanTests.swift" { continue }
-            let count = Self.standardSites(
-                in: try String(contentsOf: url, encoding: .utf8))
-            if count > 0 {
-                found[String(url.path.dropFirst(root.path.count + 1))] = count
+            let hits = count(try String(contentsOf: url, encoding: .utf8))
+            if hits > 0 {
+                found[String(url.path.dropFirst(root.path.count + 1))] = hits
             }
         }
         return found
@@ -56,6 +73,16 @@ final class DefaultsClassScanTests: XCTestCase {
         XCTAssertEqual(Self.standardSites(in: "percent: PercentFormat = .standard"), 0)
     }
 
+    /// The scan below sees each file-backed form and none of the in-memory ones.
+    func testTheScanSeesEachFileBackedForm() {
+        XCTAssertEqual(Self.fileBackedSites(in: #"let a = UserDefaults(suiteName: "x")!"#), 1)
+        XCTAssertEqual(Self.fileBackedSites(in: "private var defaults = UserDefaults()"), 1)
+        XCTAssertEqual(Self.fileBackedSites(in: "final class Forced: UserDefaults {"), 1)
+        XCTAssertEqual(Self.fileBackedSites(in: #"let a = InMemoryDefaults(suiteName: "x")!"#), 0)
+        XCTAssertEqual(Self.fileBackedSites(in: "final class Forced: InMemoryDefaults {"), 0)
+        XCTAssertEqual(Self.fileBackedSites(in: "let a = AppSupport.defaults"), 0)
+    }
+
     /// A walk that visits nothing finds nothing, so the two scans below would pass on a wrong
     /// root: the trees have to be there to be scanned.
     func testTheScanWalksBothTrees() throws {
@@ -66,6 +93,19 @@ final class DefaultsClassScanTests: XCTestCase {
             let swiftFiles = files.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
             XCTAssertGreaterThan(swiftFiles.count, 100, folder)
         }
+    }
+
+    /// No test opens a file-backed suite: each takes `InMemoryDefaults`, which returns what was
+    /// last written. The two allowed need a file on purpose.
+    func testNoTestOpensAFileBackedSuite() throws {
+        XCTAssertEqual(
+            try sites(under: "Tests", count: Self.fileBackedSites),
+            [
+                // A second instance on the path the store was bound to: nothing reached it.
+                "JamfReportsTests/InMemoryDefaultsTests.swift": 2,
+                // What another run's `defaults write` leaves in the shared domain is a file.
+                "JamfReportsTests/ApplyAutomationPolicyImportTests.swift": 1,
+            ])
     }
 
     /// `AppSupport` is where the standard preferences are chosen, and it names them without the

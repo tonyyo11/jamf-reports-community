@@ -63,7 +63,7 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
     func testTheMaintenanceSweepListsTheRootBehindALink() {
         useRoot(link)
         let result = WorkspaceMigration.run(
-            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            defaults: InMemoryDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
             isSharedStorage: { _ in false })
         XCTAssertFalse(result.rootUnlistable, "the sweep was never recorded as done and reran")
         XCTAssertEqual(result.profiles.map(\.profile).sorted(), ["alpha", "bravo"])
@@ -79,7 +79,7 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
         // (/var, /tmp) must not be what refuses.
         let target = real.resolvingSymlinksInPath().path
         let result = WorkspaceMigration.run(
-            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            defaults: InMemoryDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
             isSharedStorage: { $0.resolvingSymlinksInPath().path == target })
         XCTAssertTrue(result.profiles.isEmpty)
         XCTAssertTrue(result.rootLinkedToSharedStorage)
@@ -94,7 +94,7 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
         useRoot(link)
         let elsewhere = base.appendingPathComponent("elsewhere", isDirectory: true).path
         let result = WorkspaceMigration.run(
-            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            defaults: InMemoryDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
             isSharedStorage: { $0.resolvingSymlinksInPath().path == elsewhere })
         XCTAssertFalse(result.rootLinkedToSharedStorage)
         XCTAssertEqual(result.profiles.map(\.profile).sorted(), ["alpha", "bravo"])
@@ -114,7 +114,7 @@ final class LinkedWorkspacesRootListingTests: XCTestCase {
             ["alpha", "bravo"])
         useRoot(link)
         let result = WorkspaceMigration.run(
-            defaults: UserDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
+            defaults: InMemoryDefaults(suiteName: "jrc-linkroot-\(UUID().uuidString)")!,
             isSharedStorage: { _ in false })
         XCTAssertEqual(result.profiles.map(\.profile).sorted(), ["alpha", "bravo"])
         XCTAssertFalse(

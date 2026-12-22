@@ -47,14 +47,13 @@ final class AutomationPolicyTests: XCTestCase {
     }
 
     func testCurrentReadsFromUserDefaults() {
-        let suite = UserDefaults(suiteName: "AutomationPolicyTests-\(UUID().uuidString)")!
-        defer { suite.removePersistentDomain(forName: suite.dictionaryRepresentation().isEmpty ? "" : "") }
+        let suite = InMemoryDefaults(suiteName: "AutomationPolicyTests-\(UUID().uuidString)")!
         var p = AutomationPolicy()
         p.isManaged = true
         suite.set(p.serialize(), forKey: AutomationPolicy.storageKey)
         XCTAssertEqual(AutomationPolicy.current(defaults: suite), p)
         // Missing key → defaults.
-        let empty = UserDefaults(suiteName: "AutomationPolicyTests-empty-\(UUID().uuidString)")!
+        let empty = InMemoryDefaults(suiteName: "AutomationPolicyTests-empty-\(UUID().uuidString)")!
         XCTAssertEqual(AutomationPolicy.current(defaults: empty), AutomationPolicy())
     }
 }

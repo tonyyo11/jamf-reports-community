@@ -140,11 +140,7 @@ final class ProfileServiceTests: XCTestCase {
     /// tests never touch the real `.standard` suite.
     private func makeSuiteStore() -> UserDefaults {
         let suiteName = "com.jamfreports.tests.\(UUID().uuidString)"
-        let store = UserDefaults(suiteName: suiteName)!
-        addTeardownBlock {
-            UserDefaults().removePersistentDomain(forName: suiteName)
-        }
-        return store
+        return InMemoryDefaults(suiteName: suiteName)!
     }
 
     // MARK: - Change log removal

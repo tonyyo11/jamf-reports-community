@@ -12,11 +12,7 @@ final class AppUpdateCheckTests: XCTestCase {
 
     override func setUpWithError() throws {
         suite = "AppUpdateCheckTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suite)
-    }
-
-    override func tearDownWithError() throws {
-        defaults.removePersistentDomain(forName: suite)
+        defaults = InMemoryDefaults(suiteName: suite)
     }
 
     private func releaseJSON(
@@ -141,8 +137,7 @@ final class AppUpdateCheckTests: XCTestCase {
                            fetch: github.fetch).bannerRelease?.version, "3.0.0",
             "kept across launches")
 
-        let finalDefaults = UserDefaults(suiteName: suite + "-final")!
-        defer { finalDefaults.removePersistentDomain(forName: suite + "-final") }
+        let finalDefaults = InMemoryDefaults(suiteName: suite + "-final")!
         let final = AppUpdateModel(
             defaults: finalDefaults, currentVersion: "3.0.0", isBeta: false, fetch: github.fetch)
         await final.checkNow()

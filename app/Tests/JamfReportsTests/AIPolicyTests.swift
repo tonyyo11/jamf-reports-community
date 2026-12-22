@@ -6,12 +6,12 @@ import XCTest
 /// `AIPolicy` over a workspace whose config.yaml turns AI and the report summary on.
 final class AIPolicyTests: XCTestCase {
     private var suiteName = ""
-    private var defaults = UserDefaults()
+    private var defaults: UserDefaults!
     private var profile = ""
 
     override func setUpWithError() throws {
         suiteName = "AIPolicyTests-\(UUID().uuidString)"
-        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults = try XCTUnwrap(InMemoryDefaults(suiteName: suiteName))
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("AIPolicyTests-\(UUID().uuidString)", isDirectory: true)
         profile = "ai-policy-\(UUID().uuidString.lowercased())"
@@ -21,11 +21,9 @@ final class AIPolicyTests: XCTestCase {
             .write(to: workspace.appendingPathComponent("config.yaml"),
                    atomically: true, encoding: .utf8)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
-        let suite = suiteName
         addTeardownBlock {
             unsetenv("JRC_TEST_WORKSPACES_ROOT")
             try? FileManager.default.removeItem(at: root)
-            UserDefaults().removePersistentDomain(forName: suite)
         }
     }
 
@@ -88,7 +86,10 @@ final class AIPolicyTests: XCTestCase {
         XCTAssertEqual(AIPolicy.settingsNote(defaults: forced), ManagedPreference.note)
         XCTAssertNotEqual(AIPolicy.settingsNote(defaults: defaults), ManagedPreference.note)
 
+        // Two stores, each with the value: only one is forced. (They once shared a file by suite
+        // name, so setting one set the other.)
         forced.set("onDevice", forKey: AIPolicy.defaultsKey)
+        defaults.set("onDevice", forKey: AIPolicy.defaultsKey)
         XCTAssertEqual(AIPolicy.settingsNote(defaults: forced),
                        "Your organization limits AI to on-device models.")
         XCTAssertEqual(AIPolicy.settingsNote(defaults: defaults),

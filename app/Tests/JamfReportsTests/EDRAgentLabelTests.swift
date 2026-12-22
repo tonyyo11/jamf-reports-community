@@ -15,12 +15,7 @@ final class EDRAgentLabelTests: XCTestCase {
     override func setUp() {
         super.setUp()
         suite = "EDRAgentLabelTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suite)
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suite)
-        super.tearDown()
+        defaults = InMemoryDefaults(suiteName: suite)
     }
 
     // MARK: - Raw-value compatibility

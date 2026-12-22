@@ -13,11 +13,10 @@ final class LaunchFreshnessTests: XCTestCase {
     override func setUp() {
         super.setUp()
         suite = "LaunchFreshnessTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suite)
+        defaults = InMemoryDefaults(suiteName: suite)
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suite)
         AppSupport.defaults.removeObject(forKey: GenerateSheetState.includeAuditKey)
         super.tearDown()
     }

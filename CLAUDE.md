@@ -295,9 +295,12 @@ that is not named `jamf-cli`, since `CLIBridge.codesignGate` keys on that filena
 Tests never touch the Mac's preferences either. Every `swift test` on a Mac shares one
 preferences domain (the test tool's), so a key one test set changed what a run in another
 checkout read. App code reads and writes `AppSupport.defaults`, which is the standard
-preferences in the app and a file of the test process's own under test;
-`DefaultsClassScanTests` fails on `UserDefaults.standard` anywhere else in `Sources` or `Tests`
-(its allowance lists the one test that needs the shared domain, and why).
+preferences in the app and `InMemoryDefaults` under test, a store that holds its values in
+memory so a read returns the last write (a file-backed suite came back stale on CI). A test
+that wants a suite of its own takes `InMemoryDefaults(suiteName:)`, never
+`UserDefaults(suiteName:)`. `DefaultsClassScanTests` fails on `UserDefaults.standard` anywhere
+else in `Sources` or `Tests`, and on a file-backed suite in a test; its allowances list the
+three sites that need a file or the shared domain, and why.
 
 Parallel sessions run `swift test` and `swift build` through
 `zsh app/scripts/swift-test-slot.zsh -- swift test` (from anywhere in a worktree): one run per
