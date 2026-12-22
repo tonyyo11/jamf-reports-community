@@ -558,9 +558,11 @@ final class FleetDeviceStore {
         let context = MobileFinding.Context(
             latestByFeed: mobile.latestByFeed, staleDays: 0, now: collected,
             updateErrors: mobile.updateErrors)
+        let listRows = mobile.lightDevicesByID
         return mobile.richDevices.map {
             let converted = FleetDeviceConverters.device(
-                mobile: $0, collected: collected, context: context, sites: sites)
+                mobile: $0, listRow: $0.mobileDeviceId.flatMap { listRows[$0] },
+                collected: collected, context: context, sites: sites)
             return (converted.device, converted.findings)
         }
     }

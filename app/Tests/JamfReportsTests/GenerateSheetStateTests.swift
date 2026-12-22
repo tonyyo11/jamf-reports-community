@@ -105,6 +105,7 @@ final class GenerateSheetStateTests: XCTestCase {
         state.isRunning = true
         state.completedCount = 3
         state.errorMessage = "something went wrong"
+        state.errorIsPartialNote = true
         state.logLines = [CLIBridge.LogLine(timestamp: Date(), level: .fail, text: "err")]
 
         state.reset()
@@ -112,7 +113,19 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertFalse(state.isRunning)
         XCTAssertEqual(state.completedCount, 0)
         XCTAssertNil(state.errorMessage)
+        XCTAssertFalse(state.errorIsPartialNote, "a new run drops the last run's amber note")
         XCTAssertTrue(state.logLines.isEmpty)
+    }
+
+    /// A refusal replaces the last run's note: it is not worded as a report written without some
+    /// sheets, and has no Retry beside it.
+    func testARefusalAfterAPartialRunIsNotThePartialNote() {
+        let state = GenerateSheetState()
+        state.errorMessage = "written without some sheets"
+        state.errorIsPartialNote = true
+        state.refuse("Another run is already in progress")
+        XCTAssertEqual(state.errorMessage, "Another run is already in progress")
+        XCTAssertFalse(state.errorIsPartialNote)
     }
 
     // MARK: - Folder writability
@@ -164,7 +177,7 @@ final class GenerateSheetStateTests: XCTestCase {
     func testSummarizeAllSucceedReturnsCountAndNilMessage() {
         var result = GenerateAllResult()
         result.succeeded = [.xlsx, .html]
-        let (count, message) = GenerateSheetState.summarize(result)
+        let (count, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 2)
         XCTAssertNil(message, "all-success must produce nil error message")
     }
@@ -172,7 +185,7 @@ final class GenerateSheetStateTests: XCTestCase {
     func testSummarizeAllFailReturnsZeroCountAndMessage() {
         var result = GenerateAllResult()
         result.failed = [(.xlsx, 1), (.html, 3)]
-        let (count, message) = GenerateSheetState.summarize(result)
+        let (count, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 0)
         XCTAssertNotNil(message)
         XCTAssertTrue(message?.contains("failed") == true,
@@ -185,7 +198,7 @@ final class GenerateSheetStateTests: XCTestCase {
         var result = GenerateAllResult()
         result.succeeded = [.xlsx]
         result.failed = [(.html, 5)]
-        let (count, message) = GenerateSheetState.summarize(result)
+        let (count, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 1, "partial success count must equal succeeded.count")
         XCTAssertNotNil(message)
         // Message must name the succeeded format and the failed format.
@@ -196,9 +209,71 @@ final class GenerateSheetStateTests: XCTestCase {
         XCTAssertTrue(message?.contains("failed") == true)
     }
 
+    /// A workbook written without some sheets counts as written and says what is missing, in
+    /// the same message a failed format adds to.
+    func testSummarizeAWorkbookWithFailedSheetsCountsItAndSaysSo() {
+        var result = GenerateAllResult()
+        result.succeeded = [.xlsx, .html]
+        result.partial = [.xlsx]
+        let (count, message, isNote) = GenerateSheetState.summarize(result)
+        XCTAssertEqual(count, 2)
+        XCTAssertEqual(
+            message, "Generated HTML, XLSX. \(CLIBridge.reportPartialNote)")
+        XCTAssertTrue(isNote, "a partial-only run is a note: a warning banner with no Retry")
+        result.failed = [(.pdf, 1)]
+        let (_, both, bothArePartialNote) = GenerateSheetState.summarize(result)
+        XCTAssertTrue(both?.contains("PDF generation failed") == true, both ?? "<nil>")
+        XCTAssertTrue(both?.hasSuffix(CLIBridge.reportPartialNote) == true, both ?? "<nil>")
+        XCTAssertFalse(bothArePartialNote, "a failed format is an error with Retry")
+    }
+
+    /// The result's own verdicts, which the sheet, the Overview and `runCollectThenGenerate`
+    /// read: clean 0, partial-only 7, anything failed 1 (failure outranks a partial workbook).
+    func testGenerateAllResultExitFollowsTheWorstOutcome() {
+        XCTAssertEqual(GenerateAllResult(succeeded: [.xlsx]).exitCode, 0)
+        XCTAssertEqual(GenerateAllResult().exitCode, 0)
+        var partial = GenerateAllResult(succeeded: [.xlsx])
+        partial.partial = [.xlsx]
+        XCTAssertEqual(partial.exitCode, CLIBridge.exitCodePartialFailure)
+        XCTAssertTrue(partial.onlyPartial)
+        partial.failed = [(.html, 1)]
+        XCTAssertEqual(partial.exitCode, 1)
+        XCTAssertFalse(partial.onlyPartial)
+    }
+
+    /// A run's toast is green for exit 0 and amber for 7, the only exits that wrote a report.
+    func testAReportToastIsGreenWhenCleanAndAmberWhenWrittenWithoutSomeSheets() {
+        let clean = Toast.reportWritten(exit: 0, success: "ok", withoutSomeSheets: "partial")
+        XCTAssertEqual(clean.message, "ok")
+        XCTAssertEqual(clean.style, .success)
+        let partial = Toast.reportWritten(
+            exit: CLIBridge.exitCodePartialFailure, success: "ok", withoutSomeSheets: "partial")
+        XCTAssertEqual(partial.message, "partial")
+        XCTAssertEqual(partial.style, .warning)
+    }
+
+    /// The two screens that toast a finished run are views the suite does not host, so their
+    /// calls are read from source: a run the bridge says wrote a report toasts through
+    /// `Toast.reportWritten`, which words exit 7, and not through a green toast of its own.
+    func testTheOverviewAndArchiveToastsWordAnExit7ThroughReportWritten() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
+        for file in ["OverviewView+Header.swift", "TrendsView+Archive.swift"] {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            let guardRange = try XCTUnwrap(
+                text.range(of: "if CLIBridge.reportWasWritten(exit: exit) {"), file)
+            let after = text[guardRange.upperBound...].prefix(900)
+            XCTAssertTrue(
+                after.contains("Toast.reportWritten("),
+                "\(file): a written report toasts through reportWritten")
+        }
+    }
+
     func testSummarizeEmptyResultReturnsZeroAndNilMessage() {
         let result = GenerateAllResult()
-        let (count, message) = GenerateSheetState.summarize(result)
+        let (count, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 0)
         XCTAssertNil(message, "empty result (nothing requested) must return nil message")
     }
@@ -207,7 +282,7 @@ final class GenerateSheetStateTests: XCTestCase {
     func testFailedFormatsAreExplainedByTheirExitCode() {
         let result = GenerateAllResult(
             succeeded: [.pdf], failed: [(.xlsx, 1), (.csv, 3), (.html, 1)])
-        let (count, message) = GenerateSheetState.summarize(result)
+        let (count, message, _) = GenerateSheetState.summarize(result)
         XCTAssertEqual(count, 1)
         XCTAssertEqual(message, "Generated PDF. "
             + CLIBridge.explainExit(1, operation: "XLSX, HTML generation") + " "

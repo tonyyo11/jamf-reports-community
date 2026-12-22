@@ -215,12 +215,16 @@ extension OverviewView {
             }
             workspace.globalStatus = nil
 
-            if exit == 0 {
+            if CLIBridge.reportWasWritten(exit: exit) {
                 let suffix = firstFingerprintSummary()
                 let message = suffix.isEmpty
                     ? L("Report generated successfully")
                     : L("Report generated · \(suffix)")
-                workspace.toast = Toast(message: message, style: .success)
+                // A report written without some sheets is on disk and reloads like any other;
+                // only its toast says what is missing.
+                workspace.toast = Toast.reportWritten(
+                    exit: exit, success: message,
+                    withoutSomeSheets: L("Report generated without some sheets"))
                 workspace.reloadFromDisk()
                 generatedHashes.removeAll()
                 await loadTrendsOffMain()

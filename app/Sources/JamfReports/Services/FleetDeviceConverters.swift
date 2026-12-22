@@ -52,12 +52,14 @@ enum FleetDeviceConverters {
     // MARK: - Jamf Pro mobile devices
 
     /// The device and the `MobileFinding`s it shows, judged with the snapshot's own context.
-    /// `stale` is left out: the store judges it with the rules (`FleetDevice.isStale`).
+    /// `listRow` is the list row with the item's id, which names the model an inventory row
+    /// leaves null: the card judges the device with it, so the list does too. `stale` is left
+    /// out: the store judges it with the rules (`FleetDevice.isStale`).
     static func device(
-        mobile item: MobileDeviceInventoryItem, collected: Date,
+        mobile item: MobileDeviceInventoryItem, listRow: MobileDeviceListRow?, collected: Date,
         context: MobileFinding.Context, sites: [String: String]
     ) -> (device: FleetDevice, findings: Set<MobileFinding>) {
-        let reading = MobileSummary.device(item)
+        let reading = MobileSummary.device(item, listRow: listRow)
         let general = item.general
         let serial = MobileFleetService.firstNonBlank(
             general?.serialNumber, item.hardware?.serialNumber)

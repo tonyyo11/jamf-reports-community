@@ -234,7 +234,11 @@ enum ChangeLogFacts {
                 buildings: LocationNames.idToName(buildings.rows)),
             computersSource: day.files.file.lastPathComponent,
             complianceSource: complianceFile.lastPathComponent)
-        let entries = merger.records.map { record in
+        // The Macs the computers file lists, as the management readers and the drift read them:
+        // a computers file with none (a partial collect, a site-limited login) is a day with no
+        // Macs whatever the compliance list names, and compliance rows only enrich the Macs it
+        // lists, so one day's extra compliance-only Macs never read as a different identifier kind.
+        let entries = merger.computersRecords.map { record in
             Entry(
                 device: FleetDeviceConverters.device(
                     mac: record, collected: day.snapshotDate, policy: policy,

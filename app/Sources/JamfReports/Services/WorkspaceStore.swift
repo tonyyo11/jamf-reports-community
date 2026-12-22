@@ -2180,6 +2180,17 @@ struct Toast: Identifiable, Sendable {
     var displaySeconds: Double { action == nil ? Self.displaySeconds : Self.actionDisplaySeconds }
 }
 
+extension Toast {
+    /// The toast for a report or archive run that wrote its files: green for a clean run, amber
+    /// for exit 7 (written without some sheets). `CLIBridge.reportWasWritten` decides whether
+    /// there is a toast of this kind at all.
+    static func reportWritten(exit: Int32, success: String, withoutSomeSheets: String) -> Toast {
+        exit == 0
+            ? Toast(message: success, style: .success)
+            : Toast(message: withoutSomeSheets, style: .warning)
+    }
+}
+
 /// A toast's button: a screen to open, posted through `.navigateToTab` like every other jump.
 struct ToastAction: Sendable, Equatable {
     let label: String

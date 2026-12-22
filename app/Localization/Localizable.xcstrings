@@ -42840,6 +42840,46 @@
         }
       }
     },
+    "Archive generated without some sheets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiv ohne einige Tabellenblätter erstellt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo generado sin algunas hojas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive générée sans certaines feuilles"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivio generato senza alcuni fogli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のシートなしでアーカイブを生成しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivo gerado sem algumas planilhas"
+          }
+        }
+      }
+    },
     "Archive listing failed for %@: %@" : {
       "localizations" : {
         "de" : {
@@ -138888,6 +138928,46 @@
         }
       }
     },
+    "Report generated without some sheets" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bericht ohne einige Tabellenblätter erstellt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe generado sin algunas hojas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapport généré sans certaines feuilles"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report generato senza alcuni fogli"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のシートなしでレポートを生成しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatório gerado sem algumas planilhas"
+          }
+        }
+      }
+    },
     "Report generated · %@" : {
       "localizations" : {
         "de" : {
@@ -155159,6 +155239,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Algumas fontes do servidor não são permitidas"
+          }
+        }
+      }
+    },
+    "Some sheets could not be built. Review this run's log for the ones that failed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Tabellenblätter konnten nicht erstellt werden. Im Laufprotokoll sehen Sie, welche fehlgeschlagen sind."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron crear algunas hojas. Revise el registro de ejecución para ver cuáles fallaron."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certaines feuilles n’ont pas pu être créées. Consultez le journal d’exécution pour voir lesquelles ont échoué."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile creare alcuni fogli. Controlla il log di esecuzione per vedere quali sono falliti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のシートを作成できませんでした。失敗したシートは実行ログで確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algumas planilhas não puderam ser criadas. Veja no log da execução quais falharam."
           }
         }
       }

@@ -360,6 +360,22 @@ final class EnvironmentFinalizeTests: XCTestCase {
             ["[info] Jamf Protect match left out: the computers file could not be read"])
     }
 
+    /// A later run that landed no Protect rows at all did not measure the share the morning's run
+    /// left in the day: the day says so, so the alerts of that run do not read it as theirs.
+    func testARunThatLandedNoProtectRowsMarksTheShareItLeavesInTheDay() async throws {
+        try makeRoot()
+        try await run(proFile)
+        XCTAssertEqual(try summary().protectMatched, .init(met: 2, of: 3), "set up: the morning")
+        XCTAssertNil(try summary().matchesCarried?.protect, "set up: the morning measured it")
+        var afternoon = Options()
+        afternoon.writesMDMSummary = false
+        afternoon.protect = false
+        try await run(proFile, afternoon)
+        let s = try summary()
+        XCTAssertEqual(s.protectMatched, .init(met: 2, of: 3))
+        XCTAssertEqual(s.matchesCarried?.protect, true)
+    }
+
     func testAnUnreadableSchoolListLeavesTheMatchOutAndSaysWhy() async throws {
         try makeRoot()
         var o = Options()

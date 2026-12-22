@@ -274,8 +274,10 @@ enum BoundedFile {
     private static func snapshotKind(of url: URL) -> String {
         let stem = url.deletingPathExtension().lastPathComponent
         let text: String
-        if let stamp = PatchReleaseDateService.snapshotStamp(of: url), stem.hasSuffix("_" + stamp) {
-            text = String(stem.dropLast(stamp.count + 1))
+        if PatchReleaseDateService.snapshotStamp(of: url) != nil,
+           let written = PatchReleaseDateService.fileStampText(of: url),
+           stem.hasSuffix("_" + written) {
+            text = String(stem.dropLast(written.count + 1))
         } else {
             text = url.deletingLastPathComponent().lastPathComponent
         }

@@ -2077,9 +2077,7 @@ struct CoreDashboard: Sendable {
     /// string means the snapshot does not report the field.
     func normalizeMobileInventory() -> [[String: Any]] {
         let rich = loadMobileInventoryRows()
-        let light = loadLatestTyped(
-            names: ["mobile-devices-list", "mobile_devices_list"],
-            as: [MobileDeviceListRow].self) ?? []
+        let light = loadMobileListRows()
         guard !rich.isEmpty else {
             return light.map { row in
                 let stub = MobileDeviceInventoryItem(
@@ -2087,13 +2085,27 @@ struct CoreDashboard: Sendable {
                 return mobileInventoryRow(stub, listRow: row)
             }
         }
-        let listByID = MobileFleetService.Snapshot(
-            isDetected: true, lightDevices: light, richDevices: rich,
-            profiles: [], sourceFile: nil, snapshotDate: nil
-        ).lightDevicesByID
+        let listByID = Self.listRowsByID(light, rich: rich)
         return rich.map { device in
             mobileInventoryRow(device, listRow: device.mobileDeviceId.flatMap { listByID[$0] })
         }
+    }
+
+    /// The newest `mobile-devices-list` rows, whatever the inventory rows came from.
+    private func loadMobileListRows() -> [MobileDeviceListRow] {
+        loadLatestTyped(
+            names: ["mobile-devices-list", "mobile_devices_list"],
+            as: [MobileDeviceListRow].self) ?? []
+    }
+
+    /// The list rows keyed by id, the join `MobileFleetService.Snapshot` makes (first row wins).
+    private static func listRowsByID(
+        _ light: [MobileDeviceListRow], rich: [MobileDeviceInventoryItem]
+    ) -> [String: MobileDeviceListRow] {
+        MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: light, richDevices: rich,
+            profiles: [], sourceFile: nil, snapshotDate: nil
+        ).lightDevicesByID
     }
 
     private func mobileInventoryRow(
@@ -3276,10 +3288,15 @@ struct CoreDashboard: Sendable {
             return nil
         }
         let kept = fleetScope.partition(rows, managed: MobileSummary.managedFlag(of:)).kept
+        // The list row names the model an inventory row leaves null, which picks the feed (an
+        // Apple TV is tvOS), as on the Devices list and the Health Audit card.
+        let listByID = Self.listRowsByID(loadMobileListRows(), rich: rows)
         for item in kept {
             let ver = item.general?.osVersion ?? ""
             guard OSVersionName.isMeasured(ver),
-                  let feed = MobileSummary.device(item).os?.feed else { continue }
+                  let feed = MobileSummary.device(
+                    item, listRow: item.mobileDeviceId.flatMap { listByID[$0] }).os?.feed
+            else { continue }
             counts[feed, default: [:]][OSVersionName.normalized(ver), default: 0] += 1
         }
         return counts

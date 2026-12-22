@@ -617,6 +617,9 @@ final class UnmanagedFinalizeScopedDayTests: XCTestCase {
         XCTAssertEqual(rebuilt.fleetScope?.unreadableSources, ["computers"], "set up")
         XCTAssertEqual(rebuilt.protectMatched, first.protectMatched)
         XCTAssertEqual(rebuilt.securityCloudMatched, first.securityCloudMatched)
+        XCTAssertEqual(
+            rebuilt.matchesCarried, CarriedMatches(protect: true, securityCloud: true),
+            "the rebuild keeps the shares from the earlier file, so the rebuild itself marks them")
         let later = try finalize(
             FleetScopeWorkspace.day, keys: rebuiltRun.scopeKeys, protect: true)
         XCTAssertEqual(later.protectMatched, first.protectMatched)

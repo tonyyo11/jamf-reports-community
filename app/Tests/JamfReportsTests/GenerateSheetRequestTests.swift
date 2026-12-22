@@ -28,7 +28,7 @@ final class GenerateSheetRequestTests: XCTestCase {
         events: Events,
         collect: @escaping () async throws -> Int32 = { 0 },
         result: GenerateAllResult = GenerateAllResult(succeeded: [.xlsx])
-    ) async -> (count: Int, message: String?) {
+    ) async -> (count: Int, message: String?, isPartialNote: Bool) {
         await GenerateSheetState.perform(
             request,
             profile: "acme",
@@ -279,6 +279,18 @@ final class GenerateSheetRequestTests: XCTestCase {
         let expected = GenerateSheetState.summarize(partial)
         XCTAssertEqual(outcome.count, expected.count)
         XCTAssertEqual(outcome.message, expected.message)
+        XCTAssertFalse(outcome.isPartialNote)
+    }
+
+    /// A workbook written without some sheets: counted as written, said in a note, and carried
+    /// out of `perform` as a note so the sheet shows no failure banner and no Retry.
+    func testAWorkbookWrittenWithoutSomeSheetsComesBackAsANote() async {
+        var written = GenerateAllResult(succeeded: [.xlsx])
+        written.partial = [.xlsx]
+        let outcome = await run(GenerateSheetState().request(), events: Events(), result: written)
+        XCTAssertEqual(outcome.count, 1)
+        XCTAssertEqual(outcome.message, "Generated XLSX. \(CLIBridge.reportPartialNote)")
+        XCTAssertTrue(outcome.isPartialNote)
     }
 
     // MARK: - Dismissal

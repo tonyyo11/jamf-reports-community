@@ -173,10 +173,22 @@ final class RunArtifacts: Sendable {
 /// can report partial success (e.g. "XLSX written, HTML failed").
 struct GenerateAllResult: Sendable {
     var succeeded: [GenerateOutputType] = []
+    /// The part of `succeeded` written without some sheets (the workbook's exit 7): the file
+    /// is there, so it counts as written and its side effects stand, but it is not clean.
+    var partial: [GenerateOutputType] = []
     var failed: [(type: GenerateOutputType, exitCode: Int32)] = []
 
-    var allSucceeded: Bool { failed.isEmpty }
+    var allSucceeded: Bool { failed.isEmpty && partial.isEmpty }
     var anySucceeded: Bool { !succeeded.isEmpty }
+    /// Every type was written, some without all their sheets: a note, not a failure.
+    var onlyPartial: Bool { failed.isEmpty && !partial.isEmpty }
+
+    /// The run's exit as `runCollectThenGenerate` carries it: 1 when a type failed, 7 when
+    /// every type was written but some without all their sheets, else 0.
+    var exitCode: Int32 {
+        if allSucceeded { return 0 }
+        return onlyPartial ? CLIBridge.exitCodePartialFailure : 1
+    }
 }
 
 @MainActor
@@ -293,7 +305,8 @@ extension CLIBridge {
     /// branches without a live jamf-cli.
     ///
     /// Contract: every type in `types` ends up in exactly one of
-    /// `result.succeeded` or `result.failed`. A generator throw records that
+    /// `result.succeeded` or `result.failed` (a workbook written without some sheets is in
+    /// `succeeded`, and in `partial` as well). A generator throw records that
     /// type as failed and execution continues to the next format.
     ///
     /// `CLIBridge` is `final` and its generator methods are intentionally not
@@ -318,8 +331,9 @@ extension CLIBridge {
             do {
                 let code = try await generateXLSX()
                 for type in workbookTypes {
-                    if code == 0 {
+                    if CLIBridge.reportWasWritten(exit: code) {
                         result.succeeded.append(type)
+                        if code != 0 { result.partial.append(type) }
                     } else {
                         result.failed.append((type, code))
                     }

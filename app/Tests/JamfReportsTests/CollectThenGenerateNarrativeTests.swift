@@ -41,6 +41,28 @@ final class CollectThenGenerateNarrativeTests: XCTestCase {
         XCTAssertEqual(events.log, ["collect"])
     }
 
+    /// 7 out of the run means "report written without some sheets", so a collect's 7 is a
+    /// failure of the run, and the report is not made.
+    func testACollectsPartialExitIsAFailureNotAReportWithFailedSheets() async throws {
+        holdingATemporaryLock()
+        let events = Events()
+        let exit = try await CLIBridge.runCollectThenGenerate(
+            collect: { events.log.append("collect"); return CLIBridge.exitCodePartialFailure },
+            narrative: { events.log.append("narrative"); return "unused" },
+            generate: { events.log.append("generate: \($0 ?? "nil")"); return 0 }
+        )
+        XCTAssertEqual(exit, 1)
+        XCTAssertFalse(CLIBridge.reportWasWritten(exit: exit))
+        XCTAssertEqual(events.log, ["collect"])
+    }
+
+    func testAReportsPartialExitReachesTheCaller() async throws {
+        holdingATemporaryLock()
+        let exit = try await CLIBridge.runCollectThenGenerate(
+            collect: { 0 }, narrative: nil, generate: { _ in CLIBridge.exitCodePartialFailure })
+        XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure)
+    }
+
     func testNarrativeIsNotAskedForWhenTheCollectThrows() async {
         holdingATemporaryLock()
         let events = Events()

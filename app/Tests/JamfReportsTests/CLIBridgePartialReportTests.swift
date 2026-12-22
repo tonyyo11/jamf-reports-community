@@ -1,0 +1,108 @@
+import XCTest
+@testable import JamfReports
+
+/// A report written without some of its sheets reaches the app callers as exit 7 and a
+/// `[partial]` line, from both the Jamf Pro and the Jamf School generate, with the workbook on
+/// disk. Before, both returned 0, so Generate All listed the workbook as clean and onboarding
+/// finished setup on it.
+final class CLIBridgePartialReportTests: XCTestCase {
+
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [String] = []
+        func add(_ line: CLIBridge.LogLine) { lock.lock(); stored.append(line.text); lock.unlock() }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return stored }
+    }
+
+    private struct Workspace {
+        let root: URL
+        let profile: String
+        var workspace: URL { root.appendingPathComponent(profile, isDirectory: true) }
+        var reports: URL {
+            workspace.appendingPathComponent("Generated Reports", isDirectory: true)
+        }
+
+        func save(_ kind: String, _ text: String) throws {
+            let folder = workspace
+                .appendingPathComponent("jamf-cli-data/\(kind)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("\(kind)_20261201T080000.json")
+            try Data(text.utf8).write(to: file)
+        }
+
+        var workbooks: [String] {
+            ((try? FileManager.default.contentsOfDirectory(atPath: reports.path)) ?? [])
+                .filter { $0.hasSuffix(".xlsx") }
+        }
+    }
+
+    private static let schoolConfig =
+        "output:\n  timestamp_outputs: false\nprofiles:\n  jamf_school: partialrun\n"
+    private static let proConfig = "output:\n  timestamp_outputs: false\n"
+
+    private func withWorkspace(
+        config: String = schoolConfig, isolation: isolated (any Actor)? = #isolation,
+        _ body: (Workspace) async throws -> Void
+    ) async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-partial-report-\(UUID().uuidString)", isDirectory: true)
+        let fixture = Workspace(root: root, profile: "partialrun")
+        try FileManager.default.createDirectory(
+            at: fixture.workspace, withIntermediateDirectories: true)
+        // The School default skips the Jamf Pro login probe, which no test can answer.
+        try config.write(
+            to: fixture.workspace.appendingPathComponent("config.yaml"),
+            atomically: true, encoding: .utf8)
+        let saved = ProcessInfo.processInfo.environment["JRC_TEST_WORKSPACES_ROOT"]
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            if let saved { setenv("JRC_TEST_WORKSPACES_ROOT", saved, 1)
+            } else { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+            try? FileManager.default.removeItem(at: root)
+        }
+        try await body(fixture)
+    }
+
+    func testASchoolWorkbookWithAFailedSheetExitsSevenAndIsWritten() async throws {
+        try await withWorkspace { fixture in
+            // An object that is no list of records: the User Groups tab fails, the rest build.
+            try fixture.save(SchoolFleetService.userGroupsKind, "{}")
+            let lines = Lines()
+            let exit = try await CLIBridge().schoolGenerate(
+                profile: fixture.profile, onLine: lines.add)
+            XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(lines.all)")
+            XCTAssertEqual(fixture.workbooks.count, 1, "written: \(lines.all)")
+            XCTAssertTrue(
+                lines.all.contains { $0.hasPrefix("[partial] School report written with 1 sheet") },
+                "\(lines.all)")
+        }
+    }
+
+    /// The Jamf Pro entry, which the School test above does not exercise: a saved file that is not
+    /// JSON fails its sheet with the parser's error (a missing file skips it), so the Overview and
+    /// onboarding see the same 7.
+    func testAProWorkbookWithAFailedSheetExitsSevenAndIsWritten() async throws {
+        try await withWorkspace(config: Self.proConfig) { fixture in
+            try fixture.save("packages", "not json")
+            let lines = Lines()
+            let exit = try await CLIBridge().generate(
+                profile: fixture.profile, onLine: lines.add)
+            XCTAssertEqual(exit, CLIBridge.exitCodePartialFailure, "\(lines.all)")
+            XCTAssertEqual(fixture.workbooks.count, 1, "written: \(lines.all)")
+            XCTAssertTrue(
+                lines.all.contains { $0.hasPrefix("[partial] Report written with 1 sheet") },
+                "\(lines.all)")
+        }
+    }
+
+    func testASchoolWorkbookWithNoFailedSheetStillExitsZero() async throws {
+        try await withWorkspace { fixture in
+            try fixture.save(SchoolFleetService.userGroupsKind, "[]")
+            let lines = Lines()
+            let exit = try await CLIBridge().schoolGenerate(
+                profile: fixture.profile, onLine: lines.add)
+            XCTAssertEqual(exit, 0, "\(lines.all)")
+            XCTAssertFalse(lines.all.contains { $0.contains("[partial]") }, "\(lines.all)")
+        }
+    }
+}

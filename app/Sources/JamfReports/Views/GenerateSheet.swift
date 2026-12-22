@@ -39,6 +39,9 @@ final class GenerateSheetState {
     var completedCount: Int = 0
     var completedFiles: [URL] = []
     var errorMessage: String? = nil
+    /// `errorMessage` is the note that a report was written without some sheets, not a failure:
+    /// shown as a warning with no Retry.
+    var errorIsPartialNote = false
 
     /// T-13 integrity envelope: hashes captured from the run log, keyed by
     /// artifact basename. Populated by `appendLine` when it sees a sentinel
@@ -221,7 +224,7 @@ final class GenerateSheetState {
         collect: () async throws -> Int32,
         narrative: @escaping () async -> String?,
         generateAll: GenerateAll
-    ) async -> (count: Int, message: String?) {
+    ) async -> (count: Int, message: String?, isPartialNote: Bool) {
         var result: GenerateAllResult?
         do {
             let exit = try await CLIBridge.runCollectThenGenerate(
@@ -235,16 +238,17 @@ final class GenerateSheetState {
                         request.types, request.outputDir, profile, request.schoolMode,
                         request.template, aiNarrative, onLine)
                     result = generated
-                    return generated.allSucceeded ? 0 : 1
+                    return generated.exitCode
                 }
             )
             if let result { return summarize(result) }
-            return (0, Self.withCachedSnapshotsHint(CLIBridge.explainExit(exit, operation: L("Collect"))))
+            let reason = CLIBridge.explainExit(exit, operation: L("Collect"))
+            return (0, Self.withCachedSnapshotsHint(reason), false)
         } catch {
             let reason = CLIBridge.explainOperationError(error, operation: L("Collect"))
             // A refusal never started a collect; the cached-snapshot hint applies to failures.
-            guard !CLIBridgeError.isCollectRefusal(error) else { return (0, reason) }
-            return (0, Self.withCachedSnapshotsHint(reason))
+            guard !CLIBridgeError.isCollectRefusal(error) else { return (0, reason, false) }
+            return (0, Self.withCachedSnapshotsHint(reason), false)
         }
     }
 
@@ -326,39 +330,87 @@ final class GenerateSheetState {
                      text: "[warn] \(cause) Continuing with the cached audit data.")
     }
 
+    /// A refusal that starts nothing: it replaces any note of the last run, so a partial run's
+    /// amber note does not word it.
+    func refuse(_ message: String) {
+        errorMessage = message
+        errorIsPartialNote = false
+    }
+
     func reset() {
         logLines = []
         isRunning = false
         completedCount = 0
         completedFiles = []
         errorMessage = nil
+        errorIsPartialNote = false
         generatedHashes = [:]
     }
 
-    /// Summarise a `GenerateAllResult` into the count and optional error message
+    /// Summarise a `GenerateAllResult` into the count and optional message
     /// the UI should display: nil when every format was written; otherwise one
     /// `CLIBridge.explainExit` per exit code naming the formats that ended with it,
     /// after "Generated X, Y." when some were written.
     ///
     /// `nonisolated` — the function is pure over its input; callers from any
     /// actor context can invoke it.
-    nonisolated static func summarize(_ result: GenerateAllResult) -> (count: Int, message: String?) {
-        guard !result.failed.isEmpty else { return (result.succeeded.count, nil) }
+    ///
+    /// `isPartialNote` is true when the message only says a written workbook lacks some sheets
+    /// (exit 7, no format failed): the sheet shows it as a warning, with nothing to retry.
+    nonisolated static func summarize(
+        _ result: GenerateAllResult
+    ) -> (count: Int, message: String?, isPartialNote: Bool) {
+        guard !result.failed.isEmpty else {
+            guard !result.partial.isEmpty else { return (result.succeeded.count, nil, false) }
+            let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
+                .joined(separator: ", ")
+            return (result.succeeded.count,
+                    L("Generated \(written). \(CLIBridge.reportPartialNote)"), true)
+        }
         var codes: [Int32] = []
         for failure in result.failed where !codes.contains(failure.exitCode) {
             codes.append(failure.exitCode)
         }
-        let causes = codes.map { code in
+        var causes = codes.map { code in
             let formats = result.failed.filter { $0.exitCode == code }
                 .map { LShown($0.type.rawValue) }.joined(separator: ", ")
             return CLIBridge.explainExit(code, operation: L("\(formats) generation"))
         }.joined(separator: " ")
-        guard !result.succeeded.isEmpty else { return (0, causes) }
+        if !result.partial.isEmpty { causes += " " + CLIBridge.reportPartialNote }
+        guard !result.succeeded.isEmpty else { return (0, causes, false) }
         let written = result.succeeded.map(\.rawValue).sorted().map(LShown)
             .joined(separator: ", ")
-        return (result.succeeded.count, L("Generated \(written). \(causes)"))
+        return (result.succeeded.count, L("Generated \(written). \(causes)"), false)
     }
 }
+
+// MARK: - Partial-report note
+
+/// The note after a run whose workbook was written without some sheets (exit 7): amber, since
+/// the report is on disk, and with no Retry, since running it again builds the same sheets.
+struct PartialReportBanner: View {
+    let message: String
+
+    var body: some View {
+        InlineBanner(icon: "exclamationmark.triangle.fill", tone: .warn) {
+            Text(message)
+                .font(Theme.Fonts.label)
+                .foregroundStyle(Theme.Text.primary)
+        }
+    }
+}
+
+#if DEBUG
+/// At the sheet's narrowest width (`minWidth` 460 less its 20 pt padding on both sides).
+#Preview("Generate: report written without some sheets") {
+    PartialReportBanner(
+        message: "Generated HTML, XLSX. \(CLIBridge.reportPartialNote)")
+        .padding(20)
+        .frame(width: 460)
+        .background(Theme.Surface.raised)
+        .preferredColorScheme(.dark)
+}
+#endif
 
 // MARK: - Sheet view
 
@@ -897,7 +949,16 @@ struct GenerateSheet: View {
             : L("Warning: auth may be expired for profile '\(profile)'. Re-authenticate or disable collect fresh data."))
     }
 
+    @ViewBuilder
     private func errorBanner(_ message: String) -> some View {
+        if state.errorIsPartialNote {
+            PartialReportBanner(message: message)
+        } else {
+            failureBanner(message)
+        }
+    }
+
+    private func failureBanner(_ message: String) -> some View {
         InlineBanner(
             icon: "exclamationmark.triangle.fill", tone: .danger,
             action: InlineBannerAction(
@@ -1074,11 +1135,12 @@ struct GenerateSheet: View {
         guard !workspace.demoMode else { return }
         if let refusal = workspace.generateRefusal() {
             state.reset()
-            state.errorMessage = WorkspaceStore.generateRefusalMessage(refusal)
+            state.refuse(WorkspaceStore.generateRefusalMessage(refusal))
             return
         }
         guard workspace.setRunInProgress(for: profile) else {
-            state.errorMessage = L("Another run is already in progress for profile '\(profile)' — skipped")
+            state.refuse(
+                L("Another run is already in progress for profile '\(profile)' — skipped"))
             return
         }
 
@@ -1139,6 +1201,7 @@ struct GenerateSheet: View {
         )
         state.completedCount = outcome.count
         state.errorMessage = outcome.message
+        state.errorIsPartialNote = outcome.isPartialNote
         // As every GUI collect path does, so the health banner describes this collect.
         if request.collectFirst { await workspace.refreshDataFreshness() }
         if outcome.count > 0 { onGenerated() }

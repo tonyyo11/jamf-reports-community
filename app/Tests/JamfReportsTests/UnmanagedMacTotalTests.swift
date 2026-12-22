@@ -132,6 +132,21 @@ final class UnmanagedMacTotalTests: XCTestCase {
         XCTAssertEqual(offenders, [])
     }
 
+    /// The scope reads the newest `computers` and `device-compliance` snapshot across both
+    /// spellings, as the management readers do: a newer empty list is the answer, so no Mac of an
+    /// older file is counted.
+    func testTheScopeKeysReadTheNewestSnapshotOfEitherSpellingEvenWhenItIsEmpty() throws {
+        let before = SummaryScopeRun.screen(
+            scope: Self.on, dataDir: fixture.dataDir, securityTotal: 30)?.keys
+        XCTAssertGreaterThan(before?.macCount ?? 0, 0, "set up: the older files list Macs")
+        let later = FleetScopeWorkspace.day.addingTimeInterval(86_400)
+        try fixture.write("computers-list", rows: [], day: later)
+        try fixture.write("device_compliance", rows: [], day: later)
+        let after = SummaryScopeRun.screen(
+            scope: Self.on, dataDir: fixture.dataDir, securityTotal: 30)?.keys
+        XCTAssertEqual(after?.macCount ?? 0, 0, "the empty newest lists are the answer")
+    }
+
     func testTheSummaryAndTheScreenChooseOneAggregateAndBase() throws {
         try setSecurityTotal(0)
         try writeInventory(30)

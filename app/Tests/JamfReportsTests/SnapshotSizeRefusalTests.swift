@@ -61,6 +61,17 @@ final class SnapshotSizeRefusalTests: XCTestCase {
             missing.skipReason, "No cached jamf-cli snapshot found for: ea-results, ea_results")
     }
 
+    /// A Python-era dashed name carries a stamp too (`CloudStorage` lists it), so a refused one is
+    /// named by its own kind and not by the folder it sits in.
+    func testARefusedDashedSnapshotIsNamedByItsOwnKind() throws {
+        let file = data.appendingPathComponent("ea-results/security-agents_2026-11-17T120000.json")
+        try Data(count: 3 * 1_048_576).write(to: file)
+        XCTAssertNil(BoundedFile.readSnapshotLogged(file, limit: 2 * 1_048_576))
+        XCTAssertEqual(
+            BoundedFile.allSizeRefusals,
+            [BoundedFile.SizeRefusal(kind: "security-agents", megabytes: 3, limitMegabytes: 2)])
+    }
+
     /// A newest snapshot refused for another reason (a folder where the file should be, a link)
     /// is not missing either: both dashboards' skip line says it was not read, and why. A size
     /// refusal keeps its own sentence, and no refusal is recorded for a file that is not there.

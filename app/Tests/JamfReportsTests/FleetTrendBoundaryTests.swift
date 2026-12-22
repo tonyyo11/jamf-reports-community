@@ -137,6 +137,45 @@ final class FleetTrendBoundaryTests: XCTestCase {
         }, "the flip's own reason: \(found.map { $0.reason ?? "nil" })")
     }
 
+    /// A day on which the workspaces score under different definitions has no point, and when the
+    /// day ends with no workspace changing scope the first day drawn again is still marked where
+    /// the definition on the line changed across it: once, on that day, never on the withheld one.
+    func testAMixedDefinitionDayThatEndsOnANewDefinitionMarksTheFirstDayDrawnAgain() throws {
+        let members = [
+            ("a", [day("2026-12-01", scoreBasis: "x"), day("2026-12-02", scoreBasis: "x"),
+                   day("2026-12-03", scoreBasis: "y")]),
+            ("b", [day("2026-12-01", scoreBasis: "x"), day("2026-12-02", scoreBasis: "y"),
+                   day("2026-12-03", scoreBasis: "y")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        XCTAssertEqual(
+            model.definitionBreaks.filter { $0.metric == .securityScore }.map(\.date),
+            ["2026-12-03"])
+        let line = try XCTUnwrap(
+            FleetWorkbookEmitter.trendSeries(model).first { $0.label == "Security Score" })
+        XCTAssertEqual(line.definitionChanges, [try date("2026-12-03")],
+                       "set up: the line carries the break, so the loop below has one to check")
+        assertEveryBreakIsDrawn(model)
+    }
+
+    /// The same withheld day that ends on the definition the line had before it is not measured
+    /// differently: no break, only the note that the score is not drawn on that day.
+    func testAMixedDefinitionDayThatEndsOnTheSameDefinitionMarksNoBreak() throws {
+        let members = [
+            ("a", [day("2026-12-01", scoreBasis: "x"), day("2026-12-02", scoreBasis: "x"),
+                   day("2026-12-03", scoreBasis: "x")]),
+            ("b", [day("2026-12-01", scoreBasis: "x"), day("2026-12-02", scoreBasis: "y"),
+                   day("2026-12-03", scoreBasis: "x")]),
+        ]
+        let model = try XCTUnwrap(FleetWorkbookModel.build(
+            groupName: "g", summariesByProfile: members, lookbackDays: 1, timestamp: "t"))
+        XCTAssertEqual(model.definitionBreaks.filter { $0.metric == .securityScore }, [])
+        let note = try XCTUnwrap(FleetWorkbookEmitter.trendBreakNote(model))
+        XCTAssertTrue(note.contains("Security Score is not drawn on Dec 2"), note)
+        XCTAssertFalse(note.contains("Security Score measured differently"), note)
+    }
+
     func testLinesStayJoinedWhereNoBasisChanged() throws {
         let scoped = [day("2026-12-01", scope: Self.kept), day("2026-12-02", scope: Self.kept)]
         let whole = [day("2026-12-01"), day("2026-12-02")]

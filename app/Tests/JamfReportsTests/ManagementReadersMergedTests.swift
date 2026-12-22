@@ -639,6 +639,7 @@ final class ManagementReadersMergedTests: XCTestCase {
     /// so in the run's log, as the HTML report and the summary do, and counts the Macs from
     /// `computers` alone.
     func testTheWorkbookSaysAComplianceSnapshotTheReadRefused() throws {
+        try XCTSkipIf(getuid() == 0, "mode 0 does not stop root")
         let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
         let dir = try dataDir(
             rows, compliance: [complianceRow(9, lastContact: iso(days: -1), managed: true)])

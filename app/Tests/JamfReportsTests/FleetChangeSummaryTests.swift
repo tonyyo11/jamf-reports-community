@@ -261,21 +261,26 @@ final class FleetChangeSummaryTests: XCTestCase {
         GoldenFleetClock.timestamp(dayOffset: day, hour: 12, minute: 0, relativeTo: anchor)
     }
 
-    private func landed() -> LandedSources.LandedComputers {
+    private func landed(stamp: String = "x") -> LandedSources.LandedComputers {
         LandedSources.LandedComputers(
-            stamp: "x", date: at(0),
+            stamp: stamp, date: at(0),
             snapshot: ComputerSnapshot(rows: [
                 ComputerDates(jamfID: "1", fileVault: "UNENCRYPTED"),
                 ComputerDates(jamfID: "2", fileVault: "ENCRYPTED")]))
     }
 
-    private func dataDir(baseline: Data?) throws -> URL {
+    /// `dashed` names the baseline the Python-era way, `yyyy-MM-ddTHHmmss`, which the snapshot
+    /// reader (`CloudStorage.snapshotTimestamp`) still accepts.
+    private func dataDir(baseline: Data?, dashed: Bool = false) throws -> URL {
         let root = GoldenFleetWorkspace.freshRoot()
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let dir = root.appendingPathComponent("data", isDirectory: true)
         if let baseline {
+            let stamp = GoldenFleetClock.stamp(at(-1))
+            let named = dashed
+                ? "\(stamp.prefix(4))-\(stamp.dropFirst(4).prefix(2))-\(stamp.dropFirst(6))" : stamp
             let url = dir.appendingPathComponent("computers", isDirectory: true)
-                .appendingPathComponent("computers_\(GoldenFleetClock.stamp(at(-1))).json")
+                .appendingPathComponent("computers_\(named).json")
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try baseline.write(to: url)
@@ -308,6 +313,42 @@ final class FleetChangeSummaryTests: XCTestCase {
         XCTAssertEqual(changes.fileVaultRule, SecurityControlPolicy().fileVaultFingerprint)
         XCTAssertEqual(changes.baselineStamp, GoldenFleetClock.stamp(at(-1)))
         XCTAssertTrue(changes.isValid)
+    }
+
+    /// A baseline a Python-era run named `computers_yyyy-MM-ddTHHmmss.json` is still the newest
+    /// earlier-day snapshot. Its stamp is recorded in the one form the summary reads, so under a
+    /// scope that placed the days by their rows alone the baseline day is one of the two compared
+    /// and the part is not dropped as invalid.
+    func testADashedLegacyBaselineStampIsRecordedAndKeepsThePart() throws {
+        let rows: [[String: Any]] = [["id": "1"], ["id": "3"]]
+        let changes = try XCTUnwrap(ReportEngine.computerChanges(
+            landed: landed(stamp: GoldenFleetClock.stamp(at(0))),
+            dataDir: try dataDir(
+                baseline: JSONSerialization.data(withJSONObject: rows), dashed: true),
+            rule: StaleRule(days: 30), policy: SecurityControlPolicy(),
+            scope: FleetScope(excludesUnmanaged: true)))
+        XCTAssertEqual(changes.baselineStamp, GoldenFleetClock.stamp(at(-1)))
+        let baselineDay = try XCTUnwrap(FleetChangeSummary.day(ofStamp: changes.baselineStamp))
+        XCTAssertEqual(changes.unkeyedDays?.contains(baselineDay), true,
+                       "set up: the scope placed the baseline day by its rows")
+        XCTAssertNotNil(FleetChangeSummary(computers: changes).validated()?.computers)
+    }
+
+    /// The file name a stamp is read from is the one `CloudStorage` lists: canonical, the dashed
+    /// legacy form and its microsecond variant all give the canonical text, and a name that only
+    /// ends like a stamp (a prefix glued on, a day that does not exist) gives none.
+    func testASnapshotStampIsTheCanonicalTextOfEveryNameTheListingReads() {
+        func stamp(_ name: String) -> String? {
+            PatchReleaseDateService.snapshotStamp(of: URL(fileURLWithPath: "/d/\(name).json"))
+        }
+        XCTAssertEqual(stamp("computers_20261201T120000"), "20261201T120000")
+        XCTAssertEqual(stamp("computers_2026-12-01T120000"), "20261201T120000")
+        XCTAssertEqual(stamp("computers_2026-12-01T120000123456"), "20261201T120000")
+        XCTAssertNil(stamp("computers_x20261201T120000"))
+        XCTAssertNil(stamp("computers_x2026-12-01T120000"))
+        XCTAssertNil(stamp("computers_2026-13-01T120000"))
+        XCTAssertNil(stamp("computers_20261201"))
+        XCTAssertNil(stamp("computers"))
     }
 
     func testAMacThatTurnedUnmanagedLeftScopeAndWasNotRemoved() {

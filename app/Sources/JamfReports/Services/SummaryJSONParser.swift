@@ -395,7 +395,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
 
     /// This summary with `products` unioned in (nil leaves it) and the four Protect fields
     /// replaced by each group of `protect` that this run measured. A match this run withheld
-    /// (`matchWithheld`) was not measured, so the earlier share stays beside the new count.
+    /// (`matchWithheld`) or landed no rows for was not measured, so the earlier share stays,
+    /// marked, beside the new count.
     func withEnvironment(
         products added: [String]?, protect: ProtectSummaryFigures?,
         securityCloud: SecurityCloudSummaryFigures? = nil,
@@ -409,6 +410,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
             resolved.protectComputerCount = computers.count
             if !computers.matchWithheld { resolved.protectMatched = computers.matched }
             resolved.setCarried(protect: computers.matchWithheld)
+        } else {
+            resolved.setCarried(protect: true)
         }
         if let alerts = protect?.alerts {
             resolved.protectOpenAlerts = alerts.open
@@ -430,6 +433,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
             }
             resolved.setCarried(securityCloud: securityCloud.matchWithheld)
             resolved.securityCloudRiskCounts = securityCloud.riskCounts
+        } else {
+            resolved.setCarried(securityCloud: true)
         }
         if let health = serverHealth, let expiries = health.expiries {
             // A measured ADE or volume purchasing list replaces every earlier key of its prefix;
@@ -484,9 +489,9 @@ struct DailySummary: Codable, Identifiable, Sendable {
         let olderMobile = differs.mobile ? nil : older
         // Only the Mac part counts Macs; the benchmark and patch parts stand on their own.
         let olderChanges = differs.macs ? older.changes?.withoutComputers : older.changes
-        // A share taken from `older` brings `older`'s mark with it; this day's own share keeps
-        // this day's. `filling` never marks a share itself: only a run that withheld the match
-        // does (`withEnvironment`).
+        // A share this run did not measure is kept from `older`, so it is marked whatever
+        // `older` said; this day's own share keeps this day's mark. A run that withheld the match
+        // marks it in `withEnvironment`, a run that measured it clears the mark there.
         // A run that could not read `computers` has no Macs to compare: finalize withholds its
         // matches and the day's earlier share stands (`ignoringMacs`).
         let macsUnread = fleetScope?.computersUnreadable == true
@@ -500,10 +505,10 @@ struct DailySummary: Codable, Identifiable, Sendable {
                     fleetScope, older.fleetScope, mobile: true, ignoringMacs: macsUnread)
                 ? nil : older.securityCloudMatched)
         let carried = CarriedMatches(
-            protect: (protectMatched == nil ? older.matchesCarried : matchesCarried)?.protect
-                ?? false,
-            securityCloud: (securityCloudMatched == nil
-                ? older.matchesCarried : matchesCarried)?.securityCloud ?? false)
+            protect: protectMatched == nil
+                ? protectShare != nil : matchesCarried?.protect ?? false,
+            securityCloud: securityCloudMatched == nil
+                ? securityCloudShare != nil : matchesCarried?.securityCloud ?? false)
         // A breakdown comes with its total, never beside the other day's: the range check
         // rejects counts above the total. A `{met, of}` share stands alone.
         let protectAlertsFromOlder = protectOpenAlerts == nil && protectAlertCounts == nil
@@ -1124,9 +1129,17 @@ struct SummaryJSONParser {
     /// (`WorkspacePaths.readRoot`), so none is opened through a link below it; nil opens with no
     /// root.
     static func parseDirectory(_ dir: URL, now: Date, inside root: URL? = nil) -> [DailySummary] {
+        parseDirectoryNoting(dir, now: now, inside: root).days
+    }
+
+    /// `parseDirectory`, plus the newest date among the days it left out for being dated past the
+    /// limit (nil when none was), so a consumer that writes a run log can say it left a day out.
+    static func parseDirectoryNoting(
+        _ dir: URL, now: Date, inside root: URL? = nil
+    ) -> (days: [DailySummary], later: String?) {
         guard let files = FileManager.snapshotFolderEntries(
             in: dir, includingPropertiesForKeys: nil, options: []
-        ) else { return [] }
+        ) else { return ([], nil) }
 
         // A peer can write a future-dated summary; it must not stay "newest" for years.
         let tomorrow = dateFormatter.string(from: now.addingTimeInterval(CloudStorage.futureStampLimit))
@@ -1147,9 +1160,11 @@ struct SummaryJSONParser {
                     return nil
                 }
             }
-            .filter { $0.date <= tomorrow }
-            .sorted { $0.date < $1.date }
-
-        return summaries
+        let later = summaries.map(\.date).filter { $0 > tomorrow }.max()
+        if let later {
+            AppLogger.collect.warning(
+                "SummaryJSONParser: leaving out a summary dated \(later, privacy: .private)")
+        }
+        return (summaries.filter { $0.date <= tomorrow }.sorted { $0.date < $1.date }, later)
     }
 }

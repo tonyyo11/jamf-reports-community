@@ -413,6 +413,43 @@ final class ChangeLogFactsTests: XCTestCase {
         return try facts(.jamfSchool, files, day: dayTwo)
     }
 
+    /// A computers file that holds no Macs is the day's whole Mac list: a compliance row naming a
+    /// Mac does not put it back (the Devices card still shows such a Mac; the change log compares
+    /// days).
+    func testAnEmptyComputersFileIsADayWithNoMacsWhateverComplianceNames() throws {
+        for contents in ["null", "[]"] {
+            let computers = try place(Data(contents.utf8), kind: "computers", stamp: stampTwo)
+            let compliance = try place(
+                Data(#"[{"id":"9","name":"Mac-9","serial":"SER9","managed":true}]"#.utf8),
+                kind: "device-compliance", stamp: stampTwo)
+            let day = try success(facts(
+                .jamfProComputer, DayFiles(file: computers, complianceFile: compliance),
+                day: dayTwo))
+            XCTAssertTrue(day.devices.isEmpty, contents)
+        }
+    }
+
+    /// The day's Macs are the ones the computers file lists, as the management readers and the
+    /// drift count them: a Mac only the compliance list names is not a Mac of the day, so a day
+    /// with one listed Mac and three compliance-only ones holds that one (it used to hold four,
+    /// of a different identifier kind, which read as three left and three joined).
+    func testComplianceRowsNamingOtherMacsAddNoMacToTheDay() throws {
+        let computers = try place(
+            Data(#"[{"id":"1","name":"Mac-1","serial":"SER1","managed":true}]"#.utf8),
+            kind: "computers", stamp: stampTwo)
+        let compliance = try place(
+            Data(#"""
+            [{"id":"1","name":"Mac-1","serial":"SER1","managed":true},
+             {"id":"7","name":"Mac-7","managed":true},
+             {"id":"8","name":"Mac-8","managed":true},
+             {"id":"9","name":"Mac-9","managed":true}]
+            """#.utf8),
+            kind: "device-compliance", stamp: stampTwo)
+        let day = try success(facts(
+            .jamfProComputer, DayFiles(file: computers, complianceFile: compliance), day: dayTwo))
+        XCTAssertEqual(day.devices.keys.sorted(), ["id:jamfProComputer:1"])
+    }
+
     /// jamf-cli prints an empty list as `null`, which the Devices list reads as no devices: the
     /// change log's day reads the same file the same way, not as unreadable.
     func testASchoolDevicesFileOfNullIsADayWithNoDevices() throws {

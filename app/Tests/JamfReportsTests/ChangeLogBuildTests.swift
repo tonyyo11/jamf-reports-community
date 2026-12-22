@@ -522,6 +522,50 @@ final class ChangeLogBuildTests: XCTestCase {
         }
     }
 
+    /// The compliance list still names the Macs on the day the devices file is empty: the file is
+    /// the day's whole list, so the day is the same large departure and return as with an empty
+    /// compliance list, not a day of compliance-only Macs the days cannot be compared across.
+    func testAnEmptyMacFileWithComplianceRowsIsStillADayWithNoMacs() async throws {
+        let compliance: [[String: Any]] = (1...3).map {
+            ["id": "\($0)", "name": "Lab-Mac-\($0)", "managed": true]
+        }
+        for answer in ["null", "[]"] {
+            let space = try makeSpace()
+            try macDay(days[0], try macRows(1...3), in: space)
+            try emptyMacDay(days[1], answer: answer, in: space)
+            try place(compliance, kind: "device-compliance", day: days[1], in: space)
+            try macDay(days[2], try macRows(1...3), in: space)
+
+            try await route(space)
+
+            let written = try dayLines(space)
+            XCTAssertEqual(written.map(\.st), [.baseline, .compared, .compared], answer)
+            XCTAssertEqual(written[1].left, 3, answer)
+            XCTAssertEqual(written[2].joined, 3, answer)
+            XCTAssertEqual(written.dropFirst().map(\.large), [true, true], answer)
+        }
+    }
+
+    /// The day's Macs are the ones its devices file lists: compliance rows that name other Macs
+    /// bring none into the day, so one listed Mac and three compliance-only ones on the middle day
+    /// is the same day as the days around it, not three Macs that joined and left.
+    func testComplianceOnlyMacsOnOneDayAreNotMacsOfThatDay() async throws {
+        let space = try makeSpace()
+        try macDay(days[0], try macRows(1...1), in: space)
+        try place(try macRows(1...1), kind: "computers", day: days[1], in: space)
+        try place((7...9).map { ["id": "\($0)", "name": "Other-Mac-\($0)", "managed": true] },
+                  kind: "device-compliance", day: days[1], in: space)
+        try macDay(days[2], try macRows(1...1), in: space)
+
+        try await route(space)
+
+        let written = try dayLines(space)
+        XCTAssertEqual(written.map(\.st), [.baseline, .compared, .compared])
+        XCTAssertEqual(written.dropFirst().map(\.left), [0, 0])
+        XCTAssertEqual(written.dropFirst().map(\.joined), [0, 0])
+        XCTAssertEqual(written.dropFirst().map(\.large), [false, false])
+    }
+
     /// A source whose list is empty every day has nothing to compare and nothing to flag.
     func testAMacFileThatIsEmptyEveryDayIsNeverALargeChange() async throws {
         let space = try makeSpace()

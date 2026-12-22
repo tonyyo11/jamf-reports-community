@@ -106,6 +106,43 @@ final class MetricAlertRunDayTests: XCTestCase {
         XCTAssertTrue(alerts.contains("alert evaluation leaves it out"), alerts)
     }
 
+    /// A day dated past the 26 h limit never reaches the readers' list, so it is named from the
+    /// reader that dropped it: the digest and the alerts each say so, and the alerts say so when
+    /// that day was the only one in the folder.
+    func testTheRunLogNamesADayDatedPastTheLimitEvenWhenItIsTheOnlyDay() async throws {
+        let far = SummaryJSONParser.dateFormatter.string(
+            from: Calendar.current.date(byAdding: .day, value: 3, to: .testNoon) ?? .testNoon)
+        try #"{"date":"\#(far)","totalDevices":9,"source":"jamf-cli"}"#.write(
+            to: WorkspacePaths.summariesDir(for: profile)
+                .appendingPathComponent("summary_\(far).json"),
+            atomically: true, encoding: .utf8)
+        func log(
+            _ label: String, _ run: (ScheduledRunRecorder) async -> Void
+        ) async throws -> String {
+            let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+            await run(recorder)
+            recorder.finish(outcome: .ok)
+            return try String(contentsOf: recorder.logURL, encoding: .utf8)
+        }
+        let digest = try await log("\(Self.labelPrefix).farDigest") {
+            await ScheduledRunSignals.notifyScheduledRun(
+                config: config, profile: profile, mode: .jamfCLIFull, artifact: nil,
+                recorder: $0, now: .testNoon)
+        }
+        XCTAssertTrue(digest.contains("dated \(far)"), digest)
+        let startDay = SummaryJSONParser.dateFormatter.string(from: .testNoon)
+        try FileManager.default.removeItem(
+            at: WorkspacePaths.summariesDir(for: profile)
+                .appendingPathComponent("summary_\(startDay).json"))
+        let alerts = try await log("\(Self.labelPrefix).farAlerts") {
+            await ScheduledRunSignals.notifyMetricAlerts(
+                config: config, profile: profile, workspace: workspace, recorder: $0,
+                now: .testNoon)
+        }
+        XCTAssertTrue(alerts.contains("dated \(far)"), alerts)
+        XCTAssertTrue(alerts.contains("alert evaluation leaves it out"), alerts)
+    }
+
     /// A rule the run drops is named in the run log with the check it failed.
     func testTheRunLogNamesTheCheckADroppedRuleFailed() async throws {
         let configURL = workspace.appendingPathComponent("config.yaml")

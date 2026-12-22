@@ -1,4 +1,6 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import XCTest
 @testable import JamfReports
 
@@ -144,7 +146,9 @@ final class ChartFootnoteRenderTests: XCTestCase {
 
     /// The notes the workbook's Fleet Trend (`trendLine`: no as-of date, no facts line) lays out,
     /// as the chart's own layout rows them, and what each row is when it is drawn.
-    private func drawnNoteRows(_ model: FleetWorkbookModel) -> [(text: String, drawn: String)] {
+    private func drawnNoteRows(
+        _ model: FleetWorkbookModel
+    ) -> [(text: String, drawn: String, rect: CGRect)] {
         let size = ChartRenderer.defaultSize
         let lines = FleetWorkbookEmitter.trendSeries(model)
         let byDay = lines.map { ChartRenderer.dailyValues($0, calendar: cal) }
@@ -162,8 +166,30 @@ final class ChartFootnoteRenderTests: XCTestCase {
             trailingInset: ChartRenderer.endLabelInset([], size: size))
         return zip(layout.noteLines, layout.notes).map { text, rect in
             (text, ChartRenderer.fitted(
-                text, fontSize: ChartRenderer.Style.noteFont, maxWidth: rect.width + 1))
+                text, fontSize: ChartRenderer.Style.noteFont, maxWidth: rect.width + 1), rect)
         }
+    }
+
+    /// The pixels of the part of a PNG that lies inside `rect` (layout points, top row first;
+    /// the picture is at 2x) that are ink, not background.
+    private func inkPixels(in png: Data, rect: CGRect) throws -> Int {
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let (w, h) = (image.width, image.height)
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let ctx = try XCTUnwrap(CGContext(
+            data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        var ink = 0
+        for y in Int(rect.minY * 2)..<min(h, Int(rect.maxY * 2)) {
+            for x in 0..<w {
+                let i = (y * w + x) * 4
+                if max(bytes[i], bytes[i + 1], bytes[i + 2]) < 160 { ink += 1 }
+            }
+        }
+        return ink
     }
 
     /// A chart with no facts line lays out a note that fits one row as that row, byte for byte,
@@ -186,10 +212,15 @@ final class ChartFootnoteRenderTests: XCTestCase {
     /// run past one row. The picture is drawn through `trendLine`, as the workbook draws it.
     func testTheWorkbooksFleetTrendDrawsEveryReasonAndGapNote() throws {
         let model = try patchAndScoreModel()
-        try save(FleetWorkbookEmitter.trendLine(model), as: "fleet-trend-workbook-notes")
+        let png = try XCTUnwrap(FleetWorkbookEmitter.trendLine(model))
+        try save(png, as: "fleet-trend-workbook-notes")
         let rows = drawnNoteRows(model)
+        XCTAssertFalse(rows.isEmpty, "set up: the chart has notes")
         for row in rows {
             XCTAssertEqual(row.drawn, row.text, "this row is cut where it is drawn")
+            // The layout above is a recomputation; the picture is what the workbook holds.
+            XCTAssertGreaterThan(
+                try inkPixels(in: png, rect: row.rect), 40, "no text drawn for: \(row.text)")
         }
         let shown = rows.map(\.drawn).joined(separator: " ")
         XCTAssertTrue(shown.contains("\"Checked in\" now leaves out Macs"), shown)

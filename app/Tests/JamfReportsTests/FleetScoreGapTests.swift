@@ -125,6 +125,7 @@ final class FleetScoreGapTests: XCTestCase {
 
     func testWorkspacesScoredDifferentlyForGoodDrawNoGroupLineAndSayWhy() throws {
         let m = try model(fleet(aSwitch: nil, bSwitch: 1))
+        XCTAssertFalse(m.trend.isEmpty, "set up: days to check")
         XCTAssertTrue(m.trend.allSatisfy { $0.securityScore == nil })
         XCTAssertEqual(m.scoreGap?.drawsNothing, true)
         XCTAssertTrue(m.definitionBreaks.filter { $0.metric == .securityScore }.isEmpty)
