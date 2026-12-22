@@ -1136,7 +1136,7 @@ enum DiagnosticBundleService {
         for case let url as URL in enumerator { urls.append(url) }
         urls.sort { $0.path < $1.path }
         var entries: [ManifestEntry] = []
-        var taken: Set<String> = []
+        var taken = TakenNames()
         for url in urls {
             let values = try? url.resourceValues(forKeys: Set(keys))
             if values?.isSymbolicLink == true { continue }
@@ -1185,7 +1185,7 @@ enum DiagnosticBundleService {
         let summaries = FileManager.sortedBySnapshotAge(selectable, newestFirst: true) { $0 }
             .prefix(limit)
         var entries: [ManifestEntry] = []
-        var taken: Set<String> = []
+        var taken = TakenNames()
         for url in summaries {
             let arcname = unused(
                 "summaries/" + entryName(url.lastPathComponent, redactor: redactor), in: &taken)
@@ -1511,14 +1511,34 @@ enum DiagnosticBundleService {
 
     /// `name`, or `name-2`, `name-3`, ... when an entry already has it (the staging volume may
     /// ignore case): two names whose secrets redact to one word must not overwrite each other.
-    private static func unused(_ name: String, in taken: inout Set<String>) -> String {
-        var candidate = name
-        var number = 1
-        while !taken.insert(candidate.lowercased()).inserted {
-            number += 1
-            candidate = "\(name)-\(number)"
+    private static func unused(_ name: String, in taken: inout TakenNames) -> String {
+        let parts = name.split(separator: "/").map(String.init)
+        var path = ""
+        for (index, part) in parts.enumerated() {
+            let leaf = index == parts.count - 1
+            var candidate = path + part
+            var number = 1
+            while taken.files.contains(candidate.lowercased())
+                || (leaf && taken.folders.contains(candidate.lowercased()))
+            {
+                number += 1
+                candidate = "\(path)\(part)-\(number)"
+            }
+            if leaf {
+                taken.files.insert(candidate.lowercased())
+            } else {
+                taken.folders.insert(candidate.lowercased())
+            }
+            path = candidate + "/"
         }
-        return candidate
+        return String(path.dropLast())
+    }
+
+    /// The entry names a bundle holds so far, files and the folders above them, case-folded: two
+    /// raw names that redact alike must not take one place as a file and as a folder.
+    private struct TakenNames {
+        var files: Set<String> = []
+        var folders: Set<String> = []
     }
 
     /// A data-folder name as a redacted bundle's entry and manifest carry it: one placeholder for
