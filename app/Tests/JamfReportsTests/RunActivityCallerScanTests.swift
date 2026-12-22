@@ -3,9 +3,11 @@ import XCTest
 /// A run that goes without asking the Mac to stay awake: no one seam covers every run, so
 /// `RunActivity` is asked at the holds (`CLIBridge.beginHold`, `TickLock.holdingForRun`), the
 /// tick and `backupRun`. A collect or a `holdingForRun` caller that sits inside none of them
-/// would let the Mac doze off partway. A count must equal its baseline: above it, put the new
-/// site inside one of those holds and add it here with the hold that covers it; below it,
-/// lower the baseline in the same change, so a removed site cannot come back unnoticed.
+/// would let the Mac doze off partway. A long read that takes no tick lock (Backup, the health
+/// audit, the group analysis) asks on its own, and each such `begin` is counted too. A count
+/// must equal its baseline: above it, put the new site inside one of those holds and add it
+/// here with the hold that covers it; below it, lower the baseline in the same change, so a
+/// removed site cannot come back unnoticed.
 final class RunActivityCallerScanTests: XCTestCase {
     private static let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -39,6 +41,16 @@ final class RunActivityCallerScanTests: XCTestCase {
     private static let holds: [String: (count: Int, hold: String)] = [
         "App/Tick.swift": (1, "`runScheduleExclusively`, naming a \"Scheduled run\"."),
         "CLI/JamfReportsCLI.swift": (1, "`CLIRun.exclusively`, naming a \"Command-line run\"."),
+    ]
+
+    private static let begin = #"RunActivity\s*\.\s*begin\s*\("#
+
+    /// A call that asks for itself, not through a hold: a long read that takes no tick lock.
+    private static let begins: [String: (count: Int, hold: String)] = [
+        "App/Tick.swift": (1, "The tick's due runs, the gaps between them and the digest."),
+        "Services/CLIBridge+TickLock.swift": (1, "`beginHold`, every GUI hold."),
+        "Services/CLIBridge.swift": (3, "Backup, the health audit and the group analysis."),
+        "Services/TickScheduler.swift": (2, "`holdingForRun`, with and without the lock file."),
     ]
 
     private func counts(of pattern: String) throws -> [String: Int] {
@@ -96,6 +108,10 @@ final class RunActivityCallerScanTests: XCTestCase {
 
     func testEveryCollectIsInsideAHoldThatAsksForAwake() throws {
         assertAtBaseline(try counts(of: Self.collect), Self.collects, seam: "CollectRouter.run")
+    }
+
+    func testEveryDirectRequestIsAccountedFor() throws {
+        assertAtBaseline(try counts(of: Self.begin), Self.begins, seam: "RunActivity.begin")
     }
 
     func testEveryHoldingForRunCallerNamesItsRun() throws {
