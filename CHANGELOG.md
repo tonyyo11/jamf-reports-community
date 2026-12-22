@@ -848,6 +848,7 @@ versions in this repository map to git tags.
 - Adding, turning on or off, or removing a schedule while `schedules.json` is not valid data now tells you: the file is kept as `schedules.json.broken-<stamp>` and a new list is started, and the command prints that as a warning and the Schedules screen shows it in an alert. Before, the file was moved aside without a word.
 - The Run History record for a background item that cannot write its lock file or its state file names the file or the error's code and no folder of this Mac's.
 - Spanish and Italian read better in a few places: the Backups and Config Doctor sentences about a shared folder say "está en un volumen de red" where they said "es en un volumen de red", the note under a score that counts a single Mac says "1 Mac, el único que sí se evaluó" or "1 Mac, l’unico valutato" in place of a word-for-word "the 1 that was", and a few Italian lines no longer say "own" of the wrong thing.
+- More Italian hints that added a pronoun to a command ("mostralo", "Aggiungilo", "inseriscilo") and a few Spanish notices that spoke to you informally ("Quítalo", "actívalo", "Aprueba") now use the impersonal Italian and formal Spanish of the rest of the app.
 
 ## [2.12.0] - 2026-11-23
 
