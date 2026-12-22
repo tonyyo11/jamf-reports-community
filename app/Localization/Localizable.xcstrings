@@ -168028,6 +168028,46 @@
         }
       }
     },
+    "The schedule list is larger than the app reads, so it was not saved. Remove schedules you do not use." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zeitplanliste ist größer, als die App liest, und wurde deshalb nicht gespeichert. Entfernen Sie Zeitpläne, die Sie nicht verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de programaciones es más grande de lo que la app lee, así que no se guardó. Elimine las programaciones que no utilice."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des planifications est plus volumineuse que ce que l’app lit ; elle n’a donc pas été enregistrée. Supprimez les planifications que vous n’utilisez pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco delle pianificazioni è più grande di quanto l’app legga, quindi non è stato salvato. Rimuova le pianificazioni che non usa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール一覧がアプリの読み込める大きさを超えているため、保存されませんでした。使用していないスケジュールを削除してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de agendamentos é maior do que o app lê, então não foi salva. Remova os agendamentos que você não usa."
+          }
+        }
+      }
+    },
     "The security snapshot could not be read, so the shares that need it (FileVault, SIP, Firewall, Gatekeeper and each security agent) are not shown." : {
       "localizations" : {
         "de" : {
