@@ -139,6 +139,7 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         let managed = try XCTUnwrap(ManagedAutomation.reservedLabels.sorted().first)
         let handBuilt = "\(LaunchAgentWriter.labelPrefix).alpha.nightly"
         let removed = OSAllocatedUnfairLock(initialState: [String]())
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
 
         WorkspaceStore.importLegacySchedulesIfNeeded(
             installed: { ([legacy(managed), legacy(handBuilt)], []) },
@@ -147,9 +148,13 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
                 return LaunchAgentService.ConsolidationRemovalResult(
                     removed: labels, rejected: [], archiveDir: nil, notifyLabels: [])
             },
-            log: { _ in })
+            log: { line in lines.withLock { $0.append(line) } })
 
         XCTAssertEqual(removed.withLock { $0 }, [managed])
+        // The log line is what a person reads to learn what the import did: a schedule the
+        // unreadable store kept it from writing is not an imported one.
+        XCTAssertTrue(lines.withLock { $0 }.first?.contains("0 of 1 imported") == true,
+                      "\(lines.withLock { $0 })")
         XCTAssertFalse(AppSupport.defaults.bool(forKey: ScheduleImport.defaultsKey), "tries again")
     }
 

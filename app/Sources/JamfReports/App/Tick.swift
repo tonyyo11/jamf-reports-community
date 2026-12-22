@@ -110,7 +110,9 @@ func runTick(
         // `TickState.save` writes beside it, and a blocked stamp would hide the overdue warning.
         let message = "lock file not writable (\(lock.url.path))"
         fputs("[error] tick: \(message)\n", stderr)
-        let failures = TickFailureLog(profiles: environment.profiles(), now: now)
+        let failures = TickFailureLog(
+            profiles: environment.profiles(), now: now,
+            stampRoot: environment.stateURL.deletingLastPathComponent())
         failures.recordInEveryWorkspaceOncePerDay(message, marker: "tick-lock-unwritable")
         failures.finish()
         return 1
@@ -150,7 +152,8 @@ func runTick(
     state.lastTick = now
     if !isRunNow { state.lastWake = now }
     saveLastTick(state, to: environment.stateURL)
-    let failures = TickFailureLog(profiles: profiles, now: now)
+    let failures = TickFailureLog(
+        profiles: profiles, now: now, stampRoot: environment.stateURL.deletingLastPathComponent())
     defer { failures.finish() }
     if stored == nil {
         let message = "schedules.json cannot be read; hand-built schedules did not run this wake"
@@ -222,6 +225,12 @@ func runTick(
         ) {
             environment.perMacCleanup(now)
         }
+    }
+    // A Run now of a hand-built schedule the unreadable store hides ran nothing: the Schedules
+    // screen prints this code as its result, so it is not a 0.
+    if let nowLabel, stored == nil, !known.contains(nowLabel), result == 0 {
+        reportTickError("\(nowLabel) did not run: schedules.json cannot be read")
+        return 1
     }
     return result
 }
@@ -503,13 +512,19 @@ final class TickFailureLog {
 
     private let profiles: [JamfCLIProfile]
     private let now: Date
+    private let stampRoot: URL
     private var recorders: [String: ScheduledRunRecorder] = [:]
 
     /// `profiles` are this wake's discovered profiles, which a multi schedule fans out over;
-    /// `now` is the wake's clock, which names each record.
-    init(profiles: [JamfCLIProfile], now: Date = Date()) {
+    /// `now` is the wake's clock, which names each record; `stampRoot` is this Mac's folder for
+    /// the day stamps of `recordInEveryWorkspaceOncePerDay`.
+    init(
+        profiles: [JamfCLIProfile], now: Date = Date(),
+        stampRoot: URL = AppSupport.directory()
+    ) {
         self.profiles = profiles
         self.now = now
+        self.stampRoot = stampRoot
     }
 
     func record(_ schedule: Schedule, _ message: String) {
@@ -528,16 +543,19 @@ final class TickFailureLog {
     /// that stays bad overnight does not fill the five tick records Run History keeps. The
     /// failure belongs to no schedule, so the record goes to every runnable workspace, since any
     /// of them may be the one an operator opens. A record that could not be written leaves no
-    /// stamp, so the next wake tries again.
+    /// stamp, so the next wake tries again. The stamps are this Mac's, under `stampRoot`: the
+    /// failures are of this Mac's own files, and a stamp in a shared workspace would silence
+    /// every other Mac's record of its own.
     func recordInEveryWorkspaceOncePerDay(_ message: String, marker name: String) {
         let day = SummaryJSONParser.dateFormatter.string(from: now)
         let marker = DayMarker(name: name)
         for workspace in ProfileService.runnableWorkspaces(profiles, excluding: []).map(\.name) {
-            guard let url = ProfileService.workspaceURL(for: workspace),
-                  !marker.isStamped(day, in: url),
-                  let recorder = recorder(for: workspace) else { continue }
-            recorder.record("[error] tick: \(message)")
-            marker.stamp(day: day, in: url)
+            let stamps = stampRoot.appendingPathComponent("tick-failure-days", isDirectory: true)
+                .appendingPathComponent(ProfileName.labelComponent(workspace), isDirectory: true)
+            guard !marker.isStamped(day, in: stamps),
+                  let recorder = recorder(for: workspace),
+                  recorder.record("[error] tick: \(message)") else { continue }
+            marker.stamp(day: day, in: stamps)
         }
     }
 

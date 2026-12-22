@@ -13,7 +13,7 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         .appendingPathComponent("Sources/JamfReports", isDirectory: true)
 
     private static let emptyReads = try! NSRegularExpression(
-        pattern: #"\.loadOrEmpty\(\)|(?<!func )loadSchedules\("#)
+        pattern: #"\.loadOrEmpty\(\)|(?<!func )loadSchedules\(|readLogged\(\)\s*\?\?|try\?[^\n]*\.read\(\)"#)
 
     static func emptyReadSites(in source: String) -> Int {
         source.split(separator: "\n", omittingEmptySubsequences: false).filter {
@@ -29,9 +29,15 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         XCTAssertEqual(Self.emptyReadSites(in: "static func loadSchedules(policy: P)"), 0)
         XCTAssertEqual(Self.emptyReadSites(in: "func loadOrEmpty() -> [ScheduleRecord]"), 0)
         XCTAssertEqual(Self.emptyReadSites(in: "let a = try ScheduleStore().read()"), 0)
+        // The other two ways to turn an unreadable file into an empty list.
+        XCTAssertEqual(Self.emptyReadSites(in: "let a = store.readLogged() ?? []"), 1)
+        XCTAssertEqual(Self.emptyReadSites(in: "let a = (try? store.read()) ?? []"), 1)
+        XCTAssertEqual(Self.emptyReadSites(in: "let a = store.readLogged()"), 0)
     }
 
     private static let allowed: [String: Int] = [
+        // `loadOrEmpty` itself, the one place the logged read becomes an empty list.
+        "Services/ScheduleStore.swift": 1,
         // The health pass: an unreadable store wants nothing here and the failure is logged;
         // the registration step reads through `currentWantsTicker`, which returns nil.
         "Services/WorkspaceStore+Automation.swift": 1,

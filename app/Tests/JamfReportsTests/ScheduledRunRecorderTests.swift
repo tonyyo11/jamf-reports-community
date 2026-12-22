@@ -45,6 +45,19 @@ final class ScheduledRunRecorderTests: XCTestCase {
         XCTAssertTrue(text.contains("[info] exit 0 after"))
     }
 
+    /// A caller that stamps a day on the strength of a record must learn the line was not
+    /// written: once `finish` has closed the log, the line goes nowhere.
+    func testRecordSaysWhetherTheLineWasWritten() throws {
+        let workspace = try makeWorkspace()
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+
+        XCTAssertTrue(recorder.record("[error] written"))
+        recorder.finish(outcome: .ok)
+        XCTAssertFalse(recorder.record("[error] after the log closed"))
+        XCTAssertFalse(
+            try String(contentsOf: recorder.logURL, encoding: .utf8).contains("after the log"))
+    }
+
     /// Credentials are redacted in the file itself; the markers Run History and
     /// `CollectHonestyWatcher` parse come through byte-identical.
     func testRecordRedactsCredentialsAndKeepsMarkersIntact() throws {

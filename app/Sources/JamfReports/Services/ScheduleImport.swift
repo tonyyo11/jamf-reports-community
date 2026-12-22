@@ -18,6 +18,9 @@ enum ScheduleImport {
         let managedLabels: [String]
         let unparseable: [String]
         let refused: [Refusal]
+        /// How many of `imported` this run put in the store: none when the store could not be
+        /// read, and not one the store already had.
+        var written = 0
     }
 
     static func plan(installed: [Schedule], unparseable: [String]) -> Result {
@@ -67,7 +70,7 @@ enum ScheduleImport {
     ) -> Result? {
         guard !defaults.bool(forKey: key) else { return nil }
         let found = installed()
-        let result = plan(installed: found.schedules, unparseable: found.unparseable)
+        var result = plan(installed: found.schedules, unparseable: found.unparseable)
         // A store that cannot be read is not an empty one: nothing is written, and the flag
         // stays unset so the next launch retries.
         // With nothing to import the store is not touched: `readForUpdate` sets a corrupt file
@@ -86,6 +89,7 @@ enum ScheduleImport {
         for record in result.imported where existing?.contains(record.label) == false {
             do {
                 try store.upsert(record)
+                result.written += 1
             } catch {
                 failed = true
                 AppLogger.schedule.error(

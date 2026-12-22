@@ -77,6 +77,7 @@ final class ScheduleImportTests: XCTestCase {
         let first = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults, installed: { ([user], []) })
         XCTAssertEqual(first?.imported.count, 1)
+        XCTAssertEqual(first?.written, 1)
         XCTAssertEqual(try store.read().map(\.label), ["\(prefix).alpha.nightly"])
 
         let second = ScheduleImport.runIfNeeded(
@@ -102,10 +103,11 @@ final class ScheduleImportTests: XCTestCase {
         }
         let defaults = UserDefaults(suiteName: "ScheduleImportTests-\(UUID().uuidString)")!
 
-        _ = ScheduleImport.runIfNeeded(
+        let result = ScheduleImport.runIfNeeded(
             store: store, defaults: defaults,
             installed: { ([self.schedule("\(self.prefix).alpha.nightly", profile: "alpha")], []) })
 
+        XCTAssertEqual(result?.written, 0)
         XCTAssertFalse(defaults.bool(forKey: ScheduleImport.defaultsKey), "tries again")
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o600], ofItemAtPath: store.url.path)

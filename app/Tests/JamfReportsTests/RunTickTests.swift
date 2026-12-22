@@ -309,6 +309,29 @@ final class RunTickTests: XCTestCase {
         XCTAssertFalse(text.contains { $0.contains(url.path) }, "no path in the record")
     }
 
+    /// A Run now for a hand-built schedule whose store cannot be read runs nothing, so it is not
+    /// an exit 0: the Schedules screen prints that code as the run's result.
+    func testARunNowOfAHandBuiltScheduleFailsWhileTheStoreIsUnreadable() async throws {
+        let ran = Counter()
+        let env = try environment(perform: { run in
+            ran.add(run.schedule.launchAgentLabel ?? "")
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        try TickRunner.requestRunNow(label: label, dir: env.markerDir)
+        let url = env.scheduleStore.url
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o600], ofItemAtPath: url.path)
+        }
+
+        let exit = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(exit, 1)
+        XCTAssertTrue(ran.values.isEmpty)
+        XCTAssertEqual(TickRunner.pendingRunNowLabels(dir: env.markerDir), [label])
+    }
+
     /// A store that stays unreadable overnight: the background item wakes every five minutes, and
     /// each wake finds it unreadable. Run History, the schedules' status pills and the webhook
     /// are what a repeated failure could fill, so each is read after the wakes.
@@ -337,6 +360,13 @@ final class RunTickTests: XCTestCase {
             XCTAssertEqual(exit, 0)
         }
         for name in ["alpha", "beta"] {
+            // The day stamp is this Mac's: a workspace on shared storage carries none, or one
+            // Mac's stamp would silence every other Mac's record.
+            let automation = root.appendingPathComponent("Jamf-Reports/\(name)/automation").path
+            XCTAssertFalse(
+                ((try? FileManager.default.contentsOfDirectory(atPath: automation)) ?? [])
+                    .contains { $0.contains("tick-store-unreadable") },
+                "\(name): no stamp in the workspace")
             XCTAssertEqual(RunHistoryService.list(profile: name).count, 1,
                            "\(name): one record for the day, not one per wake")
             XCTAssertEqual(

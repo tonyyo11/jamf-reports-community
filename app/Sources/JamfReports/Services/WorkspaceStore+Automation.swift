@@ -334,8 +334,9 @@ extension WorkspaceStore {
         let notify = removal.notifyLabels.isEmpty ? ""
             : "; --notify webhook not carried over for "
                 + removal.notifyLabels.joined(separator: ", ")
-        log("import of pre-2.8 schedules: \(result.imported.count) imported; managed plists "
-            + "removed \(removal.removed.count), kept \(removal.rejected.count)\(notify)")
+        log("import of pre-2.8 schedules: \(result.written) of \(result.imported.count) "
+            + "imported; managed plists removed \(removal.removed.count), "
+            + "kept \(removal.rejected.count)\(notify)")
     }
 
     /// Ticker bootstrap for the included CLI, which has no `WorkspaceStore`
