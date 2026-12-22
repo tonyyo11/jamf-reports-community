@@ -344,15 +344,16 @@ final class DiagnosticRedactor {
 
     /// The sync folder rule. The name ends at a `/` or before a word that starts lowercase,
     /// which is the sentence's; a seeded name there is taken whole, lowercase words and all,
-    /// and punctuation straight after it (`, Inc`, `&Partners`, `(Europe)`, `+West`) makes the
-    /// rest of the path component part of the name.
+    /// and punctuation straight after it (`, Inc`, `&Partners`, `(Europe)`, `;Ltd`; a closing
+    /// bracket or a colon is the message's) makes the rest of the path component part of it.
     private static func syncFolderExpression(seeded: [String]) -> NSRegularExpression {
         let names = seeded.filter { $0.count >= 2 }.sorted { $0.count > $1.count }
             .map(NSRegularExpression.escapedPattern(for:))
         let first = names.isEmpty
             ? #"[^/"'\s]+"#
             : "(?:(?i:" + names.joined(separator: "|") + ")"
-                + #"(?:(?=[,&(+]| [&+])[^/"':\n]*|(?![\p{L}\p{N}_.\-]))|[^/"'\s]+)"#
+                + #"(?:(?=[^\p{L}\p{N}_.\-\s/"':)\]\}]| [&+])[^/"':\n]*"#
+                + #"|(?![\p{L}\p{N}_.\-]))|[^/"'\s]+)"#
         return mustCompile(
             #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)("# + first
                 + #"(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
