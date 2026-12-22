@@ -74,15 +74,16 @@ final class YAMLFlowStyleTests: XCTestCase {
 
     /// The duplicate check ran over every earlier entry, so a one-line mapping read in time that
     /// grew with the square of its keys; a file up to the loader's size limit could hold hundreds
-    /// of thousands of them. The bound is wide: it fails on the square, not on a slow machine.
+    /// of thousands of them. The guard is the growth: ten times the keys must cost under about
+    /// twenty times as much (a square costs a hundred).
     func testAFlowMappingWithManyKeysReadsInLinearTime() throws {
-        let keys = 30_000
-        let line = "devices: {" + (0..<keys).map { "k\($0): 1" }.joined(separator: ", ") + "}"
-        let started = ContinuousClock.now
-        let doc = try decode(line)
-        let elapsed = ContinuousClock.now - started
-        XCTAssertEqual(doc.root.mapping?.value(for: "devices")?.mapping?.entries.count, keys)
-        XCTAssertLessThan(elapsed, .seconds(10), "\(keys) keys took \(elapsed)")
+        try CostGrowth.assertLinear(small: 3_000, large: 30_000, "flow mapping keys:") { keys in
+            let line = "devices: {" + (0..<keys).map { "k\($0): 1" }.joined(separator: ", ") + "}"
+            var doc: YAMLCodec.YAMLDocument?
+            let elapsed = try CostGrowth.seconds { doc = try decode(line) }
+            XCTAssertEqual(doc?.root.mapping?.value(for: "devices")?.mapping?.entries.count, keys)
+            return elapsed
+        }
     }
 
     func testEmptyFlowFormsStillParse() throws {

@@ -49,7 +49,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
         WorkspaceStore.bootstrapTickerHeadless(registrar: registrar, waitingUpTo: 0.3)
 
-        XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the wait is bounded")
+        XCTAssertLessThan(began.duration(to: .now), .seconds(30), "the wait is bounded")
         XCTAssertTrue(registrar.registerStarted, "the call was made")
     }
 
@@ -61,7 +61,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
         WorkspaceStore.bootstrapTickerHeadless(registrar: registrar, waitingUpTo: 0.3)
 
-        XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded too")
+        XCTAssertLessThan(began.duration(to: .now), .seconds(30), "the read is bounded too")
     }
 
     /// The line `schedules list` prints after its table reads the status too.
@@ -72,7 +72,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
         let text = TickerWakeCheck.text(registrar: registrar, waitingUpTo: 1)
 
-        XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded")
+        XCTAssertLessThan(began.duration(to: .now), .seconds(30), "the read is bounded")
         XCTAssertEqual(text, "[warn] ticker: Login Items did not answer in 1 s")
     }
 

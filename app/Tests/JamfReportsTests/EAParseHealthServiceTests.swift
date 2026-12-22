@@ -54,14 +54,20 @@ final class EAParseHealthServiceTests: XCTestCase {
     }
 
     /// `^\d+(\.\d+)*([\w.-]*)$` backtracks quadratically on a long value that nearly matches,
-    /// and an EA value can be any size. A value past the cap is simply not a version.
-    func testALongNearMissVersionIsRejectedWithoutBacktracking() {
-        let value = String(repeating: "1.", count: 12_000) + "1!"
-        let started = Date()
-        let health = Service.assess(column: "App Version", values: [value], type: .version)
-        XCTAssertEqual(health.nonEmpty, 1)
-        XCTAssertEqual(health.parseable, 0)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 1.0)
+    /// and an EA value can be any size. A value past the cap is simply not a version. The guard
+    /// is the growth: ten times the value must cost under about twenty times as much, or finish
+    /// inside the guard's floor, which a capped value does by orders of magnitude.
+    func testALongNearMissVersionIsRejectedWithoutBacktracking() throws {
+        try CostGrowth.assertLinear(small: 1_200, large: 12_000, "near-miss version:") { pairs in
+            let value = String(repeating: "1.", count: pairs) + "1!"
+            var health: Service.ColumnHealth?
+            let elapsed = CostGrowth.seconds {
+                health = Service.assess(column: "App Version", values: [value], type: .version)
+            }
+            XCTAssertEqual(health?.nonEmpty, 1)
+            XCTAssertEqual(health?.parseable, 0)
+            return elapsed
+        }
     }
 
     func testAVersionPastTheLengthCapIsNotAVersionAndOneAtTheCapIs() {

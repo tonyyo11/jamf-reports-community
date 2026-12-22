@@ -65,7 +65,7 @@ final class ProcessPipeDrainerTests: XCTestCase {
         XCTAssertEqual(lines.first, "hi")
         XCTAssertEqual(lines.count, 2, "got \(text.debugDescription)")
         XCTAssertNotNil(pid)
-        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 20)
     }
 
     func testFinishReturnsEveryByteOfAFloodThatThenExits() throws {

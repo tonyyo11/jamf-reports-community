@@ -53,26 +53,25 @@ final class ConfigSaveHardeningTests: XCTestCase {
 
     /// Every unread line was checked against every rewritten range, and each repeated `devices:`
     /// line is a range of its own once the block is emptied. The unread lines sit after the last
-    /// block, so none of them ends the search early. The bound is wide: it fails on the square,
-    /// not on a slow machine.
+    /// block, so none of them ends the search early. The guard is the growth: ten times the lines
+    /// must cost under about twenty times as much (a square costs a hundred).
     func testASaveOverManyRepeatedDevicesLinesRunsInLinearTime() throws {
         let root = try workspaceRoot()
-        let profile = newProfile()
-        let lines = 20_000
-        try write(
-            String(repeating: "devices:\n", count: lines)
-                + "devices:\n  exclude_unmanaged: true\n"
-                + String(repeating: "stray\n", count: lines),
-            profile: profile, root: root)
+        try CostGrowth.assertLinear(small: 2_000, large: 20_000, "repeated devices lines:") { lines in
+            let profile = newProfile()
+            try write(
+                String(repeating: "devices:\n", count: lines)
+                    + "devices:\n  exclude_unmanaged: true\n"
+                    + String(repeating: "stray\n", count: lines),
+                profile: profile, root: root)
 
-        let started = ContinuousClock.now
-        _ = try switchOff(profile: profile, root: root)
-        let elapsed = ContinuousClock.now - started
+            let elapsed = try CostGrowth.seconds { _ = try switchOff(profile: profile, root: root) }
 
-        let after = try text(profile, root)
-        XCTAssertFalse(after.contains("devices"), "the emptied block goes with every copy of it")
-        XCTAssertTrue(after.contains("stray"), "a line outside every rewritten block stays")
-        XCTAssertLessThan(elapsed, .seconds(10), "\(lines) copies and \(lines) lines took \(elapsed)")
+            let after = try text(profile, root)
+            XCTAssertFalse(after.contains("devices"), "the emptied block goes with every copy of it")
+            XCTAssertTrue(after.contains("stray"), "a line outside every rewritten block stays")
+            return elapsed
+        }
     }
 
     // MARK: - The copy before a save reads a regular file only (review entry 8)

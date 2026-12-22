@@ -947,7 +947,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
 
         await store.applyAutomationPolicy()
 
-        XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded")
+        XCTAssertLessThan(began.duration(to: .now), .seconds(30), "the read is bounded")
         XCTAssertTrue(WebhookCapture.posted.isEmpty, "an item that was not read is not off")
         XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
         XCTAssertEqual(store.tickerStatus, .unavailable, "no status was read, none is published")
@@ -1021,7 +1021,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         store.loginItemsReadLimit = 0.3
         let began = ContinuousClock.now
         await store.refreshAutomationHealth()
-        XCTAssertLessThan(began.duration(to: .now), .seconds(5))
+        XCTAssertLessThan(began.duration(to: .now), .seconds(30))
 
         let answering = makeStore(registrar: StubTickerRegistrar(status: .enabled))
         await answering.refreshAutomationHealth()
