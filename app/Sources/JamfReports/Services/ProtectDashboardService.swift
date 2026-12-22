@@ -145,8 +145,8 @@ struct ProtectDashboardService: Sendable {
             .readNewest(ProtectComputerRow.self, in: dir)
         let plans = SnapshotKindRow.protectPlans.readNewest(ProtectPlanRow.self, in: dir)
 
-        var snapshot = assemble(overview: overview, alerts: alerts, computers: computers,
-                                plans: plans)
+        var snapshot = assemble(
+            overview: overview, alerts: alerts, computers: computers, plans: plans)
         // The baselines the agent findings compare with, measured against the same computers file.
         if let result = ProtectAgentHealthLoader.load(
             dataDir: dir, computers: snapshot.computers, computersFile: computers.file) {
@@ -168,20 +168,21 @@ struct ProtectDashboardService: Sendable {
     /// `plansURL` defaults to nil so pre-plans callers/tests keep compiling.
     static func load(overviewURL: URL?, alertsURL: URL?, computersURL: URL?,
                      plansURL: URL? = nil) -> Snapshot {
-        let overview = SnapshotKindRow.protectOverview
-        let alerts = SnapshotKindRow.protectAlerts
-        let computers = SnapshotKindRow.protectComputers
-        let plans = SnapshotKindRow.protectPlans
+        func picked<Row: Decodable & Sendable>(
+            _ kind: SnapshotKindRow, _ url: URL?, _ row: Row.Type
+        ) -> (file: URL?, read: SnapshotRead<[Row]>) {
+            (url, kind.read(row, file: url))
+        }
         return assemble(
-            overview: (overviewURL, overview.read(ProtectOverviewItem.self, file: overviewURL)),
-            alerts: (alertsURL, alerts.read(ProtectAlertRow.self, file: alertsURL)),
-            computers: (computersURL, computers.read(ProtectComputerRow.self, file: computersURL)),
-            plans: (plansURL, plans.read(ProtectPlanRow.self, file: plansURL)))
+            overview: picked(.protectOverview, overviewURL, ProtectOverviewItem.self),
+            alerts: picked(.protectAlerts, alertsURL, ProtectAlertRow.self),
+            computers: picked(.protectComputers, computersURL, ProtectComputerRow.self),
+            plans: picked(.protectPlans, plansURL, ProtectPlanRow.self))
     }
 
     /// The four reads folded into one `Snapshot`: the one place a case becomes `isDetected`,
     /// `unreadableKinds` and rows. A readable empty file is "detected" so the view renders its
-    /// sections instead of the empty state; a kind that did not read has no rows and is named in
+    ///     /// sections instead of the empty state; a kind that did not read has no rows and is named in
     /// `unreadableKinds`, in the kinds' order. The dates come from the files picked, read or not,
     /// so a damaged file still dates its kind.
     private static func assemble(
@@ -192,8 +193,10 @@ struct ProtectDashboardService: Sendable {
     ) -> Snapshot {
         var readSomething = false
         var unreadable: [String] = []
-        func rows<Row>(_ kind: SnapshotKindRow, _ read: SnapshotRead<[Row]>) -> [Row] {
-            switch read {
+        func rows<Row>(
+            _ kind: SnapshotKindRow, _ newest: (file: URL?, read: SnapshotRead<[Row]>)
+        ) -> [Row] {
+            switch newest.read {
             case .value(let rows):
                 readSomething = true
                 return rows
@@ -204,14 +207,18 @@ struct ProtectDashboardService: Sendable {
                 return []
             }
         }
-        let overviewRows = rows(.protectOverview, overview.read)
-        let alertRows = rows(.protectAlerts, alerts.read)
-        let computerRows = rows(.protectComputers, computers.read)
-        let planRows = rows(.protectPlans, plans.read)
+        let overviewRows = rows(.protectOverview, overview)
+        let alertRows = rows(.protectAlerts, alerts)
+        let computerRows = rows(.protectComputers, computers)
+        let planRows = rows(.protectPlans, plans)
+        let picked: [(kind: SnapshotKindRow, file: URL?)] = [
+            (.protectOverview, overview.file), (.protectAlerts, alerts.file),
+            (.protectComputers, computers.file), (.protectPlans, plans.file),
+        ]
 
         // Find the newest source file across all loaded data, by the date its name carries: a
         // sync re-stamp moves a file's modified time, not the collect it holds.
-        let files = [overview.file, alerts.file, computers.file, plans.file].compactMap { $0 }
+        let files = picked.compactMap(\.file)
         let sourceFile = files.max { FileManager.isOlderSnapshot($0, than: $1) }
         let snapshotDate = sourceFile.flatMap { FileManager.snapshotDate(of: $0) }
 
@@ -224,8 +231,7 @@ struct ProtectDashboardService: Sendable {
         // Per-kind freshness for the chip row, based on file presence: honest even when a
         // kind's own decode failed (see PatchStatusService).
         var sourceDates: [String: Date] = [:]
-        for (kind, file) in zip(SnapshotKindRow.protect,
-                                [overview.file, alerts.file, computers.file, plans.file]) {
+        for (kind, file) in picked {
             guard let file, FileManager.default.fileExists(atPath: file.path),
                   let date = FileManager.snapshotDate(of: file) else { continue }
             sourceDates[kind.name] = date

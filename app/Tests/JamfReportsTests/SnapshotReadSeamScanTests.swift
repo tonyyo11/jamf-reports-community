@@ -42,6 +42,7 @@ final class SnapshotReadSeamScanTests: XCTestCase {
         let found = try Self.counts(under: Self.sources)
         // A tree walk that found nothing passes the growth check on its own.
         XCTAssertFalse(found.isEmpty, "the scan found no snapshot read in the whole tree")
+        XCTAssertNotNil(found["Services/SnapshotKindRow.swift"], "the scan is rooted off the tree")
         let grown = Self.growth(found, SnapshotReadScanBaselines.entryPoints)
         XCTAssertTrue(
             grown.isEmpty,

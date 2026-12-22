@@ -2,10 +2,10 @@ import XCTest
 @testable import JamfReports
 
 /// The read seam's matrix for the four Jamf Protect kinds: one input state per row, one case out
-/// (the read-seam review, section D). Rows 5 and 12 (an older file standing in, rows that did
-/// not decode) are not Protect behaviour yet, and row 11 (a refused data folder) is the Protect
-/// loader's own (`ProtectDashboardUnreadableTests`). A size refusal is `.unreadable` until the
-/// failure type grows `.tooLarge`.
+/// (the read-seam review, section D). Rows 5 and 12 (an older file standing in on purpose, rows
+/// that did not decode) are not Protect behaviour yet, and row 11 (a refused data folder) is the
+/// Protect loader's own (`ProtectDashboardUnreadableTests`). A size refusal is `.unreadable`
+/// until the failure type grows `.tooLarge`.
 @MainActor
 final class SnapshotReadMatrixTests: XCTestCase {
     /// A read with its rows counted, so one table serves all four row types.
@@ -23,22 +23,27 @@ final class SnapshotReadMatrixTests: XCTestCase {
         }
     }
 
-    private func readNewest(
-        _ kind: SnapshotKindRow, in dir: URL
-    ) -> (file: URL?, outcome: Outcome) {
-        switch kind {
-        case .protectOverview:
-            let result = kind.readNewest(ProtectOverviewItem.self, in: dir)
-            return (result.file, Outcome(result.read))
-        case .protectAlerts:
-            let result = kind.readNewest(ProtectAlertRow.self, in: dir)
-            return (result.file, Outcome(result.read))
-        case .protectComputers:
-            let result = kind.readNewest(ProtectComputerRow.self, in: dir)
-            return (result.file, Outcome(result.read))
+    private struct Result {
+        let file: URL?
+        let outcome: Outcome
+    }
+
+    private func result<Row>(_ newest: (file: URL?, read: SnapshotRead<[Row]>)) -> Result {
+        Result(file: newest.file, outcome: Outcome(newest.read))
+    }
+
+    private func readNewest(_ kind: SnapshotKindRow, in dir: URL) -> Result {
+        switch kind.name {
+        case "protect-overview":
+            return result(kind.readNewest(ProtectOverviewItem.self, in: dir))
+        case "protect-alerts":
+            return result(kind.readNewest(ProtectAlertRow.self, in: dir))
+        case "protect-computers":
+            return result(kind.readNewest(ProtectComputerRow.self, in: dir))
         default:
-            let result = kind.readNewest(ProtectPlanRow.self, in: dir)
-            return (result.file, Outcome(result.read))
+            // A fifth row would be decoded as plans and still pass, so say so.
+            XCTAssertEqual(kind.name, "protect-plans", "no row type for \(kind.name)")
+            return result(kind.readNewest(ProtectPlanRow.self, in: dir))
         }
     }
 
@@ -66,6 +71,17 @@ final class SnapshotReadMatrixTests: XCTestCase {
         return url
     }
 
+    /// A link at `secondsAgo` in the kind's folder, to `target`.
+    private func link(
+        _ kind: SnapshotKindRow, to target: URL, in dir: URL, secondsAgo: Double
+    ) throws {
+        let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-secondsAgo))
+        try FileManager.default.createSymbolicLink(
+            at: dir.appendingPathComponent(kind.name)
+                .appendingPathComponent("\(kind.name)_\(stamp).json"),
+            withDestinationURL: target)
+    }
+
     /// Each state, for every kind, in a folder of its own.
     private func eachKind(_ body: (SnapshotKindRow, URL) throws -> Void) throws {
         for kind in SnapshotKindRow.protect { try body(kind, try dataDir()) }
@@ -81,23 +97,22 @@ final class SnapshotReadMatrixTests: XCTestCase {
     }
 
     func testAnEmptyListIsAMeasuredZeroAndNullIsNoRowsForTheseKinds() throws {
-        try eachKind { kind, dir in
-            try write(kind, "[]", in: dir)
-            XCTAssertEqual(readNewest(kind, in: dir).outcome, .rows(0), kind.name)
-        }
-        try eachKind { kind, dir in
-            try write(kind, "null", in: dir)
-            XCTAssertEqual(readNewest(kind, in: dir).outcome, .rows(0), kind.name)
-        }
-        try eachKind { kind, dir in
-            try write(kind, #"[{"uuid": "U-1"}, {"uuid": "U-2"}]"#, in: dir)
-            XCTAssertEqual(readNewest(kind, in: dir).outcome, .rows(2), kind.name)
+        // jamf-cli ends its output with a newline, so a saved null may carry one.
+        for (text, rows) in [("[]", 0), ("null", 0), ("null\n", 0),
+                             (#"[{"uuid": "U-1"}, {"uuid": "U-2"}]"#, 2)] {
+            try eachKind { kind, dir in
+                try write(kind, text, in: dir)
+                XCTAssertEqual(
+                    readNewest(kind, in: dir).outcome, .rows(rows), "\(kind.name) \(text)")
+            }
         }
     }
 
     func testAFileThatIsNotAListOfRowsIsDamagedAndNamesItself() throws {
-        // Truncated, an object, a scalar, and rows that are not objects: the file is not read.
-        for text in [#"{"truncated"#, "{}", "3", #""text""#, "[1, 2]"] {
+        // Truncated, empty, an object, a scalar, rows that are not objects and one bad element.
+        for text in [
+            #"{"truncated"#, "", "{}", "3", #""text""#, "[1, 2]", #"[{"uuid": "U-1"}, 7]"#,
+        ] {
             try eachKind { kind, dir in
                 let file = try write(kind, text, in: dir)
                 let result = readNewest(kind, in: dir)
@@ -109,11 +124,31 @@ final class SnapshotReadMatrixTests: XCTestCase {
         }
     }
 
-    func testAPlainFileWhereTheFolderShouldBeIsNotReadAndIsNotCollectedNever() throws {
+    /// The picker takes the newest regular file; a damaged one is not replaced by an older good
+    /// one, and a damaged older one does not matter when the newest reads.
+    func testADamagedNewestIsNotReplacedByAnOlderFileAndAnOlderDamagedOneIsIgnored() throws {
+        let rows = #"[{"uuid": "U-1"}]"#
+        try eachKind { kind, dir in
+            try write(kind, rows, in: dir, secondsAgo: 7200)
+            let newest = try write(kind, "{truncated", in: dir, secondsAgo: 3600)
+            let result = readNewest(kind, in: dir)
+            XCTAssertEqual(result.outcome, .notRead(.damaged(newest.lastPathComponent)), kind.name)
+            XCTAssertEqual(result.file, newest, kind.name)
+        }
+        try eachKind { kind, dir in
+            try write(kind, "{truncated", in: dir, secondsAgo: 7200)
+            try write(kind, rows, in: dir, secondsAgo: 3600)
+            XCTAssertEqual(readNewest(kind, in: dir).outcome, .rows(1), kind.name)
+        }
+    }
+
+    func testAPlainFileWhereTheFolderShouldBeIsNotReadAndIsNeverNotCollected() throws {
         try eachKind { kind, dir in
             try "not a folder".write(
                 to: dir.appendingPathComponent(kind.name), atomically: true, encoding: .utf8)
-            XCTAssertEqual(readNewest(kind, in: dir).outcome, .notRead(.folderNotUsed), kind.name)
+            let result = readNewest(kind, in: dir)
+            XCTAssertEqual(result.outcome, .notRead(.folderNotUsed), kind.name)
+            XCTAssertNil(result.file, kind.name)
         }
     }
 
@@ -131,15 +166,12 @@ final class SnapshotReadMatrixTests: XCTestCase {
     }
 
     /// A link at the newest stamp is not read, and the older regular file under it does not
-    /// stand in: the kind says it could not be read, never the older figures as the latest.
+    /// stand in: the kind says it could not be read, never the older figures as the latest
+    /// (the same as before the seam: `ProtectReadStatePinTests`).
     func testALinkAtTheNewestStampIsNotReadAndTheOlderFileDoesNotStandIn() throws {
         try eachKind { kind, dir in
-            let older = try write(kind, "[]", in: dir, secondsAgo: 7200)
-            let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-60))
-            try FileManager.default.createSymbolicLink(
-                at: older.deletingLastPathComponent()
-                    .appendingPathComponent("\(kind.name)_\(stamp).json"),
-                withDestinationURL: older)
+            let older = try write(kind, #"[{"uuid": "U-1"}]"#, in: dir, secondsAgo: 7200)
+            try link(kind, to: older, in: dir, secondsAgo: 60)
             XCTAssertEqual(readNewest(kind, in: dir).outcome, .notRead(.folderNotUsed), kind.name)
         }
     }
@@ -154,13 +186,58 @@ final class SnapshotReadMatrixTests: XCTestCase {
         }
     }
 
-    /// The URL seam: a file that is not there is nothing collected, not a file that failed.
-    func testAFileGoneBeforeTheReadIsNotCollected() throws {
-        let gone = try dataDir()
-            .appendingPathComponent("protect-alerts/protect-alerts_20261220-120000.json")
-        let alerts = SnapshotKindRow.protectAlerts
-        XCTAssertEqual(Outcome(alerts.read(ProtectAlertRow.self, file: gone)), .notCollected)
-        XCTAssertEqual(Outcome(alerts.read(ProtectAlertRow.self, file: nil)), .notCollected)
+    /// `read(_:file:)` decides from the read's own error: a file that is gone is nothing
+    /// collected; a link swapped in after the pick, or a kind folder that became a link, is
+    /// not a missing file.
+    func testTheDirectReadTellsAGoneFileFromARefusedOne() throws {
+        let kind = SnapshotKindRow.protectAlerts
+        let dir = try dataDir()
+        let gone = dir.appendingPathComponent("protect-alerts/protect-alerts_20261220-120000.json")
+        XCTAssertEqual(Outcome(kind.read(ProtectAlertRow.self, file: gone)), .notCollected)
+        XCTAssertEqual(Outcome(kind.read(ProtectAlertRow.self, file: nil)), .notCollected)
+
+        try FileManager.default.createDirectory(
+            at: gone.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: gone, withDestinationURL: dir.appendingPathComponent("nowhere.json"))
+        XCTAssertEqual(Outcome(kind.read(ProtectAlertRow.self, file: gone)), .notRead(.unreadable),
+                       "a dangling link is refused, not missing")
+
+        let real = try dataDir()
+        let inside = try write(kind, "[]", in: real)
+        let swapped = try dataDir()
+        try FileManager.default.createSymbolicLink(
+            at: swapped.appendingPathComponent("protect-alerts"),
+            withDestinationURL: inside.deletingLastPathComponent())
+        let viaLink = swapped.appendingPathComponent("protect-alerts/\(inside.lastPathComponent)")
+        XCTAssertEqual(Outcome(kind.read(ProtectAlertRow.self, file: viaLink)),
+                       .notRead(.unreadable), "a file under a linked kind folder is refused")
+    }
+
+    func testTheDirectReadOfADamagedFileIsDamagedAndTheUrlSeamNamesTheKind() throws {
+        let dir = try dataDir()
+        let file = try write(.protectOverview, "{truncated", in: dir)
+        XCTAssertEqual(
+            Outcome(SnapshotKindRow.protectOverview.read(ProtectOverviewItem.self, file: file)),
+            .notRead(.damaged(file.lastPathComponent)))
+        let snapshot = ProtectDashboardService.load(
+            overviewURL: file, alertsURL: nil, computersURL: nil)
+        XCTAssertEqual(snapshot.unreadableKinds, ["protect-overview"])
+        XCTAssertFalse(snapshot.isDetected)
+    }
+
+    /// No Protect row is strict about `null` today, so the strict branch is held here for the
+    /// kinds that join with `nullIsEmpty: false`: a saved `null` is a file that is not a list.
+    func testARowThatIsStrictAboutNullReadsNullAsDamaged() throws {
+        let strict = SnapshotKindRow(name: "protect-alerts", nullIsEmpty: false)
+        let dir = try dataDir()
+        let file = try write(strict, "null", in: dir)
+        XCTAssertEqual(strict.readNewest(ProtectAlertRow.self, in: dir).file, file)
+        XCTAssertEqual(
+            Outcome(strict.readNewest(ProtectAlertRow.self, in: dir).read),
+            .notRead(.damaged(file.lastPathComponent)))
+        try write(strict, "[]", in: dir, secondsAgo: 60)
+        XCTAssertEqual(Outcome(strict.readNewest(ProtectAlertRow.self, in: dir).read), .rows(0))
     }
 
     func testMeasuredIsNilUnlessRowsWereRead() {

@@ -1,12 +1,13 @@
 import XCTest
 @testable import JamfReports
 
-/// What the Jamf Protect load says about each kind it could not read, pinned before the read moves
-/// onto `SnapshotRead`: the same folders must read the same after the move. A plain file where a
-/// kind folder should be (layer 49 entry 1) is an unreadable kind, not "not collected"; a damaged
-/// file still dates its kind; the agent baselines (`protect-signature-versions` and
-/// `protect-installer`) are unreadable kinds beside the four the dashboard decodes, and
-/// `protectAgentFigures` reads them.
+/// What the Jamf Protect load says about each kind it could not read. These passed on `development`
+/// before the read moved onto `SnapshotRead` and pass after it: the same folders read the same.
+/// A plain file where a kind folder should be (layer 49 entry 1) is an unreadable kind, not "not
+/// collected"; a damaged file still dates its kind; neither a damaged newest file nor a link at the
+/// newest stamp is replaced by an older one; the agent baselines
+/// (`protect-signature-versions` and `protect-installer`) are unreadable kinds beside the four
+/// the dashboard decodes, and `protectAgentFigures` reads them.
 @MainActor
 final class ProtectReadStatePinTests: XCTestCase {
     private static let kinds = [
@@ -64,6 +65,39 @@ final class ProtectReadStatePinTests: XCTestCase {
         }
     }
 
+    /// A link at the newest stamp is that kind's file: it is refused and the older regular file
+    /// under it is not shown in its place (the banner names the kind, the page has no rows).
+    func testALinkAtTheNewestStampIsNotReplacedByTheOlderFile() throws {
+        let dir = try dataDir()
+        try collect(except: "protect-computers", in: dir, at: Date().addingTimeInterval(-3600))
+        let older = try write(
+            "protect-computers", in: dir, at: Date().addingTimeInterval(-7200),
+            text: #"[{"uuid": "U-1", "hostName": "mac-1"}]"#)
+        let stamp = GoldenFleetClock.stamp(Date().addingTimeInterval(-60))
+        try FileManager.default.createSymbolicLink(
+            at: older.deletingLastPathComponent().appendingPathComponent(
+                "protect-computers_\(stamp).json"),
+            withDestinationURL: older)
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertEqual(snapshot.unreadableKinds, ["protect-computers"])
+        XCTAssertEqual(snapshot.totalComputers, 0, "the older file's row is not shown")
+    }
+
+    /// A newest file that is regular but damaged is that kind's file: the older good one is not
+    /// read in its place.
+    func testADamagedNewestFileIsNotReplacedByTheOlderOne() throws {
+        let dir = try dataDir()
+        _ = try write("protect-computers", in: dir, at: Date().addingTimeInterval(-7200),
+                      text: #"[{"uuid": "U-1"}]"#)
+        let damaged = try write(
+            "protect-computers", in: dir, at: Date().addingTimeInterval(-3600),
+            text: "{\"truncated")
+        let snapshot = ProtectDashboardService.load(dataDir: dir)
+        XCTAssertEqual(snapshot.unreadableKinds, ["protect-computers"])
+        XCTAssertEqual(snapshot.totalComputers, 0)
+        XCTAssertEqual(snapshot.sourceFile, damaged)
+    }
+
     func testADamagedFileStillDatesItsKindAndTheSnapshot() throws {
         let dir = try dataDir()
         _ = try write("protect-computers", in: dir, at: Date().addingTimeInterval(-7200))
@@ -101,7 +135,7 @@ final class ProtectReadStatePinTests: XCTestCase {
         _ = try write("protect-alerts", in: dir, at: now, text: "{\"truncated")
         let snapshot = ProtectDashboardService.load(dataDir: dir)
         XCTAssertEqual(
-            Set(snapshot.unreadableKinds),
+            snapshot.unreadableKinds,
             ["protect-alerts", ReportEngine.protectSignatureVersionsKind,
              ReportEngine.protectInstallerKind])
         // protectAgentFigures reads them: a baseline that cannot be read is no share.
