@@ -54,6 +54,8 @@ enum TickerWakeCheck {
     }
 
     /// The line for the stored schedules and the policy: it warns only where a ticker is wanted.
+    /// A status read that does not answer within `seconds` warns whatever is wanted: the stamps
+    /// say nothing about a Login Items service that is not answering.
     static func text(
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         waitingUpTo seconds: TimeInterval = LoginItemsCall.limit,

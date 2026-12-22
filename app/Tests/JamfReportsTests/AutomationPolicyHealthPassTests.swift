@@ -838,6 +838,66 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertLessThan(began.duration(to: .now), .seconds(5), "the read is bounded")
         XCTAssertTrue(WebhookCapture.posted.isEmpty, "an item that was not read is not off")
         XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
+        XCTAssertEqual(store.tickerStatus, .unavailable, "no status was read, none is published")
+        XCTAssertNil(AutomationHealthModel.shared.evaluatedProfile)
+        // The step the apply stopped waiting for finishes once the service answers, and its
+        // follow-up pass lands before the next test starts.
+        registrar.release()
+        try await settle(store)
+    }
+
+    /// A pass that got no status answer leaves what an earlier pass published as it was: it
+    /// reports neither an item that is off nor one that is on.
+    func testAPassWithNoStatusAnswerLeavesWhatWasPublished() async throws {
+        let hung = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { hung.release() }
+        let store = makeStore(registrar: hung)
+        store.loginItemsReadLimit = 0.3
+        store.tickerStatus = .enabled
+        AutomationHealthModel.shared.evaluatedProfile = "alpha"
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(store.tickerStatus, .enabled)
+        XCTAssertEqual(AutomationHealthModel.shared.evaluatedProfile, "alpha")
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The data freshness is a file read that needs no status: a pass with no answer still
+    /// reads it for the checks that act on it, unless its caller reads it itself.
+    func testAPassWithNoStatusAnswerReadsFreshnessOnlyWhenAsked() async throws {
+        try StateFileStore(directory: WorkspacePaths.stateDir(for: "alpha"))
+            .record(.landed, report: "overview", at: Date())
+        let hung = NeverAnsweringRegistrar(holdsStatus: true)
+        addTeardownBlock { hung.release() }
+        let store = makeStore(registrar: hung)
+        store.loginItemsReadLimit = 0.3
+        AutomationHealthModel.shared.freshnessIssues = []
+        addTeardownBlock { AutomationHealthModel.shared.freshnessIssues = [] }
+
+        await store.refreshAutomationHealth(readsFreshness: false)
+        XCTAssertTrue(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+
+        await store.refreshAutomationHealth()
+        XCTAssertFalse(AutomationHealthModel.shared.freshnessIssues.isEmpty)
+    }
+
+    /// A read that never answered does not stop the next pass on the same store, and the late
+    /// no-answer of the first does not undo what the second published.
+    func testAPassAfterAnUnansweredReadPublishesTheStatusItReads() async throws {
+        let registrar = FirstStatusReadHangsRegistrar()
+        addTeardownBlock { registrar.release() }
+        let store = makeStore(registrar: registrar)
+        store.loginItemsReadLimit = 0.3
+        let first = Task { @MainActor in await store.refreshAutomationHealth() }
+        try await waitUntil { registrar.reads == 1 }
+
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(store.tickerStatus, .enabled)
+
+        await first.value
+        XCTAssertEqual(store.tickerStatus, .enabled, "the first pass's no-answer is not a status")
     }
 
     /// The same read, on a pass of its own (the launch, the foreground and the periodic checks
@@ -1037,5 +1097,28 @@ private final class ExclusiveRegistrar: TickerRegistrar, @unchecked Sendable {
         leave()
     }
 
+    func openLoginItems() {}
+}
+
+/// A Login Items service whose first status read does not answer until the test lets it go
+/// (bounded at 30 seconds), and that answers `enabled` afterwards.
+private final class FirstStatusReadHangsRegistrar: TickerRegistrar, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    private var open = false
+
+    var reads: Int { lock.withLock { count } }
+    func release() { lock.withLock { open = true } }
+
+    var status: TickerStatus {
+        if lock.withLock({ count += 1; return count == 1 }) {
+            let end = Date().addingTimeInterval(30)
+            while Date() < end, !lock.withLock({ open }) { Thread.sleep(forTimeInterval: 0.01) }
+        }
+        return .enabled
+    }
+
+    func register() throws {}
+    func unregister() throws {}
     func openLoginItems() {}
 }
