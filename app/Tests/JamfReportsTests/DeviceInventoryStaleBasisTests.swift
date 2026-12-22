@@ -69,6 +69,17 @@ final class DeviceInventoryStaleBasisTests: XCTestCase {
         snapshot.devices.filter(\.stale).map(\.name).sorted()
     }
 
+    /// The screen reads the threshold from the file itself, so it is held to the rule's range
+    /// here too; a count past the largest integer is no whole number and reads as the default.
+    func testAThresholdPastTenYearsIsHeldToTenYears() throws {
+        try workspace(config: "thresholds:\n  stale_device_days: 9223372036854775807\n")
+        XCTAssertEqual(DeviceInventoryService.load(profile: profile, demoMode: false).staleDays,
+                       3650)
+        try workspace(config: "thresholds:\n  stale_device_days: 99999999999999999999\n")
+        XCTAssertEqual(DeviceInventoryService.load(profile: profile, demoMode: false).staleDays,
+                       30)
+    }
+
     func testTheDefaultBasisCountsTheCheckInAlone() throws {
         try workspace(config: "thresholds:\n  stale_device_days: 30\n")
         let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)

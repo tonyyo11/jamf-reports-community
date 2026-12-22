@@ -573,7 +573,7 @@ struct ThresholdsConfig: Decodable, Sendable {
         case deploymentFailureCriticalPercent = "deployment_failure_critical_percent"
     }
 
-    var resolvedStaleDays: Int { staleDeviceDays ?? 30 }
+    var resolvedStaleDays: Int { StaleRule.bounded(staleDeviceDays ?? 30) }
     var resolvedCheckinOverdueDays: Int { checkinOverdueDays ?? 7 }
     var resolvedCriticalDisk: Int { criticalDiskPercent ?? 90 }
     var resolvedWarningDisk: Int { warningDiskPercent ?? 80 }

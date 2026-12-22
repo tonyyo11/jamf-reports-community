@@ -77,6 +77,23 @@ final class StaleBasisConfigTests: XCTestCase {
         XCTAssertEqual(thresholds.resolvedContactGapDays, 14)
     }
 
+    func testTheStaleDaysAreHeldToTenYearsWhereverTheyAreRead() throws {
+        func days(_ typed: String) throws -> ThresholdsConfig {
+            try XCTUnwrap(try config("thresholds:\n  stale_device_days: \(typed)\n").thresholds)
+        }
+        let huge = try days("9223372036854775807")
+        XCTAssertEqual(huge.resolvedStaleDays, 3650, "the direct readers see the bound too")
+        XCTAssertEqual(huge.staleRule.days, 3650)
+        XCTAssertEqual(try days("3650").resolvedStaleDays, 3650)
+        XCTAssertEqual(try days("-5").resolvedStaleDays, -5)
+        XCTAssertEqual(try days("-9223372036854775808").resolvedStaleDays, -3650)
+        XCTAssertEqual(try days("0").resolvedStaleDays, 0)
+        XCTAssertEqual(try days("45").resolvedStaleDays, 45)
+        var state = ConfigState.defaultState
+        state.staleDeviceDays = "9223372036854775807"
+        XCTAssertEqual(state.staleRule.days, 3650)
+    }
+
     func testTheContactGapIsAWholeNumberFromOneTo365() throws {
         func gap(_ typed: String) throws -> Int {
             try XCTUnwrap(try config("thresholds:\n  contact_gap_days: \(typed)\n").thresholds)

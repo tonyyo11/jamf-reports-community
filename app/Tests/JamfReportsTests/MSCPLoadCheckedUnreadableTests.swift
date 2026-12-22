@@ -50,6 +50,44 @@ final class MSCPLoadCheckedUnreadableTests: XCTestCase {
         XCTAssertTrue(loaded.unreadable)
     }
 
+    /// A data folder the path rules refuse is a read that did not happen, not "no results yet".
+    func testADataFolderTheAppRefusesIsUnreadable() throws {
+        let dir = try dataDir()
+        try Data("jamf_cli:\n  data_dir: \"/etc\"\n".utf8).write(
+            to: dir.deletingLastPathComponent().appendingPathComponent("config.yaml"))
+        let loaded = MSCPComplianceService.loadChecked(profile: profile, baselines: baselines)
+        XCTAssertTrue(loaded.results.isEmpty)
+        XCTAssertTrue(loaded.unreadable)
+    }
+
+    func testANewestSnapshotThatIsALinkIsUnreadable() throws {
+        let dir = try dataDir()
+        let results = dir.appendingPathComponent("ea-results", isDirectory: true)
+        try FileManager.default.createDirectory(at: results, withIntermediateDirectories: true)
+        let target = dir.appendingPathComponent("elsewhere.json")
+        try Data("[]".utf8).write(to: target)
+        try FileManager.default.createSymbolicLink(
+            at: results.appendingPathComponent("ea-results_\(GoldenFleetClock.stamp(Date())).json"),
+            withDestinationURL: target)
+        let loaded = MSCPComplianceService.loadChecked(profile: profile, baselines: baselines)
+        XCTAssertTrue(loaded.results.isEmpty)
+        XCTAssertTrue(loaded.unreadable)
+    }
+
+    func testAResultsFolderThatCannotBeListedIsUnreadable() throws {
+        let dir = try dataDir()
+        let results = dir.appendingPathComponent("ea-results", isDirectory: true)
+        try FileManager.default.createDirectory(at: results, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: results.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: results.path)
+        }
+        let loaded = MSCPComplianceService.loadChecked(profile: profile, baselines: baselines)
+        XCTAssertTrue(loaded.results.isEmpty)
+        XCTAssertTrue(loaded.unreadable)
+    }
+
     func testNoBaselinesNeverReadsTheFolder() throws {
         let dir = try dataDir()
         try Data("x".utf8).write(to: dir.appendingPathComponent("ea-results"))

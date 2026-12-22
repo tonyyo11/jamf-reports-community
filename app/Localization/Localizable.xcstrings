@@ -20335,6 +20335,52 @@
         }
       }
     },
+    "%lld is outside %lld to %lld days. The app uses %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld liegt außerhalb von %lld bis %lld Tagen. Die App verwendet %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld is outside %2$lld to %3$lld days. The app uses %4$lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld está fuera del rango de %lld a %lld días. La app usa %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld est hors de la plage de %lld à %lld jours. L’app utilise %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld è fuori dall’intervallo da %lld a %lld giorni. L’app usa %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldは%lldから%lld日の範囲外です。アプリは%lldを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld está fora do intervalo de %lld a %lld dias. O app usa %lld."
+          }
+        }
+      }
+    },
     "%lld item" : {
       "localizations" : {
         "de" : {
@@ -150586,6 +150632,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Defina um número a partir de 1."
+          }
+        }
+      }
+    },
+    "Set a number of days up to %lld, or remove the key for the default." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzen Sie eine Anzahl Tage bis höchstens %lld oder entfernen Sie den Schlüssel, um den Standard zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indique un número de días de hasta %lld o quite la clave para usar el valor predeterminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez un nombre de jours jusqu’à %lld, ou supprimez la clé pour utiliser la valeur par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostare un numero di giorni fino a %lld oppure rimuovere la chiave per usare il valore predefinito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld以下の日数を設定するか、キーを削除してデフォルトを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defina um número de dias até %lld ou remova a chave para usar o padrão."
           }
         }
       }

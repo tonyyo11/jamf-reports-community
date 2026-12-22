@@ -39,7 +39,7 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         claim: SharedWorkspace.Claim? = nil,
         now: Date = Date()
     ) -> CloudStorageInputs {
-        CloudStorageInputs(
+        var built = CloudStorageInputs(
             workspaceRoot: workspace ?? local(""),
             rootValidation: rootValidation,
             rootIsCustom: rootIsCustom,
@@ -53,6 +53,10 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
             claim: claim,
             now: now
         )
+        // A local volume, not the real one: the folders here sit under the real home, which a
+        // runner does not have, so asking the machine would answer differently there.
+        built.volumeIsLocalOf = { _ in true }
+        return built
     }
 
     // MARK: - Root ownership
@@ -65,18 +69,40 @@ final class ConfigDoctorCloudStorageTests: XCTestCase {
         XCTAssertTrue(row?.detail.contains("/Volumes/Reports/Jamf-Reports") == true)
     }
 
-    func testAVolumeThatIsNotShownToBeLocalGetsTheOwnershipRow() {
+    /// A volume that cannot be asked (nil) is not shown to be local only when the folder is there,
+    /// so the folder is made here: the default workspaces folder exists on a developer's Mac and
+    /// not on a runner.
+    func testAVolumeThatIsNotShownToBeLocalGetsTheOwnershipRow() throws {
+        let folder = try scratchFolder()
         for locality in [false, nil] as [Bool?] {
-            var input = inputs(workspace: local(""), rootIsCustom: true)
+            var input = inputs(workspace: folder, rootIsCustom: true)
             input.volumeIsLocalOf = { _ in locality }
             let rows = ConfigDoctorService.evaluateCloudStorage(input)
             XCTAssertEqual(rows.first { $0.id == "cloud.root_ownership_unchecked" }?.severity,
                            .warn, "locality \(String(describing: locality))")
         }
-        var onLocalDisk = inputs(workspace: local(""), rootIsCustom: true)
+        var onLocalDisk = inputs(workspace: folder, rootIsCustom: true)
         onLocalDisk.volumeIsLocalOf = { _ in true }
         XCTAssertNil(ConfigDoctorService.evaluateCloudStorage(onLocalDisk)
             .first { $0.id == "cloud.root_ownership_unchecked" })
+    }
+
+    func testAFolderThatIsNotThereGetsNoOwnershipRowWhenItsVolumeCannotBeAsked() {
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-doctor-\(UUID().uuidString)", isDirectory: true)
+        var input = inputs(workspace: missing, rootIsCustom: true)
+        input.volumeIsLocalOf = { _ in nil }
+        XCTAssertNil(ConfigDoctorService.evaluateCloudStorage(input)
+            .first { $0.id == "cloud.root_ownership_unchecked" },
+            "a folder that is not there has no owner to check")
+    }
+
+    private func scratchFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-doctor-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        return folder
     }
 
     func testHomeRootHasNoOwnershipRow() {

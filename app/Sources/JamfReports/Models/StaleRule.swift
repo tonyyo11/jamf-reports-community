@@ -109,12 +109,19 @@ struct StaleInputs: Sendable, Equatable {
 /// stale when that age is more than `days`, so a Mac at exactly `days` is not. A Mac with none
 /// of the listed dates falls back to its source's own flag.
 struct StaleRule: Sendable, Equatable {
-    var days: Int
+    /// The longest threshold the app uses, ten years. The bands below multiply `days` by up to
+    /// 6, so every typed value is held to this many days either way; a negative stays one that
+    /// no Mac is active under.
+    static let maxDays = 3650
+
+    private(set) var days: Int
     /// In `StaleBasis.allCases` order, never empty, each date once.
     private(set) var basis: [StaleBasis]
 
+    static func bounded(_ days: Int) -> Int { min(max(days, -maxDays), maxDays) }
+
     init(days: Int, basis: [StaleBasis] = StaleBasis.default) {
-        self.days = days
+        self.days = Self.bounded(days)
         let kept = StaleBasis.allCases.filter(basis.contains)
         self.basis = kept.isEmpty ? StaleBasis.default : kept
     }
