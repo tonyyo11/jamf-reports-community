@@ -198,6 +198,7 @@ extension DemoData {
         record.department = mac.department
         record.managedState = "Managed"
         record.daysSinceContact = mac.daysSinceContact
+        record.checkInDaysAsOf = referenceDate
         record.stale = mac.daysSinceContact > 30
         record.lastContact = timestamp(minutesBefore: mac.daysSinceContact * 1_440)
         return record

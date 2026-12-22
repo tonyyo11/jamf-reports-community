@@ -89,8 +89,20 @@ final class DeviceInventoryPerFileTests: XCTestCase {
             DeviceInventoryService.restatingStale($0, rule: rule)
         }
         XCTAssertEqual(Set(fromRows.map(\.id)).count, fromRows.count)
-        XCTAssertEqual(Dictionary(uniqueKeysWithValues: fromRows.map { ($0.id, $0) }),
-                       Dictionary(uniqueKeysWithValues: snapshot.devices.map { ($0.id, $0) }))
+        // A count worked out from a date is as of its call's own `now`, which differs between
+        // the two; the file's counts are as of the file's day, which must agree.
+        let fileDay = FileManager.snapshotDate(of: compliance)
+        func withoutNowStamp(_ record: DeviceInventoryRecord) -> DeviceInventoryRecord {
+            var record = record
+            if let asOf = record.checkInDaysAsOf, asOf != fileDay {
+                XCTAssertLessThan(abs(asOf.timeIntervalSinceNow), 300, record.id)
+                record.checkInDaysAsOf = nil
+            }
+            return record
+        }
+        XCTAssertEqual(
+            Dictionary(uniqueKeysWithValues: fromRows.map { ($0.id, withoutNowStamp($0)) }),
+            Dictionary(uniqueKeysWithValues: snapshot.devices.map { ($0.id, withoutNowStamp($0)) }))
         XCTAssertEqual(DeviceInventoryService.leftOutWarnings(merger.leftOutRows),
                        snapshot.warnings)
     }

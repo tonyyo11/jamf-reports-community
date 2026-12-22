@@ -549,10 +549,10 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     var lastContact: String
     var lastInventory: String
     var daysSinceContact: Int?
-    /// The day `daysSinceContact` was true, when its source says: the snapshot day of a count read
-    /// from `device-compliance` (`days_since_contact`). Nil: the count is as of whoever judges it
-    /// (`ContactGap.of`); a count worked out from a date is in that case, since a Mac with the
-    /// date is read by it. `StaleRule` reads the count as it is.
+    /// The instant `daysSinceContact` was true: the snapshot day of a count read from
+    /// `device-compliance` (`days_since_contact`), or the `now` a count was worked out from a date
+    /// against. Nil means the time is unknown (a snapshot with no readable date), and a count with
+    /// no time rules nothing out in `ContactGap.of`. `StaleRule` reads the count as it is.
     var checkInDaysAsOf: Date? = nil
     var stale: Bool
     var fileVault: String
@@ -673,16 +673,24 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
             .joined(separator: " + ")
     }
 
-    /// The smaller of two counts of days since the check-in, with the day it was true on. Equal
-    /// counts keep the later check-in: no day is as of the judge's now, later than any snapshot.
+    /// Of two counts of days since the check-in, the one that dates the later check-in (its day
+    /// minus its count), the later day on a tie. A count with a known day beats one without,
+    /// whose check-in cannot be dated; two without keep the smaller count.
     private static func keptCount(
         _ mine: (days: Int?, asOf: Date?), _ theirs: (days: Int?, asOf: Date?)
     ) -> (days: Int?, asOf: Date?) {
         guard let first = mine.days else { return theirs }
         guard let second = theirs.days else { return mine }
-        if second != first { return second < first ? theirs : mine }
-        let (mineAt, theirsAt) = (mine.asOf ?? .distantFuture, theirs.asOf ?? .distantFuture)
-        return theirsAt > mineAt ? theirs : mine
+        switch (mine.asOf, theirs.asOf) {
+        case let (mineAt?, theirsAt?):
+            let mineDay = mineAt.addingTimeInterval(-Double(first) * 86_400)
+            let theirsDay = theirsAt.addingTimeInterval(-Double(second) * 86_400)
+            if mineDay != theirsDay { return theirsDay > mineDay ? theirs : mine }
+            return theirsAt > mineAt ? theirs : mine
+        case (_?, nil): return mine
+        case (nil, _?): return theirs
+        case (nil, nil): return second < first ? theirs : mine
+        }
     }
 
     /// One fact of two merged rows. A row without it takes the other's, equal values stand, and

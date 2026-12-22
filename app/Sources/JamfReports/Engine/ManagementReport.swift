@@ -24,7 +24,7 @@ enum ManagementReport {
     /// that fits more than one Mac is left out, as in the Devices load, and the run's log
     /// (`onLine`) and the app log say how many (counts only). `complianceDate` is the day of the
     /// `compliance` snapshot, which a check-in day count is true on (`ContactGap`); nil when the
-    /// caller reads no count's age.
+    /// file's date is unreadable, which leaves the counts with no time.
     static func merged(
         computers: [[String: Any]], compliance: [[String: Any]], complianceDate: Date?, now: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
@@ -69,7 +69,9 @@ enum ManagementReport {
     }
 
     /// The health of the Macs in a raw `computers` snapshot, one per Mac (`merged`); nil with no
-    /// rows or no field judged.
+    /// rows or no field judged. The caller has the compliance rows and not their file, so their
+    /// counts have no time (`complianceDate` nil); the shares read no count, and these records
+    /// never reach `ContactGap`, which `Interventions` reads from its own `merged`.
     static func health(
         computers: [[String: Any]], compliance: [[String: Any]], rule: StaleRule,
         warningDays: Int, now: Date, serverVersion: BinaryVersion? = nil,

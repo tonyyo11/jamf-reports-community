@@ -109,7 +109,8 @@ final class ContactGapTests: XCTestCase {
     func testACheckInKnownOnlyAsADayCountDatesTheLagFromContact() {
         let contact = ago(1)
         func gapFor(_ days: Int?, checkIn: Date? = nil) -> ContactGap? {
-            gap(checkIn: checkIn, checkInDays: days, inventory: contact, contact: contact)
+            gap(checkIn: checkIn, checkInDays: days, asOf: now, inventory: contact,
+                contact: contact)
         }
         XCTAssertNil(gapFor(2), "a check-in 2 days ago is a day behind a contact of yesterday")
         XCTAssertNil(gapFor(15), "14 days behind is exactly the gap")
@@ -125,7 +126,7 @@ final class ContactGapTests: XCTestCase {
     func testTheCountPathKeepsTheEdgesOfTheDatePath() {
         let contact = ago(20)
         func gapFor(_ days: Int?, checkIn: Date? = nil, inventory: Date? = nil) -> ContactGap? {
-            gap(checkIn: checkIn, checkInDays: days, inventory: inventory ?? contact,
+            gap(checkIn: checkIn, checkInDays: days, asOf: now, inventory: inventory ?? contact,
                 contact: contact)
         }
         XCTAssertNil(gapFor(0), "a count under the days since contact is a negative lag")
@@ -143,7 +144,8 @@ final class ContactGapTests: XCTestCase {
     func testACountAtTheEndsOfIntIsAnAnswerNotACrash() {
         for contact in [ago(1), now.addingTimeInterval(2 * 86_400)] {
             func gapFor(_ days: Int) -> ContactGap? {
-                gap(checkIn: nil, checkInDays: days, inventory: contact, contact: contact)
+                gap(checkIn: nil, checkInDays: days, asOf: now, inventory: contact,
+                    contact: contact)
             }
             XCTAssertNil(gapFor(Int.min), "no check-in is older than the longest-ago contact")
             XCTAssertEqual(gapFor(Int.max), .binarySilent, "a count past any gap is a gap")
@@ -154,6 +156,7 @@ final class ContactGapTests: XCTestCase {
         let contact = ago(1)
         var counted = record("5", checkIn: nil, inventory: contact, contact: contact)
         let rule = StaleRule(days: 30)
+        counted.checkInDaysAsOf = now
         counted.daysSinceContact = 2
         XCTAssertNil(counted.contactGap(rule: rule, gapDays: 14, now: now))
         counted.daysSinceContact = 30
@@ -203,29 +206,49 @@ final class ContactGapTests: XCTestCase {
             gap(checkIn: nil, checkInDays: 10, asOf: asOf, inventory: contact, contact: contact)
         }
         XCTAssertEqual(gapFor(asOf: ago(10)), .binarySilent)
-        XCTAssertNil(gapFor(asOf: nil), "no snapshot date: the count is aged from now, as before")
+        XCTAssertNil(gapFor(asOf: now), "the same count as of today is 9 days behind")
         XCTAssertNil(gapFor(asOf: ago(5)), "14 days behind is exactly the gap")
         XCTAssertEqual(gapFor(asOf: ago(6)), .binarySilent)
     }
 
-    /// With no snapshot date, or a snapshot of now, the answer is the one `of` gave before.
-    func testAnAsOfOfNowOrNothingIsTheCountAgedFromNow() {
+    /// A count whose day is unknown dates nothing, so it rules nothing out: the Mac stays a
+    /// candidate whatever the count says, as one with no check-in information does.
+    func testACountWithNoKnownDayRulesNothingOut() {
+        let contact = ago(0)
+        for days in [0, 1, 2, 14, Int.min, Int.max] {
+            XCTAssertEqual(
+                gap(checkIn: nil, checkInDays: days, asOf: nil, inventory: contact,
+                    contact: contact),
+                gap(checkIn: nil, checkInDays: nil, asOf: nil, inventory: contact,
+                    contact: contact),
+                "count \(days)")
+        }
+        XCTAssertEqual(gap(checkIn: nil, checkInDays: 0, asOf: nil, inventory: contact,
+                           contact: contact), .binarySilent, "contact today, count 0, no day")
+        XCTAssertNil(gap(checkIn: nil, checkInDays: 0, asOf: now, inventory: contact,
+                         contact: contact), "the same count as of now is no lag")
+        XCTAssertNil(gap(checkIn: nil, checkInDays: 0, asOf: nil, inventory: contact,
+                         contact: nil), "a Mac with no Last Contact is still left out")
+        XCTAssertNil(gap(checkIn: contact, checkInDays: 0, asOf: nil, inventory: contact,
+                         contact: contact), "a check-in date is read, whatever the count")
+    }
+
+    /// A count as of now, which is what a count worked out from a date at load is, ages from now.
+    func testAnAsOfOfNowIsTheCountAgedFromNow() {
         let contact = ago(20)
         for days in [0, 5, 20, 34, 35, 36, 90] {
-            let fromNow = gap(checkIn: nil, checkInDays: days, asOf: now, inventory: contact,
-                              contact: contact)
             XCTAssertEqual(
-                fromNow, gap(checkIn: nil, checkInDays: days, inventory: contact, contact: contact),
-                "count \(days)")
-            XCTAssertEqual(fromNow, days > 34 ? .binarySilent : nil, "count \(days)")
+                gap(checkIn: nil, checkInDays: days, asOf: now, inventory: contact,
+                    contact: contact),
+                days > 34 ? .binarySilent : nil, "count \(days)")
         }
     }
 
     func testAnAsOfAfterNowShortensTheLag() {
         let contact = ago(20)
         let later = now.addingTimeInterval(2 * 86_400)
-        XCTAssertEqual(gap(checkIn: nil, checkInDays: 35, inventory: contact, contact: contact),
-                       .binarySilent, "35 - 20 days is 15")
+        XCTAssertEqual(gap(checkIn: nil, checkInDays: 35, asOf: now, inventory: contact,
+                           contact: contact), .binarySilent, "35 - 20 days is 15")
         XCTAssertNil(gap(checkIn: nil, checkInDays: 35, asOf: later, inventory: contact,
                          contact: contact), "35 - 22 days is 13")
     }
@@ -257,36 +280,82 @@ final class ContactGapTests: XCTestCase {
         var counted = record("5", checkIn: nil, inventory: contact, contact: contact)
         counted.daysSinceContact = 10
         let rule = StaleRule(days: 30)
+        XCTAssertEqual(counted.contactGap(rule: rule, gapDays: 14, now: now), .binarySilent,
+                       "no day for the count: still a candidate")
+        counted.checkInDaysAsOf = now
         XCTAssertNil(counted.contactGap(rule: rule, gapDays: 14, now: now))
         counted.checkInDaysAsOf = ago(10)
         XCTAssertEqual(counted.contactGap(rule: rule, gapDays: 14, now: now), .binarySilent)
     }
 
-    /// The date the count is true on is the compliance file's; a count worked out from the row's
-    /// own check-in date has the date to read instead.
-    func testAComplianceRowStampsTheSnapshotDateOnItsCountOnly() {
+    /// The count a loader reads has the time it was true: a compliance file's count the file's
+    /// day (nil when that is unreadable), a count worked out from a date the `now` it was
+    /// worked out against. `daysSinceContact != nil` implies `checkInDaysAsOf != nil`, except
+    /// for a reported count whose file has no readable date.
+    func testEveryLoadedCountHasItsTimeExceptAnUnreadableSnapshotDate() {
         let snapshot = ago(10)
-        func row(_ extra: [String: Any]) -> DeviceInventoryRecord {
+        let iso = ISO8601DateFormatter().string(from: ago(3))
+        func compliance(_ extra: [String: Any], date: Date?) -> DeviceInventoryRecord {
             DeviceInventoryService.recordFromCompliance(
                 ["name": "Mac-1", "serial": "SER1"].merging(extra) { $1 },
-                source: "device-compliance.json", now: now, complianceDate: snapshot)
+                source: "device-compliance.json", now: now, complianceDate: date)
         }
-        let reported = row(["days_since_contact": "10"])
+        func computer(_ lastCheckIn: String?) -> DeviceInventoryRecord {
+            var general: [String: Any] = ["name": "Mac-1"]
+            if let lastCheckIn { general["lastCheckIn"] = lastCheckIn }
+            return DeviceInventoryService.recordFromComputer(
+                ["id": "1", "general": general, "hardware": ["serialNumber": "SER1"]],
+                source: "computers.json", now: now)
+        }
+        let reported = compliance(["days_since_contact": "10"], date: snapshot)
         XCTAssertEqual(reported.daysSinceContact, 10)
         XCTAssertEqual(reported.checkInDaysAsOf, snapshot)
-        let dated = row(["last_contact": ISO8601DateFormatter().string(from: ago(3))])
+        let both = compliance(["days_since_contact": "10", "last_contact": iso], date: snapshot)
+        XCTAssertEqual(both.checkInDaysAsOf, snapshot, "a reported count is the file's")
+        let dated = compliance(["last_contact": iso], date: snapshot)
         XCTAssertEqual(dated.daysSinceContact, 3)
-        XCTAssertNotNil(dated.checkInDate)
-        XCTAssertNil(dated.checkInDaysAsOf, "a count worked out from a date is not the file's")
-        let unknown = DeviceInventoryService.recordFromCompliance(
-            ["name": "Mac-1", "serial": "SER1", "days_since_contact": "10"],
-            source: "device-compliance.json", now: now)
-        XCTAssertNil(unknown.checkInDaysAsOf, "no snapshot date: aged from the judge's now")
+        XCTAssertEqual(dated.checkInDaysAsOf, now, "worked out against `now`")
+        let worded = compliance(["last_contact": "12 days"], date: nil)
+        XCTAssertEqual(worded.daysSinceContact, 12)
+        XCTAssertEqual(worded.checkInDaysAsOf, now, "worked out against `now`, whatever the file")
+        let unreadable = compliance(["days_since_contact": "10"], date: nil)
+        XCTAssertEqual(unreadable.daysSinceContact, 10)
+        XCTAssertNil(unreadable.checkInDaysAsOf, "the one case with a count and no time")
+        let none = compliance([:], date: nil)
+        XCTAssertNil(none.daysSinceContact)
+        XCTAssertNil(none.checkInDaysAsOf)
+
+        let fromComputer = computer(ISO8601DateFormatter().string(from: ago(4)))
+        XCTAssertEqual(fromComputer.daysSinceContact, 4)
+        XCTAssertEqual(fromComputer.checkInDaysAsOf, now)
+        let neverCheckedIn = computer(nil)
+        XCTAssertNil(neverCheckedIn.daysSinceContact)
+        XCTAssertNil(neverCheckedIn.checkInDaysAsOf)
+
+        // Through the one body of the loads: the file's day reaches only its own counts.
+        let merger = DeviceInventoryService.records(
+            computerRows: [["id": "1", "general": ["name": "Mac-1"],
+                            "hardware": ["serialNumber": "SER1"]]],
+            complianceRows: [["name": "Mac-1", "serial": "SER1", "days_since_contact": "10"]],
+            snapshotDate: now, complianceDate: snapshot)
+        XCTAssertEqual(merger.records.map(\.checkInDaysAsOf), [snapshot])
     }
 
-    /// The date follows the count the merge keeps, in either order. Equal counts keep the later
-    /// check-in: a count with no date is as of the judge's now, later than any snapshot.
-    func testMergingKeepsTheAsOfOfTheCountItKeeps() {
+    /// Demo records are dated through their Last Check-in, so `ContactGap` never reads a count
+    /// on one, and each count carries its time all the same.
+    func testNoDemoRecordHasACountWithoutItsTime() {
+        let records = DemoData.fleetInventory.devices + DemoData.deviceSnapshot.devices
+            + DemoData.outreachRecords
+        XCTAssertFalse(records.isEmpty)
+        for record in records where record.daysSinceContact != nil {
+            XCTAssertNotNil(record.checkInDaysAsOf, record.name)
+        }
+    }
+
+    /// Of two counts the merge keeps the one that dates the later check-in (its day minus its
+    /// count), the later day on a tie; a known day beats an unknown one; two unknown keep the
+    /// smaller count. The same in either order.
+    func testMergingKeepsTheCountThatDatesTheLaterCheckIn() {
         func counted(_ days: Int?, asOf: Date?) -> DeviceInventoryRecord {
             var counted = record("1", checkIn: nil, inventory: nil, contact: nil)
             counted.daysSinceContact = days
@@ -299,29 +368,37 @@ final class ContactGapTests: XCTestCase {
             first.merge(pair.1)
             return first
         }
-        let low = counted(3, asOf: ago(10)), high = counted(9, asOf: ago(2))
-        for pair in [(low, high), (high, low)] {
-            XCTAssertEqual(merged(pair).daysSinceContact, 3)
-            XCTAssertEqual(merged(pair).checkInDaysAsOf, ago(10))
+        func check(_ a: DeviceInventoryRecord, _ b: DeviceInventoryRecord, keeps days: Int?,
+                   asOf: Date?, _ note: String, line: UInt = #line) {
+            for pair in [(a, b), (b, a)] {
+                XCTAssertEqual(merged(pair).daysSinceContact, days, note, line: line)
+                XCTAssertEqual(merged(pair).checkInDaysAsOf, asOf, note, line: line)
+            }
         }
-        let early = counted(5, asOf: ago(10)), late = counted(5, asOf: ago(2))
-        let open = counted(5, asOf: nil)
-        for pair in [(early, late), (late, early)] {
-            XCTAssertEqual(merged(pair).checkInDaysAsOf, ago(2))
-        }
-        for pair in [(early, open), (open, early)] {
-            XCTAssertNil(merged(pair).checkInDaysAsOf)
-        }
-        let none = counted(nil, asOf: nil)
-        for pair in [(low, none), (none, low)] {
-            XCTAssertEqual(merged(pair).daysSinceContact, 3)
-            XCTAssertEqual(merged(pair).checkInDaysAsOf, ago(10))
-        }
+        // Checked in 12 days ago by one count, 9 by the other: the later check-in wins, which is
+        // the larger count when it was taken later.
+        check(counted(2, asOf: ago(10)), counted(8, asOf: ago(1)), keeps: 8, asOf: ago(1),
+              "a larger count taken later dates the later check-in")
+        check(counted(3, asOf: ago(2)), counted(9, asOf: ago(2)), keeps: 3, asOf: ago(2),
+              "on one day the smaller count dates the later check-in")
+        check(counted(5, asOf: ago(10)), counted(5, asOf: ago(2)), keeps: 5, asOf: ago(2),
+              "the same count taken later dates the later check-in")
+        check(counted(8, asOf: ago(1)), counted(2, asOf: ago(7)), keeps: 8, asOf: ago(1),
+              "the same day by two counts: the later `asOf` wins the tie")
+        check(counted(9, asOf: ago(2)), counted(1, asOf: nil), keeps: 9, asOf: ago(2),
+              "a known day beats an unknown one, whatever the counts")
+        check(counted(7, asOf: nil), counted(4, asOf: nil), keeps: 4, asOf: nil,
+              "two unknown days keep the smaller count")
+        check(counted(3, asOf: ago(10)), counted(nil, asOf: nil), keeps: 3, asOf: ago(10),
+              "a side with no count brings none")
     }
 
-    /// Site B, through the loader: the Devices list, the Health Audit card and the Needs
-    /// attention counts read this record. `device-compliance` is ten days older than `computers`.
-    func testTheLoaderAgesACountFromItsComplianceSnapshot() throws {
+    /// The Mac a load gives for a `computers` row with a Last Contact yesterday and no check-in
+    /// date, and a `device-compliance` row that carries only a count, in a file stamped
+    /// `complianceDaysAgo` days before the `computers` one (negative: ahead of now).
+    private func loaded(
+        count: String, complianceDaysAgo: Int
+    ) throws -> (mac: DeviceInventoryRecord, snapshot: DeviceInventorySnapshot) {
         let root = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("jrc-gapasof-\(UUID().uuidString)", isDirectory: true)
         let profile = "gapasof"
@@ -335,8 +412,8 @@ final class ContactGapTests: XCTestCase {
             ISO8601DateFormatter().string(from: Date().addingTimeInterval(-days * 86_400 - 3_600))
         }
         let today = GoldenFleetClock.anchorNoon()
-        let older = GoldenFleetClock.timestamp(
-            dayOffset: -10, hour: 12, minute: 0, relativeTo: today)
+        let compliance = GoldenFleetClock.timestamp(
+            dayOffset: -complianceDaysAgo, hour: 12, minute: 0, relativeTo: today)
         try GoldenFleetWorkspace.writeJSON(
             [["id": "8",
               "general": ["name": "Mac-8", "reportDate": iso(daysAgo: 2),
@@ -345,16 +422,39 @@ final class ContactGapTests: XCTestCase {
             to: data.appendingPathComponent(
                 "computers/computers_\(GoldenFleetClock.stamp(today)).json"))
         try GoldenFleetWorkspace.writeJSON(
-            [["name": "Mac-8", "serial": "SER8", "days_since_contact": "10"]],
+            [["name": "Mac-8", "serial": "SER8", "days_since_contact": count]],
             to: data.appendingPathComponent(
-                "device-compliance/device-compliance_\(GoldenFleetClock.stamp(older)).json"))
+                "device-compliance/device-compliance_\(GoldenFleetClock.stamp(compliance)).json"))
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
-
         let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
-
         let mac = try XCTUnwrap(snapshot.devices.first { $0.serial == "SER8" })
-        XCTAssertEqual(mac.daysSinceContact, 10)
         XCTAssertNil(mac.checkInDate, "set up: the check-in is known only as a count")
+        return (mac, snapshot)
+    }
+
+    /// Site B, through the loader: the Devices list, the Health Audit card and the Needs
+    /// attention counts read this record. `device-compliance` is ten days older than `computers`.
+    func testTheLoaderAgesACountFromItsComplianceSnapshot() throws {
+        let (mac, snapshot) = try loaded(count: "10", complianceDaysAgo: 10)
+        XCTAssertEqual(mac.daysSinceContact, 10)
+        let tenDaysBack = GoldenFleetClock.timestamp(
+            dayOffset: -10, hour: 12, minute: 0, relativeTo: GoldenFleetClock.anchorNoon())
+        XCTAssertEqual(mac.checkInDaysAsOf, tenDaysBack, "the compliance file's day")
+        let groups = snapshot.contactGaps(staleDays: snapshot.staleDays, now: Date())
+        XCTAssertEqual(groups[.binarySilent]?.map(\.serial), ["SER8"])
+    }
+
+    /// A file whose name is dated three days ahead has no readable day, so its count of 2 has no
+    /// time and rules nothing out: the Mac stays a candidate although a count of 2 beside
+    /// yesterday's contact would be no lag.
+    func testTheLoaderKeepsAMacWhoseComplianceSnapshotHasNoReadableDate() throws {
+        XCTAssertNil(
+            FileManager.snapshotDate(of: URL(fileURLWithPath: "/x/device-compliance_"
+                + GoldenFleetClock.stamp(Date().addingTimeInterval(3 * 86_400)) + ".json")),
+            "set up: a stamp three days ahead is unreadable")
+        let (mac, snapshot) = try loaded(count: "2", complianceDaysAgo: -3)
+        XCTAssertEqual(mac.daysSinceContact, 2)
+        XCTAssertNil(mac.checkInDaysAsOf)
         let groups = snapshot.contactGaps(staleDays: snapshot.staleDays, now: Date())
         XCTAssertEqual(groups[.binarySilent]?.map(\.serial), ["SER8"])
     }

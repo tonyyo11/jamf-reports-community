@@ -229,6 +229,7 @@ enum ChangeLogFacts {
         let buildings = reader.lookup(inputs.buildings, decode: DayReader.proRows)
         let merger = DeviceInventoryService.records(
             computerRows: computers, complianceRows: compliance, snapshotDate: day.snapshotDate,
+            complianceDate: day.snapshotDate,
             locations: LocationNames.Maps(
                 departments: LocationNames.idToName(departments.rows),
                 buildings: LocationNames.idToName(buildings.rows)),

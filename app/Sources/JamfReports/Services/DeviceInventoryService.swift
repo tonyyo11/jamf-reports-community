@@ -157,9 +157,9 @@ enum DeviceInventoryService {
     /// (`ManagementReport.merged`): `snapshotDate` is the instant the rows age against, and
     /// `computersSource` and `complianceSource` are the file names the records and the left-out
     /// warning carry. `complianceDate` is the day of the `device-compliance` file, which its
-    /// day counts are true on (`recordFromCompliance`); a per-day read, judged at its own day,
-    /// leaves it nil. The merger comes back open so a caller can add more sources before taking
-    /// `records` and `leftOutRows`.
+    /// day counts are true on (`recordFromCompliance`); nil when the file's date is unknown or a
+    /// caller reads no count's age. The merger comes back open so a caller can add more sources
+    /// before taking `records` and `leftOutRows`.
     static func records(
         computerRows: [[String: Any]], complianceRows: [[String: Any]], snapshotDate: Date,
         complianceDate: Date? = nil,
@@ -636,6 +636,8 @@ extension DeviceInventoryService {
         record.carriesDates = true
         record.neverInventoried = NeverInventoried.isNeverInventoried(computer: item)
         record.daysSinceContact = daysSince(label: record.lastContact, now: now)
+        // Counted against `now`, so `now` is when it was true.
+        record.checkInDaysAsOf = record.daysSinceContact == nil ? nil : now
         record.stale = (record.daysSinceContact ?? 0) > staleThresholdDays
         record.fileVault = FileVaultValue.raw(computer: item) ?? ""
         record.sip = first(flat, ["security.sipStatus", "security.systemIntegrityProtection"])
@@ -659,8 +661,9 @@ extension DeviceInventoryService {
     }
 
     /// `complianceDate` is the day of the snapshot the row came from, which a row's own
-    /// `days_since_contact` is true on; nil when it has none (`ContactGap.of` then counts from
-    /// the judge's now).
+    /// `days_since_contact` is true on; nil when the file's date is unreadable, which leaves the
+    /// count with no time (`ContactGap.of` then rules nothing out). A count worked out from the
+    /// row's `last_contact` was true at `now`.
     static func recordFromCompliance(
         _ item: [String: Any],
         source: String,
@@ -680,8 +683,8 @@ extension DeviceInventoryService {
         record.checkInDate = parseDate(record.lastContact)
         let reported = intValue(item["days_since_contact"])
         record.daysSinceContact = reported ?? daysSince(label: record.lastContact, now: now)
-        // The file's count is true on its snapshot day; one worked out from a date has the date.
-        record.checkInDaysAsOf = reported == nil ? nil : complianceDate
+        record.checkInDaysAsOf = record.daysSinceContact == nil ? nil
+            : reported == nil ? now : complianceDate
         record.managedState = managedLabel(managedFlag(ofCompliance: item))
         // jamf-cli's own `stale` flag is a 14-day cut: it decides only a row with no day count.
         if let days = record.daysSinceContact {

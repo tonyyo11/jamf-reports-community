@@ -391,4 +391,46 @@ final class ContactGapReportsTests: XCTestCase {
         XCTAssertEqual(try detail(dash).first { $0["Name"] == "Mac-8" }?["Reason"],
                        "Jamf binary silent")
     }
+
+    // MARK: - A count whose snapshot has no readable date
+
+    /// A snapshot file whose name is dated three days ahead has no readable day (`snapshotDate`),
+    /// so its count has no time to be counted back from and rules nothing out. Mac-9's 2 would
+    /// clear it from the day the count was taken, since yesterday's contact is 1 day ahead of it.
+    private var undatedCountMacs: [[String: Any]] {
+        [computer(9, checkIn: nil, inventory: 2, contact: 1)]
+    }
+
+    func testTheNeedsAttentionGapKeepsAMacWhoseCountHasNoDay() throws {
+        let macs = undatedCountMacs
+        let report = try htmlReport(
+            "", computers: macs, compliance: [complianceRow(9, days: 2)], complianceDaysOld: -3)
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(inputs.contactGapCounts, [.binarySilent: 1])
+        XCTAssertEqual(
+            report.contactGap(of: macs[0], now: Date(), interventions: inputs.interventions),
+            .binarySilent)
+        let listed = report.interventionMacs(
+            macs, now: Date(), interventions: inputs.interventions)
+        XCTAssertEqual(listed.first?.gap, .binarySilent)
+    }
+
+    func testCheckInHealthKeepsAMacWhoseCountHasNoDay() throws {
+        let dash = try dashboard(
+            "", computers: computers + undatedCountMacs,
+            moreCompliance: [complianceRow(9, days: 2)], complianceDaysOld: -3)
+        try dash.writeCheckinHealth()
+        XCTAssertEqual(try detail(dash).first { $0["Name"] == "Mac-9" }?["Reason"],
+                       "Jamf binary silent")
+    }
+
+    /// The same Mac with a readable file of the same count is no gap: the fixture alone does not
+    /// list it.
+    func testTheSameCountWithAReadableDayIsNoGap() throws {
+        let macs = undatedCountMacs
+        let report = try htmlReport(
+            "", computers: macs, compliance: [complianceRow(9, days: 2)], complianceDaysOld: 0)
+        let inputs = report.loadInputs(for: Set(SectionID.allCases))
+        XCTAssertTrue(inputs.contactGapCounts.isEmpty)
+    }
 }
