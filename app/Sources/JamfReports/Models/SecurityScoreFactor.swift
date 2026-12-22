@@ -202,9 +202,17 @@ struct SecurityScoreFactor: Sendable, Hashable {
         ]
     }
 
-    /// A weight as text, every digit kept: the file writer, the summary's basis and the report
-    /// all print it, and a shorter text (six digits) reads back as another number.
+    /// A weight as the basis and the report print it: six significant digits, the form every
+    /// earlier release stored in `securityScoreBasis`, so a weight that did not change keeps the
+    /// same basis across an upgrade. A text that has to read back as the same number is
+    /// `exactWeightText`.
     static func weightText(_ weight: Double) -> String {
+        weight == weight.rounded() ? String(Int(weight)) : String(format: "%g", weight)
+    }
+
+    /// A weight as the config file holds it: the shortest text that reads back as the same
+    /// number, so the Scoring card's list and the file's list stay equal.
+    static func exactWeightText(_ weight: Double) -> String {
         weight == weight.rounded() ? String(Int(weight)) : "\(weight)"
     }
 
