@@ -109,8 +109,8 @@ func runTick(
         // Not a queue: nobody holds the lock. Running without it is pointless, since
         // `TickState.save` writes beside it, and a blocked stamp would hide the overdue warning.
         // The record lands in every workspace's Run History, which can sit on shared storage:
-        // it names the file, and the full path stays on stderr.
-        fputs("[error] tick: lock file not writable (\(lock.url.path))\n", stderr)
+        // it names the file, and the full path stays on stderr and in the private log.
+        reportTickError("lock file not writable (\(lock.url.path))")
         let failures = TickFailureLog(
             profiles: environment.profiles(), now: now,
             stampRoot: environment.stateURL.deletingLastPathComponent())
