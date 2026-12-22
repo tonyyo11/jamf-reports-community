@@ -201,4 +201,19 @@ final class ActionLogsCollectTests: XCTestCase {
         ])
         XCTAssertEqual(Array(args.dropLast(2)), ["-p", "p", "pro", "action-logs", "list"])
     }
+
+    // The filter's day is never later than the reduction's cutoff, for any time of day, so a
+    // finished row the reduction would count is always fetched.
+    func testTheFilterDayIsNeverLaterThanTheReductionCutoff() throws {
+        let day: TimeInterval = 86_400
+        let cutoffDays = TimeInterval(ServerHealth.ActionLogs.windowDays)
+        for hour in stride(from: 0.0, to: 24.0, by: 1.5) {
+            let now = Date(timeIntervalSince1970: 1_797_897_600 + hour * 3_600)
+            let filter = try XCTUnwrap(
+                ReportEngine.actionLogsArguments([], now: now).last)
+            let match = try XCTUnwrap(filter.firstMatch(of: #/ge=(\S+?),status/#))
+            let since = try XCTUnwrap(ISO8601Time.parse(String(match.1)))
+            XCTAssertLessThanOrEqual(since, now.addingTimeInterval(-cutoffDays * day), "\(filter)")
+        }
+    }
 }

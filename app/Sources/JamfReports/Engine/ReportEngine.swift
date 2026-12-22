@@ -2379,7 +2379,8 @@ struct ReportEngine: Sendable {
     /// window opens, or not in a finished status, so a waiting action of any age is still read.
     /// `out=` lists the finished statuses the server accepts on every release (a filter naming
     /// PROCESSING or AWAITING_APPROVAL is a 400 on 11.34), so a status a later release adds reads
-    /// as unfinished. RSQL: a comma is or. The reduction still cuts the window itself.
+    /// as unfinished. RSQL: a comma is or. The reduction still cuts the window itself. A finished row
+    /// the server holds with no `createdTime` is most likely not matched by `ge`, so it is not read.
     static func actionLogsArguments(_ base: [String], now: Date) -> [String] {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
