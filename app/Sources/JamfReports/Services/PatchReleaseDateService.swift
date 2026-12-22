@@ -47,10 +47,11 @@ struct PatchReleaseDateService: Sendable {
             url, kind: ["patch-release-dates"], inside: dataDir))
     }
 
-    /// Test seam: load directly from a file URL.
+    /// One dated file, as the lookup's walk over the last days reads each. The newest file is
+    /// read by `load(dataDir:)`, which records a refusal under the kind; this one only logs it.
     static func load(from url: URL) -> [Row] {
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-        return rows(BoundedFile.readSnapshotLogged(url))
+        return rows(BoundedFile.readSnapshotLogged(url, record: false))
     }
 
     private static func rows(_ data: Data?) -> [Row] {

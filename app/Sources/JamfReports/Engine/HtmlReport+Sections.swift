@@ -1274,7 +1274,7 @@ extension HtmlReport {
         var undecoded = 0
         var snapshots: [SummarySnapshot] = []
         for url in candidates {
-            guard let data = BoundedFile.readLogged(url, inside: summariesRoot),
+            guard let data = BoundedFile.readLogged(url, inside: summariesRoot, record: false),
                   let obj = try? JSONSerialization.jsonObject(with: data),
                   let dict = obj as? [String: Any],
                   let date = dict["date"] as? String

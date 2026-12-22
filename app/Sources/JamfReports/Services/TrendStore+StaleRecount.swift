@@ -298,7 +298,8 @@ extension TrendStore {
         _ snapshot: (url: URL, date: Date), computers: URL?, rule: StaleRule, at instant: Date,
         dataDir: URL
     ) -> StaleAgeCounts?? {
-        let read = BoundedFile.readLoggedResult(snapshot.url, inside: dataDir, category: .report)
+        let read = BoundedFile.readLoggedResult(
+            snapshot.url, inside: dataDir, category: .report, record: false)
         guard case .success(let data) = read else { return refusedForGood(read) }
         // A `null` file is passed over for an earlier snapshot, as one that does not decode is,
         // instead of pinning the day to zero stale; `[]` stays a measured zero.
@@ -307,7 +308,7 @@ extension TrendStore {
         var index: ComputerDateIndex?
         if let computers {
             let computersRead = BoundedFile.readLoggedResult(
-                computers, inside: dataDir, category: .report)
+                computers, inside: dataDir, category: .report, record: false)
             guard case .success(let computersData) = computersRead else {
                 return refusedForGood(computersRead)
             }

@@ -129,7 +129,7 @@ enum ProtectAgentHealthLoader {
                 },
             now: now) { $0.0 }
         for (url, stamp) in stamped.suffix(ProtectAgentHealth.maxInstallerFiles) {
-            guard let data = BoundedFile.readSnapshotLogged(url),
+            guard let data = BoundedFile.readSnapshotLogged(url, record: false),
                   let versions = installerVersions(data) else { continue }
             let matches = versions.contains {
                 ProtectAgentHealth.dottedVersion($0).map {

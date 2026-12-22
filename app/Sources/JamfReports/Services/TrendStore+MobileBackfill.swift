@@ -45,7 +45,7 @@ extension TrendStore {
             guard let snapshot = newestByDay[day] else { continue }
             let key = "\(snapshot.url.path)|\(staleDays)"
             figures[day] = MobileBackfillCache.shared.figures(for: key) {
-                BoundedFile.readLogged(snapshot.url, inside: dataDir).flatMap {
+                BoundedFile.readLogged(snapshot.url, inside: dataDir, record: false).flatMap {
                     MobileSummary.fromMobileDevicesList(
                         $0, latestByFeed: [:], staleDays: staleDays, now: snapshot.date)
                 }

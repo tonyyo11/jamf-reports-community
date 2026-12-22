@@ -593,18 +593,25 @@ enum BoundedFile {
     /// limit defaults to the file's kind (`limit(for:)`). `root` is the folder the caller holds
     /// (a data folder), as the caller holds it: `read(inside:)` follows its own links, then
     /// refuses a link at any component below it, so a kind folder that is a link is refused.
+    ///
+    /// `record` is whether a file over the limit is also filed as its kind's size refusal, which
+    /// a screen or report reads as "the current snapshot was left out". It is true for the file
+    /// a caller reads as the kind's newest. A walker over dated files passes false for every file
+    /// but the newest: the refusal is still logged by file name (which carries its day), but the
+    /// kind is not refused because an older day was too large when a newer one was read.
     static func readLogged(
         _ url: URL, limit: Int? = nil, inside root: URL? = nil,
-        category: AppLogger.Category = .collect
+        category: AppLogger.Category = .collect, record: Bool = true
     ) -> Data? {
-        try? readLoggedResult(url, limit: limit, inside: root, category: category).get()
+        try? readLoggedResult(
+            url, limit: limit, inside: root, category: category, record: record).get()
     }
 
     /// `readLogged` that keeps the failure, for a caller that must tell a refusal that will
     /// repeat (`tooLarge`) from one a later read may not (a read error, a missing file).
     static func readLoggedResult(
         _ url: URL, limit: Int? = nil, inside root: URL? = nil,
-        category: AppLogger.Category = .collect, sizeKind: String? = nil
+        category: AppLogger.Category = .collect, sizeKind: String? = nil, record: Bool = true
     ) -> Result<Data, Failure> {
         let limit = limit ?? Self.limit(for: url)
         do {
@@ -614,7 +621,7 @@ enum BoundedFile {
             if failure == .unreadable(ENOENT) || failure == .unreadable(EMLINK) {
                 return .failure(failure)
             }
-            if failure == .tooLarge { noteSizeRefusal(url, limit: limit, kind: sizeKind) }
+            if failure == .tooLarge, record { noteSizeRefusal(url, limit: limit, kind: sizeKind) }
             let name = ConfigSchema.displayText(url.lastPathComponent)
             let detail = failure == .tooLarge
                 ? "over \(limit / 1_048_576) MB" : failure.englishDescription
@@ -628,10 +635,11 @@ enum BoundedFile {
     /// `readLogged` for a snapshot at `<data folder>/<kind>/<file>`, with the data folder as the
     /// root: a kind folder a peer replaced with a link is refused, not followed.
     static func readSnapshotLogged(
-        _ url: URL, limit: Int? = nil, category: AppLogger.Category = .collect
+        _ url: URL, limit: Int? = nil, category: AppLogger.Category = .collect,
+        record: Bool = true
     ) -> Data? {
         let dataFolder = url.deletingLastPathComponent().deletingLastPathComponent()
-        return readLogged(url, limit: limit, inside: dataFolder, category: category)
+        return readLogged(url, limit: limit, inside: dataFolder, category: category, record: record)
     }
 
     /// Largest cached single-device record.
