@@ -290,7 +290,7 @@ struct NotificationsCard: View {
             Self.testSendConfig(form, profile: profile)
         }).value else {
             notifyTesting = false
-            notifyTestResult = L("Not sent: this Mac holds back the webhook URL in config.yaml until you confirm it in Config Doctor. Type the URL here to use a new one.")
+            notifyTestResult = L("Not sent: this Mac has not confirmed the webhook URL in config.yaml. Check Config Doctor, or type the URL here to use a new one.")
             return
         }
         let organization = await Task.detached { WebhookNotifier.organization(profile: profile) }

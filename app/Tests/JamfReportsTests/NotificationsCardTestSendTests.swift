@@ -76,6 +76,22 @@ final class NotificationsCardTestSendTests: XCTestCase {
         XCTAssertNil(gate(typed), "config.yaml still holds the peer's URL; nothing confirmed this")
     }
 
+    /// The card's own save is the one that confirms a typed URL: through the writer, not by hand.
+    func testAUrlSavedThroughTheNotificationsWriterIsPostedTo() throws {
+        try pinThenPeerEdits()
+        try NotifyConfigWriter.save(
+            enabled: true, provider: "teams", url: typed, detail: "full", profile: profile)
+        XCTAssertEqual(gate(typed)?.resolvedURL, typed)
+    }
+
+    /// A save that leaves the URL as the file holds it does not confirm a peer's copy.
+    func testSavingThePeersUrlUnchangedDoesNotConfirmIt() throws {
+        try pinThenPeerEdits()
+        try NotifyConfigWriter.save(
+            enabled: true, provider: "teams", url: peers, detail: "full", profile: profile)
+        XCTAssertNil(gate(peers))
+    }
+
     func testAWorkspaceThatIsNotSharedPostsToItsFormUrl() throws {
         try write(url: pinned, shared: false)
         XCTAssertEqual(gate(pinned)?.resolvedURL, pinned)
