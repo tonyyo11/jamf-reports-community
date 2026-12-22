@@ -22772,7 +22772,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde al %5$lld que sí se evaluó"
+            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde a %5$lld Mac, el único que sí se evaluó"
           }
         },
         "fr" : {
@@ -22784,7 +22784,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda il %5$lld che lo è stato"
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda %5$lld Mac, l’unico valutato"
           }
         },
         "ja" : {
@@ -22830,7 +22830,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda i %5$lld che lo sono stati"
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda i %5$lld Mac valutati"
           }
         },
         "ja" : {
@@ -22864,7 +22864,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde al %5$lld que se contó"
+            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde a %5$lld Mac, el único que se contó"
           }
         },
         "fr" : {
@@ -22876,7 +22876,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda il %5$lld conteggiato"
+            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda %5$lld Mac, l’unico conteggiato"
           }
         },
         "ja" : {
@@ -36149,7 +36149,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un’unione di spazi di lavoro di una versione precedente dell’app ha copiato backup in questo spazio di lavoro e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, dove è possibile controllarle ed eliminarle manualmente."
+            "value" : "Un’unione di spazi di lavoro di una versione precedente dell’app ha copiato backup in questo spazio di lavoro e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto agli spazi di lavoro, dove è possibile controllarle ed eliminarle manualmente."
           }
         },
         "ja" : {
@@ -52976,7 +52976,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que es %@. %@ Las copias de seguridad programadas que ya se ejecutaron aquí continúan durante %lld ejecuciones mientras usted decide y después se detienen. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
+            "value" : "Elija si se hace copia de seguridad de Jamf Pro en esta carpeta, que está %@. %@ Las copias de seguridad programadas que ya se ejecutaron aquí continúan durante %lld ejecuciones mientras usted decide y después se detienen. Un espacio de trabajo nuevo pregunta antes de su primera copia de seguridad."
           }
         },
         "fr" : {
@@ -94191,7 +94191,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Pro tiene copia de seguridad en esta carpeta, que es %@. %@"
+            "value" : "Jamf Pro tiene copia de seguridad en esta carpeta, que está %@. %@"
           }
         },
         "fr" : {
@@ -94237,7 +94237,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Pro no tiene copia de seguridad: este espacio de trabajo es %@. %@"
+            "value" : "Jamf Pro no tiene copia de seguridad: este espacio de trabajo está %@. %@"
           }
         },
         "fr" : {
@@ -95077,7 +95077,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Protect tiene copia de seguridad en esta carpeta, que es %@. Sus copias contienen configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
+            "value" : "Jamf Protect tiene copia de seguridad en esta carpeta, que está %@. Sus copias contienen configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
           }
         },
         "fr" : {
@@ -95157,7 +95157,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Protect no tiene copia de seguridad: este espacio de trabajo es %@, y una copia de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
+            "value" : "Jamf Protect no tiene copia de seguridad: este espacio de trabajo está %@, y una copia de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos."
           }
         },
         "fr" : {
@@ -118966,7 +118966,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non inclusi se non vengono scelti. I valori provengono da script propri e possono identificare singoli dispositivi."
+            "value" : "Non inclusi se non vengono scelti. I valori provengono da script personalizzati e possono identificare singoli dispositivi."
           }
         },
         "ja" : {
@@ -121368,7 +121368,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai propri spazi di lavoro, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
+            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto agli spazi di lavoro, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
           }
         },
         "ja" : {
@@ -152077,7 +152077,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostato dal profilo di configurazione della propria organizzazione"
+            "value" : "Impostato dal profilo di configurazione dell’organizzazione"
           }
         },
         "ja" : {
@@ -164449,7 +164449,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’app rileva jamf-cli in locale. L’installazione resta sotto il proprio controllo; copiare il comando Homebrew se manca."
+            "value" : "L’app rileva jamf-cli in locale. L’installazione resta sotto il controllo dell’utente; copiare il comando Homebrew se manca."
           }
         },
         "ja" : {
@@ -172139,7 +172139,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espacio de trabajo es %@. %@ %@"
+            "value" : "Este espacio de trabajo está %@. %@ %@"
           }
         },
         "fr" : {
@@ -172179,7 +172179,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espacio de trabajo es %@. Una copia de seguridad de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos, por lo que aquí las copias de seguridad incluyen solo Jamf Pro."
+            "value" : "Este espacio de trabajo está %@. Una copia de seguridad de Protect contiene configuraciones de acciones con encabezados de solicitud y ajustes de reenvío de datos, por lo que aquí las copias de seguridad incluyen solo Jamf Pro."
           }
         },
         "fr" : {
