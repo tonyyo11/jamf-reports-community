@@ -291,6 +291,26 @@ final class SharedConfigProductPinTests: XCTestCase {
         XCTAssertTrue(try resolve().isSchool, "this Mac still runs what it first saw")
     }
 
+    /// A file that names no product is not a value to confirm over a pinned one: an emptied pin
+    /// would take whatever product the file names next as a first sight (listed for review, not
+    /// held), which is the hold the pin exists to give.
+    func testAFileThatNamesNoProductNeverEmptiesAPinnedOne() throws {
+        try write(shapes[0].pro)
+        _ = check()
+        XCTAssertEqual(try storedPin().product, "jamf_pro")
+
+        try write(shared + "profiles:\n  platform: \(profile)\n")
+        XCTAssertFalse(check().isDrifted(.product), "nothing to confirm: the pin still holds")
+        try confirmShown()
+        XCTAssertEqual(try storedPin().product, "jamf_pro", "a Confirm leaves the product alone")
+        XCTAssertFalse(try resolve().isSchool, "and this Mac still runs Jamf Pro")
+
+        try write(shapes[0].school)
+        XCTAssertTrue(check().isDrifted(.product), "a product named later is held against it")
+        XCTAssertFalse(try resolve().isSchool)
+        XCTAssertFalse(check().review.contains { $0.key == .product }, "not a first sight")
+    }
+
     // MARK: - Where the pin is read
 
     func testALookAtAnotherWorkspaceWritesNoPin() throws {

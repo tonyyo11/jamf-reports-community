@@ -248,6 +248,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         Key.allCases.compactMap { key in
             let was = key.text(of: pinned)
             let now = key.text(of: current)
+            // A file that names no product leaves the pinned one in force (`pinnedProduct`), so it
+            // is no change to confirm: confirming it would empty the pin and let the next edit in
+            // as a first sight.
+            if key == .product, current.product.isEmpty, !pinned.product.isEmpty { return nil }
             return key.token(of: pinned) == key.token(of: current)
                 ? nil
                 : Drift(key: key, pinned: was, current: now, currentToken: key.token(of: current))
