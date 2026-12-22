@@ -282,6 +282,7 @@ private final class Coordinator: NSObject, WKNavigationDelegate {
     }
 
     private func printFinished(success: Bool) {
+        // A late message: `finish` would drop the result, so the file is not read at all.
         guard continuation != nil else { return }
         guard success else {
             finish(.failure(PDFExporter.PDFExportError.renderFailed(
