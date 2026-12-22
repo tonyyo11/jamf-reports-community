@@ -240,6 +240,12 @@ final class ActiveDeviceCountTests: XCTestCase {
         let hint = try body(
             of: "func detailHint(for", in: try text("Views/OverviewView+Detail.swift"))
         XCTAssertTrue(hint.contains("Self.detailHintText("), "the footnote reads the gated text")
+        let inputs = try body(
+            of: "var metricLabelInputs: MetricLabelInputs",
+            in: try text("Views/OverviewView+Detail.swift"))
+        XCTAssertTrue(inputs.contains("summaries: trendStore.filteredSummaries"), "the days shown")
+        XCTAssertTrue(inputs.contains("configured: workspace.configState.staleRule"), "the rule")
+        XCTAssertTrue(inputs.contains("demoMode: workspace.demoMode"), "demo mode words the rule")
     }
 
     /// The hover help, the accessibility label and the drill-down header name the days the
