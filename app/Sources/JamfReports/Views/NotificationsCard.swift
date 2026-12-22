@@ -228,6 +228,8 @@ struct NotificationsCard: View {
             workspace.notifySaveRefusals[edit.profile] = nil
             return .landed(block: written.block, note: written.report.note(for: edit.profile))
         } catch {
+            AppLogger.ui.warning(
+                "NotificationsCard: save refused: \(error.englishDescription, privacy: .private)")
             workspace.notifySaveRefusals[edit.profile] =
                 L("Couldn't save notification settings: \(error.localizedDescription)")
             if case ConfigService.ConfigError.changedOnDisk = error {

@@ -67,7 +67,12 @@ struct CustomizeView: View {
         // A profile switch or leaving demo mode keeps this view, so the toggles reload.
         // Before, Apply wrote the previous profile's values, or the demo's defaults, into
         // the current profile's config.yaml.
-        .onChange(of: chartSource) { loadOptions() }
+        .onChange(of: chartSource) {
+            // A note and a failure belong to the Apply that made them, not to the next workspace.
+            saveError = nil
+            saveNote = nil
+            loadOptions()
+        }
     }
 
     /// Which config the chart options were read from.
@@ -87,7 +92,7 @@ struct CustomizeView: View {
                     : (OptionBases.read(profile: profile),
                        ChartsConfigLoader.load(profile: profile),
                        HTMLReportConfigLoader.withWorkbook(profile: profile),
-                       DisplayConfigLoader.percentFormat(profile: profile).decimals)
+                       DisplayConfigLoader.readPercentFormat(profile: profile)?.decimals)
             }.value
             guard profile == workspace.profile, demo == workspace.demoMode else { return }
             optionBases = bases
@@ -96,7 +101,8 @@ struct CustomizeView: View {
             chartStory = charts.story
             chartColourSet = charts.colourSet
             htmlWithWorkbook = html
-            percentDecimals = decimals
+            // A file that does not load shows the format the screens have, not one decimal.
+            percentDecimals = decimals ?? workspace.percentFormat.decimals
         }
     }
 

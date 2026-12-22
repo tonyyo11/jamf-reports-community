@@ -503,6 +503,9 @@ final class WorkspaceStore {
     var securityPolicyIssues: [SecurityPolicyIssue] = []
     /// `display.percent_decimals` of the active workspace; one decimal in demo mode.
     var percentFormat: PercentFormat = .standard
+    /// The workspace `percentFormat` was last read for; a read that fails keeps the format only
+    /// for that workspace.
+    private var percentFormatProfile: String?
     /// The `alerts:` rules' `below` and `above` levels, drawn on the matching Trends chart.
     var alertLevels: [AlertLevel] = []
     /// config.yaml exists and does not decode, so `alertLevels` is empty for that reason.
@@ -1132,7 +1135,13 @@ final class WorkspaceStore {
         // workspace with no policy (or a profile switch) has to drop the previous one.
         securityPolicy = read.securityPolicy
         securityPolicyIssues = read.securityPolicyIssues
-        percentFormat = read.percentFormat
+        if let format = read.percentFormat {
+            percentFormat = format
+            percentFormatProfile = started
+        } else if percentFormatProfile != started {
+            // Another workspace's format is not this one's; this one's last good format stays.
+            percentFormat = .standard
+        }
         alertLevels = read.alertLevels
         alertLevelsUnreadable = read.alertLevelsUnreadable
         applyChartOptions(read.charts)
@@ -1385,6 +1394,7 @@ final class WorkspaceStore {
         securityPolicy = .default
         securityPolicyIssues = []
         percentFormat = .standard
+        percentFormatProfile = nil
         alertLevels = []
         alertLevelsUnreadable = false
         applyChartOptions(.defaults)
@@ -1399,10 +1409,11 @@ final class WorkspaceStore {
     /// `applyChartOptions` right after, with nothing suspended between the two.
     func reloadPercentFormat() {
         noteConfigWritten()
-        guard !demoMode else { percentFormat = .standard; return }
+        guard !demoMode else { percentFormat = .standard; percentFormatProfile = nil; return }
         // A file that does not load holds no format to adopt: the screens keep the one they have.
         if let format = DisplayConfigLoader.readPercentFormat(profile: profile) {
             percentFormat = format
+            percentFormatProfile = profile
         }
     }
 

@@ -7,7 +7,8 @@ import Foundation
 struct WorkspaceConfigRead: Sendable {
     var securityPolicy: SecurityControlPolicy
     var securityPolicyIssues: [SecurityPolicyIssue]
-    var percentFormat: PercentFormat
+    /// Nil when config.yaml is there but does not load: no format was read.
+    var percentFormat: PercentFormat?
     var alertLevels: [AlertLevel]
     var alertLevelsUnreadable: Bool
     var charts: ChartsOptions
@@ -25,7 +26,7 @@ struct WorkspaceConfigRead: Sendable {
         return WorkspaceConfigRead(
             securityPolicy: SecurityPolicyConfigLoader.load(profile: profile),
             securityPolicyIssues: SecurityPolicyConfigLoader.issues(profile: profile),
-            percentFormat: DisplayConfigLoader.percentFormat(profile: profile),
+            percentFormat: DisplayConfigLoader.readPercentFormat(profile: profile),
             alertLevels: alerts.levels,
             alertLevelsUnreadable: alerts.unreadable,
             charts: ChartsConfigLoader.load(profile: profile),
