@@ -149,6 +149,9 @@ extension HtmlReport {
         for refusal in BoundedFile.allSizeRefusals {
             lines.append("\(refusal.kind) data — \(refusal.sentence)")
         }
+        for refusal in BoundedFile.allOtherRefusals {
+            lines.append("\(refusal.kind) data — \(refusal.sentence)")
+        }
         lines.append("Computer and mobile device inventory — the full lists are in the workbook, "
             + "not in an HTML report that is forwarded")
         return lines

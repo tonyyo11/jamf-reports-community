@@ -17,7 +17,8 @@ extension HtmlReport {
     /// an empty one alike, and the keys must tell them apart.
     private func scopeRows(_ kinds: [String]) -> [[String: Any]]? {
         CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir).flatMap {
-            ReportEngine.snapshotRows(BoundedFile.readLogged($0, inside: dataDir))
+            ReportEngine.snapshotRows(
+                BoundedFile.readNewestSnapshotLogged($0, kind: kinds, inside: dataDir))
         }
     }
 

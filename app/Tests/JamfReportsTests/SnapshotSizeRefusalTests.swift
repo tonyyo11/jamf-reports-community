@@ -288,12 +288,14 @@ final class SnapshotSizeRefusalTests: XCTestCase {
             XCTAssertTrue(lines.all.contains { $0.hasPrefix("[warn] " + said) }, "\(lines.all)")
         }
         XCTAssertEqual(
-            ReportEngineError.noCachedData(data).errorDescription,
+            ReportEngineError.noCachedData(data, refused: BoundedFile.refusalSummary)
+                .errorDescription,
             "No cached jamf-cli data could be read in \(data.path): the policy-status snapshot was "
                 + "not read: not a regular file.")
         BoundedFile.resetSizeRefusals()
         XCTAssertEqual(
-            ReportEngineError.noCachedData(data).errorDescription,
+            ReportEngineError.noCachedData(data, refused: BoundedFile.refusalSummary)
+                .errorDescription,
             "No cached jamf-cli data found in \(data.path). Run 'collect' first.")
     }
 

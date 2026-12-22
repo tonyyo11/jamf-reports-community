@@ -161,7 +161,8 @@ extension SummaryScopeRun {
     /// (`CoreDashboard.newestSnapshot`); nil when none could be read.
     private static func newestRows(_ kinds: [String], in dataDir: URL) -> [[String: Any]]? {
         CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir).flatMap {
-            ReportEngine.snapshotRows(BoundedFile.readLogged($0, inside: dataDir))
+            ReportEngine.snapshotRows(
+                BoundedFile.readNewestSnapshotLogged($0, kind: kinds, inside: dataDir))
         }
     }
 

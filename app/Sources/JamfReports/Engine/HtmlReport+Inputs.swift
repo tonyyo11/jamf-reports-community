@@ -214,7 +214,8 @@ extension HtmlReport {
         /// or unreadable newest file is no rows, not a reason to read an older one.
         func rows(_ label: String, _ kinds: [String]) -> [[String: Any]] {
             guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir),
-                  let data = BoundedFile.readLogged(url, inside: dataDir),
+                  let data = BoundedFile.readNewestSnapshotLogged(
+                    url, kind: kinds, inside: dataDir),
                   let parsed = (try? JSONSerialization.jsonObject(with: data))
                     as? [[String: Any]], !parsed.isEmpty
             else { return [] }
@@ -232,7 +233,8 @@ extension HtmlReport {
                 return []
             }
             guard let found = ReportEngine.snapshotRows(
-                BoundedFile.readLogged(url, inside: dataDir))
+                BoundedFile.readNewestSnapshotLogged(
+                    url, kind: CoreDashboard.complianceKinds, inside: dataDir))
             else {
                 ManagementReport.noteComplianceUnreadable(onLine: onLine)
                 return []
@@ -264,7 +266,8 @@ extension HtmlReport {
             defer { if unreadable { inputs.unreadableFailureScans.append(scan) } }
             for kind in kinds {
                 guard let url = newestSnapshotURL(kind: kind) else { continue }
-                guard let data = BoundedFile.readLogged(url, inside: dataDir),
+                guard let data = BoundedFile.readNewestSnapshotLogged(
+                        url, kind: [kind], inside: dataDir),
                       let object = try? JSONSerialization.jsonObject(
                         with: data, options: .fragmentsAllowed)
                 else { unreadable = true; continue }
@@ -284,16 +287,20 @@ extension HtmlReport {
                 "Update device failures", ["update-device-failures", "update-failures"],
                 scan: "update"))
         inputs.auditFindings = rows("Audit", ["audit-findings", "audit"])
-        // `rows` reads each kind's newest file and skips one that is not a list, so with no
-        // findings a newest audit that is not a list is a read that failed, not a clean audit.
-        inputs.auditNotRead = inputs.auditFindings.isEmpty
-            && ["audit-findings", "audit"].contains { newestSnapshotIsNotAList(kind: $0) }
+        // `rows` reads the newest file across the kinds' spellings and skips one that is not a
+        // list, so with no findings a newest audit that is not a list is a read that failed, not
+        // a clean audit; a refusal recorded under either spelling says the same.
+        let auditKinds = ["audit-findings", "audit"]
+        inputs.auditNotRead = (inputs.auditFindings.isEmpty
+                && newestSnapshotIsNotAList(kinds: auditKinds))
+            || BoundedFile.refusalSentence(forAnyOf: auditKinds) != nil
         if let workspace, AuditRows.includesPlatform(config: config, workspace: workspace.name) {
             // Not `rows`: an empty list is the checks all passing, not a missing snapshot. A `null`
             // file is neither: the empty answer is `[]`, so `null` is not read.
             let kind = ReportEngine.platformAuditKind
             if let url = newestSnapshotURL(kind: kind),
-               let data = BoundedFile.readLogged(url, inside: dataDir),
+               let data = BoundedFile.readNewestSnapshotLogged(
+                   url, kind: [kind], inside: dataDir),
                let platform = (try? JSONSerialization.jsonObject(
                    with: data, options: .fragmentsAllowed))
                     .flatMap({ $0 is NSNull ? nil : ReportEngine.recordRows(of: $0) }) {
@@ -379,7 +386,9 @@ extension HtmlReport {
                 || CoreDashboard.newestSnapshot(
                     names: CoreDashboard.computersKinds, dataDir: dataDir
                 ).map { url in
-                    BoundedFile.readLogged(url, inside: dataDir).flatMap {
+                    BoundedFile.readNewestSnapshotLogged(
+                        url, kind: CoreDashboard.computersKinds, inside: dataDir
+                    ).flatMap {
                         try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed)
                     }.map { $0 is NSNull || $0 is [Any] } ?? false
                 } ?? true
@@ -398,7 +407,8 @@ extension HtmlReport {
             maxAgeHours: ReportConfig.cacheAgeHours(config))
         if !(config.securityAgents ?? []).isEmpty,
            let url = track("Extension attribute results", "ea-results"),
-           let data = BoundedFile.readLogged(url, inside: dataDir) {
+           let data = BoundedFile.readNewestSnapshotLogged(
+               url, kind: ["ea-results"], inside: dataDir) {
             inputs.eaRows = EAResultRow.decodeSnapshot(data).rows
         }
         inputs.siteScope = SiteScope.persisted(dataDir: dataDir)
@@ -518,7 +528,8 @@ extension HtmlReport {
     func loadProtectAgents() -> ProtectAgentsInput {
         guard let dir = protectDir else { return .notConfigured }
         guard let file = newestSnapshotURL(kind: "protect-computers") else { return .notCollected }
-        guard let data = BoundedFile.readLogged(file, inside: dir),
+        guard let data = BoundedFile.readNewestSnapshotLogged(
+                file, kind: ["protect-computers"], inside: dir),
               let rows = try? JSONDecoder().decode(
                   [ProtectComputerRow].self, from: data.nullAsEmptyList)
         else { return .unreadable }

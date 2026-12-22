@@ -243,28 +243,36 @@ enum BoundedFile {
         otherRefusals.withLock { $0.removeAll() }
     }
 
-    /// `readLogged` for the newest snapshot of the kind `names` that a tab loader picked. A
-    /// refusal other than size or a missing file is recorded under the spelling of `names` the
-    /// file carries (the first when it carries none), so the tab's skip line and the run log can
-    /// say why it was left out. Only the loaders call this: a read of any other file, or of an
-    /// older snapshot, records nothing.
+    /// `readLogged` for the newest snapshot of the kind `names` that a loader picked (a tab, or
+    /// one of the report's inputs). A refusal is recorded under a spelling of `names`, so the
+    /// tab's skip line and the run log can say why it was left out: the spelling the file's name
+    /// carries, else the folder it sits in (any `*.json` in a kind folder can be the newest),
+    /// else the first. The kind is the loader's own word, never a stem a peer chose. Only the
+    /// loaders call this: a read of any other file, or of an older snapshot, records nothing
+    /// under a loader's kind.
     static func readNewestSnapshotLogged(
         _ url: URL, kind names: [String], inside root: URL
     ) -> Data? {
-        switch readLoggedResult(url, inside: root) {
+        let kind = loaderKind(of: url, among: names)
+        switch readLoggedResult(url, inside: root, sizeKind: kind) {
         case .success(let data):
             return data
         case .failure(let failure):
-            if failure != .tooLarge, failure != .unreadable(ENOENT), !names.isEmpty {
-                let spellings = names.map { $0.replacingOccurrences(of: "_", with: "-") }
-                let own = snapshotKind(of: url)
-                let kind = spellings.contains(own) ? own : spellings[0]
+            if failure != .tooLarge, failure != .unreadable(ENOENT), let kind {
                 otherRefusals.withLock {
                     $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
                 }
             }
             return nil
         }
+    }
+
+    /// The spelling of `names` a loader's snapshot is filed under; nil when the loader named none.
+    private static func loaderKind(of url: URL, among names: [String]) -> String? {
+        let spellings = names.map { $0.replacingOccurrences(of: "_", with: "-") }
+        let folder = url.deletingLastPathComponent().lastPathComponent
+            .replacingOccurrences(of: "_", with: "-")
+        return [snapshotKind(of: url), folder].first { spellings.contains($0) } ?? spellings.first
     }
 
     /// The kind a snapshot file belongs to, from its own name (`<kind>_<stamp>.json`), since a
@@ -284,8 +292,8 @@ enum BoundedFile {
         return ConfigSchema.displayText(text).replacingOccurrences(of: "_", with: "-")
     }
 
-    private static func noteSizeRefusal(_ url: URL, limit: Int) {
-        let kind = snapshotKind(of: url)
+    private static func noteSizeRefusal(_ url: URL, limit: Int, kind named: String?) {
+        let kind = named ?? snapshotKind(of: url)
         let bytes = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
             as? NSNumber)?.intValue ?? limit
         let refusal = SizeRefusal(
@@ -482,7 +490,7 @@ enum BoundedFile {
     /// repeat (`tooLarge`) from one a later read may not (a read error, a missing file).
     static func readLoggedResult(
         _ url: URL, limit: Int? = nil, inside root: URL? = nil,
-        category: AppLogger.Category = .collect
+        category: AppLogger.Category = .collect, sizeKind: String? = nil
     ) -> Result<Data, Failure> {
         let limit = limit ?? Self.limit(for: url)
         do {
@@ -492,7 +500,7 @@ enum BoundedFile {
             if failure == .unreadable(ENOENT) || failure == .unreadable(EMLINK) {
                 return .failure(failure)
             }
-            if failure == .tooLarge { noteSizeRefusal(url, limit: limit) }
+            if failure == .tooLarge { noteSizeRefusal(url, limit: limit, kind: sizeKind) }
             let name = ConfigSchema.displayText(url.lastPathComponent)
             let detail = failure == .tooLarge
                 ? "over \(limit / 1_048_576) MB" : failure.englishDescription
