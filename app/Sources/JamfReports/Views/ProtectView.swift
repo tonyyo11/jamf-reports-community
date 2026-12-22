@@ -11,6 +11,8 @@ struct ProtectView: View {
     /// A match and its note drawn in place of the ones the load works out, so a preview can
     /// reach the cards the page's own task sets (`SecurityPostureView(pinned:)` does the same).
     var pinnedMatch: PinnedMatch?
+    /// What demo mode shows; a preview passes another to draw a state demo data lacks.
+    var demoSnapshot: ProtectDashboardService.Snapshot = DemoData.protectSnapshot
 
     struct PinnedMatch {
         var match: ProtectProCorrelation?
@@ -52,6 +54,15 @@ struct ProtectView: View {
         workspace.environmentProducts.has(.protect)
     }
 
+    /// The collect-now banner and the freshness chips say when the data was fetched. A failed
+    /// read has no date, so beside its error card they would say "never fetched" and offer a
+    /// collect that cannot repair a folder the app refuses.
+    static func showsFreshness(
+        _ snapshot: ProtectDashboardService.Snapshot, connected: Bool, demoMode: Bool
+    ) -> Bool {
+        !demoMode && connected && snapshot.loadError == nil
+    }
+
     var body: some View {
         PageScaffold {
             PageHeader(
@@ -78,7 +89,8 @@ struct ProtectView: View {
                 // Shared StaleDataBanner surfaces snapshot freshness above the main content.
                 // Suppressed in demo mode (the demo dataset is intentionally static and
                 // not user-perceivably "stale"). Renders nothing when source is .fresh.
-                if !workspace.demoMode && protectConnected {
+                if Self.showsFreshness(
+                    snapshot, connected: protectConnected, demoMode: workspace.demoMode) {
                     CollectNowBanner(source: snapshot.cacheSource, tiers: [.refresh])
                     // A tenant that doesn't run Protect at all has no expected
                     // kinds — every one of them would render a false-alarm "never"
@@ -93,8 +105,18 @@ struct ProtectView: View {
                     )
                 }
 
+                // A data folder the rules refuse is not "not connected" or "no data yet".
+                if let failure = snapshot.loadError {
+                    ReadFailureCard(
+                        title: L("Couldn't read Jamf Protect data"),
+                        text: ProtectDashboardService.text(for: failure),
+                        remedy: failure.remedyTab) { reloads += 1 }
+                }
                 if !snapshot.unreadableKinds.isEmpty { unreadableBanner }
-                if !protectConnected && !snapshot.isDetected && snapshot.unreadableKinds.isEmpty {
+                if snapshot.loadError != nil {
+                    EmptyView()
+                } else if !protectConnected && !snapshot.isDetected
+                    && snapshot.unreadableKinds.isEmpty {
                     notConnectedState
                 } else {
                     if snapshot.isDetected {
@@ -206,7 +228,7 @@ struct ProtectView: View {
         // The demo's rows are drawn by the same code as a live tenant's, and its
         // counts are taken from those rows.
         if workspace.demoMode {
-            snapshot = DemoData.protectSnapshot
+            snapshot = demoSnapshot
             alertViews = AlertViews(snapshot, asOf: DemoData.referenceDate)
             environment = .none
         } else {
@@ -1509,6 +1531,10 @@ private func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
 
 #if DEBUG
 #Preview("Protect") { pagePreview(ProtectView()) }
+/// The data folder is one the rules refuse: the error card, not "not connected" or "no data".
+#Preview("Protect: data folder unreadable") {
+    pagePreview(ProtectView(demoSnapshot: .failed(.folderNotUsed)))
+}
 
 /// The demo part under the Security host, dark, at the minimum page width.
 @MainActor

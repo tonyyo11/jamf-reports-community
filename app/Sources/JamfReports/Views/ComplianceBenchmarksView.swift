@@ -126,33 +126,31 @@ struct ComplianceBenchmarksView: View {
             environmentLevelCard
         case .unreadable:
             if let failure = snapshot.loadError {
-                BenchmarksUnreadableCard(failure: failure) { reloads += 1 }
+                ReadFailureCard(
+                    title: L("Couldn't read compliance benchmarks"),
+                    text: ComplianceBenchmarksService.text(for: failure),
+                    remedy: failure.remedyTab) { reloads += 1 }
             }
         case .unlockedWithData:
             if let failure = snapshot.loadError { partialReadBanner(failure) }
             if snapshot.benchmarks.count > 1 { benchmarkPicker }
-            // Beside a failure an empty half may be the half that could not be read, so its card
-            // is left out: "0 rules" and "no device has reported" would be false.
-            let partial = snapshot.loadError != nil
-            if !(partial && shown.rules.isEmpty) {
+            // A half that could not be read has its card left out: "0 rules" and "no device
+            // has reported" would be false.
+            let unread = snapshot.unreadableKinds
+            if !(unread.contains("compliance-rules") && shown.rules.isEmpty) {
                 ruleAggregateCard
                 // The aggregate card says no rule has a result; empty bars would repeat it.
                 if shown.hasRuleResults { ruleDistributionCard }
             }
-            if !(partial && shown.devices.isEmpty) { deviceTableCard }
+            if !(unread.contains("compliance-devices") && shown.devices.isEmpty) {
+                deviceTableCard
+            }
         }
     }
 
     private func partialReadBanner(_ failure: PostureReadFailure) -> some View {
-        InlineBanner(
-            icon: "exclamationmark.triangle.fill", tone: .warn,
-            action: InlineBannerAction(label: L("Retry"), icon: "arrow.clockwise") { reloads += 1 }
-        ) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ComplianceBenchmarksService.text(for: failure))
-                Text("Showing what could be read.")
-            }
-        }
+        PartialReadBanner(
+            text: ComplianceBenchmarksService.text(for: failure), retry: { reloads += 1 })
     }
 
     private static func header() -> some View {
@@ -560,28 +558,15 @@ struct ComplianceBenchmarksView: View {
     }
 }
 
-/// The card for a Compliance Benchmarks read that did not happen and left no rows: the same
-/// error state as the posture screens, with the sentence for the case.
-private struct BenchmarksUnreadableCard: View {
-    let failure: PostureReadFailure
-    let retry: @MainActor () -> Void
-
-    var body: some View {
-        Card(padding: 24) {
-            ErrorStateView(
-                title: L("Couldn't read compliance benchmarks"),
-                message: ComplianceBenchmarksService.text(for: failure),
-                commands: failure.errorCommands,
-                retry: retry)
-        }
-    }
-}
-
 #if DEBUG
 #Preview("Compliance Benchmarks") { pagePreview(ComplianceBenchmarksView()) }
 #Preview("Compliance Benchmarks: unreadable") {
-    pagePreview(
-        BenchmarksUnreadableCard(failure: .damaged("compliance-rules_2026-12-20.json"), retry: {})
+    let failure = PostureReadFailure.damaged("compliance-rules_2026-12-20.json")
+    return pagePreview(
+        ReadFailureCard(
+            title: L("Couldn't read compliance benchmarks"),
+            text: ComplianceBenchmarksService.text(for: failure),
+            remedy: failure.remedyTab, retry: {})
             .padding(Theme.Metrics.cardPad))
 }
 /// One file damaged: the rules that read are shown under the banner, and the devices card, whose
@@ -591,7 +576,8 @@ private struct BenchmarksUnreadableCard: View {
     return pagePreview(ComplianceBenchmarksView(demoSnapshot: .init(
         rules: demo.rules, devices: [], rulesSourceFile: nil, devicesSourceFile: nil,
         snapshotDate: demo.snapshotDate,
-        loadError: .damaged("compliance-devices_2026-12-20.json"))))
+        loadError: .damaged("compliance-devices_2026-12-20.json"),
+        unreadableKinds: ["compliance-devices"])))
 }
 #Preview("Compliance Benchmarks: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

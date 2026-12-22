@@ -14,6 +14,12 @@ struct GroupsView: View {
     @State private var wholeFleetNote: FleetScopeNote?
     /// The searches table's sort, kept per Mac as `<column>:asc|desc` (`TableSort`); "" is unsorted.
     @AppStorage("tableSort.groups.searches") private var searchesSortRaw = ""
+    /// What demo mode shows; a preview passes another to draw a state demo data lacks.
+    private let demoSnapshot: GroupInventoryService.Snapshot
+
+    init(demoSnapshot: GroupInventoryService.Snapshot = DemoData.groupInventory) {
+        self.demoSnapshot = demoSnapshot
+    }
 
     var body: some View {
         PageScaffold {
@@ -28,6 +34,11 @@ struct GroupsView: View {
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("groups"))
+            } else if let failure = snapshot.loadError, !snapshot.isDetected {
+                ReadFailureCard(
+                    title: L("Couldn't read group data"),
+                    text: GroupInventoryService.text(for: failure),
+                    remedy: failure.remedyTab) { reloads += 1 }
             } else {
                 // Shared StaleDataBanner surfaces snapshot freshness above the main content.
                 // Suppressed in demo mode (the demo dataset is intentionally static and
@@ -36,18 +47,29 @@ struct GroupsView: View {
                     CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
                 }
 
+                if let failure = snapshot.loadError {
+                    PartialReadBanner(
+                        text: GroupInventoryService.text(for: failure), retry: { reloads += 1 })
+                }
                 if !snapshot.isDetected {
                     emptyState
                 } else {
                     summaryTiles
-                    GroupTableCard(
-                        title: L("Computer Groups"), emptyText: L("No computer groups found."),
-                        groups: snapshot.classicComputerGroups, platform: .computer,
-                        snapshot: snapshot)
-                    GroupTableCard(
-                        title: L("Mobile Device Groups"), emptyText: L("No mobile device groups found."),
-                        groups: snapshot.classicMobileGroups, platform: .mobile,
-                        snapshot: snapshot)
+                    // A list that could not be read is left out: "No computer groups found."
+                    // would be false.
+                    if !unread("classic-computer-groups") {
+                        GroupTableCard(
+                            title: L("Computer Groups"), emptyText: L("No computer groups found."),
+                            groups: snapshot.classicComputerGroups, platform: .computer,
+                            snapshot: snapshot)
+                    }
+                    if !unread("classic-mobile-device-groups") {
+                        GroupTableCard(
+                            title: L("Mobile Device Groups"),
+                            emptyText: L("No mobile device groups found."),
+                            groups: snapshot.classicMobileGroups, platform: .mobile,
+                            snapshot: snapshot)
+                    }
                     if !snapshot.advancedMobileSearches.isEmpty {
                         advancedSearchesCard
                     }
@@ -63,6 +85,8 @@ struct GroupsView: View {
     }
 
     private var subtitle: String? {
+        // Counts of the halves that read would be read as the whole.
+        guard snapshot.loadError == nil else { return nil }
         let totalGroups = snapshot.classicComputerGroupCount + snapshot.classicMobileGroupCount
         let totalSearches = snapshot.advancedSearchCount
 
@@ -91,7 +115,7 @@ struct GroupsView: View {
         // The demo profile's name could match a real workspace on this Mac;
         // demo mode never reads one.
         guard !workspace.demoMode else {
-            snapshot = DemoData.groupInventory
+            snapshot = demoSnapshot
             loadedSource = source
             return
         }
@@ -136,19 +160,26 @@ struct GroupsView: View {
             EqualHeightTileGrid(minTileWidth: 200) {
                 StatTile(
                     label: L("Computer Groups"),
-                    value: "\(snapshot.classicComputerGroupCount)",
-                    sub: L("\(snapshot.classicComputerSmartGroupCount) smart, \(snapshot.classicComputerStaticGroupCount) static"),
+                    value: unread("classic-computer-groups")
+                        ? "—" : "\(snapshot.classicComputerGroupCount)",
+                    sub: unread("classic-computer-groups")
+                        ? L("Could not be read")
+                        : L("\(snapshot.classicComputerSmartGroupCount) smart, \(snapshot.classicComputerStaticGroupCount) static"),
                     fillsHeight: true)
                 StatTile(
                     label: L("Mobile Device Groups"),
-                    value: "\(snapshot.classicMobileGroupCount)",
-                    sub: L("\(snapshot.classicMobileSmartGroupCount) smart, \(snapshot.classicMobileStaticGroupCount) static"),
+                    value: unread("classic-mobile-device-groups")
+                        ? "—" : "\(snapshot.classicMobileGroupCount)",
+                    sub: unread("classic-mobile-device-groups")
+                        ? L("Could not be read")
+                        : L("\(snapshot.classicMobileSmartGroupCount) smart, \(snapshot.classicMobileStaticGroupCount) static"),
                     fillsHeight: true)
                 StatTile(
                     label: L("Empty Groups"),
                     value: snapshot.emptyGroupCount.map(String.init) ?? "—",
-                    sub: snapshot.emptyGroupCount == nil
-                        ? L("Member counts not collected yet") : L("No members"),
+                    sub: snapshot.emptyGroupCount != nil ? L("No members")
+                        : unreadGroupList ? L("Could not be read")
+                        : L("Member counts not collected yet"),
                     fillsHeight: true)
                 StatTile(
                     label: L("Unused Groups"),
@@ -159,14 +190,27 @@ struct GroupsView: View {
                     label: L("Policies With No Scope"),
                     value: snapshot.unscopedPolicyCount.map(String.init) ?? "—",
                     sub: snapshot.unscopedPolicyCount == nil
-                        ? L("Policy status not collected yet") : L("Target no computers"),
+                        ? (unread("policy-status")
+                            ? L("Could not be read") : L("Policy status not collected yet"))
+                        : L("Target no computers"),
                     fillsHeight: true)
             }
             tileActions
         }
     }
 
+    /// The kind's file did not read, so its figure shows a dash and its card is left out
+    /// instead of claiming there are none. A kind that read as empty is not unread.
+    private func unread(_ kind: String) -> Bool { snapshot.unreadableKinds.contains(kind) }
+
+    /// A member count would leave out a group list, or the member counts, that did not read.
+    private var unreadGroupList: Bool {
+        snapshot.unreadableKinds.contains(
+            where: GroupInventoryService.Snapshot.groupListKinds.contains)
+    }
+
     private var unusedCaption: String {
+        if unread("classic-computer-groups") { return L("Could not be read") }
         guard let date = snapshot.analysisDate else {
             return L("Run Analyze Groups in Health Audit")
         }
@@ -604,6 +648,26 @@ struct SearchRowWrapper: Identifiable, Sendable {
 }
 #if DEBUG
 #Preview("Groups & Searches") { sortedPagePreview(GroupsView(), sorts: [:], height: 2_000) }
+
+/// The computer group file is damaged and the rest reads: a note above says so, the Computer
+/// Groups, Empty Groups and Unused Groups tiles show a dash and the computer card is left out,
+/// and the header counts nothing.
+#Preview("Groups & Searches: computer group file unreadable") {
+    let demo = DemoData.groupInventory
+    var partial = GroupInventoryService.Snapshot(
+        advancedMobileSearches: demo.advancedMobileSearches, classicComputerGroups: [],
+        classicMobileGroups: demo.classicMobileGroups, decodedAnySource: true,
+        sourceFile: demo.sourceFile, snapshotDate: demo.snapshotDate)
+    partial.loadError = .damaged("classic-computer-groups_2026-12-20.json")
+    partial.unreadableKinds = ["classic-computer-groups"]
+    return sortedPagePreview(GroupsView(demoSnapshot: partial), sorts: [:], height: 1_200)
+}
+
+/// Nothing read: the error card.
+#Preview("Groups & Searches: nothing read") {
+    pagePreview(GroupsView(
+        demoSnapshot: .failed(.damaged("classic-computer-groups_2026-12-20.json"))))
+}
 
 #Preview("Groups & Searches: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

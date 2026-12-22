@@ -8969,6 +8969,52 @@
         }
       }
     },
+    "%@ of judged Macs pass; %lld of %lld Macs could not be judged" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ der beurteilten Macs bestehen; %2$lld von %3$lld Macs konnten nicht beurteilt werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of judged Macs pass; %2$lld of %3$lld Macs could not be judged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ de los Mac evaluados aprueban; %2$lld de %3$lld Mac no se pudieron evaluar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ des Mac évalués réussissent ; %2$lld Mac sur %3$lld n’ont pas pu être évalués"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dei Mac valutati superano; %2$lld su %3$lld Mac non hanno potuto essere valutati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評価できたMacの%1$@が合格、%3$lld台のMacのうち%2$lld台は評価不能"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dos Macs avaliados passam; %2$lld de %3$lld Macs não puderam ser avaliados"
+          }
+        }
+      }
+    },
     "%@ of managed devices reporting" : {
       "localizations" : {
         "de" : {
@@ -9009,48 +9055,48 @@
         }
       }
     },
-    "%@ of reporting Macs pass; %lld of %lld did not report" : {
+    "%@ of reporting Macs pass; %lld of %lld Macs did not report" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ der meldenden Macs bestehen; %2$lld von %3$lld haben nichts gemeldet"
+            "value" : "%1$@ der meldenden Macs bestehen; %2$lld von %3$lld Macs haben nichts gemeldet"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of reporting Macs pass; %2$lld of %3$lld did not report"
+            "state" : "translated",
+            "value" : "%1$@ of reporting Macs pass; %2$lld of %3$lld Macs did not report"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ de los Mac que informaron aprueban; %2$lld de %3$lld no informaron"
+            "value" : "%1$@ de los Mac que informaron aprueban; %2$lld de %3$lld Mac no informaron"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ des Mac ayant signalé réussissent ; %2$lld sur %3$lld n’ont pas signalé"
+            "value" : "%1$@ des Mac ayant signalé réussissent ; %2$lld Mac sur %3$lld n’ont pas signalé"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ dei Mac che hanno riportato superano; %2$lld su %3$lld non hanno riportato"
+            "value" : "%1$@ dei Mac che hanno riportato superano; %2$lld su %3$lld Mac non hanno riportato"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "報告したMacの%1$@が合格、%2$lld/%3$lld台は未報告"
+            "value" : "報告したMacの%1$@が合格、%3$lld台のMacのうち%2$lld台は未報告"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ dos Macs que reportaram passam; %2$lld de %3$lld não reportaram"
+            "value" : "%1$@ dos Macs que reportaram passam; %2$lld de %3$lld Macs não reportaram"
           }
         }
       }
@@ -22167,6 +22213,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld Macs estão em uma versão do macOS em que uma atualização posterior corrige %3$@."
+          }
+        }
+      }
+    },
+    "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that were judged" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs konnten für %3$@ nicht beurteilt werden, daher gilt %4$@ für die %5$lld, die beurteilt wurden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld Macs could not be judged for %3$@, so %4$@ is of the %5$lld that were judged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde a los %5$lld que sí se evaluaron"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld n’ont pas pu être évalués pour %3$@ : %4$@ porte donc sur les %5$lld qui l’ont été"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda i %5$lld che lo sono stati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld台のMacのうち%1$lld台は%3$@を評価できなかったため、%4$@は評価できた%5$lld台のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs não puderam ser avaliados para %3$@, então %4$@ é dos %5$lld que foram avaliados"
           }
         }
       }
@@ -62203,6 +62295,46 @@
         }
       }
     },
+    "Couldn't read Jamf Protect data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten von Jamf Protect konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de Jamf Protect"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données de Jamf Protect"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati di Jamf Protect"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamf Protectのデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados do Jamf Protect"
+          }
+        }
+      }
+    },
     "Couldn't read Jamf Security Cloud data" : {
       "localizations" : {
         "de" : {
@@ -62323,6 +62455,126 @@
         }
       }
     },
+    "Couldn't read extension attribute data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten der Erweiterungsattribute konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de los atributos de extensión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données des attributs d’extension"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati degli attributi di estensione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張属性のデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados dos atributos de extensão"
+          }
+        }
+      }
+    },
+    "Couldn't read group data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gruppendaten konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de grupos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données des groupes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati sui gruppi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グループのデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de grupos"
+          }
+        }
+      }
+    },
+    "Couldn't read policy and profile data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtlinien- und Profildaten konnten nicht gelesen werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido leer los datos de políticas y perfiles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire les données des stratégies et des profils"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i dati di policy e profili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポリシーとプロファイルのデータを読み込めませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os dados de políticas e perfis"
+          }
+        }
+      }
+    },
     "Couldn't read security data" : {
       "localizations" : {
         "de" : {
@@ -62399,6 +62651,286 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler os dados de números de série duplicados — a pasta não é usada ou o arquivo está danificado. Consulte Ajustes → Logging para ver o aviso da coleta."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest Jamf Protect snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot von Jamf Protect konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de Jamf Protect — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のJamf Protectのスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente do Jamf Protect — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest Jamf Protect snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot von Jamf Protect konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de Jamf Protect — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のJamf Protectのスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente do Jamf Protect — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest Jamf Protect snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot von Jamf Protect konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané de Jamf Protect."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のJamf Protectのスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente do Jamf Protect."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest blueprint snapshot — %@ may be corrupt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Blueprint-Snapshot konnte nicht gelesen werden — %@ ist möglicherweise beschädigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de blueprints: %@ puede estar dañado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des blueprints — %@ est peut-être corrompu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint: %@ potrebbe essere danneggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のブループリントのスナップショットを読み込めませんでした。%@が破損している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de blueprints mais recente — %@ pode estar corrompido."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest blueprint snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Blueprint-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de blueprints: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des blueprints — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のブループリントのスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de blueprints mais recente — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest blueprint snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Blueprint-Snapshot konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de blueprints: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des blueprints — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のブループリントのスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de blueprints mais recente — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest blueprint snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Blueprint-Snapshot konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de blueprints."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des blueprints."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のブループリントのスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de blueprints mais recente."
           }
         }
       }
@@ -62719,6 +63251,486 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o snapshot de conformidade mais recente."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest extension attribute snapshot — %@ may be corrupt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot der Erweiterungsattribute konnte nicht gelesen werden — %@ ist möglicherweise beschädigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de los atributos de extensión: %@ puede estar dañado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des attributs d’extension — %@ est peut-être corrompu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione: %@ potrebbe essere danneggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の拡張属性のスナップショットを読み込めませんでした。%@が破損している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente dos atributos de extensão — %@ pode estar corrompido."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest extension attribute snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot der Erweiterungsattribute konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de los atributos de extensión: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des attributs d’extension — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の拡張属性のスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente dos atributos de extensão — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest extension attribute snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot der Erweiterungsattribute konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de los atributos de extensión: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des attributs d’extension — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の拡張属性のスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente dos atributos de extensão — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest extension attribute snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Snapshot der Erweiterungsattribute konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de los atributos de extensión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des attributs d’extension."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新の拡張属性のスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente dos atributos de extensão."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest group snapshot — %@ may be corrupt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Gruppen-Snapshot konnte nicht gelesen werden — %@ ist möglicherweise beschädigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de grupos: %@ puede estar dañado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des groupes — %@ est peut-être corrompu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi: %@ potrebbe essere danneggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のグループのスナップショットを読み込めませんでした。%@が破損している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de grupos mais recente — %@ pode estar corrompido."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest group snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Gruppen-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de grupos: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des groupes — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のグループのスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de grupos mais recente — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest group snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Gruppen-Snapshot konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de grupos: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des groupes — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のグループのスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de grupos mais recente — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest group snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Gruppen-Snapshot konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de grupos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des groupes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のグループのスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de grupos mais recente."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot — %@ may be corrupt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden — %@ ist möglicherweise beschädigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: %@ puede estar dañado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils — %@ est peut-être corrompu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: %@ potrebbe essere danneggiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。%@が破損している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis — %@ pode estar corrompido."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden — config.yaml konnte nicht gelesen werden, daher ist der Datenordner nicht bekannt (Config Doctor nennt den Grund)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: no se ha podido leer config.yaml, así que no se conoce la carpeta de datos (Config Doctor indica el motivo)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils — config.yaml n’a pas pu être lu, le dossier de données n’est donc pas connu (Config Doctor indique pourquoi)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: non è stato possibile leggere config.yaml, quindi la cartella dei dati non è nota (Config Doctor ne indica il motivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。config.yamlを読み取れなかったため、データフォルダが分かりません(理由は Config Doctor で確認できます)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis — não foi possível ler o config.yaml, então a pasta de dados não é conhecida (o Config Doctor explica o motivo)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden — sein Ordner wird nicht verwendet (jamf_cli.data_dir prüfen und sicherstellen, dass der Ordner keine Verknüpfung ist)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils — son dossier n’est pas utilisé (vérifiez jamf_cli.data_dir et que le dossier n’est pas un lien)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。このフォルダは使用されません (jamf_cli.data_dir と、フォルダがリンクでないことを確認してください)。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis — a pasta dele não é usada (verifique jamf_cli.data_dir e se a pasta não é um link)."
+          }
+        }
+      }
+    },
+    "Couldn't read the latest policy or profile snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der neueste Richtlinien- oder Profil-Snapshot konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le dernier instantané des stratégies ou des profils."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のポリシーまたはプロファイルのスナップショットを読み込めませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot mais recente de políticas ou perfis."
           }
         }
       }
@@ -132613,46 +133625,6 @@
         }
       }
     },
-    "Re-run collection from Data Sources, then Refresh." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Führen Sie die Erfassung in „Datenquellen“ erneut aus und aktualisieren Sie dann."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuelva a ejecutar la recopilación desde Fuentes de datos y después actualice."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Relancez la collecte depuis Sources de données, puis actualisez."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eseguire di nuovo la raccolta da Origini dati, quindi Aggiorna."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データソースから収集を再実行し、更新してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Execute a coleta novamente em Fontes de dados e depois atualize."
-          }
-        }
-      }
-    },
     "Re-run setup with the us, eu or apac api.jamfcloud.com host (jamf-cli platform setup --profile-name <profile>), or set url: in the profile." : {
       "localizations" : {
         "de" : {
@@ -163356,6 +164328,46 @@
         }
       }
     },
+    "The policy snapshot could not be read, so there are no policy figures to show." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Richtlinien-Snapshot konnte nicht gelesen werden, daher gibt es keine Richtlinienzahlen anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la instantánea de políticas, así que no hay cifras de políticas que mostrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l’instantané des stratégies : il n’y a donc aucun chiffre de stratégie à afficher."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo snapshot delle policy, quindi non ci sono dati sulle policy da mostrare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポリシーのスナップショットを読み込めなかったため、表示できるポリシーの数値はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de políticas, então não há números de políticas para mostrar."
+          }
+        }
+      }
+    },
     "The profile %@ is still in jamf-cli; remove it with jamf-cli config remove-profile -- %@." : {
       "localizations" : {
         "de" : {
@@ -163478,6 +164490,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O nome do perfil se torna o ID do perfil do jamf-cli e a pasta em %@."
+          }
+        }
+      }
+    },
+    "The profile snapshot could not be read, so there are no profile figures to show." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Profil-Snapshot konnte nicht gelesen werden, daher gibt es keine Profilzahlen anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer la instantánea de perfiles, así que no hay cifras de perfiles que mostrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l’instantané des profils : il n’y a donc aucun chiffre de profil à afficher."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere lo snapshot dei profili, quindi non ci sono dati sui profili da mostrare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロファイルのスナップショットを読み込めなかったため、表示できるプロファイルの数値はありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o snapshot de perfis, então não há números de perfis para mostrar."
           }
         }
       }

@@ -18,7 +18,16 @@ struct PolicyProfileView: View {
     @AppStorage("tableSort.policies.findings") private var findingsSortRaw = ""
     @AppStorage("tableSort.policies.profiles") private var profilesSortRaw = ""
 
-    init(selectedTab: Tab = .policies) { _selectedTab = State(initialValue: selectedTab) }
+    /// What demo mode shows; a preview passes a snapshot with a failure in it.
+    private let demoSnapshot: PolicyHealthService.Snapshot
+
+    init(
+        demoSnapshot: PolicyHealthService.Snapshot = DemoData.policyHealth,
+        selectedTab: Tab = .policies
+    ) {
+        self.demoSnapshot = demoSnapshot
+        _selectedTab = State(initialValue: selectedTab)
+    }
 
     enum Tab: String, CaseIterable {
         case policies = "policies"
@@ -57,7 +66,16 @@ struct PolicyProfileView: View {
 
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("policies and profiles"))
+            } else if let failure = snapshot.loadError, !snapshot.hasData {
+                ReadFailureCard(
+                    title: L("Couldn't read policy and profile data"),
+                    text: PolicyHealthService.text(for: failure),
+                    remedy: failure.remedyTab) { reloads += 1 }
             } else {
+                if let failure = snapshot.loadError {
+                    PartialReadBanner(
+                        text: PolicyHealthService.text(for: failure), retry: { reloads += 1 })
+                }
                 // Shared StaleDataBanner surfaces snapshot freshness above the main content.
                 // Suppressed in demo mode (the demo dataset is intentionally static and
                 // not user-perceivably "stale"). Renders nothing when source is .fresh.
@@ -71,27 +89,27 @@ struct PolicyProfileView: View {
                     )
                 }
 
-                switch selectedTab {
-                case .policies:
-                    if snapshot.summary == nil && snapshot.findings.isEmpty {
-                        policyEmptyState
-                    } else {
-                        policyKpiGrid
-                        if !snapshot.findings.isEmpty {
-                            findingsCard
-                        }
+                switch (selectedTab, Self.content(of: snapshot, selectedTab)) {
+                case (.policies, .figures):
+                    policyKpiGrid
+                    if !snapshot.findings.isEmpty {
+                        findingsCard
                     }
-                case .profiles:
-                    if !snapshot.hasProfileData {
-                        profileEmptyState
+                case (.policies, .unread):
+                    unreadHalfCard(L("The policy snapshot could not be read, so there are no policy figures to show."))
+                case (.policies, .empty):
+                    policyEmptyState
+                case (.profiles, .figures):
+                    profileKpiGrid
+                    if snapshot.profiles.isEmpty {
+                        profileHealthyCard
                     } else {
-                        profileKpiGrid
-                        if snapshot.profiles.isEmpty {
-                            profileHealthyCard
-                        } else {
-                            profileStatusCard
-                        }
+                        profileStatusCard
                     }
+                case (.profiles, .unread):
+                    unreadHalfCard(L("The profile snapshot could not be read, so there are no profile figures to show."))
+                case (.profiles, .empty):
+                    profileEmptyState
                 }
             }
         }
@@ -100,6 +118,29 @@ struct PolicyProfileView: View {
         .wholeFleetCaption(note: $wholeFleetNote)
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             reloads += 1
+        }
+    }
+
+    /// What a tab shows: its figures, a line saying its file could not be read, or the "no data
+    /// yet" state. A half that was never collected beside a damaged one stays `.empty`.
+    enum TabContent: Equatable { case figures, unread, empty }
+
+    nonisolated static func content(
+        of snapshot: PolicyHealthService.Snapshot, _ tab: Tab
+    ) -> TabContent {
+        let (hasFigures, kind) = tab == .policies
+            ? (snapshot.summary != nil || !snapshot.findings.isEmpty, "policy-status")
+            : (snapshot.hasProfileData, "profile-status")
+        if hasFigures { return .figures }
+        return snapshot.unreadableKinds.contains(kind) ? .unread : .empty
+    }
+
+    /// What a tab says when the half it shows could not be read.
+    private func unreadHalfCard(_ text: String) -> some View {
+        Card(padding: 24) {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(Theme.Text.secondary)
         }
     }
 
@@ -131,7 +172,7 @@ struct PolicyProfileView: View {
         let source = dataSource
         if loadedSource != source { loadedSource = nil; snapshot = .empty }
         guard !workspace.demoMode else {
-            snapshot = DemoData.policyHealth
+            snapshot = demoSnapshot
             loadedSource = source
             return
         }
@@ -540,6 +581,34 @@ extension PolicyProfileView {
 
 #if DEBUG
 #Preview("Policy and profiles") { sortedPagePreview(PolicyProfileView(), sorts: [:]) }
+
+/// The policy file is damaged and the profile file reads.
+@MainActor private func policyFileUnreadable() -> PolicyHealthService.Snapshot {
+    let demo = DemoData.policyHealth
+    return PolicyHealthService.Snapshot(
+        summary: nil, findings: [], profiles: demo.profiles,
+        profileSummary: demo.profileSummary, sourceFile: demo.sourceFile,
+        snapshotDate: demo.snapshotDate, sourceDates: demo.sourceDates,
+        loadError: .damaged("policy-status_2026-12-20.json"),
+        unreadableKinds: ["policy-status"])
+}
+
+/// The Policies tab, which the damaged file empties: the banner, and a line saying why there
+/// is nothing to show.
+#Preview("Policy and profiles: policy file unreadable") {
+    pagePreview(PolicyProfileView(demoSnapshot: policyFileUnreadable(), selectedTab: .policies))
+}
+
+/// The Profiles tab beside the same damaged file: the banner over the profile rows that read.
+#Preview("Policy and profiles: policy file unreadable, Profiles tab") {
+    pagePreview(PolicyProfileView(demoSnapshot: policyFileUnreadable(), selectedTab: .profiles))
+}
+
+/// Nothing read: the error card.
+#Preview("Policy and profiles: nothing read") {
+    pagePreview(PolicyProfileView(
+        demoSnapshot: .failed(.damaged("policy-status_2026-12-20.json"))))
+}
 
 #Preview("Policy and profiles: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)

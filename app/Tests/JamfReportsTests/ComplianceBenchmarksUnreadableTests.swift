@@ -100,6 +100,7 @@ final class ComplianceBenchmarksUnreadableTests: XCTestCase {
         let snapshot = ComplianceBenchmarksService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .folderNotUsed)
         XCTAssertEqual(snapshot.totalRules, 1)
+        XCTAssertEqual(snapshot.unreadableKinds, ["compliance-devices"])
         XCTAssertTrue(snapshot.devices.isEmpty)
     }
 
@@ -137,6 +138,7 @@ final class ComplianceBenchmarksUnreadableTests: XCTestCase {
         try Data("{ not json".utf8).write(to: made.rules)
         let snapshot = ComplianceBenchmarksService.load(profile: profile)
         XCTAssertEqual(snapshot.loadError, .damaged(made.rules.lastPathComponent))
+        XCTAssertEqual(snapshot.unreadableKinds, ["compliance-rules"])
         XCTAssertTrue(snapshot.rules.isEmpty)
         XCTAssertEqual(snapshot.totalDevices, 1)
         XCTAssertEqual(state(snapshot), .unlockedWithData, "what was read still shows")
@@ -154,6 +156,9 @@ final class ComplianceBenchmarksUnreadableTests: XCTestCase {
     func testTheFailureSurvivesPickingOneBenchmark() throws {
         let failed = ComplianceBenchmarksService.Snapshot.failed(.folderNotUsed)
         XCTAssertEqual(failed.filtered(to: "CIS").loadError, .folderNotUsed)
+        var partial = failed
+        partial.unreadableKinds = ["compliance-rules"]
+        XCTAssertEqual(partial.filtered(to: "CIS").unreadableKinds, ["compliance-rules"])
     }
 
     // MARK: State machine

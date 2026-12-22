@@ -20,6 +20,14 @@ struct DDMBlueprintView: View {
     @State private var fleetCounts: (enabled: Int, total: Int)? = (0, 0)
     @State private var scanProgress: DeviceScanPasses.RoundProgress?
     @State private var showAllIdentifiers = false
+    /// What demo mode shows instead of the built-in demo blueprints; a preview passes one to
+    /// draw a state demo data lacks.
+    private let demoOverride: DDMBlueprintService.Snapshot?
+
+    init(demoSnapshot: DDMBlueprintService.Snapshot? = nil) {
+        demoOverride = demoSnapshot
+    }
+
     /// A Platform API profile, as profile discovery read it from jamf-cli.
     private var platformAvailable: Bool {
         !workspace.demoMode && workspace.environmentProducts.has(.platform)
@@ -74,7 +82,8 @@ struct DDMBlueprintView: View {
             // An unreadable computers file (nil) unlocks nothing: only a count can.
             ddmEnabledCount: fleetCounts?.enabled ?? 0,
             hasDeviceSnapshot: deviceSnapshot.isDetected,
-            deviceUnreadable: Self.deviceDataUnreadable(deviceSnapshot, fleetCounts: fleetCounts))
+            deviceUnreadable: Self.deviceDataUnreadable(deviceSnapshot, fleetCounts: fleetCounts),
+            platformUnreadable: snapshot.loadError != nil)
     }
 
     /// The per-device scan or the inventory it counts against could not be read: a `nil`
@@ -92,17 +101,17 @@ struct DDMBlueprintView: View {
     /// locked), and a per-device scan snapshot that ran and found nothing to
     /// report (an empty result is still a result). Locked only when none of
     /// them exists. Data that was read still shows; with none, an unreadable
-    /// per-device read says so instead of counting as no snapshot or as the
-    /// Platform gate.
+    /// per-device read, or an unreadable blueprint read on a Platform profile, says so
+    /// instead of counting as no snapshot or as the Platform gate.
     nonisolated static func decideLockState(
         isDemoMode: Bool, platformAvailable: Bool,
         hasPlatformData: Bool, hasDeviceData: Bool, ddmEnabledCount: Int,
-        hasDeviceSnapshot: Bool, deviceUnreadable: Bool = false
+        hasDeviceSnapshot: Bool, deviceUnreadable: Bool = false, platformUnreadable: Bool = false
     ) -> LockState {
         if isDemoMode { return hasPlatformData ? .unlockedWithData : .unlockedNoData }
         let platformPath = platformAvailable
         if hasDeviceData || (platformPath && hasPlatformData) { return .unlockedWithData }
-        if deviceUnreadable { return .unreadable }
+        if deviceUnreadable || (platformPath && platformUnreadable) { return .unreadable }
         if platformPath || ddmEnabledCount > 0 || hasDeviceSnapshot { return .unlockedNoData }
         return .locked
     }
@@ -117,22 +126,44 @@ struct DDMBlueprintView: View {
         case .unlockedNoData:
             unlockedEmptyCard
         case .unreadable:
-            DDMUnreadableCard(retry: { reloads += 1 })
+            DDMUnreadableCard(failure: unreadableBlueprintFailure, retry: { reloads += 1 })
         case .unlockedWithData:
+            if platformPath, let failure = snapshot.loadError { partialReadBanner(failure) }
             headerStrip
             if !workspace.demoMode, let line = DeviceScanCoverage.line(scanProgress?.ddm) {
                 Text(line).font(.caption).foregroundStyle(Theme.Text.tertiary(contrast))
             }
             if showsPlatformSections {
-                adoptionCard
-                blueprintTableCard
-                declarationTableCard
+                // A half that could not be read has its cards left out: "0 blueprints" and
+                // "0 sources" would be false.
+                let unread = snapshot.unreadableKinds
+                if !(unread.contains("blueprint-status") && snapshot.blueprints.isEmpty) {
+                    adoptionCard
+                    blueprintTableCard
+                }
+                if !(unread.contains("ddm-status") && snapshot.declarations.isEmpty) {
+                    declarationTableCard
+                }
             }
             if deviceSnapshot.isDetected {
                 deviceDeclarationsCard
                 softwareUpdatesCard
             }
         }
+    }
+
+    /// The blueprint read's failure when it, and not the per-device read, is why the screen has
+    /// nothing to show: the card then names it. With the device read down too, the card's
+    /// one sentence for both causes stands.
+    private var unreadableBlueprintFailure: PostureReadFailure? {
+        guard platformPath,
+              !Self.deviceDataUnreadable(deviceSnapshot, fleetCounts: fleetCounts)
+        else { return nil }
+        return snapshot.loadError
+    }
+
+    private func partialReadBanner(_ failure: PostureReadFailure) -> some View {
+        PartialReadBanner(text: DDMBlueprintService.text(for: failure), retry: { reloads += 1 })
     }
 
     /// Whether the Platform data path is reachable at all — demo mode, or
@@ -508,7 +539,7 @@ struct DDMBlueprintView: View {
         if workspace.demoMode {
             // The demo fleet: DDM on every Mac but the 17 on Monterey, with the
             // per-device scan the blueprint counts come from.
-            snapshot = DemoData.ddmBlueprintSnapshot
+            snapshot = demoOverride ?? DemoData.ddmBlueprintSnapshot
             deviceSnapshot = DemoData.ddmDeviceStatusSnapshot
             fleetCounts = (DemoData.ddmFleetMacs.count, DemoData.fleetMacs.count)
             loadedSource = source
@@ -771,21 +802,35 @@ enum DeviceScanCoverage {
 /// The screen when the per-device DDM read did not happen. One sentence names both causes,
 /// since the folder the path rules refuse and a damaged file read the same way here.
 private struct DDMUnreadableCard: View {
+    /// Set when the blueprint read is the one that failed; nil keeps the one sentence for both.
+    var failure: PostureReadFailure?
     let retry: @MainActor () -> Void
 
     var body: some View {
-        Card(padding: 24) {
-            ErrorStateView(
-                title: L("Couldn't read DDM data"),
-                message: L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
-                retry: retry)
-        }
+        ReadFailureCard(
+            title: L("Couldn't read DDM data"),
+            text: failure.map(DDMBlueprintService.text(for:))
+                ?? L("The data folder is not used or a snapshot file is damaged, so no DDM status could be shown. See Settings → Logging for the collect warning."),
+            remedy: failure?.remedyTab, retry: retry)
     }
 }
 
 #if DEBUG
-#Preview("DDM Blueprints: unreadable") {
+/// The card alone, for the state where the per-device read is down too (`.unreadable`).
+#Preview("DDM Blueprints: unreadable, card only") {
     pagePreview(DDMUnreadableCard(retry: {}).padding(Theme.Metrics.cardPad))
+}
+
+/// The blueprint file is damaged and the declaration file reads: the page, as it draws in the
+/// unlocked state, with the banner over the declarations that read and no blueprint cards.
+#Preview("DDM Blueprints: blueprint file unreadable") {
+    let demo = DemoData.ddmBlueprintSnapshot
+    var partial = DDMBlueprintService.Snapshot(
+        blueprints: [], declarations: demo.declarations, blueprintsSourceFile: nil,
+        declarationsSourceFile: demo.declarationsSourceFile, snapshotDate: demo.snapshotDate)
+    partial.loadError = .damaged("blueprint-status_2026-12-20.json")
+    partial.unreadableKinds = ["blueprint-status"]
+    return pagePreview(DDMBlueprintView(demoSnapshot: partial))
 }
 
 #Preview("DDM Blueprints: unmanaged left out") {

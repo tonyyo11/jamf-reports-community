@@ -19,6 +19,13 @@ struct ExtensionAttributesView: View {
     @State private var sortOrder: SortOrder = .devices
     @State private var coverageDrift: [EAParseHealthService.CoverageDrift] = []
     @State private var showingAdopt = false
+    /// What demo mode shows instead of the built-in demo data; a preview passes one to draw a
+    /// state demo data lacks.
+    private let demoOverride: ExtensionAttributeService.Snapshot?
+
+    init(demoSnapshot: ExtensionAttributeService.Snapshot? = nil) {
+        demoOverride = demoSnapshot
+    }
 
     /// Only EAs whose fleet coverage dropped sharply since the previous collect.
     private static let driftAlertThresholdPP: Double = -15
@@ -64,6 +71,12 @@ struct ExtensionAttributesView: View {
             ScopeFootnote(note: wholeFleetNote)
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("extension attributes"))
+            } else if let failure = snapshot.loadError,
+                      snapshot.definedEAs == 0 && snapshot.reportingEAs == 0 {
+                ReadFailureCard(
+                    title: L("Couldn't read extension attribute data"),
+                    text: ExtensionAttributeService.text(for: failure),
+                    remedy: failure.remedyTab) { reloads += 1 }
             } else {
                 if !workspace.demoMode {
                     CollectNowBanner(source: snapshot.cacheSource, tiers: [.inventory])
@@ -74,16 +87,29 @@ struct ExtensionAttributesView: View {
                         expectedKinds: ["ea-results", "computer-extension-attributes"]
                     )
                 }
+                if let failure = snapshot.loadError {
+                    PartialReadBanner(
+                        text: ExtensionAttributeService.text(for: failure),
+                        retry: { reloads += 1 })
+                }
                 if snapshot.definedEAs == 0 && snapshot.reportingEAs == 0 {
                     emptyState
                 } else {
                     kpiGrid
                     driftCard
-                    coverageCard
+                    // A half that could not be read is left out: "No EA definitions loaded."
+                    // would be false.
+                    let unread = snapshot.unreadableKinds
+                    if !(snapshot.coverage.isEmpty && unread.contains("ea-results")) {
+                        coverageCard
+                    }
                     if let selectedEA, !selectedEA.isEmpty {
                         valueDistributionCard(for: selectedEA)
                     }
-                    definitionsCard
+                    if !(snapshot.definitions.isEmpty
+                        && unread.contains("computer-extension-attributes")) {
+                        definitionsCard
+                    }
                 }
             }
         }
@@ -114,6 +140,8 @@ struct ExtensionAttributesView: View {
         let defined = snapshot.definedEAs
         let reporting = snapshot.reportingEAs
         guard defined > 0 || reporting > 0 else { return nil }
+        // "No results yet" would be false for a results file that could not be read.
+        guard snapshot.loadError == nil else { return nil }
         let devices = (snapshot.totalDevices == 1 ? L("\(snapshot.totalDevices) device") : L("\(snapshot.totalDevices) devices"))
         let noun = { (count: Int) in (count == 1 ? L("Extension Attribute") : L("Extension Attributes")) }
         if defined == 0 { return L("\(reporting) \(noun(reporting)) across \(devices).") }
@@ -128,7 +156,7 @@ struct ExtensionAttributesView: View {
         let source = dataSource
         if loadedSource != source { loadedSource = nil; snapshot = .empty; coverageDrift = [] }
         guard !workspace.demoMode else {
-            snapshot = Self.demoSnapshot
+            snapshot = demoOverride ?? Self.demoSnapshot
             coverageDrift = []
             selectDefaultEA()
             loadedSource = source
@@ -284,22 +312,28 @@ struct ExtensionAttributesView: View {
     private var kpiGrid: some View {
         // Rows are filled evenly, so a tile is never left alone on a row of its own.
         return EqualHeightTileGrid(minTileWidth: 220) {
+            // A count of 0 for a half that could not be read is not a count of none.
+            let unread = snapshot.unreadableKinds
+            let unreadDefinitions = unread.contains("computer-extension-attributes")
+            let unreadResults = unread.contains("ea-results")
             StatTile(
                 label: L("Defined EAs"),
                 value: snapshot.definedEAs > 0 ? "\(snapshot.definedEAs)" : "--",
-                sub: snapshot.definedEAs > 0 ? L("In Jamf Pro") : L("Definitions not collected"),
+                sub: snapshot.definedEAs > 0
+                    ? L("In Jamf Pro")
+                    : (unreadDefinitions ? L("Could not be read") : L("Definitions not collected")),
                 fillsHeight: true
             )
             StatTile(
                 label: L("EAs With Results"),
-                value: "\(snapshot.reportingEAs)",
-                sub: L("In the latest results"),
+                value: unreadResults ? "--" : "\(snapshot.reportingEAs)",
+                sub: unreadResults ? L("Could not be read") : L("In the latest results"),
                 fillsHeight: true
             )
             StatTile(
                 label: L("Total Computers"),
-                value: "\(snapshot.totalDevices)",
-                sub: L("With EA result data"),
+                value: unreadResults ? "--" : "\(snapshot.totalDevices)",
+                sub: unreadResults ? L("Could not be read") : L("With EA result data"),
                 fillsHeight: true
             )
         }
@@ -794,6 +828,23 @@ private func exportCanvasPreview(isDemo: Bool) -> some View {
 #Preview("EA value export: live") { exportCanvasPreview(isDemo: false) }
 #Preview("EA value export: demo") { exportCanvasPreview(isDemo: true) }
 #Preview("Extension Attributes") { pagePreview(ExtensionAttributesView()) }
+/// The definitions file is damaged and the results read: a note above says so, the Defined EAs
+/// tile says it could not be read, and the definitions card is left out.
+#Preview("Extension Attributes: definitions file unreadable") {
+    let demo = ExtensionAttributesView.demoSnapshot
+    var partial = ExtensionAttributeService.Snapshot(
+        definitions: [], coverage: demo.coverage, totalDevices: demo.totalDevices,
+        totalRowCount: demo.totalRowCount, valueDistributions: demo.valueDistributions,
+        sourceFile: demo.sourceFile, snapshotDate: demo.snapshotDate)
+    partial.loadError = .damaged("computer-extension-attributes_2026-12-20.json")
+    partial.unreadableKinds = ["computer-extension-attributes"]
+    return pagePreview(ExtensionAttributesView(demoSnapshot: partial))
+}
+
+/// Nothing read: the error card.
+#Preview("Extension Attributes: nothing read") {
+    pagePreview(ExtensionAttributesView(demoSnapshot: .failed(.folderNotUsed)))
+}
 #Preview("Extension Attributes: unmanaged left out") {
     let workspace = WorkspaceStore(demoMode: true)
     workspace.configState.excludeUnmanaged = true

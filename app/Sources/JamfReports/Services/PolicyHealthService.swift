@@ -35,8 +35,19 @@ struct PolicyHealthService: Sendable {
         /// on-disk kind names (`policy-status`, `profile-status`); a kind
         /// absent from disk is absent from the map.
         var sourceDates: [String: Date] = [:]
+        /// Set when a read that should have happened did not: a data folder the path rules
+        /// refuse, a linked kind folder, or a file that does not decode. Not the same fact as
+        /// "no snapshots yet", which leaves this nil. Rows that did read are kept beside it.
+        var loadError: PostureReadFailure?
+        /// The kind folders (`policy-status`, `profile-status`) that did not read, so a screen
+        /// tells a half that could not be read from one that is empty.
+        var unreadableKinds: [String] = []
 
         // MARK: - Computed aggregates
+
+        /// Any decoded policy or profile figure; what `load(policyURL:profileURL:)` needs to
+        /// return a snapshot at all.
+        var hasData: Bool { summary != nil || profileSummary != nil || !profiles.isEmpty }
 
         /// True when a profile-status snapshot decoded — distinguishes "no
         /// data collected" (empty state) from "zero failures" (healthy state).
@@ -77,6 +88,12 @@ struct PolicyHealthService: Sendable {
             snapshotDate: nil
         )
 
+        static func failed(_ failure: PostureReadFailure) -> Snapshot {
+            var snapshot = Snapshot.empty
+            snapshot.loadError = failure
+            return snapshot
+        }
+
         static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
             lhs.summary?.totalPolicies == rhs.summary?.totalPolicies &&
             lhs.summary?.enabled == rhs.summary?.enabled &&
@@ -87,55 +104,102 @@ struct PolicyHealthService: Sendable {
             lhs.profileSummary == rhs.profileSummary &&
             lhs.sourceFile == rhs.sourceFile &&
             lhs.snapshotDate == rhs.snapshotDate &&
-            lhs.sourceDates == rhs.sourceDates
+            lhs.sourceDates == rhs.sourceDates &&
+            lhs.loadError == rhs.loadError &&
+            lhs.unreadableKinds == rhs.unreadableKinds
+        }
+    }
+
+    /// The sentence the error card and the partial-read banner show for `failure`.
+    static func text(for failure: PostureReadFailure) -> String {
+        switch failure {
+        case .configUnreadable:
+            L("Couldn't read the latest policy or profile snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
+        case .folderNotUsed:
+            L("Couldn't read the latest policy or profile snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+        case .damaged(let name):
+            L("Couldn't read the latest policy or profile snapshot — \(name) may be corrupt.")
+        case .unreadable:
+            L("Couldn't read the latest policy or profile snapshot.")
         }
     }
 
     /// Returns the newest snapshot for `profile`. Returns `.empty` when no
     /// snapshot exists — that's a normal state pre-first-collect and the view
-    /// should render a "Run Collect" prompt rather than an error.
+    /// should render a "Run Collect" prompt rather than an error. A data folder the path rules
+    /// refuse, a linked kind folder or a file that does not decode is a read that did not
+    /// happen, so it comes back in `loadError`, not as `.empty`.
     static func load(profile: String) -> Snapshot {
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return .empty
+        guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let dir)?: return load(dataDir: dir)
+        case .failure(let refusal)?: return .failed(PostureReadFailure(refusal))
+        case nil: return .failed(.folderNotUsed)
         }
-        return load(dataDir: dir)
     }
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
         let policyDir = dir.appendingPathComponent("policy-status", isDirectory: true)
         let profileDir = dir.appendingPathComponent("profile-status", isDirectory: true)
-
-        let policyURL = FileManager.newestJSONFile(in: policyDir)
-        let profileURL = FileManager.newestJSONFile(in: profileDir)
-
-        return load(policyURL: policyURL, profileURL: profileURL) ?? .empty
+        // A kind folder the rules refuse is not read, and the other kind still is.
+        let policyRefused = FileManager.isUnreadableSnapshotFolder(policyDir)
+        let profileRefused = FileManager.isUnreadableSnapshotFolder(profileDir)
+        var snapshot = read(
+            policyURL: policyRefused ? nil : FileManager.newestJSONFile(in: policyDir),
+            profileURL: profileRefused ? nil : FileManager.newestJSONFile(in: profileDir))
+        if policyRefused || profileRefused {
+            snapshot.loadError = .folderNotUsed
+            snapshot.unreadableKinds += (policyRefused ? ["policy-status"] : [])
+                + (profileRefused ? ["profile-status"] : [])
+        }
+        return snapshot
     }
 
-    /// Test seam: load directly from arbitrary file URLs.
+    /// Test seam: load directly from arbitrary file URLs. Nil when neither file gave a figure,
+    /// a damaged one included: a caller that needs the figure (the Groups screen's unscoped
+    /// count) must not read a damaged file as zero.
     static func load(policyURL: URL?, profileURL: URL?) -> Snapshot? {
+        let snapshot = read(policyURL: policyURL, profileURL: profileURL)
+        return snapshot.hasData ? snapshot : nil
+    }
+
+    /// Both files read as far as they can be. A file that is there and does not read or decode
+    /// names itself in `loadError`; the other file's rows are kept.
+    static func read(policyURL: URL?, profileURL: URL?) -> Snapshot {
         var summary: PolicyStatusSummary?
         var findings: [PolicyFinding] = []
         var profiles: [ProfileFailure] = []
         var profileSummary: ProfileFailureSummary?
         var sourceFile: URL?
         var snapshotDate: Date?
+        var damaged: String?
+        var unread: [String] = []
+        func damage(_ url: URL, kind: String) {
+            damaged = damaged ?? ConfigSchema.displayText(url.lastPathComponent)
+            unread.append(kind)
+        }
 
         // Load policy data
         if let policyURL, FileManager.default.fileExists(atPath: policyURL.path) {
             if let policyData = BoundedFile.readSnapshotLogged(policyURL) {
                 if let policyReports = try? JSONDecoder().decode(
                     [PolicyStatusReport].self, from: policyData.nullAsEmptyList
-                ), let firstReport = policyReports.first {
-                    summary = firstReport.summary
-                    findings = firstReport.configFindings
-                    sourceFile = policyURL
-                    snapshotDate = FileManager.snapshotDate(of: policyURL)
+                ) {
+                    if let firstReport = policyReports.first {
+                        summary = firstReport.summary
+                        findings = firstReport.configFindings
+                        sourceFile = policyURL
+                        snapshotDate = FileManager.snapshotDate(of: policyURL)
+                    }
                 } else {
                     AppLogger.collect.info(
                         "PolicyHealthService: failed to decode policy-status file \(policyURL.lastPathComponent, privacy: .private)"
                     )
+                    damage(policyURL, kind: "policy-status")
                 }
+            } else {
+                damage(policyURL, kind: "policy-status")
             }
         }
 
@@ -163,12 +227,21 @@ struct PolicyHealthService: Sendable {
                     AppLogger.collect.warning(
                         "PolicyHealthService: failed to decode profile-status file \(profileURL.lastPathComponent, privacy: .private)"
                     )
+                    damage(profileURL, kind: "profile-status")
                 }
+            } else {
+                damage(profileURL, kind: "profile-status")
             }
         }
 
-        // Return nil if we have no data at all
-        guard summary != nil || profileSummary != nil || !profiles.isEmpty else { return nil }
+        let loadError = damaged.map { PostureReadFailure.damaged($0) }
+        // No figure at all: nothing collected, or nothing readable.
+        guard summary != nil || profileSummary != nil || !profiles.isEmpty else {
+            guard let loadError else { return .empty }
+            var failed = Snapshot.failed(loadError)
+            failed.unreadableKinds = unread
+            return failed
+        }
 
         // Per-kind freshness for the chip row, based on file presence — honest
         // even when a kind's own decode failed (see PatchStatusService).
@@ -189,7 +262,9 @@ struct PolicyHealthService: Sendable {
             profileSummary: profileSummary,
             sourceFile: sourceFile,
             snapshotDate: snapshotDate,
-            sourceDates: sourceDates
+            sourceDates: sourceDates,
+            loadError: loadError,
+            unreadableKinds: unread
         )
     }
 

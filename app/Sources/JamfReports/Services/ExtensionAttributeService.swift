@@ -32,6 +32,13 @@ struct ExtensionAttributeService: Sendable {
         /// on-disk kind names (`ea-results`, `computer-extension-attributes`);
         /// a kind absent from disk is absent from the map.
         var sourceDates: [String: Date] = [:]
+        /// Set when a read that should have happened did not: a data folder the path rules
+        /// refuse, a linked kind folder, or a file that does not decode. Not the same fact as
+        /// "no data yet", which leaves this nil. What did read is kept beside it.
+        var loadError: PostureReadFailure?
+        /// The kinds that did not read (`ea-results`, `computer-extension-attributes`), so a
+        /// screen tells a half that could not be read from one that is empty.
+        var unreadableKinds: [String] = []
 
         var cacheSource: CacheSource {
             CacheSource.from(snapshotDate: snapshotDate, kind: "ea-results")
@@ -79,6 +86,12 @@ struct ExtensionAttributeService: Sendable {
             snapshotDate: nil
         )
 
+        static func failed(_ failure: PostureReadFailure) -> Snapshot {
+            var snapshot = Snapshot.empty
+            snapshot.loadError = failure
+            return snapshot
+        }
+
         // ExtensionAttribute does not conform to Equatable, so we compare
         // definitions by their identifier list (sufficient for the view's
         // diff needs — definition mutation between snapshots is rare and
@@ -91,28 +104,62 @@ struct ExtensionAttributeService: Sendable {
             lhs.valueDistributions == rhs.valueDistributions &&
             lhs.sourceFile == rhs.sourceFile &&
             lhs.snapshotDate == rhs.snapshotDate &&
-            lhs.sourceDates == rhs.sourceDates
+            lhs.sourceDates == rhs.sourceDates &&
+            lhs.loadError == rhs.loadError &&
+            lhs.unreadableKinds == rhs.unreadableKinds
+        }
+    }
+
+    /// The sentence the error card and the partial-read banner show for `failure`.
+    static func text(for failure: PostureReadFailure) -> String {
+        switch failure {
+        case .configUnreadable:
+            L("Couldn't read the latest extension attribute snapshot — config.yaml could not be read, so the data folder is not known (Config Doctor says why).")
+        case .folderNotUsed:
+            L("Couldn't read the latest extension attribute snapshot — its folder is not used (check jamf_cli.data_dir, and that the folder is not a link).")
+        case .damaged(let name):
+            L("Couldn't read the latest extension attribute snapshot — \(name) may be corrupt.")
+        case .unreadable:
+            L("Couldn't read the latest extension attribute snapshot.")
         }
     }
 
     /// Returns the newest snapshot for `profile`. Returns `.empty` when no
-    /// data is available — that's a normal state pre-first-collect.
+    /// data is available — that's a normal state pre-first-collect. A data folder the path
+    /// rules refuse, a linked kind folder or a file that does not decode is a read that did
+    /// not happen, so it comes back in `loadError`, not as `.empty`.
     static func load(profile: String) -> Snapshot {
-        guard let dir = WorkspacePaths.dataDirOrLog(for: profile, category: .ui) else {
-            return .empty
+        guard WorkspacePaths.hasWorkspace(for: profile) else { return .empty }
+        switch WorkspacePaths.dataDirOrRefusal(for: profile, category: .ui) {
+        case .success(let dir)?: return load(dataDir: dir)
+        case .failure(let refusal)?: return .failed(PostureReadFailure(refusal))
+        case nil: return .failed(.folderNotUsed)
         }
-        return load(dataDir: dir)
     }
 
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
         let resultsDir = dir.appendingPathComponent("ea-results", isDirectory: true)
         let definitionsDir = dir.appendingPathComponent("computer-extension-attributes", isDirectory: true)
+        // A kind folder the rules refuse is not read, and the other kind still is.
+        let resultsRefused = FileManager.isUnreadableSnapshotFolder(resultsDir)
+        let definitionsRefused = FileManager.isUnreadableSnapshotFolder(definitionsDir)
 
-        let resultsURL = FileManager.newestJSONFile(in: resultsDir)
-        let definitionsURL = FileManager.newestJSONFile(in: definitionsDir)
-
-        return load(resultsURL: resultsURL, definitionsURL: definitionsURL) ?? .empty
+        let read = read(
+            resultsURL: resultsRefused ? nil : FileManager.newestJSONFile(in: resultsDir),
+            definitionsURL: definitionsRefused
+                ? nil : FileManager.newestJSONFile(in: definitionsDir))
+        var snapshot = read.snapshot ?? .empty
+        if read.snapshot == nil, let damaged = read.damaged {
+            snapshot = .failed(.damaged(damaged))
+            snapshot.unreadableKinds = read.unread
+        }
+        if resultsRefused || definitionsRefused {
+            snapshot.loadError = .folderNotUsed
+            snapshot.unreadableKinds += (resultsRefused ? ["ea-results"] : [])
+                + (definitionsRefused ? ["computer-extension-attributes"] : [])
+        }
+        return snapshot
     }
 
     /// Test seam: load directly from arbitrary file URLs.
@@ -127,6 +174,20 @@ struct ExtensionAttributeService: Sendable {
     /// `Console.app` instead of silently rendering the same empty state as
     /// pre-first-collect.
     static func load(resultsURL: URL?, definitionsURL: URL?) -> Snapshot? {
+        read(resultsURL: resultsURL, definitionsURL: definitionsURL).snapshot
+    }
+
+    /// `load(resultsURL:definitionsURL:)`, and the name of the first file that is there and did
+    /// not read or decode, which a snapshot cannot carry when nothing else read.
+    private static func read(
+        resultsURL: URL?, definitionsURL: URL?
+    ) -> (snapshot: Snapshot?, damaged: String?, unread: [String]) {
+        var damaged: String?
+        var unread: [String] = []
+        func damage(_ url: URL, kind: String) {
+            damaged = damaged ?? ConfigSchema.displayText(url.lastPathComponent)
+            unread.append(kind)
+        }
         var definitions: [ExtensionAttribute] = []
         var results: [EAResultRow] = []
         var sourceFile: URL?
@@ -146,7 +207,10 @@ struct ExtensionAttributeService: Sendable {
                     AppLogger.collect.warning(
                         "ExtensionAttributeService: failed to decode definitions at \(definitionsURL.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
                     )
+                    damage(definitionsURL, kind: "computer-extension-attributes")
                 }
+            } else {
+                damage(definitionsURL, kind: "computer-extension-attributes")
             }
         }
 
@@ -166,11 +230,15 @@ struct ExtensionAttributeService: Sendable {
                     AppLogger.collect.warning(
                         "ExtensionAttributeService: failed to decode results at \(resultsURL.lastPathComponent, privacy: .private): \(decoded.reason, privacy: .private)"
                     )
+                    damage(resultsURL, kind: "ea-results")
                 }
+            } else {
+                damage(resultsURL, kind: "ea-results")
             }
         }
 
-        guard readSomething else { return nil }
+        guard readSomething else { return (nil, damaged, unread) }
+        let loadError = damaged.map { PostureReadFailure.damaged($0) }
 
         // Per-kind freshness for the chip row, based on file presence — honest
         // even when a kind's own decode failed (see PatchStatusService).
@@ -185,7 +253,7 @@ struct ExtensionAttributeService: Sendable {
         }
 
         if definitions.isEmpty && results.isEmpty {
-            return Snapshot(
+            return (Snapshot(
                 definitions: [],
                 coverage: [],
                 totalDevices: 0,
@@ -193,17 +261,22 @@ struct ExtensionAttributeService: Sendable {
                 valueDistributions: [],
                 sourceFile: sourceFile,
                 snapshotDate: snapshotDate,
-                sourceDates: sourceDates
-            )
+                sourceDates: sourceDates,
+                loadError: loadError,
+                unreadableKinds: unread
+            ), damaged, unread)
         }
 
-        return buildSnapshot(
+        var snapshot = buildSnapshot(
             results: results,
             definitions: definitions,
             sourceFile: sourceFile,
             snapshotDate: snapshotDate,
             sourceDates: sourceDates
         )
+        snapshot.loadError = loadError
+        snapshot.unreadableKinds = unread
+        return (snapshot, damaged, unread)
     }
 
     // MARK: - Internals
