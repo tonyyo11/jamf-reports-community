@@ -179,6 +179,9 @@ struct DDMDeviceStatusService: Sendable {
     /// `load(profile:)` over an explicit data directory, so tests need no workspace.
     static func load(dataDir dir: URL) -> Snapshot {
         let kindDir = dir.appendingPathComponent(kind, isDirectory: true)
+        // A link, a plain file or a folder that cannot be listed where the kind folder should be
+        // is a read that did not happen, not a scan that found nothing.
+        if FileManager.isUnreadableSnapshotFolder(kindDir) { return .unreadable }
         return load(url: FileManager.newestJSONFile(in: kindDir))
     }
 
@@ -214,8 +217,9 @@ struct DDMDeviceStatusService: Sendable {
     }
 
     static func fleetDDMCounts(dataDir dir: URL) -> (enabled: Int, total: Int)? {
-        fleetDDMCounts(computersURL: FileManager.newestJSONFile(
-            in: dir.appendingPathComponent("computers", isDirectory: true)))
+        let computersDir = dir.appendingPathComponent("computers", isDirectory: true)
+        if FileManager.isUnreadableSnapshotFolder(computersDir) { return nil }
+        return fleetDDMCounts(computersURL: FileManager.newestJSONFile(in: computersDir))
     }
 
     static func fleetDDMCounts(computersURL: URL?) -> (enabled: Int, total: Int)? {

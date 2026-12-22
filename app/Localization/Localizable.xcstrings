@@ -166284,6 +166284,46 @@
         }
       }
     },
+    "The per-device DDM scan could not be read, so Reported and Declaration failures are not shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der DDM-Scan pro Gerät konnte nicht gelesen werden, daher werden Gemeldet und Deklarationsfehler nicht angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido leer el análisis de DDM por dispositivo, por lo que no se muestran Informados ni Fallos de declaraciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’analyse DDM par appareil n’a pas pu être lue, donc Signalés et Échecs de déclarations ne sont pas affichés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile leggere la scansione DDM per dispositivo, quindi Segnalati ed Errori delle dichiarazioni non vengono mostrati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスごとのDDMスキャンを読み込めなかったため、「報告済み」と「宣言の失敗」は表示されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a verificação de DDM por dispositivo, então Informado e Falhas de declaração não são mostrados."
+          }
+        }
+      }
+    },
     "The per-device scan ran; no Mac in this inventory has Declarative Device Management enabled." : {
       "localizations" : {
         "de" : {

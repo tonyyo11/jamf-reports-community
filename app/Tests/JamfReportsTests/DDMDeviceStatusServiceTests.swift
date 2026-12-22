@@ -159,6 +159,44 @@ final class DDMDeviceStatusServiceTests: XCTestCase {
         XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(computersURL: nil)?.total, 0)
     }
 
+    /// A link where a kind folder should be is a read that did not happen: it is not "no scan
+    /// yet" and not "0 of 0 Macs".
+    func testALinkedKindFolderIsUnreadableNotEmpty() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("ddm-link-\(UUID().uuidString)")
+        let real = root.appendingPathComponent("real", isDirectory: true)
+        let data = root.appendingPathComponent("data", isDirectory: true)
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        try fm.createDirectory(at: data, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        try fm.createSymbolicLink(
+            at: data.appendingPathComponent("ddm-device-status"), withDestinationURL: real)
+        try fm.createSymbolicLink(
+            at: data.appendingPathComponent("computers"), withDestinationURL: real)
+        let scan = DDMDeviceStatusService.load(dataDir: data)
+        XCTAssertTrue(scan.readFailed)
+        XCTAssertFalse(scan.isDetected)
+        XCTAssertNil(DDMDeviceStatusService.fleetDDMCounts(dataDir: data))
+        // Nothing there at all is a folder never collected into.
+        let bare = root.appendingPathComponent("bare", isDirectory: true)
+        try fm.createDirectory(at: bare, withIntermediateDirectories: true)
+        XCTAssertFalse(DDMDeviceStatusService.load(dataDir: bare).readFailed)
+        XCTAssertEqual(DDMDeviceStatusService.fleetDDMCounts(dataDir: bare)?.total, 0)
+    }
+
+    /// The header's Reported and failure figures: none for a scan that could not be read.
+    func testTheHeaderShowsNoScanFiguresForAnUnreadableScan() {
+        let none = DDMBlueprintView.deviceCounts(.unreadable)
+        XCTAssertNil(none.reported)
+        XCTAssertNil(none.failing)
+        let read = DDMDeviceStatusService.Snapshot(
+            records: [rec("1"), rec("2", reported: false)], isDetected: true, readFailed: false,
+            snapshotDate: nil, sourceDates: [:])
+        let counts = DDMBlueprintView.deviceCounts(read)
+        XCTAssertEqual(counts.reported, 1)
+        XCTAssertEqual(counts.failing, 0)
+    }
+
     func testABlueprintsDeclarationsCollapseIntoOneGroupAtItsFirstPlace() {
         func entry(_ id: String, invalid: Int = 0, device: String = "A") -> DDMDeviceStatusService.IdentifierSummary {
             .init(identifier: id, active: 0, inactive: 1, invalid: invalid, mixed: 0,
