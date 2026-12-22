@@ -387,9 +387,11 @@ final class FleetDeviceStoreTests: XCTestCase {
     /// check-in a week before the collect is 7 days old however long ago the collect ran.
     func testMacsAreJudgedAtTheirSnapshotDate() async throws {
         let profile = "fleetsnapshotdate"
+        // The stamp below is 06:00 on 1 November on this Mac; so is the check-in's 25 October.
+        let weekBefore = try utcText(ofLocal: 2026, 10, 25, hour: 6)
         let write = try makeWorkspace(profile, computers: """
             [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
-            "lastCheckIn":"2026-10-25T06:00:00Z","reportDate":"2026-10-25T06:00:00Z"}}]
+            "lastCheckIn":"\(weekBefore)","reportDate":"\(weekBefore)"}}]
             """)
         let store = FleetDeviceStore()
         await store.load(workspace: profile, rules: rules(days: 5), demoMode: false,

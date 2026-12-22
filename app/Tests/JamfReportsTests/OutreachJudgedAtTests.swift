@@ -43,14 +43,8 @@ final class OutreachJudgedAtTests: XCTestCase {
     }
 
     /// A check-in at this wall-clock time on this Mac, written as the UTC instant Jamf reports.
-    /// The snapshot's file name carries local time with no zone, so a fixture that wrote the
-    /// check-in in UTC would age a Mac by another number of days in another time zone.
     private func checkIn(day: Int, month: Int = 1, year: Int = 2025, hour: Int) throws -> String {
-        let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(
-            year: year, month: month, day: day, hour: hour)))
-        let formatter = ISO8601DateFormatter()
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter.string(from: date)
+        try utcText(ofLocal: year, month, day, hour: hour)
     }
 
     private func names(_ snapshot: StaleDeviceService.Snapshot, in tier: StaleDeviceService.Tier)

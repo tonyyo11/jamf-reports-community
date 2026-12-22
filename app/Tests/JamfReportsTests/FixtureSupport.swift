@@ -1,6 +1,22 @@
 import Foundation
 import XCTest
 
+// MARK: - Wall-clock instants
+
+/// A snapshot's file-name stamp (`computers_20261101T060000.json`) is local time with no zone, so
+/// a fixture that pairs it with a UTC instant written as a literal ages a Mac by another number
+/// of days in another time zone. This is the UTC `Z` text of the instant that is this wall-clock
+/// time on this Mac, which keeps the pair the same distance apart everywhere.
+func utcText(
+    ofLocal year: Int, _ month: Int, _ day: Int, hour: Int = 0, minute: Int = 0
+) throws -> String {
+    let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(
+        year: year, month: month, day: day, hour: hour, minute: minute)))
+    let formatter = ISO8601DateFormatter()
+    formatter.timeZone = TimeZone(identifier: "UTC")
+    return formatter.string(from: date)
+}
+
 // MARK: - Fixture resolution
 
 /// Shared fixture-resolution helper for the whole test target.

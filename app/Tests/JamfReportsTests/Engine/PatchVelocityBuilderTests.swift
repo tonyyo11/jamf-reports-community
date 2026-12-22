@@ -143,11 +143,13 @@ final class PatchVelocityBuilderTests: XCTestCase {
     // MARK: - daysTo50 crossing math
 
     func testDaysTo50CrossingMath() throws {
-        // Release 2026-01-01; crosses 50% on the 2026-01-11 sample → 10 days.
+        // Release 2026-01-01; crosses 50% on the 2026-01-11 sample → 10 days. The stamps are
+        // local time, so the release is noon on 1 January on this Mac.
         try writeSnapshot(stamp: "20260101T120000", [("1", "Firefox", 10, 100)])
         try writeSnapshot(stamp: "20260111T120000", [("1", "Firefox", 60, 100)])
 
-        let release = releaseRow(id: "1", title: "Firefox", iso: "2026-01-01T12:00:00Z")
+        let release = releaseRow(
+            id: "1", title: "Firefox", iso: try utcText(ofLocal: 2026, 1, 1, hour: 12))
         let result = PatchVelocityBuilder.compute(dataDir: tmpDir, releaseRows: [release])
         let firefox = try XCTUnwrap(velocity(result, id: "1"))
         XCTAssertEqual(firefox.daysTo50, 10)
