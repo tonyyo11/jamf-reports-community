@@ -239,7 +239,7 @@ final class CLIBridge {
                 process.executableURL = launchURL
                 process.arguments = arguments
                 if let cwd { process.currentDirectoryURL = cwd }
-                process.environment = environment
+                process.environment = Self.limiting(retriesFor: timeout, in: environment)
                 // Never the caller's terminal: `jamf-reports` started from a shell must not
                 // leave jamf-cli reading what the user types.
                 process.standardInput = FileHandle.nullDevice
@@ -360,7 +360,7 @@ final class CLIBridge {
                 process.executableURL = launchURL
                 process.arguments = arguments
                 if let cwd { process.currentDirectoryURL = cwd }
-                process.environment = environment
+                process.environment = Self.limiting(retriesFor: timeout, in: environment)
                 process.standardInput = FileHandle.nullDevice
 
                 let stdout = Pipe()

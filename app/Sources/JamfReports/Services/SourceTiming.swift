@@ -86,10 +86,20 @@ struct SourceTiming: Codable, Equatable, Sendable {
         /// False for a `read, not drained` body; nil when no body line named it.
         var drained: Bool?
         var retry: Int?
+        /// Milliseconds spent before the last attempt began: the silence of each attempt jamf-cli
+        /// gave up on and the pause after it (`SourceTimingParser.Notice`). `headersMs` and
+        /// `totalMs` are the last attempt's alone. Nil when no such retry was seen.
+        var retryWaitMs: Int?
 
         /// What the slowest-call choice and the card compare: the end of the body when known,
-        /// else the headers; nil is the least.
-        var elapsedMs: Int? { totalMs ?? headersMs }
+        /// else the headers, from the first request line, so a retried read counts the attempts
+        /// jamf-cli gave up on; nil is the least.
+        var elapsedMs: Int? {
+            (totalMs ?? headersMs).map {
+                let (sum, overflow) = $0.addingReportingOverflow(max(0, retryWaitMs ?? 0))
+                return overflow ? Int.max : sum
+            }
+        }
 
         /// A request nothing answered ranks above every answered call: it is the one a reader
         /// most needs to see, and it has no time to rank by.

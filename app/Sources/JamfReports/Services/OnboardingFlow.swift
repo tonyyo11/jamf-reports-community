@@ -1583,7 +1583,8 @@ final class OnboardingFlow {
             // A hostile DYLD_INSERT_LIBRARIES, SSL_CERT_FILE, or rogue
             // JAMF_CLI_* in the parent env could redirect or capture the
             // secret. Pin a minimal env before launch.
-            process.environment = CLIBridge.environmentForJamfCLI()
+            process.environment = CLIBridge.limiting(
+                retriesFor: timeout, in: CLIBridge.environmentForJamfCLI())
             process.standardInput = slaveHandle
             process.standardOutput = slaveHandle
             process.standardError = slaveHandle

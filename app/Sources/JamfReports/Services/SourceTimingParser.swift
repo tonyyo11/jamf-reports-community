@@ -186,6 +186,44 @@ enum SourceTimingParser {
                     totalMs: Int((seconds * 1000).rounded()))
     }
 
+    /// What a jamf-cli 1.40 retry notice says: the read it sent again, how long that attempt was
+    /// silent and the pause before the next one.
+    struct Notice: Equatable {
+        var method: String
+        var path: String
+        var silenceMs: Int
+        var pauseMs: Int
+    }
+
+    /// The most a call's retry wait adds up to, so one hostile line cannot overflow the sum.
+    static let maxWaitMs = 24 * 3600 * 1000
+
+    /// `no answer to METHOD PATH after D; sending it again in D (retry N of M)` (the text after
+    /// `no answer to `). The path is the request's without its query (a captured paged read
+    /// prints `/api/v4/computers-inventory` for a `?page=1&page-size=5` request), so it is
+    /// templated as the request line is and carries no page.
+    static func parseNotice(
+        _ text: Substring, basePaths: [[String]] = [], start: PathStart? = nil
+    ) -> Notice? {
+        let tokens = text.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: false)
+        guard tokens.count == 3, methods.contains(tokens[0]), tokens[1].hasPrefix("/"),
+              tokens[2].hasPrefix("after "),
+              let target = target(
+                of: Substring("http://h" + tokens[1]), basePaths: basePaths, start: start)
+        else { return nil }
+        let rest = tokens[2].dropFirst("after ".count)
+        let halves = rest.components(separatedBy: "; sending it again in ")
+        guard halves.count == 2, let silence = goSeconds(halves[0][...]) else { return nil }
+        let tail = halves[1].components(separatedBy: " (retry ")
+        guard tail.count == 2, let pause = goSeconds(tail[0][...]), tail[1].hasSuffix(")")
+        else { return nil }
+        let counts = tail[1].dropLast().components(separatedBy: " of ")
+        guard counts.count == 2, counts.allSatisfy({ isDigits($0[...]) }) else { return nil }
+        return Notice(
+            method: String(tokens[0]), path: target.path, silenceMs: Int((silence * 1000).rounded()),
+            pauseMs: Int((pause * 1000).rounded()))
+    }
+
     /// `--- waited D for the gateway rate-limit window` → D in seconds.
     static func parseWaited(_ text: Substring) -> Double? {
         let suffix = " for the gateway rate-limit window"

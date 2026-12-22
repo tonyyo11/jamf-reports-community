@@ -202,3 +202,52 @@ OTHER), percentUsed, fileVault2State, fileVault2ProgressPercent, lvmManaged}}` i
 Pro API schema, not captured. The app keeps `id`, `udid`, each certificate's `expirationDate`,
 `identity`, `lifecycleStatus` and `certificateStatus`, account counts, and the first `BOOT`
 partition's size and percent used with the boot drive's free space.
+
+`pro action-logs list|get|devices --output json` (1.40.0, Jamf Pro 11.34.1 NFR server with one
+action log; not read by the app yet, epic 390). Every name, id, serial and management id below
+is made up. `list` prints a bare array of `{id, createdTime, requestor{type, id, name},
+actionType, target{type, id, name, deviceClass, deviceCount}, status}` (jamf-cli unwraps the
+API's `{totalCount, results}`; `--all` asks 2000 a page). `get <id>` prints one object: the same
+keys plus `statusSummary{completed, failed, pending, canceled}`, which are counters kept on the
+action, not counted from the device rows. `devices <id>` prints a bare array of `{deviceName,
+deviceClass, deviceId, deviceType, deviceModel, serialNumber, managementId, outcome}`. All ids are
+strings, `createdTime` is ISO 8601 with milliseconds.
+
+    {"id": "7", "createdTime": "2026-11-27T11:48:24.911Z",
+     "requestor": {"type": "USER", "id": "3", "name": "Alex Torres"},
+     "actionType": "DELETE",
+     "target": {"type": "DEVICES", "id": "12", "name": "Lab Mac 04",
+                "deviceClass": "COMPUTER", "deviceCount": 1},
+     "status": "COMPLETED"}
+    statusSummary: {"completed": 1, "failed": 0, "pending": 0, "canceled": 0}
+    device row:    {"deviceName": "Lab Mac 04", "deviceClass": "COMPUTER", "deviceId": "12",
+                    "deviceType": "MACOS", "deviceModel": "VirtualMac2,1",
+                    "serialNumber": "C02EXAMPLE01",
+                    "managementId": "11111111-2222-3333-4444-555555555555",
+                    "outcome": "COMPLETED"}
+
+The 11.34.1 server printed none of the 11.35 additions, and only `COMPLETED` was seen, so the rest
+is read from the spec (`specs/JamfProAPI.yaml` at jamf-cli v1.40.0, schemas `ActionLog*V1`), not
+from a response:
+- `actionType`: `DELETE`, `WIPE`, `LOCK`, `UNMANAGE`.
+- Action `status`: `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`, `MIXED`, `CANCELED`,
+  `AWAITING_APPROVAL`, `NOT_EXECUTED`. A device row's `outcome` has the same set without `MIXED`.
+- `statusSummary` gains `processing`, `awaitingApproval` and `notExecuted` (seven counters).
+- `get` adds `decidedBy[]` (the accounts that approved or denied it through Change Approval, each
+  `{type, id, name}`, `type` `USER`, `API_CLIENT` or `SYSTEM`; empty when no approval was needed)
+  and `failureReason` (a string, set on `NOT_EXECUTED` and on a part-executed action).
+- A device row adds `deviceSiteId` (a string, `"-1"` for no site). `deviceId`, `deviceModel`,
+  `deviceType` (`IOS`, `APPLE_TV`, `MACOS`, `WATCH`, `VISION_PRO`), `managementId` and
+  `serialNumber` may be null; `target.type` is `DEVICES`, `SMART_GROUP`, `STATIC_GROUP`,
+  `ADVANCED_SEARCH`, `SEARCH`, `OTHER` or `UNKNOWN`, and `target.name`, `id` and `deviceCount` may
+  be null. `deviceClass` is `COMPUTER` or `DEVICE`.
+- The spec marks `decidedBy` and `deviceSiteId` required, so an 11.35 server should always print
+  them; the 11.34.1 server printed neither, so a reader treats both as optional.
+
+Access: the commands need the View Event Logs privilege and a full administrator, and the API
+refuses a request made in a site context. A login without the privilege exited 5 with the hint
+`Required privilege(s): View Event Logs` (the NFR restricted profile; the cause, privilege or site,
+is not separable from the error). On a Platform gateway profile jamf-cli refuses every subcommand
+(`pro action-logs --help`: outside the published API, not declared by the gateway's Jamf Pro
+11.33.0, so exit 8 in the app's reading of a refusal); only a classic Jamf Pro login serves it.
+That refusal was read from the help text, not run.
