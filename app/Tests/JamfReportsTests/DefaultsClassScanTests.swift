@@ -2,7 +2,7 @@ import XCTest
 @testable import JamfReports
 
 /// Every read and write of the app's preferences goes through `AppSupport.defaults`: the
-/// standard preferences in the app, and a file of the test process's own under test. Every
+/// standard preferences in the app, and the test process's own, held in memory, under test. Every
 /// `swift test` on a Mac shares one preferences domain (the test tool's), so a test that set a
 /// key there changed what a run in another checkout read. A count must equal its allowance: a
 /// new site takes `AppSupport.defaults`, and is listed here only with the reason it needs the
@@ -76,9 +76,9 @@ final class DefaultsClassScanTests: XCTestCase {
 
     /// The allowed sites, each with the reason it needs the shared domain.
     private static let allowedInTests: [String: Int] = [
-        // One proves the process-own file is not the shared one; the other puts the "import done"
-        // flag in this process's argument domain, as a run in another checkout would leave it in
-        // the shared domain, to show the apply does not read it.
+        // One proves the process's own preferences are not the shared ones; the other puts the
+        // "import done" flag in this process's argument domain, as a run in another checkout
+        // would leave it in the shared domain, to show the apply does not read it.
         "JamfReportsTests/ApplyAutomationPolicyImportTests.swift": 2,
     ]
 
@@ -93,6 +93,26 @@ final class DefaultsClassScanTests: XCTestCase {
         let own = AppSupport.makeDefaults(underTest: true)
         XCTAssertFalse(own === UserDefaults.standard)
         XCTAssertTrue(own.bool(forKey: ScheduleImport.defaultsKey))
+        // Held in memory, so what a test sets is what it reads back: nothing reaches a file or the
+        // preferences daemon between the two, and no other domain adds a key.
+        XCTAssertEqual(Set(own.dictionaryRepresentation().keys), [ScheduleImport.defaultsKey])
         XCTAssertFalse(AppSupport.defaults === UserDefaults.standard)
+        // The one every test reads, not only a fresh one from `makeDefaults`.
+        XCTAssertTrue(AppSupport.defaults is InMemoryDefaults)
+    }
+
+    /// `register(defaults:)` stops the test store (a default there would read differently from
+    /// a real suite), so no file may call it where a test could reach it.
+    func testNothingRegistersDefaults() throws {
+        for folder in ["Sources/JamfReports", "Tests"] {
+            let root = Self.app.appendingPathComponent(folder, isDirectory: true)
+            let files = try XCTUnwrap(FileManager.default.enumerator(
+                at: root, includingPropertiesForKeys: nil))
+            for case let url as URL in files where url.pathExtension == "swift" {
+                if url.lastPathComponent == "DefaultsClassScanTests.swift" { continue }
+                let text = try String(contentsOf: url, encoding: .utf8)
+                XCTAssertFalse(text.contains(".register(defaults:"), url.lastPathComponent)
+            }
+        }
     }
 }
