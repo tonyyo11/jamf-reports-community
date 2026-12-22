@@ -3,7 +3,8 @@ import XCTest
 @testable import JamfReports
 
 /// The guard against a reader that never calls `FleetScope` (spec Risk 1). Every source file that
-/// names a device snapshot kind is listed here, tagged: `unfiltered` for a reader that must see
+/// names a device snapshot kind, by its quoted name or through `computersKinds` or
+/// `complianceKinds`, is listed here, tagged: `unfiltered` for a reader that must see
 /// every device (collect planning, history, enrollment findings, name-only mentions), `scoped`
 /// for a reader whose figures follow the scope, or `pending` for one that should and does not
 /// yet (empty since Step 10). A new reader fails this test until someone classifies it.
@@ -28,12 +29,14 @@ final class FleetScopeReaderScanTests: XCTestCase {
         "Engine/ReportEngine+SecurityCloud.swift": "a jamf-cli command, not a snapshot read",
         "Engine/ReportEngine+SiteScope.swift": "SiteScope compares the unfiltered rows",
         "Models/DemoData+Security.swift": "the demo audit findings name the category \"security\"; it reads no snapshot; the demo fleet is scoped in `DemoData+FleetScope`",
+        "Models/HardwareEncryption.swift": "an index of every Mac's hardware-encryption answer by serial or name; the readers that count Macs look their rows up in it after they keep them",
         "Services/ConfigDoctorService.swift": "diagnostics: compares the whole `computers` and `ea-results` lists with each other, never a figure the scope changes",
         "Services/DDMDeviceStatusService.swift": "the DDM screen's enabled and total sit beside the per-device scan lists, which Decision 7 keeps over every Mac; a kept total would disagree with its own list",
         "Services/EAParseHealthService.swift": "class A: ea-results rows carry the device name only, whole fleet (Decision 4)",
         "Services/PeriodEAReader.swift": "class A: dated ea-results snapshots, whole fleet (Decision 4)",
         "Services/RiskScoringService.swift": "class A: ea-results agent rows, whole fleet; the per-device score reads one record, not a count (Decision 4)",
         "Models/DemoData+Admin.swift": "names the kinds for the Sources demo",
+        "Models/EnrollmentSafetyNet.swift": "enrollment finding keeps unmanaged Macs",
         "Models/JamfCLIAuthMethod.swift": "names an auth method",
         "Models/ManagementFacts.swift": "a JSON section name",
         "Models/ProtectAgentHealth.swift": "a display noun",
@@ -90,6 +93,8 @@ final class FleetScopeReaderScanTests: XCTestCase {
     private static let kinds = [
         "\"computers\"", "\"computers-list\"", "\"computers_list\"", "\"computers-inventory\"",
         "\"device-compliance\"", "\"ea-results\"", "\"mobile-devices-list\"", "\"security\"",
+        // The name sets of those kinds: a reader that takes its kind from one names no literal.
+        "computersKinds", "complianceKinds",
     ]
 
     private var sources: URL {

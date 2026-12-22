@@ -713,6 +713,8 @@ private func scheduledRunSingleBody(
                     config: routingConfig, profile: profile, workspace: workspace,
                     recorder: recorder, now: runStart
                 )
+            } else if let held = ScheduledRunSignals.alertsHeldLine(config: routingConfig) {
+                recorder?.record(held)
             }
             ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
             finish(outcome)
@@ -831,6 +833,9 @@ private func scheduledRunSingleBody(
                 config: config, profile: profile, workspace: workspace, recorder: recorder,
                 now: runStart
             )
+        } else if mode != .jamfCLIOnly,
+                  let held = ScheduledRunSignals.alertsHeldLine(config: config) {
+            recorder?.record(held)
         }
         ScheduledRunSignals.recordConfigHealth(profile: profile, recorder: recorder)
         finish(

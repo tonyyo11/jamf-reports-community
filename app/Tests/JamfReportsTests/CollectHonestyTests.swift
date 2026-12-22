@@ -847,6 +847,62 @@ final class CollectHonestyTests: XCTestCase {
             "jamf-cli-only generates from cache: its summary is not just produced")
     }
 
+    /// A write that fails after this run wrote the summary (the early one, the collect's, an
+    /// overlay rewrite, generate's rebuild) leaves this run's own file on disk, so its alerts run.
+    /// A stand-down after a write is still a run with nothing new to alert on.
+    func testAScheduledFullRunKeepsAlertsWhenAWriteFailsAfterItsOwn() {
+        for written in [ReportEngine.earlySummaryWrittenLine,
+                        "\(ReportEngine.summaryWrittenMarker)summary_2026-12-22.json — trend chart"] {
+            let failedLater = CollectHonestyWatcher()
+            failedLater.observe(written)
+            failedLater.observe("\(ReportEngine.summaryNotWrittenMarker) disk full")
+            XCTAssertTrue(
+                ScheduledRunSignals.evaluatesAlertsAfterFullRun(
+                    mode: .jamfCLIFull, honesty: failedLater),
+                "this run wrote the file the alerts read: \(written)")
+            let failedFirst = CollectHonestyWatcher()
+            failedFirst.observe("\(ReportEngine.summaryNotWrittenMarker) disk full")
+            failedFirst.observe(written)
+            XCTAssertTrue(
+                ScheduledRunSignals.evaluatesAlertsAfterFullRun(
+                    mode: .jamfCLIFull, honesty: failedFirst),
+                "a later write that landed makes the file this run's: \(written)")
+            let stood = CollectHonestyWatcher()
+            stood.observe(written)
+            stood.observe(ReportEngine.standDownLine(reason: "[info] peer collected recently"))
+            XCTAssertFalse(
+                ScheduledRunSignals.evaluatesAlertsAfterFullRun(mode: .jamfCLIFull, honesty: stood))
+        }
+    }
+
+    /// The three places that start a metric alert evaluation are the three this class knows:
+    /// the scheduled snapshot-only run, the scheduled full run (gated on the function above) and
+    /// the included CLI's collect. A fourth, or the full run's gate put back to a stand-down
+    /// check, fails here; each hold says so in the run log through `alertsHeldLine`.
+    func testEveryAlertEvaluationSiteIsGatedAndSaysWhenItHolds() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let headless = try String(
+            contentsOf: sources.appendingPathComponent("App/HeadlessRun.swift"), encoding: .utf8)
+        let signals = try String(
+            contentsOf: sources.appendingPathComponent("Services/ScheduledRunSignals.swift"),
+            encoding: .utf8)
+        let evaluation = #"ScheduledRunSignals\.notifyMetricAlerts\("#
+        XCTAssertEqual(try RunActivityCallerScanTests.calls(evaluation, in: headless), 2)
+        XCTAssertEqual(try RunActivityCallerScanTests.calls(evaluation, in: signals), 1)
+        XCTAssertEqual(
+            try RunActivityCallerScanTests.calls(
+                #"if ScheduledRunSignals\.evaluatesAlertsAfterFullRun\(mode: mode, honesty: honesty\) "#
+                    + #"\{\s+await ScheduledRunSignals\.notifyMetricAlerts\("#, in: headless), 1,
+            "the full run asks the function before it evaluates")
+        let held = #"alertsHeldLine\(config:"#
+        XCTAssertEqual(try RunActivityCallerScanTests.calls(held, in: headless), 2)
+        XCTAssertEqual(
+            try RunActivityCallerScanTests.calls(held, in: signals), 2,
+            "the definition and the CLI collect's hold")
+    }
+
     // MARK: - I1: the included CLI answers to the same gate
 
     /// `wiki/07-Command-Line` presents `jamf-reports collect` as a supported way

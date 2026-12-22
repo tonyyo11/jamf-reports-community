@@ -329,18 +329,49 @@ final class HardwareEncryptionTests: XCTestCase {
         XCTAssertEqual(HardwareEncryption.index(dataDir: root, for: stricter).count, 6)
     }
 
+    /// Writes one `computers` row for serial `NEW1` at `relative` below the data folder.
+    private func putNewerComputer(_ relative: String, in root: URL) throws {
+        let url = root.appendingPathComponent(relative)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONSerialization.data(
+            withJSONObject: [computer(serial: "NEW1", appleSilicon: true)]).write(to: url)
+    }
+
     /// The index comes from the file the inventory pick takes, the newest across the spellings:
     /// a newer `computers-list` file wins over the older one in `computers/`, so one file does not
     /// decide who counts while another measures them.
     func testIndexFromDiskReadsTheNewestFileAcrossSpellings() throws {
         let root = try dataDir(withComputers: "computers-v4/computers-v4.json")
         defer { try? FileManager.default.removeItem(at: root) }
-        let newer = root.appendingPathComponent("computers-list", isDirectory: true)
-        try FileManager.default.createDirectory(at: newer, withIntermediateDirectories: true)
-        try Data("[]".utf8).write(
-            to: newer.appendingPathComponent("computers-list_20261002T090000.json"))
+        try putNewerComputer("computers-list/computers-list_20261002T090000.json", in: root)
+        XCTAssertEqual(HardwareEncryption.index(dataDir: root, for: hardwareRule), ["s:NEW1": true],
+                       "the newer file's one row, none of the older file's")
+    }
+
+    /// A flat file in the data folder is a snapshot too.
+    func testIndexFromDiskReadsANewerFlatFile() throws {
+        let root = try dataDir(withComputers: "computers-v4/computers-v4.json")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try putNewerComputer("computers_list_20261002T090000.json", in: root)
+        XCTAssertEqual(HardwareEncryption.index(dataDir: root, for: hardwareRule), ["s:NEW1": true])
+    }
+
+    /// A newest file that cannot be read is not stepped over for an older one, and the refusal is
+    /// recorded under the spelling the pick carried.
+    func testARefusedNewestFileLeavesNoIndexAndIsRecorded() throws {
+        let root = try dataDir(withComputers: "computers-v4/computers-v4.json")
+        BoundedFile.resetSizeRefusals()
+        defer {
+            BoundedFile.resetSizeRefusals()
+            try? FileManager.default.removeItem(at: root)
+        }
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("computers-list/computers-list_20261002T090000.json"),
+            withIntermediateDirectories: true)
         XCTAssertTrue(HardwareEncryption.index(dataDir: root, for: hardwareRule).isEmpty,
-                      "the newer, empty file is the inventory; the older rows are not read")
+                      "the older rows are not read as a fallback")
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["computers-list"])
     }
 
     func testIndexFromDiskReadsTheNewestComputersSnapshotWhenTheRuleIsOn() throws {
