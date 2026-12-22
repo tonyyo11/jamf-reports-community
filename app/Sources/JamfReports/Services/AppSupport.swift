@@ -41,10 +41,11 @@ enum AppSupport {
 
     /// The preferences the app and its tick share on one Mac: the stored automation policy, the
     /// schedule-import flag and every setting the app keeps. The standard preferences in the
-    /// app. A test process gets a file of its own in the temporary folder, because every
-    /// `swift test` on a Mac shares the test tool's preferences domain and a run in another
-    /// checkout could set a value under a test that is running. Every read and write of the
-    /// app's preferences goes through this one (`DefaultsClassScanTests` pins it).
+    /// app. A test process gets its own, held in memory (`InMemoryDefaults`): every `swift test`
+    /// on a Mac shares the test tool's preferences domain, so a run in another checkout could set
+    /// a value under a test that is running, and a file of the process's own was read back stale
+    /// on CI. Every read and write of the app's preferences goes through this one
+    /// (`DefaultsClassScanTests` pins it).
     /// `nonisolated(unsafe)`: UserDefaults is documented thread-safe, but the SDK has not
     /// marked it Sendable.
     nonisolated(unsafe) static let defaults = makeDefaults(
@@ -53,11 +54,15 @@ enum AppSupport {
     /// Split from `defaults` so a test can reach the branch the app takes.
     static func makeDefaults(underTest: Bool) -> UserDefaults {
         guard underTest else { return .standard }
-        // Only a suite named by an absolute path keeps its file out of the user's Preferences
-        // folder.
+        // The suite name only binds what `InMemoryDefaults` does not override, and a name that is
+        // an absolute path keeps even that file out of the user's Preferences folder.
         let path = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-defaults-\(UUID().uuidString)").path
-        guard let suite = UserDefaults(suiteName: path) else { return .standard }
+        // Stops rather than falls back: a test on the standard preferences reads and removes the
+        // Mac's real values, and a filtered run skips the scan that would notice.
+        guard let suite = InMemoryDefaults(suiteName: path) else {
+            preconditionFailure("InMemoryDefaults(suiteName:) returned nil under test")
+        }
         // A Mac that has launched the app has run the legacy import. A test that wants it clears
         // the flag and names its own agents folder, so none reads or removes the real one.
         suite.set(true, forKey: ScheduleImport.defaultsKey)
