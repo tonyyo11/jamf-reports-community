@@ -10,7 +10,12 @@ final class OlderFileRefusalTests: XCTestCase {
     private var root: URL!
     private var data: URL { root.appendingPathComponent("data", isDirectory: true) }
 
+    /// The log buffer outlives a test and file names repeat across them, so only lines written
+    /// since this test began can show that it named a day.
+    private var startedAt = Date()
+
     override func setUp() {
+        startedAt = Date()
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("jrc-older-refusal-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
@@ -50,7 +55,7 @@ final class OlderFileRefusalTests: XCTestCase {
 
     private func logged(containing text: String) -> Bool {
         LogBuffer.shared.snapshot(minLevel: .debug, limit: 4000).contains {
-            $0.message.contains(text)
+            $0.date >= startedAt && $0.message.contains(text)
         }
     }
 
@@ -137,6 +142,61 @@ final class OlderFileRefusalTests: XCTestCase {
         XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["computers"])
     }
 
+    /// The MSCP series reads every day's file: Tuesday's is named, and the kind is not refused
+    /// while Wednesday's, the newest, was read.
+    func testTheMSCPSeriesNamesAnOlderOversizedDayWithoutRefusingTheKind() throws {
+        try write("ea-results", monday)
+        try oversized("ea-results", tuesday)
+        try write("ea-results", wednesday)
+        _ = MSCPChartDataBuilder.buildAllSeries(
+            baselines: [ComplianceBaselineConfig(
+                name: "STIG", failuresCountColumn: "stig", ruleCount: nil)],
+            dataDir: data, summaries: [])
+        XCTAssertEqual(BoundedFile.allSizeRefusals, [], "Tuesday is not the newest day")
+        XCTAssertTrue(skippedDayIsNamed("ea-results", tuesday))
+    }
+
+    /// The trend summaries: an older oversized day is skipped by name, the newest is the kind's.
+    func testTheTrendSummariesNameAnOlderOversizedSummaryAndRecordOnlyTheNewest() throws {
+        let folder = root.appendingPathComponent("snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func summary(_ day: String) -> URL { folder.appendingPathComponent("summary_\(day).json") }
+        func sparse(_ url: URL) throws {
+            XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: nil))
+            let handle = try FileHandle(forWritingTo: url)
+            try handle.truncate(atOffset: UInt64(BoundedFile.limit(for: url) + 1))
+            try handle.close()
+        }
+        let valid = Data(#"{"date":"2026-11-23","totalDevices":1}"#.utf8)
+        try valid.write(to: summary("2026-11-23"))
+        try sparse(summary("2026-11-24"))
+        try Data(#"{"date":"2026-11-25","totalDevices":1}"#.utf8).write(to: summary("2026-11-25"))
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        XCTAssertEqual(report.loadSummarySnapshots().skipped, 1)
+        XCTAssertEqual(BoundedFile.allSizeRefusals, [], "Tuesday is not the newest day")
+        try sparse(summary("2026-11-26"))
+        _ = report.loadSummarySnapshots()
+        XCTAssertEqual(BoundedFile.allSizeRefusals.count, 1, "the newest day is recorded")
+    }
+
+    /// The stale-age history reads each day's compliance file: Tuesday's is named and the kind is
+    /// not refused, as Monday's file stands in for it.
+    func testTheStaleAgeHistoryNamesAnOlderOversizedDayWithoutRefusingTheKind() throws {
+        func compliance(_ stamp: String) throws {
+            try write("device-compliance", stamp, """
+                [{"name":"Mac","serial":"S1","managed":true,"stale":false,\
+                "days_since_contact":"3"}]
+                """)
+        }
+        try compliance(monday)
+        try oversized("device-compliance", tuesday)
+        try compliance(wednesday)
+        _ = TrendStore.snapshotStaleAges(
+            days: ["2026-11-24"], rule: StaleRule(days: 30), dataDir: data)
+        XCTAssertEqual(BoundedFile.allSizeRefusals, [], "Tuesday is not the newest day")
+        XCTAssertTrue(skippedDayIsNamed("device-compliance", tuesday))
+    }
+
     func testTheCoverageDriftWalkNamesAnOlderOversizedDayAndRecordsOnlyTheNewest() throws {
         try write("ea-results", monday, "[]")
         try oversized("ea-results", tuesday)
@@ -172,6 +232,16 @@ final class OlderFileRefusalTests: XCTestCase {
         XCTAssertNil(ProtectAgentHealthLoader.firstSeen([9, 9, 9], in: dir, now: Date()))
         XCTAssertEqual(BoundedFile.allSizeRefusals, [])
         XCTAssertTrue(skippedDayIsNamed("protect-installer", tuesday))
+    }
+
+    /// The newest day of the installer history is the kind's: it is recorded as before.
+    func testTheInstallerHistoryRecordsAnOversizedNewestDay() throws {
+        try write("protect-installer", monday, "[]")
+        try write("protect-installer", tuesday, "[]")
+        try oversized("protect-installer", wednesday)
+        let dir = data.appendingPathComponent("protect-installer", isDirectory: true)
+        _ = ProtectAgentHealthLoader.firstSeen([9, 9, 9], in: dir, now: Date())
+        XCTAssertEqual(BoundedFile.allSizeRefusals.map(\.kind), ["protect-installer"])
     }
 
     func testTheBackfillOfSchoolDevicesNamesAnOversizedDayWithoutRefusingTheKind() throws {

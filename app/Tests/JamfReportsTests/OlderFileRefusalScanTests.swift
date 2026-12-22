@@ -41,4 +41,29 @@ final class OlderFileRefusalScanTests: XCTestCase {
             XCTAssertEqual(found, expected, "\(path): logged reads that name `record:`")
         }
     }
+
+    /// A walker's `record:` is `false`, a comparison with the kind's newest file, or the
+    /// caller's own flag: never the literal `true`, which is the bug the argument exists to end.
+    func testNoWalkerPassesTheLiteralTrue() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports", isDirectory: true)
+        let argument = try NSRegularExpression(
+            pattern: #"BoundedFile\.(?:readLogged|readSnapshotLogged|readLoggedResult)\("#
+                + #"(?:[^()]|\([^()]*\))*?record:\s*([^\n]*)"#)
+        var seen = 0
+        for path in Self.walkers.keys.sorted() {
+            let text = try String(
+                contentsOf: sources.appendingPathComponent(path), encoding: .utf8)
+            for match in argument.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                let rest = String(text[Range(match.range(at: 1), in: text)!])
+                    .trimmingCharacters(in: .whitespaces)
+                seen += 1
+                XCTAssertTrue(
+                    rest.hasPrefix("false") || rest.contains("==") || rest.hasPrefix("record"),
+                    "\(path): `record: \(rest)`")
+            }
+        }
+        XCTAssertEqual(seen, Self.walkers.values.reduce(0, +), "every site was read")
+    }
 }
