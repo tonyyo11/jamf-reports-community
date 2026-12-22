@@ -142,4 +142,58 @@ and mobile device inventory commands completes its allowed values in the shell (
 completion output. The other change bumps the Go MCP SDK used by `jamf-cli mcp`, which the app
 does not run. No command or flag is renamed, and output shapes, exit codes and error wording of
 the commands the app runs are unchanged. The catalog was not regenerated for this release: the
-fixture stays `commands-1.38.0.json` and `.jamf-cli-tracked-version` stays at v1.38.0.
+fixture stays `commands-1.38.0.json`.
+
+**v1.40.0 (2026-12-22) — Timeout flags, a timed-out read is sent again, Jamf Pro 11.35.** No
+command, flag, output shape or exit code the app runs changed; one behaviour needs a decision
+(below). `--timeout` (`JAMF_CLI_TIMEOUT`, 10 s to 30 m, default 120 s) is how long one request
+waits for the server to start answering; a write waits 200 s, or `--timeout` when that is longer.
+`--timeout-retries` (`JAMF_CLI_TIMEOUT_RETRIES`, 0 to 5, default 2) is how many times a GET, HEAD
+or OPTIONS that timed out is sent again, 5 s then 10 s later. A write is never sent again, and
+neither is a page of an `--all` walk, which still halves its page size. Both flags apply to `pro`
+and `platform` commands and the gateway-served `security` ones; Protect, School and Security
+Cloud's direct commands keep their 60 s whole-request limit. Four things the app can see:
+- The wait is per request, not per command, and covers only the response headers. A request that
+  times out every time costs 3 x 120 s plus the 5 s and 10 s pauses, 375 s, before jamf-cli stops;
+  a 429 or a 504 retry has a budget of its own and adds to that. The Platform client lost its
+  whole-request limit, so a body that stalls after its headers is bounded by nothing but the
+  caller's own limit (the Pro client already behaved so).
+- Each retry prints one stderr line, `no answer to GET <path> after 2m0s; sending it again in 5s
+  (retry 1 of 2)` (`--quiet` silences it). No app reader matches it: `StderrSignalWatcher` and
+  `FailureCause.mentionsTimeout` look for other words. Under `-v` the request line prints once,
+  the notice follows, and the `<--` line carries only the last attempt's time, so Source timing
+  reads a read that waited 15 s before it was answered as one call of a few milliseconds with no
+  retry, and counts the notice as a log line it did not read.
+- A request that never answers still ends with exit 1 and the error `the server did not answer in
+  time: ... timeout awaiting response headers after 2m0s`, so `FailureCause.serverTimeoutMarker`
+  still matches. A read that answers on a later attempt exits 0.
+- The app runs every child with the defaults: `CLIBridge.jamfCLIAllowedEnvKeys` passes only the
+  proxy variables, so a `JAMF_CLI_TIMEOUT` in the user's shell never reaches it.
+
+The app's limits against 375 s: the 60 min collect kind limit and the 2 h backup limit are far
+above it, and the 60 s probes (`ConnectionCheck`, `JamfCLIProbe`, the token probe, the Security
+Cloud check) end before jamf-cli's first 120 s, as before. Four 180 s limits do not:
+`serverHealthTimeout` (server-health, deployment-health and `jamf-pro-version` calls, and Source
+timing's call of them), `deviceCallTimeout` and `patchDefinitionTimeout` (per-device scan and
+patch-definition calls) and `deviceDetailTimeout` (the `pro device` lookup). Their 180 s was
+chosen so jamf-cli's own error, at 120 s, arrives first. With the retry the second attempt starts
+at 125 s, so the app stops the call mid-retry: it is recorded as `exitCodeTimedOut` ("timed out
+and was stopped"), not as exit 1 with `FailureCause.serverTimeoutHint`. Both count as a timeout
+for the streaks and the backoff; the call can no longer fail earlier than 180 s. Whether to give
+these four limits room, or to turn the retry off for them, is a design call recorded in the
+decision log, not made here.
+
+Jamf Pro 11.35 and the Platform SDK 1.14.0 specs add 19 catalog rows (1,817) and drop none:
+`pro action-logs` (list, get, devices), `pro directory-cache` (list, group, user),
+`pro sso-flow-protocols` (list, patch), `pro remote-administration list`,
+`pro team-viewer-remote-administration sessions-create` (the TeamViewer paths moved from
+`/preview` to `/v1`), `security security-devices` (search, group, group-assignment) and
+`platform audit list-transactions`. The only flag a catalog row gains is `--division-id` on
+`pro groups list`; the other changed generated files are help text (`--section` and `--sort` now
+show flags, as in 1.39.0). `pro backup` writes four more resource folders (`action-logs`,
+`directory-cache`, `remote-administration`, `sso-flow-protocols`), which `CLIBridge.backup`
+counts as files in `manifest.json` like any other, and `computer-inventory-collection-settings`
+and `jamf-pro-account-preferences` lose their older-version fallback path in that backup. The
+catalog fixture stays `commands-1.38.0.json`. Run against a 1.40.0 capture, `CLIHelpContractTests`
+passes whole and `CommandCatalogTests` fails only its row count (1,817, not 1,798), so every
+command and flag the app builds exists in 1.40.0.
