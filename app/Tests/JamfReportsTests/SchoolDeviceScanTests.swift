@@ -57,6 +57,7 @@ final class SchoolDeviceScanTests: XCTestCase {
             [ -f "\(try dataDir.path)/state/school-device-detail.last" ] && echo yes >> "$A/stamped"
             [ -f "$f.sleep" ] && exec sleep 30
             [ -f "$f.delay" ] && sleep "$(cat "$f.delay")"
+            [ -f "$f.stderr" ] && cat "$f.stderr" >&2
             code=0; [ -f "$A/all.exit" ] && code=$(cat "$A/all.exit")
             [ -f "$f.exit" ] && code=$(cat "$f.exit")
             if [ -f "$f" ]; then cat "$f"; else printf \
@@ -310,6 +311,20 @@ final class SchoolDeviceScanTests: XCTestCase {
         XCTAssertFalse(calls().contains { $0.contains("auth token") })
         XCTAssertEqual(try stateStore.lastFailureExitCode(for: ReportEngine.schoolDeviceDetailKind), 3)
         XCTAssertTrue(has(lines, "[warn] school-device-detail not written: a device call exited 3"))
+        XCTAssertTrue(try WorkspaceStore.lastFailureRepeatsOnRetry(
+            ReportEngine.schoolDeviceDetailKind, in: stateStore), "a bare exit 3 is a rejection")
+    }
+
+    /// An exit 3 whose only sign of a network failure is on stderr is not a rejected sign-in:
+    /// the next run tries the scan again, not after the credentials change.
+    func testExitThreeFromAnUnreachableServerIsNotARejectedSignIn() async throws {
+        try answer("dev-u2", "")
+        try answer("dev-u2.exit", "3")
+        try answer("dev-u2.stderr", "Error: dial tcp: lookup school.example: no such host")
+        _ = try await runStep(deviceList(udids(10)))
+        let kind = ReportEngine.schoolDeviceDetailKind
+        XCTAssertEqual(try stateStore.cause(for: kind)?.kind, .serverUnreachable)
+        XCTAssertFalse(try WorkspaceStore.lastFailureRepeatsOnRetry(kind, in: stateStore))
     }
 
     /// Row: zero devices.

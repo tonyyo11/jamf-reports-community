@@ -47,6 +47,9 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
     /// `.overdue` (nothing ran, so there is no code) and for older status
     /// records written without one.
     let lastRunExitCode: Int32?
+    /// Why the failing run failed, when it recorded a cause; nil for an older record, for a
+    /// failure with no cause the app can name, and for `.overdue`.
+    let lastRunCause: RunFailureCause?
     /// Why the schedule can never run (the product guard's refusal), for a `.failing` issue that
     /// has no run record to explain it.
     let reason: String?
@@ -60,6 +63,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         expectedFire: Date?,
         lastRunFinishedAt: Date?,
         lastRunExitCode: Int32? = nil,
+        lastRunCause: RunFailureCause? = nil,
         reason: String? = nil
     ) {
         self.label = label
@@ -70,7 +74,53 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         self.expectedFire = expectedFire
         self.lastRunFinishedAt = lastRunFinishedAt
         self.lastRunExitCode = lastRunExitCode
+        self.lastRunCause = lastRunCause
         self.reason = reason
+    }
+
+    /// The failing run's cause in plain words: the recorded cause, else the exit code's, else
+    /// nil (a record that carried neither).
+    func failureCauseText(operation: String) -> String? {
+        lastRunCause?.text(operation: operation)
+            ?? lastRunExitCode.map { CLIBridge.explainExit($0, operation: operation) }
+    }
+
+    /// The sentence under a schedule's row on the Automation screen.
+    var rowDetail: String {
+        let last = lastRunFinishedAt.map {
+            L("last run \(Localization.relative($0))")
+        } ?? L("no run recorded")
+        switch kind {
+        case .overdue:
+            let when = expectedFire.map {
+                Localization.relative($0)
+            } ?? L("on schedule")
+            let overdue = L("Should have run \(when) — \(last).")
+            return reason.map { "\(overdue) \($0)" } ?? overdue
+        case .failing:
+            // Name the CAUSE when the run recorded one, else what its exit code says (#213: the
+            // row could previously only ever say "reported failure", leaving the operator with
+            // nowhere to go). Falls back to the original wording for status records written
+            // with neither.
+            if let reason { return withRerunHint(reason) }
+            let cause = failureCauseText(operation: L("Last run")).map { "\($0) (\(last))." }
+                ?? L("Last run reported failure — \(last).")
+            return withRerunHint(cause)
+        case .warning:
+            return reason ?? ""
+        case .tickerDisabled:
+            return L("Scheduled runs are paused until \"Allow in the Background\" is turned on for JamfReports in Login Items.")
+        }
+    }
+
+    /// One sentence for a MANAGED failing row: a manual backup/report run from
+    /// another screen writes no status artifact under this schedule's label, so
+    /// it deliberately does not clear the failing state (that anti-masking
+    /// behavior is correct). Users try it anyway — point them at "Run now".
+    /// Omitted for hand-built agents, whose "Run now" lives on Schedules.
+    private func withRerunHint(_ text: String) -> String {
+        guard isManagedAgent else { return text }
+        return L("\(text) Use Run now here — a manual run from another screen won't clear this.")
     }
 
     /// True when `label` belongs to the reserved managed-automation label set
@@ -176,7 +226,8 @@ enum AutomationHealth {
                     profile: input.profile,
                     expectedFire: input.expectedFire,
                     lastRunFinishedAt: input.lastRunFinishedAt,
-                    lastRunExitCode: input.lastRunExitCode
+                    lastRunExitCode: input.lastRunExitCode,
+                    lastRunCause: input.lastRunCause
                 )
             }
 
@@ -1143,8 +1194,8 @@ extension WorkspaceStore {
             return true
         }
         return code == CLIBridge.exitCodeUsage
-            || (countingUnauthorized && code == CLIBridge.exitCodeUnauthorized
-                && store.cause(for: kind)?.kind != .serverUnreachable)
+            || (countingUnauthorized && FailureCause.isRejectedSignIn(
+                exitCode: code, cause: store.cause(for: kind)?.kind))
             || code == CLIBridge.exitCodeRefusedByPolicy
             || store.cause(for: kind)?.isPermanent == true
     }

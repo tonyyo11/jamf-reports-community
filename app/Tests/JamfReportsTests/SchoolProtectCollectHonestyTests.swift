@@ -147,6 +147,49 @@ final class SchoolProtectCollectHonestyTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
     }
 
+    /// UNCAPTURED fixture: jamf-cli's text for a rejected School key is not captured; the
+    /// contract is exit 3 (`CLIBridge.exitCodeUnauthorized`), the same for a Protect login.
+    private func installRejectedSignInStub(stderr: String? = nil) throws {
+        let line = stderr.map { "echo '\($0)' >&2\n" } ?? ""
+        try "#!/bin/sh\n\(line)exit 3\n".write(to: bin, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
+    }
+
+    private func schoolDeadRun() async throws -> ReportEngineError? {
+        let stub: URL = bin
+        do {
+            try await ReportEngine.schoolCollect(
+                workspace: WorkspaceID(validating: profile),
+                profile: profile, workspacePaths: WorkspacePaths.self, force: true,
+                locateJamfCLI: { stub }, onLine: { _ in })
+            return nil
+        } catch let error as ReportEngineError {
+            return error
+        }
+    }
+
+    private func deadCause(_ error: ReportEngineError?) -> ReportEngine.DeadRunCause? {
+        guard case let .collectDead(_, _, cause)? = error else { return nil }
+        return cause
+    }
+
+    /// Every call refused at sign-in is a rotated or expired key: it must not read "usually a
+    /// network error". A token exchange that never connected also exits 3, and says nothing
+    /// about the key.
+    func testSchoolRunWhereEveryCallIsRejectedAtSignInNamesTheCredentials() async throws {
+        try installRejectedSignInStub()
+        let error = try await schoolDeadRun()
+        XCTAssertEqual(deadCause(error), .credentialsRejected)
+        XCTAssertEqual(error.flatMap { RunFailureCause(error: $0) }, .signInRejected)
+    }
+
+    func testSchoolRunWhoseTokenExchangeCouldNotConnectIsAnOutage() async throws {
+        try installRejectedSignInStub(stderr: "dial tcp: lookup school.example: no such host")
+        let error = try await schoolDeadRun()
+        XCTAssertEqual(deadCause(error), .outage)
+        XCTAssertNil(error.flatMap { RunFailureCause(error: $0) })
+    }
+
     func testSchoolRunWithALockedKeychainIsADeadCollectNamingTheKeychain() async throws {
         try installLockedKeychainStub()
         let stub: URL = bin

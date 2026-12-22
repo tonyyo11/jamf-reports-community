@@ -102,9 +102,12 @@ extension CLIBridgeAuthGuardTests {
     private static let keychainLine =
         "Error: reading keychain item jamf-cli/profile/client-secret: exit status 36"
 
-    private func failingStub(in dir: URL, stdout: String = "", stderr: String) throws -> URL {
+    private func failingStub(
+        in dir: URL, stdout: String = "", stderr: String, exit: Int = 1
+    ) throws -> URL {
         let url = dir.appendingPathComponent("stub-cli-\(UUID().uuidString)")
-        let script = "#!/bin/sh\nprintf '%s' '\(stdout)'\nprintf '%s\\n' '\(stderr)' >&2\nexit 1\n"
+        let script = "#!/bin/sh\nprintf '%s' '\(stdout)'\nprintf '%s\\n' '\(stderr)' >&2\n"
+            + "exit \(exit)\n"
         try script.write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         return url
@@ -136,6 +139,16 @@ extension CLIBridgeAuthGuardTests {
         let stub = try failingStub(in: dir, stdout: envelope, stderr: "")
         let probe = await CLIBridge().probeToken(for: "locked-probe", executable: stub, timeout: 5)
         guard case .keychainLocked = probe else { return XCTFail("got \(probe)") }
+    }
+
+    /// An exit 3 whose network failure is on stderr only is not an invalid token.
+    func test_probeToken_unreachableServerOnStderrIsServerUnreachable() async throws {
+        let dir = try SleepingCLIStub.makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = try failingStub(
+            in: dir, stderr: "Error: dial tcp: lookup x: no such host", exit: 3)
+        let probe = await CLIBridge().probeToken(for: "offline-probe", executable: stub, timeout: 5)
+        guard case .serverUnreachable = probe else { return XCTFail("got \(probe)") }
     }
 
     func test_probeToken_otherFailureStaysAnInvalidToken() async throws {

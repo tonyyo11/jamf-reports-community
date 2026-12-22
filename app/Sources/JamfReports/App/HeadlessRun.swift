@@ -401,13 +401,16 @@ private func scheduledRunSingleBody(
     }
     // Every finish below goes through here, so the record and the outcome the tick carries to
     // the process exit agree, a run with no record included.
+    // A failed run says why when its error names a cause (`RunFailureCause`), so the schedule's row
+    // can tell a rotated secret from a missing jamf-cli instead of reading the exit code alone.
     func finish(
-        _ outcome: RunOutcome, exitCode: Int32 = 0, sheetFailures: Int = 0, artifacts: [URL] = []
+        _ outcome: RunOutcome, exitCode: Int32 = 0, sheetFailures: Int = 0, artifacts: [URL] = [],
+        failureCause: RunFailureCause? = nil
     ) {
         progress.outcome = outcome
         recorder?.finish(
             outcome: outcome, exitCode: exitCode, sheetFailures: sheetFailures,
-            artifacts: artifacts)
+            artifacts: artifacts, failureCause: failureCause)
     }
     // A collect where no source landed exits 0 to the tick but failed: its card, through the
     // same one-a-day key as any failure.
@@ -452,7 +455,7 @@ private func scheduledRunSingleBody(
         let line = JamfCLIInstaller.floorLine(installed: belowVersion, profile: profile)
         fputs(line + "\n", stderr)
         recorder?.record(line)
-        finish(.failed, exitCode: 1)
+        finish(.failed, exitCode: 1, failureCause: .jamfCLITooOld)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: earlyConfig, profile: profile, mode: mode,
             errorDescription: line, recorder: nil, fallbackNotify: routingNotify,
@@ -465,6 +468,7 @@ private func scheduledRunSingleBody(
     // Routed from no file it would read as Jamf Pro and fail every tick. A backup of it is skipped
     // below as School and makes nothing, and a run below the version floor stopped above.
     var setupFailure: String?
+    var setupFailureCause: RunFailureCause?
     if unpreparedSchool, mode != .backup {
         do {
             try await CLIBridge().ensureWorkspace(profile: profile, onLine: onLine)
@@ -473,6 +477,7 @@ private func scheduledRunSingleBody(
             }
         } catch {
             setupFailure = "workspace setup failed: \(error.englishDescription)"
+            setupFailureCause = RunFailureCause(error: error)
         }
     }
 
@@ -485,7 +490,9 @@ private func scheduledRunSingleBody(
         let message = LogRedactor.redact("[error] '\(profile)': " + failure)
         fputs(message + "\n", stderr)
         recorder?.record(message)
-        finish(.failed, exitCode: 1)
+        finish(
+            .failed, exitCode: 1,
+            failureCause: setupFailure == nil ? .configUnreadable : setupFailureCause)
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: nil, profile: profile, mode: mode,
             errorDescription: failure, recorder: nil,
@@ -577,7 +584,8 @@ private func scheduledRunSingleBody(
             finish(
                 RunOutcome.backup(
                     code: exit, keptNothing: run.folder == nil, incomplete: honesty.incomplete),
-                exitCode: exit)
+                exitCode: exit,
+                failureCause: exit == CLIBridge.exitCodeTimedOut ? .timedOut : nil)
             // Post the failure digest — backup returns before the outer catch, so
             // without this an operator watching the notify webhook gets silence
             // for every unattended backup failure and reads it as success.
@@ -597,7 +605,7 @@ private func scheduledRunSingleBody(
                 "[error] scheduled backup failed for '\(profile)': \(errorDesc)")
             fputs(message + "\n", stderr)
             recorder?.record(message)
-            finish(.failed, exitCode: 1)
+            finish(.failed, exitCode: 1, failureCause: RunFailureCause(error: error))
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: routingConfig, profile: profile, mode: mode,
                 errorDescription: errorDesc, recorder: nil, fallbackNotify: routingNotify,
@@ -837,7 +845,7 @@ private func scheduledRunSingleBody(
         let message = LogRedactor.redact("[error] '\(profile)': \(errorDesc)")
         fputs(message + "\n", stderr)
         recorder?.record(message)
-        finish(.failed, exitCode: 1)
+        finish(.failed, exitCode: 1, failureCause: RunFailureCause(error: error))
         // Post failure digest — best-effort, after recorder is finished so the
         // webhook send latency never blocks the exit path.
         await ScheduledRunSignals.notifyScheduledRunFailure(

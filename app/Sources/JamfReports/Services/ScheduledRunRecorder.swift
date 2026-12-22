@@ -285,9 +285,12 @@ final class ScheduledRunRecorder: Sendable {
     /// for a collect where nothing landed (the tick still sees 0 for it) and for a timeout's -2;
     /// every other outcome records exit 0 and success, as older
     /// readers expect. `outcome` is written beside them for readers that know it.
+    ///
+    /// `failureCause` names why a failed run failed when the error says (`RunFailureCause`), as the
+    /// closed word `failure_cause`; the exit code is unchanged. Only a failed run records one.
     func finish(
         outcome: RunOutcome, exitCode: Int32 = 0, sheetFailures: Int = 0, artifacts: [URL] = [],
-        refused: Bool = false
+        refused: Bool = false, failureCause: RunFailureCause? = nil
     ) {
         let seconds = max(0, Int(Date().timeIntervalSince(started).rounded()))
         let recorded: Int32 = outcome == .failed ? outcome.exitCode(passthrough: exitCode) : 0
@@ -298,7 +301,7 @@ final class ScheduledRunRecorder: Sendable {
 
         writeStatusJSON(
             exitCode: recorded, outcome: outcome, sheetFailures: sheetFailures,
-            artifacts: artifacts, refused: refused)
+            artifacts: artifacts, refused: refused, failureCause: failureCause)
         let logs = logURL.deletingLastPathComponent()
         Self.pruneRunLogs(in: logs, keep: Self.maxRunLogs, label: label)
         Self.pruneRunLogs(in: logs, keep: Self.maxWorkspaceRunLogs)
@@ -331,7 +334,8 @@ final class ScheduledRunRecorder: Sendable {
     // MARK: - Status JSON
 
     private func writeStatusJSON(
-        exitCode: Int32, outcome: RunOutcome, sheetFailures: Int, artifacts: [URL], refused: Bool
+        exitCode: Int32, outcome: RunOutcome, sheetFailures: Int, artifacts: [URL], refused: Bool,
+        failureCause: RunFailureCause?
     ) {
         var payload: [String: Any] = [
             "finished_at": ISO8601Time.string(Date()),
@@ -343,6 +347,9 @@ final class ScheduledRunRecorder: Sendable {
             "sheet_failures": sheetFailures,
         ]
         if refused { payload["refused"] = true }
+        // A cause belongs to a failure. It is not an attention key, so the next run's rewrite
+        // drops it with the failure it names.
+        if outcome == .failed, let failureCause { payload["failure_cause"] = failureCause.rawValue }
         for url in artifacts {
             // A folder is told by its name: a profile such as `acme.example.com` puts a dot in
             // the name, so the extension says nothing.

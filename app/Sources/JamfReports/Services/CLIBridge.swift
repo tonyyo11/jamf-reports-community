@@ -986,6 +986,8 @@ try await ReportEngine.schoolGenerateReport(
                 return explainExit(exitCodePermissionDenied, operation: operation)
             case .keychainLocked:
                 return L("\(operation) failed: \(keychainLockedDetail)")
+            case .credentialsRejected:
+                return explainExit(exitCodeUnauthorized, operation: operation)   // 3 / 401
             case .rejectedID:
                 return L("\(operation) failed: the Jamf Platform gateway rejected this profile's environment or tenant ID. Correct it with Update credentials in Data Sources; the environment ID is in the integration's details in Jamf Account.")
             }
@@ -1276,7 +1278,8 @@ try await ReportEngine.schoolGenerateReport(
         guard exitCode == 0, !data.isEmpty else {
             let cause = FailureCause.classify(
                 exitCode: exitCode, stdout: data,
-                sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked)
+                sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
+                sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
             if cause.kind == .keychainLocked { return .keychainLocked }
             if cause.kind == .serverUnreachable { return .serverUnreachable }
             return .status(TokenStatus.make(profile: profile, token: nil, expiresAt: nil))

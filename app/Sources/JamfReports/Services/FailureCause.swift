@@ -163,6 +163,13 @@ struct FailureCause: Codable, Equatable, Sendable {
         text.contains(serverTimeoutMarker) || text.lowercased().contains(/\b(timed out|timeout)\b/)
     }
 
+    /// Exit 3 that is not a network failure: jamf-cli exits 3 when the token exchange cannot
+    /// reach the server at all, which says nothing about the credentials. The one place that
+    /// reads a recorded or live exit code as a rejected sign-in.
+    static func isRejectedSignIn(exitCode: Int32?, cause: Kind?) -> Bool {
+        exitCode == CLIBridge.exitCodeUnauthorized && cause != .serverUnreachable
+    }
+
     /// True for a jamf-cli line that says the server refused the credentials (HTTP 401). A bare
     /// 401 is not enough: it can be a device ID ("device 401 not found").
     static func mentionsUnauthorized(_ text: String) -> Bool {

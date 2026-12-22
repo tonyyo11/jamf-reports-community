@@ -532,7 +532,7 @@ private struct HealthCard: View {
                 // The detail string is now multi-sentence (cause + remediation),
                 // so let it wrap onto as many lines as it needs instead of being
                 // squeezed by the trailing status label and buttons.
-                Text(healthDetail(issue))
+                Text(issue.rowDetail)
                     .font(.footnote).foregroundStyle(Theme.Colors.fgMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -574,7 +574,7 @@ private struct HealthCard: View {
     }
 
     private func healthAccessibilityLabel(_ issue: AutomationHealthIssue) -> String {
-        "\(issue.displayName), \(healthStatusLabel(issue)). \(healthDetail(issue))"
+        "\(issue.displayName), \(healthStatusLabel(issue)). \(issue.rowDetail)"
     }
 
     private func healthStatusLabel(_ issue: AutomationHealthIssue) -> String {
@@ -592,44 +592,6 @@ private struct HealthCard: View {
         case .failing, .tickerDisabled: "xmark.octagon"
         case .warning: "exclamationmark.triangle"
         }
-    }
-
-    private func healthDetail(_ issue: AutomationHealthIssue) -> String {
-        let last = issue.lastRunFinishedAt.map {
-            L("last run \(Localization.relative($0))")
-        } ?? L("no run recorded")
-        switch issue.kind {
-        case .overdue:
-            let when = issue.expectedFire.map {
-                Localization.relative($0)
-            } ?? L("on schedule")
-            let overdue = L("Should have run \(when) — \(last).")
-            return issue.reason.map { "\(overdue) \($0)" } ?? overdue
-        case .failing:
-            // Name the CAUSE when the run recorded an exit code (#213: the row
-            // could previously only ever say "reported failure", leaving the
-            // operator with nowhere to go). Falls back to the original wording
-            // for status records written without a numeric code.
-            if let reason = issue.reason { return withRerunHint(reason, issue) }
-            let cause = issue.lastRunExitCode.map {
-                "\(CLIBridge.explainExit($0, operation: L("Last run"))) (\(last))."
-            } ?? L("Last run reported failure — \(last).")
-            return withRerunHint(cause, issue)
-        case .warning:
-            return issue.reason ?? ""
-        case .tickerDisabled:
-            return L("Scheduled runs are paused until \"Allow in the Background\" is turned on for JamfReports in Login Items.")
-        }
-    }
-
-    /// One sentence for a MANAGED failing row: a manual backup/report run from
-    /// another screen writes no status artifact under this schedule's label, so
-    /// it deliberately does not clear the failing state (that anti-masking
-    /// behavior is correct). Users try it anyway — point them at "Run now".
-    /// Omitted for hand-built agents, whose "Run now" lives on Schedules.
-    private func withRerunHint(_ text: String, _ issue: AutomationHealthIssue) -> String {
-        guard issue.isManagedAgent else { return text }
-        return L("\(text) Use Run now here — a manual run from another screen won't clear this.")
     }
 }
 
@@ -824,6 +786,23 @@ func tickerDisabledBannerShouldShow(
             isMulti: false, profile: "prod",
             expectedFire: Date(timeIntervalSinceNow: -86_400), lastRunFinishedAt: nil,
             reason: reason),
+    ]).padding())
+}
+
+#Preview("Automation health: failed runs with their cause") {
+    // The longest cause on a managed row, which adds the Run now hint, and a hand-built one.
+    pagePreview(HealthCard(issues: [
+        AutomationHealthIssue(
+            label: ManagedAutomation.label(for: .backup),
+            displayName: "Managed: back up every workspace", kind: .failing, isMulti: true,
+            profile: "", expectedFire: nil,
+            lastRunFinishedAt: Date(timeIntervalSinceNow: -3_600), lastRunExitCode: 1,
+            lastRunCause: .folderRefused),
+        AutomationHealthIssue(
+            label: "weekly", displayName: "Weekly report for school", kind: .failing,
+            isMulti: false, profile: "school", expectedFire: nil,
+            lastRunFinishedAt: Date(timeIntervalSinceNow: -7_200), lastRunExitCode: 1,
+            lastRunCause: .signInRejected),
     ]).padding())
 }
 #endif

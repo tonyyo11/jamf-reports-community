@@ -267,6 +267,16 @@ struct GlobalHealthBanner: View {
         let detail: String?
     }
 
+    /// The names of up to three schedules; a lone failing one also says why when its run recorded
+    /// a cause (a rotated secret is the fix the admin can make from anywhere in the app).
+    nonisolated private static func automationDetail(_ issues: [AutomationHealthIssue]) -> String {
+        if issues.count == 1, let issue = issues.first, issue.kind == .failing,
+           let cause = issue.lastRunCause {
+            return "\(issue.displayName) — \(cause.text(operation: L("Last run")))"
+        }
+        return issues.prefix(3).map(\.displayName).joined(separator: ", ")
+    }
+
     /// One line summarising the worst thing currently wrong, plus a detail line
     /// naming the specific kinds. Returns nil when everything is healthy.
     ///
@@ -403,7 +413,7 @@ struct GlobalHealthBanner: View {
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
                 text: text,
-                detail: automation.prefix(3).map(\.displayName).joined(separator: ", ")
+                detail: automationDetail(automation)
             )
         }
         // Values this Mac took at first sight work now; the entry asks for one answer in Config
@@ -532,6 +542,35 @@ private extension AttentionItem {
             + "wieder her, oder verwenden Sie in Konfiguration „Standardkonfiguration "
             + "wiederherstellen…“.",
         onOpenAutomation: {}, onOpenConfigDoctor: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+private extension AutomationHealthIssue {
+    static func previewFailing(_ cause: RunFailureCause) -> AutomationHealthIssue {
+        AutomationHealthIssue(
+            label: "l", displayName: "Nightly collect", kind: .failing, expectedFire: nil,
+            lastRunFinishedAt: Date().addingTimeInterval(-3600), lastRunExitCode: 1,
+            lastRunCause: cause)
+    }
+}
+
+/// A lone failing schedule names its cause: the rotated secret, and the longest sentence, which
+/// wraps the way the other long detail lines do.
+#Preview("One failing schedule, sign-in rejected") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [.previewFailing(.signInRejected)],
+        isRemediating: false, onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("One failing schedule, folder refused") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [.previewFailing(.folderRefused)],
+        isRemediating: false, onOpenAutomation: {})
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)

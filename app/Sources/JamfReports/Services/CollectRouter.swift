@@ -319,7 +319,7 @@ enum CollectRouter {
                 landed.record(.protect, try await collectProtectOnly(
                     environment: environment, workspace: workspace, workspacePaths: workspacePaths,
                     collectSkip: collectSkip, protectCollect: protectCollect, resolved: resolved,
-                    locateJamfCLI: locateJamfCLI, onLine: onLine))
+                    locateJamfCLI: locateJamfCLI, now: now, onLine: onLine))
                 finalize()
                 if coordinating { SharedWorkspace.recordActivity(profile: profile) }
                 break
@@ -567,6 +567,7 @@ enum CollectRouter {
         protectCollect: ProtectCollect,
         resolved: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved?,
         locateJamfCLI: @Sendable () -> URL?,
+        now: Date,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws -> [String] {
         let profile = workspace.name
@@ -597,8 +598,12 @@ enum CollectRouter {
         }
         // The signature and installer metadata alone measure nothing a report is built on.
         guard kinds.contains(where: ReportEngine.protectReportKinds.contains) else {
+            // The cause is wording only: a state folder that cannot be resolved keeps the outage.
+            let cause = ReportEngine.protectDeadRunCause(
+                profile: profile, stateDir: try? workspacePaths.stateDir(for: profile),
+                landed: kinds, since: now)
             throw ReportEngineError.collectDead(
-                profile: profile, failedCount: ReportEngine.protectReportKinds.count)
+                profile: profile, failedCount: ReportEngine.protectReportKinds.count, cause: cause)
         }
         return kinds
     }
