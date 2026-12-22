@@ -159,6 +159,19 @@ final class SecurityCloudCollectTests: XCTestCase {
         XCTAssertNil(FileManager.newestJSONFile(in: dir.appendingPathComponent("security-risk")))
     }
 
+    /// An exit 3 with a network failure on stderr only is not a rejected sign-in: it would
+    /// otherwise stop the source from being retried until Collect now.
+    func testAnUnreachableServerSaidOnStderrIsNotARejectedSignIn() async throws {
+        let dir = try dataDir()
+        let lines = SCLines()
+        let bin = try stub(script: "echo 'Error: dial tcp: lookup x: no such host' >&2; exit 3")
+        _ = try await ReportEngine.securityCollect(
+            profile: "sc", dataDir: dir, locateJamfCLI: { bin }, onLine: lines.append)
+        let store = StateFileStore(directory: dir.appendingPathComponent("state"))
+        XCTAssertEqual(store.cause(for: "security-risk")?.kind, .serverUnreachable)
+        XCTAssertFalse(WorkspaceStore.lastFailureRepeatsOnRetry("security-risk", in: store))
+    }
+
     func testOutputThatIsNotAnArrayIsAFailureNotASnapshot() async throws {
         let dir = try dataDir()
         let lines = SCLines()

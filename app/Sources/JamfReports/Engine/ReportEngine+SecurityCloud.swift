@@ -111,7 +111,8 @@ extension ReportEngine {
                 let cause = FailureCause.classify(
                     exitCode: exitCode, stdout: data,
                     sawForbiddenOnStderr: watcher.sawForbidden,
-                    sawKeychainLockedOnStderr: watcher.sawKeychainLocked)
+                    sawKeychainLockedOnStderr: watcher.sawKeychainLocked,
+                    sawUnreachableOnStderr: watcher.sawUnreachableServer)
                 onLine(.init(timestamp: Date(), level: .warn,
                              text: "[warn] \(kind): exit \(exitCode) — skipped"
                                 + causeSuffix(cause)))

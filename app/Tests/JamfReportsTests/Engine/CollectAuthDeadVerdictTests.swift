@@ -446,7 +446,7 @@ final class CollectDeadVerdictTests: XCTestCase {
     /// sign-in names the credentials itself. Jamf Pro's probe judges that case (`authExpired`), so
     /// the default leaves a dead verdict it let through an outage.
     func testEveryCallRejectedAtSignInNamesTheCredentialsWhereTheCallerCountsIt() {
-        let outcomes = [failed("school-users", 3, .other), failed("school-devices", 3, nil),
+        let outcomes = [failed("school-users", 3, .other), failed("school-devices", 3, .other),
                         failed("school-overview", 2, .other)]
         XCTAssertEqual(
             ReportEngine.deadRunCause(outcomes, countsSignInRejection: true), .credentialsRejected,
@@ -459,6 +459,10 @@ final class CollectDeadVerdictTests: XCTestCase {
             [failed("a", 3, .other), failed("b", 1, .other)],
             [failed("a", 3, .other), failed("b", 3, .serverUnreachable)],
             [failed("a", 3, .other), failed("b", ReportEngine.launchFailureExitCode, nil)],
+            // A cause the classifier named is not a bare rejection, and no cause on record is one
+            // that was lost, which cannot be told from an unreachable server.
+            [failed("a", 3, .other), failed("b", 3, .edgeBlocked)],
+            [failed("a", 3, .other), failed("b", 3, nil)],
             [failed("a", 2, .other)], [],
         ]
         for outcomes in notAllRejected {

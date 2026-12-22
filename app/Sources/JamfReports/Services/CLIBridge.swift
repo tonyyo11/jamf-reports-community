@@ -1278,7 +1278,8 @@ try await ReportEngine.schoolGenerateReport(
         guard exitCode == 0, !data.isEmpty else {
             let cause = FailureCause.classify(
                 exitCode: exitCode, stdout: data,
-                sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked)
+                sawKeychainLockedOnStderr: stderrWatcher.sawKeychainLocked,
+                sawUnreachableOnStderr: stderrWatcher.sawUnreachableServer)
             if cause.kind == .keychainLocked { return .keychainLocked }
             if cause.kind == .serverUnreachable { return .serverUnreachable }
             return .status(TokenStatus.make(profile: profile, token: nil, expiresAt: nil))

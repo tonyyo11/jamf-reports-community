@@ -467,16 +467,16 @@ extension ReportEngine {
 
     static func run(
         _ bridge: CLIBridge, _ bin: URL, _ args: [String], timeout: TimeInterval
-    ) async -> (exit: Int32, data: Data, keychainLocked: Bool)? {
-        // stderr is read only for the locked-keychain line; a device call prints nothing else
-        // the scan acts on.
+    ) async -> (exit: Int32, data: Data, keychainLocked: Bool, unreachable: Bool)? {
+        // stderr is read only for the locked-keychain and unreachable-server lines; a device call
+        // prints nothing else the scan acts on.
         let watcher = StderrSignalWatcher()
         guard let (exit, data) = try? await bridge.runAndCapture(
             executable: bin, arguments: args,
             environment: CLIBridge.environmentForJamfCLI(),
             timeout: timeout, onLine: watcher.forwarding(to: { _ in })
         ) else { return nil }
-        return (exit, data, watcher.sawKeychainLocked)
+        return (exit, data, watcher.sawKeychainLocked, watcher.sawUnreachableServer)
     }
 
     /// Per-run "stop this call type" flags, keyed by the exit code that

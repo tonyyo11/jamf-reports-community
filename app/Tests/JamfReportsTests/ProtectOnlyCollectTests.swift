@@ -183,7 +183,10 @@ final class ProtectOnlyCollectTests: XCTestCase {
         let stateDir = try WorkspacePaths.stateDir(for: ws)
         let store = StateFileStore(directory: stateDir)
         let kinds = protectKinds()
-        for kind in kinds { store.record(.failed(exitCode: 3), report: kind, at: .testNoon) }
+        let bare = FailureCause(kind: .other, names: [], hint: nil, exitCode: 3)
+        for kind in kinds {
+            store.record(.failed(exitCode: 3), report: kind, at: .testNoon, cause: bare)
+        }
         func cause(landed: [String] = [], dir: URL? = stateDir) -> ReportEngine.DeadRunCause {
             ReportEngine.protectDeadRunCause(
                 profile: ws, stateDir: dir, landed: landed, since: .testNoon)
@@ -193,13 +196,35 @@ final class ProtectOnlyCollectTests: XCTestCase {
         XCTAssertEqual(cause(dir: nil), .outage)
         store.record(.failed(exitCode: nil), report: kinds[1], at: .testNoon)
         XCTAssertEqual(cause(), .outage, "a launch failure is not a rejected sign-in")
-        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon)
+        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon, cause: bare)
         XCTAssertEqual(cause(), .credentialsRejected)
+        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon)
+        XCTAssertEqual(cause(), .outage, "an exit 3 whose cause was not kept may be an outage")
+        store.record(.failed(exitCode: 3), report: kinds[1], at: .testNoon, cause: bare)
         let sameSecond = Date.testNoon.addingTimeInterval(0.4)
         XCTAssertEqual(
             ReportEngine.protectDeadRunCause(
                 profile: ws, stateDir: stateDir, landed: [], since: sameSecond),
             .credentialsRejected, "the store floors a record to the second")
+    }
+
+    /// A record stamped after the run began is a peer's, or a clock's: this run's failures all
+    /// carry its own instant, so a later stamp on a kind that did not run is not part of it.
+    func testARecordStampedAfterTheRunIsNoPartOfItsVerdict() throws {
+        _ = try makeRoot()
+        let stateDir = try WorkspacePaths.stateDir(for: ws)
+        let store = StateFileStore(directory: stateDir)
+        let kinds = protectKinds()
+        let bare = FailureCause(kind: .other, names: [], hint: nil, exitCode: 3)
+        for kind in kinds.dropFirst() {
+            store.record(.failed(exitCode: 3), report: kind, at: .testNoon, cause: bare)
+        }
+        store.record(
+            .failed(exitCode: 1), report: kinds[0], at: Date.testNoon.addingTimeInterval(3_600))
+        XCTAssertEqual(
+            ReportEngine.protectDeadRunCause(
+                profile: ws, stateDir: stateDir, landed: [], since: .testNoon),
+            .credentialsRejected)
     }
 
     /// A Protect-only run that every call fails for want of permission names that, as a School

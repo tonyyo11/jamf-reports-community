@@ -2496,7 +2496,10 @@ struct ReportEngine: Sendable {
         if !causes.isEmpty, causes.allSatisfy({ $0 == .missingPermission }) {
             return .noPermission
         }
-        if countsSignInRejection, !judged.isEmpty, judged.allSatisfy(isCredentialRejection) {
+        // `.other` is the classifier's "exit 3 and nothing more specific"; no cause on record is
+        // one that was lost, which cannot be told from an unreachable server.
+        if countsSignInRejection, !judged.isEmpty,
+           judged.allSatisfy({ isCredentialRejection($0) && $0.cause == .other }) {
             return .credentialsRejected
         }
         return .outage
@@ -2505,7 +2508,8 @@ struct ReportEngine: Sendable {
     /// The cause of a Protect-only run's dead verdict. The router is handed only the landed
     /// kinds, so the exit codes are read back from the state store: this run's failures
     /// (recorded at `start`, which the store floors to the second), as outcomes. A kind that did
-    /// not run keeps an older record and is not judged. A kind that landed, even signature or
+    /// not run keeps an older record, and a peer's later stamp is no part of this run: neither is
+    /// judged. A kind that landed, even signature or
     /// installer metadata, shows the login works, so the verdict is an outage.
     static func protectDeadRunCause(
         profile: String, stateDir: URL?, landed: [String], since start: Date
@@ -2515,7 +2519,8 @@ struct ReportEngine: Sendable {
         let floor = Date(timeIntervalSince1970: start.timeIntervalSince1970.rounded(.down))
         let outcomes = protectCommandMatrix(profile: profile).map { $0.kind }
             .compactMap { kind -> CollectOutcome? in
-                guard let failure = store.failures(report: kind), failure.last >= floor
+                // This run's failures all carry its own instant: a later stamp is a peer's.
+                guard let failure = store.failures(report: kind), failure.last == floor
                 else { return nil }
                 return CollectOutcome(
                     kind: kind,
