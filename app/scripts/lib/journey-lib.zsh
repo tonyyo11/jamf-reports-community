@@ -66,10 +66,11 @@ jt_put_link() {
   ln -s -- "${ROW_ROOT}/outside/${1}.json" "${DATA}/${1}/${1}_$(jt_stamp "$2").json"
 }
 
-# A file past the size limit (64 MB), left sparse so it costs no disk.
+# A file past every size limit (the largest, for inventory kinds, is 256 MB), left sparse so it
+# costs no disk.
 jt_put_oversized() {
   mkdir -p "${DATA}/${1}"
-  mkfile -n 65m "${DATA}/${1}/${1}_$(jt_stamp "$2").json"
+  mkfile -n 257m "${DATA}/${1}/${1}_$(jt_stamp "$2").json"
 }
 
 # A folder where the file belongs.

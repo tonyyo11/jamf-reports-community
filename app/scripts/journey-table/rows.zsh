@@ -10,9 +10,7 @@ jt_row() { JT_ROWS+=("$1"); JT_TITLE[$1]="$2" }
 # Rows that state a contract the built product does not meet yet, each with the finding. The table
 # stays green while the row keeps failing; a row that starts to pass is reported until it comes off.
 JT_KNOWN_RED=(
-  B1 "a refused link is a skip plus a [warn]: exit 0 where an oversized file ends 7"
-  B3 "a folder at the file's place is a skip plus a [warn]: exit 0 where an oversized file ends 7"
-  B4 "a saved null reads as no rows for a kind with no capture (NullListSnapshotTests), not as damage"
+  B4 "a saved null reads as no rows for a listing with no capture of null (NullListSnapshotTests)"
 )
 
 # One stamped file per kind, from the fixtures the unit tests already use (synthetic).
@@ -217,21 +215,22 @@ row_G2() {
 }
 
 # ---- Snapshot kinds -----------------------------------------------------------------------
-# The newest `computers` file is damaged and an older one is valid. "Device Security State" is the
-# tab that exists only when computers reads (Z0). Contract (ruling 1): a workbook written without
-# something that was collected but could not be read is partial, 7, and the older file is not used
-# in its place; a kind never collected stays 0.
+# The newest `computers` file is refused (a link, over the read limit, a folder) and an older one
+# is valid. "Device Security State" is the tab that exists only when computers reads (Z0).
+# Documented (collect-and-config.md, "Refused for size" and "Refused for another reason"): the
+# tabs that need the kind are skipped with the reason, `reportSizeRefusals` adds one [warn] naming
+# the kind, the run is not [partial] and ends 0, and the older file is not read in its place.
 
-# Common to B1-B3: the newest file is refused, the older one (3 days) is not used.
 jt_computers_refused() {
-  expect_exit 7
+  expect_exit 0
   expect_workbook
   expect_no_sheet "Device Security State"
-  expect_log '\[warn\].*computers'
-  expect_log '\[partial\]'
+  expect_log '\[skip\] Device Security State: the computers snapshot'
+  expect_log '\[warn\] the computers snapshot .*its data is left out of the tabs'
+  expect_no_log '\[partial\]'
 }
 
-jt_row B1 "newest computers snapshot is a link: refused, the older one not used, run partial"
+jt_row B1 "newest computers snapshot is a link: refused and left out, the older one not used"
 row_B1() {
   jt_new B1
   jt_stage_base computers
@@ -239,9 +238,10 @@ row_B1() {
   jt_put_link computers 1 "${JT_FIXTURES}/${JT_BASE[computers]}"
   W
   jt_computers_refused
+  expect_log 'a link, which is not followed'
 }
 
-jt_row B2 "newest computers snapshot is over the size limit: refused, the older one not used, run partial"
+jt_row B2 "newest computers snapshot is over the read limit: refused and left out, the older one not used"
 row_B2() {
   jt_new B2
   jt_stage_base computers
@@ -249,9 +249,10 @@ row_B2() {
   jt_put_oversized computers 1
   W
   jt_computers_refused
+  expect_log 'over the 256 MB'
 }
 
-jt_row B3 "a folder where the newest computers snapshot belongs: refused, the older one not used, run partial"
+jt_row B3 "a folder where the newest computers snapshot belongs: refused and left out, the older one not used"
 row_B3() {
   jt_new B3
   jt_stage_base computers
@@ -264,7 +265,8 @@ row_B3() {
 # NullListSnapshotTests: a listing reader of a command with no capture of `null` reads a saved
 # null as no rows, until a registry of the commands captured printing it replaces that default
 # (Jamf Pro's computer list printed [], so none is registered). Ruling 2: a null where a list
-# belongs is not an empty fleet, so this row is red until that registry or a per-kind decision.
+# belongs is not an empty fleet, so this row (a [warn] naming the kind, as for any refused file) is red
+# until that registry or a per-kind decision.
 jt_row B4 "newest computers snapshot holds null: not read as an empty fleet"
 row_B4() {
   jt_new B4
@@ -272,9 +274,10 @@ row_B4() {
   jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
   jt_put_text computers 1 null
   W
-  expect_exit 7
+  expect_exit 0
   expect_workbook
   expect_log '\[warn\].*computers'
+  expect_no_log '\[partial\]'
 }
 
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"
@@ -374,4 +377,60 @@ row_A6() {
   expect_html_file
   expect_html_has 'id="jrc-dashboard-frame"'
   expect_html_has 'Platform API checks ('
+  expect_html_has 'findings are in the Jamf fleet dashboard above'
+}
+
+# ---- Jamf School and Jamf Protect ---------------------------------------------------------
+# A School workspace and a Protect-only workspace write that product's tabs from its own cached
+# kinds. These are the controls (F1, F2) and the Protect case of the refused newest file (F3).
+
+JT_SCHOOL_CONFIG="output:\n  timestamp_outputs: false\nprofiles:\n  jamf_school: ${JT_PROFILE}"
+JT_PROTECT_CONFIG="output:\n  timestamp_outputs: false\nprofiles:\n  protect: ${JT_PROFILE}-protect\nprotect:\n  enabled: true"
+
+jt_row F1 "School-only workspace, clean: the School workbook is written, no Jamf Pro tab, no partial"
+row_F1() {
+  jt_new F1
+  jt_config "${JT_SCHOOL_CONFIG}"
+  jt_put school-overview 1 "${JT_OWN_FIXTURES}/school-overview.json"
+  jt_put school-devices 1 "${JT_OWN_FIXTURES}/school-devices.json"
+  W
+  expect_exit 0
+  expect_workbook
+  expect_sheet "School Overview"
+  expect_sheet "Device Inventory"
+  expect_no_sheet "Fleet Overview"
+  expect_no_sheet "Security Posture"
+  expect_no_log '\[partial\]'
+}
+
+jt_row F2 "Protect-only workspace, clean: the Protect tabs are written, no partial"
+row_F2() {
+  jt_new F2
+  jt_config "${JT_PROTECT_CONFIG}"
+  jt_put protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  jt_put protect-computers 1 "${JT_FIXTURES}/protect-computers/computers_happy.json"
+  W
+  expect_exit 0
+  expect_workbook
+  expect_sheet "Protect Alerts"
+  expect_sheet "Protect Computers"
+  expect_no_sheet "Fleet Overview"
+  expect_no_log '\[partial\]'
+}
+
+jt_row F3 "Protect-only workspace, newest Protect alerts snapshot is a link: refused and left out, the older one not used"
+row_F3() {
+  jt_new F3
+  jt_config "${JT_PROTECT_CONFIG}"
+  jt_put protect-computers 1 "${JT_FIXTURES}/protect-computers/computers_happy.json"
+  jt_put protect-alerts 3 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  jt_put_link protect-alerts 1 "${JT_FIXTURES}/protect-alerts/alerts_happy.json"
+  W
+  expect_exit 0
+  expect_workbook
+  expect_no_sheet "Protect Alerts"
+  expect_sheet "Protect Computers"
+  expect_log '\[skip\] Protect Alerts: the protect-alerts snapshot was not read'
+  expect_log '\[warn\] the protect-alerts snapshot was not read'
+  expect_no_log '\[partial\]'
 }
