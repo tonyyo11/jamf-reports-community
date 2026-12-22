@@ -19,6 +19,21 @@ final class DiagnosticBundleServiceTests: XCTestCase {
 
     // MARK: - Secrets (always-on)
 
+    /// A device named like a log marker leaves the marker a line starts with.
+    func testAHarvestedNameSpelledLikeAMarkerLeavesTheMarker() throws {
+        let data = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: data) }
+        try Data(#"[{"computerName": "partial"}]"#.utf8)
+            .write(to: data.appendingPathComponent("computers.json"))
+        let redactor = DiagnosticRedactor()
+        redactor.seedFromWorkspace(data)
+
+        let out = redactor.redactText("[partial] partial did not report")
+
+        XCTAssertTrue(out.hasPrefix("[partial] "), out)
+        XCTAssertFalse(out.dropFirst(10).contains("partial"), out)
+    }
+
     func testCredentialsRedactedEvenWithAllPIIOff() {
         let r = secretsOnlyRedactor()
         let text = r.redactText(#"client_secret: "mustnotleak1234567""#)

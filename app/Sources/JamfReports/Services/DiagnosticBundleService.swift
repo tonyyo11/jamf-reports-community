@@ -428,9 +428,12 @@ final class DiagnosticRedactor {
             // Whole-word only: seeding "Main" must not cut into "Maintenance".
             let alternation = chunk.map { NSRegularExpression.escapedPattern(for: $0) }
                 .joined(separator: "|")
-            let pattern = "(?<![A-Za-z0-9])(?:\(alternation))(?![A-Za-z0-9])"
+            // A device named like a log word leaves the `[marker]` a line starts with.
+            let pattern = "(?<![A-Za-z0-9])(?!(?<=^\\[)(?:" + Self.leadingMarkers + ")\\])"
+                + "(?:\(alternation))(?![A-Za-z0-9])"
             do {
-                let regex = try NSRegularExpression(pattern: pattern)
+                let regex = try NSRegularExpression(
+                    pattern: pattern, options: .anchorsMatchLines)
                 chunks.append(regex)
             } catch {
                 // Seeding only augments free-text redaction; key-based and regex
