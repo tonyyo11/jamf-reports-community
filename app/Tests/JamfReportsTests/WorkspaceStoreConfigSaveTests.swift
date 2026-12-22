@@ -141,6 +141,36 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         }
     }
 
+    /// The save leaves `file_prefix` out when the typed value is the default and the file has no
+    /// such key, so the file reads as no prefix. A peer who removed the key leaves a drift the
+    /// person then answers by typing the default: the confirmation takes what the file holds, not
+    /// the typed text, or the drift stays with nothing the person can do about it.
+    func testASaveThatTypesTheDefaultPrefixOverAPeersRemovedOneAnswersTheDrift() async throws {
+        let (store, config) = try await makeStore(
+            "shared_workspace:\n  enabled: true\noutput:\n  file_prefix: old\n")
+        let appSupport = AppSupport.directory()
+        let profile = profile
+        addTeardownBlock {
+            if let url = SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport) {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        XCTAssertEqual(SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts, [])
+        try "shared_workspace:\n  enabled: true\n".write(
+            to: config, atomically: true, encoding: .utf8)
+        await store.loadConfigReportingError()
+        XCTAssertEqual(
+            SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.map(\.key),
+            [.filePrefix], "the peer's removal waits for a Confirm")
+
+        store.configState.filePrefix = ExportNaming.defaultFilePrefix
+        try await store.saveConfig()
+
+        XCTAssertEqual(
+            SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.map(\.key), [],
+            "typing the default is this Mac's answer")
+    }
+
     func testASaveOverAFileEditedSinceLoadWritesNothing() async throws {
         let (store, config) = try await makeStore()
         let edited = typed.replacingOccurrences(of: "30", with: "45")

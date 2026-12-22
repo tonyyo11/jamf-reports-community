@@ -170,6 +170,8 @@ struct LoadedConfig: Sendable {
 
 struct SavedConfig: Sendable {
     var document: YAMLCodec.YAMLDocument
+    /// The text that was written, for reading back what the file holds.
+    var encoded: String
     /// The state read back from what was written.
     var state: ConfigState
     var stamp: ConfigFileStamp
@@ -498,8 +500,8 @@ enum ConfigService {
 
         let written = try YAMLCodec.decode(encoded)
         return SavedConfig(
-            document: written, state: Self.state(from: written), stamp: writtenStamp,
-            report: report)
+            document: written, encoded: encoded, state: Self.state(from: written),
+            stamp: writtenStamp, report: report)
     }
 
     /// A `verifyText` for a writer that builds the block it saves from a screen's read of the
