@@ -503,12 +503,24 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
                                 + "  critical_disk_percent: 90\n  stale_device_days: 30\n"), [])
     }
 
-    func testAStaleThresholdPastTenYearsIsStatedWithTheValueTheAppUses() throws {
+    func testAStaleThresholdPastTenYearsEitherWayIsStatedWithTheValueTheAppUses() throws {
         let found = try rows("thresholds:\n  stale_device_days: 100000\n")
         XCTAssertEqual(titles(found), ["thresholds.stale_device_days"])
         XCTAssertEqual(detail(found, "thresholds.stale_device_days"),
-                       "100000 is more than 3650 days. The app uses 3650.")
+                       "100000 is outside -3650 to 3650 days. The app uses 3650.")
+        // Below the floor the at-or-below-0 row's "as written" would be false, so only this row.
+        let below = try rows("thresholds:\n  stale_device_days: -100000\n")
+        XCTAssertEqual(titles(below), ["thresholds.stale_device_days"])
+        XCTAssertEqual(detail(below, "thresholds.stale_device_days"),
+                       "-100000 is outside -3650 to 3650 days. The app uses -3650.")
         XCTAssertEqual(try rows("thresholds:\n  stale_device_days: 3650\n"), [])
+        XCTAssertEqual(titles(try rows("thresholds:\n  stale_device_days: -3650\n")),
+                       ["thresholds.stale_device_days"], "inside the range: the 0-or-below row")
+        // Past the largest integer it is no whole number: the app uses the default.
+        let beyond = try rows("thresholds:\n  stale_device_days: 99999999999999999999\n")
+        XCTAssertEqual(titles(beyond), ["thresholds.stale_device_days"])
+        XCTAssertTrue(detail(beyond, "thresholds.stale_device_days")?.hasSuffix("uses 30.") == true,
+                      detail(beyond, "thresholds.stale_device_days") ?? "no row")
     }
 
     func testACustomEAKeyThatDoesNotApplyToItsTypeIsNamed() throws {

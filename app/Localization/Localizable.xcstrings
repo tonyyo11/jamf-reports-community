@@ -20197,52 +20197,6 @@
         }
       }
     },
-    "%lld is more than %lld days. The app uses %lld." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ist mehr als %lld Tage. Die App verwendet %lld."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld is more than %2$lld days. The app uses %3$lld."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld es más de %lld días. La app usa %lld."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld dépasse %lld jours. L’app utilise %lld."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld è più di %lld giorni. L’app usa %lld."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lldは%lld日を超えています。アプリは%lldを使用します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld é mais de %lld dias. O app usa %lld."
-          }
-        }
-      }
-    },
     "%lld is not above 0. The app uses it as written, so %@." : {
       "localizations" : {
         "de" : {
@@ -20377,6 +20331,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld está fora de %@. O app usa %lld%@."
+          }
+        }
+      }
+    },
+    "%lld is outside %lld to %lld days. The app uses %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld liegt außerhalb von %lld bis %lld Tagen. Die App verwendet %lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld is outside %2$lld to %3$lld days. The app uses %4$lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld está fuera del rango de %lld a %lld días. La app usa %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld est hors de la plage de %lld à %lld jours. L’app utilise %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld è fuori dall’intervallo da %lld a %lld giorni. L’app usa %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lldは%lldから%lld日の範囲外です。アプリは%lldを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld está fora do intervalo de %lld a %lld dias. O app usa %lld."
           }
         }
       }

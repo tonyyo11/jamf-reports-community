@@ -282,16 +282,19 @@ extension ConfigDoctorService {
             ("profile_error_warning", limits.profileErrorWarning,
              L("every profile is highlighted")),
         ]
+        let staleUsed = limits.staleDeviceDays.map(StaleRule.bounded)
         var rows = positive.compactMap { key, typed, effect -> DoctorRow? in
-            guard let typed, typed <= 0 else { return nil }
+            // Outside the range the stale row below says what is used; "as written" would be false.
+            guard let typed, typed <= 0, !(key == "stale_device_days" && staleUsed != typed)
+            else { return nil }
             return valueRow("thresholds.\(key)",
                             L("\(typed) is not above 0. The app uses it as written, so \(effect)."),
                             L("Set a number above 0, or remove the key for the default."))
         }
-        if let typed = limits.staleDeviceDays, typed > StaleRule.maxDays {
+        if let typed = limits.staleDeviceDays, let used = staleUsed, used != typed {
             rows.append(valueRow(
                 "thresholds.stale_device_days",
-                L("\(typed) is more than \(StaleRule.maxDays) days. The app uses \(StaleRule.maxDays)."),
+                L("\(typed) is outside \(-StaleRule.maxDays) to \(StaleRule.maxDays) days. The app uses \(used)."),
                 L("Set a number of days up to \(StaleRule.maxDays), or remove the key for the default.")))
         }
         rows += staleBasisRows(limits)
