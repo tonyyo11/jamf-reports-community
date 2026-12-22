@@ -71,7 +71,7 @@ final class AccountNameReduceTests: XCTestCase {
 
     private func reduce(
         mode: ReportEngine.AccountNameReduceMode = .automatic,
-        stopAfter: Int? = nil, holds: Bool = true, lines: Lines = Lines()
+        stopAfter: Int? = nil, holds: Bool = true, lines: Lines = Lines(), pinned: Bool = false
     ) throws -> ReportEngine.AccountNameReduceRecord? {
         var asked = 0
         return ReportEngine.reduceAccountNames(
@@ -81,7 +81,7 @@ final class AccountNameReduceTests: XCTestCase {
                 return stopAfter.map { asked >= $0 } ?? false
             },
             stillHolds: { holds },
-            gateProbes: .init(home: root, hasPin: { _ in false }),
+            gateProbes: .init(home: root, hasPin: { _ in pinned }),
             onLine: lines.add)
     }
 
@@ -173,6 +173,27 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(try text(file), Self.names)
         XCTAssertNotNil(try reduce(mode: .operator))
         XCTAssertFalse(try text(file).contains("Placeholder Name"))
+    }
+
+    /// What the treat-as-shared consent and the Stop text say: a pin on this Mac turns the
+    /// automatic pass off and leaves the operator's, and the automatic pass runs again once the
+    /// pin is gone.
+    func testAPinRefusesTheAutomaticPassNotTheOperatorsAndReleasingItRunsTheAutomaticOne() throws {
+        let first = try snapshot("computers", "2026-01-01T000000", Self.names)
+        XCTAssertNil(try reduce(pinned: true))
+        XCTAssertEqual(try text(first), Self.names, "a pin refuses the automatic pass")
+        XCTAssertNotNil(try reduce(mode: .operator, pinned: true))
+        XCTAssertFalse(try text(first).contains("Placeholder Name"), "the operator's pass runs")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(
+                atPath: first.deletingLastPathComponent().path), [first.lastPathComponent],
+            "the removal keeps no copy")
+
+        let later = try snapshot("computers", "2026-02-01T000000", Self.names)
+        XCTAssertNil(try reduce(pinned: true))
+        XCTAssertEqual(try text(later), Self.names)
+        XCTAssertNotNil(try reduce(), "without the pin the next collect's pass runs")
+        XCTAssertFalse(try text(later).contains("Placeholder Name"))
     }
 
     // MARK: - A18-A25

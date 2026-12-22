@@ -33656,42 +33656,42 @@
         }
       }
     },
-    "A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. Scheduled backups that already ran here continue for a few more runs while you decide." : {
+    "A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. Where config.yaml makes no choice for it and scheduled backups already ran here, they continue for up to %lld runs while you decide." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Jamf Pro-Backup eines Jamf Pro-Arbeitsbereichs wird zurückgehalten, bis Sie es unter „Backups“ erlauben, weil es LDAP-, SMTP- und API-Client-Geheimnisse enthalten kann. Geplante Backups, die hier bereits liefen, laufen noch einige Male weiter, während Sie entscheiden."
+            "value" : "Das Jamf Pro-Backup eines Jamf Pro-Arbeitsbereichs wird zurückgehalten, bis Sie es unter „Backups“ erlauben, weil es LDAP-, SMTP- und API-Client-Geheimnisse enthalten kann. Wenn config.yaml dazu keine Festlegung enthält und hier bereits geplante Backups liefen, laufen diese noch höchstens %lld Läufe weiter, während Sie entscheiden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La copia de seguridad de Jamf Pro de un espacio de trabajo de Jamf Pro se retiene hasta que la permita en «Copias de seguridad», porque puede contener secretos de LDAP, SMTP y clientes de API. Las copias programadas que ya se ejecutaron aquí siguen haciéndolo unas cuantas veces más mientras decide."
+            "value" : "La copia de seguridad de Jamf Pro de un espacio de trabajo de Jamf Pro se retiene hasta que la permita en «Copias de seguridad», porque puede contener secretos de LDAP, SMTP y clientes de API. Si config.yaml no establece ninguna opción al respecto y ya se ejecutaron copias programadas aquí, estas continúan durante un máximo de %lld ejecuciones mientras decide."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La sauvegarde Jamf Pro d’un espace de travail Jamf Pro est retenue jusqu’à ce que vous l’autorisiez dans « Sauvegardes », car elle peut contenir des secrets LDAP, SMTP et de clients API. Les sauvegardes planifiées déjà exécutées ici continuent encore quelques fois pendant que vous décidez."
+            "value" : "La sauvegarde Jamf Pro d’un espace de travail Jamf Pro est retenue jusqu’à ce que vous l’autorisiez dans « Sauvegardes », car elle peut contenir des secrets LDAP, SMTP et de clients API. Lorsque config.yaml ne fait aucun choix à ce sujet et que des sauvegardes planifiées ont déjà été exécutées ici, elles continuent pendant %lld exécutions au maximum, le temps que vous décidiez."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il backup Jamf Pro di uno spazio di lavoro Jamf Pro viene trattenuto finché non lo consente in «Backup», perché può contenere segreti LDAP, SMTP e di client API. I backup pianificati già eseguiti qui continuano ancora per alcune esecuzioni mentre decide."
+            "value" : "Il backup Jamf Pro di uno spazio di lavoro Jamf Pro viene trattenuto finché non lo consente in «Backup», perché può contenere segreti LDAP, SMTP e di client API. Se config.yaml non indica alcuna scelta in merito e qui sono già stati eseguiti backup pianificati, questi continuano per un massimo di %lld esecuzioni mentre decide."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamf Proワークスペースの Jamf Pro バックアップは、LDAP、SMTP、APIクライアントのシークレットを含む可能性があるため、「バックアップ」で許可するまで保留されます。ここですでに実行されたスケジュールバックアップは、決定するまでの間、あと数回は継続します。"
+            "value" : "Jamf Proワークスペースの Jamf Pro バックアップは、LDAP、SMTP、APIクライアントのシークレットを含む可能性があるため、「バックアップ」で許可するまで保留されます。config.yaml にこの選択がなく、ここですでにスケジュールバックアップが実行されている場合、決定するまでの間、最大%lld回の実行まで継続します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O backup do Jamf Pro de um espaço de trabalho do Jamf Pro fica retido até você permiti-lo em “Backups”, porque pode conter segredos de LDAP, SMTP e de clientes de API. Os backups agendados que já foram executados aqui continuam por mais algumas execuções enquanto você decide."
+            "value" : "O backup do Jamf Pro de um espaço de trabalho do Jamf Pro fica retido até você permiti-lo em “Backups”, porque pode conter segredos de LDAP, SMTP e de clientes de API. Quando o config.yaml não define essa escolha e já houve backups agendados aqui, eles continuam por até %lld execuções enquanto você decide."
           }
         }
       }
@@ -36950,6 +36950,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cor de destaque"
+          }
+        }
+      }
+    },
+    "Account names and purchasing details in snapshots saved before 2.12 are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless %@ is set to anything but false or another workspace using the same data folder keeps account names." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen und Kaufdetails in Snapshots, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, %@ ist auf etwas anderes als false gesetzt oder ein anderer Arbeitsbereich mit demselben Datenordner behält Kontonamen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas antes de la versión 2.12 ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que %@ tenga un valor distinto de false o que otro espacio de trabajo que use la misma carpeta de datos conserve los nombres de cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés avant la version 2.12 ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si %@ est défini sur autre chose que false ou si un autre espace de travail utilisant le même dossier de données conserve les noms de compte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati prima della versione 2.12 non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che %@ sia impostato su un valore diverso da false o che un altro spazio di lavoro che usa la stessa cartella dati conservi i nomi account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョン 2.12 より前に保存されたスナップショット内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できますが、%@ が false 以外に設定されている場合、または同じデータフォルダを使う別のワークスペースがアカウント名を保持している場合は削除されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos antes da versão 2.12 não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que %@ esteja definido com algo diferente de false ou outro espaço de trabalho que use a mesma pasta de dados mantenha os nomes de conta."
           }
         }
       }
@@ -47111,42 +47151,42 @@
         }
       }
     },
-    "Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond your keep count, whoever wrote them." : {
+    "Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond the newest %lld, whoever wrote them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Backups laufen hier wie bei einem lokalen Arbeitsbereich: Das Jamf Pro- und das Jamf Protect-Backup laufen ohne Rückfrage, und beim Bereinigen werden die ältesten geplanten Backups über Ihre Aufbewahrungsanzahl hinaus gelöscht, unabhängig davon, wer sie geschrieben hat."
+            "value" : "Backups laufen hier wie bei einem lokalen Arbeitsbereich: Das Jamf Pro- und das Jamf Protect-Backup laufen ohne Rückfrage, und beim Bereinigen werden die ältesten geplanten Backups über die neuesten %lld hinaus gelöscht, unabhängig davon, wer sie geschrieben hat."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las copias de seguridad se ejecutan aquí como en un espacio de trabajo local: las de Jamf Pro y Jamf Protect se hacen sin preguntar, y la depuración elimina las copias programadas más antiguas que superen el número que conserva, las haya escrito quien las haya escrito."
+            "value" : "Las copias de seguridad se ejecutan aquí como en un espacio de trabajo local: las de Jamf Pro y Jamf Protect se hacen sin preguntar, y la depuración elimina las copias programadas más antiguas que superen las %lld más recientes, las haya escrito quien las haya escrito."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les sauvegardes s’exécutent ici comme pour un espace de travail local : celles de Jamf Pro et de Jamf Protect se font sans demander, et la purge supprime les sauvegardes planifiées les plus anciennes au-delà du nombre conservé, quel qu’en soit l’auteur."
+            "value" : "Les sauvegardes s’exécutent ici comme pour un espace de travail local : celles de Jamf Pro et de Jamf Protect se font sans demander, et la purge supprime les sauvegardes planifiées les plus anciennes au-delà des %lld plus récentes, quel qu’en soit l’auteur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I backup vengono eseguiti qui come per uno spazio di lavoro locale: quelli di Jamf Pro e Jamf Protect partono senza chiedere e l’eliminazione cancella i backup pianificati più vecchi oltre il numero da conservare, chiunque li abbia scritti."
+            "value" : "I backup vengono eseguiti qui come per uno spazio di lavoro locale: quelli di Jamf Pro e Jamf Protect partono senza chiedere e l’eliminazione cancella i backup pianificati più vecchi oltre i %lld più recenti, chiunque li abbia scritti."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここではローカルのワークスペースと同様にバックアップが実行されます。Jamf Pro と Jamf Protect のバックアップは確認なしで実行され、整理では保持数を超えた古いスケジュールバックアップが、誰が書き込んだものでも削除されます。"
+            "value" : "ここではローカルのワークスペースと同様にバックアップが実行されます。Jamf Pro と Jamf Protect のバックアップは確認なしで実行され、整理では最新の%lld件を超える古いスケジュールバックアップが、誰が書き込んだものでも削除されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os backups são executados aqui como em um espaço de trabalho local: os do Jamf Pro e do Jamf Protect rodam sem perguntar, e a remoção exclui os backups agendados mais antigos além do número que você mantém, não importa quem os gravou."
+            "value" : "Os backups são executados aqui como em um espaço de trabalho local: os do Jamf Pro e do Jamf Protect rodam sem perguntar, e a remoção exclui os backups agendados mais antigos além dos %lld mais recentes, não importa quem os gravou."
           }
         }
       }
@@ -83731,6 +83771,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Da lista do feed SOFA de vulnerabilidades que a Apple diz que podem ter sido exploradas ativamente, comparada com a versão do macOS de cada Mac. Um Mac é contado quando uma versão posterior da sua própria versão do macOS corrigiu alguma."
+          }
+        }
+      }
+    },
+    "From the next collect on this Mac, account names and purchasing details in snapshots saved before 2.12 can be removed again when the folders involved are local, %@ is absent or false and no other workspace using the same data folder keeps account names. The removal cannot be undone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in Snapshots, die vor Version 2.12 gespeichert wurden, wieder entfernt werden, wenn die beteiligten Ordner lokal sind, %@ fehlt oder false ist und kein anderer Arbeitsbereich mit demselben Datenordner Kontonamen behält. Das Entfernen lässt sich nicht rückgängig machen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas antes de la versión 2.12 pueden volver a eliminarse cuando las carpetas implicadas son locales, %@ está ausente o es false y ningún otro espacio de trabajo que use la misma carpeta de datos conserva los nombres de cuenta. La eliminación no se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés avant la version 2.12 peuvent de nouveau être retirés lorsque les dossiers concernés sont locaux, que %@ est absent ou à false et qu’aucun autre espace de travail utilisant le même dossier de données ne conserve les noms de compte. Le retrait est irréversible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati prima della versione 2.12 possono essere rimossi di nuovo quando le cartelle coinvolte sono locali, %@ è assente o false e nessun altro spazio di lavoro che usa la stessa cartella dati conserva i nomi account. La rimozione non può essere annullata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacでの次回の収集から、バージョン 2.12 より前に保存されたスナップショット内のアカウント名と購入情報は、関係するフォルダがローカルにあり、%@ が未設定または false で、同じデータフォルダを使う他のワークスペースがアカウント名を保持していない場合に、再び削除されることがあります。この削除は元に戻せません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos antes da versão 2.12 podem voltar a ser removidos quando as pastas envolvidas são locais, %@ está ausente ou é false e nenhum outro espaço de trabalho que use a mesma pasta de dados mantém os nomes de conta. A remoção não pode ser desfeita."
           }
         }
       }
@@ -139788,86 +139868,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remoção de nomes de conta"
-          }
-        }
-      }
-    },
-    "Removing account names from saved snapshots is allowed again where the folders involved are local." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Entfernen von Kontonamen aus gespeicherten Snapshots ist wieder erlaubt, wo die beteiligten Ordner lokal sind."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuelve a permitirse eliminar nombres de cuenta de las instantáneas guardadas donde las carpetas implicadas son locales."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le retrait des noms de compte des instantanés enregistrés est de nouveau autorisé lorsque les dossiers concernés sont locaux."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La rimozione dei nomi account dagli snapshot salvati è di nuovo consentita dove le cartelle coinvolte sono locali."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "関係するフォルダがローカルにある場合、保存済みスナップショットからのアカウント名の削除が再び許可されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A remoção de nomes de conta dos snapshots salvos volta a ser permitida onde as pastas envolvidas são locais."
-          }
-        }
-      }
-    },
-    "Removing account names from saved snapshots is refused for this workspace." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Entfernen von Kontonamen aus gespeicherten Snapshots wird für diesen Arbeitsbereich abgelehnt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se rechaza eliminar nombres de cuenta de las instantáneas guardadas en este espacio de trabajo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le retrait des noms de compte des instantanés enregistrés est refusé pour cet espace de travail."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La rimozione dei nomi account dagli snapshot salvati viene rifiutata per questo spazio di lavoro."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このワークスペースでは、保存済みスナップショットからのアカウント名の削除は拒否されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A remoção de nomes de conta dos snapshots salvos é recusada para este espaço de trabalho."
           }
         }
       }
