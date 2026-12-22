@@ -139,6 +139,21 @@ final class ExtensionAttributeUnreadableTests: XCTestCase {
         XCTAssertNil(ExtensionAttributesView.subtitle(for: snapshot))
     }
 
+    /// A file that is there and did not read has no date, so a "never" chip would sit beside the
+    /// banner that says it could not be read.
+    func testAnUnreadFileGetsNoNeverChip() throws {
+        let made = try fixture()
+        XCTAssertEqual(
+            ExtensionAttributesView.expectedFreshnessKinds(
+                ExtensionAttributeService.load(profile: profile)),
+            ["ea-results", "computer-extension-attributes"])
+        try Data("{ not json".utf8).write(to: made.results)
+        XCTAssertEqual(
+            ExtensionAttributesView.expectedFreshnessKinds(
+                ExtensionAttributeService.load(profile: profile)),
+            ["computer-extension-attributes"])
+    }
+
     func testBothFilesDamagedLeavesAFailureNotTheEmptySnapshot() throws {
         let made = try fixture()
         try Data("{ not json".utf8).write(to: made.results)

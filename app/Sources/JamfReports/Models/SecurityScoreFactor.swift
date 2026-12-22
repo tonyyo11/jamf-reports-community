@@ -22,6 +22,11 @@ struct SecurityScoreFactor: Sendable, Hashable {
             }
         }
 
+        /// Whether the factor's share needs the security snapshot: the four controls it counts,
+        /// and the agent factor, whose denominator is that snapshot's Mac count (without it the
+        /// share divides by the Macs that report the agent and reads higher than it is).
+        var readsSecuritySnapshot: Bool { control != nil || self == .agent }
+
         /// Days a new release is allowed before a Mac counts as behind.
         var defaultGraceDays: Int? {
             switch self {

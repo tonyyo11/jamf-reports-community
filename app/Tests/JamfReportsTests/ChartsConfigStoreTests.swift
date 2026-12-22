@@ -5,9 +5,10 @@ import XCTest
 /// "Per-major-version charts" switches were plain view state: never read from
 /// config.yaml, never written back, and in the PNG case governing a key
 /// (`charts.save_png`) that no code consumed. These pin the wiring.
+@MainActor
 final class ChartsConfigStoreTests: XCTestCase {
 
-    private var root: URL!
+    private nonisolated(unsafe) var root: URL!
     private let profile = "jrc-charts-test"
 
     override func setUpWithError() throws {
@@ -61,6 +62,66 @@ final class ChartsConfigStoreTests: XCTestCase {
         XCTAssertEqual(notes.count, 1)
         XCTAssertEqual(notes.first?.profile, profile)
         XCTAssertTrue(notes.first?.line.contains("config.yaml.bak-") ?? false, "\(notes)")
+    }
+
+    /// A later write that fails after the charts landed throws `PartialApply`, not the bare
+    /// error that reads as "nothing saved", and the screen adopts what was written.
+    func testApplyThatFailsAfterTheChartsWereWrittenSaysSoAndAdoptsThem() throws {
+        try write("charts:\n  # team note\n  save_png: true\n")
+        let folder = try configURL().deletingLastPathComponent()
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+        }
+        let options = ChartsOptions(savePNGs: false, perMajorCharts: true, story: .annotated)
+
+        var thrown: Error?
+        XCTAssertThrowsError(try CustomizeView.writeOptions(
+            options, withWorkbook: true, percentDecimals: 1, profile: profile) { _ in
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: 0o500], ofItemAtPath: folder.path)
+            }) { thrown = $0 }
+        let partial = try XCTUnwrap(thrown as? CustomizeView.PartialApply, "\(String(describing: thrown))")
+        XCTAssertFalse(partial.htmlKept, "the HTML switch was the write that failed")
+        let text = try XCTUnwrap(partial.errorDescription)
+        XCTAssertTrue(text.hasPrefix("The chart options were saved, but the HTML report and display"), text)
+        XCTAssertFalse(ChartsConfigLoader.load(profile: profile).savePNGs, "the charts are on disk")
+
+        let workspace = WorkspaceStore(demoMode: true)
+        XCTAssertNotEqual(workspace.chartStory, .annotated)
+        XCTAssertEqual(CustomizeView.settle(partial, options: options, in: workspace), text)
+        XCTAssertEqual(workspace.chartStory, .annotated, "the live screens adopt the saved charts")
+    }
+
+    /// Only the display write failing says the HTML switch was kept too.
+    func testApplyThatFailsAtTheDisplayWriteNamesTheHTMLSwitchAsKept() {
+        struct Refused: LocalizedError { var errorDescription: String? { "refused" } }
+        let partial = CustomizeView.PartialApply(htmlKept: true, underlying: Refused())
+        XCTAssertEqual(
+            partial.errorDescription,
+            "The chart and HTML report settings were saved, but the display setting was not: refused")
+    }
+
+    /// A partial apply says what was kept, so a "Save failed" lead would contradict it.
+    func testTheBannerLeadsWithSaveFailedOnlyWhenNothingWasSaved() {
+        struct Refused: LocalizedError { var errorDescription: String? { "refused" } }
+        let partial = CustomizeView.PartialApply(htmlKept: true, underlying: Refused())
+        let text = partial.errorDescription ?? ""
+        XCTAssertEqual(CustomizeView.bannerText(partial, reason: text), text)
+        XCTAssertEqual(CustomizeView.bannerText(Refused(), reason: "refused"), "Save failed: refused")
+    }
+
+    /// An error with nothing saved is not a partial apply, and the screen adopts nothing.
+    func testApplyRefusedAtTheFirstWriteAdoptsNothing() throws {
+        let workspace = WorkspaceStore(demoMode: true)
+        let story = workspace.chartStory
+        struct Refused: LocalizedError { var errorDescription: String? { "refused" } }
+        XCTAssertEqual(
+            CustomizeView.settle(
+                Refused(), options: ChartsOptions(savePNGs: true, perMajorCharts: true, story: .annotated),
+                in: workspace),
+            "refused")
+        XCTAssertEqual(workspace.chartStory, story)
     }
 
     /// A file that does not load is not written over with the Customize values read from

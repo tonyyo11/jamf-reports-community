@@ -177,6 +177,8 @@ final class ConfigLinkRefusalTests: XCTestCase {
     func testAnotherErrorShowsOneSentenceWithNoPath() {
         let error = ConfigLoader.LoadError.fileNotFound(folder)
         let text = ConfigLoader.screenText(for: error)
+        XCTAssertTrue(text.hasPrefix("config.yaml is missing, so it was not read."), text)
+        XCTAssertTrue(text.hasSuffix("Restore a copy of the file."), "the repair: \(text)")
         XCTAssertFalse(text.contains(folder.path), text)
         XCTAssertNotEqual(text, error.localizedDescription)
     }

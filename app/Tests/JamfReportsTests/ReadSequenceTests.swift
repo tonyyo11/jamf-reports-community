@@ -17,12 +17,18 @@ final class ReadSequenceTests: XCTestCase {
     func testAnOlderReadThatFinishesLastDoesNotPaint() async {
         let reads = ReadSequence()
         let release = DispatchSemaphore(value: 0)
+        let (started, signalStarted) = AsyncStream<Void>.makeStream()
         let older = reads.begin()
         let olderPaint = Task {
             await ScreenLoad.paint(
                 stillCurrent: { reads.isLatest(older) },
-                read: { release.wait(); return "older" })
+                read: { signalStarted.yield(); release.wait(); return "older" })
         }
+        // The older read is running, with its ticket still current, before the newer one begins:
+        // a ticket that was stale before the read started would pass a paint that never asks again
+        // once the read returns.
+        var running = started.makeAsyncIterator()
+        await running.next()
         let newer = reads.begin()
         let painted = await ScreenLoad.paint(
             stillCurrent: { reads.isLatest(newer) }, read: { "newer" })

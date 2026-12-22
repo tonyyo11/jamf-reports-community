@@ -84,7 +84,7 @@ struct ExtensionAttributesView: View {
                     // digest-level collectionSources belongs on summary screens only.
                     FreshnessChipRow(
                         sourceDates: snapshot.sourceDates,
-                        expectedKinds: ["ea-results", "computer-extension-attributes"]
+                        expectedKinds: Self.expectedFreshnessKinds(snapshot)
                     )
                 }
                 if let failure = snapshot.loadError {
@@ -133,6 +133,13 @@ struct ExtensionAttributesView: View {
 
     private var subtitle: String? {
         Self.subtitle(for: snapshot)
+    }
+
+    /// A kind that is there and did not read has no date, so a "never" chip would sit beside the
+    /// banner that says it could not be read.
+    static func expectedFreshnessKinds(_ snapshot: ExtensionAttributeService.Snapshot) -> [String] {
+        ["ea-results", "computer-extension-attributes"]
+            .filter { !snapshot.unreadableKinds.contains($0) }
     }
 
     /// What the header counts, by the same two figures as the tiles.
@@ -318,7 +325,7 @@ struct ExtensionAttributesView: View {
             let unreadResults = unread.contains("ea-results")
             StatTile(
                 label: L("Defined EAs"),
-                value: snapshot.definedEAs > 0 ? "\(snapshot.definedEAs)" : "--",
+                value: snapshot.definedEAs > 0 ? "\(snapshot.definedEAs)" : "—",
                 sub: snapshot.definedEAs > 0
                     ? L("In Jamf Pro")
                     : (unreadDefinitions ? L("Could not be read") : L("Definitions not collected")),
@@ -326,13 +333,13 @@ struct ExtensionAttributesView: View {
             )
             StatTile(
                 label: L("EAs With Results"),
-                value: unreadResults ? "--" : "\(snapshot.reportingEAs)",
+                value: unreadResults ? "—" : "\(snapshot.reportingEAs)",
                 sub: unreadResults ? L("Could not be read") : L("In the latest results"),
                 fillsHeight: true
             )
             StatTile(
                 label: L("Total Computers"),
-                value: unreadResults ? "--" : "\(snapshot.totalDevices)",
+                value: unreadResults ? "—" : "\(snapshot.totalDevices)",
                 sub: unreadResults ? L("Could not be read") : L("With EA result data"),
                 fillsHeight: true
             )

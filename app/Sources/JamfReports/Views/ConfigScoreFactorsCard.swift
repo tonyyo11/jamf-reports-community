@@ -22,7 +22,23 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         case config
         /// The collected data: the file reads, so the list is right and only the shares are not.
         case data
+        /// The `security` snapshot alone: the shares that need it (`readsSecuritySnapshot`) are
+        /// unknown, and every factor read from another snapshot keeps its share.
+        case security
     }
+
+    /// Whether the row for `factor` takes its share from the source `unread` names.
+    func isUnread(_ factor: SecurityScoreFactor) -> Bool {
+        switch unread {
+        case nil: false
+        case .config?, .data?: true
+        case .security?: factor.kind.readsSecuritySnapshot
+        }
+    }
+
+    /// Whether a stale rule was applied to the shares: only an unread config.yaml or data
+    /// folder leaves none.
+    var staleRuleApplied: Bool { unread == nil || unread == .security }
 
     /// Off the main actor: it reads config.yaml and the snapshots.
     static func load(profile: String) -> ScoreFactorsSnapshot {
@@ -79,10 +95,24 @@ struct ScoreFactorsSnapshot: Sendable, Equatable {
         snapshot.measures = SecurityPostureService.measures(
             for: candidates, snapshot: posture, scope: scope, dataDir: dataDir, config: config,
             computerDates: dates)
-        snapshot.scopeNote = posture.scopeNote
-        // A file that was there and did not read leaves no share to show; "No data yet" is for
-        // a folder with nothing in it.
-        if posture.loadError != nil { snapshot.unread = .data }
+        // A failed security read leaves the other sources' shares counted over every Mac (the
+        // recount needs the security rows); the card says so when the scope is on.
+        snapshot.scopeNote = posture.loadError == nil ? posture.scopeNote : unreadScope
+        // A file that was there and did not read leaves no share to show for the factors that
+        // need it; "No data yet" is for a folder with nothing in it. The data folder itself
+        // read (the guard above), so only the security snapshot is unread. The agent share is
+        // dropped: without the snapshot's Mac count it would divide by the Macs that report.
+        if posture.loadError != nil {
+            snapshot.unread = .security
+            let needsSecurity = Set(
+                candidates.filter { $0.kind.readsSecuritySnapshot }.map(\.key))
+            snapshot.measures = snapshot.measures.filter { !needsSecurity.contains($0.key) }
+        } else if posture.wholeFleetMacs == nil, posture.fleetCounts.totalDevices == 0 {
+            // No security snapshot collected: the agent share would divide by the Macs that
+            // report it, so the row says "No data yet" like the controls beside it.
+            let agents = Set(candidates.filter { $0.kind == .agent }.map(\.key))
+            snapshot.measures = snapshot.measures.filter { !agents.contains($0.key) }
+        }
         return snapshot
     }
 }
@@ -181,12 +211,13 @@ struct ScoreFactorsCard: View {
     @ViewBuilder
     private var statusLines: some View {
         if let unread = snapshot.unread {
-            // The note's "this run" wording is for a page of a run; this card has none.
-            Text(Self.unreadSentence(unread))
-                .font(.caption)
-                .foregroundStyle(Theme.Text.tertiary(contrast))
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
+            caption(Self.unreadSentence(unread))
+        }
+        // The note's "this run" wording is for a page of a run; this card has none, so with the
+        // security snapshot unread it says what the shares count in its own words.
+        if let line = Self.wholeFleetSharesSentence(snapshot) {
+            caption(line)
+        } else if snapshot.unread == nil {
             ScopeFootnote(note: snapshot.scopeNote)
         }
         if let saveFailure {
@@ -200,6 +231,13 @@ struct ScoreFactorsCard: View {
                 .foregroundStyle(Theme.Colors.warn)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Theme.Text.tertiary(contrast))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Actions
@@ -261,7 +299,16 @@ struct ScoreFactorsCard: View {
             L("config.yaml could not be read, so the shares and the Unmanaged devices setting are not shown and the factors cannot be edited until it can.")
         case .data:
             L("The collected data could not be read, so the shares are not shown.")
+        case .security:
+            L("The security snapshot could not be read, so the shares that need it (FileVault, SIP, Firewall, Gatekeeper and each security agent) are not shown.")
         }
+    }
+
+    /// With Leave unmanaged devices out on and the security snapshot unread, the other shares
+    /// were counted over every Mac (the recount needs the security rows); nil otherwise.
+    static func wholeFleetSharesSentence(_ snapshot: ScoreFactorsSnapshot) -> String? {
+        guard snapshot.unread == .security, snapshot.scopeNote != nil else { return nil }
+        return L("Leave unmanaged devices out is on, but the other shares count every Mac, unmanaged ones included, because the security snapshot that applies it could not be read.")
     }
 
     static var intro: String {
@@ -275,9 +322,12 @@ struct ScoreFactorsCard: View {
     ) -> [String: Double] {
         let counted = Set(policy.resolvedScoreFactors(
             agents: snapshot.agents, baselines: snapshot.baselines).map(\.key))
+        let weighted = factors.filter { counted.contains($0.key) && $0.weight > 0 }
+        // A factor that would score but did not read leaves the others' parts as shares of a
+        // smaller whole than the score's, so no row shows one.
+        guard !weighted.contains(where: snapshot.isUnread) else { return [:] }
         var weights: [String: Double] = [:]
-        for factor in factors where counted.contains(factor.key) && factor.weight > 0
-            && snapshot.measures[factor.key]?.share != nil {
+        for factor in weighted where snapshot.measures[factor.key]?.share != nil {
             weights[factor.key] = factor.weight
         }
         return weights
@@ -291,10 +341,11 @@ struct ScoreFactorsCard: View {
     }
 
     /// The factor's name. With config.yaml or the data folder unread no stale rule was applied,
-    /// so the checked-in row names none ("Checked in recently") rather than the default's.
+    /// so the checked-in row names none ("Checked in recently") rather than the default's. An
+    /// unread `security` snapshot leaves the rule applied: the check-in share does not read it.
     static func label(of factor: SecurityScoreFactor, snapshot: ScoreFactorsSnapshot) -> String {
         factor.label(
-            staleDays: snapshot.unread == nil ? snapshot.staleDays : nil,
+            staleDays: snapshot.staleRuleApplied ? snapshot.staleDays : nil,
             staleBasis: snapshot.staleBasis)
     }
 
@@ -325,9 +376,10 @@ struct ScoreFactorsCard: View {
         default:
             break
         }
-        // Data that is there and could not be read is not "no data yet".
+        // Data that is there and could not be read is not "no data yet", but only for the
+        // factors that read it: a Secure Boot row beside an unread security snapshot has none.
         guard let measure = snapshot.measures[factor.key], let share = measure.share else {
-            return snapshot.unread == nil ? L("No data yet") : L("Could not be read")
+            return snapshot.isUnread(factor) ? L("Could not be read") : L("No data yet")
         }
         // Over half the Macs left out: the share is of the few that reported, and a row that
         // said "100% of Macs pass" over a fleet that mostly said nothing would read as a pass.
@@ -572,6 +624,27 @@ func scoreFactorsPreview(
                 passing: 18, evaluated: 20, notReported: 81, macs: 101),
         ]),
         factors: [osCurrent, SecurityScoreFactor(.fileVault, weight: 15)])
+}
+/// The security snapshot is damaged: the four rows that read it and the agent row say so, the
+/// patch and check-in shares stand, Secure Boot says no data yet (no computers snapshot), and
+/// the card says the other shares count every Mac when Leave unmanaged devices out is on.
+#Preview("Scoring: security snapshot unread, other shares stand") {
+    let patch = SecurityScoreFactor(.patchCompliance, weight: 10)
+    let checkedIn = SecurityScoreFactor(.checkedIn, weight: 5)
+    return scoreFactorsPreview(
+        ScoreFactorsSnapshot(
+            agents: ["Falcon"], staleDays: 30,
+            measures: [
+                patch.key: SecurityScoreMeasure(passing: 41, evaluated: 50),
+                checkedIn.key: SecurityScoreMeasure(
+                    passing: 90, evaluated: 100, notReported: 4, macs: 104),
+            ],
+            scopeNote: FleetScopeNote(macsLeftOut: nil), unread: .security),
+        factors: [
+            SecurityScoreFactor(.fileVault, weight: 15), SecurityScoreFactor(.sip, weight: 10),
+            SecurityScoreFactor(.secureBoot, weight: 5), patch, checkedIn,
+            SecurityScoreFactor(.agent, weight: 5, target: "Falcon"),
+        ])
 }
 #Preview("Scoring: collected data unread") {
     scoreFactorsPreview(ScoreFactorsSnapshot(
