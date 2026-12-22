@@ -206,6 +206,26 @@ final class StaleBasisReportsTests: XCTestCase {
         XCTAssertEqual(metrics.dormantCount, 1, "inventory 200 days old: past 180")
     }
 
+    /// A threshold other than 30 reaches the tier counts and `staleDays` the tier labels are
+    /// built from; the default-only test above passes with either left at 30.
+    func testTheTiersFollowAConfiguredThresholdNotTheDefault() throws {
+        let rows = [complianceRow(1, days: 2), complianceRow(2, days: 2), complianceRow(3, days: 2)]
+        let macs = [
+            computer(1, checkIn: 2, inventory: 2, contact: 1),
+            computer(2, checkIn: 2, inventory: 50, contact: 1),
+            computer(3, checkIn: 2, inventory: 200, contact: 1),
+        ]
+        let wide = try dashboard(
+            "thresholds:\n  stale_basis: [check_in, inventory]\n  stale_device_days: 60\n",
+            computers: macs, compliance: rows)
+        let metrics = CoreDashboard.executiveMetrics(config: wide.config, dataDir: wide.dataDir)
+        XCTAssertEqual(metrics.staleDays, 60, "the configured threshold, not the default 30")
+        XCTAssertEqual(metrics.recentCount, 2, "inventory 50 days old is inside 60")
+        XCTAssertEqual(metrics.offlineCount, 0)
+        XCTAssertEqual(metrics.inactiveCount, 1, "inventory 200 days old: 181 to 360")
+        XCTAssertEqual(metrics.dormantCount, 0)
+    }
+
     // MARK: - Check-in Health
 
     func testCheckInHealthOverdueCountFollowsTheBasis() throws {

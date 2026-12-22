@@ -72,6 +72,21 @@ final class SlideImageTests: XCTestCase {
         return slide
     }
 
+    /// The slide reads the takeaway the other exports read: a count groups its thousands, where
+    /// the screen's own text prints "1000".
+    func testTheSlideTakeawayGroupsCountsLikeTheOtherExports() throws {
+        func count(_ date: String, stale: Int) -> DailySummary {
+            DailySummary(
+                date: date, totalDevices: 20_000, fileVaultPct: nil, compliancePct: nil,
+                staleCount: stale, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli")
+        }
+        let slide = try trend(SlideImage.chart(from: session(
+            days: [count("2026-12-01", stale: 1_000), count("2026-12-05", stale: 12_500)])))
+        XCTAssertEqual(slide.takeaway?.contains("1,000"), true, slide.takeaway ?? "nil")
+        XCTAssertEqual(slide.takeaway?.contains("1000"), false, slide.takeaway ?? "nil")
+    }
+
     /// A default-config upgrader's score steps because "Checked in" counts Macs by another rule;
     /// the slide's footnote says so, as the Trends caption does for its own screen.
     func testTheSecurityScoreSlideSaysWhatChangedAtItsBreak() throws {
