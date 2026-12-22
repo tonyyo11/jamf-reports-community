@@ -403,7 +403,6 @@ final class MainActorSetUpScanTests: XCTestCase {
         "JamfReportsTests/AgentCoverageTests.swift": 2,
         "JamfReportsTests/AnyProfileNameTests.swift": 2,
         "JamfReportsTests/AppUpdateCheckTests.swift": 2,
-        "JamfReportsTests/CLIBridgeConfigErrorTextTests.swift": 2,
         "JamfReportsTests/CLIBridgePDFTests.swift": 2,
         "JamfReportsTests/CLIBridgeTightenOnSuccessTests.swift": 2,
         "JamfReportsTests/CLIWorkspaceSeamTests.swift": 2,
