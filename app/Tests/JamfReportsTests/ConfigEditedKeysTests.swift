@@ -13,6 +13,7 @@ final class ConfigEditedKeysTests: XCTestCase {
             ["custom_eas", "warning_threshold"], ["custom_eas", "critical_threshold"],
             ["custom_eas", "current_versions"], ["custom_eas", "warning_days"],
             ["thresholds", "stale_device_days"], ["compliance", "baseline_label"],
+            ["output", "latest_copy"],
             ["platform", "compliance_benchmarks"], ["output", "keep_latest_runs"],
             ["jamf_cli", "require_manifest"], ["branding", "accent_color"],
             ["charts", "save_png"], ["charts", "os_adoption", "per_major_charts"],

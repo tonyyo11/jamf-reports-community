@@ -598,8 +598,9 @@ struct ReportsView: View {
                 let code: Int32
                 do {
                     code = try await CLIBridge.holdingGenerate {
+                        // A file the panel named is not this run's to copy into Latest.
                         try await bridge.generatePDF(
-                            profile: profile, outFile: outPath
+                            profile: profile, outFile: outPath, copiesLatest: false
                         ) { line in
                             Task { @MainActor in
                                 guard self.isGeneratingPDF else { return }
@@ -658,7 +659,7 @@ struct ReportsView: View {
                 do {
                     code = try await CLIBridge.holdingGenerate {
                         try await bridge.exportInventoryCSV(
-                            profile: profile, outFile: outPath
+                            profile: profile, outFile: outPath, copiesLatest: false
                         ) { line in
                             Task { @MainActor in
                                 guard self.isExportingCSV else { return }

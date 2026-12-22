@@ -24,15 +24,17 @@ extension ReportEngine {
     static func sealRun(
         artifacts: [URL], config: ReportConfig?, profile: String,
         now: Date = Date(), session: URLSessionConfiguration = .ephemeral,
-        appSupport: URL = AppSupport.directory(),
+        appSupport: URL = AppSupport.directory(), copiesLatest: Bool = true,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) async -> URL? {
         let manifest = await writeManifest(
             artifacts: artifacts, config: config, profile: profile, now: now,
             session: session, appSupport: appSupport, onLine: onLine)
         // After the manifest step, whether or not it wrote: the dated files are on disk either way.
-        writeLatestCopy(
-            artifacts: artifacts, config: config, profile: profile, now: now, onLine: onLine)
+        if copiesLatest {
+            writeLatestCopy(
+                artifacts: artifacts, config: config, profile: profile, now: now, onLine: onLine)
+        }
         return manifest
     }
 
