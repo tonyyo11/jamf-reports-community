@@ -12,7 +12,6 @@ final class AgentCoverageTests: XCTestCase {
 
     private nonisolated(unsafe) var root: URL!
     private nonisolated(unsafe) var defaults: UserDefaults!
-    private nonisolated(unsafe) var suite = ""
     /// Read once per test: a test that crosses midnight must date every file from the same day.
     private nonisolated(unsafe) var anchor = Date()
     /// Unique per test: the backfill remembers a decoded snapshot by profile, day and file name.
@@ -38,8 +37,7 @@ final class AgentCoverageTests: XCTestCase {
             .appendingPathComponent("JRC-AgentCov-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
-        suite = "AgentCoverageTests-\(UUID().uuidString)"
-        defaults = InMemoryDefaults(suiteName: suite)
+        defaults = InMemoryDefaults(suiteName: "AgentCoverageTests-\(UUID().uuidString)")
     }
 
     override func tearDownWithError() throws {

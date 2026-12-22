@@ -83,8 +83,10 @@ final class AIPolicyTests: XCTestCase {
         let forced = try XCTUnwrap(ForcedDefaults(suiteName: suiteName,
                                                   forced: [AIPolicy.defaultsKey]))
         forced.set("off", forKey: AIPolicy.defaultsKey)
+        defaults.set("off", forKey: AIPolicy.defaultsKey)
         XCTAssertEqual(AIPolicy.settingsNote(defaults: forced), ManagedPreference.note)
-        XCTAssertNotEqual(AIPolicy.settingsNote(defaults: defaults), ManagedPreference.note)
+        XCTAssertEqual(AIPolicy.settingsNote(defaults: defaults),
+                       "AI is turned off on this Mac by the AIPolicy preference.")
 
         // Two stores, each with the value: only one is forced. (They once shared a file by suite
         // name, so setting one set the other.)

@@ -6,7 +6,9 @@ import XCTest
 /// `swift test` on a Mac shares one preferences domain (the test tool's), so a test that set a
 /// key there changed what a run in another checkout read. A count must equal its allowance: a
 /// new site takes `AppSupport.defaults`, and is listed here only with the reason it needs the
-/// shared domain.
+/// shared domain. The `@AppStorage` properties in views (38 declarations in 19 files,
+/// `rg -n '^[^/]*@AppStorage' app/Sources`) read the standard preferences without naming them,
+/// so this scan does not see them; they are on the deferred list.
 final class DefaultsClassScanTests: XCTestCase {
     private static let app = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -22,9 +24,11 @@ final class DefaultsClassScanTests: XCTestCase {
     /// `UserDefaults()` and a subclass of the type. Its reads came back stale on CI after a write
     /// or a removal; a test takes `InMemoryDefaults`.
     private static let fileBacked = [
-        #"\bUserDefaults\(suiteName:"#,
+        #"\bUserDefaults\(\s*suiteName:"#,
+        #"\bUserDefaults\s*\.\s*init\b"#,
+        #"(?<!super)\.init\(suiteName:"#,
         #"\bUserDefaults\(\)"#,
-        #":\s*UserDefaults\s*\{"#,
+        #"\bclass\s+\w+\s*:\s*UserDefaults\b"#,
     ].map { try! NSRegularExpression(pattern: $0) }
 
     /// The lines of `source` that reach the standard preferences.
@@ -50,7 +54,10 @@ final class DefaultsClassScanTests: XCTestCase {
         let files = try XCTUnwrap(FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: nil))
         var found: [String: Int] = [:]
+        var visited = 0
+        defer { XCTAssertGreaterThan(visited, 50, "the walk of \(folder) visited nothing") }
         for case let url as URL in files where url.pathExtension == "swift" {
+            visited += 1
             // This file spells every form to prove the scan sees it.
             if url.lastPathComponent == "DefaultsClassScanTests.swift" { continue }
             let hits = count(try String(contentsOf: url, encoding: .utf8))
@@ -77,10 +84,17 @@ final class DefaultsClassScanTests: XCTestCase {
     func testTheScanSeesEachFileBackedForm() {
         XCTAssertEqual(Self.fileBackedSites(in: #"let a = UserDefaults(suiteName: "x")!"#), 1)
         XCTAssertEqual(Self.fileBackedSites(in: "private var defaults = UserDefaults()"), 1)
+        XCTAssertEqual(Self.fileBackedSites(in: #"let a = UserDefaults.init(suiteName: "x")"#), 1)
+        XCTAssertEqual(
+            Self.fileBackedSites(in: #"let a: UserDefaults = .init(suiteName: "x")!"#), 1)
         XCTAssertEqual(Self.fileBackedSites(in: "final class Forced: UserDefaults {"), 1)
+        XCTAssertEqual(
+            Self.fileBackedSites(in: "class Store: UserDefaults, @unchecked Sendable {"), 1)
         XCTAssertEqual(Self.fileBackedSites(in: #"let a = InMemoryDefaults(suiteName: "x")!"#), 0)
         XCTAssertEqual(Self.fileBackedSites(in: "final class Forced: InMemoryDefaults {"), 0)
         XCTAssertEqual(Self.fileBackedSites(in: "let a = AppSupport.defaults"), 0)
+        // A subclass hands its suite name to its parent: not an opening of its own.
+        XCTAssertEqual(Self.fileBackedSites(in: "super.init(suiteName: suiteName)"), 0)
     }
 
     /// A walk that visits nothing finds nothing, so the two scans below would pass on a wrong
@@ -105,6 +119,23 @@ final class DefaultsClassScanTests: XCTestCase {
                 "JamfReportsTests/InMemoryDefaultsTests.swift": 2,
                 // What another run's `defaults write` leaves in the shared domain is a file.
                 "JamfReportsTests/ApplyAutomationPolicyImportTests.swift": 1,
+            ])
+    }
+
+    /// The same in the app, where the four that remain each have a reason.
+    func testNoSourceOpensAFileBackedSuiteWithoutAReason() throws {
+        XCTAssertEqual(
+            try sites(under: "Sources/JamfReports", count: Self.fileBackedSites),
+            [
+                // The test store is the one subclass of the type.
+                "Services/InMemoryDefaults.swift": 1,
+                // Reads the domain a configuration profile writes for the logging system: a
+                // domain by name, with nothing of the app's own in it.
+                "Services/DebugLoggingService.swift": 1,
+                // A preview's own suite. Where it cannot open one the banner falls back to the
+                // app's preferences (a DEBUG preview; the sorted-page preview stops instead).
+                "Theme/AppUpdateBanner.swift": 1,
+                "Views/SortedPagePreview.swift": 1,
             ])
     }
 

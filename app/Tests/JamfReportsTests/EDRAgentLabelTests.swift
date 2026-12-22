@@ -10,12 +10,10 @@ import XCTest
 final class EDRAgentLabelTests: XCTestCase {
 
     nonisolated(unsafe) private var defaults: UserDefaults!
-    nonisolated(unsafe) private var suite = ""
 
     override func setUp() {
         super.setUp()
-        suite = "EDRAgentLabelTests-\(UUID().uuidString)"
-        defaults = InMemoryDefaults(suiteName: suite)
+        defaults = InMemoryDefaults(suiteName: "EDRAgentLabelTests-\(UUID().uuidString)")
     }
 
     // MARK: - Raw-value compatibility

@@ -44,8 +44,9 @@ enum AppSupport {
     /// app. A test process gets its own, held in memory (`InMemoryDefaults`): every `swift test`
     /// on a Mac shares the test tool's preferences domain, so a run in another checkout could set
     /// a value under a test that is running, and a file of the process's own was read back stale
-    /// on CI. Every read and write of the app's preferences goes through this one
-    /// (`DefaultsClassScanTests` pins it).
+    /// on CI. Every read and write the code makes by name goes through this one
+    /// (`DefaultsClassScanTests` pins it); the views' `@AppStorage` properties read the standard
+    /// preferences without naming them.
     /// `nonisolated(unsafe)`: UserDefaults is documented thread-safe, but the SDK has not
     /// marked it Sendable.
     nonisolated(unsafe) static let defaults = makeDefaults(
