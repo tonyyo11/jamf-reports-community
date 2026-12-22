@@ -25,7 +25,8 @@ struct CollectingStatus: Equatable, Sendable {
         var cacheSource: CacheSource?
         /// nil until schedule health has been evaluated for this workspace.
         var issues: [AutomationHealthIssue]?
-        /// nil until schedule health has been evaluated for this workspace.
+        /// nil until schedule health has been evaluated for this workspace, and after it while
+        /// the schedule list cannot be read: then no "on schedule" or "No schedule set" is said.
         var scheduleCovered: Bool?
         var summaryWrittenAt: Date?
         /// `DailySummary.collectionSources` of the newest day.
@@ -60,7 +61,8 @@ struct CollectingStatus: Equatable, Sendable {
     }
 
     /// nil while a positive claim ("on schedule", "no schedule set") would rest on an input
-    /// that has not been read yet. A collect in flight is known at once.
+    /// that has not been read yet or could not be. A collect in flight is known at once; so are
+    /// the leads that do not rest on the schedule list (never collected, a fault, data old).
     static func build(_ inputs: Inputs) -> CollectingStatus? {
         if inputs.demo {
             return CollectingStatus(
@@ -75,8 +77,11 @@ struct CollectingStatus: Equatable, Sendable {
             lead = .collectingNow
         } else {
             guard let cache = inputs.cacheSource, inputs.issues != nil,
-                  let covered = inputs.scheduleCovered else { return nil }
-            lead = settledLead(cache: cache, hasFault: faultText != nil, covered: covered, now: inputs.now)
+                  let settled = settledLead(
+                      cache: cache, hasFault: faultText != nil, covered: inputs.scheduleCovered,
+                      now: inputs.now)
+            else { return nil }
+            lead = settled
         }
         let leads = lead == .scheduleFault
         return CollectingStatus(
@@ -89,13 +94,14 @@ struct CollectingStatus: Equatable, Sendable {
     }
 
     private static func settledLead(
-        cache: CacheSource, hasFault: Bool, covered: Bool, now: Date
-    ) -> Lead {
+        cache: CacheSource, hasFault: Bool, covered: Bool?, now: Date
+    ) -> Lead? {
         if cache == .neverFetchedLive { return .neverCollected }
         if hasFault { return .scheduleFault }
         if case .stale(let date) = cache {
             return .dataOld(days: max(1, Int(now.timeIntervalSince(date) / 86_400)))
         }
+        guard let covered else { return nil }
         return covered ? .onSchedule : .noSchedule
     }
 

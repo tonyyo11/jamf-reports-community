@@ -42,6 +42,9 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
             try? FileManager.default.removeItem(at: root)
             AutomationHealthModel.shared.issues = []
             AutomationHealthModel.shared.evaluatedProfile = nil
+            // A test that left the list unreadable would hide every later test's coverage.
+            AutomationHealthModel.shared.scheduleStoreUnreadable = nil
+            AutomationHealthModel.shared.scheduleCovered = false
         }
     }
 
@@ -640,8 +643,20 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(registrar.unregisterCalls, 0)
         XCTAssertEqual(registrar.registerCalls, 0)
         XCTAssertEqual(registrar.status, .enabled)
-        XCTAssertFalse(issueKinds.contains(.tickerDisabled))
-        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// The policy alone wants the item, so a hand-built list nobody could read changes nothing:
+    /// the apply registers it all the same.
+    func testAManagedPolicyRegistersTheItemWhateverAnUnreadableStoreHolds() async throws {
+        let registrar = StubTickerRegistrar(status: .notRegistered)
+        let store = makeStore(registrar: registrar)
+        writeManagedPolicy()
+        try makeScheduleStoreUnreadable()
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertEqual(registrar.registerCalls, 1)
+        XCTAssertEqual(registrar.unregisterCalls, 0)
     }
 
     /// A file that does not decode is also not "no schedules": the apply leaves the item

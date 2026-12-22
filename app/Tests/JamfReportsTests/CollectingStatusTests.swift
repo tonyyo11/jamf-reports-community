@@ -80,6 +80,23 @@ final class CollectingStatusTests: XCTestCase {
             .collectingNow)
     }
 
+    /// Coverage unknown with the issues read means the schedule list could not be read: no
+    /// "on schedule" and no "No schedule set" on a guess, but the leads that do not rest on the
+    /// list (data never collected, data old, a managed schedule's fault) still show.
+    func testUnknownCoverageClaimsNothingAboutSchedulesAndHidesNothingElse() {
+        XCTAssertNil(build { $0.scheduleCovered = nil })
+        XCTAssertEqual(
+            build { $0.scheduleCovered = nil; $0.cacheSource = .neverFetchedLive }?.lead,
+            .neverCollected)
+        XCTAssertEqual(
+            build {
+                $0.scheduleCovered = nil; $0.cacheSource = .stale(at: self.hoursAgo(72))
+            }?.lead, .dataOld(days: 3))
+        XCTAssertEqual(
+            build { $0.scheduleCovered = nil; $0.issues = [self.issue(.failing)] }?.lead,
+            .scheduleFault)
+    }
+
     // MARK: - A schedule fault is never hidden
 
     func testFaultFollowsCollectingAndNeverCollectedAsASecondSentence() {

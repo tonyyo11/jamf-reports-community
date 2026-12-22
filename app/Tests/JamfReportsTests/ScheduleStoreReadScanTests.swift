@@ -13,7 +13,7 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         .appendingPathComponent("Sources/JamfReports", isDirectory: true)
 
     private static let emptyReads = try! NSRegularExpression(
-        pattern: #"\.loadOrEmpty\(\)|(?<!func )loadSchedules\(|readLogged\(\)\s*\?\?|try\?[^\n]*\.read\(\)"#)
+        pattern: #"\.loadOrEmpty\(\)|(?<!func )loadSchedules\(|readLogged\(\)\s*\?\?|try\?[^\n]*\.read\(\)\)?\s*\?\?"#)
 
     static func emptyReadSites(in source: String) -> Int {
         source.split(separator: "\n", omittingEmptySubsequences: false).filter {
@@ -33,6 +33,8 @@ final class ScheduleStoreReadScanTests: XCTestCase {
         XCTAssertEqual(Self.emptyReadSites(in: "let a = store.readLogged() ?? []"), 1)
         XCTAssertEqual(Self.emptyReadSites(in: "let a = (try? store.read()) ?? []"), 1)
         XCTAssertEqual(Self.emptyReadSites(in: "let a = store.readLogged()"), 0)
+        // Asking whether the file is unreadable is the right use, not an empty read.
+        XCTAssertEqual(Self.emptyReadSites(in: "guard (try? store.read()) == nil else {}"), 0)
     }
 
     private static let allowed: [String: Int] = [

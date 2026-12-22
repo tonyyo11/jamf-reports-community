@@ -40,9 +40,10 @@ final class CollectingLineTests: XCTestCase {
     /// model hands the line nil, and the line says nothing about schedules.
     func testAnUnreadableScheduleListLeavesCoverageUnknown() {
         let model = AutomationHealthModel.shared
+        let saved = (model.scheduleCovered, model.scheduleStoreUnreadable)
         model.scheduleCovered = false
         model.scheduleStoreUnreadable = "why"
-        defer { model.scheduleStoreUnreadable = nil; model.scheduleCovered = false }
+        defer { (model.scheduleCovered, model.scheduleStoreUnreadable) = saved }
         XCTAssertNil(model.scheduleCoveredIfKnown)
         let read = inputs(evaluatedFor: "a", covered: model.scheduleCoveredIfKnown)
         XCTAssertNil(read.scheduleCovered)
