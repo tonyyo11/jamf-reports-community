@@ -96,13 +96,17 @@ enum WorkspaceMergeExecutor {
     /// workspaces folder reached through a link that sits in or leads to shared storage. Judged here, by the same function
     /// and with its folder advice (the ending is the merge's own), before a claim, the journal or a file is written, so such a merge
     /// changes nothing. Every Resume comes through here too: a journal with steps done stops
-    /// with its files and journal as they are, and goes on once the link is fixed. With no step
-    /// done the run is refused (the sheet offers no Resume); with steps done it is a failed
-    /// step, so the sheet keeps its Resume.
+    /// with its files and journal as they are, and goes on once the link is fixed. With no
+    /// journal and no step done the run is refused (the sheet offers no Resume); with steps
+    /// done, or a journal on disk, it is a failed step, so the sheet keeps its Resume. A journal
+    /// counts even at zero: its count is saved after the step, so it can lag a file the last run
+    /// placed. The check is made here, between runs, and not between the steps of one.
     private static func requireSavableRoot(_ start: WorkspaceMergeJournal) throws {
         guard !start.isFinished else { return }
         do { try ConfigService.rejectLinkedWorkspacesFolder(for: "workspace merge") } catch {
-            let stepsDone = start.done > 0
+            let journaled = (try? WorkspaceMergeJournal.location(target: start.plan.target))
+                .map(exists) ?? false
+            let stepsDone = start.done > 0 || journaled
             let reason = reasonText(error, stepsDone: stepsDone)
             throw stepsDone
                 ? RunError.step(index: start.done, reason: reason)
