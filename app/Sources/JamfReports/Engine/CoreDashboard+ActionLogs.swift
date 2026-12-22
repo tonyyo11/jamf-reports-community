@@ -3,9 +3,13 @@ import Foundation
 extension CoreDashboard {
     /// The mass-action log as counts of action type by status for the last 30 days, waiting
     /// actions of any age. Written whenever the source is switched on, so a reader sees why it has
-    /// no counts: a state is one sentence, never a grid of zeros. Not switched on: no tab.
+    /// no counts: a state is one sentence, never a grid of zeros. Not switched on: the sheet is skipped
+    /// (a return would count as written and keep an empty workbook from throwing `noCachedData`).
     func writeActionLogs() throws {
-        guard optInKinds.contains(ServerHealth.actionLogsKind) else { return }
+        guard optInKinds.contains(ServerHealth.actionLogsKind) else {
+            throw CoreDashboardError.nothingToShow(
+                "action-logs is not switched on in jamf_cli.collect_opt_in")
+        }
         let (state, asOf) = ServerHealth.loadActionLogs(
             dataDir: dataDir, now: now, maxAgeHours: ReportConfig.cacheAgeHours(config))
         if state == .unreadable {

@@ -108,8 +108,10 @@ final class ActionLogsCollectTests: XCTestCase {
         try writeConfig(optIn: "[action-logs]")
         let seen = try await collect()
         XCTAssertEqual(seen.count, 1)
-        XCTAssertTrue(try XCTUnwrap(seen.first).contains("pro action-logs list --all --output json"),
-                      "\(seen)")
+        let call = try XCTUnwrap(seen.first)
+        XCTAssertTrue(call.contains("pro action-logs list --all --output json"), "\(seen)")
+        XCTAssertNotNil(call.firstMatch(of: #/--filter createdTime=ge=\d{4}-\d\d-\d\dT00:00:00\.000Z,status=out=\(COMPLETED,FAILED,MIXED,CANCELED\)/#),
+                        "the walk is bounded to the window plus every unfinished action: \(call)")
         let text = try XCTUnwrap(try saved())
         XCTAssertTrue(text.contains("\"notRecognised\":4"), text)
         XCTAssertTrue(text.contains("\"windowDays\":30"), text)
@@ -186,5 +188,17 @@ final class ActionLogsCollectTests: XCTestCase {
             .init(product: .jamfPro, profile: "p", installedVersion: "1.40.0")).sources
             .first { $0.kind == kind }
         XCTAssertTrue(row?.skipReason?.contains("collect_opt_in") == true, "\(String(describing: row?.skipReason))")
+    }
+
+    // The bound is the day 31 days back (a day wider than the reduction's 30), so the line is the
+    // same all day; the server's RSQL reads a comma as or.
+    func testTheFilterStartsTheDayBeforeTheWindowAndKeepsUnfinishedActions() {
+        let now = ISO8601Time.parse("2026-12-22T15:41:09Z") ?? Date()
+        let args = ReportEngine.actionLogsArguments(["-p", "p", "pro", "action-logs", "list"], now: now)
+        XCTAssertEqual(args.suffix(2), [
+            "--filter",
+            "createdTime=ge=2026-11-21T00:00:00.000Z,status=out=(COMPLETED,FAILED,MIXED,CANCELED)",
+        ])
+        XCTAssertEqual(Array(args.dropLast(2)), ["-p", "p", "pro", "action-logs", "list"])
     }
 }

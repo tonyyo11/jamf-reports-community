@@ -2375,6 +2375,21 @@ struct ReportEngine: Sendable {
     /// The Jamf Pro log of mass actions (jamf-cli 1.40.0+), read as counts. Opt-in, and it keeps the
     /// run's kind limit: `--all` walks a log that only grows.
     static let actionLogsKind = "action-logs"
+    /// The action log walk bounded server-side: rows created since the day before the reduction's
+    /// window opens, or not in a finished status, so a waiting action of any age is still read.
+    /// `out=` lists the finished statuses the server accepts on every release (a filter naming
+    /// PROCESSING or AWAITING_APPROVAL is a 400 on 11.34), so a status a later release adds reads
+    /// as unfinished. RSQL: a comma is or. The reduction still cuts the window itself.
+    static func actionLogsArguments(_ base: [String], now: Date) -> [String] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd'T'00:00:00.000'Z'"
+        let since = formatter.string(
+            from: now.addingTimeInterval(-Double(ServerHealth.ActionLogs.windowDays + 1) * 86_400))
+        return base + ["--filter",
+                       "createdTime=ge=\(since),status=out=(COMPLETED,FAILED,MIXED,CANCELED)"]
+    }
     /// These calls are small; a hung one must not hold the run for the 60-minute kind limit.
     static let serverHealthTimeout: TimeInterval = 180
     /// The deployment-health lists (wave C), judged per row against the organization's levels.
@@ -3122,7 +3137,8 @@ struct ReportEngine: Sendable {
                 guard let collected = try await Self.collectOneKind(
                     kind: kind,
                     profile: Self.platformOnlyKinds.contains(kind) ? platformProfile : profile,
-                    arguments: args,
+                    arguments: kind == Self.actionLogsKind
+                        ? Self.actionLogsArguments(args, now: collectStart) : args,
                     supportsQuietFlags: supportsQuietFlags, bin: bin, bridge: bridge,
                     dataDir: dataDir, recordManifest: recordManifest,
                     keepAccountNames: keepAccountNames,

@@ -69,11 +69,22 @@ final class ActionLogsSheetTests: XCTestCase {
         return nil
     }
 
-    // Row 8: not opted in, no tab, even with a snapshot on disk.
+    // Row 8: not opted in, no tab, even with a snapshot on disk. The writer skips with a reason
+    // instead of returning, so the registry does not count a tab that was never written.
     func testNotOptedInWritesNoTab() throws {
         let dir = try dataDir()
         try land("action-logs-list.json", in: dir)
-        XCTAssertNil(try write(dir, optIn: []))
+        XCTAssertThrowsError(try write(dir, optIn: [])) { error in
+            XCTAssertEqual((error as? SheetSkippable)?.skipReason,
+                           "action-logs is not switched on in jamf_cli.collect_opt_in")
+        }
+        let workbook = Workbook()
+        let dash = CoreDashboard(config: ReportConfig(), dataDir: dir, workbook: workbook,
+                                 optInKinds: [])
+        let result = SheetRegistry(plan: dash.sheetPlan).writeSelected(
+            template: CustomTemplate(includedSheets: [.actionLogs]), onLine: { _ in })
+        XCTAssertEqual(result.written, [])
+        XCTAssertNil(workbook.sheet(named: "Action Logs"))
     }
 
     // Row 1 and 5: the grid counts, with the day and the window in the header.
@@ -123,6 +134,31 @@ final class ActionLogsSheetTests: XCTestCase {
         XCTAssertTrue(all.contains { $0.contains("1.40.0") && $0.contains("Platform") },
                       "it names what a missing source usually is: an older jamf-cli, a Platform login")
         XCTAssertFalse(all.contains("Completed"), "no zero grid")
+    }
+
+    private func logLines(_ dir: URL) throws -> [String] {
+        let lines = ProductGuardLines()
+        try Localization.english {
+            try CoreDashboard(
+                config: ReportConfig(), dataDir: dir, workbook: Workbook(), onLine: lines.add,
+                optInKinds: [kind], now: landed.addingTimeInterval(3_600)).writeActionLogs()
+        }
+        return lines.all
+    }
+
+    // A source never collected is not an unreadable one: no warning, only the sentence above.
+    func testNeverCollectedLogsNoWarning() throws {
+        XCTAssertEqual(try logLines(try dataDir()), [])
+    }
+
+    // "Could not be read" is for a snapshot that is on disk and fails to read.
+    func testAnUnreadableSnapshotLogsTheWarning() throws {
+        let dir = try dataDir()
+        let folder = dir.appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("not json".utf8).write(to: folder.appendingPathComponent("\(kind)_20261222T120000.json"))
+        XCTAssertEqual(try logLines(dir),
+                       ["[warn] Action Logs: the action-logs snapshot could not be read."])
     }
 
     // Rows 11 and 28: exit 5 with no snapshot yet.
