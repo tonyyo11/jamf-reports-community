@@ -311,11 +311,13 @@ struct UnmanagedKeys: Sendable {
         // not seen here: such a Mac still counts, and Outreach does not list it.
         unmanagedNoBinaryCount = zip(zip(macs, isPlaced).prefix(computers.count), computers)
             .filter { pair, row in
-                pair.1 && BinaryMissing.isMissing(
-                    managedState: pair.0.managedFlag.text,
-                    neverCheckedIn: ComputerDates(item: row).checkIn == nil,
-                    neverInventoried: NeverInventoried.isNeverInventoried(computer: row))
-                    && BinaryMissing.managed(pair.0.managedFlag.text) == false
+                // The unmanaged test first: it is cheap, and the row's dates are decoded only
+                // for the few Macs that pass it.
+                pair.1 && BinaryMissing.managed(pair.0.managedFlag.text) == false
+                    && BinaryMissing.isMissing(
+                        managedState: pair.0.managedFlag.text,
+                        neverCheckedIn: ComputerDates(item: row).checkIn == nil,
+                        neverInventoried: NeverInventoried.isNeverInventoried(computer: row))
             }.count
     }
 

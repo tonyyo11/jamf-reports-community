@@ -50,6 +50,20 @@ final class BinaryMissingTests: XCTestCase {
 
     // MARK: - The rule
 
+    /// `settled` returns an unmanaged text from either source, else the first text that is not
+    /// blank; a first text no flag parses from ("Unknown") is kept over a parseable second.
+    func testSettledTakesAnUnmanagedTextFromEitherSourceElseTheFirstNotBlank() {
+        let cases: [(String, String, String)] = [
+            ("true", "false", "false"), ("false", "true", "false"),
+            ("Managed", "Unmanaged", "Unmanaged"), ("pending", "false", "false"),
+            ("", "true", "true"), ("  ", "true", "true"), ("true", "", "true"),
+            ("Unknown", "true", "Unknown"), ("", "", ""),
+        ]
+        for (first, second, expected) in cases {
+            XCTAssertEqual(BinaryMissing.settled(first, second), expected, "\(first)|\(second)")
+        }
+    }
+
     func testTheRuleNeedsUnmanagedAndNeverCheckedIn() {
         XCTAssertTrue(BinaryMissing.isMissing(managedState: "Unmanaged", neverCheckedIn: true))
         XCTAssertTrue(BinaryMissing.isMissing(managedState: "false", neverCheckedIn: true))
