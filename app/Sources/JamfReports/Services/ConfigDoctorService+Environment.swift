@@ -192,9 +192,7 @@ extension ConfigDoctorService {
         let root = ProfileService.workspacesRoot()
         let mine = ProfileService.workspaceURL(for: profile)?.resolvingSymlinksInPath()
         let key = ProfileName.folderKey(profile)
-        let folders = (try? FileManager.default.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles])) ?? []
+        let folders = (try? ProfileService.rootEntries(of: root, options: [.skipsHiddenFiles])) ?? []
         let others = folders.prefix(200).compactMap {
             otherEnvironment(at: $0, mine: mine, myKey: key)
         }
