@@ -585,7 +585,11 @@ enum ConfigService {
         var report = ConfigSaveReport(removedRetiredKeys: removed)
         try backUpDropped(from: document, rewriting: [key], at: url, into: &report)
         let encoded = try YAMLCodec.encode(document, replacingTopLevelKeys: [key])
-        return (try replace(url, with: encoded), report, root.value(for: key))
+        // The next base is the block as the file will hold it, not the values `apply` set: the
+        // writer rewrites a value or key it cannot keep as typed, and a base that differs from
+        // the file's block would refuse the form's next save.
+        let written = try YAMLCodec.decode(encoded).root.mapping?.value(for: key)
+        return (try replace(url, with: encoded), report, written)
     }
 
     /// The block `key` as config.yaml holds it now, for a form to hand back to `saveBlock` as the

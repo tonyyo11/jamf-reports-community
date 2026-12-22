@@ -800,6 +800,9 @@ versions in this repository map to git tags.
 - The HTML report now says a patch or update failure scan could not be read when its folder is a link or a plain file, as the workbook does, instead of listing no failures.
 - The patch release dates and the mobile update-error scan are read from the newest saved file, including a link planted at the newest name, which is now named as not read instead of an older file standing in for it; the update scan also takes the newest file across its spellings, as the workbook does.
 - The note a finished workspace merge shows for backup folders an earlier version of the app planned no longer counts a folder as left in the moved folder when it is gone from there: those are listed apart, folders that could not be checked are counted instead of hiding the note, and the log no longer says this workspace holds a folder where a file or a link that leads nowhere sits at that name.
+- A Scoring weight with more than six digits (such as 0.1234567) is written and shown with every digit, so the next save of the card is no longer refused as a change on disk, and the score basis tells two such weights apart.
+- A Scoring weight with more than six digits (such as 0.1234567) is written to config.yaml with every digit, so the next save of the card is no longer refused as a change on disk.
+- A card's second save in a row is no longer refused as a change on disk after the first one rewrote a value or key it could not keep as typed (a line break in a value, a key that needs quotes).
 
 ## [2.12.0] - 2026-11-23
 

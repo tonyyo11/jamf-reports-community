@@ -1339,7 +1339,9 @@ final class WorkspaceStore {
             .scoreFactors(factors), requireLoadable: true,
             held: .init(list: securityPolicy.scoreFactors)
         ) {
-            $0.scoreFactors = factors
+            // The file's list, not the card's: a name with a line separator is written with a
+            // space, and the next save compares the list it holds with the file's.
+            $0.scoreFactors = SecurityPolicyConfigLoader.load(profile: profile).scoreFactors
         }
     }
 
