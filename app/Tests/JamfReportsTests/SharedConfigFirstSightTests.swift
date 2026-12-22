@@ -819,7 +819,10 @@ final class SharedConfigFirstSightTests: XCTestCase {
         XCTAssertEqual(row.items.map(\.id), allReviewed.map(\.rawValue))
         XCTAssertTrue(row.items.allSatisfy { $0.text.contains("  in use: ") }, "no comparison")
         XCTAssertFalse(row.items.contains { $0.text.contains("now:") })
-        XCTAssertTrue(try XCTUnwrap(row.hint).contains("Confirm keeps them in use"))
+        let hint = try XCTUnwrap(row.hint)
+        XCTAssertTrue(hint.contains("Confirm keeps the values shown whole in use"), hint)
+        XCTAssertTrue(hint.contains("a value with a note under it stays"), "not everything clears")
+        XCTAssertFalse(hint.contains("first saw it"), "a peer can add a section later")
         XCTAssertTrue(row.items.allSatisfy { $0.action == nil }, "one Confirm for the row")
         XCTAssertEqual(row.action, .acknowledgeFirstSightReview(check().review))
     }

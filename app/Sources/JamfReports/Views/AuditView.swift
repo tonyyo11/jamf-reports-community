@@ -2667,7 +2667,7 @@ struct AccountNameReduceProgress: View {
     .preferredColorScheme(.dark)
 }
 
-/// The row as `ConfigDoctorService` builds it, with its three-sentence hint.
+/// The row as `ConfigDoctorService` builds it, with its own title and hint.
 private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, String)]) -> DoctorRow {
     let items = entries.map {
         DoctorRowItem(id: $0.0.key.rawValue, text: $0.0.key.rawValue
@@ -2675,12 +2675,9 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     }
     return DoctorRow(
         id: "shared_config.first_sight_review", severity: .suggest,
-        title: "First-sight values to review on this Mac",
+        title: ConfigDoctorService.firstSightReviewTitle,
         detail: items.map(\.text).joined(separator: "\n\n"),
-        hint: "These values were in this workspace's config.yaml when this Mac first saw it, "
-            + "and runs on this Mac use them now. Confirm keeps them in use and clears this "
-            + "row; change one you do not expect in the app first. A value that changes later "
-            + "shows as a changed key.",
+        hint: ConfigDoctorService.firstSightReviewHint,
         action: .acknowledgeFirstSightReview(
             entries.filter { $0.1.isEmpty }.map(\.0)),
         items: items)

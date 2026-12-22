@@ -168172,42 +168172,42 @@
         }
       }
     },
-    "These values were in this workspace's config.yaml when this Mac first saw it, and runs on this Mac use them now. Confirm keeps them in use and clears this row; change one you do not expect in the app first. A value that changes later shows as a changed key." : {
+    "These values were in this workspace's config.yaml the first time this Mac read each of them, and runs on this Mac use them now. Confirm keeps the values shown whole in use and clears them from this row; a value with a note under it stays until you retype it in the app. Change one you do not expect in the app first. A value that changes later shows as a changed key." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Werte standen in der config.yaml dieses Arbeitsbereichs, als dieser Mac sie zum ersten Mal sah, und Läufe auf diesem Mac verwenden sie jetzt. Mit „Bestätigen“ bleiben sie in Gebrauch und diese Zeile verschwindet; ändern Sie einen unerwarteten Wert vorher in der App. Ein Wert, der sich später ändert, erscheint als geänderter Schlüssel."
+            "value" : "Diese Werte standen in der config.yaml dieses Arbeitsbereichs, als dieser Mac jeden von ihnen zum ersten Mal las, und Läufe auf diesem Mac verwenden sie jetzt. Mit „Bestätigen“ bleiben die vollständig angezeigten Werte in Gebrauch und verschwinden aus dieser Zeile; ein Wert mit einem Hinweis darunter bleibt, bis Sie ihn in der App neu eingeben. Ändern Sie einen unerwarteten Wert vorher in der App. Ein Wert, der sich später ändert, erscheint als geänderter Schlüssel."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estos valores estaban en el config.yaml de este espacio de trabajo cuando este Mac lo vio por primera vez, y las ejecuciones en este Mac los usan ahora. Confirmar los mantiene en uso y borra esta fila; cambie antes en la app el que no espere. Un valor que cambie después aparece como una clave modificada."
+            "value" : "Estos valores estaban en el config.yaml de este espacio de trabajo la primera vez que este Mac leyó cada uno, y las ejecuciones en este Mac los usan ahora. Confirmar mantiene en uso los valores que se muestran completos y los quita de esta fila; un valor con una nota debajo permanece hasta que lo vuelva a escribir en la app. Cambie antes en la app el que no espere. Un valor que cambie después aparece como una clave modificada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ces valeurs figuraient dans le config.yaml de cet espace de travail lorsque ce Mac l’a vu pour la première fois, et les exécutions sur ce Mac les utilisent maintenant. Confirmer les conserve et efface cette ligne ; modifiez d’abord dans l’app celle que vous n’attendez pas. Une valeur qui change ensuite apparaît comme une clé modifiée."
+            "value" : "Ces valeurs figuraient dans le config.yaml de cet espace de travail la première fois que ce Mac les a lues, et les exécutions sur ce Mac les utilisent maintenant. Confirmer conserve celles qui sont affichées en entier et les retire de cette ligne ; une valeur accompagnée d’une note reste jusqu’à ce que vous la saisissiez de nouveau dans l’app. Modifiez d’abord dans l’app celle que vous n’attendez pas. Une valeur qui change ensuite apparaît comme une clé modifiée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questi valori erano nel config.yaml di questo spazio di lavoro quando questo Mac lo ha visto per la prima volta e le esecuzioni su questo Mac li usano ora. Confermare li mantiene in uso e rimuove questa riga; modificare prima nell’app quello che non ci si aspetta. Un valore che cambia in seguito appare come chiave modificata."
+            "value" : "Questi valori erano nel config.yaml di questo spazio di lavoro la prima volta che questo Mac ha letto ciascuno di essi, e le esecuzioni su questo Mac li usano ora. Confermare mantiene in uso i valori mostrati per intero e li rimuove da questa riga; un valore con una nota sotto resta finché non lo si digita di nuovo nell’app. Modificare prima nell’app quello che non ci si aspetta. Un valore che cambia in seguito appare come chiave modificata."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これらの値は、このMacがこのワークスペースを初めて見たときに config.yaml に含まれていたもので、このMacでの実行は現在それらを使用しています。確認すると値は使用されたまま、この行は消えます。想定外の値は、先にアプリで変更してください。後で値が変わると、変更されたキーとして表示されます。"
+            "value" : "これらの値は、このMacがそれぞれを初めて読み取ったとき、このワークスペースの config.yaml に含まれていたもので、このMacでの実行は現在それらを使用しています。確認すると、全体が表示されている値は使用されたまま、この行から消えます。下に注記がある値は、アプリで入力し直すまで残ります。想定外の値は、先にアプリで変更してください。後で値が変わると、変更されたキーとして表示されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estes valores estavam no config.yaml deste espaço de trabalho quando este Mac o viu pela primeira vez, e as execuções neste Mac os usam agora. Confirmar os mantém em uso e limpa esta linha; altere antes no app o que não esperar. Um valor que mudar depois aparece como uma chave alterada."
+            "value" : "Estes valores estavam no config.yaml deste espaço de trabalho na primeira vez em que este Mac leu cada um deles, e as execuções neste Mac os usam agora. Confirmar mantém em uso os valores exibidos por inteiro e os remove desta linha; um valor com uma nota abaixo permanece até você digitá-lo novamente no app. Altere antes no app o que não esperar. Um valor que mudar depois aparece como uma chave alterada."
           }
         }
       }
