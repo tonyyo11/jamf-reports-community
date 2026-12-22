@@ -198,6 +198,23 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         }
 
         XCTAssertTrue(decodes)
+        let raw = try BoundedFile.readTail(file, limit: 101 + BoundedFile.tailContext)
+        XCTAssertNil(String(data: raw.data, encoding: .utf8), "the window starts inside a character")
+    }
+
+    /// Redaction can grow a file that fit the limit past it, so the cut is judged on what it
+    /// returns, and says it cut.
+    func testRedactionThatGrowsTheTextPastTheLimitIsCutAndSaysSo() throws {
+        let file = try log("grown.log")
+        try Data(String(repeating: "x\n", count: 40).utf8).write(to: file)
+
+        let tail = try BoundedFile.redactedTail(file, limit: 100) { read in
+            String(decoding: read, as: UTF8.self).replacingOccurrences(of: "x", with: "xxxx")
+        }
+
+        XCTAssertTrue(tail.truncated)
+        XCTAssertLessThanOrEqual(tail.data.count, 100)
+        XCTAssertTrue(String(decoding: tail.data, as: UTF8.self).hasPrefix("xxxx\n"))
     }
 
     func testTheTailOfALargeLogStartsAtItsFirstWholeLine() throws {

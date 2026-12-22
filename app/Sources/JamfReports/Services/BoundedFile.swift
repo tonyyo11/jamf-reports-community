@@ -103,7 +103,8 @@ enum BoundedFile {
         let window = windowCut ? Data(read.drop { $0 & 0xC0 == 0x80 }) : read
         var kept = wholeLines(Data(redact(window).utf8), truncated: windowCut)
         var truncated = windowCut
-        if read.count > limit, kept.count > limit {
+        // Judged on the output: redaction can grow a file that fit past the limit.
+        if kept.count > limit {
             kept = wholeLines(Data(kept.suffix(limit)), truncated: true)
             truncated = true
         }
