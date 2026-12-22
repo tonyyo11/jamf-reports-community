@@ -652,18 +652,28 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     /// exists only once the pin is on disk: the collect's own check runs as a person's, so with
     /// no pin saved it would write a person's first pin and take the values in unreviewed.
     enum AutomaticRunPin: Equatable, Sendable {
-        /// A pin holds the values, or none applies (a local workspace, a config nobody can read).
+        /// A pin holds the values, or none applies (a local workspace). A pin file nobody can
+        /// read counts: the collect's own check fails closed on it.
         case ready
-        /// The first pin could not be saved: the collect must not run on this pass.
+        /// No first pin is on disk (it could not be saved, or config.yaml cannot be read yet):
+        /// the collect must not run on this pass.
         case notSaved(reason: String)
     }
 
     static func pinForAutomaticRun(
         profile: String, appSupport: URL = AppSupport.directory()
     ) -> AutomaticRunPin {
-        let result = check(profile: profile, appSupport: appSupport, origin: .unattended)
-        guard !result.isLocal, result.unreadableConfig == nil,
-              case .absent = read(profile: profile, appSupport: appSupport) else { return .ready }
+        automaticRunPin(
+            after: check(profile: profile, appSupport: appSupport, origin: .unattended),
+            stored: read(profile: profile, appSupport: appSupport))
+    }
+
+    /// `pinForAutomaticRun`'s answer from the check and the pin store as read after it.
+    static func automaticRunPin(after result: Check, stored: Stored) -> AutomaticRunPin {
+        guard !result.isLocal, case .absent = stored else { return .ready }
+        // No first pin is written for a config.yaml nobody can read, and it can become readable
+        // before the collect's own check, which would write a person's first pin.
+        if result.unreadableConfig != nil { return .notSaved(reason: "config.yaml cannot be read") }
         return .notSaved(reason: result.notes.first ?? "no pin on this Mac")
     }
 

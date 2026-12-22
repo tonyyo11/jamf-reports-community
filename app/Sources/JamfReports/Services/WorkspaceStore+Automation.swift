@@ -1544,8 +1544,8 @@ extension WorkspaceStore {
                profile: profile, appSupport: appSupport) {
             AppLogger.collect.warning(
                 """
-                Catch-up skipped for \(profile, privacy: .private): the first pin could not be \
-                saved (\(reason, privacy: .private))
+                Catch-up skipped for \(profile, privacy: .private): no first pin is held \
+                (\(reason, privacy: .private)); the day's pass does not come back to it
                 """
             )
             return false

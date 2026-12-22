@@ -685,6 +685,36 @@ final class SharedConfigFirstSightTests: XCTestCase {
                        [Key.protectProfile.rawValue, Key.notifyURL.rawValue])
     }
 
+    /// The answer for each state `check` leaves behind. A config.yaml that cannot be read yet (a
+    /// first sync has not delivered it) has no first pin written, and the file can land before
+    /// the collect's own check, which would write a person's: so that is not ready either.
+    func testTheAutomaticRunPinIsReadyOnlyWhenAPinHoldsOrNoneApplies() throws {
+        typealias Outcome = SharedConfigPin.AutomaticRunPin
+        let local = SharedConfigPin.Check(
+            workspace: workspace, pinned: nil, drifts: [], isLocal: true)
+        XCTAssertEqual(SharedConfigPin.automaticRunPin(after: local, stored: .absent), .ready)
+
+        let missing = SharedConfigPin.Check(
+            workspace: workspace, pinned: nil, drifts: [],
+            unreadableConfig: .fileNotFound(workspace.appendingPathComponent("config.yaml")))
+        XCTAssertEqual(
+            SharedConfigPin.automaticRunPin(after: missing, stored: .absent),
+            Outcome.notSaved(reason: "config.yaml cannot be read"))
+        XCTAssertEqual(
+            SharedConfigPin.automaticRunPin(after: missing, stored: .unreadable), .ready,
+            "a pin file nobody can read fails the collect's own check closed")
+
+        try writeInherited()
+        let first = check()
+        let pin = try XCTUnwrap(first.pinned)
+        XCTAssertEqual(SharedConfigPin.automaticRunPin(after: first, stored: .pin(pin)), .ready)
+        var unsaved = first
+        unsaved.notes = ["[warn] shared config could not be pinned on this Mac: x"]
+        XCTAssertEqual(
+            SharedConfigPin.automaticRunPin(after: unsaved, stored: .absent),
+            Outcome.notSaved(reason: "[warn] shared config could not be pinned on this Mac: x"))
+    }
+
     /// A workspace a person already opened has a pin: the catch-up leaves it alone.
     func testACatchUpCollectLeavesAnExistingPinAlone() async throws {
         try writeInherited()
