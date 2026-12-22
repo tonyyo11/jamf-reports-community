@@ -1122,6 +1122,26 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertTrue(store.devices.allSatisfy { $0.layers[.securityCloud] == nil })
     }
 
+    /// An inventory row whose own fields name no model is judged with the list row of the same id
+    /// (`MobileSummary.device(_:listRow:)`) on the Devices list, as the Health Audit card judges
+    /// it: an Apple TV is tvOS there and on the card, not iOS.
+    func testAMobileRowWithNoModelIsJudgedWithItsListRowAsTheCardDoes() throws {
+        let rich = try MobileFleetService.inventoryRows(decoding: Data((
+            #"[{"mobileDeviceId":"7","deviceType":"iOS","#
+                + #""general":{"osVersion":"26.6.1","managed":true}}]"#).utf8))
+        let list = try MobileFleetService.listRows(decoding: Data(
+            #"[{"id":"7","hardware":{"modelIdentifier":"AppleTV14,1"}}]"#.utf8))
+        let snapshot = MobileFleetService.Snapshot(
+            isDetected: true, lightDevices: list, richDevices: rich,
+            profiles: [], sourceFile: nil, snapshotDate: nil, inventoryCollected: true)
+        let card = MobileSummary.device(rich[0], listRow: snapshot.lightDevicesByID["7"])
+        XCTAssertEqual(card.platform, "tvOS", "set up: the card reads the list row")
+
+        let shown = FleetDeviceStore.mobileDevices(
+            snapshot, collected: Date(timeIntervalSince1970: 1_800_000_000), sites: [:])
+        XCTAssertEqual(shown.map { $0.device.platform }, [DevicePlatform.tvOS])
+    }
+
     /// A repeated UDID: the change log counts the repeats before `unique` suffixes them, and the
     /// device list still shows each one, the second as `#2`.
     func testMobileDevicesBeforeUniqueKeepsRepeatedKeys() async throws {

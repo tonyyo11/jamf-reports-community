@@ -48,7 +48,7 @@ final class FleetDeviceConvertersTests: XCTestCase {
         let item = try JSONDecoder().decode(
             MobileDeviceInventoryItem.self, from: Data(#"{"mobileDeviceId":"12"}"#.utf8))
         let itemKey = FleetDeviceConverters.device(
-            mobile: item, collected: collected,
+            mobile: item, listRow: nil, collected: collected,
             context: MobileFinding.Context(staleDays: 30, now: collected), sites: [:]).device.key
         XCTAssertNotEqual(macKey, rowKey)
         XCTAssertEqual(rowKey, itemKey, "the light and rich rows of one device share a key")
@@ -66,7 +66,7 @@ final class FleetDeviceConvertersTests: XCTestCase {
         let item = try JSONDecoder().decode(MobileDeviceInventoryItem.self, from: Data(json.utf8))
         let context = MobileFinding.Context(staleDays: 30, now: collected)
         let converted = FleetDeviceConverters.device(
-            mobile: item, collected: collected, context: context, sites: [:])
+            mobile: item, listRow: nil, collected: collected, context: context, sites: [:])
         XCTAssertEqual(converted.device.key, "udid:ud-5")
         XCTAssertEqual(converted.device.readings[.passcode], .notReported)
         XCTAssertEqual(converted.device.readings[.jailbreak], .notReported)
