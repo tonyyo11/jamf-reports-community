@@ -785,6 +785,7 @@ versions in this repository map to git tags.
 - A Notifications save that was refused (another Mac changed the settings since the card read them) keeps its message when the card reloads for another workspace or you leave the screen, and shows it for the workspace it was made for, until a later save for that workspace goes through.
 - On Customize, the message from a save that landed only in part now shows only for the workspace it was made for, and a reload after another Mac changed the file no longer drops the note about the part that was saved.
 - When `config.yaml` cannot be read, after a partly saved Customize Apply or when the Config screen or another Mac's change reloads it, percentages on the screens keep the format they showed for that workspace instead of switching to one decimal, and Customize's percentage setting shows that format. A different workspace whose file cannot be read still starts at one decimal.
+- The note a finished workspace merge shows for backup folders an earlier version of the app planned no longer counts a folder as left in the moved folder when it is gone from there: those are listed apart, folders that could not be checked are counted instead of hiding the note, and the log no longer says this workspace holds a folder where a file or a link that leads nowhere sits at that name.
 
 ## [2.12.0] - 2026-11-23
 

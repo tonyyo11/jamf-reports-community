@@ -404,7 +404,8 @@ enum WorkspaceMergeExecutor {
             AppLogger.event(.collect, .notice,
                 "merge: backup folder \(ConfigSchema.displayText(source.lastPathComponent)) "
                     + "stays in the moved source folder"
-                    + (exists(target) ? " (this workspace already holds a folder of that name)" : ""))
+                    + (entry(at: target) == .folder
+                        ? " (this workspace already holds a folder of that name)" : ""))
         case .tail(let tail):
             try await perform(tail, plan: plan, deps: deps)
         }
@@ -716,34 +717,79 @@ enum WorkspaceMergeExecutor {
     /// into the target (a `copyFolder` step); this one leaves them in the moved source folder.
     struct OlderBackups: Equatable, Sendable {
         /// Listed folders the target now holds: copied by the older build, or its own.
-        var held: Int
+        var held = 0
         /// Listed folders that stayed in the moved source folder.
-        var left: Int
+        var left = 0
+        /// Listed folders that are in neither place: removed from the moved folder since, or
+        /// never there.
+        var missing = 0
         /// Hidden half-copies (`.<name>.tmp-<uuid>`) a crash left in the target's backups folder.
-        var halfCopies: Int
+        var halfCopies = 0
+        /// Listed folders that could not be judged: a link or an unreadable folder on the way,
+        /// or more hidden names than a sweep reads. Unknown, not none.
+        var unchecked = 0
     }
 
-    /// Nil when the plan lists no backup folder (every plan this build writes) and when the
-    /// folders cannot be judged: a folder that cannot be listed is unknown, not none.
+    /// Nil only when the plan lists no backup folder (every plan this build writes). A folder
+    /// the checks cannot judge is counted in `unchecked`, so the sheet does not read its absence
+    /// from the counts as none.
     static func olderBackups(of plan: WorkspaceMergePlan) -> OlderBackups? {
         let steps = plan.steps.filter { $0.action == .copyFolder }
-        guard !steps.isEmpty, (try? plan.requireConfined()) != nil else { return nil }
-        var note = OlderBackups(held: 0, left: 0, halfCopies: 0)
+        guard !steps.isEmpty else { return nil }
+        guard (try? plan.requireConfined()) != nil else {
+            return OlderBackups(unchecked: steps.count)
+        }
+        var note = OlderBackups()
         for step in steps {
             let target = URL(fileURLWithPath: step.target)
             guard (try? requireNoLinkedAncestor(target)) != nil,
-                  let staged = AtomicInstall.stagedFolders(for: target) else { return nil }
-            var info = stat()
-            if lstat(target.path, &info) == 0 {
-                if (info.st_mode & S_IFMT) == S_IFDIR { note.held += 1 } else { note.left += 1 }
-            } else if errno == ENOENT {
-                note.left += 1
-            } else {
-                return nil
+                  let staged = AtomicInstall.stagedFolders(for: target) else {
+                note.unchecked += 1
+                continue
+            }
+            switch entry(at: target) {
+            case .folder:
+                note.held += 1
+            case .unknown:
+                note.unchecked += 1
+                continue
+            case .absent, .other:
+                // Not held: it stayed in the moved folder only if it is still there.
+                switch movedEntry(of: step, in: plan) {
+                case .folder: note.left += 1
+                case .absent: note.missing += 1
+                case .other, .unknown: note.unchecked += 1
+                }
             }
             note.halfCopies += staged.count
         }
         return note
+    }
+
+    private enum Entry { case folder, other, absent, unknown }
+
+    /// What `url` is, looked at without following a link at its last name.
+    private static func entry(at url: URL) -> Entry {
+        var info = stat()
+        if lstat(url.path, &info) == 0 {
+            return (info.st_mode & S_IFMT) == S_IFDIR ? .folder : .other
+        }
+        return errno == ENOENT ? .absent : .unknown
+    }
+
+    /// What is at `step`'s source once the merge moved the source workspace into the merged
+    /// folder: unknown where the step's path is not under that workspace or a link sits on
+    /// the way.
+    private static func movedEntry(
+        of step: WorkspaceMergePlan.Step, in plan: WorkspaceMergePlan
+    ) -> Entry {
+        guard let sourceWS = ProfileService.workspaceURL(for: plan.source),
+              step.source.hasPrefix(sourceWS.path + "/") else { return .unknown }
+        let moved = URL(fileURLWithPath: plan.mergedFolder, isDirectory: true)
+            .appendingPathComponent("workspace", isDirectory: true)
+            .appendingPathComponent(String(step.source.dropFirst(sourceWS.path.count + 1)))
+        guard (try? requireNoLinkedAncestor(moved)) != nil else { return .unknown }
+        return entry(at: moved)
     }
 
     /// The workspaces root in the form `url` is written in, for `inside:`.

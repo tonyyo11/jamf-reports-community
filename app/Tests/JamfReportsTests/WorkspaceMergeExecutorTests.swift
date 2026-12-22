@@ -661,6 +661,48 @@ extension WorkspaceMergeExecutorTests {
             read(merged(j).appendingPathComponent("workspace/backups/scheduled-1/manifest.json")),
             "1")
     }
+
+    /// The log line for an older journal's backup step, with `prepare` run on the target's name
+    /// first. The name is unique, so the line is found among other tests' events.
+    private func olderBackupNotice(
+        prepare: (URL) throws -> Void
+    ) async throws -> String {
+        let name = "scheduled-notice-\(UUID().uuidString.prefix(8))"
+        var j = try journal()
+        j.plan.steps.insert(
+            WorkspaceMergePlan.Step(
+                area: .backups, action: .copyFolder,
+                source: url(src, "backups/\(name)").path,
+                target: url(tgt, "backups/\(name)").path, archive: nil),
+            at: 0)
+        let target = url(tgt, "backups/\(name)")
+        try fm.createDirectory(
+            at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try prepare(target)
+        try await WorkspaceMergeExecutor.run(j, deps: deps())
+        return try XCTUnwrap(
+            LogBuffer.shared.snapshot().first { $0.message.contains(name) }?.message)
+    }
+
+    func testTheOlderBackupNoticeSaysTheWorkspaceHoldsAFolderOnlyWhereItDoes() async throws {
+        let notice = try await olderBackupNotice { try FileManager.default.createDirectory(
+            at: $0, withIntermediateDirectories: true) }
+        XCTAssertTrue(notice.contains("already holds a folder of that name"), notice)
+    }
+
+    func testTheOlderBackupNoticeIsSilentAboutAFileAtThatName() async throws {
+        let notice = try await olderBackupNotice { try "x".write(
+            to: $0, atomically: true, encoding: .utf8) }
+        XCTAssertFalse(notice.contains("holds a folder"), notice)
+    }
+
+    func testTheOlderBackupNoticeIsSilentAboutADanglingLinkAtThatName() async throws {
+        let notice = try await olderBackupNotice {
+            try FileManager.default.createSymbolicLink(
+                at: $0, withDestinationURL: url(tgt, "nowhere"))
+        }
+        XCTAssertFalse(notice.contains("holds a folder"), notice)
+    }
 }
 
 // MARK: - Fix round 2
