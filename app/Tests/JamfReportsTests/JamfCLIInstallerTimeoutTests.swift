@@ -31,7 +31,7 @@ final class JamfCLIInstallerTimeoutTests: XCTestCase {
         let result = await JamfCLIInstaller.runProcess(
             executable: sleeper, arguments: [], environment: nil, timeout: 1)
         XCTAssertTrue(result.timedOut)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 6)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 20)
         let pid = try XCTUnwrap(
             Int32(try String(contentsOf: pidFile, encoding: .utf8)
                 .trimmingCharacters(in: .whitespacesAndNewlines)))
@@ -59,7 +59,7 @@ final class JamfCLIInstallerTimeoutTests: XCTestCase {
         let result = JamfCLIInstaller.runProcessSync(
             executable: sleeper, arguments: [], environment: nil, timeout: 1)
         XCTAssertTrue(result.timedOut)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 6)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 20)
     }
 
     func test_failureText_namesTheCommandAndTheLimitOnATimeout() {

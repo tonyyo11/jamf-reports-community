@@ -103,21 +103,24 @@ final class DeviceRecordMergerSharedIdentifierTests: XCTestCase {
         XCTAssertEqual(merger.records.first { $0.name == "Fixture-7" }?.daysSinceContact, 9)
     }
 
-    /// Thousands of records on one serial: a quadratic merge takes minutes here, a linear one
-    /// well under the limit, which is generous so a slow CI runner does not trip it.
-    func testThousandsOfRecordsOnOneSerialMergeInReasonableTime() {
-        let count = 4_500
-        let start = Date()
-        var merger = DeviceRecordMerger()
-        for id in 1...count { merger.upsert(computer(id, serial: placeholder)) }
-        for id in stride(from: 1, through: count, by: 3) {
-            merger.upsert(compliance("Fixture-\(id)", serial: placeholder, days: 5))
+    /// Thousands of records on one serial: a quadratic merge takes minutes here. The guard is the
+    /// growth, not a clock: nine times the records must cost under about eighteen times as much
+    /// (a square costs eighty-one), so a slow or busy runner does not trip it.
+    func testThousandsOfRecordsOnOneSerialMergeInLinearTime() throws {
+        try CostGrowth.assertLinear(small: 500, large: 4_500, "one serial:") { count in
+            var merger = DeviceRecordMerger()
+            let elapsed = CostGrowth.seconds {
+                for id in 1...count { merger.upsert(computer(id, serial: placeholder)) }
+                for id in stride(from: 1, through: count, by: 3) {
+                    merger.upsert(compliance("Fixture-\(id)", serial: placeholder, days: 5))
+                }
+            }
+            XCTAssertEqual(merger.records.count, count)
+            XCTAssertEqual(
+                merger.records.filter { $0.daysSinceContact == 5 }.count,
+                (count + 2) / 3)
+            return elapsed
         }
-        let elapsed = Date().timeIntervalSince(start)
-
-        XCTAssertEqual(merger.records.count, count)
-        XCTAssertEqual(merger.records.filter { $0.daysSinceContact == 5 }.count, count / 3)
-        XCTAssertLessThan(elapsed, 5, "took \(elapsed) s")
     }
 
     // MARK: Shared names
@@ -143,16 +146,17 @@ final class DeviceRecordMergerSharedIdentifierTests: XCTestCase {
         XCTAssertTrue(merger.records.allSatisfy { $0.daysSinceContact != 9 })
     }
 
-    /// One name on thousands of Macs (a default hostname) must not make the merge quadratic.
-    func testTensOfThousandsOfRecordsOnOneNameMergeInReasonableTime() {
-        let count = 20_000
-        let start = Date()
-        var merger = DeviceRecordMerger()
-        for id in 1...count { merger.upsert(namedComputer(id, name: "localhost")) }
-        let elapsed = Date().timeIntervalSince(start)
-
-        XCTAssertEqual(merger.records.count, count)
-        XCTAssertLessThan(elapsed, 6, "took \(elapsed) s")
+    /// One name on thousands of Macs (a default hostname) must not make the merge quadratic: ten
+    /// times the records must cost under about twenty times as much (a square costs a hundred).
+    func testTensOfThousandsOfRecordsOnOneNameMergeInLinearTime() throws {
+        try CostGrowth.assertLinear(small: 2_000, large: 20_000, "one name:") { count in
+            var merger = DeviceRecordMerger()
+            let elapsed = CostGrowth.seconds {
+                for id in 1...count { merger.upsert(namedComputer(id, name: "localhost")) }
+            }
+            XCTAssertEqual(merger.records.count, count)
+            return elapsed
+        }
     }
 
     // MARK: Row ids
@@ -164,17 +168,16 @@ final class DeviceRecordMergerSharedIdentifierTests: XCTestCase {
 
     /// Rows that share a placeholder serial and carry no Jamf ID, management ID or UDID all
     /// start from one id, so each needs a suffix; finding it must not scan every earlier one.
-    func testThousandsOfRowsWithNoStrongIdentifierGetIDsInReasonableTime() {
-        let count = 10_000
-        let rows = (1...count).map { csvRow($0, serial: placeholder) }
-        var merger = merger(computers: cap + 1)
-        let start = Date()
-        for row in rows { merger.upsert(row) }
-        let elapsed = Date().timeIntervalSince(start)
-
-        XCTAssertEqual(merger.records.count, cap + 1 + count)
-        XCTAssertEqual(Set(merger.records.map(\.id)).count, cap + 1 + count)
-        XCTAssertLessThan(elapsed, 5, "took \(elapsed) s")
+    /// Ten times the rows must cost under about twenty times as much (a square costs a hundred).
+    func testThousandsOfRowsWithNoStrongIdentifierGetIDsInLinearTime() throws {
+        try CostGrowth.assertLinear(small: 1_000, large: 10_000, "no strong identifier:") { count in
+            let rows = (1...count).map { csvRow($0, serial: placeholder) }
+            var merger = merger(computers: cap + 1)
+            let elapsed = CostGrowth.seconds { for row in rows { merger.upsert(row) } }
+            XCTAssertEqual(merger.records.count, cap + 1 + count)
+            XCTAssertEqual(Set(merger.records.map(\.id)).count, cap + 1 + count)
+            return elapsed
+        }
     }
 
     /// The ids are the ones the linear probe handed out. The first Macs took the base and `#2`
