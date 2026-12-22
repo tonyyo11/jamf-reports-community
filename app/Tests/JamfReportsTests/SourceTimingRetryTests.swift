@@ -156,6 +156,19 @@ final class SourceTimingRetryTests: XCTestCase {
         XCTAssertNil(result.retriedCalls)
     }
 
+    /// With two requests out, a response line cannot say whose it is. The oldest open request
+    /// takes it, so adding that request's retry wait to it would time one call with another's
+    /// answer: the retry stays counted, the wait is dropped.
+    func testARetryWaitIsNotAddedToAnAmbiguouslyAttributedResponse() {
+        let result = parse(
+            "--> GET http://jss.example.test/api/v1/a", "--> GET http://jss.example.test/api/v1/b",
+            "no answer to GET /api/v1/a after 2m0s; sending it again in 5s (retry 1 of 2)",
+            "<-- HTTP/1.0 200 OK (1000ms, resp 32 B)")
+        XCTAssertEqual(result.calls[0].retry, 1)
+        XCTAssertNil(result.calls[0].retryWaitMs, "the answer may be the other request's")
+        XCTAssertEqual(result.retriedCalls, 1)
+    }
+
     func testARetryThatMatchedStillCountsWhenNothingIsUnmatched() {
         let result = parse(Self.request, Self.notice1, "<-- HTTP/1.0 200 OK (6ms, resp 32 B)")
         XCTAssertEqual(result.retriedCalls, 1)

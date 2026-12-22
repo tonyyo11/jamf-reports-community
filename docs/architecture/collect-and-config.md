@@ -730,10 +730,11 @@ after the last failure once two in a row timed out, and `planCollect` and
 success only and a kind that never landed is otherwise due in every collect of its tier.
 **Retries and short limits (jamf-cli 1.40).** jamf-cli sends a read again after its own 120 s
 `--timeout` (two retries, 375 s for a request that never answers). A call the app stops sooner
-(`serverHealthTimeout`, `deviceCallTimeout`, `patchDefinitionTimeout`, `deviceDetailTimeout`, and
-the 60 s probes) runs with `JAMF_CLI_TIMEOUT_RETRIES=0`, so jamf-cli's own error at 120 s arrives
-first with its cause (`FailureCause.serverTimeoutMarker`); a collect kind and a backup keep the
-two retries. `CLIBridge.limiting(retriesFor:in:)` sets it from the child's limit, in
+(`serverHealthTimeout`, `deviceCallTimeout`, `patchDefinitionTimeout`, `deviceDetailTimeout`)
+runs with `JAMF_CLI_TIMEOUT_RETRIES=0`, so jamf-cli's own error at 120 s arrives first with its
+cause (`FailureCause.serverTimeoutMarker`); a collect kind and a backup keep the two retries. The
+60 s probes also run with it, but they end before jamf-cli's first 120 s whatever the setting, so
+their error is the app's own timeout, not jamf-cli's. `CLIBridge.limiting(retriesFor:in:)` sets it from the child's limit, in
 `CLIBridge.run`, `runAndCapture` and `JamfCLIProbe`; a user's own `JAMF_CLI_TIMEOUT*` never
 reaches a child.
 **Slow sources last (2.12).** `collectOneKind` and the School loop record each attempt's

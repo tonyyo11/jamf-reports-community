@@ -304,6 +304,10 @@ extension SourceTimingParser {
         }
 
         private mutating func finish(_ index: Int, with response: Response, alone: Bool) {
+            // The response may be another open request's, so a wait already added to this call
+            // would be timed with an answer that is not its own: the retry stays counted, the wait
+            // does not (requests do overlap in the parallel commands; none was seen retried).
+            if !alone { calls[index].retryWaitMs = nil }
             calls[index].status = response.code
             calls[index].headersMs = response.headersMs
             if let size = response.size {
