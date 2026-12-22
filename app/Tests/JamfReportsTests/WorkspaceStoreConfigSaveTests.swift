@@ -87,6 +87,60 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         }
     }
 
+    /// The store's own save, not the helper the pin tests call: a file prefix typed here is this
+    /// Mac's choice, so the pin takes it and no drift is left for the key.
+    func testASaveThatChangesTheFilePrefixConfirmsItOnThisMac() async throws {
+        let (store, _) = try await makeStore(
+            "shared_workspace:\n  enabled: true\noutput:\n  file_prefix: old\n")
+        let appSupport = AppSupport.directory()
+        let profile = profile
+        addTeardownBlock {
+            if let url = SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport) {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        XCTAssertEqual(
+            SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts, [],
+            "first sight pins the file as it is")
+
+        store.configState.filePrefix = "new"
+        try await store.saveConfig()
+
+        XCTAssertEqual(
+            SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.map(\.key), [],
+            "the save confirmed the prefix it wrote")
+        XCTAssertEqual(
+            try ConfigService.load(profile: profile).state.filePrefix, "new")
+    }
+
+    /// The folders go through the same store save: a folder typed here is this Mac's choice.
+    func testASaveThatChangesAFolderConfirmsItOnThisMac() async throws {
+        for (yamlKey, edit) in [
+            ("output_dir", { (state: inout ConfigState) in state.outputDir = "new" }),
+            ("archive_dir", { (state: inout ConfigState) in state.archiveDir = "new" }),
+        ] {
+            let (store, _) = try await makeStore(
+                "shared_workspace:\n  enabled: true\noutput:\n  \(yamlKey): old\n")
+            let appSupport = AppSupport.directory()
+            let profile = profile
+            addTeardownBlock {
+                if let url = SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+            XCTAssertEqual(
+                SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts, [],
+                "first sight pins the file as it is: \(yamlKey)")
+
+            edit(&store.configState)
+            try await store.saveConfig()
+
+            XCTAssertEqual(
+                SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.map(\.key),
+                [], "the save confirmed the folder it wrote: \(yamlKey)")
+        }
+    }
+
     func testASaveOverAFileEditedSinceLoadWritesNothing() async throws {
         let (store, config) = try await makeStore()
         let edited = typed.replacingOccurrences(of: "30", with: "45")
