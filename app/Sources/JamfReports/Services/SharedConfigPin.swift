@@ -1174,8 +1174,11 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         switch stored {
         case .absent:
             pin = firstPin(current: current, workspace: workspace, profile: profile)
-            needsEveryKey = !drifts.isEmpty
-                && drifts.allSatisfy { $0.pinnedIsNote && $0.pinned == pinNotSavedNote }
+            // One row from a pin that could not be saved or read is enough: a list that mixes it
+            // with another is not the whole of what the person was shown.
+            needsEveryKey = drifts.contains {
+                $0.pinnedIsNote && ($0.pinned == pinNotSavedNote || $0.pinned == unreadableNote)
+            }
         case .pin(let held):
             pin = adoptingMissingKeys(
                 held, current: current, workspace: workspace, profile: profile) ?? held

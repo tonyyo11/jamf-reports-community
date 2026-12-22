@@ -196,6 +196,21 @@ final class SharedConfigPinUnsavedFirstSightTests: XCTestCase {
         XCTAssertNil(stored(), "nothing is pinned for a row that no longer matches")
     }
 
+    /// A list that mixes a not-saved row with one that is not (a stale list, a hand-built one)
+    /// is not what the person was shown for a pin that is not there: it is refused the same way.
+    func testAMixedListIsRefusedForAFirstLookThatWasNotSaved() throws {
+        try lock()
+        let shown = check().drifts
+        try unlock()
+        let other = try XCTUnwrap(shown.last)
+        let mixed = [shown[0], SharedConfigPin.Drift(
+            key: other.key, pinned: "x", current: other.current, currentToken: other.currentToken)]
+        XCTAssertThrowsError(
+            try SharedConfigPin.confirm(profile: profile, drifts: mixed, appSupport: appSupport)
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertNil(stored(), "nothing is pinned for a list that is not what was shown")
+    }
+
     // MARK: An upgrade that cannot be saved
 
     /// Only the adopted key is held and listed once, in the order of the keys, beside a change

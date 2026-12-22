@@ -183,9 +183,11 @@ extension ConfigDoctorService {
     static var pinNotSavedHint: String {
         L("""
             This Mac could not write the pin that records what config.yaml held when it first \
-            looked at this workspace, so every key is held at its safe value on this Mac until a \
-            pin can be saved. Fix the folder this Mac saves its settings in if it is read-only \
-            or full, then confirm: the values shown are what config.yaml holds now.
+            looked at this workspace, so the settings a shared file could redirect (where files \
+            go, which webhook is used, what is backed up or collected) stay at their safe values \
+            on this Mac until a pin can be saved. Fix the folder this Mac saves its settings in \
+            if it is read-only or full, then confirm: the values shown are what config.yaml \
+            holds now.
             """)
     }
 
