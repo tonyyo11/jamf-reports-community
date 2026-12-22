@@ -35,7 +35,10 @@ enum ContactGap: String, CaseIterable, Sendable, Equatable {
         }
         let checkInLags: Bool
         if checkIn == nil, let checkInDays {
-            checkInLags = checkInDays - StaleRule.wholeDays(from: contact, to: now) > gapDays
+            // A count from a file a peer can write: past Int's end the lag is the count's sign.
+            let lag = checkInDays.subtractingReportingOverflow(
+                StaleRule.wholeDays(from: contact, to: now))
+            checkInLags = lag.overflow ? checkInDays > 0 : lag.partialValue > gapDays
         } else {
             checkInLags = lags(checkIn)
         }

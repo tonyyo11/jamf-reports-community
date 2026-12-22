@@ -137,6 +137,18 @@ final class ContactGapTests: XCTestCase {
             "a count that is no lag still lets a lagging inventory show")
     }
 
+    /// `days_since_contact` comes from a file a peer Mac can write. A count at either end of Int,
+    /// with a contact in the past or the future, is a lag or none, never a trap on the subtraction.
+    func testACountAtTheEndsOfIntIsAnAnswerNotACrash() {
+        for contact in [ago(1), now.addingTimeInterval(2 * 86_400)] {
+            func gapFor(_ days: Int) -> ContactGap? {
+                gap(checkIn: nil, checkInDays: days, inventory: contact, contact: contact)
+            }
+            XCTAssertNil(gapFor(Int.min), "no check-in is older than the longest-ago contact")
+            XCTAssertEqual(gapFor(Int.max), .binarySilent, "a count past any gap is a gap")
+        }
+    }
+
     func testARecordWhoseCheckInIsOnlyACountIsDatedByTheCount() {
         let contact = ago(1)
         var counted = record("5", checkIn: nil, inventory: contact, contact: contact)
