@@ -124,6 +124,34 @@ final class NotifyHeartbeatTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 1)
     }
 
+    /// "Background item ran" on a wake that could not read `schedules.json` told the receiver
+    /// the Mac was well while every hand-built schedule had been skipped.
+    func testTheHeartbeatSaysWhenHandBuiltSchedulesDidNotRun() {
+        func status(unreadable: Bool) -> String? {
+            heartbeatFacts(
+                detail: .minimal, profile: "p", newestSummaryDay: nil,
+                handBuiltUnreadable: unreadable
+            ).first { $0.label == "Status" }?.value
+        }
+        XCTAssertEqual(status(unreadable: false), "Background item ran")
+        XCTAssertEqual(
+            status(unreadable: true),
+            "Background item ran; hand-built schedules did not (schedules.json cannot be read)")
+    }
+
+    /// The tick hands the heartbeat the result of its own read of the list.
+    func testATickThatCannotReadTheListSendsTheHeartbeatSayingSo() async throws {
+        try writeNotify("  heartbeat: true\n")
+        let bad = root.appendingPathComponent("schedules.json")
+        try Data("not json".utf8).write(to: bad)
+        var environment = TickEnvironment(
+            lock: TickLock(url: root.appendingPathComponent(".tick.lock")))
+        environment.scheduleStore = ScheduleStore(url: bad)
+        _ = await runTick(arguments: ["--tick"], environment: environment)
+        let card = try XCTUnwrap(WebhookCapture.posted.first { $0.contains("Background item ran") })
+        XCTAssertTrue(card.contains("hand-built schedules did not"), card)
+    }
+
     func testNothingIsSentUnlessHeartbeatAndNotifyAreOn() async throws {
         try writeNotify()
         await beat(on: .testNoon)

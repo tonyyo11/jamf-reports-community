@@ -103,14 +103,18 @@ func alertFacts(
 /// Facts for the daily heartbeat card. `full` adds the newest daily summary's date, so the
 /// receiver can see data is current as well as the Mac alive; `minimal` is Profile and Status
 /// only. Never a device count or name. `products` names products, never profiles. `proBackup`
-/// is `ProBackup.cardValue`: a held Jamf Pro backup, in fixed words.
+/// is `ProBackup.cardValue`: a held Jamf Pro backup, in fixed words. `handBuiltUnreadable` is
+/// a wake that could not read `schedules.json`: it ran the managed schedules and skipped the
+/// hand-built ones, which the card says rather than reporting the Mac well.
 func heartbeatFacts(
     detail: NotifyConfig.Detail, profile: String, newestSummaryDay: String?,
-    products: String? = nil, proBackup: String? = nil
+    products: String? = nil, proBackup: String? = nil, handBuiltUnreadable: Bool = false
 ) -> [WebhookNotifier.Fact] {
     var facts: [WebhookNotifier.Fact] = [
         .init(label: "Profile", value: profile),
-        .init(label: "Status", value: "Background item ran"),
+        .init(label: "Status", value: handBuiltUnreadable
+            ? "Background item ran; hand-built schedules did not (schedules.json cannot be read)"
+            : "Background item ran"),
     ]
     if detail == .full {
         facts.append(.init(label: "Newest summary", value: newestSummaryDay ?? "none"))
@@ -387,7 +391,8 @@ enum ScheduledRunSignals {
         excluding excluded: Set<String> = [],
         stateRoot: URL = AppSupport.directory()
             .appendingPathComponent("heartbeats", isDirectory: true),
-        now: Date = Date()
+        now: Date = Date(),
+        handBuiltUnreadable: Bool = false
     ) async {
         let day = SummaryJSONParser.dateFormatter.string(from: now)
         let targets = notifyTargets(in: profiles.filter { !excluded.contains($0) }) { _ in false }
@@ -402,7 +407,8 @@ enum ScheduledRunSignals {
                 newestSummaryDay: SummaryJSONParser.newestSummaryDay(profile: target.profile),
                 products: EnvironmentProducts.webhookValue(workspace: target.profile),
                 proBackup: target.notify.resolvedDetail == .full
-                    ? ProBackup.cardValue(profile: target.profile) : nil)
+                    ? ProBackup.cardValue(profile: target.profile) : nil,
+                handBuiltUnreadable: handBuiltUnreadable)
             let failure = WebhookNotifier.DeliveryFailure()
             let outcome = await AttentionLog.recording(profile: target.profile) {
                 let outcome = await marker.sendOnce(

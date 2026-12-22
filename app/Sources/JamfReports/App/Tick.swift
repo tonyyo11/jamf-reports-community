@@ -212,7 +212,8 @@ func runTick(
                 // A Run now (the GUI, `schedules run`) is not the background item's own wake.
                 guard !isRunNow else { return }
                 await ScheduledRunSignals.notifyHeartbeats(
-                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces))
+                    profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
+                    handBuiltUnreadable: stored == nil)
             }
         })
     // After the runs and the digest, so a schedule never waits on it. A run that outlasted the
