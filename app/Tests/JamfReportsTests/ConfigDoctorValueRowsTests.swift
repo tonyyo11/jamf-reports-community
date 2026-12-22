@@ -518,9 +518,9 @@ final class ConfigDoctorValueRowsTests: XCTestCase {
         XCTAssertEqual(detail(below, "thresholds.stale_device_days"),
                        "-100000 is outside -3650 to 3650 days. The app uses -3650.")
         // Both bounds: "up to 3650" alone would read -100000 as already valid.
-        for found in [found, below] {
+        for rows in [found, below] {
             XCTAssertEqual(
-                hint(found, "thresholds.stale_device_days"),
+                hint(rows, "thresholds.stale_device_days"),
                 "Set a number of days from -3650 to 3650, or remove the key for the default.")
         }
         XCTAssertEqual(try rows("thresholds:\n  stale_device_days: 3650\n"), [])

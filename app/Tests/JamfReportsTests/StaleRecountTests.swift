@@ -316,6 +316,32 @@ final class StaleRecountTests: XCTestCase {
         XCTAssertTrue(DailySummary.staleRuleComparable(before, before))
     }
 
+    /// Days alone are not the rule: the same days over a different basis count other devices, and
+    /// two days both past the bound are two rules though `StaleRule` holds both to one. A basis
+    /// word this build does not know has no `StaleRule` and compares as the word it is.
+    func testRulesCompareOnTheirDaysAndBasisAsWellAsTheBoundedRule() throws {
+        func recorded(_ rule: RecordedStaleRule) -> DailySummary {
+            DailySummary(
+                date: "2026-02-01", totalDevices: 10, fileVaultPct: nil, compliancePct: nil,
+                staleCount: 4, osCurrentPct: nil, crowdstrikePct: nil, patchPct: nil,
+                source: "jamf-cli", staleRule: rule)
+        }
+        func comparable(_ one: RecordedStaleRule, _ two: RecordedStaleRule) -> Bool {
+            DailySummary.staleRuleComparable(recorded(one), recorded(two))
+        }
+        let contactOnly = RecordedStaleRule(StaleRule(days: 30, basis: [.contact]))
+        let checkInOnly = RecordedStaleRule(StaleRule(days: 30, basis: [.checkIn]))
+        XCTAssertFalse(comparable(contactOnly, checkInOnly))
+        var five = RecordedStaleRule(StaleRule(days: 30)), six = five
+        five.days = StaleRule.maxDays + 1_350
+        six.days = StaleRule.maxDays + 2_350
+        XCTAssertFalse(comparable(five, six), "both past the bound, two different typed values")
+        let future = try XCTUnwrap(RecordedStaleRule(key: "30d:futureword"))
+        let other = try XCTUnwrap(RecordedStaleRule(key: "30d:otherword"))
+        XCTAssertTrue(comparable(future, future))
+        XCTAssertFalse(comparable(future, other))
+    }
+
     func testTheRecordedRuleRoundTripsThroughItsKey() {
         let rule = RecordedStaleRule(StaleRule(days: 45, basis: [.contact, .checkIn]))
         XCTAssertEqual(RecordedStaleRule(key: rule.key), rule)
