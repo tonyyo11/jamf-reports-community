@@ -12,11 +12,13 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     case jamfCLIMissing
     case jamfCLITooOld
     case configUnreadable
-    case workspaceRefused
+    case folderRefused
 
     /// The cause an error that ended a run names, or nil when it names none (an outage, an
-    /// unknown error): the row then keeps the exit code's wording. The cases mirror
-    /// `CLIBridge.explainOperationError`.
+    /// unknown error): the row then keeps the exit code's wording. This names the causes a
+    /// scheduled run's admin can act on; `CLIBridge.explainOperationError` words more (a rejected
+    /// environment ID, an exit 2, 8, 404 or 429), and those stay with the exit code until they
+    /// have a word here.
     init?(error: Error) {
         switch error {
         case ReportEngineError.authExpired:
@@ -43,8 +45,15 @@ enum RunFailureCause: String, Sendable, CaseIterable {
         case is ConfigLoader.LoadError, CLIBridgeError.configLoadFailed:
             self = .configUnreadable
         case ReportEngineError.reportFolderUnavailable, CLIBridgeError.workspaceMissing,
-             CLIBridgeError.directoryOperationFailed, is WorkspacePaths.PathError:
-            self = .workspaceRefused
+             CLIBridgeError.directoryOperationFailed:
+            self = .folderRefused
+        case let error as WorkspacePaths.PathError:
+            switch error {
+            case .configReadError: self = .configUnreadable
+            case .invalidProfile: return nil
+            case .resolutionEscaped, .disallowedAbsolutePath, .worldReadableFolder,
+                 .symlinkedSubfolder: self = .folderRefused
+            }
         default:
             // An error that quotes jamf-cli's own text about a locked keychain.
             guard FailureCause.mentionsLockedKeychain(error.englishDescription) else { return nil }
@@ -70,8 +79,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             L("\(operation) failed: the installed jamf-cli is older than this version of Jamf Reports can run. Update it in Settings.")
         case .configUnreadable:
             L("\(operation) failed: config.yaml could not be read, so the run stopped before it began. Config Doctor says why.")
-        case .workspaceRefused:
-            L("\(operation) failed: a workspace folder could not be used (it is a link, not a folder, or it cannot be written), so nothing was written. Check the workspace folder.")
+        case .folderRefused:
+            L("\(operation) failed: a folder the run writes to was refused or cannot be used, so nothing was written. Check the workspace folder and output.output_dir.")
         }
     }
 }

@@ -83,13 +83,30 @@ final class RunFailureCauseTests: XCTestCase {
             .configUnreadable)
         XCTAssertEqual(
             RunFailureCause(error: ReportEngineError.reportFolderUnavailable("p")),
-            .workspaceRefused)
+            .folderRefused)
         XCTAssertEqual(
             RunFailureCause(error: CLIBridgeError.workspaceMissing(profile: "p")),
-            .workspaceRefused)
+            .folderRefused)
         XCTAssertEqual(
-            RunFailureCause(error: WorkspacePaths.PathError.invalidProfile("p")),
-            .workspaceRefused)
+            RunFailureCause(error: CLIBridgeError.directoryOperationFailed(path: "/x")),
+            .folderRefused)
+    }
+
+    /// The folder sentence says a folder the run writes to was refused, so it fits only the
+    /// path errors about a folder: a bad profile name has no word, and an unreadable config
+    /// is the config's.
+    func testAPathErrorNamesItsCauseByCase() {
+        let url = URL(fileURLWithPath: "/nowhere/x")
+        for error: WorkspacePaths.PathError in [
+            .symlinkedSubfolder("backups"), .resolutionEscaped("../x", url),
+            .disallowedAbsolutePath(url), .worldReadableFolder(url),
+        ] {
+            XCTAssertEqual(RunFailureCause(error: error), .folderRefused, "\(error)")
+        }
+        XCTAssertEqual(
+            RunFailureCause(error: WorkspacePaths.PathError.configReadError(url, CocoaError(.fileReadNoPermission))),
+            .configUnreadable)
+        XCTAssertNil(RunFailureCause(error: WorkspacePaths.PathError.invalidProfile("p")))
     }
 
     func testAnErrorThatQuotesALockedKeychainIsOne() {
@@ -99,6 +116,14 @@ final class RunFailureCauseTests: XCTestCase {
             }
         }
         XCTAssertEqual(RunFailureCause(error: Quoting()), .keychainLocked)
+    }
+
+    /// The text matcher fires on a locked keychain, not on any mention of the word.
+    func testAKeychainMentionThatIsNotALockIsNoCause() {
+        struct Missing: Error, LocalizedError {
+            var errorDescription: String? { "keychain item not found" }
+        }
+        XCTAssertNil(RunFailureCause(error: Missing()))
     }
 
     func testAnUnknownErrorHasNoCause() {
@@ -112,7 +137,7 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertEqual(
             RunFailureCause.allCases.map(\.rawValue),
             ["signInRejected", "permissionDenied", "timedOut", "keychainLocked",
-             "jamfCLIMissing", "jamfCLITooOld", "configUnreadable", "workspaceRefused"])
+             "jamfCLIMissing", "jamfCLITooOld", "configUnreadable", "folderRefused"])
     }
 
     // MARK: - The sentence
@@ -162,6 +187,20 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertEqual(json["failure_cause"] as? String, "signInRejected")
         // The exit code stays what it was: the tick and Run History read it.
         XCTAssertEqual(json["exit_code"] as? Int, 1)
+    }
+
+    /// A failure with no cause writes no key, and one after a failure that had a cause does not
+    /// keep the old word.
+    func testAFailedRunWithNoCauseWritesNoKeyAndKeepsNoOldOne() throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let first = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+        first.finish(outcome: .failed, exitCode: 1, failureCause: .signInRejected)
+        let second = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+        second.finish(outcome: .failed, exitCode: 1)
+        let json = try statusJSON(second)
+        XCTAssertEqual(json["success"] as? Bool, false)
+        XCTAssertNil(json["failure_cause"])
     }
 
     /// A cause belongs to a failure: a run that did not fail records none, whatever it was handed.
@@ -224,6 +263,9 @@ final class RunFailureCauseTests: XCTestCase {
         for call in found {
             XCTAssertTrue(call.contains("failureCause:"), call)
         }
+        // The local `finish` hands the cause on to the recorder; a dropped argument would leave
+        // every call site above writing nothing.
+        XCTAssertTrue(source.contains("artifacts: artifacts, failureCause: failureCause)"))
     }
 
     // MARK: - The reader decodes it
@@ -267,15 +309,30 @@ final class RunFailureCauseTests: XCTestCase {
                 {"success": false, "exit_code": 1, "failure_cause": "\#(planted)",
                  "finished_at": "2026-12-22T06:00:00Z"}
                 """#)
+            XCTAssertEqual(input()?.lastRunExitCode, 1, "the record was not read: \(planted)")
             XCTAssertNil(input()?.lastRunCause, planted)
         }
         try plantStatus(#"{"success": false, "exit_code": 1, "failure_cause": 7}"#)
+        XCTAssertEqual(input()?.lastRunExitCode, 1)
         XCTAssertNil(input()?.lastRunCause)
     }
 
     func testARecordWithNoCauseReadsAsNone() throws {
         try plantStatus(#"{"success": false, "exit_code": 1}"#)
+        XCTAssertEqual(input()?.lastRunExitCode, 1)
         XCTAssertNil(input()?.lastRunCause)
+    }
+
+    /// The file the recorder writes, not a planted one: the real payload carries `outcome`,
+    /// `label` and `sheet_failures` beside the cause.
+    func testARecordedFailureReadsBackAsItsCause() throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+        recorder.finish(outcome: .failed, exitCode: 1, failureCause: .keychainLocked)
+        let read = try XCTUnwrap(input())
+        XCTAssertEqual(read.lastRunCause, .keychainLocked)
+        XCTAssertEqual(read.lastRunSuccess, false)
     }
 
     // MARK: - The issue carries it and the rows say it
@@ -297,6 +354,23 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertEqual(issues.first?.lastRunCause, .signInRejected)
     }
 
+    func testAnOverdueIssueCarriesNoCauseAndASuccessRaisesNoIssue() {
+        let now = Date(timeIntervalSince1970: 1_800_003_600)
+        let overdue = LaunchAgentService.ScheduleHealthInput(
+            label: label, displayName: "Nightly", enabled: true, profile: profile,
+            expectedFire: now.addingTimeInterval(-7_200),
+            lastRunFinishedAt: now.addingTimeInterval(-100_000),
+            lastRunSuccess: false, lastRunExitCode: 1, lastRunCause: .signInRejected)
+        let issues = AutomationHealth.evaluate(inputs: [overdue], now: now)
+        XCTAssertEqual(issues.first?.kind, .overdue)
+        XCTAssertNil(issues.first?.lastRunCause)
+        let succeeded = LaunchAgentService.ScheduleHealthInput(
+            label: label, displayName: "Nightly", enabled: true, profile: profile,
+            expectedFire: nil, lastRunFinishedAt: now.addingTimeInterval(-60),
+            lastRunSuccess: true, lastRunExitCode: 0, lastRunCause: .signInRejected)
+        XCTAssertTrue(AutomationHealth.evaluate(inputs: [succeeded], now: now).isEmpty)
+    }
+
     func testTheCauseOutranksTheExitCodeAndTheExitCodeOutranksNothing() {
         func issue(_ cause: RunFailureCause?, _ exit: Int32?) -> AutomationHealthIssue {
             AutomationHealthIssue(
@@ -312,16 +386,52 @@ final class RunFailureCauseTests: XCTestCase {
         XCTAssertNil(issue(nil, nil).failureCauseText(operation: "Last run"))
     }
 
-    /// The row on the Automation screen reads the cause through the one function the Overview
-    /// line and the banner read it through.
-    func testTheAutomationRowReadsTheCauseThroughTheIssue() throws {
-        let source = try String(
-            contentsOf: URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .appendingPathComponent("Sources/JamfReports/Views/AutomationView.swift"),
-            encoding: .utf8)
-        XCTAssertTrue(source.contains("issue.failureCauseText("))
-        XCTAssertFalse(source.contains("CLIBridge.explainExit($0, operation: L(\"Last run\"))"))
+    /// What the Automation row says for a failing schedule: a refusal's reason first, then the
+    /// recorded cause, then the exit code, then the bare "reported failure".
+    func testTheAutomationRowSaysTheCauseBeforeTheExitCode() {
+        func row(reason: String? = nil, cause: RunFailureCause? = nil, exit: Int32? = nil) -> String {
+            AutomationHealthIssue(
+                label: label, displayName: "Nightly", kind: .failing, expectedFire: nil,
+                lastRunFinishedAt: Date(), lastRunExitCode: exit, lastRunCause: cause,
+                reason: reason).rowDetail
+        }
+        let cause = RunFailureCause.signInRejected.text(operation: "Last run")
+        XCTAssertTrue(row(cause: .signInRejected, exit: 1).hasPrefix(cause), row(cause: .signInRejected, exit: 1))
+        XCTAssertTrue(row(cause: .signInRejected, exit: 1).contains("last run"))
+        XCTAssertEqual(row(reason: "Refused."), "Refused.")
+        XCTAssertTrue(row(reason: "Refused.", cause: .timedOut).hasPrefix("Refused."))
+        XCTAssertTrue(row(exit: 5).hasPrefix(CLIBridge.explainExit(5, operation: "Last run")))
+        XCTAssertTrue(row().hasPrefix("Last run reported failure"), row())
+    }
+
+    /// A banner for an overdue schedule shows its name only: a cause belongs to a failed run.
+    func testTheBannerShowsNoCauseForAnOverdueSchedule() throws {
+        let issue = AutomationHealthIssue(
+            label: label, displayName: "Nightly", kind: .overdue, expectedFire: Date(),
+            lastRunFinishedAt: nil, lastRunCause: .signInRejected)
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(freshness: [], automation: [issue]))
+        XCTAssertEqual(headline.detail, "Nightly")
+    }
+
+    /// The scheduled run, driven for real: an unreadable config.yaml in a cache-only run ends it
+    /// failed, and the status file says why. This covers the local `finish` that forwards the
+    /// cause to the recorder, which a scan of the call sites cannot.
+    func testAScheduledRunThatCannotReadItsConfigRecordsTheCause() async throws {
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try fm.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try "jamf_cli: [unclosed\n".write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let schedule = Schedule(
+            name: "cause", profile: profile, schedule: "manual", cadence: "custom",
+            mode: .jamfCLIOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: label, multiTarget: nil, tiers: nil,
+            excludedProfiles: nil)
+        let outcome = await runSchedule(schedule, verbose: false)
+        XCTAssertNotEqual(outcome.exitCode, 0)
+        let status = workspace.appendingPathComponent("automation/\(label)_status.json")
+        let data = try Data(contentsOf: status)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["success"] as? Bool, false)
+        XCTAssertEqual(json["failure_cause"] as? String, "configUnreadable")
     }
 }

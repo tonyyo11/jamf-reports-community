@@ -5349,42 +5349,42 @@
         }
       }
     },
-    "%@ failed: a workspace folder could not be used (it is a link, not a folder, or it cannot be written), so nothing was written. Check the workspace folder." : {
+    "%@ failed: a folder the run writes to was refused or cannot be used, so nothing was written. Check the workspace folder and output.output_dir." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ fehlgeschlagen: Ein Ordner des Arbeitsbereichs konnte nicht verwendet werden (er ist ein Link und kein Ordner oder lässt sich nicht beschreiben), daher wurde nichts geschrieben. Prüfen Sie den Ordner des Arbeitsbereichs."
+            "value" : "%@ fehlgeschlagen: Ein Ordner, in den der Lauf schreibt, wurde abgelehnt oder kann nicht verwendet werden, daher wurde nichts geschrieben. Prüfen Sie den Ordner des Arbeitsbereichs und output.output_dir."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ha fallado: no se pudo usar una carpeta del espacio de trabajo (es un enlace y no una carpeta, o no se puede escribir en ella), por lo que no se escribió nada. Revise la carpeta del espacio de trabajo."
+            "value" : "%@ ha fallado: una carpeta en la que escribe la ejecución fue rechazada o no se puede usar, por lo que no se escribió nada. Revise la carpeta del espacio de trabajo y output.output_dir."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échec de %@ : un dossier de l’espace de travail n’a pas pu être utilisé (c’est un lien et non un dossier, ou il n’est pas accessible en écriture), donc rien n’a été écrit. Vérifiez le dossier de l’espace de travail."
+            "value" : "Échec de %@ : un dossier dans lequel l’exécution écrit a été refusé ou est inutilisable, donc rien n’a été écrit. Vérifiez le dossier de l’espace de travail et output.output_dir."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ non riuscito: non è stato possibile usare una cartella dello spazio di lavoro (è un collegamento e non una cartella, oppure non è scrivibile), quindi non è stato scritto nulla. Controllare la cartella dello spazio di lavoro."
+            "value" : "%@ non riuscito: una cartella in cui scrive l’esecuzione è stata rifiutata o non è utilizzabile, quindi non è stato scritto nulla. Controllare la cartella dello spazio di lavoro e output.output_dir."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は失敗: ワークスペースのフォルダを使用できませんでした（フォルダではなくリンクであるか、書き込めません）。何も書き込まれていません。ワークスペースのフォルダを確認してください。"
+            "value" : "%@は失敗: 実行が書き込むフォルダが拒否されたか、使用できないため、何も書き込まれませんでした。ワークスペースのフォルダとoutput.output_dirを確認してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ falhou: não foi possível usar uma pasta do espaço de trabalho (ela é um link, não uma pasta, ou não pode ser gravada), então nada foi gravado. Verifique a pasta do espaço de trabalho."
+            "value" : "%@ falhou: uma pasta em que a execução grava foi recusada ou não pode ser usada, então nada foi gravado. Verifique a pasta do espaço de trabalho e output.output_dir."
           }
         }
       }

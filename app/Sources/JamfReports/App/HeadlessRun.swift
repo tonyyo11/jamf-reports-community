@@ -584,7 +584,8 @@ private func scheduledRunSingleBody(
             finish(
                 RunOutcome.backup(
                     code: exit, keptNothing: run.folder == nil, incomplete: honesty.incomplete),
-                exitCode: exit)
+                exitCode: exit,
+                failureCause: exit == CLIBridge.exitCodeTimedOut ? .timedOut : nil)
             // Post the failure digest — backup returns before the outer catch, so
             // without this an operator watching the notify webhook gets silence
             // for every unattended backup failure and reads it as success.

@@ -567,9 +567,9 @@ private extension AutomationHealthIssue {
         .preferredColorScheme(.dark)
 }
 
-#Preview("One failing schedule, workspace folder refused") {
+#Preview("One failing schedule, folder refused") {
     GlobalHealthBanner(
-        freshnessIssues: [], automationIssues: [.previewFailing(.workspaceRefused)],
+        freshnessIssues: [], automationIssues: [.previewFailing(.folderRefused)],
         isRemediating: false, onOpenAutomation: {})
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
