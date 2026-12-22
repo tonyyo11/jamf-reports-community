@@ -95,6 +95,30 @@ final class CLIBridgePartialReportTests: XCTestCase {
         }
     }
 
+    /// A failure scan that cannot be read keeps its tab, which says so, and the run is partial: a
+    /// scheduled run with nobody reading the workbook must not report `[ok]`. A scan of `[]` is
+    /// a clean scan and the run stays clean. The same for every shape the tab names: `null`,
+    /// text that is not JSON, and JSON that is no list.
+    func testAnUnreadableFailureScanMakesTheRunPartialAndAnEmptyOneDoesNot() async throws {
+        for (text, partial) in [("null", true), ("not json", true), ("{}", true), ("[]", false)] {
+            try await withWorkspace(config: Self.proConfig) { fixture in
+                try fixture.save("patch-device-failures", text)
+                let lines = Lines()
+                let exit = try await CLIBridge().generate(
+                    profile: fixture.profile, onLine: lines.add)
+                XCTAssertEqual(
+                    exit, partial ? CLIBridge.exitCodePartialFailure : 0, "\(text): \(lines.all)")
+                XCTAssertEqual(fixture.workbooks.count, 1, "\(text): \(lines.all)")
+                XCTAssertEqual(
+                    lines.all.contains { $0.hasPrefix("[partial] Report written with 1 sheet") },
+                    partial, "\(text): \(lines.all)")
+                XCTAssertEqual(
+                    lines.all.contains { $0.contains("[fail] Patch Failures") }, partial,
+                    "\(text): \(lines.all)")
+            }
+        }
+    }
+
     func testASchoolWorkbookWithNoFailedSheetStillExitsZero() async throws {
         try await withWorkspace { fixture in
             try fixture.save(SchoolFleetService.userGroupsKind, "[]")

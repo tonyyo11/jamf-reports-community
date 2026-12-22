@@ -154,7 +154,9 @@ final class WorkbookCapturedShapeTests: XCTestCase {
             try FileManager.default.createSymbolicLink(
                 at: dir.appendingPathComponent("\(kind)_20261111T120000.json"),
                 withDestinationURL: target)
-            try write()
+            XCTAssertThrowsError(try write(), tab) {
+                XCTAssertTrue($0 is UnreadableScanError, "\($0)")
+            }
             XCTAssertTrue(try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText), tab)
         }
     }
@@ -170,9 +172,7 @@ final class WorkbookCapturedShapeTests: XCTestCase {
                 .write(to: dir.appendingPathComponent("\(kind)_20261111T120000.json"))
             let workbook = Workbook()
             let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
-            if tab == "Patch Failures" { try dash.writePatchFailures() } else {
-                try dash.writeUpdateFailures()
-            }
+            XCTAssertTrue(try dash.writeFailureTab(tab), tab)
             XCTAssertTrue(try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText), tab)
         }
     }
@@ -183,8 +183,8 @@ final class WorkbookCapturedShapeTests: XCTestCase {
         for document in [["total": 3] as [String: Any], ["unrelated": true], [:]] {
             try snapshot("update-device-failures", document)
             let workbook = Workbook()
-            try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
-                .writeUpdateFailures()
+            let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            XCTAssertTrue(try dash.writeFailureTab("Update Failures"), "\(document)")
             let found = try texts("Update Failures", workbook)
             XCTAssertTrue(found.contains(CoreDashboard.scanUnreadableText), "\(document)")
             XCTAssertFalse(found.contains("No update failures found."), "\(document)")
@@ -205,8 +205,8 @@ final class WorkbookCapturedShapeTests: XCTestCase {
             XCTAssertFalse(CoreDashboard.isUpdateScan(document), "\(document)")
             try snapshot("update-device-failures", document)
             let workbook = Workbook()
-            try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
-                .writeUpdateFailures()
+            let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+            XCTAssertTrue(try dash.writeFailureTab("Update Failures"), "\(document)")
             let found = try texts("Update Failures", workbook)
             XCTAssertTrue(found.contains(CoreDashboard.scanUnreadableText), "\(document)")
             XCTAssertFalse(found.contains("No update failures found."), "\(document)")
@@ -229,9 +229,7 @@ final class WorkbookCapturedShapeTests: XCTestCase {
                 let workbook = Workbook()
                 let dash = CoreDashboard(
                     config: ReportConfig(), dataDir: dataDir, workbook: workbook)
-                if tab == "Patch Failures" { try dash.writePatchFailures() } else {
-                    try dash.writeUpdateFailures()
-                }
+                XCTAssertTrue(try dash.writeFailureTab(tab), "\(tab) with a \(plant)")
                 XCTAssertTrue(
                     try texts(tab, workbook).contains(CoreDashboard.scanUnreadableText),
                     "\(tab) with a \(plant) in place of its folder")
@@ -243,8 +241,8 @@ final class WorkbookCapturedShapeTests: XCTestCase {
     func testAnUpdateScanOfTheWrongShapeIsSaid() throws {
         try snapshot("update-device-failures", [1, 2])
         let workbook = Workbook()
-        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
-            .writeUpdateFailures()
+        let dash = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: workbook)
+        XCTAssertTrue(try dash.writeFailureTab("Update Failures"))
         XCTAssertTrue(
             try texts("Update Failures", workbook).contains(CoreDashboard.scanUnreadableText))
     }
@@ -252,16 +250,35 @@ final class WorkbookCapturedShapeTests: XCTestCase {
     func testAScanOfTheWrongShapeIsSaidAndAnEmptyOneIsNot() throws {
         try snapshot("patch-device-failures", ["policy": "x"])
         let wrong = Workbook()
-        try CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: wrong)
-            .writePatchFailures()
+        let broken = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: wrong)
+        XCTAssertTrue(try broken.writeFailureTab("Patch Failures"))
         XCTAssertTrue(
             try texts("Patch Failures", wrong).contains(CoreDashboard.scanUnreadableText))
 
         try snapshot("patch-device-failures", [Any]())
         let empty = Workbook()
         let fresh = CoreDashboard(config: ReportConfig(), dataDir: dataDir, workbook: empty)
-        try fresh.writePatchFailures()
+        XCTAssertFalse(try fresh.writeFailureTab("Patch Failures"), "an empty scan is a scan")
         XCTAssertFalse(
             try texts("Patch Failures", empty).contains(CoreDashboard.scanUnreadableText))
+    }
+}
+
+extension CoreDashboard {
+    /// Writes a failure tab ("Patch Failures" or "Update Failures") and says whether its scan was
+    /// unreadable: that tab is written with its note and the writer then throws
+    /// `UnreadableScanError`, so the registry records the sheet as failed. Any other error is
+    /// the caller's.
+    func writeFailureTab(_ tab: String) throws -> Bool {
+        do {
+            if tab == "Patch Failures" {
+                try writePatchFailures()
+            } else {
+                try writeUpdateFailures()
+            }
+            return false
+        } catch is UnreadableScanError {
+            return true
+        }
     }
 }

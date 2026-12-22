@@ -647,8 +647,7 @@ struct CoreDashboard: Sendable {
         // The app writes `[]` for a clean scan, so `null` is a damaged file, as is any other
         // shape.
         guard let raw = try loadScan(names: names), raw is [[String: Any]] else {
-            writeUnreadableScanSheet("Patch Failures", names: names, ncols: 8)
-            return
+            try failUnreadableScan("Patch Failures", names: names, ncols: 8)
         }
         let ws = workbook.addSheet("Patch Failures")
         let ts = ISO8601Time.string(now)
@@ -759,8 +758,7 @@ struct CoreDashboard: Sendable {
     func writeUpdateFailures() throws {
         let names = ["update-device-failures", "update_device_failures"]
         guard let raw = try loadScan(names: names), Self.isUpdateScan(raw) else {
-            writeUnreadableScanSheet("Update Failures", names: names, ncols: 8)
-            return
+            try failUnreadableScan("Update Failures", names: names, ncols: 8)
         }
         let ws = workbook.addSheet("Update Failures")
         let ts = ISO8601Time.string(now)
@@ -858,8 +856,10 @@ struct CoreDashboard: Sendable {
     }
 
     /// A failure-scan tab when the scan file is there but cannot be read: the title and the
-    /// sentence below, in place of rows that would read as no failures.
-    private func writeUnreadableScanSheet(_ name: String, names: [String], ncols: Int) {
+    /// sentence below, in place of rows that would read as no failures. The tab is kept and the
+    /// writer then throws, so the sheet counts as failed and the run is partial, which a reader
+    /// of the workbook alone would not learn.
+    private func failUnreadableScan(_ name: String, names: [String], ncols: Int) throws -> Never {
         let ws = workbook.addSheet(name)
         let row = ws.writeSheetHeader(
             title: t(name),
@@ -867,6 +867,7 @@ struct CoreDashboard: Sendable {
             ncols: ncols, scope: wholeFleetSheetNote([name]))
         ws.setColumnWidth(0, 0, 30)
         ws.write(Self.scanUnreadableText, row: row, col: 0, format: .cell)
+        throw UnreadableScanError(names: names)
     }
 
     static let scanUnreadableText = "The failure scan could not be read, so failures are not "
@@ -4562,6 +4563,16 @@ struct SnapshotHoldsNullError: Error, LocalizedError {
     let names: [String]
     var errorDescription: String? {
         "The newest \(names.first ?? "?") snapshot holds null instead of a list"
+    }
+}
+
+/// A failure scan whose tab says it could not be read: thrown after the tab is written, so the
+/// sheet counts as failed and the run is partial, as for a School list that is no list
+/// (`SchoolListUnreadable`). Not `SheetSkippable`, which would leave the run clean.
+struct UnreadableScanError: Error, LocalizedError {
+    let names: [String]
+    var errorDescription: String? {
+        "The newest \(names.first ?? "?") scan could not be read"
     }
 }
 
