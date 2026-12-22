@@ -790,6 +790,8 @@ final class UpdateStatusServiceTests: XCTestCase {
         XCTAssertTrue(alone.summaryUnreadable)
         XCTAssertEqual(UpdatesView.screenState(alone), .neverCollected)
         XCTAssertEqual(UpdatesView.unreadableNotes(alone), ["Status summary could not be read"])
+        XCTAssertFalse(alone.cacheSource.shouldDisplayBanner,
+                       "no date to age: not 'no live data fetched yet' above the note")
 
         // What the app saves when Jamf Pro reports no updates is a report, not an empty list.
         try Data("""

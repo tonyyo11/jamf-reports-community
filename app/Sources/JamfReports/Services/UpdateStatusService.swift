@@ -86,7 +86,9 @@ struct UpdateStatusService: Sendable {
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(
+            // As `PatchStatusService.Snapshot.cacheSource`.
+            if snapshotDate == nil, summaryUnreadable { return .fresh }
+            return CacheSource.from(
                 snapshotDate: snapshotDate,
                 kind: scanFailuresAvailable ? "update-device-failures" : "update-status")
         }

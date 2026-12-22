@@ -90,7 +90,10 @@ struct PatchStatusService: Sendable {
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, kind: "patch-status")
+            // A summary that could not be read says so in its own note, and with no date there is
+            // no age to judge: "no live data fetched yet" would be false.
+            if snapshotDate == nil, summaryUnreadable { return .fresh }
+            return CacheSource.from(snapshotDate: snapshotDate, kind: "patch-status")
         }
 
         static let empty = Snapshot(
@@ -144,6 +147,15 @@ struct PatchStatusService: Sendable {
         if loaded == nil, let failuresURL, readFailures(at: failuresURL) == nil {
             snapshot.failuresUnreadable = true
         }
+        // The chips show the newest file on disk, readable or not, as `UpdateStatusService` does.
+        if loaded == nil {
+            if let titlesURL, let date = FileManager.snapshotDate(of: titlesURL) {
+                snapshot.sourceDates["patch-status"] = date
+            }
+            if let failuresURL, let date = FileManager.snapshotDate(of: failuresURL) {
+                snapshot.sourceDates["patch-device-failures"] = date
+            }
+        }
         return snapshot
     }
 
@@ -171,7 +183,7 @@ struct PatchStatusService: Sendable {
 
         guard let titles = (try? JSONDecoder().decode(
             [PatchStatusRow].self, from: titlesData.nullAsEmptyList)) else {
-            AppLogger.collect.info(
+            AppLogger.collect.warning(
                 "PatchStatusService: failed to decode patch-status file \(titlesURL.lastPathComponent, privacy: .private)"
             )
             return nil

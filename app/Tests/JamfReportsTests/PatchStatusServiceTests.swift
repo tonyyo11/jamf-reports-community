@@ -381,6 +381,34 @@ final class PatchStatusServiceTests: XCTestCase {
         XCTAssertFalse(PatchStatusService.load(dataDir: dir).failuresUnreadable, "[] is a scan")
     }
 
+    /// Both files there and neither readable: both are said, the summary first, each chip dated by
+    /// its own file, and no banner claims no live data was ever fetched.
+    func testBothFilesUnreadableAreSaidInOrderAndDatedByTheirFiles() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-pds-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        var files: [String: URL] = [:]
+        for (kind, stamp) in [("patch-status", "20261111T120000"),
+                              ("patch-device-failures", "20261112T120000")] {
+            let folder = dir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("\(kind)_\(stamp).json")
+            try Data("not json".utf8).write(to: file)
+            files[kind] = file
+        }
+        let snapshot = PatchStatusService.load(dataDir: dir)
+        XCTAssertTrue(snapshot.summaryUnreadable)
+        XCTAssertTrue(snapshot.failuresUnreadable)
+        XCTAssertEqual(
+            PatchView.unreadableNotes(snapshot),
+            ["Status summary could not be read", "Failure scan could not be read"])
+        for (kind, file) in files {
+            let date = try XCTUnwrap(FileManager.snapshotDate(of: file), kind)
+            XCTAssertEqual(snapshot.sourceDates[kind], date, "\(kind): its own file's date")
+        }
+        XCTAssertFalse(snapshot.cacheSource.shouldDisplayBanner)
+    }
+
     /// `==` tells a snapshot that could not be read from the empty one.
     func testASnapshotThatCouldNotBeReadIsNotTheEmptyOne() {
         var snapshot = PatchStatusService.Snapshot.empty
