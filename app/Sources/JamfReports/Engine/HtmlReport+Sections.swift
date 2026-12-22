@@ -94,8 +94,9 @@ extension HtmlReport {
     /// ...}]`, either list `null` when empty), not a list of failures. This returns its
     /// failure rows. The reader has already refused a document that is not a scan
     /// (`CoreDashboard.isUpdateScan`), flat rows included, so every element carries its lists.
+    /// Only the first envelope counts, as on the Updates screen and in the workbook.
     static func updateFailureRows(from snapshot: [[String: Any]]) -> [[String: Any]] {
-        snapshot.flatMap { element in
+        snapshot.prefix(1).flatMap { element in
             (element["error_devices"] as? [[String: Any]] ?? [])
                 + (element["failed_plans"] as? [[String: Any]] ?? [])
         }

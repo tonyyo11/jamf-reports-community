@@ -160,6 +160,9 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
             #"[{"total": 0, "error_devices": "x"}]"#,
             #"[{"error_devices": null, "failed_plans": null}]"#,
             #"[{"device": "Mac-9", "serial": "S9"}]"#,
+            // A row that lacks fields the decoder needs is a refusal of the whole scan.
+            #"[{"total": 1, "error_devices": [{"name": "Mac-1", "serial": "S1"}], "#
+                + #""failed_plans": null}]"#,
             "[]",
         ]
         for text in documents {
@@ -167,7 +170,47 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
             let inputs = report.loadInputs(for: [.recentFailures])
             XCTAssertEqual(inputs.unreadableFailureScans, ["update"], text)
             XCTAssertTrue(inputs.updateFailures.isEmpty, text)
+            // Said, not only unlisted: a flat row is dropped either way, so the sentence is what
+            // tells "no failures" from "not read"; and a scan not read has no source line.
+            let items = report.attentionItems(inputs, shown: [.recentFailures]).map(\.text)
+            XCTAssertTrue(
+                items.contains("The update failure scan could not be read, so its failures are "
+                    + "not counted."), "\(text): \(items)")
+            XCTAssertFalse(inputs.sources.contains { $0.label == "Update device failures" }, text)
         }
+    }
+
+    /// The newest update file is the scan, as for the patch scan: one in a shape the Updates
+    /// screen refuses is named, and an older spelling's valid envelope does not stand in for it.
+    func testANewestUpdateFileInARefusedShapeIsNotCoveredByAnOlderEnvelope() throws {
+        let report = try report(
+            ["update-device-failures": #"[{"total": 3, "status_summary": []}]"#,
+             "update_device_failures": Self.updateEnvelope],
+            stamps: ["update_device_failures": "2026-12-19T060000"])
+        let inputs = report.loadInputs(for: [.recentFailures])
+        XCTAssertEqual(inputs.unreadableFailureScans, ["update"])
+        XCTAssertTrue(inputs.updateFailures.isEmpty)
+    }
+
+    /// What the app writes for an update scan that found nothing (`total` 0, both lists empty) is
+    /// a clean scan, not one the gate refuses.
+    func testTheAppsOwnEmptyUpdateScanIsACleanScan() throws {
+        let data = try XCTUnwrap(ReportEngine.emptyUpdateReport(kind: "update-device-failures"))
+        let text = try XCTUnwrap(String(data: data, encoding: .utf8))
+        let inputs = try report(["update-device-failures": text])
+            .loadInputs(for: [.recentFailures])
+        XCTAssertTrue(inputs.unreadableFailureScans.isEmpty)
+        XCTAssertTrue(inputs.updateFailures.isEmpty)
+    }
+
+    /// The patch scan has no shape test beyond a list of rows, in the workbook and on the Patch
+    /// screen as here, so a summary-shaped file there is read as one row. A gate for it is a
+    /// decision for all three readers, not something this report picks up alone.
+    func testThePatchScanIsHeldToAListOfRowsOnly() throws {
+        let inputs = try report(["patch-device-failures": #"[{"total": 3, "status_summary": []}]"#])
+            .loadInputs(for: [.recentFailures])
+        XCTAssertTrue(inputs.unreadableFailureScans.isEmpty)
+        XCTAssertEqual(inputs.patchFailures.count, 1)
     }
 
     /// The committed update scan the other tests build reports from is a scan in the Updates
@@ -223,6 +266,7 @@ final class HtmlFailureScanUnreadableTests: XCTestCase {
             let sources = scanned.loadInputs(for: [.recentFailures]).sources
             let source = try XCTUnwrap(sources.first { $0.label == label }, folder)
             XCTAssertEqual(source.kind, kind, folder)
+            XCTAssertNotNil(source.date, "\(folder) has no date, so it could not be stale")
             XCTAssertTrue(scanned.staleSources(in: sources).isEmpty, "\(folder) is stale")
         }
     }

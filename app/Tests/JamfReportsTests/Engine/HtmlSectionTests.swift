@@ -348,6 +348,18 @@ final class HtmlSectionTests: XCTestCase {
         XCTAssertTrue(HtmlReport.updateFailureRows(from: envelope).isEmpty)
     }
 
+    /// Only the first envelope counts, as on the Updates screen and in the workbook, and both of
+    /// its lists are read.
+    func testUpdateFailureRowsReadTheFirstEnvelopeBothListsOnly() {
+        let both: [[String: Any]] = [
+            ["total": 2, "error_devices": [["name": "Mac-1"]], "failed_plans": [["name": "Mac-2"]]],
+            ["total": 1, "error_devices": [["name": "Mac-3"]], "failed_plans": NSNull()],
+        ]
+        XCTAssertEqual(
+            HtmlReport.updateFailureRows(from: both).compactMap { $0["name"] as? String },
+            ["Mac-1", "Mac-2"])
+    }
+
     /// A flat row is no envelope: the reader refuses such a document before this runs, so a row
     /// that reaches it with no lists adds nothing, and cannot read as a failure of its own.
     func testUpdateFailureRowsDoNotPassAFlatRowThrough() {
