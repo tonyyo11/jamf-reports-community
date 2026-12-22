@@ -14,6 +14,7 @@ JT_KNOWN_RED=(
   B4 "a saved null reads as no rows for a listing with no capture of null (NullListSnapshotTests)"
   B8 "a refused newest snapshot that is not over the size limit (a link, a folder) is named in the log and the report but raises no Needs attention item, because ReportEngine.reportSizeRefusals raises snapshotTooLarge only; the rollup lane"
   F5 "a Protect-only workbook also gets Compliance Posture, Patch Velocity and OS Currency, which are Jamf Pro tabs; Cover is left out of the check because it lists the tabs written; the jamf-cli lane"
+  B9 "the HTML report reads a computers file that holds null as no rows (HtmlReport+Inputs.swift rows(_:_:); unreadSources has no computers entry), ends 0 and says no computers snapshot; the rollup lane, layer 58 entry 4"
 )
 
 # One stamped file per kind, from the fixtures the unit tests already use (synthetic).
@@ -328,6 +329,24 @@ row_B4() {
   expect_workbook
   expect_log '\[warn\].*computers'
   expect_no_log '\[partial\]'
+}
+
+# Red today: HtmlReport+Inputs.swift rows(_:_:) returns [] for an unreadable file and an absent one
+# alike, and unreadSources has no computers entry, so a saved null ends `html` at 0 and the sections
+# say "no computers snapshot", as if none had been collected. The contract is B5's: name the file as
+# not read and end partial. The row is not to be loosened to pass.
+jt_row B9 "html on a computers snapshot that holds null: the report says the file was not read"
+row_B9() {
+  jt_new B9
+  jt_stage_base computers
+  jt_put computers 3 "${JT_FIXTURES}/${JT_BASE[computers]}"
+  jt_put_text computers 1 null
+  H
+  expect_exit 7
+  expect_html_file
+  expect_log '\[warn\] HTML report: the computers snapshot could not be read'
+  expect_log '\[partial\]'
+  expect_html_lacks 'no computers snapshot'
 }
 
 jt_row B5 "audit under two spellings, the newer one damaged: the report says the audit was not read"
