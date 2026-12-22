@@ -547,6 +547,35 @@ private extension AttentionItem {
         .preferredColorScheme(.dark)
 }
 
+private extension AutomationHealthIssue {
+    static func previewFailing(_ cause: RunFailureCause) -> AutomationHealthIssue {
+        AutomationHealthIssue(
+            label: "l", displayName: "Nightly collect", kind: .failing, expectedFire: nil,
+            lastRunFinishedAt: Date().addingTimeInterval(-3600), lastRunExitCode: 1,
+            lastRunCause: cause)
+    }
+}
+
+/// A lone failing schedule names its cause: the rotated secret, and the longest sentence, which
+/// wraps the way the other long detail lines do.
+#Preview("One failing schedule, sign-in rejected") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [.previewFailing(.signInRejected)],
+        isRemediating: false, onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("One failing schedule, workspace folder refused") {
+    GlobalHealthBanner(
+        freshnessIssues: [], automationIssues: [.previewFailing(.workspaceRefused)],
+        isRemediating: false, onOpenAutomation: {})
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .background(Theme.Colors.winBG)
+        .preferredColorScheme(.dark)
+}
+
 #Preview("schedules.json could not be read") {
     GlobalHealthBanner(
         freshnessIssues: [], automationIssues: [], isRemediating: false,
