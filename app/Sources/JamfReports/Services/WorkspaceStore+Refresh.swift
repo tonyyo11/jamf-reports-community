@@ -644,7 +644,7 @@ extension WorkspaceStore {
             // A newest audit that cannot be read is not fresh whatever its date: the screen and
             // the report say "not read", and only a replacement ends that.
             if let dataDir = try? WorkspacePaths.dataDir(for: activeProfile),
-               FileManager.newestSnapshotIsNotAList(kind: "audit", in: dataDir) {
+               FileManager.newestSnapshotIsNotAList(kinds: ["audit"], in: dataDir) {
                 return "cannot be read"
             }
             let old = Self.newestSnapshotAge(profile: activeProfile, kind: "audit")

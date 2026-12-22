@@ -150,11 +150,15 @@ extension FileManager {
         CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir)
     }
 
-    /// The newest `kind` snapshot is there and is not a list of rows: unreadable, truncated,
-    /// `null` (a kind whose empty answer is `[]`), an object or a scalar. The one answer the HTML
-    /// report ("not read") and the freshness sweep (not fresh, so replace it) both ask.
-    static func newestSnapshotIsNotAList(kind: String, in dataDir: URL) -> Bool {
-        guard let url = newestSnapshotURL(kind: kind, in: dataDir) else { return false }
+    /// The newest snapshot across `kinds` (one kind saved under several spellings) is there and is
+    /// not a list of rows: unreadable, truncated, `null` (a kind whose empty answer is `[]`), an
+    /// object or a scalar. Only the newest file is asked, so an older spelling's damaged file
+    /// does not mark a newer clean one. The one answer the HTML report ("not read") and the
+    /// freshness sweep (not fresh, so replace it) both ask.
+    static func newestSnapshotIsNotAList(kinds: [String], in dataDir: URL) -> Bool {
+        guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir) else {
+            return false
+        }
         guard let data = BoundedFile.readLogged(url, inside: dataDir),
               let object = try? JSONSerialization.jsonObject(
                 with: data, options: .fragmentsAllowed)

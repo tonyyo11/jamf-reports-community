@@ -286,11 +286,11 @@ extension HtmlReport {
             from: scanRows(
                 "Update device failures", ["update-device-failures", "update-failures"],
                 scan: "update"))
-        inputs.auditFindings = rows("Audit", ["audit-findings", "audit"])
-        // `rows` reads the newest file across the kinds' spellings and skips one that is not a
-        // list, so with no findings a newest audit that is not a list is a read that failed, not
-        // a clean audit; a refusal recorded under either spelling says the same.
         let auditKinds = ["audit-findings", "audit"]
+        inputs.auditFindings = rows("Audit", auditKinds)
+        // `rows` reads the newest file across both spellings and skips one that is not a list, so
+        // with no findings a newest audit that is not a list is a read that failed, not a clean
+        // audit; a refusal recorded under either spelling says the same.
         inputs.auditNotRead = (inputs.auditFindings.isEmpty
                 && newestSnapshotIsNotAList(kinds: auditKinds))
             || BoundedFile.refusalSentence(forAnyOf: auditKinds) != nil
