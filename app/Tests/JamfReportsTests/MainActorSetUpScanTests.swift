@@ -4,28 +4,97 @@ import XCTest
 /// or `tearDownWithError` override in a `@MainActor` test class that touches main-actor state:
 /// the override is nonisolated there. The host's newer compiler accepts it, so the host suite
 /// passes and the macOS 15 build fails later. The cure is the `async throws` form, as
-/// `OverviewSectionPreviewTests` writes it.
+/// `OverviewSectionPreviewTests` writes it; the two `...WithError` methods have no async form,
+/// so they become `setUp() async throws` and `tearDown() async throws`.
 ///
 /// A file's count must equal its allowance. The allowances are the sites that existed when
-/// this scan landed; a count above one is a new site and a count below one means the allowance
-/// is stale, so it can only be lowered or removed, never raised.
+/// this scan landed; a count above its allowance is a new site and a count below it means the
+/// allowance is stale, so it can only be lowered or removed, never raised. Counts are per file,
+/// so one site made async while another is added in the same file is not seen. The scan reads
+/// lines, not syntax: a set-up it cannot place (outside a class it recognised, or in a class
+/// whose superclass it never saw) is counted under a name that no allowance has, so it fails
+/// where a file with no allowance would otherwise pass.
+///
+/// It does not catch a class that is not `@MainActor` whose set-up reads main-actor state, or a
+/// `@MainActor` class that reaches main-actor state some other way; the check of the changed
+/// test files before a push and the macOS 15 build in CI still cover those.
 final class MainActorSetUpScanTests: XCTestCase {
     private static let tests = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
 
-    /// A class declared at the left margin: its superclass and whether `@MainActor` marks it.
+    /// A class declared at the left margin: its superclass, whether `@MainActor` marks it, and
+    /// the names of the synchronous set-up overrides in its body.
     private struct Declared {
+        let name: String
         let superclass: String
         let mainActor: Bool
-        var syncSetUps = 0
+        var syncMethods: [String] = []
     }
 
+    /// The reader's result and its place in the file.
+    private struct Parsed {
+        var classes: [Declared] = []
+        var orphans: [String] = []
+        private var inside = false
+        private var attributed = false
+
+        /// Only a `}` at the left margin ends a class, so a margin line inside a body (a
+        /// multi-line string, an `#if`) does not lose the place; a `}` there does, and the
+        /// overrides after it count as orphans.
+        mutating func read(_ line: String) {
+            guard let first = line.first, !first.isWhitespace else {
+                if let method = MainActorSetUpScanTests.synchronousSetUp(line) {
+                    countSetUp(method)
+                }
+                return
+            }
+            if let parts = MainActorSetUpScanTests.groups(
+                MainActorSetUpScanTests.declaration, in: line) {
+                declare(parts, on: line)
+            } else if line.hasPrefix("}") {
+                inside = false
+                attributed = false
+            } else if line.hasPrefix("@") {
+                attributed = attributed || line.contains("@MainActor")
+            } else if !line.hasPrefix("//") {
+                attributed = false
+            }
+        }
+
+        private mutating func declare(_ parts: [String], on line: String) {
+            let root = parts[1].split(separator: ".").last.map(String.init) ?? ""
+            classes.append(Declared(
+                name: parts[0], superclass: root,
+                mainActor: attributed || line.contains("@MainActor")))
+            inside = !line.hasSuffix("}")
+            attributed = false
+            // A body on the class line: `final class A: XCTestCase { override ... }`.
+            if let brace = line.firstIndex(of: "{"),
+               let method = MainActorSetUpScanTests.synchronousSetUp(
+                   " " + String(line[line.index(after: brace)...])) {
+                classes[classes.count - 1].syncMethods.append(method)
+            }
+        }
+
+        private mutating func countSetUp(_ method: String) {
+            if inside {
+                classes[classes.count - 1].syncMethods.append(method)
+            } else {
+                orphans.append(method)
+            }
+        }
+    }
+
+    private static let attribute = #"@[\w.]+(?:\([^)]*\))?"#
+    private static let modifiers =
+        #"(?:(?:final|public|internal|open|private|fileprivate|package)\s+)*"#
     private static let declaration = try! NSRegularExpression(
-        pattern: #"^(?:@MainActor\s+)?(?:(?:final|public|internal|open)\s+)*"#
-            + #"class\s+(\w+)\s*:\s*(\w+)"#)
+        pattern: "^(?:" + attribute + #"\s+)*"# + modifiers
+            + #"class\s+(\w+)(?:<[^>]*>)?\s*:\s*([\w.]+)"#)
     private static let setUpOverride = try! NSRegularExpression(
-        pattern: #"^\s+(?:@\w+\s+)*override\s+func\s+"#
-            + #"(?:setUp|setUpWithError|tearDown|tearDownWithError)\s*\(\s*\)([^{]*)\{"#)
+        pattern: #"^\s+(?:"# + attribute + #"\s+)*"# + modifiers
+            + #"override\s+func\s+(setUp|setUpWithError|tearDown|tearDownWithError)"#
+            + #"\s*\(\s*\)([^{]*)"#)
 
     private static func groups(_ regex: NSRegularExpression, in line: String) -> [String]? {
         let whole = NSRange(location: 0, length: line.utf16.count)
@@ -35,121 +104,239 @@ final class MainActorSetUpScanTests: XCTestCase {
         }
     }
 
-    private static func isSynchronousSetUp(_ line: String) -> Bool {
-        guard !line.trimmingCharacters(in: .whitespaces).hasPrefix("//"),
-              let signature = groups(setUpOverride, in: line)?.first else { return false }
-        return !signature.contains("async")
-    }
-
-    /// The classes declared at the left margin of one file, each with the synchronous set-up
-    /// overrides in its body. A column-0 line that is not a class, an attribute or a comment
-    /// ends the class, so a scan that loses its place undercounts and the allowances fail.
-    private static func classes(in text: String) -> [String: Declared] {
-        var found: [String: Declared] = [:]
-        var open: String?
-        var attributed = false
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
-            if let first = line.first, !first.isWhitespace {
-                if let parts = groups(declaration, in: line) {
-                    found[parts[0]] = Declared(
-                        superclass: parts[1],
-                        mainActor: attributed || line.contains("@MainActor"))
-                    open = line.hasSuffix("}") ? nil : parts[0]
-                    attributed = false
-                } else if line.hasPrefix("@") {
-                    attributed = attributed || line.hasPrefix("@MainActor")
-                } else if !line.hasPrefix("//") {
-                    open = nil
-                    attributed = false
-                }
-            } else if let name = open, isSynchronousSetUp(line) {
-                found[name]?.syncSetUps += 1
-            }
+    /// The method's name when the line overrides one of the four without `async`.
+    private static func synchronousSetUp(_ line: String) -> String? {
+        guard let parts = groups(setUpOverride, in: line), !parts[1].contains("async") else {
+            return nil
         }
-        return found
+        return parts[0]
     }
 
-    /// Per file, the synchronous set-up overrides in `XCTestCase` subclasses that are marked
-    /// `@MainActor` themselves or through a superclass.
-    static func sites(in sources: [(file: String, text: String)]) -> [String: Int] {
-        var all: [String: Declared] = [:]
-        var fileOf: [String: String] = [:]
+    /// The classes declared at the left margin of one file, in order, each with the synchronous
+    /// set-up overrides in its body, and the overrides found outside any class.
+    private static func parse(_ text: String) -> Parsed {
+        var parsed = Parsed()
+        for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            parsed.read(String(line))
+        }
+        return parsed
+    }
+
+    /// Per file, the names of the synchronous set-up overrides in `XCTestCase` subclasses that
+    /// are marked `@MainActor` themselves or through a superclass, plus an entry named for each
+    /// place the scan could not read: a set-up outside a class, a class name declared twice with
+    /// a set-up in either, and a marked class whose superclass chain does not reach `XCTestCase`.
+    static func methods(in sources: [(file: String, text: String)]) -> [String: [String]] {
+        var found: [String: [String]] = [:]
+        var byName: [String: (file: String, declared: Declared)] = [:]
         for source in sources {
-            for (name, declared) in classes(in: source.text) {
-                all[name] = declared
-                fileOf[name] = source.file
+            let parsed = parse(source.text)
+            if !parsed.orphans.isEmpty {
+                found["\(source.file) (set-up outside a recognised class)"] = parsed.orphans
+            }
+            for declared in parsed.classes {
+                if let first = byName[declared.name],
+                   first.declared.syncMethods.count + declared.syncMethods.count > 0 {
+                    let twice = "\(source.file) (class \(declared.name) declared twice)"
+                    found[twice] = [declared.name]
+                }
+                byName[declared.name] = (source.file, declared)
             }
         }
         func lineage(_ name: String, seen: Set<String> = []) -> [Declared] {
-            guard let declared = all[name], !seen.contains(name) else { return [] }
-            return [declared] + lineage(declared.superclass, seen: seen.union([name]))
+            guard let entry = byName[name], !seen.contains(name) else { return [] }
+            return [entry.declared] + lineage(entry.declared.superclass, seen: seen.union([name]))
         }
-        var found: [String: Int] = [:]
-        for (name, declared) in all where declared.syncSetUps > 0 {
+        for (name, entry) in byName where !entry.declared.syncMethods.isEmpty {
             let chain = lineage(name)
-            guard chain.last?.superclass == "XCTestCase", chain.contains(where: \.mainActor),
-                  let file = fileOf[name] else { continue }
-            found[file, default: 0] += declared.syncSetUps
+            guard chain.contains(where: \.mainActor) else { continue }
+            let root = chain.last?.superclass ?? ""
+            let key = root == "XCTestCase"
+                ? entry.file : "\(entry.file) (superclass \(root) not found)"
+            found[key, default: []] += entry.declared.syncMethods
         }
         return found
     }
 
+    /// `methods(in:)` as counts, which is what the allowances are.
+    static func sites(in sources: [(file: String, text: String)]) -> [String: Int] {
+        methods(in: sources).mapValues(\.count)
+    }
+
+    /// One line for a file whose count is above its allowance: the file, the methods found and
+    /// what to write instead.
+    static func explain(_ file: String, methods: [String], allowed: Int) -> String {
+        let found = methods.joined(separator: ", ")
+        if file.contains(" (") {
+            return "\(file): \(found); the scan could not place it: make the file's shape "
+                + "plain, or move the key if the file was renamed"
+        }
+        let fixes = Set(methods.map { $0.hasPrefix("setUp") ? "setUp" : "tearDown" }).sorted()
+            .map { "`override func \($0)() async throws`" }
+        return "\(file): \(found) synchronous in a @MainActor test class (\(allowed) allowed, "
+            + "\(methods.count) found); write " + fixes.joined(separator: " and ")
+    }
+
+    /// Every compiled test file, keyed by its path under `app/Tests`. The quarantine folder is
+    /// not part of the test target.
     private static func testSources() throws -> [(file: String, text: String)] {
-        let files = try XCTUnwrap(FileManager.default.enumerator(
-            at: tests, includingPropertiesForKeys: nil))
-        return try files.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
-            .map { url in
-                (String(url.path.dropFirst(tests.path.count + 1)),
-                 try String(contentsOf: url, encoding: .utf8))
+        let files = try XCTUnwrap(FileManager.default.enumerator(atPath: tests.path))
+        return try files.compactMap { $0 as? String }
+            .filter { $0.hasSuffix(".swift") && !$0.hasPrefix("_quarantine/") }
+            .map { path in
+                (path, try String(
+                    contentsOf: tests.appendingPathComponent(path), encoding: .utf8))
             }
     }
 
-    /// The scan finds what it is meant to: each of the four methods, a `@MainActor` on the line
-    /// above or on the class line, a `@MainActor` base class, and none of the safe forms.
+    /// The files whose count is above their allowance, and those whose allowance is above it.
+    static func drift(_ found: [String: Int], against baseline: [String: Int])
+        -> (grew: [String], stale: [String]) {
+        (found.filter { $0.value > (baseline[$0.key] ?? 0) }.keys.sorted(),
+         baseline.filter { $0.value > (found[$0.key] ?? 0) }.keys.sorted())
+    }
+
+    private static func count(_ lines: String...) -> [String: Int] {
+        sites(in: [("a.swift", lines.joined(separator: "\n"))])
+    }
+
+    private static let marked = "@MainActor"
+    private static let decl = "final class A: XCTestCase {"
+    private static let setUp = "    override func setUp() {}"
+
+    /// The scan finds what it is meant to: each of the four methods, a marker on the line above
+    /// or on the class line, a `@MainActor` base class and a chain of two.
     func testTheScanSeesWhatSwift61Refuses() {
-        func count(_ lines: String...) -> [String: Int] {
-            Self.sites(in: [("a.swift", lines.joined(separator: "\n"))])
-        }
-        let marked = "@MainActor"
-        let decl = "final class A: XCTestCase {"
-        XCTAssertEqual(count(marked, decl, "    override func setUp() {}", "}"), ["a.swift": 1])
-        XCTAssertEqual(count(marked + " " + decl, "    override func tearDown() {}", "}"),
-                       ["a.swift": 1])
+        let (marked, decl, setUp) = (Self.marked, Self.decl, Self.setUp)
+        let one = ["a.swift": 1]
+        XCTAssertEqual(Self.count(marked, decl, setUp, "}"), one)
+        XCTAssertEqual(Self.count(marked + " " + decl, "    override func tearDown() {}", "}"), one)
         XCTAssertEqual(
-            count(marked, decl, "    override func setUpWithError() throws {", "    }",
-                  "    override func tearDownWithError() throws {", "    }", "}"),
+            Self.count(marked, decl, "    override func setUpWithError() throws {", "    }",
+                       "    override func tearDownWithError() throws {", "    }", "}"),
             ["a.swift": 2])
         XCTAssertEqual(
             Self.sites(in: [
                 ("base.swift", "@MainActor\nclass Base: XCTestCase {\n}"),
                 ("sub.swift", "final class Sub: Base {\n    override func setUp() {\n    }\n}"),
             ]), ["sub.swift": 1])
-        // A class that is not a test case, or is not main-actor, or a method that is async.
         XCTAssertEqual(
-            count(marked, "final class B: Helper {", "    override func setUp() {}", "}"), [:])
-        XCTAssertEqual(count(decl, "    override func setUp() {}", "}"), [:])
-        XCTAssertEqual(count(marked, decl, "    override func setUp() async throws {", "}"), [:])
-        XCTAssertEqual(count(marked, decl, "    override func tearDown() async {", "}"), [:])
-        XCTAssertEqual(count(marked, decl, "    // override func setUp() {}", "}"), [:])
-        XCTAssertEqual(count(marked, decl, "    func setUp() {}", "}"), [:])
-        // The marker belongs to the class it sits above, and a class that ends stays ended.
-        XCTAssertEqual(count(marked, decl, "}", "final class C: XCTestCase {",
-                             "    override func setUp() {}", "}"), [:])
-        XCTAssertEqual(count(marked, "struct S {", "}", "final class C: XCTestCase {",
-                             "    override func setUp() {}", "}"), [:])
+            Self.sites(in: [
+                ("base.swift", "@MainActor\nclass Base: XCTestCase {\n}"),
+                ("mid.swift", "class Mid: Base {\n}"),
+                ("leaf.swift", "final class Leaf: Mid {\n    override func setUp() {\n    }\n}"),
+            ]), ["leaf.swift": 1])
     }
 
-    /// A walk that visits nothing finds nothing, so the allowances below would hold on a wrong
-    /// root: the tree and its main-actor test classes have to be there to be scanned.
+    /// The report names each method, in the order the file declares them.
+    func testTheScanNamesTheMethods() {
+        let (marked, decl) = (Self.marked, Self.decl)
+        XCTAssertEqual(
+            Self.methods(in: [("a.swift", [
+                marked, decl, "    override func tearDownWithError() throws {}", Self.setUp,
+                "    override func tearDown() async throws {}", "}",
+            ].joined(separator: "\n"))]),
+            ["a.swift": ["tearDownWithError", "setUp"]])
+    }
+
+    /// The message a lane reads at a rebase names the file, the methods and the fix.
+    func testTheMessageNamesTheFileTheMethodsAndTheFix() {
+        XCTAssertEqual(
+            Self.explain("JamfReportsTests/A.swift", methods: ["setUpWithError", "tearDown"],
+                         allowed: 1),
+            "JamfReportsTests/A.swift: setUpWithError, tearDown synchronous in a @MainActor test "
+                + "class (1 allowed, 2 found); write `override func setUp() async throws` and "
+                + "`override func tearDown() async throws`")
+        XCTAssertTrue(
+            Self.explain("a.swift (set-up outside a recognised class)", methods: ["setUp"],
+                         allowed: 0).contains("could not place"))
+    }
+
+    /// Shapes of a class line, an attribute and an override that the scan has to read.
+    func testTheScanReadsEveryShapeOfAClass() {
+        let (marked, decl, setUp) = (Self.marked, Self.decl, Self.setUp)
+        let one = ["a.swift": 1]
+        let available = "@available(macOS 27, *)"
+        XCTAssertEqual(Self.count(marked, available, "/// note", decl, setUp, "}"), one)
+        XCTAssertEqual(Self.count(available, marked, decl, setUp, "}"), one)
+        XCTAssertEqual(Self.count(available + " " + marked + " " + decl, setUp, "}"), one)
+        XCTAssertEqual(Self.count("@preconcurrency " + marked + " " + decl, setUp, "}"), one)
+        XCTAssertEqual(Self.count(marked, "private final class P: XCTestCase {", setUp, "}"), one)
+        XCTAssertEqual(Self.count(marked, "final class A: XCTest.XCTestCase {", setUp, "}"), one)
+        XCTAssertEqual(
+            Self.count(marked + " final class C: XCTestCase { override func setUp() { x = 1 } }"),
+            one)
+        XCTAssertEqual(
+            Self.count(marked, decl, "    @available(macOS 27, *) final override func setUp() {}",
+                       "}"), one)
+        // A line at the left margin inside the body (a multi-line string) does not end the class.
+        XCTAssertEqual(
+            Self.count(marked, decl, "    let yaml = \"\"\"", "version: 1", "\"\"\"",
+                       "    override func tearDown() {}", "}"), one)
+        // A file that ends its lines with CRLF is read the same way.
+        XCTAssertEqual(
+            Self.sites(in: [("a.swift", [marked, decl, setUp, "}"].joined(separator: "\r\n"))]),
+            one)
+    }
+
+    /// The forms that are fine, and a marker that stays with the class it sits above.
+    func testTheScanLeavesTheFormsThatAreFine() {
+        let (marked, decl, setUp) = (Self.marked, Self.decl, Self.setUp)
+        XCTAssertEqual(Self.count("final class B: Helper {", setUp, "}"), [:])
+        XCTAssertEqual(Self.count(decl, setUp, "}"), [:])
+        XCTAssertEqual(Self.count(marked, decl, "    override func setUp() async throws {", "}"),
+                       [:])
+        XCTAssertEqual(Self.count(marked, decl, "    override func tearDown() async {", "}"), [:])
+        XCTAssertEqual(Self.count(marked, decl, "    // override func setUp() {}", "}"), [:])
+        XCTAssertEqual(Self.count(marked, decl, "    func setUp() {}", "}"), [:])
+        XCTAssertEqual(Self.count(marked, decl, "    nonisolated override func setUp() {}", "}"),
+                       [:])
+        // A one-line class takes the marker above it; the class after it does not inherit it.
+        XCTAssertEqual(Self.count(marked, "final class Fake: Helper {}", decl, setUp, "}"), [:])
+        XCTAssertEqual(Self.count(marked, "struct S {", "}", decl, setUp, "}"), [:])
+    }
+
+    /// What the scan cannot place is reported under a name no allowance has, so it fails.
+    func testTheScanReportsWhatItCannotPlace() {
+        let (marked, decl, setUp) = (Self.marked, Self.decl, Self.setUp)
+        let orphan = ["a.swift (set-up outside a recognised class)": 1]
+        // A `}` at the left margin inside a string ends the class early.
+        XCTAssertEqual(
+            Self.count(marked, decl, "    let json = \"\"\"", "}", "\"\"\"", setUp, "}"), orphan)
+        XCTAssertEqual(Self.count(marked, decl, "}", "extension A {", setUp, "}"), orphan)
+        XCTAssertEqual(
+            Self.count(marked, "final class U: JRCase {", setUp, "}"),
+            ["a.swift (superclass JRCase not found)": 1])
+        let twice = "@MainActor\nfinal class A: XCTestCase {\n    override func setUp() {}\n}"
+        XCTAssertEqual(
+            Self.sites(in: [("a.swift", twice), ("b.swift", twice)]),
+            ["b.swift (class A declared twice)": 1, "b.swift": 1])
+    }
+
+    /// A file that is new, or that is gone, shows in the comparison: neither side is skipped.
+    func testTheComparisonSeesNewAndStaleFiles() {
+        let drift = Self.drift(["a": 2, "b": 1, "new": 1], against: ["a": 1, "b": 2, "gone": 1])
+        XCTAssertEqual(drift.grew, ["a", "new"])
+        XCTAssertEqual(drift.stale, ["b", "gone"])
+    }
+
+    /// A walk that visits nothing, or the wrong folder, finds nothing: the tree and its
+    /// main-actor test classes have to be there, read through the same parser as the scan.
     func testTheScanWalksTheTestTree() throws {
         let sources = try Self.testSources()
-        XCTAssertGreaterThan(sources.count, 100)
-        let marked = sources.filter { $0.text.contains("@MainActor\nfinal class ") }
-        XCTAssertGreaterThan(marked.count, 50)
+        XCTAssertGreaterThan(sources.count, 500)
+        XCTAssertTrue(
+            sources.contains { $0.file == "JamfReportsTests/MainActorSetUpScanTests.swift" })
+        XCTAssertFalse(sources.contains { $0.file.hasPrefix("_quarantine") })
+        let marked = sources.reduce(0) {
+            $0 + Self.parse($1.text).classes.filter(\.mainActor).count
+        }
+        XCTAssertGreaterThan(marked, 200)
     }
 
     /// The sites that existed when the scan landed. Lower an entry when a file loses a site and
-    /// remove it at zero; never add one: a new set-up in a `@MainActor` class is `async throws`.
+    /// remove it at zero; never add one. Rename `setUpWithError` and `tearDownWithError` to
+    /// `setUp() async throws` and `tearDown() async throws`, which have no other async form.
     private static let baseline: [String: Int] = [
         "JamfReportsTests/AgentCoverageTests.swift": 2,
         "JamfReportsTests/AnyProfileNameTests.swift": 2,
@@ -234,13 +421,15 @@ final class MainActorSetUpScanTests: XCTestCase {
     ]
 
     func testNoMainActorTestClassGainsASynchronousSetUp() throws {
-        let found = Self.sites(in: try Self.testSources())
-        let grew = found.filter { $0.value > (Self.baseline[$0.key] ?? 0) }.keys.sorted()
-        XCTAssertEqual(grew, [], "A @MainActor test class declares a synchronous setUp, "
-            + "setUpWithError, tearDown or tearDownWithError override, which Swift 6.1 refuses "
-            + "when it touches main-actor state. Write it `override func setUp() async throws`.")
-        let stale = Self.baseline.filter { $0.value > (found[$0.key] ?? 0) }.keys.sorted()
-        XCTAssertEqual(stale, [], "These files hold fewer synchronous set-ups than their "
-            + "allowance: lower the entry, or remove it at zero.")
+        let found = Self.methods(in: try Self.testSources())
+        let drift = Self.drift(found.mapValues(\.count), against: Self.baseline)
+        let explained = drift.grew.map {
+            Self.explain($0, methods: found[$0] ?? [], allowed: Self.baseline[$0] ?? 0)
+        }
+        XCTAssertEqual(explained, [], "Swift 6.1 refuses a synchronous set-up or tear-down in a "
+            + "@MainActor test class that touches main-actor state. setUpWithError and "
+            + "tearDownWithError have no async form: rename them.")
+        XCTAssertEqual(drift.stale, [], "These files hold fewer synchronous set-ups than their "
+            + "allowance, or were renamed: lower the entry, remove it at zero, or move it.")
     }
 }
