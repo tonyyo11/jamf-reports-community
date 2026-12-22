@@ -674,8 +674,11 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     }
 
     /// Of two counts of days since the check-in, the one that dates the later check-in (its day
-    /// minus its count), the later day on a tie. A count with a known day beats one without,
-    /// whose check-in cannot be dated; two without keep the smaller count.
+    /// minus its count). Counts are whole days, so two check-ins less than a day apart are the
+    /// same reading and keep the smaller count (the later day for equal counts), as the merge
+    /// always has: `StaleRule` reads the count as it is, and it must not flip with the hour a
+    /// snapshot was taken. A count with a known day beats one without, whose check-in cannot be
+    /// dated; two without keep the smaller count.
     private static func keptCount(
         _ mine: (days: Int?, asOf: Date?), _ theirs: (days: Int?, asOf: Date?)
     ) -> (days: Int?, asOf: Date?) {
@@ -685,7 +688,9 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
         case let (mineAt?, theirsAt?):
             let mineDay = mineAt.addingTimeInterval(-Double(first) * 86_400)
             let theirsDay = theirsAt.addingTimeInterval(-Double(second) * 86_400)
-            if mineDay != theirsDay { return theirsDay > mineDay ? theirs : mine }
+            let apart = theirsDay.timeIntervalSince(mineDay)
+            if abs(apart) >= 86_400 { return apart > 0 ? theirs : mine }
+            if second != first { return second < first ? theirs : mine }
             return theirsAt > mineAt ? theirs : mine
         case (_?, nil): return mine
         case (nil, _?): return theirs

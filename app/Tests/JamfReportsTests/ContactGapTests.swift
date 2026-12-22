@@ -353,8 +353,9 @@ final class ContactGapTests: XCTestCase {
     }
 
     /// Of two counts the merge keeps the one that dates the later check-in (its day minus its
-    /// count), the later day on a tie; a known day beats an unknown one; two unknown keep the
-    /// smaller count. The same in either order.
+    /// count) when they are a day or more apart, and otherwise the smaller count, as it always
+    /// has; a known day beats an unknown one; two unknown keep the smaller count. The same in
+    /// either order.
     func testMergingKeepsTheCountThatDatesTheLaterCheckIn() {
         func counted(_ days: Int?, asOf: Date?) -> DeviceInventoryRecord {
             var counted = record("1", checkIn: nil, inventory: nil, contact: nil)
@@ -383,8 +384,16 @@ final class ContactGapTests: XCTestCase {
               "on one day the smaller count dates the later check-in")
         check(counted(5, asOf: ago(10)), counted(5, asOf: ago(2)), keeps: 5, asOf: ago(2),
               "the same count taken later dates the later check-in")
-        check(counted(8, asOf: ago(1)), counted(2, asOf: ago(7)), keeps: 8, asOf: ago(1),
-              "the same day by two counts: the later `asOf` wins the tie")
+        check(counted(8, asOf: ago(1)), counted(2, asOf: ago(7)), keeps: 2, asOf: ago(7),
+              "the same check-in by two counts keeps the smaller one, as the merge always has")
+        check(counted(8, asOf: ago(1)), counted(2, asOf: ago(7) + 6 * 3_600), keeps: 2,
+              asOf: ago(7) + 6 * 3_600, "six hours apart is still one reading: the smaller count")
+        check(counted(8, asOf: ago(0)), counted(2, asOf: ago(7) + 3_600), keeps: 2,
+              asOf: ago(7) + 3_600, "23 hours apart is still one reading: the smaller count")
+        check(counted(8, asOf: ago(0)), counted(2, asOf: ago(7)), keeps: 8, asOf: ago(0),
+              "a day apart: the later check-in wins, though its count is larger")
+        check(counted(5, asOf: ago(9)), counted(5, asOf: ago(2)), keeps: 5, asOf: ago(2),
+              "equal counts keep the later `asOf`")
         check(counted(9, asOf: ago(2)), counted(1, asOf: nil), keeps: 9, asOf: ago(2),
               "a known day beats an unknown one, whatever the counts")
         check(counted(7, asOf: nil), counted(4, asOf: nil), keeps: 4, asOf: nil,
