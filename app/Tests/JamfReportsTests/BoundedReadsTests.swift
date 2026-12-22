@@ -115,6 +115,31 @@ final class BoundedReadsTests: XCTestCase {
         XCTAssertEqual(try BoundedFile.read(second, limit: 10), Data("[2]".utf8))
     }
 
+    func testReadingByNameInAHeldFolderRefusesALinkAndAFileOverTheLimit() throws {
+        let dir = root.appendingPathComponent("held", isDirectory: true)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("12345".utf8).write(to: dir.appendingPathComponent("five"))
+        try link(dir.appendingPathComponent("linked"), to: dir.appendingPathComponent("five"))
+        let folder = open(dir.path, O_RDONLY | O_DIRECTORY)
+        defer { close(folder) }
+        // Moved after it was opened: the reads stay in the folder that is held.
+        let moved = root.appendingPathComponent("moved", isDirectory: true)
+        try fm.moveItem(at: dir, to: moved)
+
+        XCTAssertEqual(try BoundedFile.read(name: "five", inFolder: folder, limit: 5),
+                       Data("12345".utf8))
+        XCTAssertEqual(
+            try BoundedFile.sha256Hex(name: "five", inFolder: folder, limit: 5),
+            BoundedFile.sha256Hex(moved.appendingPathComponent("five")))
+        XCTAssertThrowsError(try BoundedFile.sha256Hex(name: "five", inFolder: folder, limit: 4)) {
+            XCTAssertEqual($0 as? BoundedFile.Failure, .tooLarge)
+        }
+        XCTAssertThrowsError(try BoundedFile.read(name: "linked", inFolder: folder, limit: 5))
+        XCTAssertEqual(
+            BoundedFile.entryNames(inFolder: folder, limit: 2)?.sorted(), ["five", "linked"])
+        XCTAssertNil(BoundedFile.entryNames(inFolder: folder, limit: 1))
+    }
+
     // MARK: - BoundedFile.read inside a root
 
     /// `jamf-cli-data/computers` swapped for a link to a folder outside the workspace after the

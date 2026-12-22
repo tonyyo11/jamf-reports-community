@@ -48,7 +48,10 @@ enum AtomicInstall {
         }
         // shortcut: the check and the rename are two calls on such a volume (SMB, NFS shares).
         // The tick lock is local to this Mac; only the advisory shared claim covers peers there.
-        guard !isEntry(final) else { throw POSIXError(.EEXIST) }
+        var info = stat()
+        guard lstat(final.path, &info) != 0 else { throw POSIXError(.EEXIST) }
+        // A name that cannot be looked at is not a free one.
+        guard errno == ENOENT else { throw posixError() }
         guard rename(staged.path, final.path) == 0 else { throw posixError() }
     }
 
@@ -165,8 +168,11 @@ enum AtomicInstall {
     /// `removeStaleStaging` reads it back, so the two cannot drift.
     static func stagedURL(for final: URL, isDirectory: Bool = false) -> URL {
         final.deletingLastPathComponent().appendingPathComponent(
-            ".\(final.lastPathComponent)\(stagingMarker)\(UUID().uuidString)",
-            isDirectory: isDirectory)
+            stagedName(for: final.lastPathComponent), isDirectory: isDirectory)
+    }
+
+    static func stagedName(for final: String) -> String {
+        ".\(final)\(stagingMarker)\(UUID().uuidString)"
     }
 
     private static let stagingMarker = ".tmp-"
@@ -262,17 +268,22 @@ enum AtomicInstall {
             guard name.hasPrefix(".") else { continue }
             read += 1
             if read > maxStagingEntriesRead { return }
-            guard
-                  let marker = name.range(of: stagingMarker, options: .backwards),
-                  UUID(uuidString: String(name[marker.upperBound...])) != nil else { continue }
             var info = stat()
             guard lstat(url.path, &info) == 0 else { continue }
-            let kind = info.st_mode & S_IFMT
-            guard kind == S_IFREG || kind == S_IFDIR,
-                  scope.stages(original: name[..<marker.lowerBound], isDirectory: kind == S_IFDIR)
-            else { continue }
-            if now.timeIntervalSince(stagingAgeStamp(info)) > staleStagingAge { discard(url) }
+            if isStaleStaging(name, info, now: now, scope: scope) { discard(url) }
         }
+    }
+
+    private static func isStaleStaging(
+        _ name: String, _ info: stat, now: Date, scope: StagingScope
+    ) -> Bool {
+        guard let marker = name.range(of: stagingMarker, options: .backwards),
+              UUID(uuidString: String(name[marker.upperBound...])) != nil else { return false }
+        let kind = info.st_mode & S_IFMT
+        guard kind == S_IFREG || kind == S_IFDIR,
+              scope.stages(original: name[..<marker.lowerBound], isDirectory: kind == S_IFDIR)
+        else { return false }
+        return now.timeIntervalSince(stagingAgeStamp(info)) > staleStagingAge
     }
 
     private static func isRealFolder(_ url: URL) -> Bool {
@@ -290,6 +301,100 @@ enum AtomicInstall {
         } else {
             unlink(url.path)
         }
+    }
+
+    // MARK: - In a folder held open
+    // Every name is one entry of the folder open as `folder`, so the folder's path naming
+    // something else after it was opened changes nothing.
+
+    static func installExclusive(
+        _ staged: String, as final: String, inFolder folder: Int32
+    ) throws {
+        if renameatx_np(folder, staged, folder, final, UInt32(RENAME_EXCL)) == 0 { return }
+        let error = errno
+        guard error == ENOTSUP || error == EINVAL else {
+            throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
+        }
+        try renameIfFree(staged, as: final, inFolder: folder)
+    }
+
+    /// The fallback where a volume has no `RENAME_EXCL`: a look, then a rename.
+    static func renameIfFree(_ staged: String, as final: String, inFolder folder: Int32) throws {
+        // shortcut: two calls, as in the path version above.
+        var info = stat()
+        guard fstatat(folder, final, &info, AT_SYMLINK_NOFOLLOW) != 0 else {
+            throw POSIXError(.EEXIST)
+        }
+        guard errno == ENOENT else { throw posixError() }
+        guard renameat(folder, staged, folder, final) == 0 else { throw posixError() }
+    }
+
+    @discardableResult
+    static func recover(
+        _ aside: String, of final: String, inFolder folder: Int32, now: Date = Date()
+    ) -> String {
+        let stamp = Int(now.timeIntervalSince1970)
+        let kept = (stamp..<stamp + 10).lazy
+            .map { "\(final).recovered-\($0)" }
+            .first { (try? installExclusive(aside, as: $0, inFolder: folder)) != nil } ?? aside
+        AppLogger.collect.error(
+            "AtomicInstall: \(final, privacy: .private) could not be put back; the earlier copy is \(kept, privacy: .private)")
+        return kept
+    }
+
+    /// `data` at `name`, staged and renamed over what is there (a link is replaced, never
+    /// written through). A regular file's mode is kept. Nothing is swept.
+    static func write(_ data: Data, name: String, inFolder folder: Int32) throws {
+        var existing = stat()
+        let held = fstatat(folder, name, &existing, AT_SYMLINK_NOFOLLOW) == 0
+            && (existing.st_mode & S_IFMT) == S_IFREG ? existing.st_mode & 0o777 : nil
+        let staged = stagedName(for: name)
+        let fd = openat(
+            folder, staged, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, held ?? 0o666)
+        guard fd >= 0 else { throw posixError() }
+        do {
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            if let held, fchmod(fd, held) != 0 { throw posixError() }
+            try handle.write(contentsOf: data)
+            try handle.close()
+            guard renameat(folder, staged, folder, name) == 0 else { throw posixError() }
+        } catch {
+            unlinkat(folder, staged, 0)
+            throw error
+        }
+    }
+
+    /// `removeStaleStaging` for that folder.
+    static func removeStaleStaging(inFolder folder: Int32, now: Date, scope: StagingScope) {
+        let names = BoundedFile.entryNames(inFolder: folder, limit: maxFolderNamesSwept) ?? []
+        for name in names.filter({ $0.hasPrefix(".") }).prefix(maxStagingEntriesRead) {
+            var info = stat()
+            guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { continue }
+            if isStaleStaging(name, info, now: now, scope: scope) {
+                discard(name, inFolder: folder)
+            }
+        }
+    }
+
+    private static let maxFolderNamesSwept = 10_000
+
+    /// `discard` for one entry: a folder with the files in it (a staged CSV folder holds no
+    /// folders), anything else as the one entry.
+    static func discard(_ name: String, inFolder folder: Int32) {
+        var info = stat()
+        guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else {
+            unlinkat(folder, name, 0)
+            return
+        }
+        let sub = openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        if sub >= 0 {
+            for child in BoundedFile.entryNames(inFolder: sub, limit: maxStagingEntriesRead) ?? [] {
+                unlinkat(sub, child, 0)
+            }
+            close(sub)
+        }
+        unlinkat(folder, name, AT_REMOVEDIR)
     }
 
     private static func posixError() -> POSIXError {

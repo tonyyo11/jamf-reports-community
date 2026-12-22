@@ -131,6 +131,14 @@ enum BoundedFile {
             descriptor = open(url.path, flags | (followSymlinks ? 0 : O_NOFOLLOW))
             guard descriptor >= 0 else { throw Failure.unreadable(errno) }
         }
+        return try checkedRegular(
+            descriptor, name: url.lastPathComponent, followSymlinks: followSymlinks)
+    }
+
+    /// `descriptor` when it is open on a regular file; closed and refused otherwise.
+    private static func checkedRegular(
+        _ descriptor: Int32, name: String, followSymlinks: Bool
+    ) throws -> Int32 {
         var info = stat()
         guard fstat(descriptor, &info) == 0 else {
             let code = errno
@@ -145,11 +153,77 @@ enum BoundedFile {
         guard followSymlinks || info.st_nlink <= 1 else {
             close(descriptor)
             AppLogger.event(.collect, .error,
-                "\(ConfigSchema.displayText(url.lastPathComponent)) not read: it has "
+                "\(ConfigSchema.displayText(name)) not read: it has "
                     + "\(info.st_nlink) hard links")
             throw Failure.unreadable(EMLINK)
         }
         return descriptor
+    }
+
+    // MARK: - In a folder held open
+
+    /// The regular file `name` of the folder open as `folder`: never through a link, a second
+    /// hard link refused, and the folder is the one held whatever its path now names.
+    private static func openEntry(_ name: String, inFolder folder: Int32) throws -> Int32 {
+        let descriptor = openat(folder, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else { throw Failure.unreadable(errno) }
+        return try checkedRegular(descriptor, name: name, followSymlinks: false)
+    }
+
+    /// `read` for that entry.
+    static func read(name: String, inFolder folder: Int32, limit: Int) throws -> Data {
+        let handle = FileHandle(
+            fileDescriptor: try openEntry(name, inFolder: folder), closeOnDealloc: true)
+        defer { try? handle.close() }
+        let data: Data
+        do {
+            data = try handle.read(upToCount: limit + 1) ?? Data()
+        } catch {
+            throw Failure.unreadable(EIO)
+        }
+        guard data.count <= limit else { throw Failure.tooLarge }
+        return data
+    }
+
+    /// The SHA-256 of that entry, hashed in chunks; a file over `limit` is refused unread.
+    static func sha256Hex(name: String, inFolder folder: Int32, limit: Int) throws -> String {
+        let handle = FileHandle(
+            fileDescriptor: try openEntry(name, inFolder: folder), closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(handle.fileDescriptor, &info) == 0 else { throw Failure.unreadable(errno) }
+        let size = Int(max(info.st_size, 0))
+        guard size <= limit else { throw Failure.tooLarge }
+        guard let hex = digest(handle, size: size) else { throw Failure.unreadable(EIO) }
+        return hex
+    }
+
+    /// The names in the folder open as `folder`, hidden ones too; nil when it cannot be listed
+    /// whole or holds more than `limit`, so it is never taken for an empty one.
+    static func entryNames(inFolder folder: Int32, limit: Int) -> [String]? {
+        // Its own open file description: `fdopendir` takes the descriptor and moves its offset.
+        let own = openat(folder, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard own >= 0 else { return nil }
+        guard let stream = fdopendir(own) else {
+            close(own)
+            return nil
+        }
+        defer { closedir(stream) }
+        var names: [String] = []
+        while true {
+            errno = 0
+            guard let entry = readdir(stream) else { return errno == 0 ? names : nil }
+            let bytes = withUnsafeBytes(of: entry.pointee.d_name) {
+                Array($0.prefix(Int(entry.pointee.d_namlen)))
+            }
+            // A name that does not come back byte for byte would be acted on as another one
+            // (not UTF-8, or a byte order mark a decoder drops): the listing is not whole.
+            let name = String(decoding: bytes, as: UTF8.self)
+            guard name.utf8.elementsEqual(bytes) else { return nil }
+            if name == "." || name == ".." { continue }
+            names.append(name)
+            guard names.count <= limit else { return nil }
+        }
     }
 
     /// `url` opened relative to `root`. O_NOFOLLOW_ANY on an absolute path would also refuse
@@ -486,6 +560,11 @@ enum BoundedFile {
         var info = stat()
         guard fstat(handle.fileDescriptor, &info) == 0 else { return nil }
         let size = Int(max(info.st_size, 0))
+        return digest(handle, size: size).map { ($0, size) }
+    }
+
+    /// The SHA-256 of the first `size` bytes of `handle`; nil when they cannot all be read.
+    private static func digest(_ handle: FileHandle, size: Int) -> String? {
         var remaining = size
         var hasher = SHA256()
         while remaining > 0 {
@@ -498,7 +577,7 @@ enum BoundedFile {
             hasher.update(data: chunk)
             remaining -= chunk.count
         }
-        return (hasher.finalize().hexString, size)
+        return hasher.finalize().hexString
     }
 
     /// The one reader of a snapshot, summary, cache or log file the picker chose: `read` refusing a

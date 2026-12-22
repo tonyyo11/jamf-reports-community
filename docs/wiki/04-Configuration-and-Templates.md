@@ -431,7 +431,9 @@ folder inside the reports folder, without the date and time in the name
 (`jamf_report_<profile>.xlsx`, `…_csv`), so a dashboard or script can open one name that never
 changes. A run replaces the copies of the files it wrote and leaves the others, so `Latest` can
 hold files from different runs, and an ad-hoc run with another template replaces the copy of the
-same name. The dated files are not touched, `Latest` stays out of Reports, the archive,
+same name. The copy it replaces is removed, not sent to the Trash; a copy you edited, or a CSV
+folder you added a file to or removed one from, is left as it is and named in the run log until
+you move it away. The dated files are not touched, `Latest` stays out of Reports, the archive,
 `keep_latest_runs` and the manifest, and a file you named yourself in a save panel, or wrote
 outside the reports folder, is not copied. A `Latest` that is a link or belongs to another user,
 or a copy that cannot be made, is a `[warn]` line in the run log and never fails the run. A file
