@@ -170064,6 +170064,86 @@
         }
       }
     },
+    "This Mac could not save its first look at the shared config" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac konnte seinen ersten Blick auf die geteilte Konfiguration nicht speichern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no pudo guardar su primera lectura de la configuración compartida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac n’a pas pu enregistrer sa première lecture de la config partagée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non ha potuto salvare la sua prima lettura della configurazione condivisa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac は共有設定の最初の確認を保存できませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não conseguiu salvar a primeira leitura da configuração compartilhada"
+          }
+        }
+      }
+    },
+    "This Mac could not write the pin that records what config.yaml held when it first looked at this workspace, so every key is held at its safe value on this Mac until a pin can be saved. Fix the folder this Mac saves its settings in if it is read-only or full, then confirm: the values shown are what config.yaml holds now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac konnte die Fixierung nicht schreiben, die festhält, was config.yaml enthielt, als er diesen Arbeitsbereich zum ersten Mal ansah. Deshalb wird jeder Schlüssel auf diesem Mac auf seinem sicheren Wert gehalten, bis eine Fixierung gespeichert werden kann. Behebe das Problem mit dem Ordner, in dem dieser Mac seine Einstellungen speichert (schreibgeschützt oder voll), und bestätige dann: Die angezeigten Werte sind das, was config.yaml jetzt enthält."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no pudo escribir la fijación que registra lo que contenía config.yaml la primera vez que miró este espacio de trabajo, así que cada clave se mantiene en su valor seguro en este Mac hasta que se pueda guardar una fijación. Arregla la carpeta donde este Mac guarda sus ajustes si es de solo lectura o está llena y luego confirma: los valores mostrados son los que config.yaml contiene ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac n’a pas pu écrire l’épinglage qui consigne le contenu de config.yaml lors de sa première lecture de cet espace de travail ; chaque clé est donc maintenue à sa valeur sûre sur ce Mac tant qu’un épinglage ne peut pas être enregistré. Corrigez le dossier où ce Mac enregistre ses réglages s’il est en lecture seule ou plein, puis confirmez : les valeurs affichées sont celles que config.yaml contient maintenant."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo Mac non ha potuto scrivere i valori fissati con il contenuto di config.yaml alla prima lettura di questo spazio di lavoro, quindi ogni chiave resta al suo valore sicuro su questo Mac finché non è possibile salvarli. Correggi la cartella in cui questo Mac salva le proprie impostazioni, se è in sola lettura o piena, poi conferma: i valori mostrati sono quelli che config.yaml contiene ora."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac は、このワークスペースを最初に確認したときの config.yaml の内容を記録する固定を書き込めませんでした。固定を保存できるまで、この Mac ではすべてのキーが安全な値のままになります。この Mac が設定を保存するフォルダーが読み取り専用または満杯の場合は直してから、確認してください。表示されている値は、config.yaml の現在の内容です。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não conseguiu gravar a fixação que registra o que o config.yaml continha na primeira vez que ele olhou este espaço de trabalho, então cada chave fica no valor seguro neste Mac até que uma fixação possa ser salva. Corrija a pasta onde este Mac salva seus ajustes, se ela for somente leitura ou estiver cheia, e depois confirme: os valores mostrados são o que o config.yaml contém agora."
+          }
+        }
+      }
+    },
     "This Mac is the only one writing here" : {
       "localizations" : {
         "de" : {

@@ -5,7 +5,8 @@ extension ConfigDoctorService {
     /// One `.warn` row when a shared workspace's config.yaml differs from the values this Mac
     /// pinned (`SharedConfigPin`), with a Confirm button per changed key. Never `.fail`: the
     /// run it describes already used the safe values, and a scheduled run must not turn red
-    /// for it. A pin that cannot be read has no per-key answer, so it gets one Confirm all.
+    /// for it. A pin that cannot be read, or that this Mac could not save, has no per-key answer,
+    /// so it gets one Confirm all.
     /// A config.yaml that cannot be read has no row of drifts: nothing can be confirmed, and the
     /// `config.parse` row says why. That row is the caller's when its own load failed
     /// (`parseRowShown`); when its load read the file and the pin's read then failed (the file
@@ -147,6 +148,10 @@ extension ConfigDoctorService {
     private static func driftRows(_ check: SharedConfigPin.Check) -> [DoctorRow] {
         guard !check.drifts.isEmpty, check.unreadableConfig == nil else { return [] }
         let unreadable = check.pinned == nil
+        // Nothing changed: this Mac could not write the pin it first took, so it says that.
+        let notSaved = check.drifts.allSatisfy {
+            $0.pinnedIsNote && $0.pinned == SharedConfigPin.pinNotSavedNote
+        }
         let items = check.drifts.map { drift in
             // Hidden characters or a value past the display limit make the shown text differ from
             // what Confirm would pin.
@@ -163,12 +168,25 @@ extension ConfigDoctorService {
         return [DoctorRow(
             id: "shared_config.drift",
             severity: .warn,
-            title: L("Shared config changed since this Mac pinned it"),
+            title: notSaved
+                ? L("This Mac could not save its first look at the shared config")
+                : L("Shared config changed since this Mac pinned it"),
             detail: items.map(\.text).joined(separator: "\n\n"),
-            hint: L("A Mac sharing this workspace edited config.yaml, or it was edited here. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)."),
+            hint: notSaved ? Self.pinNotSavedHint : L("A Mac sharing this workspace edited config.yaml, or it was edited here. Until you confirm, every screen, report and run on this Mac uses the safe value for each key (workspace Generated Reports folder, archive instead of delete, no webhook send, no Protect collection, no Platform API collection, no logo, the history file beside the report, no report timestamp, account names removed from saved snapshots, the product this Mac pinned)."),
             action: unreadable ? .confirmSharedConfig(check.drifts) : nil,
             items: items
         )]
+    }
+
+    /// What the drift row says when this Mac could not write the pin it first took: the settings
+    /// are held until it can, and a Confirm tries the write again.
+    static var pinNotSavedHint: String {
+        L("""
+            This Mac could not write the pin that records what config.yaml held when it first \
+            looked at this workspace, so every key is held at its safe value on this Mac until a \
+            pin can be saved. Fix the folder this Mac saves its settings in if it is read-only \
+            or full, then confirm: the values shown are what config.yaml holds now.
+            """)
     }
 
     static var firstSightReviewTitle: String { L("First-sight values to review on this Mac") }

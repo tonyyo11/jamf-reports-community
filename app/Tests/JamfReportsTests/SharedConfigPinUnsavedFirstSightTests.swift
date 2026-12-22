@@ -37,6 +37,29 @@ final class SharedConfigPinUnsavedFirstSightTests: XCTestCase {
             to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
     }
 
+    /// The setup's config with the keys the upgrade tests change: a folder outside the workspace
+    /// (first sight holds it) and the Protect login.
+    private func writeConfig(historicalDir: String? = nil, protect: String? = nil) throws {
+        var yaml = """
+        shared_workspace:
+          enabled: true
+        notify:
+          enabled: true
+          url: "https://hooks.example.com/a"
+        """
+        if let historicalDir { yaml += "\ncharts:\n  historical_csv_dir: \"\(historicalDir)\"" }
+        if let protect { yaml += "\nprotect:\n  enabled: true\n  profile: \"\(protect)\"" }
+        try yaml.write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    /// A pin written for the config as it is now, minus `key`: an older pin, as an upgrade finds it.
+    private func saveAnOlderPin(without key: SharedConfigPin.Key) throws {
+        var pin = try XCTUnwrap(check(persist: false).pinned)
+        pin.pinnedKeys.removeAll { $0 == key.rawValue }
+        try SharedConfigPin.save(pin, profile: profile, appSupport: appSupport)
+    }
+
     private func lock() throws {
         let support = try XCTUnwrap(appSupport)
         addTeardownBlock {
@@ -44,6 +67,8 @@ final class SharedConfigPinUnsavedFirstSightTests: XCTestCase {
                 [.posixPermissions: 0o700], ofItemAtPath: support.path)
         }
         try fileManager.setAttributes([.posixPermissions: 0o500], ofItemAtPath: support.path)
+        // Root, or a filesystem that ignores the mode, writes anyway: nothing to test there.
+        try XCTSkipIf(fileManager.isWritableFile(atPath: support.path), "the folder stayed writable")
     }
 
     private func unlock() throws {
@@ -73,7 +98,8 @@ final class SharedConfigPinUnsavedFirstSightTests: XCTestCase {
         XCTAssertTrue(result.drifts.allSatisfy(notSaved), "\(result.drifts)")
         XCTAssertTrue(SharedConfigPin.Key.allCases.allSatisfy(result.awaitsConfirm))
         XCTAssertTrue(result.review.isEmpty, "nothing is in use, so nothing is listed to review")
-        XCTAssertTrue(result.notes.contains { $0.contains("could not be pinned") }, "\(result.notes)")
+        XCTAssertTrue(
+            result.notes.contains { $0.contains("could not be pinned") }, "\(result.notes)")
         XCTAssertNil(stored())
     }
 
@@ -153,5 +179,85 @@ final class SharedConfigPinUnsavedFirstSightTests: XCTestCase {
         let logged = lines.withLock { $0 }
         XCTAssertEqual(logged.filter { $0.contains("could not be pinned") }.count, 1, "\(logged)")
         XCTAssertTrue(logged.allSatisfy { !$0.contains("shared config changed") }, "\(logged)")
+    }
+
+    // MARK: A Confirm takes only what the row showed
+
+    /// The pin a Confirm writes takes every key as config.yaml holds it at the click, so a key a
+    /// peer changed after the row loaded would be accepted unseen: the Confirm is refused.
+    func testAConfirmRefusesAKeyThatChangedSinceTheRowShowedIt() throws {
+        try lock()
+        let shown = check().drifts
+        try unlock()
+        try writeConfig(protect: "someone-elses")
+        XCTAssertThrowsError(
+            try SharedConfigPin.confirm(profile: profile, drifts: shown, appSupport: appSupport)
+        ) { XCTAssertEqual($0 as? SharedConfigPin.ConfirmError, .changedSinceShown) }
+        XCTAssertNil(stored(), "nothing is pinned for a row that no longer matches")
+    }
+
+    // MARK: An upgrade that cannot be saved
+
+    /// Only the adopted key is held and listed once, in the order of the keys, beside a change
+    /// that is a drift of its own; the pin the consumers read holds what the stored pin held.
+    func testAnUpgradeThatCannotBeSavedListsTheAdoptedKeyOnceInKeyOrder() throws {
+        try writeConfig(historicalDir: "snapshots", protect: "protect-a")
+        try saveAnOlderPin(without: .historicalDir)
+        let outside = NSHomeDirectory() + "/jrc-unsaved-out-\(UUID().uuidString)"
+        try writeConfig(historicalDir: outside, protect: "protect-b")
+        try lock()
+        let result = check()
+        XCTAssertEqual(result.drifts.map(\.key), [.historicalDir, .protectProfile])
+        XCTAssertTrue(notSaved(result.drifts[0]))
+        XCTAssertFalse(notSaved(result.drifts[1]), "a real change keeps its pinned value")
+        XCTAssertEqual(
+            result.pinned?.historicalDir, "snapshots", "the stored value stays the safe one")
+        XCTAssertEqual(result.pinned?.protectProfile, "protect-a")
+    }
+
+    func testAnUnsavedProductAdoptionIsHeldAndNotListedForReview() throws {
+        try writeConfig()
+        // A pin from before the product was recorded: its product is empty, and the next look
+        // adopts the one config.yaml names.
+        var older = try XCTUnwrap(check(persist: false).pinned)
+        older.product = ""
+        try SharedConfigPin.save(older, profile: profile, appSupport: appSupport)
+        try lock()
+        let result = check()
+        XCTAssertEqual(result.drifts.map(\.key), [.product])
+        XCTAssertTrue(result.drifts.allSatisfy(notSaved))
+        XCTAssertEqual(result.pinned?.product, "", "no product is pinned until a pin is saved")
+        XCTAssertFalse(result.review.contains { $0.key == .product })
+    }
+
+    func testTheRunLogSaysAnUnsavedUpgradeOnceAndKeepsTheRealChangeLine() throws {
+        try writeConfig(historicalDir: "snapshots", protect: "protect-a")
+        try saveAnOlderPin(without: .historicalDir)
+        try writeConfig(
+            historicalDir: NSHomeDirectory() + "/jrc-unsaved-out-\(UUID().uuidString)",
+            protect: "protect-b")
+        try lock()
+        let lines = OSAllocatedUnfairLock(initialState: [String]())
+        _ = SharedConfigPin.checkpoint(profile: profile, appSupport: appSupport) { line in
+            lines.withLock { $0.append(line.text) }
+        }
+        let logged = lines.withLock { $0 }
+        XCTAssertEqual(logged.filter { $0.contains("could not be pinned") }.count, 1, "\(logged)")
+        XCTAssertEqual(
+            logged.filter { $0.contains("shared config changed protect.profile") }.count, 1,
+            "\(logged)")
+        XCTAssertFalse(logged.contains { $0.contains("charts.historical_csv_dir") }, "\(logged)")
+    }
+
+    // MARK: Config Doctor
+
+    func testTheDoctorNamesTheFailedSaveAndNotAPeersEdit() throws {
+        try lock()
+        let rows = ConfigDoctorService.sharedConfigRows(profile: profile, appSupport: appSupport)
+        let row = try XCTUnwrap(rows.first { $0.id == "shared_config.drift" })
+        XCTAssertEqual(row.title, "This Mac could not save its first look at the shared config")
+        XCTAssertEqual(row.hint, ConfigDoctorService.pinNotSavedHint)
+        XCTAssertNotNil(row.action, "one Confirm all, which tries the write again")
+        XCTAssertTrue(row.detail.contains("(pin not saved)"), row.detail)
     }
 }

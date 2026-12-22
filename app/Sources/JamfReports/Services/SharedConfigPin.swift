@@ -833,7 +833,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     // MARK: - Check
 
-    /// What `check` found. `drifts` is empty for a local workspace, a first sight and a clean one.
+    /// What `check` found. `drifts` is empty for a local workspace, a first sight that was saved
+    /// and a clean one; a first sight that could not be saved holds every key (`pinNotSavedNote`).
     struct Check: Sendable {
         let workspace: URL?
         let pinned: SharedConfigPin?
@@ -861,7 +862,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     static let unreadableToken = "\u{0}unreadable"
 
     /// Compares config.yaml with this Mac's pin. A shared workspace with no pin yet pins what it
-    /// holds now (the values the operator set up with) and reports no drift. `persist: false`
+    /// holds now (the values the operator set up with) and reports no drift, unless it cannot
+    /// save that pin: then every key is held until it can. `persist: false`
     /// writes nothing: the pin a first sight or an upgrade would write is only compared against.
     static func check(
         profile: String, appSupport: URL = AppSupport.directory(), persist: Bool = true,
@@ -943,11 +945,17 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             }
             let changed = diff(pinned: pinned, current: current)
             let drifts = unconfirmedDrifts(pin: pinned, current: current, among: changed)
-            return Check(workspace: workspace, pinned: pinned,
+            // The values the consumers take as the safe ones for a held key are the pin's: a
+            // key whose adoption was not saved keeps the value the stored pin had for it.
+            var shown = pinned
+            for key in unsaved { key.copy(from: stored, into: &shown) }
+            return Check(workspace: workspace, pinned: shown,
                          drifts: (drifts.filter { !unsaved.contains($0.key) }
                             + unsaved.map { held($0, pinNotSavedNote, current: current) })
-                            .sorted { order($0.key) < order($1.key) },
-                         notes: notes, review: reviewEntries(pin: pinned, current: current))
+                            .sorted { $0.key.position < $1.key.position },
+                         notes: notes,
+                         review: reviewEntries(pin: pinned, current: current)
+                            .filter { !unsaved.contains($0.key) })
         }
     }
 
@@ -969,8 +977,6 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 || ($0 == .product && stored.product.isEmpty && !upgraded.product.isEmpty)
         }
     }
-
-    private static func order(_ key: Key) -> Int { Key.allCases.firstIndex(of: key) ?? 0 }
 
     /// Re-pins the opt-ins (`protect.backup_on_synced_storage`, `backup.pro_on_synced_storage`,
     /// `jamf_cli.keep_account_names`) to false when config.yaml no longer says true, and drops
@@ -1161,16 +1167,21 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         if case .unreadable = shared, !drifts.isEmpty { throw ConfirmError.configUnreadable }
         guard let current = shared.readable else { return }
         var pin: SharedConfigPin
-        var unreadable = false
+        // The pin about to be written takes every key as the file holds it now, so a Confirm for
+        // a pin that is not there must find every key as the row showed it.
+        var needsEveryKey = false
         let stored = read(profile: profile, appSupport: appSupport)
         switch stored {
-        case .absent: pin = firstPin(current: current, workspace: workspace, profile: profile)
+        case .absent:
+            pin = firstPin(current: current, workspace: workspace, profile: profile)
+            needsEveryKey = !drifts.isEmpty
+                && drifts.allSatisfy { $0.pinnedIsNote && $0.pinned == pinNotSavedNote }
         case .pin(let held):
             pin = adoptingMissingKeys(
                 held, current: current, workspace: workspace, profile: profile) ?? held
         case .unreadable:
             pin = firstPin(current: current, workspace: workspace, profile: profile)
-            unreadable = true
+            needsEveryKey = true
         }
         var confirmed = 0
         for drift in drifts where drift.key.token(of: current) == drift.currentToken {
@@ -1178,7 +1189,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             pin.release(drift.key)
             confirmed += 1
         }
-        if unreadable, confirmed < Key.allCases.count { throw ConfirmError.changedSinceShown }
+        if needsEveryKey, confirmed < Key.allCases.count { throw ConfirmError.changedSinceShown }
         // Nothing still matched what the row showed: say so rather than report a confirmation.
         if confirmed == 0, !drifts.isEmpty { throw ConfirmError.changedSinceShown }
         try save(pin, after: stored, profile: profile, appSupport: appSupport)
