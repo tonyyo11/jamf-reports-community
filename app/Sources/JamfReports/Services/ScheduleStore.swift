@@ -121,6 +121,19 @@ struct ScheduleStore: Sendable {
         }
     }
 
+    /// The reader refuses a file past `readLimit`, so a write past it would leave a list the app
+    /// then calls unreadable and every hand-built schedule would stop.
+    enum WriteFailure: LocalizedError, Equatable {
+        case tooLarge
+
+        var errorDescription: String? {
+            L("""
+                The schedule list is larger than the app reads, so it was not saved. \
+                Remove schedules you do not use.
+                """)
+        }
+    }
+
     static var defaultURL: URL { AppSupport.directory().appendingPathComponent("schedules.json") }
     let url: URL
 
@@ -204,6 +217,7 @@ struct ScheduleStore: Sendable {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(records)
+        guard data.count <= Self.readLimit else { throw WriteFailure.tooLarge }
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }

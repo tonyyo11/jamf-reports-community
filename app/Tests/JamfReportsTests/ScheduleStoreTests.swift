@@ -53,6 +53,27 @@ final class ScheduleStoreTests: XCTestCase {
         XCTAssertEqual(AppSupport.resolved(home: home), dir, "one directory per test process")
     }
 
+    /// The reader refuses a file past `readLimit`, so a write past it would leave a list the
+    /// app then calls unreadable and every hand-built schedule would stop. The writer refuses
+    /// first and leaves the file as it was.
+    func testASaveThatWouldNotReadBackIsRefusedAndKeepsTheFile() throws {
+        let store = ScheduleStore(url: try tempDir().appendingPathComponent("schedules.json"))
+        let small = try XCTUnwrap(ScheduleRecord(schedule: sample()))
+        try store.save([small])
+        let before = try Data(contentsOf: store.url)
+        let huge = try XCTUnwrap(ScheduleRecord(
+            schedule: sample(name: String(repeating: "x", count: ScheduleStore.readLimit))))
+        XCTAssertThrowsError(try store.save([small, huge])) {
+            XCTAssertEqual($0 as? ScheduleStore.WriteFailure, .tooLarge)
+            XCTAssertEqual(
+                $0.englishDescription,
+                "The schedule list is larger than the app reads, so it was not saved. "
+                    + "Remove schedules you do not use.")
+        }
+        XCTAssertEqual(try Data(contentsOf: store.url), before)
+        XCTAssertEqual(try store.read(), [small])
+    }
+
     func testRecordRoundTripsThroughSchedule() throws {
         let record = try XCTUnwrap(ScheduleRecord(schedule: sample()))
         XCTAssertEqual(record.label, "com.github.tonyyo11.jamf-reports-community.alpha.nightly")
