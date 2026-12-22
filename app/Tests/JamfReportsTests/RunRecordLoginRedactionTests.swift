@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import JamfReports
 
@@ -350,6 +351,67 @@ final class RunRecordLoginRedactionTests: XCTestCase {
             own: "ws-name")
 
         XCTAssertEqual(logins.hiding(in: "[info] as acme eu"), "[info] as REDACTED_PLATFORM_LOGIN")
+    }
+
+    // MARK: - The workspace's own slot naming another login
+
+    /// A `profiles.jamf_pro` that names another login refuses the run before collect, and the
+    /// refusal is what its record holds: the login is hidden there like any other.
+    func testARefusedScheduledRunsRecordHidesTheLoginItNames() async throws {
+        try configure("profiles:\n  jamf_pro: alpha-tenant\n")
+        let schedule = Schedule(
+            name: "daily", profile: "ws-name", schedule: "manual", cadence: "custom",
+            mode: .jamfCLIFull, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: nil, multiTarget: nil, tiers: nil,
+            excludedProfiles: nil)
+
+        _ = await runSchedule(schedule, verbose: false)
+
+        let run = try XCTUnwrap(RunHistoryService.list(profile: "ws-name").first)
+        let log = try String(contentsOf: run.logURL, encoding: .utf8)
+        XCTAssertTrue(log.contains("names 'REDACTED_PRO_LOGIN' but this workspace is"), log)
+        XCTAssertFalse(log.contains("alpha-tenant"), log)
+    }
+
+    func testALoginTheWorkspacesOwnSlotNamesIsHidden() throws {
+        let school = try record(
+            ["[skip] profiles.jamf_school names 'other-school'"],
+            config: "profiles:\n  jamf_school: other-school\n")
+        XCTAssertTrue(school.contains("names 'REDACTED_SCHOOL_LOGIN'"), school)
+
+        let shared = LogRedactor.redactedForSharing(
+            "[info] as other-school", profile: "ws-name",
+            scopeIDs: { _ in [] }, serverHosts: { _ in [] })
+        XCTAssertFalse(shared.contains("other-school"), shared)
+    }
+
+    /// An old-shape file can name another login in `jamf_cli.profile`; a backup says it ignores
+    /// it, and a login too short to hide anywhere is still hidden in that line.
+    func testTheIgnoredJamfCLIProfileOfABackupIsHidden() throws {
+        for owner in ["old-login", "abc"] {
+            try configure("jamf_cli:\n  profile: \(owner)\n")
+            let said = OSAllocatedUnfairLock(initialState: [String]())
+            _ = try CLIBridge.backupProfile(
+                for: "ws-name",
+                environment: EnvironmentProfiles.read(workspace: "ws-name"),
+                onLine: { line in said.withLock { $0.append(line.text) } })
+            let lines = said.withLock { $0 }
+            XCTAssertTrue(lines.joined().contains(owner), "\(lines)")
+
+            let text = try record(lines, config: "jamf_cli:\n  profile: \(owner)\n")
+
+            XCTAssertTrue(text.contains("to 'REDACTED_PRO_LOGIN'; ignored"), text)
+            XCTAssertEqual(
+                EnvironmentProfiles.read(workspace: "ws-name").seedLogins(workspace: "ws-name"),
+                [owner])
+        }
+    }
+
+    private func configure(_ config: String) throws {
+        let workspace = root.appendingPathComponent("ws-name", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try config.write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
     }
 
     /// A pinned login that config.yaml no longer names is still the one this Mac uses.

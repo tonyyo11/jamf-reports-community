@@ -338,6 +338,7 @@ versions in this repository map to git tags.
 - Run History shows the log of a workspace whose folder is a link, instead of an empty one.
 - Show in Finder and Open Folder work for the run logs of a workspace whose folder is a link, instead of refusing them as outside the app's folders.
 - `jamf-reports check` and `check --json` now hide the same names the diagnostic bundle hides: the other jamf-cli logins a workspace names and the prefix its report files start with. A `profiles.jamf_pro` that is not the workspace's own name is hidden there, in the bundle and in run records too.
+- A login that config.yaml names but the workspace does not run as is now hidden like the others in run records: another `profiles.jamf_pro` or `profiles.jamf_school` in the line that refuses the run, and an old `jamf_cli.profile` that a backup says it ignores. The diagnostic bundle hides that last one too.
 - `jamf-reports treat-as-shared` shows the webhook and time-stamp authority hosts and the logins it asks you to review as config.yaml has them, not as placeholders. Your Mac user name and the other workspaces' names stay hidden.
 - The `jamf-reports check --profile` command that `treat-as-shared` suggests quotes a profile name that needs it, as the app's screens do.
 - `check`, `check --json`, `school-check` and `treat-as-shared` hide a Mac user name or a host in a profile name they refuse.

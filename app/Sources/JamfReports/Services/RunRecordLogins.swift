@@ -1,6 +1,6 @@
 import Foundation
 
-/// The logins a workspace's other products use (Protect, Platform, Security Cloud, School),
+/// The logins a workspace names besides its own (`EnvironmentProfiles.seedLoginProducts`),
 /// hidden in what the other Macs on a shared workspace read and in what leaves this Mac. The
 /// workspace's own name is left, since its folder carries it.
 ///
@@ -11,7 +11,7 @@ import Foundation
 struct RunRecordLogins: Sendable {
     private static let productWords = Set(
         "jamf pro protect school platform security cloud".split(separator: " ").map(String.init))
-    private static let productOrder = ["PLATFORM", "PROTECT", "SECURITY_CLOUD", "SCHOOL"]
+    private static let productOrder = ["PRO", "PLATFORM", "PROTECT", "SECURITY_CLOUD", "SCHOOL"]
 
     /// A login inside a longer name or a host name is not this login; a sentence's period is.
     private static let notAfter = #"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"#

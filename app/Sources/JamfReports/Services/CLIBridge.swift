@@ -2699,7 +2699,7 @@ try await ReportEngine.inventoryCSV(
             onLine(.init(
                 timestamp: Date(), level: .warn,
                 text: "[warn] backup: config.yaml sets jamf_cli.profile to "
-                    + "\(ConfigSchema.displayText(owner)); ignored, backing up this workspace's "
+                    + "'\(ConfigSchema.displayText(owner))'; ignored, backing up this workspace's "
                     + "profile \(ConfigSchema.displayText(workspace))"
             ))
         }
