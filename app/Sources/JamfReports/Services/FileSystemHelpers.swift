@@ -71,6 +71,15 @@ extension FileManager {
         return true
     }
 
+    /// `isUnreadableSnapshotFolder` for the folder of each spelling of one kind under `dataDir`:
+    /// the question a report asks before it says a kind was never collected. The freshness sweep
+    /// does not ask it: a fresh collect does not repair a link where the folder should be.
+    static func hasUnreadableSnapshotFolder(kinds: [String], in dataDir: URL) -> Bool {
+        kinds.contains {
+            isUnreadableSnapshotFolder(dataDir.appendingPathComponent($0, isDirectory: true))
+        }
+    }
+
     private static func unreadableSnapshotFolderReason(
         _ dir: URL, fileExtension: String
     ) -> String? {
