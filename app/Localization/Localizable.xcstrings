@@ -22715,6 +22715,52 @@
         }
       }
     },
+    "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that was judged" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs konnten für %3$@ nicht beurteilt werden, daher gilt %4$@ für %5$lld Mac, der beurteilt wurde"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs could not be judged for %3$@, so %4$@ is of the %5$lld that was judged"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac no se pudieron evaluar para %3$@, por lo que %4$@ corresponde al %5$lld que sí se evaluó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld n’ont pas pu être évalués pour %3$@ : %4$@ porte donc sur le %5$lld qui l’a été"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld Mac non hanno potuto essere valutati per %3$@, quindi %4$@ riguarda il %5$lld che lo è stato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld台のMacのうち%1$lld台は%3$@を評価できなかったため、%4$@は評価できた%5$lld台のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs não puderam ser avaliados para %3$@, então %4$@ é do %5$lld que foi avaliado"
+          }
+        }
+      }
+    },
     "%lld of %lld Macs could not be judged for %@, so %@ is of the %lld that were judged" : {
       "localizations" : {
         "de" : {
@@ -22757,6 +22803,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld de %2$lld Macs não puderam ser avaliados para %3$@, então %4$@ é dos %5$lld que foram avaliados"
+          }
+        }
+      }
+    },
+    "%lld of %lld Macs did not report %@, so %@ is of the %lld that was counted" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Macs haben %3$@ nicht gemeldet, daher gilt %4$@ für %5$lld gezählten Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld Macs did not report %3$@, so %4$@ is of the %5$lld that was counted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Mac no informaron de %3$@, por lo que %4$@ corresponde al %5$lld que se contó"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Mac sur %2$lld n’ont pas signalé %3$@ : %4$@ porte donc sur le %5$lld qui a été compté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld su %2$lld Mac non hanno riportato %3$@, quindi %4$@ riguarda il %5$lld conteggiato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld台のMacのうち%1$lld台が%3$@を報告しなかったため、%4$@は集計対象の%5$lld台のものです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld Macs não reportaram %3$@, então %4$@ é do %5$lld que foi contado"
           }
         }
       }
@@ -36017,7 +36109,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un’unione di workspace di una versione precedente dell’app ha copiato backup in questo workspace e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai tuoi workspace, dove puoi controllarle ed eliminarle tu stesso."
+            "value" : "Un’unione di workspace di una versione precedente dell’app ha copiato backup in questo workspace e si è fermata a metà; queste cartelle nascoste sono ciò che ha lasciato. Il pulsante le sposta, con tutti i file, in una nuova cartella dentro la cartella unita accanto ai propri workspace, dove è possibile controllarle ed eliminarle manualmente."
           }
         },
         "ja" : {
@@ -63764,7 +63856,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de Jamf Protect: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de Jamf Protect: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -63776,7 +63868,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot di Jamf Protect: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -63924,7 +64016,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de blueprints: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de blueprints: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -63936,7 +64028,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot dei blueprint: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64084,7 +64176,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de referencias de control: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de referencias de control: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64096,7 +64188,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot dei benchmark di conformità: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64244,7 +64336,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de cumplimiento: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de cumplimiento: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64256,7 +64348,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di conformità: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot di conformità: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64404,7 +64496,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de los atributos de extensión: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de los atributos de extensión: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64416,7 +64508,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot degli attributi di estensione: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64564,7 +64656,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de grupos: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de grupos: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64576,7 +64668,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot dei gruppi: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64724,7 +64816,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de políticas o perfiles: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64736,7 +64828,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot delle policy o dei profili: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -64884,7 +64976,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se ha podido leer la última instantánea de seguridad: su carpeta no se usa (revisa jamf_cli.data_dir y que la carpeta no sea un enlace)."
+            "value" : "No se ha podido leer la última instantánea de seguridad: su carpeta no se usa (revise jamf_cli.data_dir y que la carpeta no sea un enlace)."
           }
         },
         "fr" : {
@@ -64896,7 +64988,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: la sua cartella non viene usata (controlla jamf_cli.data_dir e che la cartella non sia un collegamento)."
+            "value" : "Impossibile leggere l’ultimo snapshot di sicurezza: la sua cartella non viene usata (verificare jamf_cli.data_dir e che la cartella non sia un collegamento)."
           }
         },
         "ja" : {
@@ -121116,7 +121208,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai tuoi workspace, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
+            "value" : "Non viene eliminato nulla. Le cartelle vengono spostate in una nuova cartella dentro la cartella unita accanto ai propri workspace, senza il punto iniziale nel nome così il Finder le mostra. Una cartella che non può essere spostata resta dove si trova e la riga continua a elencarla."
           }
         },
         "ja" : {
@@ -151333,7 +151425,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Establece %@ en false, salvo que la política de almacenamiento de tu organización lo permita."
+            "value" : "Establezca %@ en false, salvo que la política de almacenamiento de su organización lo permita."
           }
         },
         "fr" : {
@@ -151345,7 +151437,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imposta %@ su false, a meno che la policy di archiviazione della tua organizzazione non lo consenta."
+            "value" : "Impostare %@ su false, a meno che la policy di archiviazione della propria organizzazione non lo consenta."
           }
         },
         "ja" : {
@@ -151373,7 +151465,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Establece %@ en true solo si tus propias herramientas leen esos campos."
+            "value" : "Establezca %@ en true solo si sus propias herramientas leen esos campos."
           }
         },
         "fr" : {
@@ -151385,7 +151477,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imposta %@ su true solo se i tuoi strumenti leggono quei campi."
+            "value" : "Impostare %@ su true solo se i propri strumenti leggono quei campi."
           }
         },
         "ja" : {
@@ -151751,7 +151843,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostato dal profilo di configurazione della tua organizzazione"
+            "value" : "Impostato dal profilo di configurazione della propria organizzazione"
           }
         },
         "ja" : {
@@ -157634,7 +157726,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Non è stato possibile creare alcuni fogli. Controlla il log di esecuzione per vedere quali sono falliti."
+            "value" : "Non è stato possibile creare alcuni fogli. Controllare il log di esecuzione per vedere quali sono falliti."
           }
         },
         "ja" : {
@@ -185000,7 +185092,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il tuo layout lo disattiva"
+            "value" : "Il layout in uso lo disattiva"
           }
         },
         "ja" : {
@@ -185040,7 +185132,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il tuo layout lo disattiva."
+            "value" : "Il layout in uso lo disattiva."
           }
         },
         "ja" : {

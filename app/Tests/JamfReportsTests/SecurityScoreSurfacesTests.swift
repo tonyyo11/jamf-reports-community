@@ -172,7 +172,7 @@ final class SecurityScoreSurfacesTests: XCTestCase {
         let rows = dashboard.scoreFactorRows(metrics)
         XCTAssertEqual(rows.map(\.0), ["Score — SIP", "Score — Firewall"])
         XCTAssertTrue(
-            rows[0].1.hasSuffix(" · 100 of 101 Macs did not report SIP, so 100.0% is of the 1 that were counted"),
+            rows[0].1.hasSuffix(" · 100 of 101 Macs did not report SIP, so 100.0% is of the 1 that was counted"),
             rows[0].1)
         XCTAssertFalse(rows[1].1.contains("did not report"), "a mostly reporting factor has no note")
     }
@@ -186,7 +186,7 @@ final class SecurityScoreSurfacesTests: XCTestCase {
         let silent = SecurityScoreMeasure(passing: 1, evaluated: 1, notReported: 100, macs: 101)
         XCTAssertEqual(
             part(silent, share: 100).unreportedNote(label: "SIP", format: .standard),
-            "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that were counted")
+            "100 of 101 Macs did not report SIP, so 100.0% is of the 1 that was counted")
         // The workbook's score rows carry this text, and a workbook stays English: under the
         // English-only scope nothing in it is marked as catalog text.
         let forWorkbook = Localization.$isPseudo.withValue(true) {
@@ -201,7 +201,7 @@ final class SecurityScoreSurfacesTests: XCTestCase {
                 factor: SecurityScoreFactor(kind, weight: 10), measure: silent, share: 100)
             XCTAssertEqual(
                 judged.unreportedNote(label: "OS", format: .standard),
-                "100 of 101 Macs could not be judged for OS, so 100.0% is of the 1 that were judged",
+                "100 of 101 Macs could not be judged for OS, so 100.0% is of the 1 that was judged",
                 "\(kind): the Macs may have reported; the rule could not judge them")
         }
         // FileVault also leaves out the Macs the hardware rule does not count, so the Macs the
