@@ -188,7 +188,10 @@ struct ReportEngine: Sendable {
                              pngOutputDir: pngDir, profile: workspaceName)
         }
         // Nothing to write: no jamf-cli sheet had data, no EA tab, and no Charts tab that stays.
-        if writtenCore.isEmpty, eaWritten.isEmpty,
+        // A sheet that failed after its tab was written (a scan it could not read) left a tab
+        // that says so: the workbook is saved, and the run ends partial.
+        let keptFailedTab = coreFailures.contains { workbook.sheet(named: $0.sheet) != nil }
+        if writtenCore.isEmpty, !keptFailedTab, eaWritten.isEmpty,
            workbook.sheet(named: Self.chartsSheetName) == nil
             || !sheets.keeps(Self.chartsSheetName) {
             throw ReportEngineError.noCachedData(dataDir, refused: BoundedFile.refusalSummary)
