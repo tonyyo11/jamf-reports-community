@@ -269,6 +269,37 @@ final class ManagementReadersMergedTests: XCTestCase {
             pair.1.contactGapCounts.values.reduce(0, +), macs.filter { $0.gap != nil }.count)
     }
 
+    /// Of two rows of one Mac the list keeps the one that dates its check-in over one with no
+    /// dates, whichever comes first, as the workbook's Check-in Health list does
+    /// (`ContactGapReportsTests`): both ask `Interventions.onePerMac` for the row each ages from
+    /// its own dates under the report's stale rule.
+    func testTheListKeepsTheDatedRowOverAnUndatedRowOfAMacOnTwoRows() throws {
+        func row(_ name: String, dated: Bool) -> [String: Any] {
+            var row = mac(50, profile: -5, approved: true, serial: "SERU")
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["name"] = name
+            if dated {
+                general["lastCheckIn"] = iso(days: -40)
+                general["reportDate"] = iso(days: -40)
+            } else {
+                general.removeValue(forKey: "lastCheckIn")
+                general.removeValue(forKey: "reportDate")
+            }
+            row["general"] = general
+            return row
+        }
+        let pairOfRows = [row("Mac-50 (dated)", dated: true), row("Mac-50 (undated)", dated: false)]
+        for order in [pairOfRows, pairOfRows.reversed()] {
+            let pair = try inputs(try dataDir(
+                order + [mac(51, profile: 400, approved: true)], folder: "jamf-cli-data"))
+            let macs = pair.0.interventionMacs(
+                pair.1.computers, now: Date(), interventions: pair.1.interventions)
+            XCTAssertEqual(
+                macs.map { pair.0.inventoryName($0.item) }, ["Mac-50 (dated)"],
+                "dated first: \(order.first.map { pair.0.inventoryName($0) } ?? "")")
+        }
+    }
+
     // MARK: - The snapshot instant and the rows left out
 
     /// The rows age against the caller's `now`: a Mac that last checked in a day before the

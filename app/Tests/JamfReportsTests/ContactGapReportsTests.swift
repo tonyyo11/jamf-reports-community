@@ -192,6 +192,34 @@ final class ContactGapReportsTests: XCTestCase {
         }
     }
 
+    /// Of two rows of one Mac the one that dates its check-in beats one with no dates, whichever
+    /// comes first and on either kind of basis: with the check-in and inventory dates the
+    /// undated row ages as never, and on Last Contact alone it has no age and loses. The HTML
+    /// report's list keeps the same row (`ManagementReadersMergedTests`).
+    func testCheckInHealthKeepsTheDatedRowOverAnUndatedRowOfAMacOnTwoRows() throws {
+        func named(_ name: String, dated: Bool) -> [String: Any] {
+            var row = dated ? computer(2, checkIn: 25, inventory: 25, contact: 1)
+                : computer(2, checkIn: nil, inventory: nil, contact: nil)
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["name"] = name
+            row["general"] = general
+            return row
+        }
+        for yaml in [both, "thresholds:\n  stale_basis: [contact]\n"] {
+            for datedFirst in [false, true] {
+                let pair = [named("Mac-2-dated", dated: true), named("Mac-2-undated", dated: false)]
+                let rows = [computers[0]] + (datedFirst ? pair : pair.reversed())
+                    + [computers[2], computers[3]]
+                let dash = try dashboard(yaml, computers: rows)
+                try dash.writeCheckinHealth()
+                let names = try detail(dash).compactMap { $0["Name"] }
+                let context = "basis: \(yaml) dated first: \(datedFirst) \(names)"
+                XCTAssertTrue(names.contains("Mac-2-dated"), context)
+                XCTAssertFalse(names.contains("Mac-2-undated"), context)
+            }
+        }
+    }
+
     func testCheckInHealthListsTheMacsWithTheirThreeDatesAndTheGap() throws {
         let dash = try dashboard("", computers: computers)
         try dash.writeCheckinHealth()
