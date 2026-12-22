@@ -93013,7 +93013,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las copias de seguridad de Jamf Pro están retenidas: no se pudo leer config.yaml, así que se desconoce la elección de copia de seguridad. Repara el archivo o ejecuta Config Doctor"
+            "value" : "Las copias de seguridad de Jamf Pro están retenidas: no se pudo leer config.yaml, así que se desconoce la elección de copia de seguridad. Repare el archivo o ejecute Config Doctor"
           }
         },
         "fr" : {
@@ -93025,7 +93025,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I backup di Jamf Pro sono sospesi: impossibile leggere config.yaml, quindi la scelta del backup è sconosciuta. Ripara il file o esegui Config Doctor"
+            "value" : "I backup di Jamf Pro sono sospesi: impossibile leggere config.yaml, quindi la scelta del backup è sconosciuta. Riparare il file o eseguire Config Doctor"
           }
         },
         "ja" : {
