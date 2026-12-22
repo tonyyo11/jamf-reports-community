@@ -119,33 +119,6 @@ final class AttentionLogTests: XCTestCase {
         XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
     }
 
-    /// A workspace folder that is a link sitting in shared storage is read through but not written to:
-    /// neither a commit nor the run-log alert puts a status file in the folder it leads to.
-    func testNothingIsWrittenThroughAWorkspaceLinkIntoSharedStorage() throws {
-        let workspaces = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
-            .deletingLastPathComponent()
-        let target = root.appendingPathComponent("target", isDirectory: true)
-        let folder = target.appendingPathComponent("automation", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try FileManager.default.createSymbolicLink(
-            at: workspaces.appendingPathComponent("linked"), withDestinationURL: target)
-        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: "linked"))
-        let label = "\(LaunchAgentWriter.labelPrefix).linked.daily"
-
-        let log = AttentionLog(profile: "linked", usesAppRecord: true)
-        AttentionLog.$current.withValue(log) {
-            AttentionLog.raiseRunLogNotWritten(
-                workspace: workspace, label: label, isSharedStorage: { _ in true })
-            AttentionLog.raise(.schoolZeroDevices, "none")
-        }
-        log.commit(now: at(0), isSharedStorage: { _ in true })
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
-
-        log.commit(now: at(1), isSharedStorage: { _ in false })
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path),
-                       ["\(WorkspaceStore.appCollectRunLabel)_status.json"])
-    }
-
     /// The label names a file: one that is not a label this app wrote names nothing.
     func testAnInvalidLabelRaisesNothingAndWritesNoFile() throws {
         let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))

@@ -315,36 +315,47 @@ final class ScheduledRunRecorderTests: XCTestCase {
         }
     }
 
-    /// A workspace folder that is a link sitting in shared storage is refused before anything in the
-    /// folder it leads to is made or re-moded; the workspace setup refuses it too, but only
-    /// after the run record is open. On local storage the same link is followed and tightened.
-    func testALinkedWorkspaceOnSharedStorageGetsNoRecorderAndKeepsItsModes() throws {
+    /// A linked workspace records like any other: a run that goes on without a record reads
+    /// overdue. The record lands in the folder the link leads to and nowhere else (a linked
+    /// `automation` there is still refused, `WorkspaceConfinementTests`).
+    func testALinkedWorkspaceRecordsInsideTheFolderItLeadsTo() throws {
         let target = try makeWorkspace()
-        let widerMode: [FileAttributeKey: Any] = [.posixPermissions: NSNumber(value: Int16(0o755))]
-        let automation = target.appendingPathComponent("automation", isDirectory: true)
-        let logs = automation.appendingPathComponent("logs", isDirectory: true)
-        try FileManager.default.createDirectory(
-            at: logs, withIntermediateDirectories: true, attributes: widerMode)
-        try FileManager.default.setAttributes(widerMode, ofItemAtPath: automation.path)
-        let linked = FileManager.default.temporaryDirectory
-            .appendingPathComponent("recorder-link-\(UUID().uuidString)", isDirectory: true)
+        // Home-relative: the storage check reads a `Library/CloudStorage` path as a sync mount.
+        let home = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-recorder-\(UUID().uuidString)", isDirectory: true)
+        let shared = home.appendingPathComponent(
+            "Library/CloudStorage/OneDrive-JRCTest/Jamf-Reports", isDirectory: true)
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: home) }
+        let linked = shared.appendingPathComponent("ws", isDirectory: true)
         try FileManager.default.createSymbolicLink(at: linked, withDestinationURL: target)
-        addTeardownBlock { try? FileManager.default.removeItem(at: linked) }
-        func mode(_ url: URL) throws -> Int {
-            try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions]
-                as? NSNumber).intValue
-        }
 
-        XCTAssertNil(ScheduledRunRecorder(
-            workspace: linked, label: label, isSharedStorage: { _ in true }))
-        XCTAssertEqual(try mode(automation), 0o755)
-        XCTAssertEqual(try mode(logs), 0o755)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: logs.path), [])
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: linked, label: label))
+        recorder.finish(outcome: .ok, exitCode: 0)
 
-        let recorder = try XCTUnwrap(ScheduledRunRecorder(
-            workspace: linked, label: label, isSharedStorage: { _ in false }))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: recorder.logURL.path))
-        XCTAssertEqual(try mode(logs), 0o700)
+        let written = recorder.logURL.resolvingSymlinksInPath().path
+        XCTAssertTrue(written.hasPrefix(target.resolvingSymlinksInPath().path + "/"), written)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: recorder.statusURL.path))
+    }
+
+    /// The log's name can be guessed to the second, so a link planted there is not followed.
+    func testALinkPlantedAtTheLogNameIsNotWrittenThrough() throws {
+        let workspace = try makeWorkspace()
+        let logs = workspace.appendingPathComponent("automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("recorder-outside-\(UUID().uuidString)")
+        try Data("untouched".utf8).write(to: outside)
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let name = "\(label).\(ScheduledRunRecorder.timestamp(from: now)).log"
+        try FileManager.default.createSymbolicLink(
+            at: logs.appendingPathComponent(name), withDestinationURL: outside)
+
+        let recorder = ScheduledRunRecorder(workspace: workspace, label: label, now: now)
+        recorder?.record("a line")
+
+        XCTAssertEqual(try String(contentsOf: outside, encoding: .utf8), "untouched")
     }
 
     // MARK: - Stale status removal on write failure (Fix 5b)

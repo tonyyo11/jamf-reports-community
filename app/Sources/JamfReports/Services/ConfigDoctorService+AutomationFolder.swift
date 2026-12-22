@@ -15,4 +15,29 @@ extension ConfigDoctorService {
             hint: L("Replace the link with a real folder. Alerts, the overdue digest and self-remediation keep working from this Mac's own record meanwhile.")
         )]
     }
+
+    /// A `.warn` row for each linked folder a run warns about (`WorkspacePaths.linkedRunWarning`):
+    /// the workspace's own inside a shared folder, or the workspaces folder into shared storage.
+    static func linkedFolderRows(workspace: URL?, root: URL) -> [DoctorRow] {
+        var rows: [DoctorRow] = []
+        if let workspace, WorkspacePaths.isLinkedSharedFolder(workspace) {
+            rows.append(DoctorRow(
+                id: "workspace.linked_folder",
+                severity: .warn,
+                title: L("The workspace folder is a link"),
+                detail: L("It is a link inside a shared folder, so another Mac could change where this Mac writes."),
+                hint: L("Replace the link with a real folder, or change the workspaces folder in Settings › Workspace.")
+            ))
+        }
+        if ConfigService.linkedWorkspacesFolderEnd(under: root) != nil {
+            rows.append(DoctorRow(
+                id: "workspace.linked_root",
+                severity: .warn,
+                title: L("The workspaces folder is a link"),
+                detail: L("It is a link into shared storage, so another Mac could change where this Mac writes."),
+                hint: L("Point Settings › Workspace at the folder it leads to.")
+            ))
+        }
+        return rows
+    }
 }

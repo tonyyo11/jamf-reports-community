@@ -378,6 +378,7 @@ enum CLIRun {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             fail("no workspace for profile '\(profile)'")
         }
+        CLIBridge.sayLinkedRun(profile: profile, onLine: printLogLine)
         let config = try ConfigLoader.load(from: workspace.appendingPathComponent("config.yaml"))
         // Before the first folder is resolved, so a drifted shared-config folder reads as its
         // safe value from here on.

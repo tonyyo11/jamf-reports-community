@@ -269,6 +269,8 @@ struct GlobalHealthBanner: View {
         automationFolderRefused: Bool = false,
         attention: [AttentionItem] = []
     ) -> Headline? {
+        // A linked-folder note is neither a late run nor a failed one.
+        let automation = automation.filter { $0.kind != .warning }
         let failing = freshness.filter { $0.kind == .failing }
         let stale = freshness.filter { $0.kind == .stale && !$0.neverCollected }
         let neverCollected = freshness.filter { $0.kind == .stale && $0.neverCollected }

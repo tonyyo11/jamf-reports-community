@@ -67,7 +67,8 @@ struct CollectingStatus: Equatable, Sendable {
                 lead: .onSchedule, leadText: leadText(.onSchedule), fault: nil,
                 facts: facts(inputs, tickerOff: false), actions: [])
         }
-        let issues = inputs.issues ?? []
+        // A linked-folder note is neither a late run nor a failed one.
+        let issues = (inputs.issues ?? []).filter { $0.kind != .warning }
         let faultText = issues.isEmpty ? nil : scheduleFaultText(issues, now: inputs.now)
         let lead: Lead
         if inputs.collecting {

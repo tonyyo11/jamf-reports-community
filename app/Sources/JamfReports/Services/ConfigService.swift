@@ -351,7 +351,8 @@ enum ConfigService {
                 "Refusing to write symlink: \(url.lastPathComponent)"
             case .linkedWorkspacesFolder:
                 "The workspaces folder is a symbolic link that sits in or leads to a shared or "
-                    + "synced folder, so nothing was saved."
+                    + "synced folder, so nothing was saved. Choose a real folder in Settings, "
+                    + "under Workspace location."
             case .missingConfig(let url):
                 "No config.yaml in the workspace folder "
                     + url.deletingLastPathComponent().lastPathComponent
@@ -943,14 +944,24 @@ enum ConfigService {
         isSharedStorage: (URL) -> Bool = { sharedForLinkRefusal($0) }
     ) throws {
         let stored = root ?? ProfileService.workspacesRoot()
-        let walk = LinkWalk(stored.path)
-        guard walk.links.contains(where: {
-            isSharedStorage($0.parent) || ($0.lead.map(isSharedStorage) ?? false)
-        }) else { return }
+        guard let end = linkedWorkspacesFolderEnd(under: stored, isSharedStorage: isSharedStorage)
+        else { return }
         AppLogger.event(.collect, .error,
             "\(operation) refused: the workspaces folder is reached through a link that sits in or "
             + "leads to shared storage")
-        throw ConfigError.linkedWorkspacesFolder(link: stored.standardizedFileURL, target: walk.end)
+        throw ConfigError.linkedWorkspacesFolder(link: stored.standardizedFileURL, target: end)
+    }
+
+    /// Where `root` leads when its path goes through a link in, or to, shared storage; nil when it
+    /// does not. No log: a caller that only warns, or asks often, uses this.
+    static func linkedWorkspacesFolderEnd(
+        under root: URL, isSharedStorage: (URL) -> Bool = { sharedForLinkRefusal($0) }
+    ) -> URL? {
+        let walk = LinkWalk(root.path)
+        guard walk.links.contains(where: {
+            isSharedStorage($0.parent) || ($0.lead.map(isSharedStorage) ?? false)
+        }) else { return nil }
+        return walk.end
     }
 
     /// `rejectLinkedWorkspacesFolder` for a writer that has the file's URL and not the root: when

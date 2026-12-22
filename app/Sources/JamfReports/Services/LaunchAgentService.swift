@@ -419,6 +419,8 @@ enum LaunchAgentService {
         /// Why the product guard refuses this schedule's runs (`CollectRouter.scheduleRunRefusal`),
         /// or nil. Such a schedule never runs and writes no status file.
         let refusal: String?
+        /// What the row says about a schedule that still runs (`CollectRouter.scheduleRunWarning`).
+        let warning: String?
         /// From when a finished run answers for `expectedFire`: the fire itself, or the start of
         /// its day when a start already paid that day (`TickScheduler.fireAnsweredFrom`). nil
         /// means `expectedFire`.
@@ -442,6 +444,7 @@ enum LaunchAgentService {
             lastRunExitCode: Int32? = nil,
             activeSince: Date? = nil,
             refusal: String? = nil,
+            warning: String? = nil,
             answeredFrom: Date? = nil,
             nextFire: Date? = nil
         ) {
@@ -456,6 +459,7 @@ enum LaunchAgentService {
             self.lastRunExitCode = lastRunExitCode
             self.activeSince = activeSince
             self.refusal = refusal
+            self.warning = warning
             self.answeredFrom = answeredFrom
             self.nextFire = nextFire
         }
@@ -470,7 +474,8 @@ enum LaunchAgentService {
     static func healthInputs(
         schedules: [Schedule], statusProfile: String?, now: Date = Date(),
         tickState: TickState = TickState(),
-        refusal: (Schedule) -> String? = CollectRouter.scheduleRunRefusal
+        refusal: (Schedule) -> String? = CollectRouter.scheduleRunRefusal,
+        warning: (Schedule) -> String? = CollectRouter.scheduleRunWarning
     ) -> [ScheduleHealthInput] {
         schedules.compactMap { schedule in
             guard let label = schedule.launchAgentLabel else { return nil }
@@ -495,6 +500,7 @@ enum LaunchAgentService {
                 lastRunExitCode: ran?.exitCode,
                 activeSince: owner.flatMap(workspaceCreationDate(profile:)),
                 refusal: refusal(schedule),
+                warning: warning(schedule),
                 answeredFrom: expected.map {
                     // Read in addition to the status file, so it can only clear an overdue.
                     TickScheduler.fireAnsweredFrom(

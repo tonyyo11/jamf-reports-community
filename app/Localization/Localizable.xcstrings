@@ -92162,6 +92162,86 @@
         }
       }
     },
+    "It is a link inside a shared folder, so another Mac could change where this Mac writes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er ist ein Link in einem gemeinsamen Ordner, sodass ein anderer Mac ändern könnte, wohin dieser Mac schreibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un enlace dentro de una carpeta compartida, así que otro Mac podría cambiar dónde escribe este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est un lien dans un dossier partagé : un autre Mac pourrait changer l’endroit où ce Mac écrit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È un link in una cartella condivisa, quindi un altro Mac potrebbe cambiare dove scrive questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有フォルダ内のリンクのため、別のMacがこのMacの書き込み先を変更できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É um link dentro de uma pasta compartilhada; outro Mac pode mudar onde este Mac grava."
+          }
+        }
+      }
+    },
+    "It is a link into shared storage, so another Mac could change where this Mac writes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er ist ein Link in gemeinsamen Speicher, sodass ein anderer Mac ändern könnte, wohin dieser Mac schreibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un enlace al almacenamiento compartido, así que otro Mac podría cambiar dónde escribe este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est un lien vers un stockage partagé : un autre Mac pourrait changer l’endroit où ce Mac écrit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È un link all’archiviazione condivisa, quindi un altro Mac potrebbe cambiare dove scrive questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有ストレージへのリンクのため、別のMacがこのMacの書き込み先を変更できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É um link para o armazenamento compartilhado; outro Mac pode mudar onde este Mac grava."
+          }
+        }
+      }
+    },
     "It is generated text." : {
       "localizations" : {
         "de" : {
@@ -131920,6 +132000,46 @@
         }
       }
     },
+    "Point Settings › Workspace at the folder it leads to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richten Sie unter Einstellungen › Arbeitsbereich den Ordner ein, zu dem er führt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ajustes › Espacio de trabajo, elija la carpeta a la que lleva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Réglages › Espace de travail, choisissez le dossier vers lequel il pointe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Impostazioni › Spazio di lavoro, indica la cartella a cui porta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定 › ワークスペースで、リンク先のフォルダを指定してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em Ajustes › Espaço de trabalho, aponte para a pasta à qual ele leva."
+          }
+        }
+      }
+    },
     "Point output.output_dir at the shared folder too, or set archive_dir back to a local path." : {
       "localizations" : {
         "de" : {
@@ -140246,6 +140366,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Substitua o link por uma cópia do arquivo."
+          }
+        }
+      }
+    },
+    "Replace the link with a real folder, or change the workspaces folder in Settings › Workspace." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen Sie den Link durch einen echten Ordner, oder ändern Sie unter Einstellungen › Arbeitsbereich den Ordner der Arbeitsbereiche."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustituya el enlace por una carpeta real o cambie la carpeta de espacios de trabajo en Ajustes › Espacio de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacez le lien par un vrai dossier, ou changez le dossier des espaces de travail dans Réglages › Espace de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisci il link con una cartella reale o cambia la cartella degli spazi di lavoro in Impostazioni › Spazio di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リンクを実際のフォルダに置き換えるか、設定 › ワークスペースでワークスペースのフォルダを変更してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substitua o link por uma pasta real ou altere a pasta dos espaços de trabalho em Ajustes › Espaço de trabalho."
           }
         }
       }
@@ -167634,6 +167794,46 @@
         }
       }
     },
+    "The workspace folder is a link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereichsordner ist ein Link"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta del espacio de trabajo es un enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier de l’espace de travail est un lien"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella dello spazio di lavoro è un link"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースフォルダがリンクです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta do espaço de trabalho é um link"
+          }
+        }
+      }
+    },
     "The workspace folder was not found." : {
       "localizations" : {
         "de" : {
@@ -167888,6 +168088,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler a pasta de dados do espaço de trabalho"
+          }
+        }
+      }
+    },
+    "The workspaces folder is a link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner der Arbeitsbereiche ist ein Link"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de espacios de trabajo es un enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier des espaces de travail est un lien"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella degli spazi di lavoro è un link"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペースのフォルダがリンクです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta dos espaços de trabalho é um link"
           }
         }
       }

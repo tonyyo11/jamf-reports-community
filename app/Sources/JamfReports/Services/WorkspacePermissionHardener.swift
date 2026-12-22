@@ -47,6 +47,13 @@ enum WorkspacePermissionHardener {
         guard let workspace = ProfileService.workspaceURL(for: profile) else {
             return SweepResult(touched: 0, failed: 0, enumerated: false)
         }
+        // Linked into shared storage, at the workspaces folder or at this workspace's, the path
+        // leads where a peer can repoint it (a link to the shared folder itself would pass the
+        // check below), so nothing is swept. The run goes on.
+        if WorkspacePaths.linkedRunWarning(workspace: workspace) != nil {
+            AppLogger.collect.info("permission sweep skipped: a linked folder")
+            return SweepResult(touched: 0, failed: 0, enumerated: false)
+        }
         // C-13 defense-in-depth: when invoked via the profile entry point, the
         // resolved workspace must remain a child of the workspaces root.
         // Prevents a planted directory symlink at `<workspacesRoot>/<profile>`
