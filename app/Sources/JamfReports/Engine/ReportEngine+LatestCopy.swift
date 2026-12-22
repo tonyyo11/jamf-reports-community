@@ -214,8 +214,8 @@ extension ReportEngine {
 
     /// Puts `staged` at `final`. What is there is checked where it lies, so a person's file is
     /// never moved, then moved aside and checked again, so what is replaced is what was checked.
-    /// The app's own old copy is trashed (removed on a volume with no Trash) once the new one is
-    /// in place. Nothing that appears at `final` meanwhile is written over.
+    /// The app's own old copy is trashed, or removed when the Trash does not take it, once the new
+    /// one is in place. Nothing that appears at `final` meanwhile is written over.
     private static func replaceOurs(
         _ staged: URL, at final: URL, listed: [String: String]?
     ) throws {
