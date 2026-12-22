@@ -76,6 +76,66 @@ final class RunHistoryTailRedactionTests: XCTestCase {
         }
     }
 
+    private let token = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcd"
+
+    /// A log past the limit whose cut lands inside an `Authorization: Bearer` line, the token on
+    /// the next one: the line the cut drops is what says the next is a credential.
+    private func logCutAfterBearer() -> Data {
+        let limit = 5 * 1024 * 1024
+        let kept = token + "\n"
+        let rest = String(repeating: "y", count: limit - kept.utf8.count - 4) + "\n"
+        return Data(("first line\nAuthorization: Bearer\n" + kept + rest).utf8)
+    }
+
+    func testRunHistoryRedactsATokenWhoseKeyTheCutDrops() throws {
+        let file = try log("run.log")
+        try logCutAfterBearer().write(to: file)
+
+        let lines = RunHistoryService.loadLog(file).map(\.text)
+
+        XCTAssertFalse(lines.contains { $0.contains(token) }, "\(lines.prefix(3))")
+        XCTAssertTrue(lines.contains { $0.hasPrefix("yyy") })
+    }
+
+    /// The bundle's run logs and its legacy cleanup log take the same cut.
+    func testTheBundleRedactsATokenWhoseKeyTheCutDrops() throws {
+        let logs = root.appendingPathComponent("cut/automation/logs", isDirectory: true)
+        let staging = root.appendingPathComponent("cut-staging", isDirectory: true)
+        for folder in [logs, staging] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try logCutAfterBearer().write(to: logs.appendingPathComponent("run.log"))
+        let cleanup = root.appendingPathComponent("legacy-cleanup.log")
+        try logCutAfterBearer().write(to: cleanup)
+        var sources = DiagnosticBundleService.Sources(
+            workspaceName: "cut", workspaceRoot: root.appendingPathComponent("cut"),
+            logsDir: logs, summariesDir: root.appendingPathComponent("cut/summaries"),
+            configURL: root.appendingPathComponent("cut/config.yaml"),
+            dataDir: root.appendingPathComponent("cut/jamf-cli-data"))
+        sources.legacyCleanupLog = cleanup
+
+        _ = try DiagnosticBundleService.stageFiles(
+            sources: sources, into: staging, redactor: DiagnosticRedactor(), options: .init(),
+            now: Date())
+
+        for name in ["logs/run.log", "legacy-cleanup.log"] {
+            let staged = try String(
+                contentsOf: staging.appendingPathComponent(name), encoding: .utf8)
+            XCTAssertFalse(staged.contains(token), "\(name): \(staged.prefix(80))")
+            XCTAssertTrue(staged.contains("yyy"), name)
+        }
+    }
+
+    /// The excerpt handed to the explainer is cut to its last lines after it is redacted.
+    func testTheExplainerExcerptRedactsATokenWhoseKeyTheCutDrops() {
+        let filler = Array(repeating: "line", count: RunFailureInput.maxExcerptLines - 1)
+        let raw = (["Authorization: Bearer", token] + filler).joined(separator: "\n")
+
+        let excerpt = RunFailureInput.redactedExcerpt(from: raw, profile: nil)
+
+        XCTAssertFalse(excerpt.contains(token), String(excerpt.prefix(80)))
+    }
+
     func testTheTailOfALargeLogStartsAtItsFirstWholeLine() throws {
         let logs = root.appendingPathComponent("tailed/automation/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)

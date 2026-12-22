@@ -1072,24 +1072,22 @@ enum DiagnosticBundleService {
         guard let url = sources.legacyCleanupLog,
               FileManager.default.fileExists(atPath: url.path) else { return [] }
         let arcname = LegacyResidueLog.fileName
-        guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
-            return [.skipped(path: arcname, reason: "could not read log")]
-        }
-        let data = redact
-            ? BoundedFile.wholeLines(tail.data, truncated: tail.truncated) : tail.data
-        var content = String(decoding: data, as: UTF8.self)
-        if redact {
-            content = hidingLegacyLabelProfiles(in: content)
+        let seeded: ((Data) -> String)? = redact ? { read in
             var seeds = sources.macProfiles
             if !sources.cliProfile.isEmpty {
                 seeds[sources.cliProfile] = ProfileSeeds(
                     scopeIDs: sources.scopeIDs, serverHosts: sources.serverHosts)
             }
-            content = LogRedactor.redactedForSharing(
-                content, profiles: seeds.keys.sorted(),
+            return LogRedactor.redactedForSharing(
+                hidingLegacyLabelProfiles(in: String(decoding: read, as: UTF8.self)),
+                profiles: seeds.keys.sorted(),
                 scopeIDs: { seeds[$0]?.scopeIDs ?? [] },
                 serverHosts: { seeds[$0]?.serverHosts ?? [] })
-        }
+        } : nil
+        guard let tail = try? BoundedFile.redactedTail(
+            url, limit: 5 * 1024 * 1024, redact: seeded)
+        else { return [.skipped(path: arcname, reason: "could not read log")] }
+        var content = String(decoding: tail.data, as: UTF8.self)
         if tail.truncated { content = BoundedFile.cutNotice + "\n" + content }
         guard (try? writeText(content, to: staging.appendingPathComponent(arcname))) != nil else {
             return [.skipped(path: arcname, reason: "could not stage log")]
@@ -1138,15 +1136,19 @@ enum DiagnosticBundleService {
                 .map { entryName(String($0), redactor: redactor) }.joined(separator: "/"),
                 in: &taken)
             // The tail of a log past the limit, as Run History reads it, not a skipped file.
-            guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
+            // Same chain as LogRedactor.redactedForSharing, so shared and bundled logs match.
+            let chain: ((Data) -> String)? = redactor.map { redactor in
+                { read in
+                    redactor.redactText(LogRedactor.redact(String(decoding: read, as: UTF8.self)))
+                }
+            }
+            guard let tail = try? BoundedFile.redactedTail(
+                url, limit: 5 * 1024 * 1024, redact: chain)
+            else {
                 entries.append(.skipped(path: arcname, reason: "could not read log"))
                 continue
             }
-            let data = redactor == nil
-                ? tail.data : BoundedFile.wholeLines(tail.data, truncated: tail.truncated)
-            var content = String(decoding: data, as: UTF8.self)
-            // Same chain as LogRedactor.redactedForSharing, so shared and bundled logs match.
-            if let redactor { content = redactor.redactText(LogRedactor.redact(content)) }
+            var content = String(decoding: tail.data, as: UTF8.self)
             if tail.truncated { content = BoundedFile.cutNotice + "\n" + content }
             if (try? writeText(content, to: staging.appendingPathComponent(arcname))) == nil {
                 entries.append(.skipped(path: arcname, reason: "could not stage log"))
