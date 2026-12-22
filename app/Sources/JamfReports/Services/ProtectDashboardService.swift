@@ -182,7 +182,7 @@ struct ProtectDashboardService: Sendable {
 
     /// The four reads folded into one `Snapshot`: the one place a case becomes `isDetected`,
     /// `unreadableKinds` and rows. A readable empty file is "detected" so the view renders its
-    ///     /// sections instead of the empty state; a kind that did not read has no rows and is named in
+    /// sections instead of the empty state; a kind that did not read has no rows and is named in
     /// `unreadableKinds`, in the kinds' order. The dates come from the files picked, read or not,
     /// so a damaged file still dates its kind.
     private static func assemble(

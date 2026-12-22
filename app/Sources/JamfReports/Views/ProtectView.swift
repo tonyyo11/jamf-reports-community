@@ -1536,9 +1536,20 @@ func barFill(_ track: CGFloat, _ share: Double?) -> CGFloat {
 #Preview("Protect: nothing collected yet") {
     pagePreview(ProtectView(demoSnapshot: .empty))
 }
-/// One kind did not read: its banner above the sections that did.
+/// One kind did not read: its banner above the sections that did. The snapshot is what a load
+/// gives when the alerts file does not read: no alert rows or counts, the kind named.
 #Preview("Protect: one kind unreadable") {
-    var snapshot = DemoData.protectSnapshot
+    let demo = DemoData.protectSnapshot
+    var snapshot = ProtectDashboardService.Snapshot(
+        isDetected: true, overviewItems: demo.overviewItems, alerts: [],
+        computers: demo.computers, plans: demo.plans, totalComputers: demo.totalComputers,
+        webProtectionActiveCount: demo.webProtectionActiveCount,
+        fullDiskAccessCount: demo.fullDiskAccessCount, connectedCount: demo.connectedCount,
+        highAlerts: 0, mediumAlerts: 0, lowAlerts: 0, informationalAlerts: 0,
+        sourceFile: demo.sourceFile, snapshotDate: demo.snapshotDate)
+    snapshot.sourceDates = demo.sourceDates
+    snapshot.agentHealth = demo.agentHealth
+    snapshot.setAttachment = demo.setAttachment
     snapshot.unreadableKinds = ["protect-alerts"]
     return pagePreview(ProtectView(demoSnapshot: snapshot))
 }
