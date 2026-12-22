@@ -37,7 +37,7 @@ enum ProBackup {
                 failure: nil)
         } catch {
             return ConfigRead(
-                config: nil, failure: LogRedactor.redact(ConfigLoader.logText(for: error)))
+                config: nil, failure: LogRedactor.redact(ConfigLoader.unreadableText(for: error)))
         }
     }
 

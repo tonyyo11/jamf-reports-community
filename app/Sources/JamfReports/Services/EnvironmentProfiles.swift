@@ -99,21 +99,27 @@ struct EnvironmentProfiles: Equatable, Sendable {
         [platform, protect, securityCloud, foreignSchool].compactMap { $0 }
     }
 
-    /// The logins a redaction seed hides: `connectedProfiles`, and for a config.yaml that did not
-    /// load (so holds none) the Protect, Platform and Security Cloud logins `SharedConfigPin`
-    /// reads from its text, or from this Mac's own pin when the file has no text a reader can
-    /// use (not UTF-8, over the size limit, a link). A diagnostic bundle made to debug that file
-    /// is the one that must hide them. A workspace with no pin and no readable text adds none.
+    /// The logins a redaction seed hides: `connectedProfiles` and the Protect, Platform and
+    /// Security Cloud logins this Mac pinned, since a file a peer edited may no longer name the
+    /// one this Mac uses. A config.yaml that did not load holds none, so the values in its text
+    /// are read too (none when it is not UTF-8, over the size limit or a link). A diagnostic
+    /// bundle made to debug that file is the one that must hide them.
     func seedLogins(workspace: String) -> [String] {
-        guard unreadable != nil, let folder = ProfileService.workspaceURL(for: workspace),
-              let pin = SharedConfigPin.current(workspace: folder, profile: nil)
-                ?? SharedConfigPin.load(
-                    profile: workspace,
-                    appSupport: AppSupport.resolved(
-                        home: FileManager.default.homeDirectoryForCurrentUser))
-        else { return connectedProfiles }
-        let typed = [pin.protectProfile, pin.platformProfile, pin.securityCloudProfile]
+        let typed = pins(of: workspace).flatMap {
+            [$0.protectProfile, $0.platformProfile, $0.securityCloudProfile]
+        }
         return connectedProfiles + typed.filter { !$0.isEmpty }
+    }
+
+    private func pins(of workspace: String) -> [SharedConfigPin] {
+        let stored = SharedConfigPin.load(
+            profile: workspace,
+            appSupport: AppSupport.resolved(
+                home: FileManager.default.homeDirectoryForCurrentUser))
+        let typed = unreadable == nil ? nil
+            : ProfileService.workspaceURL(for: workspace)
+                .flatMap { SharedConfigPin.current(workspace: $0, profile: nil) }
+        return [stored, typed].compactMap { $0 }
     }
 
     /// `workspace` is the profile whose config.yaml this is. An old-shape file derives no

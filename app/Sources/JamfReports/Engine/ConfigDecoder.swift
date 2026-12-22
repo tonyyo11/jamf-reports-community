@@ -1607,8 +1607,9 @@ enum ConfigLoader {
             : "replace the link with a copy of the file"
     }
 
-    /// `error.englishDescription` for a log line, a run record or a console, except a refused
-    /// link, whose own text names the path: its sentence without it. English, never `L()`.
+    /// `unreadableText`'s fallback: `error.englishDescription`, except a refused link, whose own
+    /// text names the path, so it gets its sentence without it. Other `LoadError` cases keep the
+    /// path, so a log line, a run record or a console calls `unreadableText`. English.
     static func logText(for error: Error) -> String {
         guard case .linked(_, let hard)? = error as? LoadError else {
             return error.englishDescription

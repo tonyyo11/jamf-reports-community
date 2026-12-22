@@ -578,7 +578,7 @@ private func scheduledRunSingleBody(
             }
             return exit
         } catch {
-            let errorDesc = ConfigLoader.logText(for: error)
+            let errorDesc = ConfigLoader.unreadableText(for: error)
             let message = LogRedactor.redact(
                 "[error] scheduled backup failed for '\(profile)': \(errorDesc)")
             fputs(message + "\n", stderr)
@@ -819,7 +819,7 @@ private func scheduledRunSingleBody(
         progress.ranToEnd = true
         return 0
     } catch {
-        let errorDesc = ConfigLoader.logText(for: error)
+        let errorDesc = ConfigLoader.unreadableText(for: error)
         let message = LogRedactor.redact("[error] '\(profile)': \(errorDesc)")
         fputs(message + "\n", stderr)
         recorder?.record(message)

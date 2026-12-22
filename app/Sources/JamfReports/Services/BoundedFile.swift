@@ -81,6 +81,14 @@ enum BoundedFile {
         }
     }
 
+    /// A tail `readTail` cut starts inside a line. A caller that redacts and shares it drops that
+    /// line: a pattern cannot match a key cut in two (`en=<value>` from `token=<value>`).
+    static func wholeLines(_ data: Data, truncated: Bool) -> Data {
+        guard truncated else { return data }
+        guard let newline = data.firstIndex(of: UInt8(ascii: "\n")) else { return Data() }
+        return data.suffix(from: data.index(after: newline))
+    }
+
     /// An open descriptor on the regular file at `url`, the caller's to close. Non-blocking, so
     /// a FIFO cannot hang the open; the type is checked on the descriptor.
     private static func openRegular(

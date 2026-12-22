@@ -65,6 +65,11 @@ final class DiagnosticRedactor {
     private let emailRE: NSRegularExpression
     private let serialRE: NSRegularExpression
     private let homePathRE: NSRegularExpression
+    /// This user's home when it is not under `/Users`, which `homePathRE` covers.
+    private let otherHomeRE: NSRegularExpression?
+    /// The part of a sync folder's name after its provider, which often holds the organisation
+    /// (`OneDrive-Contoso`, `~/OneDrive - Contoso`).
+    private let syncFolderRE: NSRegularExpression
     private let ipv4RE: NSRegularExpression
     private let phoneE164RE: NSRegularExpression
     private let phoneNANPRE: NSRegularExpression
@@ -122,7 +127,8 @@ final class DiagnosticRedactor {
         redactSerials: Bool = true,
         redactEmails: Bool = true,
         redactDeviceNames: Bool = true,
-        redactUsernames: Bool = true
+        redactUsernames: Bool = true,
+        home: String = FileManager.default.homeDirectoryForCurrentUser.path
     ) {
         self.redactHostnames = redactHostnames
         self.redactSerials = redactSerials
@@ -140,6 +146,13 @@ final class DiagnosticRedactor {
             #"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"#)
         self.serialRE = Self.mustCompile(#"\b[B-DF-HJ-NP-TV-Z0-9]{10,12}\b"#)
         self.homePathRE = Self.mustCompile(#"(/Users/)([A-Za-z0-9._-]+)"#)
+        self.otherHomeRE = home.count < 2 || home.hasPrefix("/Users/") ? nil : Self.mustCompile(
+            #"(?<![A-Za-z0-9._-])"# + NSRegularExpression.escapedPattern(for: home)
+                + #"(?![A-Za-z0-9._-])"#)
+        // The name ends at a `/` or before a word that starts lowercase, which is the sentence's.
+        self.syncFolderRE = Self.mustCompile(
+            #"(/Library/CloudStorage/[A-Za-z]+|/OneDrive)( - |-)"#
+                + #"([^/"'\s]+(?: (?:(?:of|and|for|the|de) )?[A-Z0-9(&-][^/"'\s]*)*)"#)
         // The lookarounds keep a version such as `v1.2.3.4` or `1.2.3.4.5` out of the match.
         self.ipv4RE = Self.mustCompile(
             #"(?<![\w.\-])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"#
@@ -212,7 +225,13 @@ final class DiagnosticRedactor {
         if redactSerials {
             out = replaceMatches(serialRE, in: out) { g in self.placeholder("serial", g[0] ?? "") }
         }
+        out = replaceMatches(syncFolderRE, in: out) { g in
+            (g[1] ?? "") + (g[2] ?? "") + self.placeholder("org", g[3] ?? "")
+        }
         if redactUsernames {
+            if let otherHomeRE {
+                out = replaceMatches(otherHomeRE, in: out) { _ in "~" }
+            }
             out = replaceMatches(homePathRE, in: out) { g in
                 (g[1] ?? "") + self.placeholder("user", g[2] ?? "")
             }
@@ -345,12 +364,17 @@ final class DiagnosticRedactor {
         let kept = Set(literals.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
             .filter { $0.count >= minLength }
             .sorted { $0.count != $1.count ? $0.count > $1.count : $0 < $1 }
+        // A name that is a log word is left in the `[marker]` a line starts with: Run History
+        // and the failure explainer read it.
         return kept.isEmpty ? nil : mustCompile(
-            "(?<![A-Za-z0-9-])(?:"
+            "(?<![A-Za-z0-9-])(?!(?<=^\\[)(?:" + leadingMarkers + ")\\])(?:"
                 + kept.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
                 + ")(?![A-Za-z0-9-])",
-            [.caseInsensitive])
+            [.caseInsensitive, .anchorsMatchLines])
     }
+
+    /// The `[marker]` words a run log line starts with.
+    static let leadingMarkers = "info|ok|warn|error|fail|fatal|skip|plan|partial|debug"
 
     /// Harvest PII literals from `<dataDir>` JSON and compile per-category
     /// alternation regexes so the same identifiers are redacted from free text
@@ -550,7 +574,7 @@ final class DiagnosticRedactor {
         return patterns
     }
 
-    private static func mustCompile(
+    static func mustCompile(
         _ pattern: String, _ options: NSRegularExpression.Options = []
     ) -> NSRegularExpression {
         guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else {
@@ -1036,9 +1060,11 @@ enum DiagnosticBundleService {
         guard let url = sources.legacyCleanupLog,
               FileManager.default.fileExists(atPath: url.path) else { return [] }
         let arcname = LegacyResidueLog.fileName
-        guard let data = (try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024))?.data else {
+        guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
             return [.skipped(path: arcname, reason: "could not read log")]
         }
+        let data = redact
+            ? BoundedFile.wholeLines(tail.data, truncated: tail.truncated) : tail.data
         var content = String(decoding: data, as: UTF8.self)
         if redact {
             content = hidingLegacyLabelProfiles(in: content)
@@ -1088,18 +1114,23 @@ enum DiagnosticBundleService {
         for case let url as URL in enumerator { urls.append(url) }
         urls.sort { $0.path < $1.path }
         var entries: [ManifestEntry] = []
+        var taken: Set<String> = []
         for url in urls {
             let values = try? url.resourceValues(forKeys: Set(keys))
             if values?.isSymbolicLink == true { continue }
             guard values?.isRegularFile == true else { continue }
             if let mtime = values?.contentModificationDate, mtime < cutoff { continue }
             let relative = relativePath(of: url, under: logsDir)
-            let arcname = "logs/\(redactor?.redactWorkspaceNames(in: relative) ?? relative)"
+            let arcname = unused("logs/" + relative.split(separator: "/")
+                .map { entryName(String($0), redactor: redactor) }.joined(separator: "/"),
+                in: &taken)
             // The tail of a log past the limit, as Run History reads it, not a skipped file.
-            guard let data = (try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024))?.data else {
+            guard let tail = try? BoundedFile.readTail(url, limit: 5 * 1024 * 1024) else {
                 entries.append(.skipped(path: arcname, reason: "could not read log"))
                 continue
             }
+            let data = redactor == nil
+                ? tail.data : BoundedFile.wholeLines(tail.data, truncated: tail.truncated)
             var content = String(decoding: data, as: UTF8.self)
             // Same chain as LogRedactor.redactedForSharing, so shared and bundled logs match.
             if let redactor { content = redactor.redactText(LogRedactor.redact(content)) }
@@ -1127,8 +1158,10 @@ enum DiagnosticBundleService {
         let summaries = FileManager.sortedBySnapshotAge(selectable, newestFirst: true) { $0 }
             .prefix(limit)
         var entries: [ManifestEntry] = []
+        var taken: Set<String> = []
         for url in summaries {
-            let arcname = "summaries/\(url.lastPathComponent)"
+            let arcname = unused(
+                "summaries/" + entryName(url.lastPathComponent, redactor: redactor), in: &taken)
             if isSymlink(url) {
                 entries.append(.skipped(path: arcname, reason: "symlink — skipped"))
                 continue
@@ -1316,7 +1349,7 @@ enum DiagnosticBundleService {
     private static func collectWorkspaceTree(
         root: URL, name: String, into staging: URL, redactor: DiagnosticRedactor?
     ) throws -> [ManifestEntry] {
-        var content = buildWorkspaceTree(root: root, name: name, maxDepth: 3)
+        var content = buildWorkspaceTree(root: root, name: name, maxDepth: 3, redactor: redactor)
         if let redactor { content = redactor.redactText(content) }
         try writeText(content, to: staging.appendingPathComponent("workspace_tree.txt"))
         return [.file(
@@ -1449,6 +1482,28 @@ enum DiagnosticBundleService {
         try data.write(to: url, options: .atomic)
     }
 
+    /// `name`, or `name-2`, `name-3`, ... when an entry already has it (the staging volume may
+    /// ignore case): two names whose secrets redact to one word must not overwrite each other.
+    private static func unused(_ name: String, in taken: inout Set<String>) -> String {
+        var candidate = name
+        var number = 1
+        while !taken.insert(candidate.lowercased()).inserted {
+            number += 1
+            candidate = "\(name)-\(number)"
+        }
+        return candidate
+    }
+
+    /// A data-folder name as a redacted bundle's entry and manifest carry it: one placeholder for
+    /// a name with a hidden character (see `treeName`), else the name through the text rules.
+    private static func entryName(_ name: String, redactor: DiagnosticRedactor?) -> String {
+        guard let redactor else { return name }
+        if ConfigSchema.hasHiddenCharacters(name) {
+            return redactor.placeholderText(for: name, category: "file")
+        }
+        return redactor.redactText(name)
+    }
+
     private static func relativePath(of url: URL, under base: URL) -> String {
         let basePath = base.standardizedFileURL.path
         let fullPath = url.standardizedFileURL.path
@@ -1476,20 +1531,30 @@ enum DiagnosticBundleService {
     /// Build a depth-capped indented tree. Line 1 is the workspace basename
     /// only — never an absolute path. Files are sorted; dirs sorted for
     /// determinism. Mirrors the Python `_bundle_collect_workspace_tree` shape.
-    static func buildWorkspaceTree(root: URL, name: String, maxDepth: Int) -> String {
+    static func buildWorkspaceTree(
+        root: URL, name: String, maxDepth: Int, redactor: DiagnosticRedactor? = nil
+    ) -> String {
         var lines = ["\(name)/"]
-        walkTree(root, depth: 0, maxDepth: maxDepth, lines: &lines)
+        walkTree(root, depth: 0, maxDepth: maxDepth, lines: &lines, redactor: redactor)
         return lines.joined(separator: "\n")
     }
 
     /// A name from the data folder, which another Mac writes, as one line: a break in it would
-    /// otherwise start a forged line in the tree.
-    private static func treeName(_ name: String) -> String {
-        ConfigSchema.fullDisplayText(name).text
+    /// otherwise start a forged line in the tree. A name with a break, or another character
+    /// `fullDisplayText` removes, is one placeholder when the bundle is redacted: a rule run on the
+    /// name as written takes the character for a boundary and redacts part of a token, and
+    /// dropping the character then joins the rest back on (`token=abcdefgh\nijklmnop`). Any
+    /// other name is left for the pass over the whole tree.
+    private static func treeName(_ name: String, redactor: DiagnosticRedactor?) -> String {
+        if let redactor, ConfigSchema.hasHiddenCharacters(name) {
+            return redactor.placeholderText(for: name, category: "file")
+        }
+        return ConfigSchema.fullDisplayText(name).text
     }
 
     private static func walkTree(
-        _ dir: URL, depth: Int, maxDepth: Int, lines: inout [String]
+        _ dir: URL, depth: Int, maxDepth: Int, lines: inout [String],
+        redactor: DiagnosticRedactor?
     ) {
         let keys: [URLResourceKey] = [.isDirectoryKey]
         guard let contents = try? FileManager.default.contentsOfDirectory(
@@ -1503,20 +1568,22 @@ enum DiagnosticBundleService {
         let files = contents.filter { !isDir($0) }
             .map { $0.lastPathComponent }.sorted()
         for file in files {
-            lines.append(String(repeating: "  ", count: depth + 1) + treeName(file))
+            lines.append(
+                String(repeating: "  ", count: depth + 1) + treeName(file, redactor: redactor))
         }
         for child in dirs {
             let childDepth = depth + 1
             if childDepth > maxDepth { continue }
             lines.append(String(repeating: "  ", count: childDepth)
-                + treeName(child.lastPathComponent) + "/")
+                + treeName(child.lastPathComponent, redactor: redactor) + "/")
             // A CSV folder's file names are EA names, which the config reduction removes.
             if ReportLibrary.isCSVFolder(child) {
                 let count = (try? FileManager.default.contentsOfDirectory(atPath: child.path).count) ?? 0
                 lines.append(String(repeating: "  ", count: childDepth + 1) + "\(count) files")
                 continue
             }
-            walkTree(child, depth: childDepth, maxDepth: maxDepth, lines: &lines)
+            walkTree(
+                child, depth: childDepth, maxDepth: maxDepth, lines: &lines, redactor: redactor)
         }
     }
 

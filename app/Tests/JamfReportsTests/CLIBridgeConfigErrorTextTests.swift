@@ -1,0 +1,140 @@
+import XCTest
+@testable import JamfReports
+
+/// The run log is read by the other Macs on a shared workspace, so a line about a config.yaml
+/// that did not load names the reason and not the file's path, whatever the reason is.
+@MainActor
+final class CLIBridgeConfigErrorTextTests: XCTestCase {
+    private final class LineBox: @unchecked Sendable { var value: [String] = [] }
+
+    private nonisolated(unsafe) var root: URL!
+    private let fileManager = FileManager.default
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-config-error-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        root = folder
+        setenv("JRC_TEST_WORKSPACES_ROOT", folder.path, 1)
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try super.tearDownWithError()
+    }
+
+    private enum Shape: CaseIterable {
+        case tooLarge, folder, symbolicLink, hardLink, notUTF8
+    }
+
+    private func plant(_ shape: Shape, in workspace: URL) throws {
+        let config = workspace.appendingPathComponent("config.yaml")
+        switch shape {
+        case .tooLarge:
+            try Data(repeating: 0x23, count: ConfigLoader.maxConfigBytes + 1).write(to: config)
+        case .folder:
+            try fileManager.createDirectory(at: config, withIntermediateDirectories: false)
+        case .symbolicLink:
+            let target = workspace.appendingPathComponent("elsewhere.yaml")
+            try "jamf_cli:\n  profile: other\n".write(to: target, atomically: true, encoding: .utf8)
+            try fileManager.createSymbolicLink(at: config, withDestinationURL: target)
+        case .hardLink:
+            try "jamf_cli:\n  profile: other\n".write(to: config, atomically: true, encoding: .utf8)
+            try fileManager.linkItem(at: config, to: workspace.appendingPathComponent("second.yaml"))
+        case .notUTF8:
+            try Data([0xFF, 0xFE, 0xFD, 0x00]).write(to: config)
+        }
+    }
+
+    func testTheLineForAConfigThatDoesNotLoadWhenTheProfileIsRecordedNamesNoPath() async throws {
+        for (index, shape) in Shape.allCases.enumerated() {
+            let profile = "shape\(index)"
+            let workspace = root.appendingPathComponent(profile, isDirectory: true)
+            try fileManager.createDirectory(at: workspace, withIntermediateDirectories: true)
+            try plant(shape, in: workspace)
+
+            let lines = LineBox()
+            do {
+                try await CLIBridge().ensureWorkspace(profile: profile) { lines.value.append($0.text) }
+            } catch {
+                // What the caller does with the refusal is not under test, only the log line.
+            }
+            let line = try XCTUnwrap(
+                lines.value.first { $0.contains("could not update jamf_cli.profile") },
+                "\(shape): \(lines.value)")
+            let reason = line.replacingOccurrences(
+                of: "[error] could not update jamf_cli.profile in config.yaml: ", with: "")
+            XCTAssertNotEqual(reason, line, "\(shape): \(line)")
+            XCTAssertFalse(line.contains(root.lastPathComponent), "\(shape): \(line)")
+            XCTAssertFalse(line.contains(NSTemporaryDirectory()), "\(shape): \(line)")
+            XCTAssertFalse(reason.contains("/"), "\(shape): \(line)")
+        }
+    }
+
+    /// The same for the record of a command line run that failed on its config.yaml.
+    func testTheRecordOfAFailedCommandRunNamesNoConfigPath() async throws {
+        let workspace = try makeWorkspace("cli-run")
+        let label = CLIRunSignals.cliLabel(
+            workspace: try XCTUnwrap(WorkspaceID("cli-run")), kind: .generate)
+        let recorder = try XCTUnwrap(ScheduledRunRecorder(workspace: workspace, label: label))
+        let signals = CLIRunSignals(
+            profile: "cli-run", workspace: workspace, config: nil, mode: .jamfCLIOnly,
+            kind: .generate, recorder: recorder, honesty: CollectHonestyWatcher(),
+            fallbackNotify: nil)
+
+        await signals.finishFailure(ConfigLoader.LoadError.notRegularFile(
+            workspace.appendingPathComponent("config.yaml")))
+
+        assertNoPath(in: try String(contentsOf: recorder.logURL, encoding: .utf8))
+    }
+
+    /// The same for the record of an in-app collect that threw on its config.yaml.
+    func testTheRecordOfAFailedAppCollectNamesNoConfigPath() async throws {
+        let workspace = try makeWorkspace("app-run")
+        let config = workspace.appendingPathComponent("config.yaml")
+
+        do {
+            _ = try await WorkspaceStore.recordingCollect(
+                profile: "app-run", honesty: CollectHonestyWatcher()
+            ) { _ in throw ConfigLoader.LoadError.fileTooLarge(config, bytes: 9_999_999) }
+            XCTFail("the error is rethrown")
+        } catch {}
+
+        let logs = workspace.appendingPathComponent("automation/logs")
+        let file = try XCTUnwrap(
+            fileManager.contentsOfDirectory(at: logs, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "log" })
+        assertNoPath(in: try String(contentsOf: file, encoding: .utf8))
+    }
+
+    /// `logText` keeps the file's path for every reason but a link, so no log or run record uses
+    /// it: they say `unreadableText`, which names no path.
+    func testNoCallerOutsideTheLoaderSpellsTheReasonWithLogText() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports")
+        let files = try XCTUnwrap(
+            fileManager.enumerator(at: sources, includingPropertiesForKeys: nil))
+        var users: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            if try String(contentsOf: url, encoding: .utf8).contains("ConfigLoader.logText(") {
+                users.append(url.lastPathComponent)
+            }
+        }
+        XCTAssertEqual(users.sorted(), [])
+    }
+
+    private func makeWorkspace(_ name: String) throws -> URL {
+        let workspace = root.appendingPathComponent(name, isDirectory: true)
+        try fileManager.createDirectory(at: workspace, withIntermediateDirectories: true)
+        return workspace
+    }
+
+    private func assertNoPath(in log: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(log.contains("[error]"), log, file: file, line: line)
+        XCTAssertFalse(log.contains(root.lastPathComponent), log, file: file, line: line)
+        XCTAssertFalse(log.contains(NSTemporaryDirectory()), log, file: file, line: line)
+    }
+}

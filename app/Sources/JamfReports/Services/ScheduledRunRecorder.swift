@@ -122,6 +122,9 @@ final class ScheduledRunRecorder: Sendable {
     private let state = Mutex(State())
     private let started: Date
     private let label: String
+    /// Hidden in each line, since every Mac on a shared workspace reads the record. A login added
+    /// during a run is hidden from the next run.
+    private let logins: RunRecordLogins
 
     /// Returns nil when the label is not a valid LaunchAgent label, when the workspace is a link
     /// into shared storage, when the automation directories cannot be created, or when the log
@@ -135,6 +138,7 @@ final class ScheduledRunRecorder: Sendable {
         guard LaunchAgentWriter.isValidLabel(label) else { return nil }
         self.started = now
         self.label = label
+        self.logins = RunRecordLogins(workspace: workspace)
 
         // First, before any folder is made or re-moded: the run's own workspace setup refuses a
         // linked workspace too, but it runs after this record is opened.
@@ -194,7 +198,10 @@ final class ScheduledRunRecorder: Sendable {
         let flat = text.replacingOccurrences(of: #"\p{Cc}"#, with: " ", options: .regularExpression)
         // The log syncs on a shared workspace and may be tailed into a SIEM, so credentials
         // are scrubbed at write time, not only when Run History displays the line.
-        let data = (LogRedactor.redact(flat) + "\n").data(using: .utf8)
+        let shown = LogRedactor.redact(flat)
+        // The footer and the refusal line are read by their exact text.
+        let kept = RunFooter.parse(shown) != nil || shown == Self.refusedLine
+        let data = ((kept ? shown : logins.hiding(in: shown)) + "\n").data(using: .utf8)
         state.withLock { state in
             guard let handle = state.handle else {
                 if !state.hasWarnedHandleGone {

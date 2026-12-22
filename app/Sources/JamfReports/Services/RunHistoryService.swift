@@ -93,8 +93,9 @@ enum RunHistoryService {
         guard let (data, truncated) = try? BoundedFile.readTail(url, limit: maxBytes) else {
             return []
         }
-        guard let text = String(data: data, encoding: .utf8) ??
-                         String(data: data, encoding: .isoLatin1) else { return [] }
+        let whole = BoundedFile.wholeLines(data, truncated: truncated)
+        guard let text = String(data: whole, encoding: .utf8) ??
+                         String(data: whole, encoding: .isoLatin1) else { return [] }
 
         var lines: [CLIBridge.LogLine] = []
         if truncated {
@@ -227,7 +228,8 @@ enum RunHistoryService {
     /// A `[partial]` line in a run's log tail: the one signal Run History and the schedule list
     /// both read. The recorder writes the log; no file a peer can write overrides it.
     static func isPartialRun(logTailText: String) -> Bool {
-        logTailText.contains("[partial]")
+        logTailText.components(separatedBy: "\n")
+            .contains { $0.drop(while: \.isWhitespace).hasPrefix("[partial]") }
     }
 
 }

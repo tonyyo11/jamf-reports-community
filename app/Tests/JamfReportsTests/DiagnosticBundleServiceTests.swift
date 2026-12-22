@@ -933,6 +933,31 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         XCTAssertEqual(entry.redacted, true)
     }
 
+    /// The cut of an oversize log lands inside a key, so a redacted bundle starts the tail at
+    /// its first whole line.
+    func testLegacyCleanupLogDropsTheLineTheTailCutStartedInside() throws {
+        let workspace = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: workspace.root) }
+        let staging = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: staging) }
+        let log = workspace.root.appendingPathComponent("legacy-cleanup.log")
+        let limit = 5 * 1024 * 1024
+        let cutLine = "en=SECRETVALUE1234\n"
+        let rest = String(repeating: "y", count: limit - cutLine.utf8.count - 1) + "\n"
+        try ("first line\ntok" + cutLine + rest).write(to: log, atomically: true, encoding: .utf8)
+        var sources = workspace.sources
+        sources.legacyCleanupLog = log
+
+        _ = try DiagnosticBundleService.stageFiles(
+            sources: sources, into: staging,
+            redactor: DiagnosticRedactor(), options: .init(), now: Date())
+
+        let staged = try String(
+            contentsOf: staging.appendingPathComponent("legacy-cleanup.log"), encoding: .utf8)
+        XCTAssertFalse(staged.contains("SECRETVALUE1234"), String(staged.prefix(80)))
+        XCTAssertTrue(staged.hasPrefix("yyyy"), String(staged.prefix(40)))
+    }
+
     /// The log is per Mac: every profile jamf-cli lists is seeded, with its server.
     func testLegacyCleanupLogHidesAnotherProfileAndItsOnPremHost() throws {
         let workspace = try makeWorkspace()
