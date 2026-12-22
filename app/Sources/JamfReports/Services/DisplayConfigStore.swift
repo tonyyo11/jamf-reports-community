@@ -4,11 +4,18 @@ import Foundation
 /// workspace, absent file or config that does not decode reads as one decimal.
 enum DisplayConfigLoader {
     static func percentFormat(profile: String) -> PercentFormat {
+        readPercentFormat(profile: profile) ?? .standard
+    }
+
+    /// The format config.yaml holds, one decimal where there is no workspace or no file, and nil
+    /// where the file is there but does not load: that is no format at all, which a caller that
+    /// replaces a format it already has keeps the old one for.
+    static func readPercentFormat(profile: String) -> PercentFormat? {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return .standard }
-        guard let config = ConfigLoader.loadBestEffort(
-            from: workspace.appendingPathComponent("config.yaml"),
-            defaultsEffect: "percentages show one decimal") else { return .standard }
-        return config.percentFormat
+        let url = workspace.appendingPathComponent("config.yaml")
+        guard ConfigLoader.isPresent(url) else { return .standard }
+        return ConfigLoader.loadBestEffort(
+            from: url, defaultsEffect: "percentages show one decimal")?.percentFormat
     }
 }
 

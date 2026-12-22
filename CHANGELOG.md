@@ -759,6 +759,9 @@ versions in this repository map to git tags.
 - When a workspace on a local disk has a `config.yaml` that cannot be read, the Backups screen, Config Doctor and the run log now say the workspace is treated as shared until the file reads, as the app does, instead of calling it a shared workspace, and Config Doctor no longer asks you to move Jamf Pro backups off a shared folder for it.
 - A shared workspace whose `config.yaml` stops naming a Jamf product no longer shows a product change in Config Doctor: this Mac keeps the product it pinned, so a Confirm can no longer empty it and let the next product a peer names pass as a first sight.
 - A `thresholds.stale_device_days` above 3650 (ten years) is read as 3650 by every screen and report, and Config Doctor names it and the value the app uses; a negative value works as it did, down to -3650.
+- A Notifications save that was refused (another Mac changed the settings since the card read them) keeps its message when the card reloads for another workspace or you leave the screen, and shows it for the workspace it was made for, until a later save for that workspace goes through.
+- On Customize, the message from a save that landed only in part now shows only for the workspace it was made for, and a reload after another Mac changed the file no longer drops the note about the part that was saved.
+- When `config.yaml` cannot be read, after a partly saved Customize Apply or when the Config screen or another Mac's change reloads it, percentages on the screens keep the format they showed for that workspace instead of switching to one decimal, and Customize's percentage setting shows that format. A different workspace whose file cannot be read still starts at one decimal.
 
 ## [2.12.0] - 2026-11-23
 
