@@ -1536,27 +1536,38 @@ extension WorkspaceStore {
     /// skip is not only a log line: one failed "Background refresh" record per workspace per
     /// local day (the catch-up claims its day in memory only, so a relaunch would repeat it).
     /// Fixed words, no path: the log is kept in the workspace folder, which can be shared
-    /// storage. A record that could not be written leaves no stamp, so the next pass tries again.
+    /// storage. The day stamp stays on this Mac, as the failure cards' does: in the workspace it
+    /// would be one stamp for every Mac that shares it, and a peer could plant one to silence
+    /// this Mac's only visible notice. The stamp waits for the status file Run History lists by,
+    /// so a record that could not be opened or written leaves no stamp and the next pass tries
+    /// again.
     nonisolated private static func recordSkippedCatchUp(
         profile: String, cause: SharedConfigPin.AutomaticRunPin.NotHeld, now: Date
     ) {
         let day = SummaryJSONParser.dateFormatter.string(from: now)
-        guard let workspace = ProfileService.workspaceURL(for: profile),
-              !catchUpHeldMarker.isStamped(day, in: workspace) else { return }
+        let stamps = AppSupport.directory()
+            .appendingPathComponent("catch-up-held", isDirectory: true)
+            .appendingPathComponent(ProfileName.labelComponent(profile), isDirectory: true)
+        guard !catchUpHeldMarker.isStamped(day, in: stamps),
+              let workspace = ProfileService.workspaceURL(for: profile),
+              let recorder = ScheduledRunRecorder(
+                workspace: workspace, label: appRefreshRunLabel, now: now) else { return }
+        // After the record is open, sparing it: a workspace the recorder refused loses no log.
         if let logs = try? WorkspacePaths.runHistoryDir(for: profile) {
             ScheduledRunRecorder.pruneRunLogs(
-                in: logs, keep: keptAppRefreshRuns - 1, label: appRefreshRunLabel)
+                in: logs, keep: keptAppRefreshRuns - 1, label: appRefreshRunLabel,
+                sparing: recorder.logURL)
         }
-        guard let recorder = ScheduledRunRecorder(
-            workspace: workspace, label: appRefreshRunLabel, now: now) else { return }
         recorder.record(
             """
             [error] catch-up: not collected today: \(cause.summary). A shared workspace's \
-            webhook and Protect login wait for a first look on this Mac, so the daily catch-up \
-            leaves it alone until that look is saved; it is tried again at the next day's catch-up.
+            webhook and Protect login wait for a first look at its settings, so the daily \
+            catch-up leaves it alone until that look is saved; it is tried again at the next \
+            day's catch-up.
             """)
         recorder.finish(outcome: .failed, exitCode: 1)
-        catchUpHeldMarker.stamp(day: day, in: workspace)
+        guard FileManager.default.fileExists(atPath: recorder.statusURL.path) else { return }
+        catchUpHeldMarker.stamp(day: day, in: stamps)
     }
 
     /// True when the collect was refused, which is standing down rather than a failure.

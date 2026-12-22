@@ -662,17 +662,19 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             /// The first pin could not be written; `detail` is the write error, which can name a
             /// folder on this Mac, so it goes to the private log and nowhere else.
             case couldNotSave(detail: String)
-            /// config.yaml cannot be read yet, so no first pin was written.
-            case configUnreadable
+            /// config.yaml cannot be read, so no first pin was written. `reason` is
+            /// `ConfigLoader.unreadableText`: English, with no path.
+            case configUnreadable(reason: String)
 
             /// Fixed words with no path, fit for a Run History log kept in the workspace folder
             /// (which can be shared storage).
             var summary: String {
                 switch self {
                 case .couldNotSave:
-                    "this Mac could not save its first look at the workspace's settings"
-                case .configUnreadable:
-                    "config.yaml could not be read yet"
+                    "the Mac running the catch-up could not save its first look at the "
+                        + "workspace's settings"
+                case .configUnreadable(let reason):
+                    reason
                 }
             }
 
@@ -696,7 +698,9 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard !result.isLocal, case .absent = stored else { return .ready }
         // No first pin is written for a config.yaml nobody can read, and it can become readable
         // before the collect's own check, which would write a person's first pin.
-        if result.unreadableConfig != nil { return .notHeld(.configUnreadable) }
+        if let unreadable = result.unreadableConfig {
+            return .notHeld(.configUnreadable(reason: ConfigLoader.unreadableText(for: unreadable)))
+        }
         return .notHeld(.couldNotSave(detail: result.notes.first ?? "no pin on this Mac"))
     }
 
