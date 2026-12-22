@@ -15,6 +15,8 @@ struct ServerHealth: Sendable, Equatable {
         case lapsPending(Int)
         case accounts(Accounts)
         case apiClients(APIClients)
+        /// The mass-action log as counts of action type by status (opt-in).
+        case actionLogs(ActionLogs)
         /// One management-settings group's saved values (`ManagementSettings`).
         case settings(ManagementSettings.Values)
         /// The enrollment safety net's device list or prestage scope (`EnrollmentSafetyNet`).
@@ -72,6 +74,52 @@ struct ServerHealth: Sendable, Equatable {
         /// Clients with no readable `enabled`; they are in neither the disabled nor the
         /// token count.
         var enabledUnknown: Int = 0
+    }
+
+    /// The Jamf Pro log of mass actions as counts, never a requestor, target or id (opt-in).
+    struct ActionLogs: Sendable, Equatable {
+        static let types = ["DELETE", "WIPE", "LOCK", "UNMANAGE"]
+        /// Jamf's eight action statuses (`ActionLogStatusV1`); a device outcome has no MIXED.
+        static let statuses = ["PENDING", "PROCESSING", "COMPLETED", "FAILED", "MIXED", "CANCELED",
+                               "AWAITING_APPROVAL", "NOT_EXECUTED"]
+        /// Statuses of an action not yet over, counted at any age.
+        static let waiting: Set<String> = ["PENDING", "PROCESSING", "AWAITING_APPROVAL"]
+        /// Finished actions older than this are not counted.
+        static let windowDays = 30
+
+        /// Action type, then status, then how many.
+        let counts: [String: [String: Int]]
+        /// Entries of a type or status this build does not know, or with no readable date.
+        let notRecognised: Int
+
+        /// The reduction writes only buckets that hold a row, so an absent bucket in a snapshot that
+        /// decoded is a measured zero.
+        func count(type: String, status: String) -> Int { counts[type]?[status] ?? 0 }
+        func total(type: String) -> Int { counts[type]?.values.reduce(0, +) ?? 0 }
+        var total: Int { Self.types.map(total(type:)).reduce(0, +) + notRecognised }
+
+        /// The saved document, or nil for one this reader did not write: a type, a status or a
+        /// count it does not know, so a damaged or planted snapshot is "could not be read".
+        static func decode(_ object: Any) -> ActionLogs? {
+            guard let saved = object as? [String: Any],
+                  wholeCount(saved["windowDays"]) == windowDays,
+                  let unknown = wholeCount(saved["notRecognised"]),
+                  let byType = saved["byTypeStatus"] as? [String: Any] else { return nil }
+            var counts: [String: [String: Int]] = [:]
+            // A peer-written count near Int.max would trap the totals; the whole sum is bounded.
+            var sum = unknown
+            for (type, value) in byType {
+                guard types.contains(type), let row = value as? [String: Any] else { return nil }
+                for (status, number) in row {
+                    guard statuses.contains(status), let count = wholeCount(number) else { return nil }
+                    let (next, overflow) = sum.addingReportingOverflow(count)
+                    guard !overflow else { return nil }
+                    sum = next
+                    counts[type, default: [:]][status] = count
+                }
+            }
+            return ActionLogs(counts: counts, notRecognised: unknown)
+        }
     }
 
     /// One opt-in admin-hygiene source: its kind, what it is called on the card and its state.
@@ -212,6 +260,7 @@ struct ServerHealth: Sendable, Equatable {
     static let lapsKind = "laps-pending-rotations"
     static let accountsKind = "admin-accounts"
     static let apiClientsKind = "api-integrations"
+    static let actionLogsKind = ReportEngine.actionLogsKind
 
     /// The Data Sources line under an opt-in source: what it needs and why it is off by default.
     static func optInLabel(_ kind: String) -> String? {
@@ -220,6 +269,8 @@ struct ServerHealth: Sendable, Equatable {
             L("LAPS rotations pending (needs View Local Admin Password, which can also read LAPS passwords)")
         case accountsKind: L("Admin accounts (needs Read Accounts; counts only)")
         case apiClientsKind: L("API clients (needs Read API Integrations; counts only)")
+        case actionLogsKind:
+            L("Action logs (needs View Event Logs and jamf-cli 1.40.0; counts only)")
         default: nil
         }
     }
@@ -234,6 +285,7 @@ struct ServerHealth: Sendable, Equatable {
         case lapsKind: L("LAPS rotations pending")
         case accountsKind: L("Admin accounts")
         case apiClientsKind: L("API clients")
+        case actionLogsKind: L("Action logs")
         case ssoKind: L("the SSO signing certificate")
         case "sso-settings": L("SSO settings")
         case "client-check-in": L("Check-in settings")
@@ -465,6 +517,7 @@ extension ServerHealth {
             case .adeSyncs(let syncs): text = adeSyncsText(syncs)
             case .lapsPending(let count): text = count == 0 ? L("None pending") : "\(count)"
             case .accounts, .apiClients: text = figuresText(fact)
+            case .actionLogs(let figure): text = actionLogsText(figure)
             case .settings, .enrollment: text = ""
             }
             return stale.map { text + " " + L("(as of \(Self.day($0)), no longer measured)") }
@@ -497,13 +550,53 @@ extension ServerHealth {
             }
             return rows
         case .lapsPending(let count): return [(sourceName(lapsKind), count)]
-        case .credential, .notifications, .licences, .adeSyncs, .settings, .enrollment: return []
+        case .credential, .notifications, .licences, .adeSyncs, .settings, .enrollment,
+             .actionLogs: return []
         }
     }
 
     /// "Total: 12 · Full access, local: 3 · ...".
     static func figuresText(_ fact: Fact) -> String {
         figures(of: fact).map { "\($0.label): \($0.count)" }.joined(separator: " · ")
+    }
+
+    /// "12 in the last 30 days", or "No action logs in the last 30 days": a measured zero.
+    static func actionLogsText(_ figure: ActionLogs) -> String {
+        figure.total == 0
+            ? L("No action logs in the last 30 days") : L("\(figure.total) in the last 30 days")
+    }
+
+    /// The newest `pro action-logs list` snapshot, with its date and whether the kind has
+    /// failed or aged since.
+    static func loadActionLogs(
+        dataDir: URL, now: Date = Date(), maxAgeHours: Int? = nil
+    ) -> (FactState, asOf: Date?) {
+        loadFact(kind: actionLogsKind, dataDir: dataDir, now: now, maxAgeHours: maxAgeHours) {
+            object, landed in
+            ActionLogs.decode(object).map { .value(.actionLogs($0), stale: landed) }
+        }
+    }
+
+    /// What the Action Logs tab says when it has no counts. A refusal is a missing privilege or,
+    /// since the API turns a request made in a site context away, a login limited to some
+    /// sites; the stored site verdict says which, and an unjudged one names both.
+    static func actionLogsStateText(_ state: FactState, siteScope: SiteScope) -> String {
+        switch state {
+        case .notCollected:
+            return L("Not collected yet. It needs jamf-cli 1.40.0 or later and a classic Jamf Pro login, not a Platform API profile.")
+        case .notPermitted(let named):
+            let names = named.isEmpty ? ["View Event Logs"] : named
+            switch siteScope {
+            case .limited:
+                return L("Not available: this login is limited to some sites, and action logs need a full administrator with View Event Logs.")
+            case .unknown:
+                return L("Not permitted: \(privilegeText(names)), or this login is limited to some sites, which action logs refuse. jamf-cli does not say which.")
+            case .whole, .notApplicable:
+                return text(for: .notPermitted(names))
+            }
+        default:
+            return text(for: state)
+        }
     }
 
     /// "1 of 3 failing", "None failing", or "No ADE instances".

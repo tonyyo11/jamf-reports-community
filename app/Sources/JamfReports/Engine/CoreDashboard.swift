@@ -162,6 +162,8 @@ struct CoreDashboard: Sendable {
             (SheetID.deploymentHealth.rawValue, writeDeploymentHealth),
             // --- Management settings (last core tab; EA and Charts tabs follow) ---
             (SheetID.managementSettings.rawValue, writeManagementSettings),
+            // --- Action logs (opt-in; written only when switched on in Data Sources) ---
+            (SheetID.actionLogs.rawValue, writeActionLogs),
         ]
         // --- Protect (sheets 35–40, optional) ---
         return leading + protectSheetPlan + trailing
@@ -3888,6 +3890,9 @@ struct CoreDashboard: Sendable {
             "Management Settings": "The server's SSO, check-in, re-enrollment and log "
                 + "retention settings as Jamf Pro reports them, with when each group last "
                 + "changed, and its restricted-software record count; not judged.",
+            "Action Logs": "How many mass actions (delete, wipe, lock, unmanage) Jamf Pro "
+                + "logged in the last 30 days, by type and status, with waiting actions of "
+                + "any age; counts only, no names. Off until switched on in Data Sources.",
             "Compliance Trend": "Historical band counts per snapshot date for the "
                 + "primary configured baseline.",
             "Fleet Drift": "Macs that joined or left, changed macOS, or became or stopped being "

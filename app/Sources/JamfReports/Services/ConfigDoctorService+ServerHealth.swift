@@ -95,7 +95,7 @@ extension ConfigDoctorService {
                 id: "server_health.opt_in_unknown", severity: .warn,
                 title: L("jamf_cli.collect_opt_in is not used as written"),
                 detail: problems.joined(separator: "\n"),
-                hint: L("Turn sources on with the switches on Data Sources, or list laps-pending-rotations, admin-accounts or api-integrations.")))
+                hint: L("Turn sources on with the switches on Data Sources, or list laps-pending-rotations, admin-accounts, api-integrations or action-logs.")))
         }
         let optedIn = SharedConfigPin.collectOptIn(
             configured: config.jamfCli?.collectOptIn, profile: profile)

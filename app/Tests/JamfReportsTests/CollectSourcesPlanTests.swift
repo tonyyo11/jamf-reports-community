@@ -359,7 +359,7 @@ final class CollectSourcesPlanTests: XCTestCase {
         func state(_ kind: String, optIn: [String] = [], drifted: Bool = false)
             -> (reason: String?, control: Plan.SourceSwitch, changed: Bool) {
             var inputs = Plan.Inputs(product: .jamfPro, profile: "prod")
-            inputs.installedVersion = "1.38.0"
+            inputs.installedVersion = "1.40.0"
             inputs.optInList = optIn
             inputs.optInDrifted = drifted
             // The file lists every opt-in kind while a peer's addition waits.

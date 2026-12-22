@@ -73,6 +73,8 @@ enum SheetID: String, Sendable, CaseIterable {
     case deploymentHealth    = "Deployment Health"
     // SSO, check-in, re-enrollment, log retention and restricted-software count (2.13 amendment)
     case managementSettings  = "Management Settings"
+    // The mass-action log, opt-in (`action-logs`, jamf-cli 1.40.0)
+    case actionLogs          = "Action Logs"
 }
 
 /// Logical HTML section identifiers.

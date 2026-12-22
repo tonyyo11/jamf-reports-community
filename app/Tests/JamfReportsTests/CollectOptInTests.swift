@@ -97,6 +97,17 @@ final class CollectOptInTests: XCTestCase {
         XCTAssertEqual(try effective(on: macA), ["admin-accounts", "laps-pending-rotations"])
     }
 
+    /// Matrix row 20: action logs go through the same pin as the admin-hygiene sources.
+    func testActionLogsFollowTheSamePin() throws {
+        try write("[action-logs]")
+        XCTAssertEqual(try effective(on: macA), [], "a peer's addition waits for a confirm")
+        XCTAssertTrue(drifted(on: macA))
+        try confirm(on: macA)
+        XCTAssertEqual(try effective(on: macA), ["action-logs"])
+        try write("[]")
+        XCTAssertEqual(try effective(on: macA), [], "a removal applies at once")
+    }
+
     func testAPeerRemovingASourceTurnsItOffAtOnceWithNoConfirm() throws {
         try write("[admin-accounts, api-integrations]")
         try confirm(on: macA)
@@ -285,6 +296,18 @@ final class CollectOptInTests: XCTestCase {
             profile: profile, config: try ConfigLoader.load(from: configURL))
         XCTAssertEqual(rows.map(\.id), ["server_health.opt_in_unknown"])
         XCTAssertTrue(rows[0].detail.contains("not a list"))
+    }
+
+    func testDoctorKnowsActionLogsAndNamesItInTheHint() throws {
+        try write("[action-logs]", shared: false)
+        XCTAssertEqual(ConfigDoctorService.optInRows(
+            profile: profile, config: try ConfigLoader.load(from: configURL)).map(\.id), [],
+            "a listed source of this build is not unknown")
+        try write("[typo-source]", shared: false)
+        let rows = ConfigDoctorService.optInRows(
+            profile: profile, config: try ConfigLoader.load(from: configURL))
+        let unknown = try XCTUnwrap(rows.first { $0.id == "server_health.opt_in_unknown" })
+        XCTAssertTrue(unknown.hint?.contains("action-logs") == true, "\(String(describing: unknown.hint))")
     }
 
     func testDoctorWarnsAboutTheLAPSPrivilegeOnlyWhileLAPSIsOn() throws {

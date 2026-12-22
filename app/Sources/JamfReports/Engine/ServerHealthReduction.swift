@@ -18,6 +18,7 @@ enum ServerHealthReduction {
         case "laps-pending-rotations": return lapsPending(object)
         case "admin-accounts": return accounts(object, now: now)
         case "api-integrations": return apiClients(object)
+        case ServerHealth.actionLogsKind: return actionLogs(object, now: now)
         case "log-flushing": return logRetention(object)
         case ReportEngine.patchTitleConfigurationsKind: return patchTitles(object)
         case ReportEngine.adeDevicesKind: return adeDevices(object)
@@ -191,6 +192,44 @@ extension ServerHealthReduction {
             }
         }
         return try? JSONSerialization.data(withJSONObject: counts)
+    }
+
+    /// The mass-action log as `{capturedAt, windowDays, byTypeStatus, notRecognised}`: a row is
+    /// read for `actionType`, `status` and (for a finished action) `createdTime`, and no further,
+    /// so no requestor, target, device name or id is ever held. A finished action counts only
+    /// inside the window, cut from `now`; a waiting one counts at any age, so the oldest open
+    /// action is never cut. A row of a type or status this build does not know, a finished one with
+    /// no readable `createdTime` and an entry that is not a record count as not recognised.
+    fileprivate static func actionLogs(_ object: Any, now: Date) -> Data? {
+        guard let rows = ReportEngine.listRows(of: object) else { return nil }
+        // A list with entries and no record among them is not an action log, so nothing is saved.
+        if !rows.isEmpty, !rows.contains(where: { $0 is [String: Any] }) { return nil }
+        let cutoff = now.addingTimeInterval(-Double(ServerHealth.ActionLogs.windowDays) * 86_400)
+        var counts: [String: [String: Int]] = [:]
+        var notRecognised = 0
+        for entry in rows {
+            guard let row = entry as? [String: Any],
+                  let type = row["actionType"] as? String,
+                  ServerHealth.ActionLogs.types.contains(type),
+                  let status = row["status"] as? String,
+                  ServerHealth.ActionLogs.statuses.contains(status) else {
+                notRecognised += 1
+                continue
+            }
+            if !ServerHealth.ActionLogs.waiting.contains(status) {
+                guard let created = (row["createdTime"] as? String).flatMap(ISO8601Time.parse) else {
+                    notRecognised += 1
+                    continue
+                }
+                if created < cutoff { continue }
+            }
+            counts[type, default: [:]][status, default: 0] += 1
+        }
+        let saved: [String: Any] = [
+            "capturedAt": ISO8601Time.string(now), "windowDays": ServerHealth.ActionLogs.windowDays,
+            "byTypeStatus": counts, "notRecognised": notRecognised,
+        ]
+        return try? JSONSerialization.data(withJSONObject: saved)
     }
 
     /// Jamf prints `yyyy-MM-ddTHH:mm:ss` with no zone; read as UTC, so every Mac agrees.
