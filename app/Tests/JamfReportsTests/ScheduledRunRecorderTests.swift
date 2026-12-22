@@ -333,6 +333,26 @@ final class ScheduledRunRecorderTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: recorder.statusURL.path))
     }
 
+    /// The log's name can be guessed to the second, so a link planted there is not followed.
+    func testALinkPlantedAtTheLogNameIsNotWrittenThrough() throws {
+        let workspace = try makeWorkspace()
+        let logs = workspace.appendingPathComponent("automation/logs", isDirectory: true)
+        try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+        let outside = FileManager.default.temporaryDirectory
+            .appendingPathComponent("recorder-outside-\(UUID().uuidString)")
+        try Data("untouched".utf8).write(to: outside)
+        addTeardownBlock { try? FileManager.default.removeItem(at: outside) }
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let name = "\(label).\(ScheduledRunRecorder.timestamp(from: now)).log"
+        try FileManager.default.createSymbolicLink(
+            at: logs.appendingPathComponent(name), withDestinationURL: outside)
+
+        let recorder = ScheduledRunRecorder(workspace: workspace, label: label, now: now)
+        recorder?.record("a line")
+
+        XCTAssertEqual(try String(contentsOf: outside, encoding: .utf8), "untouched")
+    }
+
     // MARK: - Stale status removal on write failure (Fix 5b)
 
     func testStaleStatusRemovedWhenWriteFails() throws {
