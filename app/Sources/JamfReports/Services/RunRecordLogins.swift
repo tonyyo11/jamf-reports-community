@@ -17,7 +17,8 @@ struct RunRecordLogins: Sendable {
     private static let notAfter = #"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])"#
     private static let anywhere = #"(?<![A-Za-z0-9_-])(?<![A-Za-z0-9]\.)"#
     private static let whereNamed = #"(?:(?<=\b(?i:for|as|profile|login) )"#
-        + #"|(?<=\b(?i:profile|login): )|(?<=--profile=)|(?<=-p )|(?<=['"]))"#
+        // jamf-cli also names one inside brackets or parentheses.
+        + #"|(?<=\b(?i:profile|login): )|(?<=--profile=)|(?<=-p )|(?<=['"\[(]))"#
 
     private struct Rule: Sendable {
         let expression: NSRegularExpression

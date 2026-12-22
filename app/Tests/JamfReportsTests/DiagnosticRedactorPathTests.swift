@@ -68,6 +68,20 @@ final class DiagnosticRedactorPathTests: XCTestCase {
         XCTAssertTrue(text.contains(": denied"), text)
     }
 
+    /// Punctuation straight after a seeded name is the folder's, to the end of that component.
+    func testASeededNameFollowedByPunctuationTakesTheRestOfTheFolderName() {
+        for tail in [", Inc", ", inc", "&Partners", " & sons", "(Europe)", "+West", " + west"] {
+            let redactor = DiagnosticRedactor()
+            redactor.seedWorkspaceNames(["Acme"])
+
+            let text = redactor.redactText("~/OneDrive - Acme\(tail)/Jamf-Reports")
+
+            let word = tail.filter(\.isLetter)
+            XCTAssertFalse(text.contains(word), "\(tail): \(text)")
+            XCTAssertTrue(text.contains("/Jamf-Reports"), "\(tail): \(text)")
+        }
+    }
+
     /// Of two seeded names where one starts the other, the longer is the one taken.
     func testTheLongerSeededNameInASyncFolderWins() {
         let redactor = DiagnosticRedactor()

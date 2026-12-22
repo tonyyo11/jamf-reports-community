@@ -251,6 +251,20 @@ final class RunRecordLoginRedactionTests: XCTestCase {
         XCTAssertTrue(text.contains("as REDACTED_PROTECT_LOGIN"), text)
     }
 
+    /// jamf-cli names a login inside brackets or parentheses.
+    func testAShortLoginInBracketsOrParenthesesIsHidden() throws {
+        let text = try record(
+            [
+                "[error] [abc] token expired",
+                "[warn] protect (abc): 401",
+                "[info] (a collect) and [abcdef] stay",
+            ], config: threeCharacterAndLogWords)
+
+        XCTAssertTrue(text.contains("[REDACTED_PLATFORM_LOGIN] token expired"), text)
+        XCTAssertTrue(text.contains("(REDACTED_PLATFORM_LOGIN): 401"), text)
+        XCTAssertTrue(text.contains("(a collect) and [abcdef] stay"), text)
+    }
+
     func testAShortLoginIsHiddenAfterAColonToo() throws {
         let text = try record(
             ["[info] profile: abc", "[info] login: abc"],
