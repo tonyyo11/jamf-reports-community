@@ -207,6 +207,23 @@ final class SnapshotFleetDriftTests: XCTestCase {
         XCTAssertEqual(lines.texts.count, 1)
     }
 
+    /// A current snapshot saved as `[]` (what a partial collect or a site-limited login saves)
+    /// against one with Macs is a large change at any size, through the entry the workbook runs.
+    func testAnEmptyCurrentSnapshotAgainstOneWithMacsWarnsAtAnySize() throws {
+        let (old, new) = (at(-1), at(0))
+        let lines = DriftLineCollector()
+        let dash = try dashboard(
+            files: [(old, fleet(1...3, taken: old)), (new, [])], onLine: lines.append)
+        let log = AttentionLog(profile: "p", usesAppRecord: false)
+        try AttentionLog.$current.withValue(log) { try dash.writeFleetDrift() }
+        XCTAssertEqual(log.changes, [.fleetDriftLargeChange: .raised(
+            "Fleet Drift: 0 joined and 3 left (100% of the fleet)")])
+        XCTAssertEqual(try section("Departed Devices", in: dash).count, 3)
+        let warning = try cell(row: 2, col: 0, in: dash)
+        XCTAssertTrue(warning.hasPrefix("Large change: 0 joined and 3 left since "), warning)
+        XCTAssertEqual(lines.texts, ["[warn] Fleet Drift: \(warning)"])
+    }
+
     func testASmallChangeDoesNotWarn() throws {
         let (old, new) = (at(-1), at(0))
         let lines = DriftLineCollector()

@@ -217,19 +217,6 @@ final class ActiveDeviceCountTests: XCTestCase {
         XCTAssertNil(OverviewView.unagedMacs(in: [dated], demoMode: true))
         XCTAssertNil(OverviewView.unagedMacs(in: [], demoMode: false))
     }
-}
-
-extension StaleAgeCounts {
-    /// Ten Macs at 30 days: 3 active (0, 5 and 30 days), 4 stale (31, 90, never, flagged),
-    /// 3 unaged (a future date, no date, and a 3-day contact with no Jamf binary).
-    static var tenMacs: StaleAgeCounts {
-        StaleAgeCounts(measured: [
-            (.days(0), false, false), (.days(5), false, false), (.days(30), false, false),
-            (.days(31), false, false), (.days(90), false, false), (.never, false, false),
-            (nil, true, false), (.days(-2), false, false), (nil, false, false),
-            (.days(3), false, true),
-        ])
-    }
 
     /// The three places a day's Active wording leaves the helpers are views the suite does not
     /// host, so their calls are read from source: the Overview's score card passes the counted
@@ -253,8 +240,35 @@ extension StaleAgeCounts {
         let hint = try body(
             of: "func detailHint(for", in: try text("Views/OverviewView+Detail.swift"))
         XCTAssertTrue(hint.contains("Self.detailHintText("), "the footnote reads the gated text")
-        let present = try text("Models/PresentSnapshotBuilder.swift")
-        XCTAssertTrue(present.contains("newest?.countedRule(orElse: settings.staleRule)"))
-        XCTAssertTrue(present.contains("unaged: demo == nil ? newest?.unagedMacs : nil"))
+    }
+
+    /// The hover help, the accessibility label and the drill-down header name the days the
+    /// latest day was counted under, as the tile does; Present's labels are in
+    /// `PresentSnapshotTests`.
+    func testTheOverviewLabelsNameTheRuleTheLatestDayWasCountedUnder() {
+        let configured = StaleRule(days: 14)
+        let recorded = day(ages: ages)
+        func days(_ summaries: [DailySummary], demo: Bool = false) -> Int? {
+            OverviewView.metricLabelInputs(
+                benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false,
+                summaries: summaries, configured: configured, demoMode: demo).staleDays
+        }
+        XCTAssertEqual(recorded.staleRule?.rule, StaleRule(days: 30), "set up: counted under 30")
+        XCTAssertEqual(days([recorded]), 30)
+        XCTAssertEqual(days([recorded], demo: true), 14, "demo mode words the configured rule")
+        XCTAssertEqual(days([]), 14, "no day takes the configured rule")
+    }
+}
+
+extension StaleAgeCounts {
+    /// Ten Macs at 30 days: 3 active (0, 5 and 30 days), 4 stale (31, 90, never, flagged),
+    /// 3 unaged (a future date, no date, and a 3-day contact with no Jamf binary).
+    static var tenMacs: StaleAgeCounts {
+        StaleAgeCounts(measured: [
+            (.days(0), false, false), (.days(5), false, false), (.days(30), false, false),
+            (.days(31), false, false), (.days(90), false, false), (.never, false, false),
+            (nil, true, false), (.days(-2), false, false), (nil, false, false),
+            (.days(3), false, true),
+        ])
     }
 }

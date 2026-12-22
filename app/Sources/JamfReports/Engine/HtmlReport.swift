@@ -919,22 +919,7 @@ struct HtmlReport: Sendable {
     /// an HTML report and the workbook generated from the same workspace never read different
     /// days.
     func newestSnapshotURL(kind: String) -> URL? {
-        let fm = FileManager.default
-        let subdir = dataDir.appendingPathComponent(kind, isDirectory: true)
-        var candidates: [URL] = []
-        if let files = FileManager.snapshotFolderEntries(in: subdir) {
-            candidates.append(contentsOf: files.filter { $0.pathExtension == "json" })
-        }
-        if let files = try? fm.contentsOfDirectory(
-            at: dataDir,
-            includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            candidates.append(contentsOf: files.filter {
-                $0.pathExtension == "json" && $0.lastPathComponent.hasPrefix(kind + "_")
-            })
-        }
-        return FileManager.newestSnapshot(among: candidates)
+        CoreDashboard.newestSnapshot(names: [kind], dataDir: dataDir)
     }
 
     /// The newest `kind` snapshot holds only `null`. Only for a kind whose empty answer is `[]`,

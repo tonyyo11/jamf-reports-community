@@ -403,6 +403,10 @@ final class NullListServiceReaderTests: NullListSnapshotCase {
         XCTAssertEqual(null, empty)
     }
 
+    /// These readers return nil for a `null` file with or without `nullAsEmptyList` (an empty list
+    /// and a failed decode both leave no first report, and differ only in a log line), so this
+    /// test cannot pin the conversion; `NullListDecodeScanTests` does, and fails when it is
+    /// removed. What this one guards is that a `null` file never produces data.
     func testThePolicyAndUpdateReadersTakeANullListAsAnEmptyOne() throws {
         let policy = try pair("policy-status") { PolicyHealthService.load(policyURL: $0, profileURL: nil) == nil }
         XCTAssertEqual(policy.null, policy.empty)

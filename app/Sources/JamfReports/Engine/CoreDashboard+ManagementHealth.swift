@@ -52,12 +52,14 @@ extension CoreDashboard {
     /// The newest `device-compliance` rows, which complete the Macs' dates and flags as on the
     /// card. None when the report was not collected; none, with a line in the run's log, when it
     /// is there and does not read as a list.
-    private func managementCompliance() -> [[String: Any]] {
+    func managementCompliance() -> [[String: Any]] {
         do {
             if let rows = ReportEngine.snapshotRows(
                 object: try loadLatestJSON(names: Self.complianceKinds)) { return rows }
         } catch CoreDashboardError.noCachedData {
-            return []
+            // Not collected is quiet; a newest file a read refused (too large, a link, a read
+            // error) is not "no cached data", as the HTML report and the summary say it.
+            guard newestSnapshotUnreadable(names: Self.complianceKinds) else { return [] }
         } catch {}
         ManagementReport.noteComplianceUnreadable(onLine: onLine)
         return []

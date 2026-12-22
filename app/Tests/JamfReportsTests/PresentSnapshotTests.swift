@@ -25,7 +25,7 @@ final class PresentSnapshotTests: XCTestCase {
     ) -> DailySummary {
         DailySummary(
             date: day, totalDevices: macs, fileVaultPct: 90, compliancePct: 80,
-            staleCount: ages?.count(atDays: 30) ?? 3,
+            staleCount: ages?.count(atDays: countedUnder.days) ?? 3,
             osCurrentPct: 70, crowdstrikePct: nil, patchPct: 60, source: "jamf-cli",
             provenance: provenance(), mobileDeviceCount: mobile,
             collectedByHost: "ops-mac-07.example.invalid",
@@ -155,6 +155,11 @@ final class PresentSnapshotTests: XCTestCase {
                       active.figure.subText ?? "no caption")
         let stale = try XCTUnwrap(snap.scoreCards.first { $0.figure.metric == .stale })
         XCTAssertEqual(stale.figure.title, "Stale Computers (>14d)")
+        // Ten Macs at 14 days: 0 and 5 days are active, 30, 31, 90, never and the flagged Mac
+        // are stale, and three are not counted. The newest day's own counts, not the 30-day ones.
+        XCTAssertEqual(active.figure.valueText, "2", "Macs with a date within 14d")
+        XCTAssertEqual(stale.figure.valueText, "5")
+        XCTAssertEqual(snap.labels.staleDays, 14, "the trend labels name the counted days too")
     }
 
     func testMobileOnlyDropsChangesAndGetsTheMobileRow() {

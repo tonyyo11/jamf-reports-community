@@ -6185,10 +6185,6 @@ struct ReportEngine: Sendable {
         // mtime-ordered pick here would disagree with every filename-ordered
         // reader: the digest could report a kind absent (or serve older
         // content) while Compliance Posture shows full data from the same dir.
-        func snapshotDate(_ url: URL) -> Date {
-            // Non-optional: falls back to mtime internally for non-canonical names.
-            MSCPChartDataBuilder.dateFromSnapshotFilename(url)
-        }
         // Selection uses the one shared rule (`FileSystemHelpers`), which drops
         // the sibling manifest.json, `.partial` staging files and a provider's
         // sync-conflict copy before ordering. The conflict copy matters most
@@ -6200,13 +6196,21 @@ struct ReportEngine: Sendable {
         guard let url = newest else {
             throw ReportEngineError.snapshotParseError(kind)
         }
-        if maxCacheAgeHours > 0 {
-            let ageHours = wholeHours(from: snapshotDate(url), to: now)
-            if ageHours > maxCacheAgeHours {
-                throw SnapshotCacheExpired(kind: kind, ageHours: ageHours, limitHours: maxCacheAgeHours)
-            }
-        }
+        try requireWithinCacheAge(url, kind: kind, maxCacheAgeHours: maxCacheAgeHours, now: now)
         return url
+    }
+
+    /// The `max_cache_age_hours` check on a chosen snapshot (`<= 0` is no limit), dated by its
+    /// filename stamp: the one test `latestSnapshotURL` applies, and the daily summary's
+    /// `device-compliance` pick (`CoreDashboard.newestComplianceSnapshot`) the same way.
+    static func requireWithinCacheAge(
+        _ url: URL, kind: String, maxCacheAgeHours: Int, now: Date
+    ) throws {
+        guard maxCacheAgeHours > 0 else { return }
+        let ageHours = wholeHours(from: MSCPChartDataBuilder.dateFromSnapshotFilename(url), to: now)
+        if ageHours > maxCacheAgeHours {
+            throw SnapshotCacheExpired(kind: kind, ageHours: ageHours, limitHours: maxCacheAgeHours)
+        }
     }
 
     /// Merge `ea-results` snapshot into computer rows.
@@ -6449,6 +6453,10 @@ enum ReportEngineError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noCachedData(let dir):
+            // A snapshot the read refused is not a missing one: collecting again will not fix it.
+            if let refused = BoundedFile.refusalSummary {
+                return "No cached jamf-cli data could be read in \(dir.path): \(refused)."
+            }
             return "No cached jamf-cli data found in \(dir.path). Run 'collect' first."
         case .reportFolderUnavailable(let profile):
             return "No usable report folder for profile '\(ConfigSchema.displayText(profile))': "

@@ -371,7 +371,10 @@ final class ManagementReadersMergedTests: XCTestCase {
             }
         }
         XCTAssertEqual(calls["ManagementReport.health("], 3, "the workbook, HTML report, summary")
-        XCTAssertEqual(calls["ManagementReport.merged("], 1, "the HTML report")
+        XCTAssertEqual(
+            calls["ManagementReport.merged("], 2,
+            "the HTML report, and the workbook's contact list (the Management Health tab says "
+                + "what the merge left out)")
         XCTAssertEqual(calls["managementSummaryFigures("], 1, "the finalize call")
     }
 
@@ -550,6 +553,262 @@ final class ManagementReadersMergedTests: XCTestCase {
             "[warn] Management Health: the device-compliance snapshot could not be read; "
                 + "the Macs are counted from the computers snapshot alone.",
         ])
+    }
+
+    // MARK: - One compliance snapshot
+
+    /// The two spellings and both layouts a compliance snapshot can be saved under, newest
+    /// first by filename stamp: `older` is at `dayOffset` -1 days, `newer` today.
+    private func complianceDir(
+        older: [[String: Any]], newer: [[String: Any]], newerSpelling: String = "device_compliance"
+    ) throws -> URL {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dir = try dataDir(rows)
+        let today = GoldenFleetClock.anchorNoon()
+        let yesterday = GoldenFleetClock.timestamp(
+            dayOffset: -1, hour: 12, minute: 0, relativeTo: today)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "device-compliance", dataDir: dir, at: yesterday, rows: older)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: newerSpelling, dataDir: dir, at: today, rows: newer)
+        return dir
+    }
+
+    /// The workbook, the HTML report and the daily summary choose the newest compliance snapshot
+    /// the same way: newest by stamp across both spellings, and an empty newest list is the
+    /// answer, not a reason to read an older one. Mac 9 is dated only by the older snapshot, so
+    /// none of the three completes it.
+    func testAnEmptyNewestComplianceSnapshotIsTheAnswerInEveryReader() throws {
+        let dating = [complianceRow(9, lastContact: iso(days: -1), managed: true)]
+        let dir = try complianceDir(older: dating, newer: [])
+
+        let all = try sheet(dir)
+        XCTAssertEqual(all.first { $0[0] == "MDM profile expired" },
+                       [0: "MDM profile expired", 1: "0", 2: "1", 3: "Gap"], "the workbook")
+        let pair = try inputs(dir)
+        XCTAssertEqual(pair.1.deviceCompliance.count, 0, "the HTML report reads the empty list")
+        XCTAssertEqual(pair.1.management?.managedCount, 1, "the HTML report")
+        let figures = ReportEngine.managementSummaryFigures(
+            dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+            maxCacheAgeHours: 0, now: Date(), onLine: nil)
+        XCTAssertEqual(
+            figures?.management?.mdmProfileNotExpired, Share(met: 1, of: 1), "the summary")
+    }
+
+    /// The other way round: the newest snapshot dates Mac 9 and the older one, in the other
+    /// spelling, does not; every reader completes it.
+    func testTheNewestComplianceSnapshotOfEitherSpellingCompletesTheMacsInEveryReader() throws {
+        let dating = [complianceRow(9, lastContact: iso(days: -1), managed: true)]
+        let dir = try complianceDir(older: [], newer: dating)
+
+        let all = try sheet(dir)
+        XCTAssertEqual(all.first { $0[0] == "MDM profile expired" },
+                       [0: "MDM profile expired", 1: "1", 2: "2", 3: "Gap"], "the workbook")
+        XCTAssertEqual(try inputs(dir).1.management?.managedCount, 2, "the HTML report")
+        let figures = ReportEngine.managementSummaryFigures(
+            dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+            maxCacheAgeHours: 0, now: Date(), onLine: nil)
+        XCTAssertEqual(
+            figures?.management?.mdmProfileNotExpired, Share(met: 1, of: 2), "the summary")
+    }
+
+    /// A flat `<kind>_<stamp>.json` file beside the data folder is a compliance snapshot too, as
+    /// the workbook and the HTML report read it; the summary reads it and applies the age rule to
+    /// the file it chose: past the limit it counts the Macs from `computers` alone.
+    func testTheSummaryReadsAFlatComplianceSnapshotUnderTheAgeRule() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dir = try dataDir(rows)
+        let threeDaysAgo = GoldenFleetClock.timestamp(
+            dayOffset: -3, hour: 12, minute: 0, relativeTo: GoldenFleetClock.anchorNoon())
+        try GoldenFleetWorkspace.writeJSON(
+            [complianceRow(9, lastContact: iso(days: -4), managed: true)],
+            to: dir.appendingPathComponent(
+                "device-compliance_\(GoldenFleetClock.stamp(threeDaysAgo)).json"))
+        func summary(limit: Int) -> Share? {
+            ReportEngine.managementSummaryFigures(
+                dataDir: dir, thresholds: ThresholdsConfig(), landed: ["computers"],
+                maxCacheAgeHours: limit, now: Date(), onLine: nil)?.management?
+                .mdmProfileNotExpired
+        }
+        XCTAssertEqual(summary(limit: 0), Share(met: 1, of: 2), "no limit reads the flat file")
+        XCTAssertEqual(summary(limit: 24), Share(met: 1, of: 1), "past the limit it is not read")
+        XCTAssertEqual(try inputs(dir).1.management?.managedCount, 2, "the HTML report")
+    }
+
+    /// A newest compliance snapshot a read refuses is not "no cached data": the workbook says
+    /// so in the run's log, as the HTML report and the summary do, and counts the Macs from
+    /// `computers` alone.
+    func testTheWorkbookSaysAComplianceSnapshotTheReadRefused() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dir = try dataDir(
+            rows, compliance: [complianceRow(9, lastContact: iso(days: -1), managed: true)])
+        let folder = dir.appendingPathComponent("device-compliance", isDirectory: true)
+        let file = folder.appendingPathComponent(try XCTUnwrap(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                .first { $0.hasSuffix(".json") }))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes(
+            [.posixPermissions: 0o644], ofItemAtPath: file.path) }
+        let run = RunLog()
+        let dash = CoreDashboard(
+            config: try ConfigLoader.loadFromString(""), dataDir: dir, workbook: Workbook(),
+            onLine: { run.add($0) }, now: Date())
+        try dash.writeManagementHealth()
+        XCTAssertEqual(run.all.map(\.text).filter { $0.contains("device-compliance") }, [
+            "[warn] Management Health: the device-compliance snapshot could not be read; "
+                + "the Macs are counted from the computers snapshot alone.",
+        ])
+    }
+
+    /// A Mac whose `computers` row has no check-in is "Jamf binary missing" on the follow-up list
+    /// until `device-compliance` dates it; once it does, the Mac is one the card counts as
+    /// managed with the Jamf binary, so the list shows its expired profile instead and the
+    /// binary-missing count drops it.
+    func testAComplianceCheckInKeepsAMacOffJamfBinaryMissingAndListsItsFinding() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        func reasons(_ pair: (HtmlReport, HtmlReport.Inputs)) -> [String] {
+            pair.0.interventionMacs(
+                pair.1.computers, now: Date(), interventions: pair.1.interventions).map(\.reason)
+        }
+        let alone = try inputs(try dataDir(rows, folder: "jamf-cli-data"))
+        XCTAssertEqual(reasons(alone), ["Jamf binary missing"])
+        XCTAssertEqual(alone.1.binaryMissingCount, 1)
+
+        let dated = try inputs(try dataDir(
+            rows, compliance: [complianceRow(9, lastContact: iso(days: -1), managed: true)],
+            folder: "jamf-cli-data"))
+        XCTAssertEqual(reasons(dated), ["MDM profile expired"])
+        XCTAssertEqual(dated.1.binaryMissingCount, 0)
+    }
+
+    /// The label a snapshot is named by is the spelling it is saved under: a flat file or a
+    /// folder, and the longest name where one is the start of another.
+    func testASnapshotIsNamedByTheSpellingItIsSavedUnder() {
+        let names = ["computers", "computers-list", "computers_list"]
+        func spelling(_ path: String) -> String? {
+            CoreDashboard.spelling(of: URL(fileURLWithPath: "/d/" + path), in: names)
+        }
+        XCTAssertEqual(spelling("computers_list_20261217T120000.json"), "computers_list")
+        XCTAssertEqual(spelling("computers_20261217T120000.json"), "computers")
+        XCTAssertEqual(spelling("computers-list/computers-list_20261217T120000.json"),
+                       "computers-list")
+        XCTAssertEqual(spelling("computers_list/20261217T120000.json"), "computers_list")
+        XCTAssertNil(spelling("patch-status_20261217T120000.json"))
+    }
+
+    /// The merge only clears "Jamf binary missing", never adds it: a row with no managed flag of
+    /// its own that only `device-compliance` calls unmanaged stays out of it, as the scope's
+    /// counts and the Outreach filter read the row. The count and the list agree on it.
+    func testAFlagLessRowOnlyComplianceCallsUnmanagedIsNotJamfBinaryMissing() throws {
+        var row = mac(9, profile: 400, approved: true)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["lastCheckIn"] = NSNull()
+        general["managed"] = nil
+        general["remoteManagement"] = nil
+        row["general"] = general
+        let pair = try inputs(try dataDir(
+            [mac(1, profile: 400, approved: true), row],
+            compliance: [complianceRow(9, managed: false)], folder: "jamf-cli-data"))
+        XCTAssertEqual(pair.1.binaryMissingCount, 0)
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertFalse(macs.map(\.reason).contains("Jamf binary missing"), "\(macs.map(\.reason))")
+        // Still on the list, as a Mac that never checked in: the flag decides what it is not.
+        XCTAssertEqual(macs.map(\.isStale), [true])
+    }
+
+    /// A Mac the scope leaves out is not on the follow-up list because the merge cleared its
+    /// "Jamf binary missing": the list keeps a left-out row only while the merged Mac is still
+    /// binary missing, so a check-in only `device-compliance` carries does not bring it back as
+    /// a stale Mac the scope's own counts leave out.
+    func testAScopedMacTheMergeClearedStaysOffTheFollowUpList() throws {
+        var row = neverInventoriedMac(9)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["managed"] = false
+        general["remoteManagement"] = ["managed": false]
+        row["general"] = general
+        let dir = try dataDir(
+            [mac(1, profile: 400, approved: true), row],
+            compliance: [complianceRow(9, lastContact: iso(days: -60), managed: false)],
+            folder: "jamf-cli-data")
+        // The scope counts the Macs from a security total and the overview (one Mac is left out).
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "security", dataDir: dir, at: GoldenFleetClock.anchorNoon(),
+            rows: [["section": "summary", "data": ["total_devices": 2]]])
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "overview", dataDir: dir, at: GoldenFleetClock.anchorNoon(),
+            rows: [["section": "Fleet", "resource": "Managed Computers", "value": "1"],
+                   ["section": "Fleet", "resource": "Unmanaged Computers", "value": "1"]])
+        func macs(_ yaml: String) throws -> [String] {
+            let report = HtmlReport(config: try ConfigLoader.loadFromString(yaml), dataDir: dir)
+            let loaded = report.loadInputs(for: Set(SectionID.allCases))
+            return report.interventionMacs(
+                loaded.interventionRows, now: Date(), interventions: loaded.interventions)
+                .map(\.reason)
+        }
+        XCTAssertEqual(try macs("").count, 1, "set up: unscoped, the 60-day-old Mac is listed")
+        XCTAssertEqual(try macs("devices:\n  exclude_unmanaged: true\n"), [])
+    }
+
+    /// A row that dates its own check-in is aged from that date, not from the day count a
+    /// compliance row also carries: 3 days there would make a Mac last seen 40 days ago current.
+    func testARowsOwnCheckInOutranksTheComplianceDayCount() throws {
+        var row = mac(9, profile: 400, approved: true)
+        var general = row["general"] as? [String: Any] ?? [:]
+        general["lastCheckIn"] = iso(days: -40)
+        general["reportDate"] = iso(days: -40)
+        row["general"] = general
+        var compliance = complianceRow(9, managed: true)
+        compliance["days_since_contact"] = "3"
+        let pair = try inputs(try dataDir(
+            [mac(1, profile: 400, approved: true), row],
+            compliance: [compliance], folder: "jamf-cli-data"))
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertEqual(macs.map(\.isStale), [true], "40 days, not 3")
+    }
+
+    /// A Mac `device-compliance` dates only by its own day count is checked in 3 days ago, not
+    /// never: it is neither missing nor overdue, so only its management finding is listed.
+    func testAComplianceDayCountIsTheMacsCheckInAgeInTheFollowUpList() throws {
+        var compliance = complianceRow(9, managed: true)
+        compliance["days_since_contact"] = "3"
+        let pair = try inputs(try dataDir(
+            [mac(1, profile: 400, approved: true), neverInventoriedMac(9)],
+            compliance: [compliance], folder: "jamf-cli-data"))
+        XCTAssertEqual(pair.1.binaryMissingCount, 0)
+        XCTAssertEqual(pair.1.staleMacCount, 0, "3 days, not never")
+        let macs = pair.0.interventionMacs(
+            pair.1.computers, now: Date(), interventions: pair.1.interventions)
+        XCTAssertEqual(macs.map(\.reason), ["MDM profile expired"])
+        XCTAssertEqual(macs.map(\.isStale), [false])
+    }
+
+    /// The day's marker says whether the compliance snapshot completed the Macs: one that was
+    /// read and lists rows, or none (missing, empty, past the cache limit or unreadable).
+    func testTheSummaryBasisSaysWhetherTheComplianceSnapshotCompletedTheMacs() throws {
+        let rows = [mac(1, profile: 400, approved: true), neverInventoriedMac(9)]
+        let dating = [complianceRow(9, lastContact: iso(days: -1), managed: true)]
+        func basis(_ dir: URL, limit: Int = 0, landed: Set<String> = ["computers"]) -> String? {
+            ReportEngine.managementSummaryFigures(
+                dataDir: dir, thresholds: ThresholdsConfig(), landed: landed,
+                maxCacheAgeHours: limit, now: Date(), onLine: nil)?.management?.basis
+        }
+        let completed = ManagementSummary.basis(withCompliance: true)
+        let alone = ManagementSummary.basis(withCompliance: false)
+        XCTAssertEqual(basis(try dataDir(rows, compliance: dating)), completed)
+        XCTAssertEqual(basis(try dataDir(rows)), alone, "none collected")
+        XCTAssertEqual(basis(try dataDir(rows, compliance: [])), alone, "an empty list")
+        XCTAssertNotEqual(completed, alone)
+
+        let old = try dataDir(rows)
+        try GoldenFleetWorkspace.writeSnapshot(
+            kind: "device-compliance", dataDir: old,
+            at: GoldenFleetClock.timestamp(
+                dayOffset: -3, hour: 12, minute: 0, relativeTo: GoldenFleetClock.anchorNoon()),
+            rows: dating)
+        XCTAssertEqual(basis(old, limit: 0), completed)
+        XCTAssertEqual(basis(old, limit: 24), alone, "past the cache limit")
     }
 
     // MARK: - Parity with the card

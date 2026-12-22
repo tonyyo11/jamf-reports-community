@@ -225,10 +225,92 @@ final class SnapshotSizeRefusalTests: XCTestCase {
         ])
     }
 
+    /// A flat `<kind>_<stamp>.json` beside the kind folders is named by its own kind: its parent
+    /// is the data folder, which says nothing about what was refused, and the skip line finds
+    /// the record by the tab's names.
+    func testAFlatSnapshotRefusedForSizeIsNamedByItsKindNotTheDataFolder() throws {
+        let file = data.appendingPathComponent("ea-results_20261117T120000.json")
+        try Data(count: 3 * 1_048_576).write(to: file)
+        XCTAssertNil(BoundedFile.readLogged(file, limit: 2 * 1_048_576, inside: data))
+        XCTAssertEqual(
+            BoundedFile.allSizeRefusals,
+            [BoundedFile.SizeRefusal(kind: "ea-results", megabytes: 3, limitMegabytes: 2)])
+        XCTAssertEqual(
+            CoreDashboardError.noCachedData(names: ["ea-results", "ea_results"]).skipReason,
+            "the ea-results snapshot is 3 MB, over the 2 MB this Mac reads; left out")
+    }
+
+    /// A tab that loads one of two spellings is told about the spelling the refused file carries.
+    func testARefusedAliasFileIsRecordedUnderTheSpellingItCarries() throws {
+        let newest = data.appendingPathComponent(
+            "ea-definitions/ea-definitions_20261117T120000.json")
+        try FileManager.default.createDirectory(at: newest, withIntermediateDirectories: true)
+        XCTAssertNil(BoundedFile.readNewestSnapshotLogged(
+            newest, kind: ["computer-extension-attributes", "ea-definitions"], inside: data))
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["ea-definitions"])
+        XCTAssertEqual(
+            CoreDashboardError.noCachedData(names: ["ea-definitions"]).skipReason,
+            "the ea-definitions snapshot was not read: not a regular file; left out")
+    }
+
+    /// The Jamf Pro workbook entry, not `reportSizeRefusals` by hand: with the only snapshot
+    /// refused there is nothing to write, and the error that ends the run says why instead of
+    /// asking for a collect that would write the same file again.
+    func testTheWorkbookEntryNamesARefusedSnapshotInItsLogAndItsError() async throws {
+        let newest = data.appendingPathComponent(
+            "policy-status/policy-status_20261019T080000.json")
+        try FileManager.default.createDirectory(at: newest, withIntermediateDirectories: true)
+        // Only the tab that reads the refused file, so nothing else writes and the run ends.
+        let config = try ConfigLoader.loadFromString("sheets: {only: [Policy Health]}")
+        let engine = ReportEngine(
+            config: config, dataDir: data, workspace: try WorkspaceID(validating: "refused"))
+        let lines = Lines()
+        let out = data.appendingPathComponent("refused.xlsx")
+        do {
+            _ = try await engine.generateReport(
+                outputURL: out, locateJamfCLI: { nil }, onLine: lines.add)
+            return XCTFail("no snapshot was readable, so there was nothing to write")
+        } catch {
+            let said = "the policy-status snapshot was not read: not a regular file"
+            XCTAssertTrue(error.englishDescription.contains(said), error.englishDescription)
+            XCTAssertFalse(error.englishDescription.contains("collect"), error.englishDescription)
+            XCTAssertTrue(lines.all.contains { $0.hasPrefix("[warn] " + said) }, "\(lines.all)")
+        }
+        XCTAssertEqual(
+            ReportEngineError.noCachedData(data).errorDescription,
+            "No cached jamf-cli data could be read in \(data.path): the policy-status snapshot was "
+                + "not read: not a regular file.")
+        BoundedFile.resetSizeRefusals()
+        XCTAssertEqual(
+            ReportEngineError.noCachedData(data).errorDescription,
+            "No cached jamf-cli data found in \(data.path). Run 'collect' first.")
+    }
+
+    /// The HTML entry names a refused snapshot in its log too; a snapshot over the limit is a
+    /// sparse file here, so nothing large is written.
+    func testTheHTMLEntryNamesARefusedSnapshotInItsLog() async throws {
+        let folder = data.appendingPathComponent("computers", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let big = folder.appendingPathComponent("computers_20261019T080000.json")
+        XCTAssertTrue(FileManager.default.createFile(atPath: big.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: big)
+        try handle.truncate(atOffset: UInt64(BoundedFile.inventoryLimit + 1))
+        try handle.close()
+        let lines = Lines()
+        try await ReportEngine.generateHTML(
+            config: ReportConfig(), dataDir: data,
+            outputURL: data.appendingPathComponent("refused.html"),
+            workspace: try WorkspaceID(validating: "refused"), locateJamfCLI: { nil },
+            onLine: lines.add)
+        XCTAssertTrue(
+            lines.all.contains { $0.hasPrefix("[warn] the computers snapshot is ") },
+            "\(lines.all)")
+    }
+
     /// A snapshot folder's name is a peer's text: a line break in it cannot start a log line.
-    func testASizeRefusalKindHasNoLineBreakFromTheFolderName() throws {
+    func testASizeRefusalKindHasNoLineBreakFromTheFileName() throws {
         let file = data.appendingPathComponent(
-            "ea-results\n[warn] forged/ea-results_20261117T120000.json")
+            "ea-results/ea-results\n[warn] forged_20261117T120000.json")
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(count: 3 * 1_048_576).write(to: file)

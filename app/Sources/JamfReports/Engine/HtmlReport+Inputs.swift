@@ -209,38 +209,40 @@ extension HtmlReport {
             sources.append(.init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
             return url
         }
+        /// The newest snapshot of `kinds`, whichever spelling it is saved under, as rows; an empty
+        /// or unreadable newest file is no rows, not a reason to read an older one.
         func rows(_ label: String, _ kinds: [String]) -> [[String: Any]] {
-            for kind in kinds {
-                guard let url = newestSnapshotURL(kind: kind),
-                      let data = BoundedFile.readLogged(url, inside: dataDir),
-                      let parsed = (try? JSONSerialization.jsonObject(with: data))
-                        as? [[String: Any]], !parsed.isEmpty
-                else { continue }
-                sources.append(
-                    .init(label: label, kind: kind, date: FileManager.snapshotDate(of: url)))
-                return parsed
-            }
-            return []
+            guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir),
+                  let data = BoundedFile.readLogged(url, inside: dataDir),
+                  let parsed = (try? JSONSerialization.jsonObject(with: data))
+                    as? [[String: Any]], !parsed.isEmpty
+            else { return [] }
+            sources.append(.init(
+                label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
+                date: FileManager.snapshotDate(of: url)))
+            return parsed
         }
 
-        /// `device-compliance` as the workbook and the summary read it: a list or a `results`
+        /// `device-compliance` as the workbook and the summary read it: the newest snapshot of
+        /// either spelling (`CoreDashboard.newestComplianceSnapshot`), a list or a `results`
         /// envelope. A file there that is neither is said in the run's log, not read as no rows.
         func complianceRows() -> [[String: Any]] {
-            for kind in CoreDashboard.complianceKinds {
-                guard let url = newestSnapshotURL(kind: kind) else { continue }
-                guard let found = ReportEngine.snapshotRows(
-                    BoundedFile.readLogged(url, inside: dataDir))
-                else {
-                    ManagementReport.noteComplianceUnreadable(onLine: onLine)
-                    return []
-                }
-                guard !found.isEmpty else { continue }
-                sources.append(.init(
-                    label: "Device compliance", kind: kind,
-                    date: FileManager.snapshotDate(of: url)))
-                return found
+            guard let url = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else {
+                return []
             }
-            return []
+            guard let found = ReportEngine.snapshotRows(
+                BoundedFile.readLogged(url, inside: dataDir))
+            else {
+                ManagementReport.noteComplianceUnreadable(onLine: onLine)
+                return []
+            }
+            guard !found.isEmpty else { return [] }
+            sources.append(.init(
+                label: "Device compliance",
+                kind: CoreDashboard.spelling(of: url, in: CoreDashboard.complianceKinds)
+                    ?? CoreDashboard.complianceKinds[0],
+                date: FileManager.snapshotDate(of: url)))
+            return found
         }
 
         inputs.security = rows("Security report", ["security"])
@@ -342,16 +344,28 @@ extension HtmlReport {
             diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
         inputs.interventions = ManagementReport.Interventions(
             merged: merged, health: inputs.management)
+        // A left-out Mac stays on the follow-up list only while the merged Mac is still without
+        // the Jamf binary (`facts`), as the workbook's list has it: one the merge cleared is out
+        // of scope, so a check-in only `device-compliance` carries does not list it as stale.
+        if let run, run.macsScoped {
+            inputs.interventionComputers = inputs.computers.filter {
+                keepsMac($0, run: run) || inputs.interventions.facts(of: $0).binaryMissing
+            }
+        }
         // Counted one row per Mac, as the follow-up list holds them, so a Mac listed twice is one
         // Mac in a sentence as it is in the table.
         func perMac(_ rows: [[String: Any]]) -> [[String: Any]] {
             rowsOnePerMac(rows, interventions: inputs.interventions, now: now)
         }
         let macs = perMac(inputs.macRows)
-        inputs.staleMacCount = staleComputers(macs, now: now).count
-        inputs.binaryMissingCount = binaryMissingComputers(perMac(inputs.computers)).count
-        if run != nil { inputs.keptBinaryMissingCount = binaryMissingComputers(macs).count }
-        inputs.contactGapCounts = contactGapCounts(macs, now: now)
+        let found = inputs.interventions
+        inputs.staleMacCount = staleComputers(macs, now: now, interventions: found).count
+        inputs.binaryMissingCount = binaryMissingComputers(
+            perMac(inputs.computers), interventions: found).count
+        if run != nil {
+            inputs.keptBinaryMissingCount = binaryMissingComputers(macs, interventions: found).count
+        }
+        inputs.contactGapCounts = contactGapCounts(macs, now: now, interventions: found)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {
@@ -432,9 +446,6 @@ extension HtmlReport {
             inputs.keptComputers = inputs.computers.filter { keepsMac($0, run: run) }
             inputs.keptDeviceCompliance = inputs.deviceCompliance.filter {
                 keepsComplianceRow($0, run: run)
-            }
-            inputs.interventionComputers = inputs.computers.filter {
-                keepsMac($0, run: run) || BinaryMissing.isMissing(computer: $0)
             }
         }
         // With no `security` summary the total stays the overview's, which is server-wide.

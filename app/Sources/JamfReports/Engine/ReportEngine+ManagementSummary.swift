@@ -25,8 +25,17 @@ struct ManagementSummary: Codable, Equatable, Sendable {
     /// `attestationStatus`) and the hardware-that-cannot-attest exclusion. A change to
     /// `addProfile`, `addFlags`, `addAttestation` or that filter bumps it, so Trends and alerts
     /// never compare two definitions. No config value moves these shares. "1" counted one
-    /// record per raw `computers` row, "2" counts one per Mac (`ManagementReport.merged`).
-    static let definition = "2"
+    /// record per raw `computers` row, "2" counted one per Mac (`ManagementReport.merged`), "3"
+    /// also says whether `device-compliance` completed the Macs (`basis(withCompliance:)`).
+    static let definition = "3"
+
+    /// The marker a day carries: the definition, with `+compliance` when the compliance snapshot
+    /// completed the Macs' dates and flags. A day with no readable compliance snapshot counts
+    /// the Macs from `computers` alone, a different measurement, so Trends breaks the line there
+    /// and a drop alert never fires on the change.
+    static func basis(withCompliance: Bool) -> String {
+        withCompliance ? definition + "+compliance" : definition
+    }
 
     /// Text from a file a peer can write: compared, never shown, read as nil past this length.
     static let maxBasisLength = 64
@@ -57,7 +66,9 @@ struct ManagementSummary: Codable, Equatable, Sendable {
 extension ManagementSummary {
     /// The four shares of one `ManagementHealth`, the calculator the Health Audit card and the
     /// workbook read; nil when it judged none of them. The workbook, the HTML report and this
-    /// summary read one record per Mac (`ManagementReport.merged`), as the card does.
+    /// summary read one record per Mac (`ManagementReport.merged`), as the card does. The basis
+    /// is the computers-only one; a caller that merged `device-compliance` rows in sets
+    /// `basis(withCompliance:)`.
     init?(health: ManagementHealth) {
         func share(_ finding: ManagementHealth.Finding, inverted: Bool) -> MobileSummary.Share? {
             health.figures[finding].map { figure in
@@ -93,26 +104,27 @@ extension ManagementSummary {
 }
 
 extension ReportEngine {
-    /// The newest `device-compliance` rows under the age rule `computers` is read by, which
+    /// The newest `device-compliance` rows (`CoreDashboard.newestComplianceSnapshot`, the pick the
+    /// workbook and the HTML report make) under the age rule `computers` is read by, which
     /// complete the Macs' dates and flags as on the card. None when the report was not collected
     /// or is past the limit; none, with a line in the run's log, when it is there and does not
-    /// read as a list.
+    /// read as a list. An empty newest list is the answer, not a reason to read an older one.
     private static func managementCompliance(
         dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> [[String: Any]] {
-        for kind in CoreDashboard.complianceKinds {
-            guard let file = try? latestSnapshotURL(
-                kind: kind, dataDir: dataDir,
-                maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours, now: now)
-            else { continue }
-            guard let rows = snapshotRows(BoundedFile.readSnapshotLogged(file)) else {
-                ManagementReport.noteComplianceUnreadable(onLine: onLine)
-                return []
-            }
-            return rows
+        guard let file = CoreDashboard.newestComplianceSnapshot(dataDir: dataDir) else { return [] }
+        let kind = CoreDashboard.spelling(of: file, in: CoreDashboard.complianceKinds)
+            ?? CoreDashboard.complianceKinds[0]
+        guard (try? requireWithinCacheAge(
+            file, kind: kind, maxCacheAgeHours: landed.contains(kind) ? 0 : maxCacheAgeHours,
+            now: now)) != nil
+        else { return [] }
+        guard let rows = snapshotRows(BoundedFile.readLogged(file, inside: dataDir)) else {
+            ManagementReport.noteComplianceUnreadable(onLine: onLine)
+            return []
         }
-        return []
+        return rows
     }
 
     /// One `ManagementHealth` over the newest `computers` snapshot and the section snapshots,
@@ -132,17 +144,19 @@ extension ReportEngine {
                   maxCacheAgeHours: landed.contains("computers") ? 0 : maxCacheAgeHours, now: now),
               FileManager.snapshotDate(of: file, now: now) != nil,
               let data = BoundedFile.readSnapshotLogged(file),
-              let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]],
-              let health = ManagementReport.health(
-                  computers: rows,
-                  compliance: managementCompliance(
-                      dataDir: dataDir, landed: landed, maxCacheAgeHours: maxCacheAgeHours,
-                      now: now, onLine: onLine),
-                  rule: thresholds.staleRule,
-                  warningDays: thresholds.resolvedCertWarningDays, now: now,
-                  sections: MacSectionFacts.load(dataDir: dataDir, now: now),
-                  diskLevels: thresholds.resolvedDiskLevels, onLine: onLine)
+              let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
         else { return nil }
+        let compliance = managementCompliance(
+            dataDir: dataDir, landed: landed, maxCacheAgeHours: maxCacheAgeHours,
+            now: now, onLine: onLine)
+        guard let health = ManagementReport.health(
+            computers: rows, compliance: compliance, rule: thresholds.staleRule,
+            warningDays: thresholds.resolvedCertWarningDays, now: now,
+            sections: MacSectionFacts.load(dataDir: dataDir, now: now),
+            diskLevels: thresholds.resolvedDiskLevels, onLine: onLine)
+        else { return nil }
+        var management = ManagementSummary(health: health)
+        management?.basis = ManagementSummary.basis(withCompliance: !compliance.isEmpty)
         let figures = health.figures
         let warning = figures[.bootVolumeWarning]?.count
         let critical = figures[.bootVolumeCritical]?.count
@@ -150,7 +164,7 @@ extension ReportEngine {
             identityCertExpiringCount: figures[.identityCertExpiring]?.count,
             multipleAdminsCount: figures[.multipleLocalAdmins]?.count,
             lowDiskCount: warning.flatMap { warning in critical.map { warning + $0 } },
-            management: ManagementSummary(health: health))
+            management: management)
         return result == ManagementSummaryFigures() ? nil : result
     }
 }

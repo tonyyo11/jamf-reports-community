@@ -230,6 +230,13 @@ enum BoundedFile {
         return allOtherRefusals.first { wanted.contains($0.kind) }?.sentence
     }
 
+    /// Every refusal recorded since `resetSizeRefusals` as one clause, for the error of a run that
+    /// found nothing to read. nil when no snapshot was refused.
+    static var refusalSummary: String? {
+        let sentences = allSizeRefusals.map(\.sentence) + allOtherRefusals.map(\.sentence)
+        return sentences.isEmpty ? nil : sentences.joined(separator: "; ")
+    }
+
     /// A report calls this when it starts, so it answers for its own reads only.
     static func resetSizeRefusals() {
         sizeRefusals.withLock { $0.removeAll() }
@@ -237,9 +244,10 @@ enum BoundedFile {
     }
 
     /// `readLogged` for the newest snapshot of the kind `names` that a tab loader picked. A
-    /// refusal other than size or a missing file is recorded under the kind's name (the first of
-    /// `names`), so the tab's skip line and the run log can say why it was left out. Only the
-    /// loaders call this: a read of any other file, or of an older snapshot, records nothing.
+    /// refusal other than size or a missing file is recorded under the spelling of `names` the
+    /// file carries (the first when it carries none), so the tab's skip line and the run log can
+    /// say why it was left out. Only the loaders call this: a read of any other file, or of an
+    /// older snapshot, records nothing.
     static func readNewestSnapshotLogged(
         _ url: URL, kind names: [String], inside root: URL
     ) -> Data? {
@@ -247,8 +255,10 @@ enum BoundedFile {
         case .success(let data):
             return data
         case .failure(let failure):
-            if failure != .tooLarge, failure != .unreadable(ENOENT), let first = names.first {
-                let kind = first.replacingOccurrences(of: "_", with: "-")
+            if failure != .tooLarge, failure != .unreadable(ENOENT), !names.isEmpty {
+                let spellings = names.map { $0.replacingOccurrences(of: "_", with: "-") }
+                let own = snapshotKind(of: url)
+                let kind = spellings.contains(own) ? own : spellings[0]
                 otherRefusals.withLock {
                     $0[kind] = OtherRefusal(kind: kind, reason: failure.refusalReason)
                 }
@@ -257,11 +267,23 @@ enum BoundedFile {
         }
     }
 
+    /// The kind a snapshot file belongs to, from its own name (`<kind>_<stamp>.json`), since a
+    /// flat file sits in the data folder, not in a folder of its kind; a name with no stamp falls
+    /// back to the folder. A peer's text reaches a log line from here: control characters and
+    /// line breaks come out, as they do from the file name in the line `readLoggedResult` logs.
+    private static func snapshotKind(of url: URL) -> String {
+        let stem = url.deletingPathExtension().lastPathComponent
+        let text: String
+        if let stamp = PatchReleaseDateService.snapshotStamp(of: url), stem.hasSuffix("_" + stamp) {
+            text = String(stem.dropLast(stamp.count + 1))
+        } else {
+            text = url.deletingLastPathComponent().lastPathComponent
+        }
+        return ConfigSchema.displayText(text).replacingOccurrences(of: "_", with: "-")
+    }
+
     private static func noteSizeRefusal(_ url: URL, limit: Int) {
-        // A folder name is a peer's text and reaches a log line: control characters and line
-        // breaks come out, as they do from the file name in the line below.
-        let kind = ConfigSchema.displayText(url.deletingLastPathComponent().lastPathComponent)
-            .replacingOccurrences(of: "_", with: "-")
+        let kind = snapshotKind(of: url)
         let bytes = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size]
             as? NSNumber)?.intValue ?? limit
         let refusal = SizeRefusal(

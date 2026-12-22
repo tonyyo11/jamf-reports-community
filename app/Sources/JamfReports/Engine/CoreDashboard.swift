@@ -1639,6 +1639,13 @@ struct CoreDashboard: Sendable {
         let gapDays = config.contactGapDays
         let now = self.now
         let (scope, keys) = (macScope, macKeys)
+        // Each Mac's dates and Jamf-binary state as the Management Health card and the HTML
+        // report's follow-up list read them: a check-in only `device-compliance` carries keeps a
+        // Mac off "Jamf binary missing". The Management Health tab has said any left-out rows.
+        let found = ManagementReport.Interventions(
+            merged: ManagementReport.merged(
+                computers: computers, compliance: managementCompliance(), now: now, onLine: nil),
+            health: nil)
         struct Entry {
             let name: String
             let serial: String
@@ -1649,13 +1656,25 @@ struct CoreDashboard: Sendable {
             /// as a contact gap.
             let binaryMissing: Bool
         }
-        let entries: [Entry] = computers.compactMap { item in
-            let dates = ComputerDates(item: item)
+        // One row per Mac, as the HTML list has it: two rows of a Mac read the same merged
+        // dates, so they would list it twice.
+        let onePerMac = found.onePerMac(computers) { item in
+            let facts = found.facts(of: item)
+            return overdueRule.age(
+                of: StaleInputs(
+                    checkInDays: facts.checkInDays, checkIn: facts.dates.checkIn,
+                    inventory: facts.dates.inventory, contact: facts.dates.contact,
+                    carriesDates: true),
+                now: now)
+        }.map(\.item)
+        let entries: [Entry] = onePerMac.compactMap { item in
+            let facts = found.facts(of: item)
+            let dates = facts.dates
             let inputs = StaleInputs(
-                checkIn: dates.checkIn, inventory: dates.inventory, contact: dates.contact,
-                carriesDates: true)
+                checkInDays: facts.checkInDays, checkIn: dates.checkIn,
+                inventory: dates.inventory, contact: dates.contact, carriesDates: true)
             let age = overdueRule.age(of: inputs, now: now)
-            let binaryMissing = BinaryMissing.isMissing(computer: item)
+            let binaryMissing = facts.binaryMissing
             // A Mac with no Jamf binary is unmanaged by definition and stays: that finding is
             // not a figure the scope counts. Any other left-out Mac is out of the list.
             if !binaryMissing,
@@ -2018,7 +2037,7 @@ struct CoreDashboard: Sendable {
         let newestPerKind = [
             ["mobile-devices-list", "mobile_devices_list"],
             ["mobile-device-inventory-details", "mobile_device_inventory_details"],
-        ].compactMap { FileManager.newestSnapshot(among: snapshotCandidates(names: $0)) }
+        ].compactMap { Self.newestSnapshot(names: $0, dataDir: dataDir) }
         guard let source = MobileFleetService.inventorySource(
             among: newestPerKind, inside: dataDir) else { return [] }
         SnapshotManifest.verify(snapshot: source.url, data: source.data)
@@ -2453,7 +2472,7 @@ struct CoreDashboard: Sendable {
 
     /// The stamp of the scan snapshot the sheet reads, for rows an older build wrote.
     private func scanFileStamp(_ kind: String) -> Date? {
-        FileManager.newestSnapshot(among: snapshotCandidates(names: [kind]))
+        Self.newestSnapshot(names: [kind], dataDir: dataDir)
             .flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0) }
     }
 
@@ -2536,7 +2555,7 @@ struct CoreDashboard: Sendable {
     func protectAgentHealth() -> ProtectAgentHealthLoader.Result? {
         protectAgents.value {
             let names = ["protect-computers"]
-            guard let file = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
+            guard let file = Self.newestSnapshot(names: names, dataDir: dataDir)
             else { return nil }
             guard let data = try? loadLatestJSONData(names: names),
                   let rows = try? JSONDecoder().decode(
@@ -4080,7 +4099,7 @@ struct CoreDashboard: Sendable {
         } else {
             // One ordering rule for every reader: filename stamp first, manifest and
             // sync-conflict copies excluded.
-            guard let newest = FileManager.newestSnapshot(among: snapshotCandidates(names: names))
+            guard let newest = Self.newestSnapshot(names: names, dataDir: dataDir)
             else { throw CoreDashboardError.noCachedData(names: names) }
             snapshotData.urls.withLock { $0[names] = newest }
             url = newest
@@ -4114,8 +4133,9 @@ struct CoreDashboard: Sendable {
     }
 
     /// Every JSON file under `dataDir` that could be the snapshot of one of `names`: the
-    /// kind's own directory, and flat `<name>_*.json` files beside it.
-    private func snapshotCandidates(names: [String]) -> [URL] {
+    /// kind's own directory, and flat `<name>_*.json` files beside it. The one listing the
+    /// workbook, the HTML report and the daily summary choose a snapshot from.
+    static func snapshotCandidates(names: [String], dataDir: URL) -> [URL] {
         var candidates: [URL] = []
         let fm = FileManager.default
         for name in names {
@@ -4137,6 +4157,29 @@ struct CoreDashboard: Sendable {
             }
         }
         return candidates
+    }
+
+    /// The newest snapshot of `names` by the one ordering rule (filename stamp first, manifest
+    /// and sync-conflict copies excluded), across every spelling and both layouts. An empty
+    /// newest file is the answer: no reader skips it for an older one, so the workbook, the HTML
+    /// report and the daily summary never read two different days of one report.
+    static func newestSnapshot(names: [String], dataDir: URL) -> URL? {
+        FileManager.newestSnapshot(among: snapshotCandidates(names: names, dataDir: dataDir))
+    }
+
+    /// The newest `device-compliance` snapshot, whichever spelling it is saved under.
+    static func newestComplianceSnapshot(dataDir: URL) -> URL? {
+        newestSnapshot(names: complianceKinds, dataDir: dataDir)
+    }
+
+    /// The spelling in `names` that `url` is saved under, in its own folder or as a flat
+    /// `<name>_*.json` file; nil when none. The longest name wins, so `computers_list_<stamp>`
+    /// is `computers_list`, not `computers` (whose prefix `computers_` it also carries).
+    static func spelling(of url: URL, in names: [String]) -> String? {
+        names.filter {
+            url.deletingLastPathComponent().lastPathComponent == $0
+                || url.lastPathComponent.hasPrefix($0 + "_")
+        }.max { $0.count < $1.count }
     }
 
     /// The parsed newest snapshot, decoded once per file for the whole report.

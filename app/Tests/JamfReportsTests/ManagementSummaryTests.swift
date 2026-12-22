@@ -429,6 +429,28 @@ final class ManagementSummaryTests: XCTestCase {
         }
     }
 
+    /// A day whose compliance snapshot was missing, past the cache limit or unreadable counts the
+    /// Macs from `computers` alone, which is not the measurement a day it completed made: Trends
+    /// breaks the line there and a drop rule does not compare across the change.
+    func testADayCountedWithoutTheComplianceSnapshotIsAnotherMeasurement() {
+        let completed = ManagementSummary.basis(withCompliance: true)
+        XCTAssertNotEqual(completed, ManagementSummary.basis(withCompliance: false))
+        let prior = day("2026-12-17", management: figures(
+            basis: completed, approved: Share(met: 4, of: 4)))
+        let computersOnly = day("2026-12-18", management: figures(
+            approved: Share(met: 2, of: 4)))
+        XCTAssertEqual(
+            TrendStore.comparableValues(of: .userApprovedMdm, in: [prior, computersOnly]), [50])
+        let rule = AlertRule(metric: "user_approved_mdm_pct", when: "drops_more_than", threshold: 5)
+        XCTAssertTrue(MetricAlertEvaluator.evaluate(
+            rules: [rule], current: computersOnly, prior: prior).isEmpty)
+        let completedToday = day("2026-12-18", management: figures(
+            basis: completed, approved: Share(met: 2, of: 4)))
+        XCTAssertEqual(MetricAlertEvaluator.evaluate(
+            rules: [rule], current: completedToday, prior: prior).count, 1,
+            "two days counted the same way still compare")
+    }
+
     func testADropIsSkippedAcrossADefinitionAndAcrossNothingElse() {
         let rule = AlertRule(metric: "user_approved_mdm_pct", when: "drops_more_than", threshold: 5)
         let prior = day("2026-12-17", management: figures(approved: Share(met: 4, of: 4)))

@@ -153,10 +153,16 @@ extension SummaryScopeRun {
     /// The keys alone, for a reader that has the kept Macs decided already (the score's sources).
     static func keys(scope: FleetScope, dataDir: URL) -> UnmanagedKeys? {
         scope.unmanagedKeys(
-            computers: ReportEngine.snapshotRows(
-                object: newest(CoreDashboard.computersKinds, in: dataDir)),
-            compliance: ReportEngine.snapshotRows(
-                object: newest(CoreDashboard.complianceKinds, in: dataDir)))
+            computers: newestRows(CoreDashboard.computersKinds, in: dataDir),
+            compliance: newestRows(CoreDashboard.complianceKinds, in: dataDir))
+    }
+
+    /// The rows of the newest snapshot of `kinds` of any age, by the pick the workbook makes
+    /// (`CoreDashboard.newestSnapshot`); nil when none could be read.
+    private static func newestRows(_ kinds: [String], in dataDir: URL) -> [[String: Any]]? {
+        CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir).flatMap {
+            ReportEngine.snapshotRows(BoundedFile.readLogged($0, inside: dataDir))
+        }
     }
 
     private static func newest(_ kinds: [String], in dataDir: URL) -> Any? {

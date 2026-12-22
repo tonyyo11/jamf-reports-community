@@ -23,9 +23,20 @@ struct PresentSnapshotBuilder {
             summary: store.newestTwoSummaries.newest, previous: store.newestTwoSummaries.previous)
     }
 
+    /// The rule the newest day was counted under, as the score tiles word it; demo mode has no
+    /// day, so it is the configured one.
+    private var countedRule: StaleRule {
+        demo == nil
+            ? newest?.countedRule(orElse: settings.staleRule) ?? settings.staleRule
+            : settings.staleRule
+    }
+
     private var labels: MetricLabelInputs {
         var labels = settings.labels
         labels.complianceIsProxy = demo == nil && store.latestComplianceIsProxy
+        // The trend metrics' "Stale Computers (>Nd)" names the days the figures were counted
+        // under, not the ones captured with the settings.
+        labels.staleDays = countedRule.days
         return labels
     }
 
@@ -216,9 +227,7 @@ struct PresentSnapshotBuilder {
             },
             comparable: demo != nil || store.latestValuesComparable(metric: metric),
             labels: labels, format: settings.percentFormat,
-            staleRule: demo == nil
-                ? newest?.countedRule(orElse: settings.staleRule) ?? settings.staleRule
-                : settings.staleRule,
+            staleRule: countedRule,
             unaged: demo == nil ? newest?.unagedMacs : nil)
     }
 
