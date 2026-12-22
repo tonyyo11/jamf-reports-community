@@ -3039,7 +3039,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ usa già il profilo Platform API %@. Modificalo da Origini dati."
+            "value" : "%@ usa già il profilo Platform API %@. Modificarlo da Origini dati."
           }
         },
         "ja" : {
@@ -13698,7 +13698,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Può indicare snapshot raccolti senza manifest o un manifest eliminato: esegui di nuovo la Raccolta per confermarlo. Se l’avviso persiste dopo una nuova raccolta, indaga come possibile manomissione."
+            "value" : "%@. Può indicare snapshot raccolti senza manifest o un manifest eliminato: eseguire di nuovo la Raccolta per confermarlo. Se l’avviso persiste dopo una nuova raccolta, indagare come possibile manomissione."
           }
         },
         "ja" : {
@@ -13738,7 +13738,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Possibile manomissione o degrado dei dati: indaga prima di fidarti di questi dati. Attiva “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) per fermare la generazione dei report se si ripete."
+            "value" : "%@. Possibile manomissione o degrado dei dati: indagare prima di fidarsi di questi dati. Attivare “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) per fermare la generazione dei report se si ripete."
           }
         },
         "ja" : {
@@ -34205,7 +34205,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un Mac que comparte este espacio de trabajo editó config.yaml, o se editó aquí. Hasta que lo confirmes, cada pantalla, informe y ejecución en este Mac usa el valor seguro de cada clave (carpeta Generated Reports del espacio de trabajo, archivar en lugar de eliminar, sin envío de webhook, sin recopilación de Protect, sin recopilación de Platform API, sin logotipo, el archivo de historial junto al informe, sin marca de tiempo en el informe, nombres de cuenta eliminados de las instantáneas guardadas, el producto que este Mac fijó)."
+            "value" : "Un Mac que comparte este espacio de trabajo editó config.yaml, o se editó aquí. Hasta que lo confirme, cada pantalla, informe y ejecución en este Mac usa el valor seguro de cada clave (carpeta Generated Reports del espacio de trabajo, archivar en lugar de eliminar, sin envío de webhook, sin recopilación de Protect, sin recopilación de Platform API, sin logotipo, el archivo de historial junto al informe, sin marca de tiempo en el informe, nombres de cuenta eliminados de las instantáneas guardadas, el producto que este Mac fijó)."
           }
         },
         "fr" : {
@@ -87030,7 +87030,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Torna alla prima schermata e scegli un altro modo per connetterti"
+            "value" : "Tornare alla prima schermata e scegliere un altro modo per connettersi"
           }
         },
         "ja" : {
@@ -103534,7 +103534,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Managed Software Update Plans è disattivato in Jamf Pro; attivalo oppure disattiva questa fonte in Data Sources"
+            "value" : "Managed Software Update Plans è disattivato in Jamf Pro; attivarlo oppure disattivare questa fonte in Data Sources"
           }
         },
         "ja" : {
@@ -139815,7 +139815,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rimuovilo dall’elenco; non disattiva nulla."
+            "value" : "Rimuoverlo dall’elenco; non disattiva nulla."
           }
         },
         "ja" : {
@@ -152123,7 +152123,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostalo su false per rimuoverli dai nuovi snapshot."
+            "value" : "Impostarlo su false per rimuoverli dai nuovi snapshot."
           }
         },
         "ja" : {
@@ -152203,7 +152203,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostalo su plain, guided o annotated, oppure sceglilo in Personalizza › Stile dei grafici."
+            "value" : "Impostarlo su plain, guided o annotated, oppure sceglierlo in Personalizza › Stile dei grafici."
           }
         },
         "ja" : {
@@ -152243,7 +152243,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impostalo su standard o colour_blind_safe, oppure sceglilo in Personalizza › Stile dei grafici."
+            "value" : "Impostarlo su standard o colour_blind_safe, oppure sceglierlo in Personalizza › Stile dei grafici."
           }
         },
         "ja" : {
@@ -174408,7 +174408,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disattivalo rimuovendolo da collect_opt_in o con il suo interruttore in Origini dati."
+            "value" : "Disattivarlo rimuovendolo da collect_opt_in o con il suo interruttore in Origini dati."
           }
         },
         "ja" : {
@@ -184206,7 +184206,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivi ogni valore come testo, ad esempio “Pass” (racchiudi un numero tra virgolette), oppure rimuovilo."
+            "value" : "Scrivere ogni valore come testo, ad esempio “Pass” (racchiudere un numero tra virgolette), oppure rimuoverlo."
           }
         },
         "ja" : {
@@ -184246,7 +184246,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come #RRGGBB."
+            "value" : "Scriverlo come #RRGGBB."
           }
         },
         "ja" : {
@@ -184292,7 +184292,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come elenco di valori di testo."
+            "value" : "Scriverlo come elenco di valori di testo."
           }
         },
         "ja" : {
@@ -184332,7 +184332,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come righe key: value con rientro in config.yaml, oppure rimuovilo."
+            "value" : "Scriverlo come righe key: value con rientro in config.yaml, oppure rimuoverlo."
           }
         },
         "ja" : {
@@ -184372,7 +184372,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivilo come key: value, oppure rimuovilo."
+            "value" : "Scriverlo come key: value, oppure rimuoverlo."
           }
         },
         "ja" : {
@@ -184532,7 +184532,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scrivi il nome dell’agente esattamente come in security_agents, oppure sceglilo in Config > Punteggio."
+            "value" : "Scrivere il nome dell’agente esattamente come in security_agents, oppure sceglierlo in Config > Punteggio."
           }
         },
         "ja" : {
