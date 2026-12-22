@@ -849,6 +849,8 @@ versions in this repository map to git tags.
 - The Run History record for a background item that cannot write its lock file or its state file names the file or the error's code and no folder of this Mac's.
 - An oversized file from an earlier day no longer makes a report, a chart or a history screen say that the newest data was refused. The run log names the skipped day's file, and a kind shows as refused only when its newest file is the oversized one.
 - A snapshot folder that is a link, a plain file, or cannot be listed is now named as not read in the report, the run log and Needs attention, and an older file beside it, or another spelling's file, no longer stands in for it.
+- A refused packages, scripts, buildings or departments list is now said to be unread, where the report said there was nothing to clean up or that every Mac was unassigned.
+- A newest snapshot that is cut off or is not a list of rows is now named as not read in the report, its Needs attention line and the run log, where it read as no data. The same goes for the merged patch release dates.
 
 ## [2.12.0] - 2026-11-23
 

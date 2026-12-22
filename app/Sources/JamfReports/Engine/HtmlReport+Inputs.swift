@@ -242,10 +242,22 @@ extension HtmlReport {
         func rows(_ label: String, _ kinds: [String]) -> [[String: Any]] {
             guard let url = CoreDashboard.newestSnapshot(names: kinds, dataDir: dataDir),
                   let data = BoundedFile.readNewestSnapshotLogged(
-                    url, kind: kinds, inside: dataDir),
-                  let parsed = (try? JSONSerialization.jsonObject(with: data))
-                    as? [[String: Any]], !parsed.isEmpty
+                    url, kind: kinds, inside: dataDir)
             else { return [] }
+            let object = try? JSONSerialization.jsonObject(
+                with: data, options: .fragmentsAllowed)
+            // `null` is the empty answer of a list some kinds print that way. A file that is cut
+            // off or is not a list is a read that failed: recorded as a refused one is, so the
+            // section, the run log and Needs attention say it was not read, not that it is clear.
+            guard let parsed = object as? [[String: Any]] else {
+                if !(object is NSNull) {
+                    BoundedFile.noteOtherRefusal(
+                        kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
+                        reason: "not a list of rows")
+                }
+                return []
+            }
+            guard !parsed.isEmpty else { return [] }
             sources.append(.init(
                 label: label, kind: CoreDashboard.spelling(of: url, in: kinds) ?? kinds[0],
                 date: FileManager.snapshotDate(of: url)))

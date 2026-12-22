@@ -655,7 +655,7 @@ extension HtmlReport {
     func buildBuildingBreakdown(computersInventory: [[String: Any]]) -> HtmlBlock {
         buildGroupBreakdown(
             computersInventory: computersInventory, sectionID: "building-breakdown",
-            title: "Buildings", value: inventoryBuilding)
+            title: "Buildings", kind: "buildings", value: inventoryBuilding)
     }
 
     // MARK: - departmentBreakdown
@@ -664,15 +664,17 @@ extension HtmlReport {
     func buildDepartmentBreakdown(computersInventory: [[String: Any]]) -> HtmlBlock {
         buildGroupBreakdown(
             computersInventory: computersInventory, sectionID: "department-breakdown",
-            title: "Departments", value: inventoryDepartment)
+            title: "Departments", kind: "departments", value: inventoryDepartment)
     }
 
     /// Shared bars for building / department, largest first. Omitted when no Mac is assigned
-    /// to any: a single "(unassigned)" bar says nothing.
+    /// to any: a single "(unassigned)" bar says nothing. Rows that name none because the `kind`
+    /// list that names them was refused say it was not read, not that every Mac is unassigned.
     private func buildGroupBreakdown(
         computersInventory: [[String: Any]],
         sectionID: String,
         title: String,
+        kind: String,
         value: ([String: Any]) -> String
     ) -> HtmlBlock {
         guard !computersInventory.isEmpty else {
@@ -685,7 +687,7 @@ extension HtmlReport {
             counts[name == "—" || name.isEmpty ? "(unassigned)" : name, default: 0] += 1
         }
         guard counts.keys.contains(where: { $0 != "(unassigned)" }) else {
-            return .omitted("every Mac is unassigned")
+            return .omitted(Self.omission("every Mac is unassigned", refused: [kind]))
         }
         let sorted = counts
             .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
@@ -973,9 +975,12 @@ extension HtmlReport {
             ("Unused Packages",    "unused-packages",     unusedPackages,   hasPackageDetail),
             ("Unused Scripts",     "unused-scripts",      unusedScripts,    hasScriptDetail),
         ]
+        // "Nothing to clean up" counts the packages and scripts lists; a refused one was not counted.
         guard categories.contains(where: { $0.3 && !$0.2.isEmpty }) else {
-            return .omitted("nothing to clean up: no disabled or unscoped policies, unscoped "
-                + "profiles, or unused packages or scripts")
+            return .omitted(Self.omission(
+                "nothing to clean up: no disabled or unscoped policies, unscoped "
+                    + "profiles, or unused packages or scripts",
+                refused: ["packages", "scripts"]))
         }
 
         let tabs = categories.enumerated().map { idx, tuple -> String in

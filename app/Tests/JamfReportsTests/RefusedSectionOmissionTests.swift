@@ -119,6 +119,46 @@ final class RefusedSectionOmissionTests: XCTestCase {
         XCTAssertFalse(html[pane].contains("None found"), "\(html[pane])")
     }
 
+    /// With a refused packages or scripts list and nothing else to clean up, the section says the
+    /// list was not read, not that there is nothing to clean up "or unused packages or scripts".
+    func testCleanupAnalysisWithNothingElseToListNamesARefusedPackagesOrScriptsList() throws {
+        let policies: [[String: Any]] = [
+            ["general": ["name": "Active", "enabled": true], "scope": ["all_computers": true]],
+        ]
+        for kind in ["packages", "scripts"] {
+            BoundedFile.resetSizeRefusals()
+            try refusedFolder(kind)
+            let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+            XCTAssertTrue(report.loadJSONList(kinds: [kind]).isEmpty)
+            let block = report.buildCleanupAnalysis(
+                classicPolicies: policies, classicProfiles: [], packages: [], scripts: [])
+            XCTAssertEqual(
+                block.omission, "the \(kind) snapshot was not read: not a regular file", kind)
+        }
+    }
+
+    /// Buildings and departments that no Mac names are "unassigned" only when the list that names
+    /// them was read: with it refused, rows that carry only ids say the list was not read.
+    func testABreakdownOfRowsThatCarryOnlyIdsNamesARefusedBuildingsOrDepartmentsList() throws {
+        let rows: [[String: Any]] = [["userAndLocation": ["buildingId": "5", "departmentId": "7"]]]
+        for kind in ["buildings", "departments"] {
+            BoundedFile.resetSizeRefusals()
+            try refusedFolder(kind)
+            let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+            XCTAssertTrue(report.loadJSONList(kinds: [kind]).isEmpty)
+            let block = kind == "buildings"
+                ? report.buildBuildingBreakdown(computersInventory: rows)
+                : report.buildDepartmentBreakdown(computersInventory: rows)
+            XCTAssertEqual(
+                block.omission, "the \(kind) snapshot was not read: not a regular file", kind)
+        }
+        BoundedFile.resetSizeRefusals()
+        let clean = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        XCTAssertEqual(
+            clean.buildBuildingBreakdown(computersInventory: rows).omission,
+            "every Mac is unassigned", "nothing refused: the old reading stands")
+    }
+
     /// The Protect alerts section picks its file through the shared picker: `protect-alerts/` a
     /// link and an older flat file beside it does not show that file's alerts as current.
     func testProtectAlertsFromALinkedFolderDoNotFallBackToAnOlderFlatFile() throws {
@@ -133,6 +173,55 @@ final class RefusedSectionOmissionTests: XCTestCase {
         let block = report.buildProtectAlerts(protectDataDir: data)
         XCTAssertEqual(block.omission, "the newest protect-alerts file could not be read")
         XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["protect-alerts"])
+    }
+
+    // MARK: - A damaged newest file
+
+    /// The cleanup section reads packages, scripts and policies through `loadJSONList`: a newest
+    /// file there that is cut off is recorded as a refused one is; an empty list and `null` are not.
+    func testAListReadOfADamagedNewestFileIsRecordedAndAnEmptyOrNullOneIsNot() throws {
+        try damaged("packages")
+        let report = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+        XCTAssertTrue(report.loadJSONList(kinds: ["packages"]).isEmpty)
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["packages"])
+        for text in ["[]", "null"] {
+            BoundedFile.resetSizeRefusals()
+            try damaged("scripts", text)
+            XCTAssertTrue(report.loadJSONList(kinds: ["scripts"]).isEmpty)
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], text)
+        }
+    }
+
+    private func damaged(_ kind: String, _ text: String = #"{"cut off":"#) throws {
+        let file = data.appendingPathComponent("\(kind)/\(kind)_20261219T080000.json")
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file)
+    }
+
+    /// A newest file that is cut off or is not a list reads as no rows and, before, as no
+    /// snapshot. It is recorded as a refused one is, so the section, the run log and Needs
+    /// attention all say the file was not read.
+    func testASectionLeftOutForADamagedNewestSnapshotSaysItWasNotRead() async throws {
+        try damaged("security")
+        let report = try await html(refusing: [])
+        let line = "\(SectionID.securityTiles.title) — the security snapshot was not read: "
+            + "not a list of rows"
+        XCTAssertTrue(report.contains(HtmlSectionFormatters.escapeHTML(line)), "no section line")
+        XCTAssertFalse(report.contains("Nothing needs attention right now"), "clear line")
+        XCTAssertEqual(BoundedFile.allOtherRefusals.map(\.kind), ["security"])
+    }
+
+    /// An empty list is a measured nothing and `null` is no rows (the empty answer of a list some
+    /// kinds print that way): neither is damage.
+    func testAnEmptyOrNullNewestSnapshotIsNotDamage() throws {
+        for text in ["[]", "null"] {
+            BoundedFile.resetSizeRefusals()
+            try damaged("security", text)
+            _ = HtmlReport(config: ReportConfig().withDefaults(), dataDir: data)
+                .loadInputs(for: [])
+            XCTAssertEqual(BoundedFile.allOtherRefusals, [], text)
+        }
     }
 
     /// The overview can give the total while the security report was refused: the tiles hold no
